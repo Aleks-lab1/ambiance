@@ -20,6 +20,7 @@ async function tvSim({ width = 1280, height = 720 } = {}) {
     const mod = await import(modPath);
     const G = exportName === 'default' ? mod.default : mod[exportName];
     const { createTvUi } = await import('/js/online/tv.js');
+    await (await import('/js/online/catalogue.js')).loadGames(); // comme dans l'appli : catalogue chargé avant le salon
     const ids = ['A', 'B', 'C', 'D', 'E', 'F'].slice(0, n);
     const names = { A: 'Alice', B: 'Bob', C: 'Chloé', D: 'David', E: 'Emma', F: 'Farid' };
     const room = { host: 'A', code: 'ABCD', tvHost: true, players: ids.map((pid) => ({ pid, name: names[pid], score: 0, on: true })) };
