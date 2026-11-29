@@ -508,8 +508,14 @@ window.addEventListener('beforeinstallprompt', (e) => {
 });
 window.addEventListener('appinstalled', () => { deferredInstall = null; toast('Ambiance est installée 🎉'); });
 
+// Le service worker télécharge toute l'appli (≈ 5 Mo) pour le mode hors ligne : on attend que la page soit
+// affichée et que le téléphone (ou la télé) soit au calme, pour ne pas ralentir le premier chargement.
+const whenCalm = (fn) => {
+  const go = () => setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 4000 }) : fn()), navigator.serviceWorker && navigator.serviceWorker.controller ? 0 : 6000);
+  if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true });
+};
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-  window.addEventListener('load', async () => {
+  whenCalm(async () => {
     try {
       const reg = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
       if (reg.waiting) reg.waiting.postMessage('skipWaiting');
@@ -537,3 +543,18 @@ const target = parseHash();
 history.replaceState({ screen: 'home' }, '', location.pathname + location.search);
 renderHome();
 if (target) openScreen(target.id, target.opts, true);
+
+// Appareil qui n'arrive pas à suivre (télé, vieux téléphone : moins de 30 images par seconde) : mode allégé
+// pour cette visite (pas de décorations animées ni de flous, voir index.html et « html.lite » dans style.css).
+if (!navigator.webdriver && !document.documentElement.classList.contains('lite')) {
+  setTimeout(() => {
+    let n = 0;
+    const t0 = performance.now();
+    const f = () => {
+      n++;
+      if (performance.now() - t0 < 3000) { requestAnimationFrame(f); return; }
+      if (document.visibilityState === 'visible' && n / 3 < 30) { document.documentElement.classList.add('lite'); applyTheme(); }
+    };
+    requestAnimationFrame(f);
+  }, 2500);
+}

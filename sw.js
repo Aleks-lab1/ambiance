@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '2c1468ee40';
+const VERSION = 'bfc69cbe63';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-94471d4bca';
@@ -108,6 +108,7 @@ const ASSETS = [
   "./js/online/bingo.js",
   "./js/online/bonmot.js",
   "./js/online/cartes.js",
+  "./js/online/catalogue.js",
   "./js/online/dessin.js",
   "./js/online/equipes.js",
   "./js/online/foule.js",
@@ -246,8 +247,15 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (req.mode === 'navigate') {
-    // Page : le réseau d'abord (version à jour), le cache si hors ligne.
-    event.respondWith(fetch(req, { cache: 'no-cache' }).catch(() => caches.match('./index.html')));
+    // Page : le réseau d'abord (version à jour), le cache si hors ligne… ou si le réseau traîne plus de 3 s
+    // (Wi-Fi faible de la télé) : la page déjà enregistrée s'ouvre tout de suite, la mise à jour viendra après.
+    event.respondWith((async () => {
+      const net = fetch(req, { cache: 'no-cache' });
+      const cached = await caches.match('./index.html');
+      if (!cached) return net;
+      const slow = new Promise((ok) => setTimeout(() => ok(null), 3000));
+      return (await Promise.race([net.catch(() => null), slow])) || cached;
+    })());
     return;
   }
   event.respondWith(

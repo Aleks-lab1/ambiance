@@ -11,6 +11,7 @@ const BROKER_RE = /shiftr\.io|\/mqtt$/;
 function makeBroker({ down } = {}) {
   const subs = new Map(); // sujet -> Set(ws)
   const stats = { published: 0, hits: {}, payloads: [] }; // payloads : ce qu'un curieux verrait passer
+  const open = new Set(); // connexions ouvertes (pour kill)
   function handle(ws) {
     const url = ws.url();
     stats.hits[url] = (stats.hits[url] || 0) + 1;
@@ -20,7 +21,7 @@ function makeBroker({ down } = {}) {
     parser.on('packet', (p) => {
       if (p.cmd === 'connect') send({ cmd: 'connack', returnCode: 0 });
       else if (p.cmd === 'subscribe') {
-        for (const s of p.subscriptions) { if (!subs.has(s.topic)) subs.set(s.topic, new Set()); subs.get(s.topic).add(ws); }
+        for (const s of p.subscriptions) { if (!subs.has(s.topic)) subs.set(s.topic, new Set()); subs.get(s.topic).add(ws); (ws._topics || (ws._topics = new Set())).add(s.topic); }
         send({ cmd: 'suback', messageId: p.messageId, granted: p.subscriptions.map(() => 0) });
       } else if (p.cmd === 'publish') {
         stats.published++;
@@ -28,10 +29,18 @@ function makeBroker({ down } = {}) {
         for (const w of subs.get(p.topic) || []) if (!w._closed) w.send(mqtt.generate({ cmd: 'publish', topic: p.topic, payload: p.payload, qos: 0 }));
       } else if (p.cmd === 'pingreq') send({ cmd: 'pingresp' });
     });
-    ws.onMessage((m) => parser.parse(Buffer.isBuffer(m) ? m : Buffer.from(m)));
-    ws.onClose(() => { ws._closed = true; });
+    ws.onMessage((m) => { if (!ws._closed) parser.parse(Buffer.isBuffer(m) ? m : Buffer.from(m)); });
+    ws.onClose(() => { ws._closed = true; open.delete(ws); });
+    open.add(ws);
   }
-  return { handle, stats };
+  /** Coupe les connexions abonnées à un sujet qui correspond à `re` (ex. /\/h$/ : celles de l'hôte), comme un
+   *  téléphone dont l'appli passe en arrière-plan. Renvoie le nombre de connexions coupées. */
+  function kill(re) {
+    let n = 0;
+    for (const ws of [...open]) if ([...(ws._topics || [])].some((t) => re.test(t))) { ws._closed = true; open.delete(ws); try { ws.close(); } catch { /* */ } n++; }
+    return n;
+  }
+  return { handle, stats, kill };
 }
 
 /** Navigateur + fabrique de « téléphones » reliés au faux relais. */

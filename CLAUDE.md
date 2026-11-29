@@ -18,7 +18,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/podium.js` | **Podium de fin de partie** (spectacle, confettis, sons de fête) : voir « Podium et fête de fin de partie » |
 | `js/sortable.js`, `js/morpion-vue.js` | Composants animés partagés local + en ligne : liste à classer en glissant (`sortList`), plateaux du Morpion et du 4 en ligne (`tttView`, `c4View`) |
 | `js/games/` | Jeux sur un seul téléphone + **catalogue `js/games/index.js`** (les 62 jeux) |
-| `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `save.js` (partie enregistrée chez l'hôte, place du joueur), `tv.js` (écran télé), `relay.js` (relais MQTT chiffré), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Confidences, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non, Histoire folle), `foule.js` (Dans la foule, TV Mode seulement)…) |
+| `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `catalogue.js` (catalogue des jeux chargé en fond), `save.js` (partie enregistrée chez l'hôte, place du joueur), `tv.js` (écran télé), `relay.js` (relais MQTT chiffré), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Confidences, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non, Histoire folle), `foule.js` (Dans la foule, TV Mode seulement)…) |
 | `js/data/` | Contenu des jeux (questions, mots, défis…) : `ordre.js`, `quiaecrit.js`, `curseur.js`… et le dictionnaire généré `mots.js` |
 | `img/jeux/` | Image de chaque jeu pour l'accueil (`<id>.webp`), **générée** par `scripts/gen-images.mjs` : ne pas modifier à la main |
 | `img/ui/` | Images de l'interface : `main.webp` (main du 4 en ligne, emoji Fluent 3D 🫳 `1faf3`, recadré, compressé par Pillow), `mode-<id>.webp` (illustrations des 3 cases de l'accueil, découpées dans la maquette par `node scripts/gen-images.mjs modes`) |
@@ -323,6 +323,41 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   `cipher()` garde l'ordre des messages, et la fermeture passe après les messages en attente (`later`). Sans `crypto.subtle`
   (page en http) ou face à une ancienne version : en clair, comme avant. Le joueur répète `open` toutes les 2 s tant qu'il n'a pas
   de réponse ; même demande (même `c`, même `k`) = même connexion et même réponse, éventuellement sur un autre serveur.
+- **PeerJS ne fait jamais attendre** : `quickPeer` (4 s au plus) ; serveur lent → le salon s'ouvre par le relais et le pair arrivé
+  en retard se branche ensuite (`lateAttach`), injoignable → `retryPeer` réessaie en fond toute la soirée. Liaison au serveur
+  PeerJS perdue → `recheck()` (heartbeat, retour de veille, événement `online`).
+- **Relais solide** : `RelayHub` ne renonce jamais à un serveur (essais espacés jusqu'à 20 s, tout de suite au retour du réseau :
+  `wake()`). Quand un serveur revient, **les connexions qui passaient par lui reprennent telles quelles** (`c.server`, `c.mq`
+  remis), et l'hôte leur renvoie l'écran (`onBack` → `Host.resend`). Message d'une connexion inconnue (hôte rechargé) → réponse
+  `{ t: 'x' }` : le joueur se reconnecte aussitôt. `Mqtt` : plus rien reçu depuis 50 s, ou pas de réponse à `probe()` en 6 s
+  après une veille → connexion fermée (`drop`) et rouverte.
+
+## L'hôte quitte l'appli un moment (`js/online/room.js`)
+- Sur téléphone, une page en arrière-plan **dort** (plus aucun minuteur) et ses connexions meurent souvent. Avant, à son retour,
+  le heartbeat voyait tout le monde muet depuis plus de 16 s et **déconnectait tous les joueurs**. Maintenant :
+  - `napCheck()` (appelé par `tick`, `heartbeat` et les départs différés) repère un trou de plus de 3 s → **`wake(gap)`** :
+    chacun a un nouveau délai (`_seen`, 45 s de grâce), **les minuteurs du jeu sont décalés de la durée de l'absence**
+    (`shiftTimes`, comme une pause), les liaisons sont vérifiées (`recheck`) et l'écran renvoyé à tous.
+  - **Départ différé** : une connexion qui tombe ne compte le joueur comme parti (« 📴 … s'est déconnecté », `onLeave`) qu'au
+    bout de 12 s (45 s après un réveil) sans retour : `laterGone` / `markGone`. Un joueur qui quitte exprès envoie `{ t: 'leave' }`
+    (compté parti tout de suite). Même prénom qu'un joueur sans connexion = c'est lui (pas de « Bob 2 »).
+  - Côté joueur : pendant que l'hôte a prévenu de son absence (`hostAway`), on **garde la connexion** (75 s de silence au plus)
+    au lieu d'en rouvrir ; au retour dans l'appli ou du réseau, `check()` envoie un ping (et `probe()` du relais) : pas de réponse
+    en 5 s → reconnexion.
+  - Page de l'hôte rechargée dans le même onglet (Safari le fait au retour) : **reprise automatique** sans « Reprendre »
+    (`sessionStorage` `ambiance:hosting` = code, sauvegarde de moins de 30 min).
+- Test : `relay/absence.test.cjs` (page de l'hôte bloquée 25 s + connexions au relais coupées par `broker.kill`).
+
+## Chargement rapide (télé, vieux téléphones)
+- **Catalogue des jeux en ligne chargé en fond** (`js/online/catalogue.js` : `loadGames()`, `cat`, `onlineGame`, `localIdOf`) :
+  `room.js` et `tv.js` n'importent plus `games.js` (62 jeux + contenu ≈ 1,6 Mo). L'écran Online / TV Mode s'affiche tout de
+  suite ; `createRoom`, `joinRoom` et `resumeRoom` attendent `loadGames()`. **Ne pas réimporter `./games.js` directement** dans
+  `room.js` ou `tv.js`.
+- Service worker enregistré **6 s après le chargement, au calme** (`whenCalm` de `app.js`), tout de suite s'il contrôle déjà la
+  page. Page (`navigate`) : réseau d'abord, mais la copie en cache s'ouvre si le réseau ne répond pas en 3 s.
+- **Mode allégé** `html.lite` : posé par `index.html` (télé reconnue au navigateur, ≤ 2 cœurs, `localStorage` `ambiance:lite`
+  = `1`/`0` pour forcer) ou par `app.js` (moins de 30 images/s sur l'accueil, pour la visite). Coupe les particules du thème,
+  le fond animé, les animations des cases de l'accueil et les flous (`backdrop-filter`). Les jeux ne changent pas.
 
 ## Dictionnaire du Bon Mot
 - `js/data/mots.js` est **généré** par `node scripts/gen-mots.mjs …` (mode d'emploi en tête du script). Ne pas le modifier à la main.
@@ -364,6 +399,9 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   seulement pendant l'animation, `backwards` s'il y a un délai) : à la fin le trait redevient plein, même si `pathLength` n'est pas géré.
 - Carte 3D (`flip3`) : ses deux faces sont dans la même case de grille, centrées (`justify-self: center`), sinon la rotation décale la carte.
 - Oublier `gen-sw.mjs` = les utilisateurs ne voient pas la mise à jour.
+- **Silence ≠ départ** : une page de téléphone en arrière-plan dort ; à son réveil, tous les minuteurs en retard tombent d'un
+  coup. Tout ce qui compte un délai chez l'hôte doit passer par `napCheck()` avant de mettre quelqu'un dehors (bug : « tout le
+  monde est déconnecté dès que l'hôte change d'appli »).
 - Environnement cloud : ne pas réinstaller Playwright (Chromium est préinstallé). Ne pas exécuter de code téléchargé : extraire avec grep/sed.
 - Playwright : `page.waitForFunction(async () => …)` n'attend pas la promesse (toujours « vraie ») : boucler sur `page.evaluate`.
 - Le service worker ne s'installe pas sur `http://app.test/` (il faut https ou localhost) : `local/sw.test.cjs` lance un vrai serveur.
@@ -397,6 +435,9 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   (en **https://app.test/**, nécessaire pour `crypto.subtle` : `serveRepo` sert les deux). `phone(options)` crée aussi un écran
   télé (`{ viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false }`) : `relay/tele.test.cjs` (télé branchée sur
   un salon Online) et `relay/tvmode.test.cjs` (la télé crée le salon, chef, votes, rechargement de la télé, relève du chef).
+- `tests/relay/absence.test.cjs` : l'hôte s'absente 25 s en plein Quiz (page bloquée, connexions au relais coupées par
+  `broker.kill(/\/h$/)` du faux relais) : personne déconnecté, minuteur en pause ; joueurs qui perdent leur serveur relais ;
+  page de l'hôte rechargée → reprise automatique.
 - `tests/relay/relay-real.manual.cjs` : manuel, avec les vrais serveurs relais (Internet, utilise `HTTPS_PROXY` si présent).
 - `tests/local/sw.test.cjs` : service worker et mode hors ligne, avec un vrai serveur web sur localhost.
 - `tests/unit/images.test.mjs` : une image (et une composition) par jeu.

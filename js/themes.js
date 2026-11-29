@@ -161,7 +161,7 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 
 function buildFx(t) {
   if (fxEl) { fxEl.remove(); fxEl = null; }
-  if (!t.fx || settings.themeFx === false) return;
+  if (!t.fx || settings.themeFx === false || document.documentElement.classList.contains('lite')) return;
   fxEl = h('div', { id: 'theme-fx', 'aria-hidden': 'true', class: 'fx-' + t.fx.type });
   const n = t.fx.count || 14;
   const code = t.fx.type === 'code';

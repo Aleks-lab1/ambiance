@@ -6,7 +6,7 @@
 import { h, setText } from '../ui.js';
 import { sfx } from '../sfx.js';
 import { gameColors } from '../themes.js';
-import { onlineGame } from './games.js';
+import { onlineGame } from './catalogue.js';
 import { tvEnd } from './kit.js';
 
 /**

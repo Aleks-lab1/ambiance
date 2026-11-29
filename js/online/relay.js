@@ -80,6 +80,7 @@ function packet(type, body) {
 export class Mqtt {
   // url : 'wss://…' ou { url, user, pass } pour les serveurs qui demandent un identifiant
   constructor(server) {
+    this.server = server;
     this.url = typeof server === 'string' ? server : server.url;
     this.user = typeof server === 'string' ? null : server.user;
     this.pass = typeof server === 'string' ? null : server.pass;
@@ -93,7 +94,7 @@ export class Mqtt {
   connect(timeout = 6000) {
     return new Promise((resolve, reject) => {
       let ws;
-      const fail = (e) => { clearTimeout(t); try { ws && ws.close(); } catch { /* */ } reject(e || new Error('mqtt')); };
+      const fail = (e) => { clearTimeout(t); clearInterval(this.ka); try { ws && ws.close(); } catch { /* */ } reject(e || new Error('mqtt')); };
       const t = setTimeout(() => fail(new Error('mqtt timeout')), timeout);
       try { ws = new WebSocket(this.url, 'mqtt'); } catch (e) { fail(e); return; }
       ws.binaryType = 'arraybuffer';
@@ -106,15 +107,45 @@ export class Mqtt {
         if (this.user && this.pass) body.push(...str(this.pass));
         ws.send(packet(0x10, body));
       };
-      ws.onmessage = (e) => this.feed(new Uint8Array(e.data));
+      ws.onmessage = (e) => { this.lastIn = Date.now(); this.feed(new Uint8Array(e.data)); };
       ws.onerror = () => { if (!this.ready) fail(new Error('ws')); };
       ws.onclose = () => {
-        clearInterval(this.ka);
         if (!this.ready) { fail(new Error('ws fermé')); return; }
-        if (!this.closed) { this.closed = true; this.onclose && this.onclose(); }
+        this.drop();
       };
-      this.ka = setInterval(() => { try { if (ws.readyState === 1) ws.send(new Uint8Array([0xc0, 0])); } catch { /* */ } }, 25000);
+      // Le serveur répond à chaque « ping » (toutes les 20 s). Plus rien reçu depuis 50 s : la connexion est
+      // morte sans prévenir (Wi-Fi coupé, téléphone qui sort de veille…), on la ferme pour en rouvrir une.
+      // Après une mise en veille (minuteur très en retard), on vérifie tout de suite au lieu d'attendre 50 s.
+      this.lastIn = Date.now();
+      let lastKa = Date.now();
+      this.ka = setInterval(() => {
+        const now = Date.now();
+        const slept = now - lastKa > 30000;
+        lastKa = now;
+        if (slept) { this.probe(); return; }
+        if (this.ready && now - this.lastIn > 50000) { this.drop(); return; }
+        try { if (ws.readyState === 1) ws.send(new Uint8Array([0xc0, 0])); } catch { /* */ }
+      }, 20000);
     });
+  }
+
+  /** La connexion est perdue (fermée, ou muette depuis trop longtemps) : prévient une seule fois. */
+  drop() {
+    clearInterval(this.ka);
+    clearTimeout(this.probeT);
+    if (this.closed) return;
+    this.closed = true;
+    try { this.ws.close(); } catch { /* */ }
+    this.onclose && this.onclose();
+  }
+
+  /** Le serveur est-il toujours là ? Sans réponse en 6 s, la connexion est considérée comme perdue. */
+  probe() {
+    if (!this.ready || this.closed) return;
+    const sent = Date.now();
+    try { if (this.ws.readyState !== 1) { this.drop(); return; } this.ws.send(new Uint8Array([0xc0, 0])); } catch { this.drop(); return; }
+    clearTimeout(this.probeT);
+    this.probeT = setTimeout(() => { if (!this.closed && this.lastIn < sent) this.drop(); }, 6000);
   }
 
   feed(chunk) {
@@ -163,6 +194,7 @@ export class Mqtt {
   close() {
     this.closed = true;
     clearInterval(this.ka);
+    clearTimeout(this.probeT);
     try { if (this.ws.readyState === 1) this.ws.send(new Uint8Array([0xe0, 0])); } catch { /* */ }
     try { this.ws.close(); } catch { /* */ }
   }
@@ -187,7 +219,7 @@ class RelayConn {
   send(obj) {
     if (!this.open) return;
     if (this.cipher) this.cipher.seal(obj, (i, d) => this.mq && this.mq.publish(this.topicOut, JSON.stringify({ ...this.head, t: 'e', i, d })));
-    else this.mq.publish(this.topicOut, JSON.stringify({ ...this.head, t: 'd', d: obj }));
+    else if (this.mq) this.mq.publish(this.topicOut, JSON.stringify({ ...this.head, t: 'd', d: obj }));
   }
   /** Message reçu : en clair (t: 'd') seulement si la connexion n'est pas chiffrée, sinon chiffré (t: 'e'). */
   receive(m) {
@@ -196,36 +228,68 @@ class RelayConn {
   }
   /** Après les messages en attente de chiffrement (sinon un « au revoir » pourrait arriver après la fermeture). */
   later(fn) { if (this.cipher) this.cipher.after(fn); else fn(); }
+  /** Vérifie que le serveur relais répond encore (retour de veille). */
+  probe() { if (this.mq) this.mq.probe(); }
   closeLocal() { if (this.closedOnce) return; this.closedOnce = true; this.open = false; this.emit('close'); }
 }
 
 // Côté hôte : écoute les joueurs qui passent par le relais, sur tous les serveurs joignables.
 export class RelayHub {
-  constructor(code, onConnection) {
+  // onBack(conns) : des connexions reprennent après le retour d'un serveur (l'hôte leur renvoie l'écran à jour).
+  constructor(code, onConnection, onBack) {
     this.code = code;
     this.onConnection = onConnection;
+    this.onBack = onBack;
     this.conns = new Map(); // cid -> conn
     this.mqs = [];
     this.dead = false;
-    for (const url of brokers()) this.join(url, 0);
+    this.joining = new Set(); // serveurs en cours de connexion
+    this.timers = new Map();  // serveur -> prochain essai
+    this.onOnline = () => this.wake();
+    window.addEventListener('online', this.onOnline);
+    for (const server of brokers()) this.join(server, 0);
   }
 
-  join(url, attempt) {
-    if (this.dead) return;
-    const mq = new Mqtt(url);
+  // On ne renonce jamais à un serveur : une coupure de quelques minutes (Wi-Fi de la télé, téléphone en veille)
+  // ne doit pas laisser l'hôte injoignable pour le reste de la soirée.
+  join(server, attempt) {
+    if (this.dead || this.joining.has(server)) return;
+    clearTimeout(this.timers.get(server));
+    this.joining.add(server);
+    const mq = new Mqtt(server);
     mq.connect().then(() => {
+      this.joining.delete(server);
       if (this.dead) { mq.close(); return; }
       this.mqs.push(mq);
+      // Les joueurs qui passaient par ce serveur y sont toujours : leurs connexions reprennent telles quelles.
+      const back = [];
+      for (const c of this.conns.values()) if (!c.mq && c.server === server) { c.mq = mq; back.push(c); }
       mq.subscribe(base(this.code) + '/h', (txt) => this.onMsg(mq, txt));
+      if (back.length && this.onBack) { try { this.onBack(back); } catch (e) { console.error(e); } }
       mq.onclose = () => {
         this.mqs = this.mqs.filter((x) => x !== mq);
-        for (const [cid, c] of this.conns) if (c.mq === mq) { this.conns.delete(cid); c.closeLocal(); }
-        setTimeout(() => this.join(url, 0), 2000);
+        for (const c of this.conns.values()) if (c.mq === mq) c.mq = null; // en attente du retour du serveur
+        this.retry(server, 0, 1000);
       };
-    }).catch(() => { if (attempt < 3) setTimeout(() => this.join(url, attempt + 1), 3000 * (attempt + 1)); });
+    }).catch(() => { this.joining.delete(server); this.retry(server, attempt + 1); });
+  }
+
+  retry(server, attempt, ms) {
+    if (this.dead) return;
+    clearTimeout(this.timers.get(server));
+    this.timers.set(server, setTimeout(() => this.join(server, attempt), ms ?? Math.min(20000, 1500 * 2 ** attempt)));
+  }
+
+  /** Retour du réseau ou de veille : on rebranche tout de suite les serveurs perdus, sans attendre le prochain essai. */
+  wake() {
+    if (this.dead) return;
+    for (const mq of this.mqs) mq.probe();
+    const have = new Set(this.mqs.map((mq) => mq.server));
+    for (const server of brokers()) if (!have.has(server) && !this.joining.has(server)) this.join(server, 0);
   }
 
   onMsg(mq, txt) {
+    if (this.dead) return;
     let m; try { m = JSON.parse(txt); } catch { return; }
     if (!m || typeof m.c !== 'string' || m.c.length > 40) return;
     let c = this.conns.get(m.c);
@@ -234,16 +298,17 @@ export class RelayHub {
       // Le joueur répète « open » tant qu'il n'a pas de réponse, éventuellement sur un autre serveur :
       // même demande = même connexion et même réponse (mêmes clés), sur le serveur qu'il utilise maintenant.
       if (c && c.k === k && !c.closedOnce) {
-        c.mq = mq;
+        c.mq = mq; c.server = mq.server;
         if (c.okMsg) mq.publish(c.topicOut, c.okMsg);
         return;
       }
       if (c) { this.conns.delete(m.c); c.closeLocal(); }
       c = new RelayConn(mq, base(this.code) + '/c/' + m.c);
       c.k = k;
+      c.server = mq.server;
       c.close = () => {
         if (this.conns.get(m.c) === c) this.conns.delete(m.c);
-        c.later(() => c.mq.publish(c.topicOut, JSON.stringify({ t: 'x' })));
+        c.later(() => c.mq && c.mq.publish(c.topicOut, JSON.stringify({ t: 'x' })));
         c.closeLocal();
       };
       this.conns.set(m.c, c);
@@ -261,12 +326,20 @@ export class RelayHub {
       })();
       return;
     }
-    if (!c || c.mq !== mq || !c.open) return;
+    if (!c) {
+      // Connexion inconnue (l'hôte a rechargé la page, ou l'a fermée pendant que le joueur ne regardait pas) :
+      // on le lui dit, il se reconnecte aussitôt au lieu d'attendre dans le vide.
+      if (m.t === 'e' || m.t === 'd') mq.publish(base(this.code) + '/c/' + m.c, JSON.stringify({ t: 'x' }));
+      return;
+    }
+    if (c.mq !== mq || !c.open) return;
     if (m.t === 'x') { this.conns.delete(m.c); c.closeLocal(); } else c.receive(m);
   }
 
   destroy() {
     this.dead = true;
+    window.removeEventListener('online', this.onOnline);
+    for (const t of this.timers.values()) clearTimeout(t);
     setTimeout(() => this.mqs.forEach((mq) => mq.close()), 500);
   }
 }

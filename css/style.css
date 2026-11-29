@@ -788,6 +788,11 @@ canvas.confetti.out { opacity: 0; }
 @keyframes shake { 0% { transform: translate(0, 0) rotate(0); } 25% { transform: translate(-4px, 2px) rotate(-4deg); } 50% { transform: translate(3px, -2px) rotate(3deg); } 75% { transform: translate(-2px, -3px) rotate(-2deg); } }
 @keyframes flash { 0%, 100% { background-color: var(--bg); } 50% { background-color: var(--bad); } }
 
+/* Mode allégé (télé, appareil lent : classe posée par index.html ou js/app.js) : pas de décorations animées ni de flous. */
+html.lite #theme-fx { display: none; }
+html.lite[data-anim] body::before { animation: none !important; }
+html.lite .mode-art, html.lite .mode-spark, html.lite .mode-card::before { animation: none !important; }
+html.lite *, html.lite *::before, html.lite *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 @media (prefers-reduced-motion: reduce) {
   #theme-fx { display: none; }
   html[data-anim] body::before { animation: none !important; }

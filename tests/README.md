@@ -62,6 +62,7 @@ et sort avec le code 1 en cas d'échec.
 | `online/reprise-jeux.test.cjs` | Chacun des 61 jeux en ligne est enregistré puis rechargé comme chez l'hôte : chaque joueur voit la même chose ; le Quiz repris enchaîne les questions. |
 | `unit/sauvegarde.test.mjs` | `js/online/save.js` : Set/Map conservés, fonctions refusées, minuteurs décalés, texte du bandeau « Reprendre ». |
 | `unit/accueil.test.mjs` | `js/finder.js` : nombre de joueurs de chaque jeu, filtre « On est combien ? », recherche (accents, « dés »), tirage au hasard. |
+| `relay/absence.test.cjs` | L'hôte quitte l'appli 25 s en plein Quiz (page qui dort + connexions au relais coupées, `broker.kill`) : « Alice a quitté l'appli un instant… », puis retour sans aucun « s'est déconnecté », 3 joueurs toujours là, même question, minuteur en pause ; les joueurs perdent leur serveur relais et reviennent seuls ; page de l'hôte rechargée → la partie reprend sans « Reprendre ». |
 | `relay/relay-real.manual.cjs` | **Manuel**, avec Internet : les vrais serveurs relais publics. Pas lancé par `run-all`. |
 
 ## Outils réutilisables (`lib/`)
@@ -76,7 +77,8 @@ et sort avec le code 1 en cas d'échec.
   `const t = await tvSim(); await t.load('/js/online/vote.js', 'voteTP', réglages, n)`, puis `t.act('B', action)`,
   `t.txt()` (texte de la télé), `t.fits()` (rien ne dépasse), `t.shot(nom)` (capture si `SHOTS=1`).
 - `mock-relay.cjs` : faux serveur MQTT 3.1.1 (via `routeWebSocket`) qui intercepte toutes les adresses de
-  `CONFIG.relayBrokers` + blocage de PeerJS. `relayWorld()` → `{ browser, phone(), broker, errors }`.
+  `CONFIG.relayBrokers` + blocage de PeerJS. `relayWorld()` → `{ browser, phone(), broker, errors }` ;
+  `broker.kill(/\/h$/)` coupe les connexions abonnées à un sujet (ici celles de l'hôte).
 - `check.cjs` : `check(condition, message, détail)`, `wait(ms)`, `run(async () => …)`.
 - `sort.cjs` : listes à classer en glissant (`js/sortable.js`) : `sortByDrag(page, zone, ordreVoulu)`, `dragTo(page, zone, de, vers)`,
   `shownOrder(zone)`, avec de vrais glisser-déposer à la souris.
