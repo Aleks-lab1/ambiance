@@ -348,6 +348,13 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
     (`sessionStorage` `ambiance:hosting` = code, sauvegarde de moins de 30 min).
 - Test : `relay/absence.test.cjs` (page de l'hôte bloquée 25 s + connexions au relais coupées par `broker.kill`).
 
+## Compteur de visiteurs (tableau de bord cheff.ch)
+- Petit script à la fin d'`index.html` : un numéro tiré au hasard par appareil et par jour (`localStorage` `cheff:visiteur`),
+  « je suis là » toutes les 30 s tant que la page est à l'écran, « je pars » quand elle est cachée ou quittée. Envoyé à
+  `track_visit` (Supabase du tableau de bord de cheff.ch, clé publique). **Seulement sur `ambiance.cheff.ch`** : rien en test ni
+  en local. Ne touche pas aux parties. Le même script est sur cheff.ch, Mes Frais et Mes Factures (seul `APP` change) ; le
+  serveur et le tableau de bord sont dans le dépôt cheff.ch (`supabase/`, `dashboard/`).
+
 ## Chargement rapide (télé, vieux téléphones)
 - **Catalogue des jeux en ligne chargé en fond** (`js/online/catalogue.js` : `loadGames()`, `cat`, `onlineGame`, `localIdOf`) :
   `room.js` et `tv.js` n'importent plus `games.js` (62 jeux + contenu ≈ 1,6 Mo). L'écran Online / TV Mode s'affiche tout de
