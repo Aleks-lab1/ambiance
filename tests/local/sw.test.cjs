@@ -69,6 +69,15 @@ run(async () => {
   const imgHits = hits.filter((p) => p.startsWith('/img/'));
   check(hits.includes('/js/app.js') && imgHits.length === 0, `mise à jour : fichiers retéléchargés sauf les images (${hits.length} fichiers, ${imgHits.length} image)`, imgHits.slice(0, 5));
 
+  // Réglages : numéro de la version installée, et « Chercher une mise à jour » (ici, déjà la dernière).
+  await page.getByRole('button', { name: 'Réglages' }).click();
+  const verRow = page.locator('.version-row');
+  await verRow.getByRole('button', { name: 'Chercher une mise à jour' }).click();
+  await until(() => /dernière version/.test(document.querySelector('.version-row')?.textContent || ''), 10000);
+  const verTxt = await verRow.textContent();
+  check(/Version test0u/.test(verTxt) && /dernière version/.test(verTxt), 'réglages : version installée affichée, « Chercher une mise à jour » répond', verTxt);
+  await page.getByRole('button', { name: 'Fermer' }).click(); await W(300);
+
   // Hors ligne : l'accueil (3 modes illustrés) puis la liste des jeux « Local » s'affichent avec toutes leurs images.
   online = false;
   await page.reload();

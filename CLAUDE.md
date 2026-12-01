@@ -376,6 +376,10 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   `room.js` ou `tv.js`.
 - Service worker enregistré **6 s après le chargement, au calme** (`whenCalm` de `app.js`), tout de suite s'il contrôle déjà la
   page. Page (`navigate`) : réseau d'abord, mais la copie en cache s'ouvre si le réseau ne répond pas en 3 s.
+  Le reste (JS, CSS) vient du cache : un téléphone qui revient affiche d'abord l'ancienne version, puis le nouveau service
+  worker s'installe et **l'accueil se recharge tout seul** (quelques secondes ; en pleine partie : toast « Recharger »).
+  **Réglages, tout en bas** : « Version xxxxxx » (= `VERSION` de `sw.js`, 6 premiers caractères) et « Chercher une mise à
+  jour » (`versionRow`) : pour vérifier quelle version a un téléphone quand l'utilisateur ne voit pas une mise à jour.
 - **Mode allégé** `html.lite` : posé par `index.html` (télé reconnue au navigateur, ≤ 2 cœurs, `localStorage` `ambiance:lite`
   = `1`/`0` pour forcer) ou par `app.js` (moins de 30 images/s sur l'accueil, pour la visite). Coupe les particules du thème,
   le fond animé, les animations des cases de l'accueil et les flous (`backdrop-filter`). Les jeux ne changent pas.

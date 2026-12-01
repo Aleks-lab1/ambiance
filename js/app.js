@@ -489,6 +489,35 @@ async function openThemes() {
   else toast(`${themeById(settings.theme).emoji} Thème « ${themeById(settings.theme).name} » appliqué`, 1800);
 }
 
+/**
+ * Version installée (nom du cache du service worker, même numéro que VERSION de sw.js) et bouton pour chercher une
+ * mise à jour tout de suite. Une nouvelle version recharge l'accueil toute seule (controllerchange, plus bas).
+ */
+function versionRow() {
+  const row = h('p', { class: 'muted tiny center version-row' });
+  if (!('serviceWorker' in navigator) || !window.caches || !navigator.serviceWorker.controller) return row;
+  const txt = h('span');
+  caches.keys().then((keys) => {
+    const v = keys.filter((k) => k.startsWith('ambiance-') && !k.startsWith('ambiance-img-')).pop();
+    if (v) txt.textContent = `Version ${v.slice(9, 15)} · `;
+  }).catch(() => {});
+  const btn = h('button', { class: 'link-btn', onclick: async () => {
+    btn.disabled = true;
+    setText(btn, 'Recherche…');
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      await reg.update();
+      if (reg.waiting) reg.waiting.postMessage('skipWaiting');
+      setText(btn, reg.installing || reg.waiting ? 'Mise à jour en cours, l\'appli va se recharger…' : 'C\'est la dernière version');
+    } catch {
+      setText(btn, 'Pas de réseau : réessayer');
+      btn.disabled = false;
+    }
+  } }, 'Chercher une mise à jour');
+  row.append(txt, btn);
+  return row;
+}
+
 async function openSettings() {
   const t = themeById(settings.theme);
   const themeBtn = h('button', { class: 'btn btn-soft theme-btn', onclick: async () => {
@@ -510,6 +539,7 @@ async function openSettings() {
     h('p', { class: 'muted tiny' }, 'Ambiance mémorise les cartes déjà tirées pour ne pas les répéter d\'une soirée à l\'autre.'),
     h('p', { class: 'muted tiny center' }, 'Ambiance · fonctionne hors ligne une fois installé · le jeu en ligne utilise une connexion directe entre téléphones (WebRTC) ou, à défaut, un relais public avec messages chiffrés.'),
     h('p', { class: 'muted tiny center' }, 'Illustrations des jeux : game-icons.net (Lorc, Delapouite et leurs contributeurs, licence CC BY 3.0). Icônes : Phosphor Icons (licence MIT). Main du 4 en ligne : Fluent Emoji de Microsoft (licence MIT). Police des titres : Fredoka (licence OFL).'),
+    versionRow(),
   );
   await modal({ title: '⚙️ Réglages', content, actions: [{ label: 'Fermer', value: true, primary: true }] });
   if (!current) renderHome();

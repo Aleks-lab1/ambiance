@@ -202,6 +202,7 @@ details.panel[open] summary { margin-bottom: 10px; }
 .online-banner .deco { position: absolute; right: -6px; top: -6px; font-size: 76px; opacity: .25; transform: rotate(12deg); }
 .online-banner .btn { background: rgba(255, 255, 255, .95); color: #2a1a5e; }
 .online-banner .btn.btn-ghost { background: rgba(0, 0, 0, .18); color: #fff; border-color: rgba(255, 255, 255, .35); }
+.link-btn { border: 0; background: none; padding: 0; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .online-banner .tv-link { display: block; margin: 12px auto 0; border: 0; background: none; color: #fff; font-weight: 700; font-size: 14px; opacity: .92; text-decoration: underline; text-underline-offset: 3px; }
 
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
