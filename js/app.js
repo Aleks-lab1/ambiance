@@ -336,6 +336,51 @@ const MODES = [
   { id: 'tv', name: 'TV Mode', sub: ['La télé affiche,', 'les téléphones jouent'], more: 'On scanne le QR code', go: () => openScreen('online', { tv: true }) },
 ];
 
+// Phrase sous le logo : une au hasard à chaque retour sur l'accueil.
+const TAGLINES = [
+  (n) => `${n} jeux pour mettre le feu à ta soirée 🎉`,
+  (n) => `${n} jeux, zéro excuse pour s'ennuyer`,
+  (n) => `${n} jeux et pas une seule règle de 40 pages`,
+  () => 'Attention : fous rires possibles',
+  () => 'Le pion blanc triche, tout le monde le sait',
+  () => 'Testé sur des amis. Ils sont encore amis.',
+  () => 'Ce soir, quelqu\'un va tricher. Sûrement toi.',
+];
+
+/** Logo de l'accueil : touché, ses lettres sautent l'une après l'autre en jouant une petite gamme (do ré mi…). */
+function bouncyLogo() {
+  const letters = [...'Ambiance'].map((c) => h('span', null, c));
+  const logo = h('div', { class: 'logo logo-wave', role: 'img', 'aria-label': 'Ambiance' }, letters);
+  // Chaque lettre porte le dégradé du mot entier, décalé à sa place : il reste continu quand elles sautent.
+  const fit = () => {
+    const x0 = letters[0].offsetLeft, last = letters[letters.length - 1];
+    const w = last.offsetLeft + last.offsetWidth - x0;
+    if (w > 0) letters.forEach((l) => { l.style.backgroundSize = `${w}px 100%`; l.style.backgroundPosition = `${x0 - l.offsetLeft}px 0`; });
+  };
+  requestAnimationFrame(fit);
+  if (document.fonts) document.fonts.ready.then(fit);
+  const NOTES = [523.25, 587.33, 659.25, 698.46, 783.99, 880, 987.77, 1046.5];
+  let busy = false;
+  logo.addEventListener('click', () => {
+    if (busy) return;
+    busy = true;
+    sfx.unlock();
+    fit();
+    letters.forEach((l, i) => {
+      const r = i % 2 ? 7 : -7;
+      if (!calm() && l.animate) {
+        l.animate([
+          { transform: 'none' }, { transform: `translateY(-16px) rotate(${r}deg)`, offset: .35, easing: 'ease-in' },
+          { transform: 'translateY(1px) scale(1.1, .86)', offset: .7 }, { transform: 'none' },
+        ], { duration: 440, delay: i * 65, easing: 'ease-out' });
+      }
+      setTimeout(() => sfx.note(NOTES[i], .22), i * 65);
+    });
+    setTimeout(() => { busy = false; }, letters.length * 65 + 440);
+  });
+  return logo;
+}
+
 function renderHome() {
   document.title = 'Ambiance — jeux de soirée';
   // Partie en ligne coupée (appli fermée, téléphone verrouillé…) : on propose de la reprendre.
@@ -398,11 +443,12 @@ function renderHome() {
   });
   const screen = h('div', { class: 'screen home' },
     h('div', { class: 'home-head' },
-      h('div', null, h('div', { class: 'logo' }, 'Ambiance'), h('div', { class: 'tagline' }, `${GAMES.length} jeux pour mettre le feu à ta soirée 🎉`)),
-      h('button', { class: 'icon-btn', 'aria-label': 'Réglages', onclick: openSettings }, '⚙️')),
+      h('div', null, bouncyLogo(), h('div', { class: 'tagline' }, TAGLINES[Math.floor(Math.random() * TAGLINES.length)](GAMES.length))),
+      h('button', { class: 'icon-btn gear-btn', 'aria-label': 'Réglages', onclick: openSettings }, '⚙️')),
     resumeSlot,
     h('div', { class: 'modes' }, cards),
     installSlot,
+    h('p', { class: 'home-foot' }, 'Aucun pion n\'a été maltraité pendant la fabrication de cette appli.'),
   );
   mount(screen);
   // Une seule mise en scène au chargement (les plateaux surgissent, les pions tombent, puis les histoires se suivent), puis de temps en temps une case rejoue la

@@ -342,6 +342,48 @@ details.panel[open] summary { margin-bottom: 10px; }
 .m-qr { fill: var(--ink); }
 .m-screen { transform-box: fill-box; transform-origin: 50% 50%; }
 .m-blink { fill: #fff; opacity: 0; }
+/* Détails marrants des cases : dé, confettis, chapeau de fête, téléphone qui vibre, palmier, chat sur la télé. */
+.m-dt { fill: #fff; }
+.m-dl { fill: #ebe5f8; }
+.m-dr { fill: #cfc6ea; }
+.m-dt, .m-dl, .m-dr { stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; }
+.m-pip { fill: var(--ink); }
+.m-hatc { fill: #ffd84d; stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; }
+.m-hats { fill: none; stroke: #ff4d8d; stroke-width: 2.6; }
+.m-pom { fill: #fff; stroke: var(--ink); stroke-width: 2; }
+.m-buzz { fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; opacity: 0; }
+.m-shake { transform-box: fill-box; transform-origin: 50% 50%; }
+.m-trunko { fill: none; stroke: var(--ink); stroke-width: 7; stroke-linecap: round; }
+.m-trunk { fill: none; stroke: #d0914f; stroke-width: 3.4; stroke-linecap: round; }
+.m-leaf { fill: #3fcf72; stroke: var(--ink); stroke-width: 1.8; stroke-linejoin: round; }
+.m-nut { fill: #8a5a2b; stroke: var(--ink); stroke-width: 1.6; }
+.m-cat { transform-box: fill-box; transform-origin: 50% 100%; }
+.m-catb { fill: #ff9a3c; stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; }
+.m-stripe { fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; opacity: .5; }
+.m-eye { fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-linecap: round; }
+.m-tailo { fill: none; stroke: var(--ink); stroke-width: 5.8; stroke-linecap: round; }
+.m-tail { fill: none; stroke: #ff9a3c; stroke-width: 2.4; stroke-linecap: round; }
+.m-tailg { transform-box: view-box; transform-origin: 124px 13px; animation: mTail 3.4s ease-in-out infinite; }
+.m-z { font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 10px; fill: var(--ink); opacity: .5; animation: mZ 2.6s ease-in-out infinite; }
+.m-zz .m-z2 { font-size: 13px; animation-delay: -1.3s; }
+/* Doigt gardé appuyé : les pions trépignent. */
+.mode-card.is-held .m-pawn { animation: mTrample .08s linear infinite alternate; }
+@keyframes mTail { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(9deg); } }
+@keyframes mZ { 0%, 100% { translate: 0 0; } 50% { translate: 1px -2px; } }
+@keyframes mTrample { from { translate: -.8px 0; } to { translate: .8px -.7px; } }
+@media (prefers-reduced-motion: reduce) { .m-tailg, .m-z, .mode-card.is-held .m-pawn { animation: none; } }
+html.lite .m-tailg, html.lite .m-z { animation: none; }
+/* Logo qui saute en musique, roue des réglages qui tourne, petit mot en bas de l'accueil. */
+.logo-wave { display: inline-block; cursor: pointer; background: none; }
+.logo-wave span {
+  display: inline-block; white-space: pre;
+  background-image: var(--logo, linear-gradient(90deg, #ffd166, #ff4d8d 45%, #9b7bff)); background-repeat: no-repeat;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.gear-btn .ic { transition: rotate .7s cubic-bezier(.3, 1.6, .5, 1); }
+.gear-btn:active .ic { rotate: 120deg; transition-duration: .25s; }
+@media (hover: hover) and (pointer: fine) { .gear-btn:hover .ic { rotate: 90deg; } }
+.home-foot { margin: 4px 0 0; text-align: center; font-size: 12px; color: var(--muted); opacity: .75; }
 @keyframes modeIn { from { transform: translateY(28px) scale(.96); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .mode-card { animation: none; } .mode-face, .m-pawn { transition: none !important; } }
 /* Case étroite (petits téléphones) : la scène se serre un peu pour laisser la place à la pastille. */

@@ -133,6 +133,15 @@ run(async () => {
   await page.mouse.move(mbox.x + 40, mbox.y - 60); await page.mouse.up(); await W(400);
   const upY = await mid();
   check(downY - upY >= 5 && /#?\/?$/.test(new URL(page.url()).hash || '/'), `accueil : la case s'enfonce puis remonte (${(downY - upY).toFixed(1)} px)`, page.url());
+  // Détails marrants : doigt gardé appuyé = les pions trépignent (puis s'arrêtent) ; chapeau, palmier, chat ; logo qui saute.
+  await page.mouse.move(mbox.x + 40, mbox.y + 40); await page.mouse.down(); await W(850);
+  const held = await page.locator('.mode-online.is-held').count();
+  await page.mouse.move(mbox.x + 40, mbox.y - 60); await page.mouse.up(); await W(200);
+  check(held === 1 && !(await page.locator('.mode-card.is-held').count()), 'accueil : doigt gardé appuyé, les pions trépignent puis s\'arrêtent');
+  const fun = await page.evaluate(() => ['.m-hat', '.m-die', '.m-palm', '.m-cat', '.m-zz'].map((c) => document.querySelectorAll(c).length));
+  check(fun.every((n) => n === 1), 'accueil : chapeau de fête, dé, palmier, chat qui dort sur la télé', fun);
+  await page.locator('.logo-wave').click(); await W(900);
+  check(/#?\/?$/.test(new URL(page.url()).hash || '/') && (await page.locator('.home-foot').count()) === 1, 'accueil : le logo saute (on reste sur l\'accueil), petit mot en bas');
   const localIds = await page.evaluate(async () => (await import('/js/games/index.js')).LOCAL_GAMES.map((g) => g.id));
   check(localIds.length === ids.length - 8 && !['quiaecrit', 'danssatete', 'quisuisje', 'punchlines', 'telephone', 'dico', 'menteur', 'foule'].some((x) => localIds.includes(x)), `Local : ${localIds.length} jeux, sans les 7 jeux qui n'existent qu'en ligne ni Dans la foule (TV Mode)`);
   await page.locator('.mode-card', { hasText: 'Local' }).click(); await W(600);

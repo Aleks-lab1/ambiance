@@ -84,6 +84,13 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
     Local : un plateau, un seul téléphone qui saute de pion en pion (pointillés = prochaine passe). Online : chacun sur sa
     petite île, reliés au code du salon (lettres en tuiles). TV Mode : la télé au fond du plateau affiche le QR code, les pions
     tiennent leur téléphone comme une manette.
+  - **Détails marrants** : pion blanc en chapeau de fête, dé et confettis sur le plateau de Local ; le téléphone vibre avant
+    d'être passé et, une fois sur trois environ, le pion blanc le garde pour lui (il le lance en l'air, le rattrape et se
+    dandine : « le pion blanc triche ») ; Online : un joueur sur son île à palmier ; TV Mode : un chat roux dort sur la télé
+    (queue qui bouge, « z »), il sursaute quand la télé s'allume ; doigt gardé appuyé : les pions trépignent (`.is-held`).
+    Hors des cases : le logo (`bouncyLogo`) fait sauter ses lettres en jouant do ré mi… quand on le touche (dégradé posé
+    sur chaque lettre), la phrase sous le logo est tirée au hasard (`TAGLINES`), la roue ⚙️ tourne, petit mot en bas
+    (`.home-foot`). Rester léger : quelques clins d'œil, pas de décor qui bouge partout.
   - **Mouvement** : une entrée en scène au chargement (`intro` : les plateaux surgissent, les pions tombent un par un et leur
     ombre grandit, puis les 3 histoires à la suite), puis une case à la fois toutes les 5,2 s, au survol de la souris et à
     l'appui. Rien en animations réduites (`calm()`), pas de tour automatique en mode allégé (`html.lite`).

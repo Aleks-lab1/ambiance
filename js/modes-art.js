@@ -6,6 +6,10 @@
 // Au chargement, les plateaux surgissent et les pions tombent dessus (`intro`) ; chaque scène a aussi une petite histoire
 // (`play`) : à l'appui, au survol de la souris et de temps en temps pour donner envie. Styles : css/style.css
 // (« Cases des modes »).
+// Détails marrants : chapeau de fête du pion blanc, dé et confettis sur le plateau, téléphone qui vibre avant d'être
+// passé (et le pion blanc qui le garde parfois pour lui : il triche), un joueur en ligne depuis son île à palmier, un
+// chat qui dort sur la télé (sa queue bouge, il sursaute quand la télé s'allume), pions qui trépignent si on garde le
+// doigt appuyé.
 
 // Les trois mêmes joueurs dans les trois scènes.
 const CAST = ['#8f73ff', '#ffffff', '#3b7cff'];
@@ -61,6 +65,36 @@ function board(cx, cy, w, t, n = 4) {
   return `<g class="m-board"><path class="m-bl" d="${left}"/><path class="m-br" d="${right}"/><path class="m-bt" d="${top}"/>`
     + `<path class="m-ba" d="${cells}"/><path class="m-bo" d="${top}"/></g>`;
 }
+
+/** Petit dé posé sur le plateau (vu en perspective comme lui), centré en (cx, cy), demi-largeur s. */
+function die(cx, cy, s) {
+  const h = s / 2, t = s * .95;
+  const pip = (x, y) => `<ellipse class="m-pip" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${(s * .14).toFixed(2)}" ry="${(s * .08).toFixed(2)}"/>`;
+  const side = (x, y) => `<circle class="m-pip" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(s * .1).toFixed(2)}"/>`;
+  return '<g class="m-die">'
+    + `<path class="m-dl" d="M${cx - s} ${cy}L${cx} ${cy + h}L${cx} ${cy + h + t}L${cx - s} ${cy + t}Z"/>`
+    + `<path class="m-dr" d="M${cx} ${cy + h}L${cx + s} ${cy}L${cx + s} ${cy + t}L${cx} ${cy + h + t}Z"/>`
+    + `<path class="m-dt" d="M${cx} ${cy - h}L${cx + s} ${cy}L${cx} ${cy + h}L${cx - s} ${cy}Z"/>`
+    + pip(cx, cy - h * .5) + pip(cx, cy) + pip(cx, cy + h * .5)
+    + side(cx - s * .72, cy + t * .3) + side(cx - s * .28, cy + h * .62 + t * .62)
+    + side(cx + s * .5, cy + h * .5 + t * .5) + '</g>';
+}
+/** Confettis tombés sur le plateau : [x, y, angle, couleur]. */
+const confetti = (list) => `<g class="m-confetti">${list.map(([x, y, a, c]) => `<rect x="${x - 2.4}" y="${y - 1.2}" width="4.8" height="2.4" rx=".6" fill="${c}" transform="rotate(${a} ${x} ${y})"/>`).join('')}</g>`;
+/** Chapeau de fête (dans le repère du pion : posé de travers sur sa tête). */
+const HAT = '<g class="m-hat"><path class="m-hatc" d="M-8-43.8 6.8-46.2 1.2-64Z"/>'
+  + '<path class="m-hats" d="M-4.96-50.47 4.95-52.07M-2.3-56.3 3.33-57.24"/><circle class="m-pom" cx="1.2" cy="-64.5" r="3.2"/></g>';
+/** Palmier (Online : un des joueurs joue depuis son île). */
+const PALM = '<g class="m-palm"><path class="m-trunko" d="M13 134C11 121 13 109 19 100"/><path class="m-trunk" d="M13 134C11 121 13 109 19 100"/>'
+  + '<path class="m-leaf" d="M19 100C14 93 7 92 1.5 96C7 95 13 96 19 100Z"/><path class="m-leaf" d="M19 100C17 91 20 84 26 81C23 87 21 93 19 100Z"/>'
+  + '<path class="m-leaf" d="M19 100C25 93 32 93 37 97C31 96 25 97 19 100Z"/><path class="m-leaf" d="M19 100C12 100 6 105 5 112C9 106 14 103 19 100Z"/>'
+  + '<path class="m-leaf" d="M19 100C26 100 31 105 32 111C28 106 24 103 19 100Z"/>'
+  + '<circle class="m-nut" cx="17" cy="102.6" r="2.5"/><circle class="m-nut" cx="21.6" cy="103" r="2.5"/></g>';
+/** Chat qui dort sur la télé (queue qui pend devant l'écran ; ses petits « z » sont dessinés à côté). */
+const CAT = '<g class="m-cat"><g class="m-tailg"><path class="m-tailo" d="M124 13C132 13.5 134 23 130 31"/><path class="m-tail" d="M124 13C132 13.5 134 23 130 31"/></g>'
+  + '<path class="m-catb" d="M101 16.5C101 8.5 107.5 5.5 114 5.5C120.5 5.5 127 9 127 16.5Z"/><path class="m-stripe" d="M115.5 6.5v4M121 8.2v3.8"/>'
+  + '<path class="m-catb" d="M97.6 8.6 97.4 1.4 102.6 5.2ZM105.4 5.2 110.6 1.4 110.4 8.6Z"/><circle class="m-catb" cx="104" cy="10.6" r="6"/>'
+  + '<path class="m-eye" d="M100.4 10.4q1.5 1.3 3 0M104.6 10.4q1.5 1.3 3 0"/></g>';
 
 const svg = (u, body) => `<svg viewBox="0 0 170 170" preserveAspectRatio="xMidYMax meet">${defs(u)}${body}</svg>`;
 
@@ -145,15 +179,20 @@ function localScene() {
   const holder0 = 1;
   const [cx, cy] = carryAt(holder0);
   const html = svg('l', board(86, 116, 74, 12)
+    + confetti([[68, 101, 25, '#ffd84d'], [104, 99, -30, '#8f73ff'], [36, 117, 60, '#2fd4b6'], [112, 137, -15, '#3b7cff'], [58, 139, 40, '#ff4d8d'], [131, 112, 75, '#ffd84d']])
+    + die(100, 104, 6.5)
     + `<path class="m-dash m-pass" d="${passPath(holder0, 2)}"/>`
-    + LX.map((x, i) => pawn('l', x, LY[i], CAST[i])).join('')
-    + `<g class="m-carry" style="transform: translate(${cx}px, ${cy}px) rotate(-10deg)"><g class="m-rise"><g transform="scale(.82)">`
-    + `${phone('<text class="m-q" y="5.5" text-anchor="middle">?</text>')}</g></g></g>`);
+    + LX.map((x, i) => pawn('l', x, LY[i], CAST[i], { held: i === 1 ? HAT : '' })).join('')
+    + `<g class="m-carry" style="transform: translate(${cx}px, ${cy}px) rotate(-10deg)"><path class="m-buzz" d="M-14.5-6q-3 6 0 12M14.5-6q3 6 0 12M-18.5-9q-4.5 9 0 18M18.5-9q4.5 9 0 18"/>`
+    + '<g class="m-rise"><g class="m-shake"><g transform="scale(.82)">'
+    + `${phone('<text class="m-q" y="5.5" text-anchor="middle">?</text>')}</g></g></g></g>`);
   return {
     html,
     setup(root) {
       let holder = holder0;
       const carry = root.querySelector('.m-carry');
+      const shake = root.querySelector('.m-shake');
+      const buzz = root.querySelector('.m-buzz');
       const pass = root.querySelector('.m-pass');
       const pawns = root.querySelectorAll('.m-pawn');
       let busy = false;
@@ -161,10 +200,13 @@ function localScene() {
         play(strong = false) {
           if (busy) return;
           busy = true;
-          const from = holder, to = (holder + 1) % 3;
+          const from = holder;
+          // De temps en temps, le pion blanc garde le téléphone pour lui (il triche) : il le lance en l'air et le rattrape.
+          const cheat = !strong && from === 1 && Math.random() < .35;
+          const to = cheat ? from : (from + 1) % 3;
           const [x0, y0] = carryAt(from), [x1, y1] = carryAt(to);
-          const lift = LIFT(to) * (strong ? 1.3 : 1);
-          const turn = to === 0 ? -360 : 360;
+          const lift = (cheat ? 28 : LIFT(to)) * (strong ? 1.3 : 1);
+          const turn = to === 0 || cheat ? -360 : 360;
           const frames = [];
           for (let k = 0; k <= 20; k++) {
             const t = k / 20;
@@ -173,13 +215,21 @@ function localScene() {
             frames.push({ transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${(-10 + turn * e).toFixed(1)}deg)` });
           }
           const dur = to === 0 ? 760 : 600;
-          hop(pawns[from], 0, .5);
-          anim(pass, [{ opacity: .55 }, { opacity: 0, offset: .25 }, { opacity: 0 }], { duration: dur + 200 });
+          // Le téléphone vibre d'abord (« à toi ! ») ; à l'appui, il part tout de suite.
+          const wait = strong ? 0 : 380;
+          if (wait) {
+            anim(shake, [0, 1, 2, 3, 4, 5, 6, 7, 8].map((k) => ({ transform: k % 8 ? `translateX(${k % 2 ? 1.6 : -1.6}px) rotate(${k % 2 ? 7 : -7}deg)` : 'none' })), { duration: wait, easing: 'linear' });
+            anim(buzz, [{ opacity: 0 }, { opacity: .8, offset: .15 }, { opacity: .8, offset: .85 }, { opacity: 0 }], { duration: wait });
+          }
+          hop(pawns[from], wait, .5);
+          anim(pass, [{ opacity: .55 }, { opacity: 0, offset: .25 }, { opacity: 0 }], { duration: dur + 200, delay: wait });
           carry.style.transform = `translate(${x1}px, ${y1}px) rotate(-10deg)`;
-          anim(carry, frames, { duration: dur, easing: 'linear' });
-          hop(pawns[to], dur - 120, strong ? 1.3 : 1);
+          anim(carry, frames, { duration: dur, delay: wait, easing: 'linear', fill: 'backwards' });
+          if (cheat) {
+            anim(pawns[1], [{ transform: 'none' }, { transform: 'rotate(-12deg)' }, { transform: 'rotate(11deg)' }, { transform: 'rotate(-8deg)' }, { transform: 'rotate(5deg)' }, { transform: 'none' }], { duration: 640, delay: wait + dur - 60, easing: 'ease-in-out' });
+          } else hop(pawns[to], wait + dur - 120, strong ? 1.3 : 1);
           holder = to;
-          setTimeout(() => { pass.setAttribute('d', passPath(to, (to + 1) % 3)); busy = false; }, dur + 120);
+          setTimeout(() => { pass.setAttribute('d', passPath(to, (to + 1) % 3)); busy = false; }, wait + dur + (cheat ? 640 : 120));
         },
       };
     },
@@ -192,7 +242,7 @@ const CODE = 'KWPZ';
 function onlineScene() {
   const held = `<g class="m-held" transform="translate(13 -19) rotate(10) scale(.62)">${phone()}</g>`;
   const ends = OX.map((x, i) => [x + 11, OY[i] - 38]);
-  const html = svg('o', OX.map((x, i) => board(x, OY[i] + 1, 27, 9, 2)).join('')
+  const html = svg('o', OX.map((x, i) => board(x, OY[i] + 1, 27, 9, 2)).join('') + PALM
     + ends.map(([x, y]) => `<path class="m-dash m-link" d="M88 33C88 58 ${x} ${y - 26} ${x} ${y}"/>`).join('')
     + [...CODE].map((c, i) => `<g class="m-tile m-rise"><rect x="${49 + i * 20}" y="9" width="17" height="21" rx="4.5"/><text x="${57.5 + i * 20}" y="25" text-anchor="middle">${c}</text></g>`).join('')
     + OX.map((x, i) => pawn('o', x, OY[i], CAST[i], { held })).join('')
@@ -228,10 +278,12 @@ function tvScene() {
     + '<rect class="m-ph" x="-21" y="-12" width="42" height="24" rx="5.5"/><rect class="m-scr" x="-17" y="-8.5" width="34" height="17" rx="2.5"/>'
     + '<path class="m-padx" d="M-9.5-4.5v9M-14 0h9"/><circle class="m-btn" cx="7" cy="-2.5" r="2.4"/><circle class="m-btn" cx="11.5" cy="2.5" r="2.4"/></g>';
   const html = svg('t', board(88, 122, 72, 11)
-    + '<g class="m-rise"><path class="m-leg" d="M74 80l-3 15M102 80l3 15"/>'
-    + '<rect class="m-tv" x="41" y="11" width="94" height="70" rx="9"/>'
-    + `<g class="m-screen"><rect class="m-tvscr" x="47.5" y="17.5" width="81" height="57" rx="4"/>${qr(64, 22, 48)}</g>`
-    + '<rect class="m-blink" x="47.5" y="17.5" width="81" height="57" rx="4"/></g>'
+    + '<g class="m-rise"><path class="m-leg" d="M74 86l-3 14M102 86l3 14"/>'
+    + '<rect class="m-tv" x="41" y="25" width="94" height="62" rx="9"/>'
+    + `<g class="m-screen"><rect class="m-tvscr" x="47.5" y="31.5" width="81" height="49" rx="4"/>${qr(67, 35, 42)}</g>`
+    + `<rect class="m-blink" x="47.5" y="31.5" width="81" height="49" rx="4"/>`
+    + `<g class="m-zz"><text class="m-z" x="84" y="20">z</text><text class="m-z m-z2" x="75" y="12">z</text></g>`
+    + `<g transform="translate(114 25.6) scale(1.4) translate(-114 -16.5)">${CAT}</g></g>`
     + TX.map((x, i) => pawn('t', x, TY[i], CAST[i], { held: pad })).join(''));
   return {
     html,
@@ -240,8 +292,16 @@ function tvScene() {
       const blink = root.querySelector('.m-blink');
       const pawns = root.querySelectorAll('.m-pawn');
       const pads = root.querySelectorAll('.m-held .m-scr');
+      const cat = root.querySelector('.m-cat');
+      const zz = root.querySelector('.m-zz');
       return {
         play(strong = false) {
+          // La télé s'allume : le chat qui dormait dessus sursaute (et se rendort un peu plus tard).
+          anim(cat, [
+            { transform: 'none' }, { transform: 'translateY(-12px) scale(.94, 1.12)', offset: .32, easing: 'ease-in' },
+            { transform: 'scale(1.14, .84)', offset: .62 }, { transform: 'scale(.98, 1.03)', offset: .8 }, { transform: 'none' },
+          ], { duration: 560, delay: 60, easing: 'ease-out' });
+          anim(zz, [{ opacity: 1 }, { opacity: 0, offset: .05 }, { opacity: 0, offset: .85 }, { opacity: 1 }], { duration: 2800 });
           anim(screen, [{ transform: 'scale(1, .02)', opacity: 1 }, { transform: 'scale(1, .02)', offset: .2 }, { transform: 'scale(1, 1)' }], { duration: 420, easing: 'cubic-bezier(.2, .9, .3, 1.2)' });
           anim(blink, [{ opacity: 1 }, { opacity: .9, offset: .3 }, { opacity: 0 }], { duration: 520, easing: 'ease-out' });
           [0, 1, 2].forEach((i) => {
@@ -283,8 +343,9 @@ export function modeScene(id) {
  * de voir le bouton remonter). À la souris, la case s'incline vers le pointeur et la scène glisse un peu (profondeur).
  */
 export function pressable(card, { play, onDown, onGo }) {
-  let leaving = false;
-  const release = () => card.classList.remove('is-down');
+  let leaving = false, impatient = 0;
+  // Doigt gardé appuyé : au bout d'un moment, les pions trépignent d'impatience.
+  const release = () => { clearTimeout(impatient); card.classList.remove('is-down', 'is-held'); };
   const at = (e) => {
     const b = card.getBoundingClientRect();
     return [Math.max(-1, Math.min(1, ((e.clientX - b.left) / b.width) * 2 - 1)), Math.max(-1, Math.min(1, ((e.clientY - b.top) / b.height) * 2 - 1))];
@@ -293,6 +354,8 @@ export function pressable(card, { play, onDown, onGo }) {
     if (e.button || leaving) return;
     card.style.setProperty('--tilt', `${(at(e)[0] * .9).toFixed(2)}deg`);
     card.classList.add('is-down');
+    clearTimeout(impatient);
+    impatient = setTimeout(() => card.classList.add('is-held'), 650);
     onDown?.();
   });
   card.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') play(); });
