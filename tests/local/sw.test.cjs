@@ -74,8 +74,8 @@ run(async () => {
   await page.reload();
   await page.waitForSelector('.mode-card');
   await W(500);
-  const modes = await page.evaluate(async () => { await document.fonts.ready; const l = [...document.querySelectorAll('.mode-card img.mode-art')]; return { n: l.length, ok: l.filter((i) => i.complete && i.naturalWidth > 0).length, font: document.fonts.check('700 40px Fredoka') }; });
-  check(modes.n === 3 && modes.ok === 3 && modes.font, `hors ligne : les 3 cases de l'accueil illustrées, police Fredoka chargée (${modes.ok}/3)`, modes);
+  const modes = await page.evaluate(async () => { await document.fonts.ready; const l = [...document.querySelectorAll('.mode-card .mode-scene svg')]; return { n: l.length, ok: l.filter((s) => s.getBoundingClientRect().width > 60).length, font: document.fonts.check('700 40px Fredoka') }; });
+  check(modes.n === 3 && modes.ok === 3 && modes.font, `hors ligne : les 3 cases de l'accueil avec leur scène, police Fredoka chargée (${modes.ok}/3)`, modes);
   await page.locator('.mode-card', { hasText: 'Local' }).click();
   await page.waitForSelector('.tile');
   const nLocal = await page.evaluate(async () => (await import('/js/games/index.js')).LOCAL_GAMES.length);

@@ -121,6 +121,16 @@ run(async () => {
   const ys = await page.locator('.mode-card').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
   check(JSON.stringify(modes) === '["Local","Online","TV Mode"]' && ys[0] < ys[1] && ys[1] < ys[2], 'accueil : Local, Online, TV Mode, de haut en bas', modes);
   check(!(await page.locator('.tile').count()), 'accueil : pas de liste de jeux (elle est dans « Local »)');
+  // Chaque case a sa scène dessinée (plus d'image) et s'enfonce sous le doigt : appuyer puis glisser hors de la case
+  // la fait remonter sans ouvrir le mode.
+  check((await page.locator('.mode-card .mode-scene svg .m-pawn').count()) === 9, 'accueil : 3 scènes de 3 pions');
+  const face = page.locator('.mode-online .mode-face');
+  const mbox = await page.locator('.mode-online').boundingBox();
+  await page.mouse.move(mbox.x + 40, mbox.y + 40); await page.mouse.down(); await W(120);
+  const downY = (await face.boundingBox()).y;
+  await page.mouse.move(mbox.x + 40, mbox.y - 60); await page.mouse.up(); await W(400);
+  const upY = (await face.boundingBox()).y;
+  check(downY - upY >= 5 && /#?\/?$/.test(new URL(page.url()).hash || '/'), `accueil : la case s'enfonce puis remonte (${(downY - upY).toFixed(1)} px)`, page.url());
   const localIds = await page.evaluate(async () => (await import('/js/games/index.js')).LOCAL_GAMES.map((g) => g.id));
   check(localIds.length === ids.length - 8 && !['quiaecrit', 'danssatete', 'quisuisje', 'punchlines', 'telephone', 'dico', 'menteur', 'foule'].some((x) => localIds.includes(x)), `Local : ${localIds.length} jeux, sans les 7 jeux qui n'existent qu'en ligne ni Dans la foule (TV Mode)`);
   await page.locator('.mode-card', { hasText: 'Local' }).click(); await W(600);

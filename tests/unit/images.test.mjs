@@ -7,7 +7,7 @@ const { check, done } = createRequire(import.meta.url)('../lib/check.cjs');
 
 const ROOT = new URL('../../', import.meta.url);
 const { GAMES } = await import('../../js/games/index.js');
-const { SCENES, MODE_CROPS } = await import('../../scripts/images/scenes.mjs');
+const { SCENES } = await import('../../scripts/images/scenes.mjs');
 const ids = GAMES.map((g) => g.id);
 
 const noScene = ids.filter((id) => !SCENES[id]);
@@ -46,8 +46,6 @@ check(existsSync(new URL('scripts/images/emoji/LICENSE', ROOT)), 'licence de l\'
 const { ICONS, EMOJI } = await import('../../js/icons-data.js');
 const noIcon = Object.entries(EMOJI).filter(([, v]) => !ICONS[v.split('#')[0]]).map(([k]) => k);
 check(!noIcon.length && Object.keys(EMOJI).length > 300, `icônes de l'interface : ${Object.keys(EMOJI).length} emojis remplacés, chacun a son dessin`, noIcon);
-// Les 3 cases de l'accueil : illustration découpée dans la maquette (gen-images.mjs modes), police Fredoka et sa licence.
-const modeBad = ['local', 'online', 'tv'].filter((m) => { const f = new URL(`img/ui/mode-${m}.webp`, ROOT); return !MODE_CROPS[m] || !existsSync(f) || readFileSync(f).toString('ascii', 8, 12) !== 'WEBP'; });
-check(!modeBad.length && existsSync(new URL('scripts/images/maquette-accueil.webp', ROOT)), 'accueil : maquette et illustration de chacun des 3 modes', modeBad);
+// Les 3 cases de l'accueil : scènes dessinées en SVG (js/modes-art.js), titres en Fredoka : la police et sa licence.
 check(['fonts/fredoka-700.woff2', 'fonts/fredoka-600.woff2', 'fonts/OFL.txt'].every((f) => existsSync(new URL(f, ROOT))), 'police Fredoka (titres des modes) et sa licence OFL présentes');
 done();

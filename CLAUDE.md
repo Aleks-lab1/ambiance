@@ -11,7 +11,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | Dossier | Rôle |
 |---|---|
 | `index.html`, `manifest.webmanifest`, `sw.js` | Page unique, manifeste PWA, service worker (**généré**, ne pas modifier à la main) |
-| `js/` | Cœur : `app.js` (accueil 3 modes, écran Local `#/local`, routes `#/…`, réglages), `modes-art.js` (cases des 3 modes de l'accueil : illustration, icône), `finder.js` (accueil : nombre de joueurs, recherche, au hasard, joués récemment), `ui.js` (helper DOM `h()`, `topbar`, `shuffle`…), `common.js` (`onlineBanner`, dés…), `themes.js`, `config.js` (PeerJS, relais), `store.js`, `players.js`, `sfx.js` |
+| `js/` | Cœur : `app.js` (accueil 3 modes, écran Local `#/local`, routes `#/…`, réglages), `modes-art.js` (cases des 3 modes de l'accueil : scènes de pions en SVG animées, bouton qui s'enfonce), `finder.js` (accueil : nombre de joueurs, recherche, au hasard, joués récemment), `ui.js` (helper DOM `h()`, `topbar`, `shuffle`…), `common.js` (`onlineBanner`, dés…), `themes.js`, `config.js` (PeerJS, relais), `store.js`, `players.js`, `sfx.js` |
 | `js/*-core.js` | Logique sans interface, partagée entre jeu local et en ligne : `bonmot-core.js`, `plateau-core.js`, `race-core.js`, `bingo-core.js`, `foule-core.js` (Dans la foule : place, passants, poussées, fontaines) |
 | `js/foule-art.js` | Dans la foule : dessin animé des bonshommes (formes `SHAPE_D` / `EYE_D`), de la place et des fontaines (`createScene`, `drawGuy`, `drawAvatar`) |
 | `js/icons.js`, `js/icons-data.js` | **Icônes de l'interface à la place des emojis** (voir « Icônes, pas d'emojis ») ; `icons-data.js` est **généré** par `scripts/gen-icons.mjs` |
@@ -21,7 +21,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `catalogue.js` (catalogue des jeux chargé en fond), `save.js` (partie enregistrée chez l'hôte, place du joueur), `tv.js` (écran télé), `relay.js` (relais MQTT chiffré), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Confidences, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non, Histoire folle), `foule.js` (Dans la foule, TV Mode seulement)…) |
 | `js/data/` | Contenu des jeux (questions, mots, défis…) : `ordre.js`, `quiaecrit.js`, `curseur.js`… et le dictionnaire généré `mots.js` |
 | `img/jeux/` | Image de chaque jeu pour l'accueil (`<id>.webp`), **générée** par `scripts/gen-images.mjs` : ne pas modifier à la main |
-| `img/ui/` | Images de l'interface : `main.webp` (main du 4 en ligne, emoji Fluent 3D 🫳 `1faf3`, recadré, compressé par Pillow), `mode-<id>.webp` (illustrations des 3 cases de l'accueil, découpées dans la maquette par `node scripts/gen-images.mjs modes`) |
+| `img/ui/` | Images de l'interface : `main.webp` (main du 4 en ligne, emoji Fluent 3D 🫳 `1faf3`, recadré, compressé par Pillow) |
 | `fonts/` | Police **Fredoka** (600, 700, licence OFL dans `OFL.txt`) pour les titres des cases de l'accueil |
 | `scripts/` | `gen-sw.mjs` (service worker), `gen-mots.mjs` (dictionnaire), `argot.txt` (argot/verlan ajoutés à la main), `gen-images.mjs` (images des jeux, compositions dans `images/scenes.mjs`, silhouettes game-icons.net dans `images/icons/` + `CREDITS.md`), `gen-icons.mjs` + `icons-map.mjs` (icônes de l'interface : table emoji → icône) |
 | `css/style.css` | Toute la feuille de style |
@@ -70,13 +70,21 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 
 ## Accueil : 3 modes (Local, Online, TV Mode)
 - L'accueil (`renderHome`, `js/app.js`) : logo + ⚙️, bandeau de reprise, puis **3 grandes cases empilées de haut en bas**
-  (`.mode-card`), **reproduites d'après la maquette de l'utilisateur** (`scripts/images/maquette-accueil.webp`, faite avec ChatGPT) :
-  - l'illustration de droite est **découpée dans la maquette** (`MODE_CROPS` de `scenes.mjs` : zone + bouts de lettres à effacer)
-    par `node scripts/gen-images.mjs modes` → `img/ui/mode-<id>.webp`, fondue vers la gauche (masque) et qui « respire » doucement ;
-  - le reste est refait en HTML/CSS (`js/modes-art.js`, styles « Cases des modes ») : fond assorti (rayons orange, bleu, violet),
-    icône au trait (téléphone, globe, télé), titre **Fredoka** blanc cerné (`--ink` de la case), sous-titre en 2 lignes, bouton foncé
-    « … › », étincelles, reflet qui balaie la case, petite profondeur à la souris (`parallax`). Couleurs fixes (pas de thème).
-  - Tailles en **`cqh`** relatives à `.mode-in` (couche intérieure `container-type: size` : un `<button>` ne peut pas être ce repère).
+  (`.mode-card`). L'ancienne version (illustrations 3D découpées dans une maquette ChatGPT, étincelles, reflets) faisait
+  « trop IA » : **plus d'images**, tout est dessiné en SVG dans `js/modes-art.js` (styles « Cases des modes ») :
+  - **gros bouton physique** : la face colorée (`.mode-face`) posée sur sa tranche plus foncée (`::before`, `--edge`) ; sous le
+    doigt elle descend sur la tranche (`.is-down`), les pions se tassent, son `clack` ; au lâcher elle remonte avec un rebond,
+    l'histoire de la scène se joue (pions qui sautent) et on part 240 ms après (`pressable`). Couleurs fixes, texte encre `--ink` :
+    Local corail, Online menthe, TV Mode jaune.
+  - **scène de pions** (`modeScene`, repère 170 × 170) : trois pions de jeu de société, toujours les mêmes joueurs (`CAST`).
+    Local : un seul téléphone qui saute de pion en pion (pointillés = prochaine passe). Online : chacun son téléphone, reliés au
+    code du salon (lettres en tuiles). TV Mode : la télé affiche le QR code, les pions tiennent leur téléphone comme une manette.
+  - **Mouvement** : une mise en scène au chargement (les 3 histoires à la suite), puis une case à la fois toutes les 5,2 s, au
+    survol de la souris et à l'appui. Rien en animations réduites (`calm()`), pas de tour automatique en mode allégé (`html.lite`).
+    Animations : Web Animations sur les éléments SVG (`transform-box`), état gardé dans le DOM (le téléphone reste chez son pion).
+  - Tailles en **`cqh`/`cqw`** relatives à `.mode-face` (`container-type: size` : un `<button>` ne peut pas être ce repère).
+    Grand écran paysage (≥ 860 px, ordinateur, télé) : les 3 cases **côte à côte** ; la face devient portrait et
+    `@container (orientation: portrait)` met la scène en haut, le texte en bas. Case étroite (≤ 345 px) : scène plus petite.
   Accès aux modes :
   - **Local** → `#/local` (`renderLocal`, `LOCAL_META`) : les jeux à un seul téléphone = `LOCAL_GAMES` (`GAMES` sans les 8 jeux
     `onlineOnly: true` : Qui a écrit ça, Dans sa tête, Qui suis-je, Punchlines, Téléphone dessiné, Dico bluff, Menteur, et Dans la foule

@@ -245,80 +245,93 @@ details.panel[open] summary { margin-bottom: 10px; }
 .badge.new { background: #fff; color: #e0245e; }
 .badge { font-size: 11px; font-weight: 800; background: rgba(0, 0, 0, .2); padding: 3px 7px; border-radius: 999px; backdrop-filter: blur(4px); }
 .section-title { font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
-/* ---------- Accueil : cases des modes, d'après la maquette (js/modes-art.js) ---------- */
+/* ---------- Accueil : les 3 cases des modes (js/modes-art.js) ---------- */
 @font-face { font-family: 'Fredoka'; src: url('../fonts/fredoka-700.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: swap; }
 @font-face { font-family: 'Fredoka'; src: url('../fonts/fredoka-600.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: swap; }
 .screen.home { min-height: 100vh; min-height: 100dvh; }
-.modes { flex: 1; display: flex; flex-direction: column; gap: 14px; min-height: min(620px, calc(100dvh - 150px)); }
+.modes { flex: 1; display: flex; flex-direction: column; gap: 16px; min-height: min(640px, calc(100dvh - 150px)); }
+/* Une case = un gros bouton : la face colorée posée sur sa tranche plus foncée. Sous le doigt, la face descend
+   sur la tranche et les pions se tassent ; au lâcher, elle remonte avec un petit rebond. Couleurs fixes (pas de thème). */
 .mode-card {
-  --px: 0; --py: 0; --ink: #5b1a12; --bg: linear-gradient(135deg, #fb5a26, #ff6d2c 55%, #ff4f3a);
-  position: relative; isolation: isolate; overflow: hidden; flex: 1; min-height: 150px; border: 0; border-radius: 26px; padding: 0;
-  text-align: left; color: #fff; font-family: 'Fredoka', var(--font, ui-rounded, system-ui, sans-serif);
-  background: #6d28d9; box-shadow: 0 10px 26px rgba(30, 10, 80, .28);
-  transition: transform .15s ease, box-shadow .2s ease; animation: up .5s cubic-bezier(.2, .9, .3, 1.15) backwards;
+  --ink: #26114f; --edge-h: 8px;
+  position: relative; flex: 1; min-height: 156px; border: 0; padding: 0; background: none; border-radius: 28px;
+  text-align: left; color: var(--ink); font-family: 'Fredoka', var(--font, ui-rounded, system-ui, sans-serif);
+  touch-action: manipulation; animation: modeIn .6s cubic-bezier(.2, .9, .3, 1.25) backwards;
 }
-.mode-card:nth-child(2) { animation-delay: .08s; }
-.mode-card:nth-child(3) { animation-delay: .16s; }
-.mode-card:active { transform: scale(.97); }
-@media (hover: hover) { .mode-card:hover { box-shadow: 0 16px 34px rgba(30, 10, 80, .36); } }
-/* Couleurs de chaque case, assorties à son illustration (fixes : elles ne suivent pas le thème). */
-.mode-local {
-  --ink: #5b1a12;
-  --bg: radial-gradient(45% 80% at 72% 42%, rgba(255, 196, 84, .9), rgba(255, 150, 50, .35) 55%, transparent 80%),
-        repeating-conic-gradient(from 8deg at 72% 42%, rgba(255, 214, 120, .26) 0deg 5deg, transparent 5deg 15deg),
-        linear-gradient(160deg, #fc5524, #fd6a2a 55%, #fe7a45);
+.mode-card:nth-child(2) { animation-delay: .07s; }
+.mode-card:nth-child(3) { animation-delay: .14s; }
+.mode-card::before {
+  content: ''; position: absolute; inset: var(--edge-h) 0 0; border-radius: inherit; background: var(--edge);
+  box-shadow: 0 16px 24px -12px rgba(30, 10, 80, .55); transition: box-shadow .12s ease-out;
 }
-.mode-online {
-  --ink: #0b1f8a;
-  --bg: radial-gradient(50% 80% at 72% 50%, rgba(120, 200, 255, .55), transparent 75%),
-        linear-gradient(170deg, #035ffc, #0b78ff 60%, #1f98ff);
+.mode-face {
+  position: absolute; inset: 0 0 var(--edge-h); border-radius: inherit; overflow: hidden; container-type: size;
+  background: var(--face); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .5);
+  transition: transform .22s cubic-bezier(.3, 1.8, .5, 1);
 }
-.mode-tv {
-  --ink: #1e0f6e;
-  --bg: radial-gradient(50% 85% at 70% 35%, rgba(170, 120, 255, .55), transparent 75%),
-        linear-gradient(165deg, #3906c4, #4a26e6 55%, #4565f2);
+.mode-card.is-down .mode-face { transform: translateY(calc(var(--edge-h) - 1px)); transition: transform .05s ease-out; }
+.mode-card.is-down::before { box-shadow: 0 6px 10px -8px rgba(30, 10, 80, .5); }
+@media (hover: hover) and (pointer: fine) { .mode-card:hover:not(.is-down) .mode-face { transform: translateY(-3px); } }
+.mode-card:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+.mode-local { --face: #ff6b57; --edge: #cc3f2d; --disc: #ff8a79; --glow: #ffd84d; }
+.mode-online { --face: #2fd4b6; --edge: #139a84; --disc: #68e2cb; --glow: #ffd84d; }
+.mode-tv { --face: #ffc83a; --edge: #de9300; --disc: #ffda72; --glow: #8ff0dd; }
+/* Texte à gauche (tailles en cqh/cqw de la face), scène à droite. */
+.mode-txt {
+  position: absolute; z-index: 1; inset: 0 auto 0 0; width: 62%; padding-left: clamp(18px, 8cqh, 34px);
+  display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2.2cqh;
 }
-.mode-in { position: absolute; inset: 0; z-index: 0; container-type: size; overflow: hidden; border-radius: inherit; background: var(--bg); }
-/* Illustration découpée dans la maquette : à droite, fondue vers la gauche, qui respire doucement. */
-.mode-bg { position: absolute; inset: 0; pointer-events: none; }
-.mode-art {
-  position: absolute; right: 0; top: 0; height: 100%; width: min(66%, 128cqh); object-fit: cover; object-position: 100% 50%;
-  -webkit-mask: linear-gradient(90deg, transparent, #000 26%); mask: linear-gradient(90deg, transparent, #000 26%);
-  translate: calc(var(--px) * -1.4%) calc(var(--py) * -1.2%); transition: translate .3s ease-out;
-  transform-origin: 70% 55%; animation: modeArt 7s ease-in-out infinite;
-}
-/* Reflet qui balaie la case de temps en temps. */
-.mode-card::before { content: ''; position: absolute; inset: -30% -60%; z-index: 1; pointer-events: none; background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, .24) 50%, transparent 58%); transform: translateX(-70%); animation: modeShine 7s ease-in-out infinite; }
-.mode-card:nth-child(2)::before { animation-delay: 2.3s; }
-.mode-card:nth-child(3)::before { animation-delay: 4.6s; }
-/* Étincelles à quatre branches, comme sur la maquette. */
-.mode-spark { position: absolute; width: 5cqh; height: 5cqh; background: #fff; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); filter: drop-shadow(0 0 1.5cqh rgba(255, 255, 255, .9)); animation: modeTwinkle 2.8s ease-in-out infinite; }
-.mode-spark.s1 { left: 46%; top: 12%; }
-.mode-spark.s2 { left: 40%; top: 74%; width: 3.6cqh; height: 3.6cqh; animation-delay: -1s; }
-.mode-spark.s3 { right: 4%; top: 8%; width: 4cqh; height: 4cqh; animation-delay: -1.9s; }
-.mode-local .mode-spark { background: #ffe27a; }
-/* Texte : icône au trait, grand titre blanc cerné, sous-titre, bouton foncé avec flèche. */
-.mode-txt { position: absolute; z-index: 1; left: 7cqh; top: 0; bottom: 0; max-width: 62%; display: flex; flex-direction: column; justify-content: center; gap: 2.2cqh; }
-.mode-ico { display: block; width: 23cqh; height: 20cqh; margin: 0 0 -.5cqh -1cqh; }
-.mode-ico svg { width: 100%; height: 100%; overflow: visible; fill: none; stroke: #fff; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 .6cqh 0 rgba(0, 0, 0, .12)); }
-.mode-ico .sp { stroke-width: 3; }
-.mode-name {
-  font-weight: 700; font-size: 24cqh; line-height: .95; letter-spacing: -.01em; white-space: nowrap; color: #fff;
-  text-shadow: 0 .7cqh 0 var(--ink), .7cqh 0 0 var(--ink), -.7cqh 0 0 var(--ink), 0 -.7cqh 0 var(--ink),
-    .5cqh .5cqh 0 var(--ink), -.5cqh .5cqh 0 var(--ink), .5cqh -.5cqh 0 var(--ink), -.5cqh -.5cqh 0 var(--ink),
-    0 1.6cqh 0 var(--ink), 0 2.2cqh 2cqh rgba(0, 0, 0, .25);
-}
-.mode-sub { font-weight: 600; font-size: 9.4cqh; line-height: 1.1; white-space: nowrap; text-shadow: 0 .4cqh 1.2cqh rgba(0, 0, 0, .3); }
+.mode-name { font-weight: 700; font-size: clamp(30px, min(23cqh, 14cqw), 68px); line-height: .9; letter-spacing: -.02em; white-space: nowrap; }
+.mode-sub { font-weight: 600; font-size: clamp(14px, min(8.6cqh, 5.4cqw), 24px); line-height: 1.14; white-space: nowrap; }
 .mode-more {
-  align-self: flex-start; display: inline-flex; align-items: center; gap: 2.6cqh; margin-top: .6cqh;
-  font-weight: 600; font-size: 7.6cqh; line-height: 1.1; padding: 2.4cqh 4.4cqh; border-radius: 999px;
-  background: color-mix(in srgb, var(--ink) 82%, transparent); box-shadow: 0 .8cqh 2cqh rgba(0, 0, 0, .22);
+  margin-top: 1.4cqh; font-weight: 600; font-size: clamp(12.5px, min(7cqh, 4.3cqw), 19px); line-height: 1; white-space: nowrap;
+  padding: .5em .85em; border-radius: 999px; background: var(--ink); color: var(--face);
 }
-.mode-more .chev { font-size: 1.5em; line-height: .6; font-weight: 700; margin-top: -.12em; }
-@keyframes modeArt { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.035) translateY(-1%); } }
-@keyframes modeShine { 0%, 62% { transform: translateX(-70%); } 100% { transform: translateX(70%); } }
-@keyframes modeTwinkle { 0%, 100% { opacity: .35; transform: scale(.55) rotate(0deg); } 50% { opacity: 1; transform: scale(1) rotate(20deg); } }
-@media (prefers-reduced-motion: reduce) { .mode-art, .mode-spark, .mode-card::before { animation: none !important; } }
+.mode-scene { position: absolute; right: 0; top: 0; width: min(48%, 112cqh); height: 100%; pointer-events: none; }
+.mode-scene svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.m-disc { fill: var(--disc); }
+.m-shadow { fill: var(--ink); opacity: .16; }
+.m-pp { stroke: var(--ink); stroke-width: 2.6; stroke-linejoin: round; }
+.m-shine { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; opacity: .75; }
+.m-pawn { transform-box: fill-box; transform-origin: 50% 100%; transition: transform .1s ease-out; }
+.mode-card.is-down .m-pawn { transform: scale(1.08, .88); transition-duration: .06s; }
+.m-ph, .m-tv { fill: var(--ink); }
+.m-scr, .m-tvscr { fill: #fff; }
+.m-bar { fill: #fff; opacity: .5; }
+.m-q, .m-tile text { font-family: 'Fredoka', sans-serif; font-weight: 700; fill: var(--ink); }
+.m-q { font-size: 21px; }
+.m-dash { fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: .1 7; opacity: .5; }
+.m-carry, .m-dot { transform-box: view-box; transform-origin: 0 0; }
+.m-tile { transform-box: fill-box; transform-origin: 50% 50%; }
+.m-tile rect { fill: #fff; stroke: var(--ink); stroke-width: 2.4; }
+.m-tile text { font-size: 14px; }
+.m-dot { fill: #fff; stroke: var(--ink); stroke-width: 2.2; opacity: 0; }
+.m-padx { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
+.m-btn { fill: var(--ink); }
+.m-leg { fill: none; stroke: var(--ink); stroke-width: 5; stroke-linecap: round; }
+.m-qr { fill: var(--ink); }
+.m-screen { transform-box: fill-box; transform-origin: 50% 50%; }
+.m-blink { fill: #fff; opacity: 0; }
+@keyframes modeIn { from { transform: translateY(28px) scale(.96); opacity: 0; } }
+/* Case étroite (petits téléphones) : la scène se serre un peu pour laisser la place à la pastille. */
+@container (max-width: 345px) {
+  .mode-scene { width: 41%; }
+  .mode-more { font-size: 12px; }
+}
+/* Grand écran en paysage (ordinateur, télé) : les 3 cases côte à côte, scène en haut, texte en bas. */
+@media (min-width: 860px) and (min-height: 540px) and (orientation: landscape) {
+  .screen.home { max-width: 1080px; }
+  .modes { flex: none; flex-direction: row; gap: 22px; min-height: 0; height: min(540px, calc(100dvh - 200px)); }
+  .mode-card { min-height: 0; }
+}
+@container (orientation: portrait) {
+  .mode-scene { inset: 5cqw 0 auto; width: 100%; height: 58%; }
+  .mode-txt { inset: auto 0 0; width: 100%; padding: 0 9cqw 9cqw; justify-content: flex-end; gap: 2.6cqw; }
+  .mode-name { font-size: 17cqw; }
+  .mode-sub { font-size: 6.6cqw; }
+  .mode-more { font-size: 5.4cqw; margin-top: 1.6cqw; }
+}
+@media (prefers-reduced-motion: reduce) { .mode-card { animation: none; } .mode-face, .m-pawn { transition: none !important; } }
 .local-sub { margin-top: -8px; }
 .install-card { display: flex; gap: 12px; align-items: center; }
 .install-card .emo { font-size: 30px; }
@@ -791,7 +804,6 @@ canvas.confetti.out { opacity: 0; }
 /* Mode allégé (télé, appareil lent : classe posée par index.html ou js/app.js) : pas de décorations animées ni de flous. */
 html.lite #theme-fx { display: none; }
 html.lite[data-anim] body::before { animation: none !important; }
-html.lite .mode-art, html.lite .mode-spark, html.lite .mode-card::before { animation: none !important; }
 html.lite *, html.lite *::before, html.lite *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 @media (prefers-reduced-motion: reduce) {
   #theme-fx { display: none; }

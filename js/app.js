@@ -9,7 +9,7 @@ import { sfx, buzz } from './sfx.js';
 import { THEMES, THEME_CATS, themeById, applyTheme, setTheme, themeSwatch, gameColors } from './themes.js';
 import { COUNTS, countLabel, fitsCount, matchSearch, getCount, setCount, getRecent, pushRecent, pickGame } from './finder.js';
 import { loadHost, clearHost, loadSeat, clearSeat, resumeText } from './online/save.js';
-import { modeArt, modeIcon, parallax } from './modes-art.js';
+import { modeScene, pressable, calm } from './modes-art.js';
 
 const ONLINE_META = {
   id: 'online', name: 'Online', emoji: '🌐', colors: ['#2a7bff', '#ff4d8d'],
@@ -330,7 +330,7 @@ function renderLocal(ctx) {
 
 // ---------------- Accueil : 3 grandes cases Local / Online / TV Mode ----------------
 const MODES = [
-  // sub : les deux lignes du sous-titre, comme sur la maquette.
+  // sub : les deux lignes du sous-titre (retour à la ligne voulu).
   { id: 'local', name: 'Local', sub: ['Un seul téléphone', 'qu\'on se passe'], more: `${LOCAL_GAMES.length} jeux`, go: () => openScreen('local') },
   { id: 'online', name: 'Online', sub: ['Chacun joue sur', 'son téléphone'], more: 'Créer ou rejoindre un salon', go: () => openScreen('online') },
   { id: 'tv', name: 'TV Mode', sub: ['La télé affiche,', 'les téléphones jouent'], more: 'On scanne le QR code', go: () => openScreen('online', { tv: true }) },
@@ -377,18 +377,23 @@ function renderHome() {
   }
   renderInstall();
   homeInstallRefresh = renderInstall;
-  // Cases dessinées d'après la maquette (couleurs fixes, assorties à l'illustration) : js/modes-art.js.
+  // Les 3 cases : gros boutons qui s'enfoncent, avec leur petite scène de pions (js/modes-art.js).
+  const scenes = [];
   const cards = MODES.map((m) => {
-    const card = h('button', { class: 'mode-card mode-' + m.id, onclick: () => { sfx.unlock(); sfx.pop(); m.go(); } },
-      // Couche intérieure : repère des tailles en cqh (un bouton ne peut pas l'être lui-même).
-      h('span', { class: 'mode-in' },
-        modeArt(m.id),
+    const scene = modeScene(m.id);
+    scenes.push(scene);
+    const card = h('button', { class: 'mode-card mode-' + m.id },
+      h('span', { class: 'mode-face' },
         h('span', { class: 'mode-txt' },
-          modeIcon(m.id),
           h('b', { class: 'mode-name' }, m.name),
           h('span', { class: 'mode-sub' }, m.sub[0], h('br'), m.sub[1]),
-          h('span', { class: 'mode-more' }, h('span', null, m.more), h('span', { class: 'chev', 'aria-hidden': 'true' }, '›')))));
-    parallax(card);
+          h('span', { class: 'mode-more' }, m.more)),
+        scene.el));
+    pressable(card, {
+      play: scene.play,
+      onDown: () => { sfx.unlock(); sfx.clack(.5); buzz(12); },
+      onGo: () => { sfx.pop(); m.go(); },
+    });
     return card;
   });
   const screen = h('div', { class: 'screen home' },
@@ -400,6 +405,16 @@ function renderHome() {
     installSlot,
   );
   mount(screen);
+  // Une seule mise en scène au chargement (les histoires se suivent), puis de temps en temps une case rejoue la
+  // sienne pour donner envie, une à la fois. Rien en animations réduites ni en mode allégé.
+  if (calm()) return;
+  scenes.forEach((s, i) => setTimeout(() => s.play(), 520 + i * 260));
+  if (document.documentElement.classList.contains('lite')) return;
+  let k = 0;
+  const idle = setInterval(() => {
+    if (!screen.isConnected) { clearInterval(idle); return; }
+    if (!document.hidden) scenes[k++ % scenes.length].play();
+  }, 5200);
 }
 
 // ---------------- Tirage au hasard (« Je ne sais pas quoi jouer ») ----------------

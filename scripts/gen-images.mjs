@@ -2,8 +2,6 @@
 // La composition de chaque image est dans scripts/images/scenes.mjs.
 //   node scripts/gen-images.mjs              → toutes les images
 //   node scripts/gen-images.mjs quiz roi     → seulement ces jeux
-//   node scripts/gen-images.mjs modes        → illustrations des 3 cases de l'accueil, découpées dans la maquette
-//                                              (scripts/images/maquette-accueil.webp, MODE_CROPS) → img/ui/mode-<id>.webp
 // Style « autocollant » : des dessins colorés (dégradé), entourés d'un épais liseré blanc, avec une ombre douce,
 // posés sur le dégradé de la case (le dégradé, la trame de points et la lumière sont faits en CSS : .tile dans css/style.css).
 // Les silhouettes viennent de game-icons.net (licence CC BY 3.0, voir scripts/images/icons/CREDITS.md),
@@ -19,7 +17,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, wri
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SCENES, MODE_CROPS } from './images/scenes.mjs';
+import { SCENES } from './images/scenes.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -52,35 +50,6 @@ function iconSvg(name) {
     console.log('silhouette ajoutée :', name);
   }
   return readFileSync(f, 'utf8').replace(/currentColor/g, '#fff');
-}
-
-// Illustrations des 3 cases de l'accueil : découpées dans la maquette (Pillow + numpy). Les bouts de lettres de la
-// maquette qui dépassent dans la découpe sont effacés (couleurs du dessus et du dessous fondues, puis lissées) :
-// le vrai texte est refait en HTML (js/modes-art.js).
-if (process.argv[2] === 'modes') {
-  const CROP = `
-import sys, json
-import numpy as np
-from PIL import Image, ImageFilter
-src, out, spec = sys.argv[1], sys.argv[2], json.loads(sys.argv[3])
-im = Image.open(src).convert('RGB')
-for id, m in spec.items():
-    a = np.asarray(im).astype(float).copy()
-    for (x0, y0, x1, y1) in m['erase']:
-        top, bot = a[y0 - 2, x0:x1], a[y1 + 2, x0:x1]
-        for y in range(y0, y1):
-            t = (y - y0) / (y1 - y0)
-            a[y, x0:x1] = top * (1 - t) + bot * t
-    fixed = Image.fromarray(a.clip(0, 255).astype('uint8'))
-    for (x0, y0, x1, y1) in m['erase']:
-        box = (x0 - 4, y0 - 4, x1 + 4, y1 + 4)
-        fixed.paste(fixed.crop(box).filter(ImageFilter.GaussianBlur(3)), box[:2])
-    fixed.crop(tuple(m['box'])).save(f'{out}/mode-{id}.webp', 'WEBP', quality=84, method=6)
-    print(id, 'ok')
-`;
-  const py = spawnSync('python3', ['-I', '-c', CROP, join(root, 'scripts/images/maquette-accueil.webp'), join(root, 'img/ui'), JSON.stringify(MODE_CROPS)], { encoding: 'utf8' });
-  process.stdout.write(py.stdout || ''); if (py.status !== 0) { console.error(py.stderr); process.exit(1); }
-  process.exit(0);
 }
 
 const ids = process.argv.slice(2);

@@ -1,8 +1,8 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '8af874160b';
+const VERSION = '04369838ab';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
-const IMG_CACHE = 'ambiance-img-94471d4bca';
+const IMG_CACHE = 'ambiance-img-c5e9c3581a';
 const ASSETS = [
   "./",
   "./css/style.css",
@@ -210,10 +210,7 @@ const IMAGES = [
   "./img/jeux/unisson.webp",
   "./img/jeux/vraifaux.webp",
   "./img/jeux/yams.webp",
-  "./img/ui/main.webp",
-  "./img/ui/mode-local.webp",
-  "./img/ui/mode-online.webp",
-  "./img/ui/mode-tv.webp"
+  "./img/ui/main.webp"
 ];
 
 self.addEventListener('install', (event) => {
