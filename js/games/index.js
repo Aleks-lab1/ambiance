@@ -36,9 +36,24 @@ export const GAMES = [
     load: () => import('./imposteur.js'),
   },
   {
-    id: 'foule', name: 'Dans la foule', emoji: '👥', colors: ['#5b6cff', '#22c1c3'], new: true,
+    id: 'petarade', name: 'Pétarade', emoji: '💨', colors: ['#2bb3c0', '#8bd346'], new: true,
+    desc: 'Sur la télé, un radeau et un hippo par joueur. Ton téléphone est ta manette : vise, pète… et poussez tous dans le même sens !',
+    tags: ['rapide', 'equipes'], players: '1-8', badges: ['Nouveau'],
+    rules: [
+      '<b>Se joue en TV Mode :</b> la télé (ou un ordinateur) affiche une rivière et un radeau. Chaque joueur a son hippo sur le radeau (même couleur que sur son téléphone). Le téléphone devient une manette : un joystick pour viser et un gros bouton pour péter.',
+      'Chaque pet pousse le radeau <b>dans la direction où regarde ton hippo</b>, depuis l\'endroit où il est assis : un pet sur le côté fait tourner le radeau. Pour aller tout droit, il faut s\'accorder !',
+      '<b>Petits pets = plus de force.</b> Un appui donne un bon coup, tenir le bouton fait un long pet qui pousse de moins en moins. Ton réservoir de gaz se vide et se recharge tout seul ; les <b>haricots</b> le remplissent d\'un coup.',
+      'Évitez les rochers, passez les troncs qui tournent au bon moment, sortez des tourbillons et franchissez la ligne d\'arrivée le plus vite possible : jusqu\'à <b>3 étoiles</b> par niveau (+1 point par étoile pour chacun). Celui qui a le plus poussé dans le bon sens est le <b>moteur du radeau</b> (+2).',
+      '3 niveaux : La balade, Les rapides, Les tourbillons. Jusqu\'à 8 hippos sur le radeau (les suivants regardent).',
+    ],
+    onlineOnly: true, // n'existe qu'en ligne : pas dans « Local »
+    tvOnly: true, // se joue uniquement en TV Mode (la télé fait tourner la partie)
+    load: () => import('./enligne.js').then((m) => m.launcher('petarade', { tv: true })),
+  },
+  {
+    id: 'foule', name: 'Dans la foule', emoji: '👥', colors: ['#5b6cff', '#22c1c3'],
     desc: 'Sur la télé, une foule de bonshommes tous pareils. Pilote le tien en secret avec ton téléphone… et pousse les autres !',
-    tags: ['rapide', 'bluff'], players: '2-12', badges: ['Nouveau'],
+    tags: ['rapide', 'bluff'], players: '2-12',
     rules: [
       '<b>Se joue en TV Mode :</b> la télé (ou un ordinateur) affiche une place pleine de bonshommes qui se promènent. Chaque téléphone devient une manette : un joystick pour marcher et un bouton « Pousser ».',
       'Chaque joueur pilote <b>un</b> des bonshommes, mais personne ne sait lequel ! Au départ, bouge un peu pour te retrouver… sans te faire repérer. Les autres sont des passants pilotés par l\'ordinateur.',

@@ -1,8 +1,8 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '177b683d68';
+const VERSION = '1d9e249ebd';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
-const IMG_CACHE = 'ambiance-img-c5e9c3581a';
+const IMG_CACHE = 'ambiance-img-0781477a5b';
 const ASSETS = [
   "./",
   "./css/style.css",
@@ -121,6 +121,7 @@ const ASSETS = [
   "./js/online/mots.js",
   "./js/online/oral.js",
   "./js/online/paquet.js",
+  "./js/online/petarade.js",
   "./js/online/plateau.js",
   "./js/online/race.js",
   "./js/online/relay.js",
@@ -133,6 +134,8 @@ const ASSETS = [
   "./js/online/unisson.js",
   "./js/online/vote.js",
   "./js/online/write.js",
+  "./js/petarade-art.js",
+  "./js/petarade-core.js",
   "./js/plateau-core.js",
   "./js/players.js",
   "./js/podium.js",
@@ -195,6 +198,7 @@ const IMAGES = [
   "./img/jeux/paranoia.webp",
   "./img/jeux/patate.webp",
   "./img/jeux/pendu.webp",
+  "./img/jeux/petarade.webp",
   "./img/jeux/petitbac.webp",
   "./img/jeux/plusmoins.webp",
   "./img/jeux/punchlines.webp",

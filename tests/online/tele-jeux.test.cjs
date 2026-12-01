@@ -199,6 +199,12 @@ const GAMES = [
     await W(3600);
     await see('suite', /Regardez bien/, '.tv-seq .seq-pad');
   }],
+  // Pétarade (TV Mode seulement, temps réel) : la rivière et le radeau ; partie complète dans online/petarade.test.cjs.
+  ['/js/online/petarade.js', 'petaradeOnline', { levels: '1' }, 4, async (t, see) => {
+    await see('compte à rebours', /Niveau 1 \/ 1 · Les rapides/);
+    await W(3800);
+    await see('c\'est parti', /Petits pets = plus de force/);
+  }],
   // Dans la foule (TV Mode seulement, temps réel) : la place et la foule ; partie complète dans online/foule.test.cjs.
   ['/js/online/foule.js', 'fouleOnline', { rounds: 1 }, 3, async (t, see) => {
     await see('compte à rebours', /Manche 1 \/ 1/);

@@ -15,6 +15,8 @@
 //   word('VRAI', x, y, taille, rotation, { c })     mot en grosses lettres (police Fredoka)
 //   ring(x, y, taille), wheel(…), gallows(…), pads(…), arrow(…), arcs(…)   formes dessinées
 //   blob(x, y, taille, { pose, mood, f })          bonhomme de Dans la foule (js/foule-art.js) : pose stand / walk / push / down
+//   hippo(x, y, taille, { a, seat, eyes })          hippo de Pétarade vu de dessus (js/petarade-art.js) : angle, couleur, yeux
+//   shape('raft')(…), shape('cloud')(…)            radeau de Pétarade vu de dessus, nuage de pet
 // Après une modification : node scripts/gen-images.mjs (ou node scripts/gen-images.mjs <id> pour un seul jeu).
 
 const i = (n, x, y, s, r = 0, o = {}) => ({ k: 'i', n, x, y, s, r, ...o });
@@ -24,6 +26,7 @@ const ball = (t, x, y, s, o = {}) => ({ k: 'ball', t, x, y, s, r: 0, ...o });
 const word = (t, x, y, s, r = 0, o = {}) => ({ k: 'word', t, x, y, s, r, ...o });
 const shape = (k) => (x, y, s, r = 0, o = {}) => ({ k, x, y, s, r, ...o });
 const blob = (x, y, s, o = {}) => ({ k: 'blob', x, y, s, r: 0, ...o });
+const hippo = (x, y, s, o = {}) => ({ k: 'hippo', x, y, s, r: 0, ...o });
 const ring = shape('ring'), wheel = shape('wheel'), gallows = shape('gallows'), pads = shape('pads'), arrow = shape('arrow'), arcs = shape('arcs');
 
 // Couleurs.
@@ -35,6 +38,10 @@ const L = (n, c, r = -12, o = {}) => i(n, 110, 66, 58, r, { c, ...o });
 const Rt = (n, c, r = 12, o = {}) => i(n, 272, 146, 52, r, { c, ...o });
 
 export const SCENES = {
+  // Deux hippos sur un radeau qui pètent ensemble (et un haricot pour la route).
+  petarade: [shape('cloud')(104, 104, 50, 0), shape('cloud')(118, 64, 36, 0), shape('raft')(210, 92, 128, -10),
+    hippo(186, 76, 54, { a: -12, seat: 0, eyes: 'squint' }), hippo(232, 104, 54, { a: -10, seat: 1 }),
+    word('PROUT !', 140, 30, 22, -10, { c: '#b7e05a' }), i('jelly-beans', 272, 152, 42, 14, { c: O })],
   // Tous pareils (c'est le jeu) : un bonhomme en pousse un autre, les autres flânent derrière.
   foule: [blob(118, 70, 58, { pose: 'walk' }), blob(158, 54, 44, { pose: 'stand', look: 0.6 }), blob(180, 108, 112, { pose: 'push' }), blob(246, 128, 84, { pose: 'down', fall: 0.42 })],
   dessin: [L('paint-brush', B, -30), M('palette', BR, -8), Rt('pencil', Y, 20)],

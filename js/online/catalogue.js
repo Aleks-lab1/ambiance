@@ -1,4 +1,4 @@
-// Catalogue des jeux en ligne, chargé en fond. Les 62 jeux et tout leur contenu (questions du Quiz…) pèsent
+// Catalogue des jeux en ligne, chargé en fond. Les 63 jeux et tout leur contenu (questions du Quiz…) pèsent
 // environ 1,6 Mo : les charger avant d'afficher l'écran « Online » ou « TV Mode » le rendait très lent sur une
 // télé ou un vieux téléphone. L'écran s'affiche tout de suite ; loadGames() est attendu avant de créer, rejoindre
 // ou reprendre un salon (toute vue de jeu arrive après).

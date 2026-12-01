@@ -40,7 +40,8 @@ run(async () => {
   check(/Bob choisit le jeu/.test(await txt(tv)), 'télé : Bob, premier arrivé, est le chef 👑');
   check(/Choisis le jeu/i.test(await txt(bob)) && /Vote pour ton jeu/i.test(await txt(chloe)), 'Bob choisit le jeu, Chloé et David votent');
   check(!(await bob.locator('.room-code').count()), 'les téléphones n\'affichent pas le code (il est sur la télé)');
-  check(/Dans la foule/.test(await bob.locator('.pick-tile').first().innerText()) && /Spécial télé/.test(await bob.locator('.pick-tile').first().innerText()), 'salon de la télé : « Dans la foule » (spécial télé) en premier');
+  const firsts = await bob.locator('.pick-tile').evaluateAll((els) => els.slice(0, 2).map((e) => e.innerText));
+  check(/Pétarade/.test(firsts[0]) && /Dans la foule/.test(firsts[1]) && firsts.every((x) => /Spécial télé/.test(x)), 'salon de la télé : « Pétarade » et « Dans la foule » (spécial télé) en premier', firsts);
 
   // ---- Votes ----
   await chloe.locator('.pick-tile', { hasText: 'Le Quiz' }).click();

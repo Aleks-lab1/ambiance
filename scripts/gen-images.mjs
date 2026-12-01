@@ -80,6 +80,10 @@ await page.evaluate(async ({ srcs, font }) => {
 const fouleSrc = ['js/foule-core.js', 'js/foule-art.js'].map((f) => readFileSync(join(root, f), 'utf8')).join('\n')
   .replace(/^import .*$/gm, '').replace(/^export (const|function)/gm, '$1');
 await page.addScriptTag({ content: fouleSrc + '\nwindow.FOULE = { drawGuy, palette };' });
+// Hippos de Pétarade (élément hippo) : même principe (js/petarade-core.js + js/petarade-art.js) → window.PETARADE.drawHippo.
+const petSrc = ['js/petarade-core.js', 'js/petarade-art.js'].map((f) => readFileSync(join(root, f), 'utf8')).join('\n')
+  .replace(/^import .*$/gm, '').replace(/^export (const|function)/gm, '$1');
+await page.addScriptTag({ content: '(() => {' + petSrc + '\nwindow.PETARADE = { drawHippo, drawRaft, COLORS }; })();' });
 
 const tmp = mkdtempSync(join(tmpdir(), 'ambiance-img-'));
 for (const id of todo) {
@@ -206,7 +210,18 @@ function draw({ items, W, H }) {
     shape: (x, S, it) => { const k = '#000'; guy(x, S, it, { head: k, body: k, arm: k, armR: k, leg: k, legR: k, line: k }); },
     detail: (x, S, it) => guy(x, S, it, window.FOULE.palette(x, it.pal || 0)),
   };
-  const DEF = { tile: '#fff1d6', card: '#ffffff', wheel: '#ffffff', gallows: '#b07a45', arcs: '#ffffff' };
+  // Hippo de Pétarade, vu de dessus (it.a : angle en degrés, it.seat : couleur du joueur).
+  const hippo = (x, S, it) => {
+    x.save(); x.scale(S / 100, S / 100); x.rotate(((it.a || 0) * Math.PI) / 180);
+    window.PETARADE.drawHippo(x, window.PETARADE.COLORS[it.seat || 0].c, it.eyes || 'open');
+    x.restore();
+  };
+  KINDS.hippo = { shape: hippo, detail: hippo };
+  // Radeau de Pétarade vu de dessus (taille = longueur) et nuage de pet (trois bulles).
+  const raft = (x, S) => { x.save(); x.scale(S / 100, S / 100); x.lineJoin = 'round'; window.PETARADE.drawRaft(x, 100, 70); x.restore(); };
+  KINDS.raft = { shape: raft, detail: raft };
+  KINDS.cloud = { shape: (x, S) => { for (const [cx, cy, r] of [[-0.22, 0.06, 0.26], [0.04, -0.08, 0.32], [0.26, 0.08, 0.24]]) { x.beginPath(); x.arc(cx * S, cy * S, r * S, 0, Math.PI * 2); x.fill(); } } };
+  const DEF = { cloud: '#d6ec8a', tile: '#fff1d6', card: '#ffffff', wheel: '#ffffff', gallows: '#b07a45', arcs: '#ffffff' };
 
   for (const it of items) {
     const K = KINDS[it.k];

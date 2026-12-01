@@ -12,7 +12,7 @@ export const MAP = {
   '⬆️': 'arrow-fat-up', '⬆': 'arrow-fat-up', '⬇️': 'arrow-fat-down', '⬇': 'arrow-fat-down', '🍹': 'martini', '🔴': 'circle#ff4d6d',
   '😈': 'gi:devil-mask', '💣': 'bomb', '🌐': 'globe', '🔗': 'link', '🎡': 'gi:spinning-wheel', '☝️': 'hand-pointing', '☝': 'hand-pointing',
   '💥': 'gi:bright-explosion', '✏️': 'pencil-simple', '✏': 'pencil-simple', '🐺': 'gi:wolf-head', '🚌': 'bus', '🔤': 'text-aa', '🪙': 'coin',
-  '💬': 'chat-circle', '🤔': 'gi:think', '💡': 'lightbulb', '🏁': 'flag-checkered', '⚡': 'lightning', '😇': 'smiley', '🏅': 'medal',
+  '💨': 'wind', '🫘': 'gi:jelly-beans', '🛟': 'lifebuoy', '💬': 'chat-circle', '🤔': 'gi:think', '💡': 'lightbulb', '🏁': 'flag-checkered', '⚡': 'lightning', '😇': 'smiley', '🏅': 'medal',
   '✨': 'sparkle', '🚫': 'prohibit', '🕵️': 'detective', '🕵': 'detective', '🕵️‍♀️': 'detective', '🤐': 'microphone-slash', '👍': 'thumbs-up',
   '👎': 'thumbs-down', '🎚️': 'sliders-horizontal', '🎚': 'sliders-horizontal', '🚢': 'boat', '🔄': 'arrows-clockwise', '🧠': 'brain',
   '🧩': 'puzzle-piece', '🔒': 'lock-simple', '🤥': 'gi:liar', '🎮': 'game-controller', '📜': 'scroll', '✋': 'hand-palm', '📺': 'television-simple',
