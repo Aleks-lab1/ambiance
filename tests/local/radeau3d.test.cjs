@@ -1,0 +1,85 @@
+// Jeu du radeau en 3D (js/radeau/, page #/radeau) : base technique (Three.js + Rapier).
+// Vérifie : chargement du moteur 3D, chute libre (gravité), « plouf », flottaison stable et droite, redressement
+// d'un radeau lâché penché, physique à pas fixe (60 pas/s), image dessinée, sortie propre, lien dans les réglages.
+// Captures dans tests/out/ (radeau3d-*.png).
+const path = require('path');
+const fs = require('fs');
+const { open } = require('../lib/pw-helper.cjs');
+const { check, run } = require('../lib/check.cjs');
+
+const OUT = path.join(__dirname, '..', 'out');
+fs.mkdirSync(OUT, { recursive: true });
+const W = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function attendreJeu(page) {
+  for (let k = 0; k < 120; k++) {
+    if (await page.evaluate(() => !!window.__radeau)) return true;
+    await W(250);
+  }
+  return false;
+}
+
+run(async () => {
+  // ---------- Écran de télé / ordinateur (1280 × 720) ----------
+  const { browser, page, errors } = await open('#/radeau', { viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
+  check(await attendreJeu(page), 'le moteur 3D (Three.js + Rapier) se charge et le jeu démarre');
+  const cfg = await page.evaluate(async () => (await import('/js/radeau/config.js')).CONFIG);
+
+  // Chute libre : lâché à 6 m, après 0,5 s il est descendu de ½·g·t² et va à g·t.
+  const chute = await page.evaluate(() => { const j = window.__radeau; j.lacher(0); const a = j.etat(); const b = j.simuler(0.5); return { a, b }; });
+  const g = cfg.physique.gravite, attenduY = chute.a.y - 0.5 * g * 0.25, attenduV = -g * 0.5;
+  check(Math.abs(chute.a.y - cfg.radeau.depart.y) < 0.01 && chute.a.immersion === 0, `départ : le radeau est à ${cfg.radeau.depart.y} m, hors de l'eau`, chute.a);
+  check(Math.abs(chute.b.y - attenduY) < 0.05 && Math.abs(chute.b.vy - attenduV) < 0.15, `chute libre : ${chute.b.y.toFixed(2)} m (attendu ${attenduY.toFixed(2)}), ${chute.b.vy.toFixed(2)} m/s (attendu ${attenduV.toFixed(2)})`, chute.b);
+  await page.screenshot({ path: path.join(OUT, 'radeau3d-chute.png') });
+
+  // Arrivée dans l'eau, puis flottaison : immobile, à la bonne hauteur (Archimède), bien droit.
+  const flotte = await page.evaluate(() => window.__radeau.simuler(10));
+  const enfoncement = cfg.radeau.masse / (cfg.eau.densite * Math.PI * cfg.radeau.rayon ** 2); // m d'eau déplacée
+  check(flotte.ploufs >= 1, 'le radeau tombe dans l\'eau : « plouf » (son + écume)', flotte);
+  check(flotte.immersion > 0 && Math.abs(flotte.vy) < 0.03, `il flotte, immobile (vitesse ${flotte.vy.toFixed(3)} m/s)`, flotte);
+  check(Math.abs((flotte.eau - flotte.fond) - enfoncement) < 0.01, `il s'enfonce de ${((flotte.eau - flotte.fond) * 100).toFixed(1)} cm (Archimède : ${(enfoncement * 100).toFixed(1)} cm pour ${cfg.radeau.masse} kg)`, flotte);
+  check(flotte.inclinaison < 1, `il reste bien droit (${flotte.inclinaison.toFixed(2)}°)`, flotte);
+
+  // Lâché très penché (35°) : il retombe, se redresse et flotte à plat.
+  const penche = await page.evaluate(() => { const j = window.__radeau; j.lacher(35); const a = j.etat(); const b = j.simuler(12); return { a, b }; });
+  check(penche.a.inclinaison > 34 && penche.b.inclinaison < 1 && Math.abs(penche.b.vy) < 0.03, `lâché penché à ${penche.a.inclinaison.toFixed(0)}° : il se redresse sur l'eau (${penche.b.inclinaison.toFixed(2)}°)`, penche);
+
+  // La boucle à pas fixe tourne toute seule : 60 pas de physique par seconde (temps réel).
+  await page.evaluate(() => window.__radeau.lacher(12));
+  const p0 = await page.evaluate(() => ({ pas: window.__radeau.etat().pas, t: performance.now() }));
+  await W(3000);
+  const p1 = await page.evaluate(() => ({ e: window.__radeau.etat(), t: performance.now() }));
+  const parSec = (p1.e.pas - p0.pas) / ((p1.t - p0.t) / 1000);
+  check(parSec > 50 && parSec < 66, `physique à pas fixe : ${parSec.toFixed(1)} pas/s (pas = 1/${Math.round(1 / cfg.physique.pasFixe)} s), affichage ${Math.round(p1.e.fps)} images/s`, p1.e);
+  check(p1.e.immersion > 0 && p1.e.inclinaison < 3, 'pendant ce temps, le radeau (lâché à 12°) est tombé et flotte', p1.e);
+
+  // L'image : de l'eau, du ciel et le radeau.
+  const img = await page.evaluate(() => window.__radeau.echantillon());
+  check(img.eau > 0.15 && img.ciel > 0.02 && img.radeau > 0.003, `image dessinée : eau ${(img.eau * 100).toFixed(0)} %, ciel ${(img.ciel * 100).toFixed(0)} %, radeau ${(img.radeau * 100).toFixed(1)} %`, img);
+  check(/Radeau/.test(await page.locator('.r3d-panneau').innerText()) && /flotte|dans l'eau/.test(await page.locator('.r3d-panneau').innerText()), 'panneau de mesures affiché', await page.locator('.r3d-panneau').innerText());
+  await page.screenshot({ path: path.join(OUT, 'radeau3d-flotte.png') });
+
+  // « Relâcher le radeau » : le bouton le remet en l'air.
+  await page.getByRole('button', { name: 'Relâcher le radeau' }).click();
+  const relache = await page.evaluate(() => window.__radeau.etat());
+  check(relache.y > cfg.radeau.depart.y - 0.5, 'le bouton « Relâcher le radeau » le remet en l\'air', relache);
+
+  // Quitter la page : tout s'arrête et la mémoire est libérée.
+  await page.getByRole('button', { name: 'Retour' }).click();
+  await W(500);
+  check(await page.evaluate(() => !window.__radeau && !document.querySelector('.r3d-cv')), 'en quittant la page, la 3D s\'arrête (plus de jeu, plus de canvas)');
+  check(!errors.length, 'aucune erreur JS', errors);
+  await browser.close();
+
+  // ---------- Téléphone : la page s'ouvre depuis les réglages ----------
+  const t = await open('');
+  await t.page.waitForTimeout(800);
+  await t.page.getByRole('button', { name: 'Réglages' }).first().click();
+  await t.page.getByRole('button', { name: 'Radeau 3D (en construction)' }).click();
+  check(await attendreJeu(t.page) && /#\/radeau$/.test(t.page.url()), 'Réglages → « Radeau 3D (en construction) » ouvre la page #/radeau', t.page.url());
+  await t.page.evaluate(() => window.__radeau.simuler(6));
+  await W(400);
+  await t.page.screenshot({ path: path.join(OUT, 'radeau3d-telephone.png') });
+  check(!t.errors.length, 'aucune erreur JS (téléphone)', t.errors);
+  await t.browser.close();
+});

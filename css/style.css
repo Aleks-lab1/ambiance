@@ -1801,69 +1801,6 @@ body.tv-mode #toasts { top: auto; bottom: 24px; font-size: clamp(15px, 1.2vw, 26
   .fp-push { width: 116px; height: 116px; }
 }
 
-/* ---------- Pétarade (js/online/petarade.js) : manette du téléphone et rivière à la télé ---------- */
-/* Manette : joystick (viser) à gauche, gros bouton (péter) à droite, entouré de la jauge de gaz. */
-.pt-pad { display: flex; flex-direction: column; gap: 10px; min-height: calc(100dvh - 120px); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.pt-me { flex: 1; min-height: 120px; display: grid; place-items: center; pointer-events: none; }
-.pt-me-turn { width: min(40vw, 170px); aspect-ratio: 1; border-radius: 50%; transition: transform .12s ease-out;
-  background: radial-gradient(circle, rgba(255, 255, 255, .32), rgba(255, 255, 255, .08) 62%, transparent 63%); }
-.pt-me-cv { width: 100%; height: 100%; display: block; }
-.pt-me-cv.puff { animation: pt-lurch .32s ease-out; }
-@keyframes pt-lurch { 0% { transform: translateX(-6%) scale(1.12, .9); } 45% { transform: translateX(7%) scale(.94, 1.06); } 100% { transform: none; } }
-.pt-who { --c: transparent; margin: 0; font-weight: 900; font-size: 17px; display: flex; align-items: center; gap: 8px; }
-.pt-who::before { content: ''; width: 14px; height: 14px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgba(43, 31, 69, .25); }
-.pt-status { margin: 0; font-weight: 700; font-size: 14px; line-height: 1.3; }
-.pt-ctrl { margin-top: auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 14px; padding-bottom: 6px; touch-action: none; }
-.pt-ctrl.wait .pt-stick { opacity: .7; }
-.pt-stick { height: min(44vh, 250px); }
-.pt-arrow { position: absolute; left: 50%; top: 50%; width: 0; height: 0; opacity: 0; pointer-events: none; }
-.pt-arrow::after { content: ''; position: absolute; left: 50px; top: -11px; border: 11px solid transparent; border-left: 16px solid #4b5bea; }
-.pt-arrow.on { opacity: 1; }
-.pt-right { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.pt-gas { --gas: 1; position: relative; padding: 9px; border-radius: 50%;
-  background: conic-gradient(#8bd346 calc(var(--gas) * 1turn), rgba(43, 31, 69, .12) 0); }
-.pt-gas.low { background: conic-gradient(#ffb020 calc(var(--gas) * 1turn), rgba(43, 31, 69, .12) 0); }
-/* Le bouton réagit sous le doigt sans aucune transition (il s'enfonce tout de suite). */
-.pt-fart { position: relative; width: 148px; height: 148px; border-radius: 50%; border: 0; color: #2b3a10; font-weight: 900; font-size: 17px; touch-action: none;
-  -webkit-tap-highlight-color: transparent; cursor: pointer;
-  background: radial-gradient(circle at 35% 28%, #f4ffb8, #b7e05a 55%, #86b82f); box-shadow: 0 9px 0 #5f8a1c, 0 13px 22px rgba(95, 138, 28, .35); }
-.pt-fart.down { transform: translateY(7px) scale(.97); box-shadow: 0 2px 0 #5f8a1c, 0 4px 10px rgba(95, 138, 28, .3); }
-.pt-fart.empty { animation: pt-empty .3s ease; }
-@keyframes pt-empty { 25% { translate: -6px 0; } 75% { translate: 6px 0; } }
-.pt-fart-in { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 0; pointer-events: none; }
-.pt-fart-in .ic { font-size: 40px; }
-.pt-fart-in b { letter-spacing: .04em; }
-.pt-cloud { position: absolute; left: 50%; bottom: 18%; width: 46px; height: 34px; margin-left: -23px; border-radius: 50%; opacity: 0; pointer-events: none;
-  background: radial-gradient(circle at 40% 40%, #f3ffc8, #c6e27a); box-shadow: 18px 6px 0 -4px #d7eb98, -16px 8px 0 -6px #d7eb98; }
-.pt-cloud.go { animation: pt-cloud .55s ease-out; }
-@keyframes pt-cloud { 0% { opacity: .95; transform: translateY(0) scale(.6); } 100% { opacity: 0; transform: translateY(70px) scale(1.7); } }
-.pt-gas-txt { font-size: 12px; font-weight: 800; color: var(--muted); }
-@media (orientation: landscape) and (max-height: 520px) {
-  .pt-pad { min-height: calc(100dvh - 80px); }
-  .pt-stick { height: 52vh; min-height: 150px; }
-  .pt-fart { width: 124px; height: 124px; }
-}
-/* Télé */
-.pt-tv { background: #a8d977; }
-.pt-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.pt-prog { position: relative; flex: 1; height: .55em; margin: 0 1.2em; border-radius: 999px; background: rgba(255, 255, 255, .75); box-shadow: 0 .15em .5em rgba(40, 20, 80, .15); }
-.pt-prog-bar { position: absolute; inset: .14em .3em; border-radius: 999px; background: repeating-linear-gradient(90deg, #52c0e8 0 .8em, #8fd8f2 .8em 1.6em); }
-.pt-prog-flag { position: absolute; right: -.5em; top: 50%; transform: translateY(-50%); font-size: 1.3em; }
-.pt-prog-boat { position: absolute; left: 0; top: 50%; width: 1.3em; height: .9em; margin-left: -.65em; transform: translateY(-50%); border-radius: .3em;
-  background: repeating-linear-gradient(0deg, #b97a43 0 .22em, #d39a62 .22em .44em); border: .1em solid #5c3517; box-shadow: 0 .1em .3em rgba(40, 20, 0, .3); transition: left .25s linear; }
-.pt-star { font-variant-numeric: tabular-nums; }
-.pt-star .ic, .pt-st.on .ic { color: #ffb800; }
-.pt-say { top: 30%; }
-.pt-card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 46%; max-width: 86%; padding: 1em 1.6em 1.1em; border-radius: 1.2em; text-align: center;
-  background: rgba(255, 255, 255, .95); color: #2b1f45; box-shadow: 0 .5em 1.6em rgba(30, 20, 70, .3); animation: pop .45s ease; }
-.pt-card-stars { font-size: 3.2em; display: flex; justify-content: center; gap: .1em; line-height: 1.1; }
-.pt-st { opacity: .18; filter: grayscale(1); }
-.pt-st.on { opacity: 1; filter: none; color: #ffc21a; animation: pt-star .5s ease both; }
-@keyframes pt-star { 0% { transform: scale(0) rotate(-40deg); } 70% { transform: scale(1.3) rotate(8deg); } 100% { transform: none; } }
-.pt-card-big { font-size: 2em; font-weight: 900; margin-top: .15em; }
-.pt-card-sub { font-size: 1.05em; font-weight: 800; color: #5a4f75; margin-top: .3em; }
-@media (prefers-reduced-motion: reduce) { .pt-card, .pt-st.on, .pt-cloud.go, .pt-me-cv.puff { animation: none; } .pt-cloud.go { opacity: 0; } .pt-me-turn { transition: none; } }
-
 /* ---------- Choix du thème (Quiz) : themeGrid de js/common.js ---------- */
 .theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .theme-tile { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; text-align: left; min-height: 58px;
@@ -1877,3 +1814,15 @@ body.tv-mode #toasts { top: auto; bottom: 24px; font-size: clamp(15px, 1.2vw, 26
 .theme-tile.on { background: linear-gradient(135deg, var(--g1), var(--g2)); border-color: transparent; color: #fff; }
 .theme-tile.on small { color: rgba(255, 255, 255, .85); }
 .modal .theme-grid { max-height: 62vh; overflow: auto; padding: 2px; }
+
+/* ---------- Jeu du radeau en 3D (js/radeau/, page #/radeau) ---------- */
+/* L'écran prend toute la largeur et toute la hauteur : la 3D dessous, l'en-tête et les mesures par-dessus. */
+.screen.r3d-screen { max-width: none; padding: calc(var(--st) + 10px) 12px calc(var(--sb) + 12px); gap: 10px; min-height: 100vh; min-height: 100dvh; }
+.r3d { position: relative; flex: 1; min-height: 60vh; border-radius: 18px; overflow: hidden; background: #c6dcf7; box-shadow: var(--shadow); }
+.r3d-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.r3d-msg { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: #2b1f45; font-weight: 800; font-size: 18px; }
+.r3d-panneau { position: absolute; top: 10px; right: 10px; display: grid; gap: 2px; min-width: 190px; padding: 8px 12px; border-radius: 14px;
+  background: rgba(255, 255, 255, .86); color: #2b1f45; font-size: 12px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.r3d-ligne { display: flex; justify-content: space-between; gap: 12px; }
+.r3d-ligne span { opacity: .7; font-weight: 700; }
+.r3d-lacher { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); }

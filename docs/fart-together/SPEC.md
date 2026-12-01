@@ -1,6 +1,6 @@
 # SPEC : recréer « Fart Together » dans Ambiance
 
-**Statut : brouillon à valider. Aucune ligne de code n'est écrite.**
+**Statut : validée par l'utilisateur (réponses en section 14).**
 
 Légende utilisée partout dans ce document :
 
@@ -308,3 +308,16 @@ Les images ne permettent de tirer **aucune valeur chiffrée** (vitesse, masse, f
 17. **Le Pétarade actuel** (déjà en ligne) : on le remplace par cette nouvelle version, on le retire en attendant, ou on garde les deux ?
 18. **Le texte « ESC AYRIL »** : je le traduis par « Quitter », en français comme le reste du site. D'accord ?
 19. **Polices** : je ne peux pas identifier les polices exactes du logo et du HUD. On utilise Fredoka, déjà dans l'appli, ou une autre police épaisse et arrondie que tu choisis ?
+
+---
+
+## 14. Réponses de l'utilisateur (validées)
+
+1. NOTES.md : il n'existe pas. Cette spec est la seule référence.
+2. **3D**, optimisée au maximum (vieilles télés).
+3. **Les deux** : en TV Mode et en Online.
+4. **Un seul gros bouton : péter.** Les personnages ne marchent pas sur le radeau, ils **glissent autour du radeau**, comme dans le vrai jeu.
+5. D'accord pour **notre propre nom** et des personnages **dans le même style** (pas des copies).
+6. L'ancien Pétarade est **retiré**.
+
+Toutes les autres questions (7 à 19) restent ouvertes : ne rien inventer, les reposer quand l'étape en a besoin.

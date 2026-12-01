@@ -11,6 +11,9 @@ import { COUNTS, countLabel, fitsCount, matchSearch, getCount, setCount, getRece
 import { loadHost, clearHost, loadSeat, clearSeat, resumeText } from './online/save.js';
 import { modeScene, pressable, calm } from './modes-art.js';
 
+// Jeu du radeau en 3D (en construction) : page #/radeau, moteur 3D chargé seulement à l'ouverture.
+const RADEAU_META = { id: 'radeau', name: 'Radeau 3D', emoji: '🚢', colors: ['#36a6e5', '#97ce2d'], load: () => import('./radeau/page.js') };
+
 const ONLINE_META = {
   id: 'online', name: 'Online', emoji: '🌐', colors: ['#2a7bff', '#ff4d8d'],
   rules: [
@@ -71,8 +74,8 @@ function urlFor(id, opts) {
 }
 
 async function openScreen(id, opts = {}, push = true) {
-  const menu = id === 'online' || id === 'local'; // écrans de mode, pas des jeux
-  const meta = id === 'online' ? ONLINE_META : id === 'local' ? LOCAL_META : gameById(id);
+  const menu = id === 'online' || id === 'local' || id === 'radeau'; // écrans de mode (et la page 3D), pas des jeux
+  const meta = id === 'online' ? ONLINE_META : id === 'local' ? LOCAL_META : id === 'radeau' ? RADEAU_META : gameById(id);
   if (!meta) { renderHome(); return; }
   if (!menu) pushRecent(id);
   teardown();
@@ -141,6 +144,7 @@ function parseHash() {
   if (a === 'join') return { id: 'online', opts: { join: (b || '').toUpperCase().slice(0, 4) } };
   if (a === 'online') return { id: 'online', opts: {} };
   if (a === 'local') return { id: 'local', opts: {} };
+  if (a === 'radeau') return { id: 'radeau', opts: {} };
   if (a === 'tv') return { id: 'online', opts: { tv: (b || '').toUpperCase().slice(0, 4) || true } };
   if (gameById(a)) return { id: a, opts: b === 'online' ? { online: true } : {} };
   return null;
@@ -544,7 +548,7 @@ function versionRow() {
   if (!('serviceWorker' in navigator) || !window.caches || !navigator.serviceWorker.controller) return row;
   const txt = h('span');
   caches.keys().then((keys) => {
-    const v = keys.filter((k) => k.startsWith('ambiance-') && !k.startsWith('ambiance-img-')).pop();
+    const v = keys.filter((k) => k.startsWith('ambiance-') && !k.startsWith('ambiance-img-') && !k.startsWith('ambiance-3d-')).pop();
     if (v) txt.textContent = `Version ${v.slice(9, 15)} · `;
   }).catch(() => {});
   const btn = h('button', { class: 'link-btn', onclick: async () => {
@@ -565,6 +569,7 @@ function versionRow() {
 }
 
 async function openSettings() {
+  let fermer = null; // ferme la fenêtre des réglages (pour ouvrir une autre page)
   const t = themeById(settings.theme);
   const themeBtn = h('button', { class: 'btn btn-soft theme-btn', onclick: async () => {
     await openThemes();
@@ -584,11 +589,13 @@ async function openSettings() {
     h('button', { class: 'btn btn-soft', onclick: () => { resetSeen(); toast('Les cartes déjà vues pourront revenir'); } }, '🔄 Revoir toutes les cartes'),
     h('p', { class: 'muted tiny' }, 'Ambiance mémorise les cartes déjà tirées pour ne pas les répéter d\'une soirée à l\'autre.'),
     h('p', { class: 'muted tiny center' }, 'Ambiance · fonctionne hors ligne une fois installé · le jeu en ligne utilise une connexion directe entre téléphones (WebRTC) ou, à défaut, un relais public avec messages chiffrés.'),
-    h('p', { class: 'muted tiny center' }, 'Illustrations des jeux : game-icons.net (Lorc, Delapouite et leurs contributeurs, licence CC BY 3.0). Icônes : Phosphor Icons (licence MIT). Main du 4 en ligne : Fluent Emoji de Microsoft (licence MIT). Police des titres : Fredoka (licence OFL).'),
+    h('p', { class: 'muted tiny center' }, 'Illustrations des jeux : game-icons.net (Lorc, Delapouite et leurs contributeurs, licence CC BY 3.0). Icônes : Phosphor Icons (licence MIT). Main du 4 en ligne : Fluent Emoji de Microsoft (licence MIT). Police des titres : Fredoka (licence OFL). 3D : Three.js (licence MIT) et Rapier (licence Apache 2.0).'),
+    h('button', { class: 'btn btn-soft', onclick: () => fermer && fermer('radeau') }, '🚢 Radeau 3D (en construction)'),
     versionRow(),
   );
-  await modal({ title: '⚙️ Réglages', content, actions: [{ label: 'Fermer', value: true, primary: true }] });
-  if (!current) renderHome();
+  const choix = await modal({ title: '⚙️ Réglages', content, actions: [{ label: 'Fermer', value: true, primary: true }], onOpen: (close) => { fermer = close; } });
+  if (choix === 'radeau') openScreen('radeau');
+  else if (!current) renderHome();
 }
 
 // ---------------- PWA ----------------

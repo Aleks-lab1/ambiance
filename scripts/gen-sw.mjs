@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const SKIP = new Set(['scripts', 'sw.js', 'README.md', 'CLAUDE.md', '.git', 'node_modules', 'tests', '.github', '.nojekyll', 'netlify.toml', 'vercel.json', 'CNAME']);
+const SKIP = new Set(['scripts', 'sw.js', 'README.md', 'CLAUDE.md', '.git', 'node_modules', 'tests', 'docs', '.github', '.nojekyll', 'netlify.toml', 'vercel.json', 'CNAME']);
 
 function walk(dir, out = []) {
   for (const name of readdirSync(dir).sort()) {
@@ -28,9 +28,13 @@ const digest = (list) => {
 };
 // Les images (img/) ont leur propre cache, gardé d'une version à l'autre tant qu'elles ne changent pas.
 const isImage = (f) => rel(f).startsWith('./img/');
+// Moteur 3D (Three.js + Rapier, ~3 Mo, vendor/3d/) : pas téléchargé d'office par tout le monde. Il est mis dans son
+// propre cache la première fois qu'on ouvre le jeu 3D, et gardé d'une version à l'autre tant qu'il ne change pas.
+const is3d = (f) => rel(f).startsWith('./vendor/3d/');
 const version = digest(files);
 const imgVersion = digest(files.filter(isImage));
-const assets = ['./', ...files.filter((f) => !isImage(f)).map(rel)];
+const libVersion = digest(files.filter(is3d));
+const assets = ['./', ...files.filter((f) => !isImage(f) && !is3d(f)).map(rel)];
 const images = files.filter(isImage).map(rel);
 
 const sw = `// Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
@@ -38,6 +42,8 @@ const VERSION = '${version}';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-${imgVersion}';
+// Moteur 3D : rempli seulement quand on ouvre le jeu 3D, gardé tant que ces fichiers ne changent pas.
+const LIB_CACHE = 'ambiance-3d-${libVersion}';
 const ASSETS = ${JSON.stringify(assets, null, 2)};
 const IMAGES = ${JSON.stringify(images, null, 2)};
 
@@ -57,7 +63,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('ambiance-') && k !== CACHE && k !== IMG_CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('ambiance-') && k !== CACHE && k !== IMG_CACHE && k !== LIB_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -83,13 +89,14 @@ self.addEventListener('fetch', (event) => {
     })());
     return;
   }
+  const store = url.pathname.includes('/vendor/3d/') ? LIB_CACHE : CACHE;
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then((cached) => cached || fetch(req).then((res) => {
-      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
+      if (res.ok) { const copy = res.clone(); caches.open(store).then((c) => c.put(req, copy)); }
       return res;
     })),
   );
 });
 `;
 writeFileSync(join(root, 'sw.js'), sw);
-console.log(`sw.js généré : version ${version}, ${assets.length} fichiers + ${images.length} images (cache ${imgVersion}).`);
+console.log(`sw.js généré : version ${version}, ${assets.length} fichiers + ${images.length} images (cache ${imgVersion}), moteur 3D à la demande (cache ${libVersion}).`);

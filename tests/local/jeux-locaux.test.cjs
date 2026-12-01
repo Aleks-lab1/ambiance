@@ -103,8 +103,6 @@ run(async () => {
   check(/Se joue en TV Mode/.test(await scr()) && await page.getByRole('button', { name: 'Lancer la télé' }).count() === 1 && await page.getByRole('button', { name: 'Je suis un joueur' }).count() === 1, 'Dans la foule : « Se joue en TV Mode », Lancer la télé / Je suis un joueur', await scr());
   await page.getByRole('button', { name: 'Lancer la télé' }).click(); await W(600);
   check(/#\/tv$/.test(page.url()), 'Dans la foule : « Lancer la télé » ouvre le TV Mode', page.url());
-  await go('petarade');
-  check(/Se joue en TV Mode/.test(await scr()) && await page.getByRole('button', { name: 'Lancer la télé' }).count() === 1, 'Pétarade : « Se joue en TV Mode », Lancer la télé', await scr());
   // Tous les jeux se jouent en ligne : chaque écran de réglages propose de créer une partie.
   const ids = await page.evaluate(async () => (await import('/js/games/index.js')).GAMES.map((g) => g.id));
   const games = await page.evaluate(async () => (await import('/js/online/games.js')).ONLINE_GAMES.length);
@@ -145,7 +143,7 @@ run(async () => {
   await page.locator('.logo-wave').click(); await W(900);
   check(/#?\/?$/.test(new URL(page.url()).hash || '/') && (await page.locator('.home-foot').count()) === 1, 'accueil : le logo saute (on reste sur l\'accueil), petit mot en bas');
   const localIds = await page.evaluate(async () => (await import('/js/games/index.js')).LOCAL_GAMES.map((g) => g.id));
-  check(localIds.length === ids.length - 9 && !['quiaecrit', 'danssatete', 'quisuisje', 'punchlines', 'telephone', 'dico', 'menteur', 'foule', 'petarade'].some((x) => localIds.includes(x)), `Local : ${localIds.length} jeux, sans les 7 jeux qui n'existent qu'en ligne ni Dans la foule et Pétarade (TV Mode)`);
+  check(localIds.length === ids.length - 8 && !['quiaecrit', 'danssatete', 'quisuisje', 'punchlines', 'telephone', 'dico', 'menteur', 'foule'].some((x) => localIds.includes(x)), `Local : ${localIds.length} jeux, sans les 7 jeux qui n'existent qu'en ligne ni Dans la foule (TV Mode)`);
   await page.locator('.mode-card', { hasText: 'Local' }).click(); await W(600);
   check(/#\/local$/.test(page.url()), 'Local : adresse #/local');
   check(!(await page.locator('.chip', { hasText: /En ligne/ }).count()), 'plus de filtre « En ligne »');

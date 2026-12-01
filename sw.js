@@ -1,8 +1,10 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '1d9e249ebd';
+const VERSION = 'ca0925b193';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
-const IMG_CACHE = 'ambiance-img-0781477a5b';
+const IMG_CACHE = 'ambiance-img-c5e9c3581a';
+// Moteur 3D : rempli seulement quand on ouvre le jeu 3D, gardé tant que ces fichiers ne changent pas.
+const LIB_CACHE = 'ambiance-3d-2318182333';
 const ASSETS = [
   "./",
   "./css/style.css",
@@ -121,7 +123,6 @@ const ASSETS = [
   "./js/online/mots.js",
   "./js/online/oral.js",
   "./js/online/paquet.js",
-  "./js/online/petarade.js",
   "./js/online/plateau.js",
   "./js/online/race.js",
   "./js/online/relay.js",
@@ -134,12 +135,20 @@ const ASSETS = [
   "./js/online/unisson.js",
   "./js/online/vote.js",
   "./js/online/write.js",
-  "./js/petarade-art.js",
-  "./js/petarade-core.js",
   "./js/plateau-core.js",
   "./js/players.js",
   "./js/podium.js",
   "./js/race-core.js",
+  "./js/radeau/audio.js",
+  "./js/radeau/config.js",
+  "./js/radeau/jeu.js",
+  "./js/radeau/joueurs.js",
+  "./js/radeau/niveaux.js",
+  "./js/radeau/page.js",
+  "./js/radeau/physique.js",
+  "./js/radeau/radeau.js",
+  "./js/radeau/rendu.js",
+  "./js/radeau/ui.js",
   "./js/sfx.js",
   "./js/sortable.js",
   "./js/store.js",
@@ -198,7 +207,6 @@ const IMAGES = [
   "./img/jeux/paranoia.webp",
   "./img/jeux/patate.webp",
   "./img/jeux/pendu.webp",
-  "./img/jeux/petarade.webp",
   "./img/jeux/petitbac.webp",
   "./img/jeux/plusmoins.webp",
   "./img/jeux/punchlines.webp",
@@ -233,7 +241,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('ambiance-') && k !== CACHE && k !== IMG_CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('ambiance-') && k !== CACHE && k !== IMG_CACHE && k !== LIB_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -259,9 +267,10 @@ self.addEventListener('fetch', (event) => {
     })());
     return;
   }
+  const store = url.pathname.includes('/vendor/3d/') ? LIB_CACHE : CACHE;
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then((cached) => cached || fetch(req).then((res) => {
-      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
+      if (res.ok) { const copy = res.clone(); caches.open(store).then((c) => c.put(req, copy)); }
       return res;
     })),
   );

@@ -1,7 +1,7 @@
 # Ambiance : mémo pour Claude
 
 ## Le projet
-**Ambiance** est une appli web installable (PWA) de jeux de soirée en français : 63 jeux, **tous jouables en
+**Ambiance** est une appli web installable (PWA) de jeux de soirée en français : 62 jeux, **tous jouables en
 ligne** (chacun sur son téléphone) et aussi sur un seul téléphone. Elle est écrite en JavaScript simple (modules ES), **sans compilation ni dépendance
 npm**. Il suffit d'ouvrir `index.html`. Elle est publiée sur **GitHub Pages depuis la branche `gh-pages`**, à l'adresse **https://ambiance.cheff.ch** (fichier `CNAME` à la racine,
 DNS chez Infomaniak : enregistrement CNAME `ambiance` → `aleks-lab1.github.io`). Ne pas supprimer `CNAME`.
@@ -12,17 +12,19 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 |---|---|
 | `index.html`, `manifest.webmanifest`, `sw.js` | Page unique, manifeste PWA, service worker (**généré**, ne pas modifier à la main) |
 | `js/` | Cœur : `app.js` (accueil 3 modes, écran Local `#/local`, routes `#/…`, réglages), `modes-art.js` (cases des 3 modes de l'accueil : scènes de pions en SVG animées, bouton qui s'enfonce), `finder.js` (accueil : nombre de joueurs, recherche, au hasard, joués récemment), `ui.js` (helper DOM `h()`, `topbar`, `shuffle`…), `common.js` (`onlineBanner`, dés…), `themes.js`, `config.js` (PeerJS, relais), `store.js`, `players.js`, `sfx.js` |
-| `js/*-core.js` | Logique sans interface, partagée entre jeu local et en ligne : `bonmot-core.js`, `plateau-core.js`, `race-core.js`, `bingo-core.js`, `foule-core.js` (Dans la foule : place, passants, poussées, fontaines), `petarade-core.js` (Pétarade : radeau, pets, rivière) |
+| `js/*-core.js` | Logique sans interface, partagée entre jeu local et en ligne : `bonmot-core.js`, `plateau-core.js`, `race-core.js`, `bingo-core.js`, `foule-core.js` (Dans la foule : place, passants, poussées, fontaines) |
 | `js/foule-art.js` | Dans la foule : dessin animé des bonshommes (formes `SHAPE_D` / `EYE_D`), de la place et des fontaines (`createScene`, `drawGuy`, `drawAvatar`) |
-| `js/petarade-core.js`, `js/petarade-art.js` | Pétarade : physique du radeau et des pets, rivière, niveaux (`LEVELS`, `makeWorld`, `step`) ; dessin en sprites (`createScene`, `drawHippo`, `drawRaft`, `drawAvatar`) |
 | `js/icons.js`, `js/icons-data.js` | **Icônes de l'interface à la place des emojis** (voir « Icônes, pas d'emojis ») ; `icons-data.js` est **généré** par `scripts/gen-icons.mjs` |
 | `js/podium.js` | **Podium de fin de partie** (spectacle, confettis, sons de fête) : voir « Podium et fête de fin de partie » |
 | `js/sortable.js`, `js/morpion-vue.js` | Composants animés partagés local + en ligne : liste à classer en glissant (`sortList`), plateaux du Morpion et du 4 en ligne (`tttView`, `c4View`) |
-| `js/games/` | Jeux sur un seul téléphone + **catalogue `js/games/index.js`** (les 63 jeux) |
-| `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `catalogue.js` (catalogue des jeux chargé en fond), `save.js` (partie enregistrée chez l'hôte, place du joueur), `tv.js` (écran télé), `relay.js` (relais MQTT chiffré), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Confidences, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non, Histoire folle), `foule.js` (Dans la foule, TV Mode seulement), `petarade.js` (Pétarade, TV Mode seulement)…) |
+| `js/games/` | Jeux sur un seul téléphone + **catalogue `js/games/index.js`** (les 62 jeux) |
+| `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `catalogue.js` (catalogue des jeux chargé en fond), `save.js` (partie enregistrée chez l'hôte, place du joueur), `tv.js` (écran télé), `relay.js` (relais MQTT chiffré), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Confidences, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non, Histoire folle), `foule.js` (Dans la foule, TV Mode seulement)…) |
 | `js/data/` | Contenu des jeux (questions, mots, défis…) : `ordre.js`, `quiaecrit.js`, `curseur.js`… et le dictionnaire généré `mots.js` |
 | `img/jeux/` | Image de chaque jeu pour l'accueil (`<id>.webp`), **générée** par `scripts/gen-images.mjs` : ne pas modifier à la main |
 | `img/ui/` | Images de l'interface : `main.webp` (main du 4 en ligne, emoji Fluent 3D 🫳 `1faf3`, recadré, compressé par Pillow) |
+| `js/radeau/` | **Jeu du radeau en 3D** (en construction, page `#/radeau`) : voir « Jeu du radeau en 3D » |
+| `vendor/3d/` | Moteur 3D : Three.js 0.183.2 (`three.module.min.js` + `three.core.min.js`, MIT) et Rapier 3D 0.19.3 (`rapier.mjs`, WebAssembly inclus, Apache 2.0), licences à côté. Chargés seulement par la page du radeau |
+| `docs/` | Documents de travail (pas dans l'appli, ni dans le service worker) : `docs/fart-together/SPEC.md` (spec validée du jeu du radeau) |
 | `fonts/` | Police **Fredoka** (600, 700, licence OFL dans `OFL.txt`) pour les titres des cases de l'accueil |
 | `scripts/` | `gen-sw.mjs` (service worker), `gen-mots.mjs` (dictionnaire), `argot.txt` (argot/verlan ajoutés à la main), `gen-images.mjs` (images des jeux, compositions dans `images/scenes.mjs`, silhouettes game-icons.net dans `images/icons/` + `CREDITS.md`), `gen-icons.mjs` + `icons-map.mjs` (icônes de l'interface : table emoji → icône) |
 | `css/style.css` | Toute la feuille de style |
@@ -31,7 +33,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 ## Règles obligatoires après chaque modification
 1. **`node scripts/gen-sw.mjs`** : régénère `sw.js` (liste des fichiers + version). Sans ça, les téléphones gardent l'ancienne version.
 2. Si un jeu est ajouté ou retiré, **mettre à jour le nombre de jeux** dans `README.md`, `index.html` (meta description) et
-   `manifest.webmanifest` (description). `js/app.js` utilise `GAMES.length`. Vérifier avec `grep -n "63"` (ancien nombre).
+   `manifest.webmanifest` (description). `js/app.js` utilise `GAMES.length`. Vérifier avec `grep -n "62"` (ancien nombre).
    Un jeu ajouté a besoin de **son image** (voir « Accueil : images des jeux »).
 3. **Tester** (`cd tests && node run-all.cjs`), puis **publier sur les trois branches** : `main`, `gh-pages` et la branche de travail
    de la session (`claude/…`). Les trois pointent sur le même commit, par exemple : `git push origin HEAD:main HEAD:gh-pages HEAD:<branche-de-travail>`.
@@ -39,7 +41,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 ## Tous les jeux se jouent en ligne
 - **Chaque jeu doit exister aussi en ligne** : plus de badge « En ligne », plus de tag `'online'` ni de filtre « En ligne » (tous les jeux le sont).
   Le test `local/jeux-locaux.test.cjs` vérifie qu'il y a autant de jeux en ligne que de jeux et que chaque écran propose « Créer une partie ».
-- **Exception : les jeux réservés au TV Mode** (`tvOnly`, voir plus bas), comme Dans la foule et Pétarade : ils sont en ligne, mais seulement
+- **Exception : les jeux réservés au TV Mode** (`tvOnly`, voir plus bas), comme Dans la foule : ils sont en ligne, mais seulement
   dans un salon créé par la télé. Ils comptent quand même parmi les jeux en ligne (`ONLINE_GAMES`).
 - Quand tous les joueurs ne peuvent pas participer (Et si…, La Bouteille, Le Roi…), **le joueur dont c'est le tour (ou l'hôte) agit et les autres
   regardent** en direct sur leur téléphone. Ne jamais afficher les boutons d'action aux spectateurs.
@@ -100,9 +102,9 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
     Grand écran paysage (≥ 860 px, ordinateur, télé) : les 3 cases **côte à côte** ; la face devient portrait et
     `@container (orientation: portrait)` met la scène en haut, le texte en bas. Case étroite (≤ 345 px) : scène plus petite.
   Accès aux modes :
-  - **Local** → `#/local` (`renderLocal`, `LOCAL_META`) : les jeux à un seul téléphone = `LOCAL_GAMES` (`GAMES` sans les 9 jeux
+  - **Local** → `#/local` (`renderLocal`, `LOCAL_META`) : les jeux à un seul téléphone = `LOCAL_GAMES` (`GAMES` sans les 8 jeux
     `onlineOnly: true` : Qui a écrit ça, Dans sa tête, Qui suis-je, Punchlines, Téléphone dessiné, Dico bluff, Menteur, et Dans la foule
-    et Pétarade qui sont en plus `tvOnly`).
+    qui est en plus `tvOnly`).
   - **Online** → `#/online` : prénom, puis « Créer le salon » / « Rejoindre le salon » (code).
   - **TV Mode** → `#/tv` : « ▶ Lancer la télé » (la télé crée le salon), « Je suis un joueur » (code), « Afficher un salon déjà créé ».
 - Les écrans `local` et `online` sont des « menus » pour `openScreen` (pas de « joué récemment », pas d'étoile favori).
@@ -145,7 +147,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 - Silhouette pas encore copiée : récupérer le paquet `@iconify-json/game-icons` (commande en tête de `gen-images.mjs`) et relancer
   avec `ICONS_JSON=…` : le dessin manquant est copié dans `scripts/images/icons/`.
 - **Regarder le résultat** (capture d'écran de l'écran Local) avant de publier. `unit/images.test.mjs` vérifie une image par jeu.
-- Service worker : `img/` a son propre cache (`IMG_CACHE`, versionné sur les images seulement), les images ne sont donc pas
+- Service worker : `img/` a son propre cache (`IMG_CACHE`, versionné sur les images seulement ; `vendor/3d/` aussi, `LIB_CACHE`), les images ne sont donc pas
   retéléchargées à chaque mise à jour de l'appli. Testé par `local/sw.test.cjs`.
 
 ## Icônes, pas d'emojis (`js/icons.js`)
@@ -201,7 +203,7 @@ export const monJeuOnline = {
   `players`, `badges`, `rules`, `load: () => import('./fichier.js').then((m) => m.monjeu)`. Le module exporte `{ start(ctx) }`
   (`ctx.root`, `ctx.meta`, `ctx.open(...)`).
 - **Badge « Nouveau »** (`new: true` + `'Nouveau'` dans `badges`) : **uniquement sur le dernier lot ajouté**. Il faut l'enlever du lot précédent.
-  Dernier lot : Pétarade (jeu TV Mode, absent de Local) : le filtre « Nouveaux » de Local n'est alors pas proposé (aucun jeu local nouveau).
+  Dernier lot : Dans la foule (jeu TV Mode, absent de Local) : le filtre « Nouveaux » de Local n'est alors pas proposé (aucun jeu local nouveau).
 - Mettre `onlineBanner(ctx, 'idEnLigne')` (`js/common.js`) sur l'écran de réglages (bandeau « 🌐 En ligne (recommandé) »). Jeux de cartes
   (`cardGame` dans `js/games/cartes.js`) : `online: 'idEnLigne'` (+ `onlineLabel` pour le texte du bouton). Ajouter une règle « <b>En ligne :</b> … ».
   S'il n'existe **qu'en ligne** : `load: () => import('./enligne.js').then((m) => m.launcher('idEnLigne'))`.
@@ -234,23 +236,32 @@ export const monJeuOnline = {
 - Les bonshommes viennent des dessins fournis par l'utilisateur (faits avec Gemini) : tête, corps, bras, jambe, yeux (ouverts, contents,
   en colère, sonnés) dans `SHAPE_D` / `EYE_D`. Ne pas les redessiner : animer les morceaux (ressorts = effet gélatine). Style voulu :
   bonshommes mous et dodus « genre Gang Beasts », **sans copier** les personnages de ce jeu.
-- **Pétarade** (`js/online/petarade.js`, `js/petarade-core.js`, `js/petarade-art.js`) : jeu coopératif inspiré de « Fart Together »
-  (Steam), **sans copier** ses personnages ni son nom. Vue de dessus : une rivière (de gauche à droite), un radeau, un hippo par joueur
-  (1 à 8, les suivants regardent). Physique de corps rigide (`step`, pas fixes de 1/120 s) : chaque pet est une impulsion **au siège**
-  de l'hippo, dans la direction où il regarde (rotation du radeau si ce n'est pas dans l'axe) ; frottement et courant de l'eau mesurés
-  aux 4 coins (tourbillons, cisaillement près des berges) ; rebonds sur berges, rochers, troncs qui tournent sur un pieu. Le radeau
-  s'alourdit avec les hippos (`M = 1 + 0,3 n`). **Petits pets > long pet** (`PUFF` d'un coup, `HOLD` qui faiblit) ; réservoir
-  (`GAS_*`), haricots = réservoirs pleins. Coincé 10 s sans avancer → décoincé plus loin (`STUCK`, `unstick`). Les vrais réglages du
-  jeu Steam ne sont pas publics : ce sont les nôtres, calibrés avec un pilote automatique (test `online/petarade.test.cjs`).
-  Niveaux dans `LEVELS` (points de la rivière + obstacles placés le long : `s` = distance, `o` = décalage) : garder des passages
-  d'au moins ~280 px (radeau de 8 : 292 × 184) et aucun rocher à moins de 500 px d'un tronc ; vérifier avec le test.
-  Manette : joystick = visée absolue (32 directions, `aim`), bouton = `{ type: 'f', on: 1 }` **au `pointerdown`** (le pet part
-  tout de suite), redit toutes les 400 ms tant qu'il est tenu (`k: 1`, sinon arrêté après `HOLD_STALE`), `on: 0` au lâcher. La jauge
-  de gaz et le sursaut de l'hippo sont calculés **sur le téléphone** (mêmes règles), sans attendre le réseau. Compte à rebours :
-  radeau attaché, on peut essayer son bouton. Points : étoiles du niveau pour chacun (temps `par`), +2 au « moteur du radeau ».
-  Télé : sprites dessinés une fois (hippos par couleur et expression, radeau, rochers, troncs, décor), qualité qui baisse toute
-  seule sous 40 images/s (`q` 0 → 2 : résolution, particules, décor) ; `html.lite` commence en qualité 1. Sons synthétisés :
-  `sfx.fart({ power, pitch, long })` (renvoie la fonction qui coupe le son), `sfx.fizzle()`.
+
+## Jeu du radeau en 3D (`js/radeau/`, page `#/radeau`) : en construction
+- But : recréer le jeu « Fart Together » (Steam) **sans rien inventer** : tout vient de `docs/fart-together/SPEC.md` (captures et
+  vidéo décrites, mesures de couleurs, questions et **réponses validées de l'utilisateur** en fin de fichier). Une info manque ou
+  est floue → poser la question, ne pas deviner. Notre propre nom et nos propres personnages « dans le même style » (pas de copie).
+  Prévu en **TV Mode et en Online** ; un seul gros bouton (péter) ; les personnages **glissent autour du bord** du radeau.
+- Étape actuelle : **base technique**, pas de gameplay. Le radeau tombe dans l'eau et flotte. Page ouverte par Réglages →
+  « 🚢 Radeau 3D (en construction) » (ou `#/radeau`), écran `RADEAU_META` de `app.js` (comme `local`/`online` : pas un jeu du catalogue).
+- Fichiers : `config.js` (**tous les réglages** : physique, radeau, eau, joueurs, pets, caméra, rendu, commentés en français),
+  `physique.js` (chargement de Rapier, monde, `Horloge` à **pas de temps fixe** 1/60 s, au plus 5 pas par image, rattrapage limité
+  à 0,25 s), `radeau.js` (corps Rapier = cylindre, flottaison d'Archimède en 13 points, dessin), `niveaux.js` (bassin d'essai :
+  murs/sol pour la physique + décor, `PALETTE` mesurée), `joueurs.js` (places sur le bord, pas encore dessinés), `rendu.js`
+  (Three.js, lumières, qualité automatique), `ui.js` (panneau de mesures, bouton « Relâcher le radeau »), `audio.js` (sons via
+  `sfx`, dont `sfx.fart`), `jeu.js` (boucle : physique à pas fixe, dessin **interpolé** entre deux pas, caméra derrière le radeau),
+  `page.js` (écran du site, charge `jeu.js` à la demande, `window.__radeau` pour les tests et pour régler depuis la console).
+- Flottaison : en chaque point sous l'eau, poussée = densité × g × surface × profondeur + amortissement de la vitesse du point ;
+  freinage horizontal et en rotation proportionnels à la part immergée. **Toujours des forces** (`addForceAtPoint`, remises à zéro
+  à chaque pas), jamais des impulsions : Rapier découpe chaque pas en sous-pas (`iterations`) et y répartit les forces avec la
+  gravité ; une impulsion donnée d'un coup laissait une fausse vitesse de −3/8 × g × pas (−0,061 m/s) sur un radeau immobile.
+- Vieilles télés : matériaux Lambert, pas d'ombres calculées, brouillard, pas d'anticrénelage en `html.lite`, résolution qui baisse
+  sous 40 images/s. Il faut **WebGL 2 et WebAssembly** (sinon la page le dit). Three.js : la 0.183.2 est la dernière livrée en
+  version compacte (la 0.187 ferait 2,1 Mo) ; Rapier : la 0.19.3 (2,2 Mo) et non la 0.21 (4,3 Mo, corps mous inutiles).
+- Service worker : `vendor/3d/` n'est **pas pré-chargé** (3 Mo pour tous les visiteurs) ; il va dans son propre cache
+  (`LIB_CACHE`, `ambiance-3d-<version>`) la première fois qu'on ouvre la page, et y reste d'une version à l'autre.
+- Ne pas exécuter Three.js/Rapier ailleurs que dans le navigateur de test (`local/radeau3d.test.cjs`) : voir le piège « code
+  téléchargé ». Leur interface se lit dans les fichiers `.d.ts` du paquet (grep), sans l'exécuter.
 
 ## Animations « comme en vrai » (fluidité)
 L'utilisateur tient à ce que les jeux soient **fluides et satisfaisants** : on manipule directement (glisser plutôt que taper des numéros),
@@ -306,18 +317,18 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   pas un joueur** (ni dans `room.players`, ni dans les scores), ses actions sont ignorées. Elle reçoit `viewForTv()` :
   - jeu avec écran télé : `mod.tv(room, s)` = **`view(room, s, TV_PID)`** (un spectateur qui ne connaît aucun secret) ;
   - autres jeux : seulement `{ ended }` → écran commun (« 📱 À vous de jouer sur vos téléphones ! », podium à la fin).
-  **Ne jamais envoyer à la télé la vue d'un vrai joueur**, ni `settings`. `online/tele-secrets.test.cjs` vérifie, pour les 63 jeux,
+  **Ne jamais envoyer à la télé la vue d'un vrai joueur**, ni `settings`. `online/tele-secrets.test.cjs` vérifie, pour les 62 jeux,
   que la télé ne reçoit aucun texte visible seulement par certains joueurs.
 - Traits de dessin (`api.relay`) et `onSync` : envoyés à la télé **seulement si le module a `tvRelay: true`** (Je dessine). Le
   Téléphone dessiné relaie des dessins privés : il ne doit pas l'avoir.
-- **Écrans spéciaux : 57 jeux sur 63**, pensés pour un écran paysage (tout tient dans l'écran, rien ne défile) : jeux de rapidité
+- **Écrans spéciaux : 56 jeux sur 62**, pensés pour un écran paysage (tout tient dans l'écran, rien ne défile) : jeux de rapidité
   (`makeRace`), Je dessine, Qui a écrit ça ?, Punchlines, Dico bluff, Loup-garou, les 5 votes (question, puis barres qui
   s'allongent), Et si / Confidences / Cap / Action ou vérité (à qui le tour, la carte en grand), Bouteille et Roue (elles
   tournent en grand, `spinTicks`), Qui commence ?, Boîte à outils, Le Roi / Plus ou moins / Le Bus (cartes qui se retournent),
   Memory, Yam's, Bataille navale (les tirs seulement, bateaux cachés), Morpion & 4 en ligne, Pendu, Mot mystère (couleurs
   seulement, aucune lettre), Petit bac, Paranoïa, Pour ou contre, 3 en 5 s, Deux vérités, Curseur, Dans sa tête, Dans l'ordre,
   Chifoumi, les 5 jeux par équipes (scores des équipes, jamais le mot), Unisson, Bon Mot (la saisie en direct), Bingo,
-  Sur le front, Ni oui ni non, Histoire folle, Patate chaude, La Séquence, Dans la foule (la place en temps réel, TV Mode seulement), Pétarade (la rivière en temps réel, TV Mode seulement). **Sans écran spécial** (écran commun) : Réflexes,
+  Sur le front, Ni oui ni non, Histoire folle, Patate chaude, La Séquence, Dans la foule (la place en temps réel, TV Mode seulement). **Sans écran spécial** (écran commun) : Réflexes,
   Couleurs pièges, L'Imposteur, Menteur, Téléphone dessiné, Qui suis-je (le jeu se passe sur les téléphones ou tout y est secret).
 - Outils dans `kit.js` : `tvTimer(g)` (compte à rebours), `tvEnd(room)` (podium), `tvWho()` (pastilles « ✓ a répondu », gardées
   d'une mise à jour à l'autre), `tvTurn(emoji, prénom, phrase)` (« à qui le tour »), `tvSplit(gauche, droite)` (deux colonnes :
@@ -344,7 +355,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   de classe (sinon la partie reprend au salon). Ce qui vit hors de l'état (dictionnaire, pioche `questionSource` dans une WeakMap)
   se recrée dans un crochet **`restore(room, s, api)`** du module (exemples : `race.js`, `bonmot.js`, Mot mystère, Pendu).
   Le dictionnaire peut être encore en chargement juste après la reprise : protéger chaque `dico.…` (`if (!dico)`).
-  `online/reprise-jeux.test.cjs` recharge chacun des 63 jeux et compare la vue de chaque joueur.
+  `online/reprise-jeux.test.cjs` recharge chacun des 62 jeux et compare la vue de chaque joueur.
 - Côté joueur : attente de l'hôte jusqu'à `CONFIG.hostWait` (5 min) ; après 2 échecs en direct, il passe au relais (un hôte
   qui reprend n'a parfois que le relais). L'hôte prévient en partant (`{ t: 'away', gone }` → « Alice a quitté l'appli un instant… »).
 - Place du joueur (`seat` : code + pid) : il revient avec le même identifiant (bandeau « Revenir dans la partie »). L'hôte rend
@@ -396,7 +407,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 
 ## Chargement rapide (télé, vieux téléphones)
 - **Catalogue des jeux en ligne chargé en fond** (`js/online/catalogue.js` : `loadGames()`, `cat`, `onlineGame`, `localIdOf`) :
-  `room.js` et `tv.js` n'importent plus `games.js` (63 jeux + contenu ≈ 1,6 Mo). L'écran Online / TV Mode s'affiche tout de
+  `room.js` et `tv.js` n'importent plus `games.js` (62 jeux + contenu ≈ 1,6 Mo). L'écran Online / TV Mode s'affiche tout de
   suite ; `createRoom`, `joinRoom` et `resumeRoom` attendent `loadGames()`. **Ne pas réimporter `./games.js` directement** dans
   `room.js` ou `tv.js`.
 - Service worker enregistré **6 s après le chargement, au calme** (`whenCalm` de `app.js`), tout de suite s'il contrôle déjà la
@@ -424,6 +435,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - Animations : `#theme-fx` (particules), classes `fx-…`, `html[data-anim]`. Les particules doivent couvrir tout l'écran, pas seulement le haut.
 
 ## Pièges déjà rencontrés
+- **Rapier : forces, pas impulsions**, pour tout ce qui agit en continu (flottaison, frottement de l'eau) : voir « Jeu du radeau en 3D ».
 - **`el.textContent = '🎯 …'` affiche l'emoji** (l'utilisateur n'en veut pas) : utiliser `setText(el, …)` de `js/ui.js`.
 - **Une parenthèse manquante dans `css/style.css`** (ex. `var(--font, …` non fermé) casse **toute** la feuille de style. Relire chaque `var(…)`.
 - **`makeDico()` doit toujours renvoyer `has`** (sinon Mot mystère et le Bon Mot plantent). Le test `unit/dico.test.mjs` le vérifie.
@@ -473,8 +485,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   `mp.cjs` et `tv-sim.cjs` appellent aussi `frame()` à chaque image (jeux en temps réel).
 - `tests/local/podium.test.cjs` : podium de fin (déroulé du spectacle, podium refait par une mise à jour, sortie de l'écran,
   égalités, « toi », tableau en direct, animations réduites).
-- `tests/online/petarade.test.cjs` : Pétarade (physique, les 3 niveaux faits par un pilote automatique avec 2, 5 et 8 hippos, partie
-  complète sur la télé simulée, manette : appui = pet immédiat, pet tenu, joystick, clavier, jauge).
+- `tests/local/radeau3d.test.cjs` : jeu du radeau en 3D (chargement de Three.js + Rapier, chute libre, « plouf », flottaison
+  d'Archimède, radeau penché qui se redresse, 60 pas de physique/s, image dessinée, sortie propre, lien des réglages).
 - `tests/online/foule.test.cjs` : Dans la foule (logique de la place, partie complète sur la télé simulée, manette des téléphones :
   joystick à la souris, clavier, bouton « Pousser »). `relay/tvmode.test.cjs` lance aussi Dans la foule par le réseau (joystick → télé).
 - `tests/lib/tv-sim.cjs` : **écran télé simulé** (1280 × 720) branché sur la logique de l'hôte (`load(module, export, réglages, n)`,

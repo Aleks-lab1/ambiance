@@ -70,8 +70,9 @@ export const sfx = {
   boing() { tone(170, 0.24, 'sine', 0.28, 0, 520); tone(340, 0.12, 'triangle', 0.1, 0.02, 760); },
   thud() { noise(0.2, 0.5, { type: 'lowpass', freq: 380, q: 0.8, decay: 4 }); tone(96, 0.18, 'sine', 0.32, 0, 52); },
   /**
-   * Pétarade : un pet (vibration grave qui « claque », un peu de souffle). power 0…1, pitch ≈ 0.7…1.4 (chaque hippo
-   * a sa voix). long = pet tenu : il dure jusqu'à l'appel de la fonction renvoyée (qui coupe le son dans tous les cas).
+   * Un pet (vibration grave qui « claque », un peu de souffle), pour le jeu du radeau (js/radeau/audio.js).
+   * power 0…1, pitch ≈ 0.7…1.4 (chaque joueur a sa voix). long = pet tenu : il dure jusqu'à l'appel de la fonction
+   * renvoyée (qui coupe le son dans tous les cas).
    */
   fart({ power = 1, pitch = 1, long = false } = {}) {
     if (!settings.sound || farts >= 7) return () => {};
@@ -124,7 +125,7 @@ export const sfx = {
     if (!long) setTimeout(stop, (dur + 0.25) * 1000);
     return stop;
   },
-  /** Pétarade : « pfff », réservoir vide. */
+  /** « pfff » : plus de gaz. */
   fizzle() { noise(0.25, 0.25, { type: 'bandpass', freq: 1800, q: 0.8, decay: 2 }); },
 };
 let farts = 0, hiss = null, fartBus = null; // pets qui sonnent en même temps (au plus 7) ; bruit du souffle
