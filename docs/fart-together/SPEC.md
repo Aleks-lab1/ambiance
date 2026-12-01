@@ -1,0 +1,310 @@
+# SPEC : recréer « Fart Together » dans Ambiance
+
+**Statut : brouillon à valider. Aucune ligne de code n'est écrite.**
+
+Légende utilisée partout dans ce document :
+
+- **[VU]** : visible directement sur une capture ou dans la vidéo (la source est indiquée).
+- **[DÉDUIT]** : conclusion tirée de plusieurs images, mais pas montrée telle quelle. À confirmer.
+- **[INCONNU]** : rien dans les références ne le montre. Une question est posée en fin de document (section 13), rien n'est inventé à la place.
+
+---
+
+## 0. Sources
+
+| Source | Contenu | Remarques |
+|---|---|---|
+| Captures 1 à 5 | 5 images de la galerie Steam du jeu (environ 805 × 450) | L'étiquette « Gameplay » en haut à gauche, les flèches ‹ › sur les côtés et les deux icônes en bas à droite viennent **du lecteur de la page Steam**, pas du jeu. |
+| Vidéo (58 s, 2542 × 1410, 30 images/s) | Montage de 10 extraits de partie, puis l'écran titre (52 à 58 s) | Filigrane « clideo.com » (outil de montage). Les **flashs blancs** vers 9 s, 12,3 s et 46,9 s sont des **transitions de montage**, pas des effets du jeu : le chrono du jeu saute d'un extrait à l'autre (02:43 → 02:28, 02:32 → 10:43, 24:55 → 32:58). |
+| NOTES.md | **Non reçu.** Introuvable dans les fichiers joints et dans le dépôt. | Question 1. |
+
+- Le jeu filmé est en **turc** : le bouton en bas à gauche dit « ESC AYRIL » (« Ayrıl » = « Quitter »).
+- **Je ne peux pas écouter le son de la vidéo** : aucun son n'est décrit ici (question 15).
+- Les informations trouvées sur des wikis de fans lors de la première version **sont écartées** : elles se contredisaient et ne viennent pas de tes références.
+
+---
+
+## 1. Ce que montrent les images
+
+### Capture 1 (chrono 34:30.30, compteur 62)
+- Vue de derrière et au-dessus du radeau, qui avance vers le fond de l'image dans un chenal d'eau bleue en légère montée.
+- Murs de chaque côté : un bloc orange surmonté d'un gros tube vert façon bambou (rambarde). Hautes falaises rouge-rose de chaque côté.
+- Au fond : un portique en bois. Il tient une caisse suspendue avec un X, et une barre rose à piques blanches posée en travers du chenal.
+- Sur le radeau, de dos au premier plan, un personnage vert au bord arrière. Un capybara orange, un hippo bleu et un hippo gris foncé sont à l'avant. Trois pseudos blancs au-dessus d'eux : « islekemrah », « enesemre_33 », « alperen onu ».
+- **Deux longues traînées de pet vert fluo** partent du radeau vers la caméra (vers l'arrière) et s'étalent sur l'eau, en boules de fumée.
+- En haut à gauche, la barre verte. En haut au centre, le chrono. En haut à droite, le compteur « 62 ».
+
+### Capture 2 (chrono 24:28.73, compteur 47)
+- Le radeau est sur un **toboggan surélevé** : de l'eau bleue bordée d'un rebord vert menthe, **sans murs**, au-dessus du vide (brume blanche en dessous).
+- Piliers de roche rouge avec des rochers gris anguleux dessus, petits arbres verts au loin.
+- Un **panneau « CHECK POINT »** en grosses lettres orange et blanches, sur un cadre en bois, au-dessus de la piste.
+- Sur le radeau : le personnage vert (à gauche), l'hippo gris (au centre, de dos), l'hippo bleu (au fond). Les trois pseudos sont visibles.
+
+### Capture 3 (chrono 08:42.97, compteur 12)
+- Vue de haut, presque à la verticale : un chenal d'eau étroit et droit, avec des remous blancs, au fond d'une gorge aux parois rouges.
+- Deux **arcs de boules à piques** (bordeaux et blancs) se croisent au-dessus du chenal, juste devant le radeau.
+- Les 4 personnages sont au bord du radeau. Un **jet de pet vert part vers l'avant** (vers le haut de l'image), depuis le personnage vert qui est à l'avant.
+
+### Capture 4 (chrono 06:45.37, compteur 8)
+- Un large bassin d'eau bleue. Deux **gros rochers gris** sortent de l'eau, deux **bornes orange** (cylindres avec un chapeau gris) sont près des murs.
+- Plusieurs **rouleaux roses à piques blanches** flottent en travers (certains en croix). Les murs, avec la rambarde verte, sont garnis de rangées de piques.
+- Le radeau est vu de près, de derrière. Le capybara et l'hippo gris sont au bord **avant** du radeau, face à la caméra. **Leurs pets partent vers l'avant et sur les côtés** : nuages verts derrière eux.
+- On voit bien le radeau : boudin pêche, bande basse turquoise, plancher vert en lattes, une sangle rouge sur le boudin, des attaches orange en bas. Un sillage d'écume blanche part derrière lui.
+
+### Capture 5 (chrono 23:12.44, compteur 46)
+- Une gorge aux **parois de roche grise** anguleuse.
+- **Dômes rouges hérissés de piques blanches** posés sur l'eau, avec une base vert menthe. Au fond, un **anneau** entouré de pointes, comme une arène.
+- Les 4 personnages au bord du radeau. Le personnage vert est de dos au premier plan.
+
+### Vidéo : les extraits dans l'ordre
+
+| Vidéo | Chrono du jeu | Compteur | Ce qu'on voit |
+|---|---|---|---|
+| 0 à 2 s | 01:00 → 01:03 | 1 | Chenal en pente, **rouleaux violets à piques** sur les deux murs. Au fond, un **mur sombre hérissé de piques** en travers. Jets de pet verts. |
+| 4 à 6 s | 02:40 → 02:42 | 4 | Chenal droit sous un portique avec une **bille de bois brune à piques suspendue** au-dessus de l'eau. Puis des **virages en S** avec bornes orange, falaises, arbres, et un rouleau à piques le long du mur. |
+| 7 à 8,6 s | 02:42 → 02:43 | 4 | Le radeau longe le mur et touche le **rouleau violet à piques** : **explosion jaune-vert**, le radeau disparaît (8,6 s). La suite n'est pas montrée : transition. |
+| 9,4 à 11,9 s | 02:30 → 02:32 | 3 | Descente vers une **caisse à piques marquée d'un X**, suspendue au-dessus du chenal. Un personnage pète vers l'arrière. |
+| 12,7 à 14,7 s | 10:43 → 10:44 | 20 | **Toboggan surélevé sans murs.** Des **« chenilles » roses à piques** en arc flottent autour. Le radeau, poussé par deux jets de pet vers le bas-gauche, **sort par le bord de la piste** et part dans le vide. La suite n'est pas montrée. |
+| 16 à 18 s | 08:52 → 08:55 | 12 | Chenal étroit et rapide entre deux falaises rouges. Des **arcs de boules à piques** bougent au-dessus et se croisent. |
+| 20 à 26 s | 03:43 → 03:52 | 7 | Grand bassin : rochers gris, **croix à 4 bras de rouleaux à piques** (montées sur un pivot central), dômes rouges à piques, bornes orange. |
+| 28 à 32 s | 07:32 → 07:36 | 11 | **Labyrinthe** de boudins bleus en cercles concentriques, avec des ouvertures. Rouleaux roses à piques. Au centre, un **plot rond avec un objet rouge dessus**. Plus loin, des **portes en bois à battants** avec des flèches peintes, et un **bras articulé** orange. |
+| 34 à 46,5 s | 24:37 → 24:55 | 48 | Long **toboggan sinueux sans murs** au-dessus du vide, avec un fort courant (traits blancs). Dômes rouges à piques sur l'eau. Un objet rouge en forme de tube sur une falaise (un canon ?). |
+| 47 à 50 s | 32:58 → 33:03 | 57 | Gorge avec une barre à piques en travers au fond, et des chenilles roses. Puis une **masse noire à piques au bout d'un bras** et un **rouleau violet sur un bras**, qui balaient le chenal. |
+| 52 à 58 s | (écran titre) | – | Logo « FART TOGETHER », **portique « START »** en bambou, les 4 personnages sur le radeau, « WISHLIST ON STEAM ». |
+
+---
+
+## 2. Les personnages
+
+**[VU]** Il y a 4 animaux, tous visibles sur l'écran titre et pendant la partie :
+
+| Personnage | Couleur mesurée | Détails visibles |
+|---|---|---|
+| Hippo vert | #86b030 | Vert fluo, gros museau plat, 2 dents du haut, petits yeux sur le haut de la tête, sourcils. Il fait le salut militaire sur l'écran titre. |
+| Hippo bleu | #256370 | Bleu canard, **gros yeux ronds globuleux** (blancs à pupilles noires), 2 dents. |
+| Hippo gris foncé | #484236 | Gris anthracite, grandes dents du haut, bouche tordue (air bête ou inquiet). |
+| Capybara | #d07e4c | Orange-beige, nez rose, petits yeux, petites oreilles. |
+
+- **[VU]** Tous ont un trait rouge foncé sur le ventre (une couture ou un pli). Ils se tiennent debout ou assis sur le boudin du radeau.
+- **[VU]** Le style est 3D, rond et dodu, en couleurs franches, ombré doucement, sans contour noir.
+- **[VU]** Au-dessus de chaque autre joueur : son **pseudo** en petites lettres blanches. Il y a 3 pseudos pour 4 personnages : celui qui filme (le capybara, dont la tête apparaît dans le HUD) n'a pas d'étiquette.
+- **[INCONNU]** Le choix des personnages : chacun choisit-il son animal ? Peut-on avoir deux fois le même ? (question 14)
+
+## 3. Le radeau
+
+**[VU]** Un **boudin gonflable rond** :
+
+| Partie | Couleur mesurée |
+|---|---|
+| Dessus du boudin | pêche, #fac89a |
+| Bande basse | turquoise, #83d9cd |
+| Plancher | vert en lattes de bois, #96bb5b |
+| Sangles | rouges, #bd3a32 |
+
+- **[VU]** Les sangles rouges, au moins 2 et sans doute 4, passent sur le boudin.
+- **[VU]** En bas du boudin : des **attaches en corde orange en X** avec des anneaux gris (écran titre).
+- **[VU]** Un **sillage d'écume blanche en boucles** reste derrière le radeau quand il bouge (captures 1 et 4, vidéo).
+- **[VU]** Il y a de la place pour 4 personnages sur le bord.
+
+## 4. Mécaniques observées
+
+### 4.1 Le pet
+- **[VU]** Le pet est un **nuage vert fluo** (#9de111 au cœur, #9cda66 plus clair au bord), fait de boules de fumée qui s'étalent et restent un moment sur l'eau avant de disparaître.
+- **[VU]** Il y a deux formes :
+  - des **longs jets continus** (capture 1, vidéo à 48 s : deux traînées sur toute la hauteur de l'écran) ;
+  - des **petits nuages courts** (vidéo à 20 s : un petit nuage isolé).
+- **[DÉDUIT]** On peut donc **tenir** le pet plus ou moins longtemps.
+- **[VU]** Plusieurs personnages pètent **en même temps** (jusqu'à 3 jets visibles d'un coup).
+- **[VU]** Le jet sort du **derrière du personnage, vers l'extérieur du radeau** :
+  - personnage à l'arrière → jet vers l'arrière (capture 1, vidéo 9 à 10 s) ;
+  - personnage à l'avant → jet vers l'avant (captures 3 et 4) ;
+  - personnage sur le côté → jet sur le côté (labyrinthe, 28 à 30 s).
+- **[DÉDUIT]** Le radeau est poussé à l'opposé du jet. Celui de l'arrière fait avancer, celui de l'avant freine ou recule, celui du côté pousse de côté.
+- **[INCONNU]** La force d'un pet, sa durée maximale, et la différence entre un pet court et un pet long (question 6).
+
+### 4.2 La place des joueurs sur le radeau
+- **[VU]** Les personnages sont **au bord** du radeau, presque toujours **tournés vers l'intérieur** : on les voit de dos quand ils sont près de la caméra, de face quand ils sont au fond.
+- **[VU]** D'une image à l'autre, ils ne sont **pas toujours à la même place** autour du radeau.
+- **[INCONNU]** Est-ce qu'un joueur se déplace sur le radeau et peut se tourner ? Ou bien est-ce le radeau qui tourne et la caméra qui change d'angle (question 5) ?
+
+### 4.3 Le mouvement du radeau
+- **[VU]** Le radeau glisse sur l'eau et **descend les toboggans** : pentes, courant visible en traits blancs.
+- **[VU]** Il change d'orientation : ses sangles rouges ne sont pas au même endroit d'une image à l'autre.
+- **[VU]** Sur un toboggan sans murs, il **peut sortir par le bord** (12,7 à 14,7 s).
+- **[INCONNU]** Les rebonds contre les murs et les rochers, la vitesse, l'inertie, la force du courant, la rotation causée par un pet (question 7).
+
+### 4.4 Les dangers
+- **[VU]** Toucher des **piques** (rouleau violet contre le mur) provoque une **explosion jaune-vert**, et le radeau disparaît (8,6 s).
+- **[VU]** **Sortir de la piste** fait tomber dans le vide (14,7 s).
+- **[VU]** Les obstacles à piques vus :
+  - rouleaux violets ou roses fixés aux murs ;
+  - rouleaux qui flottent ;
+  - croix tournantes à 4 bras ;
+  - dômes rouges à piques ;
+  - arcs de boules à piques qui bougent ;
+  - caisse à piques suspendue ;
+  - bille de bois à piques suspendue ;
+  - mur sombre à piques en travers ;
+  - masse noire à piques au bout d'un bras ;
+  - rouleau violet balayeur sur un bras ;
+  - « chenilles » roses courbes ;
+  - anneau à piques.
+- **[VU]** Les obstacles **sans** piques vus : rochers gris, bornes orange, labyrinthe de boudins bleus, portes en bois à battants avec bras articulé.
+- **[INCONNU]** Ce qui se passe après une explosion ou une chute (retour au dernier checkpoint ?), et la vitesse ou le rythme de chaque obstacle (questions 8 et 12).
+
+### 4.5 Checkpoints et compteur
+- **[VU]** Un panneau « CHECK POINT » au-dessus de la piste (capture 2).
+- **[VU]** Le compteur en haut à droite (icône : flèche en cercle) **ne fait qu'augmenter avec le chrono** : 3 à 02:30, 4 à 02:42, 7 à 03:43, 8 à 06:45, 11 à 07:32, 12 à 08:52, 20 à 10:43, 46 à 23:12, 47 à 24:28, 48 à 24:37, 57 à 33:00, 62 à 34:30.
+- **[DÉDUIT]** C'est la même partie, et ce nombre compte quelque chose qui s'accumule, probablement les **réapparitions** après une explosion ou une chute. À confirmer (question 8).
+
+## 5. Contrôles
+
+**[INCONNU]** Aucune touche, aucun bouton ni aucune aide à l'écran n'apparaît dans les références, sauf « ESC » pour quitter. Je ne sais pas :
+
+- comment on pète (tenir une touche ?) ;
+- comment on se déplace ou on se tourne sur le radeau ;
+- comment on vise.
+
+Il faut aussi décider comment ces contrôles passent sur un téléphone (questions 3 et 4).
+
+## 6. Physique du radeau
+
+Les images ne permettent de tirer **aucune valeur chiffrée** (vitesse, masse, force). Seulement ce qui est vu :
+
+- **[VU]** Le radeau flotte, glisse, tourne, descend les pentes plus vite et suit le courant des toboggans.
+- **[VU]** Les pets le poussent, et plusieurs pets peuvent se combiner.
+- **[VU]** Il peut quitter la piste quand elle n'a pas de murs.
+- **[INCONNU]** Tout le reste. **Je ne mettrai aucune valeur au hasard.** Il faut soit tes NOTES.md, soit tes réponses, soit des vidéos où l'on voit le radeau réagir à un seul pet (question 7).
+
+## 7. Jauge de gaz
+
+- **[VU]** En haut à gauche : la **tête du personnage du joueur** (le capybara), suivie d'une **barre verte vive** (#1dfd42) au bout coupé en biais, sur fond sombre. Sa longueur change d'une image à l'autre : pleine sur la capture 1, plus courte ailleurs.
+- **[DÉDUIT]** C'est probablement la jauge de gaz du joueur, mais rien ne le prouve : ce pourrait être autre chose.
+- **[INCONNU]** Comment elle se vide et se remplit, ce qui se passe quand elle est vide, et s'il y a des bonus de gaz (question 6).
+
+## 8. Victoire et défaite
+
+- **[VU]** Il y a un **portique « START »** au départ (écran titre).
+- **[VU]** Il y a un **drapeau à damier** au bout de la barre de progression, en haut à droite : c'est l'arrivée.
+- **[VU]** Le **chrono** compte le temps depuis le départ : au moins 34 min 30 s dans les références.
+- **[DÉDUIT]** Le but est d'arriver au bout du parcours, tous ensemble sur le même radeau. Le temps et le nombre de réapparitions seraient le « score ».
+- **[INCONNU]** Ce qu'il y a à l'arrivée (écran de fin, classement, record), et s'il existe une vraie défaite, comme une limite de temps ou de vies (question 10).
+
+## 9. Structure du parcours
+
+- **[VU]** La barre en haut de l'écran est coupée en **8 parties** par des traits noirs, avec un marqueur vert rond qui avance (environ 6 % à 01:01, environ 81 % à 24:37) et le damier au bout.
+- **[DÉDUIT]** C'est **un seul long parcours continu**, d'une trentaine de minutes ou plus pour ce groupe, et les traits sont sans doute les **checkpoints**. À confirmer (question 11).
+- **[VU]** Les zones rencontrées, dans l'ordre du chrono :
+  1. Chenaux en pente avec rouleaux à piques sur les murs, mur à piques au fond (01:00).
+  2. Chenal droit, bille suspendue à piques, virages en S, caisse suspendue à piques (02:30 à 02:43).
+  3. Grand bassin : rochers, croix tournantes, dômes rouges, bornes (03:43 à 06:45).
+  4. Labyrinthe circulaire, puis portes à battants (07:32 à 07:36).
+  5. Gorge étroite et arcs de boules à piques (08:42 à 08:55).
+  6. Toboggan surélevé sans murs, chenilles roses (10:43).
+  7. Gorge grise, dômes rouges, anneau à piques (23:12).
+  8. Toboggans au-dessus du vide, panneau checkpoint (24:28 à 24:55).
+  9. Gorge avec masse à piques et balayeur (32:58 à 33:03).
+  10. Retour sur un chenal à piques sous un portique (34:30).
+- **[INCONNU]** Ce qui se passe entre ces moments : il manque la plus grande partie du parcours.
+
+## 10. Direction artistique
+
+**[VU] Style** : 3D cartoon aux formes simples et un peu anguleuses (rochers, falaises), couleurs vives et chaudes, ombrage doux, pas de contours noirs, brume claire au loin. Les décors sont des canyons et des îles de roche rouge au-dessus du vide, avec de la végétation (arbres ronds, bambous, touffes d'herbe).
+
+**[VU] Palette mesurée sur les captures** :
+
+| Élément | Couleur |
+|---|---|
+| Eau | #36a6e5 |
+| Écume | blanc et bleu clair (#97c2e4) |
+| Ciel | #c6dcf7 |
+| Falaises rouges | #bf5350 à #dc6863 |
+| Murs du chenal | orange #f88a3f |
+| Rambarde bambou | vert #97ce2d |
+| Rebord des toboggans surélevés | vert menthe |
+| Rochers | gris #686260 |
+| Parois grises | #5b5253 |
+| Bornes | #ffd281 |
+| Rouleaux à piques | rose-violet #d8549b (plus violets sur d'autres images) |
+| Piques | blanc cassé |
+| Dômes à piques | rouge #b9474e |
+| Pet | vert fluo #9de111 |
+
+**[VU] Écritures** :
+
+- **Logo** : « FART » en très grosses lettres épaisses et arrondies, dégradé vert-jaune vers vert, contour brun foncé épais et effet de relief. « TOGETHER » en blanc avec le même contour.
+- **HUD** : chiffres blancs gras sur des parallélogrammes gris foncé à moitié transparents.
+- **Pseudos** : petites lettres blanches grasses.
+- **[INCONNU]** Le nom exact des polices (question 19).
+
+## 11. HUD et menus
+
+**[VU] Pendant la partie** :
+
+| Où | Élément |
+|---|---|
+| Tout en haut, sur toute la largeur | Barre de progression blanche fine, 8 parties, marqueur vert, damier à droite. |
+| En haut à gauche | Tête du personnage du joueur + barre verte (section 7). |
+| En haut au centre | Icône horloge + chrono « mm:ss.cc » (minutes, secondes, centièmes). |
+| En haut à droite | Icône flèche en cercle + nombre (section 4.5). |
+| En bas à gauche | « ESC » + « AYRIL » (Quitter). |
+| Au-dessus des autres joueurs | Leur pseudo. |
+
+**[VU] Écran titre** : logo à gauche, personnages sur le radeau à droite devant le portique « START », « WISHLIST ON STEAM » (bande-annonce).
+
+**[INCONNU]** Le salon, le choix du personnage, la pause, les réglages et l'écran de fin ne sont pas montrés (question 16).
+
+## 12. Ce qui n'apparaît dans aucune référence
+
+- Les contrôles.
+- Les valeurs de physique.
+- Le fonctionnement exact de la jauge.
+- Ce qui suit une explosion ou une chute.
+- Les sons.
+- Les menus.
+- L'arrivée.
+- La plus grande partie du parcours.
+
+---
+
+## 13. Points incertains : mes questions
+
+**Références**
+
+1. **NOTES.md** n'est pas arrivé. Peux-tu me l'envoyer ? Je complèterai cette spec avec avant toute autre étape.
+
+**Choix techniques**
+
+2. **3D ou 2D ?** Le vrai jeu est en 3D, avec une caméra derrière le radeau. Le refaire fidèlement demande de la 3D dans le navigateur (WebGL), sans doute avec une bibliothèque 3D copiée dans `vendor/`, comme le QR code aujourd'hui. Elle sera bien plus lourde : sur une vieille télé, ça risque de ne pas tourner. Une version 2D serait légère mais ne ressemblerait pas au jeu. Que veux-tu ?
+3. **Sur quel écran ?** Dans le vrai jeu, chacun a son écran et sa caméra. Chez nous, le TV Mode actuel donne une seule télé pour tous et des téléphones-manettes. Garde-t-on le TV Mode ? Chacun sur son écran ? Les deux ?
+
+**Contrôles**
+
+4. **Contrôles exacts du vrai jeu** : quelle touche pour péter, pour bouger, pour viser ? Et sur le téléphone, que veux-tu : joystick, boutons… ?
+5. **Les personnages bougent-ils sur le radeau ?** Peuvent-ils marcher autour du bord et se tourner ? Ou ont-ils une place fixe, toujours tournés vers l'intérieur ?
+
+**Physique et jauge**
+
+6. **La jauge verte en haut à gauche** est-elle bien la jauge de gaz ? Comment se vide-t-elle (pet court, pet long), comment se remplit-elle, que se passe-t-il quand elle est vide, y a-t-il des bonus ?
+7. **La physique** : as-tu des chiffres ou des vidéos où l'on voit un seul pet ? Sinon, peux-tu décrire la réaction du radeau ? Avance-t-il fort ou doucement ? Tourne-t-il quand une seule personne pète ? Rebondit-il sur les murs ? Le courant le pousse-t-il beaucoup ?
+
+**Dangers, checkpoints et arrivée**
+
+8. **Explosion ou chute** : est-ce qu'on repart au dernier checkpoint ? Le nombre en haut à droite compte-t-il bien les réapparitions ?
+9. **Checkpoints** : les 8 traits de la barre en haut sont-ils les checkpoints ?
+10. **Arrivée** : que se passe-t-il au bout (écran, temps final, classement) ? Y a-t-il une défaite possible (limite de temps, de vies) ?
+
+**Parcours**
+
+11. **Le parcours** : un seul long parcours d'environ 35 minutes, ou plusieurs niveaux plus courts ? Pour la première version, quelles zones de la section 9 veux-tu, et dans quel ordre ?
+12. **Les obstacles qui bougent** (croix, arcs, masse, balayeur, portes, bras articulé, plot rouge du labyrinthe) : as-tu plus d'infos sur leur fonctionnement ? Le plot rouge au centre du labyrinthe est-il un bouton à toucher ?
+
+**Joueurs, nom et habillage**
+
+13. **Nombre de joueurs** : 1 à 4 comme le vrai jeu, ou jusqu'à 8 comme le reste d'Ambiance ?
+14. **Nom, logo et personnages** : « Fart Together », son logo et ses 4 animaux appartiennent à leur éditeur (GamesMrkt). Je te conseille de garder notre propre nom et des personnages dessinés **dans le même style**, sans être des copies exactes. Qu'en penses-tu ? Et chacun choisit-il son animal ?
+15. **Sons** : je ne peux pas écouter la vidéo. Quels sons veux-tu (pets, explosions, musique…) ? Peux-tu me les décrire ?
+16. **Menus** : salon, choix du personnage, pause, écran de fin ne sont pas montrés. Que veux-tu à ces endroits ? On garde le salon d'Ambiance ?
+17. **Le Pétarade actuel** (déjà en ligne) : on le remplace par cette nouvelle version, on le retire en attendant, ou on garde les deux ?
+18. **Le texte « ESC AYRIL »** : je le traduis par « Quitter », en français comme le reste du site. D'accord ?
+19. **Polices** : je ne peux pas identifier les polices exactes du logo et du HUD. On utilise Fredoka, déjà dans l'appli, ou une autre police épaisse et arrondie que tu choisis ?
