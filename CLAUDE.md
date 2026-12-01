@@ -242,13 +242,23 @@ export const monJeuOnline = {
   vidéo décrites, mesures de couleurs, questions et **réponses validées de l'utilisateur** en fin de fichier). Une info manque ou
   est floue → poser la question, ne pas deviner. Notre propre nom et nos propres personnages « dans le même style » (pas de copie).
   Prévu en **TV Mode et en Online** ; un seul gros bouton (péter) ; les personnages **glissent autour du bord** du radeau.
-- Étape actuelle : **base technique**, pas de gameplay. Le radeau tombe dans l'eau et flotte. Page ouverte par Réglages →
+- Étape actuelle : **un joueur** (règles validées, SPEC.md §15) : il **glisse autour du bord** avec le joystick (vers le point du bord
+  que montre le joystick, haut de l'écran = devant la caméra), **pète en maintenant** le gros bouton (poussée continue `pets.force`
+  appliquée **à sa place**, vers le centre, comme une fusée ; un appui court fait à peine bouger le radeau), et ses **fesses
+  rougissent** (pas de jauge à l'écran) : entièrement rouges = bloqué jusqu'au retour de leur couleur (`dureeVidange`,
+  `dureeRecuperation` plus courte). Chiffres non donnés par l'utilisateur = **« PROVISOIRE » dans `config.js`** ; **ne jamais
+  ajouter d'élément d'interface ni de mécanique non décrits**. Personnage provisoire (hippo en formes simples, `creerPersonnage`),
+  nuage du pet en `InstancedMesh` (`creerNuages`). Commandes à l'écran : joystick (bas gauche) et bouton « Péter » (bas droite),
+  clavier flèches/ZQSD + Espace. Le radeau tombe dans l'eau et flotte. Page ouverte par Réglages →
   « 🚢 Radeau 3D (en construction) » (ou `#/radeau`), écran `RADEAU_META` de `app.js` (comme `local`/`online` : pas un jeu du catalogue).
 - Fichiers : `config.js` (**tous les réglages** : physique, radeau, eau, joueurs, pets, caméra, rendu, commentés en français),
   `physique.js` (chargement de Rapier, monde, `Horloge` à **pas de temps fixe** 1/60 s, au plus 5 pas par image, rattrapage limité
   à 0,25 s), `radeau.js` (corps Rapier = cylindre, flottaison d'Archimède en 13 points, dessin), `niveaux.js` (bassin d'essai :
-  murs/sol pour la physique + décor, `PALETTE` mesurée), `joueurs.js` (places sur le bord, pas encore dessinés), `rendu.js`
-  (Three.js, lumières, qualité automatique), `ui.js` (panneau de mesures, bouton « Relâcher le radeau »), `audio.js` (sons via
+  murs/sol pour la physique + décor, `PALETTE` mesurée), `joueurs.js` (glisse `majJoueur`, poussée `pousser` à appeler après
+  la flottaison qui remet les forces à zéro, fesses `rougir` par le chemin de teinte le plus court, pas par `lerpHSL` qui passe par
+  le bleu, personnage, nuage), `rendu.js`
+  (Three.js, lumières, qualité automatique), `ui.js` (joystick, bouton « Péter », clavier ; panneau de mesures et « Relâcher le
+  radeau » = outils de réglage), `audio.js` (sons via
   `sfx`, dont `sfx.fart`), `jeu.js` (boucle : physique à pas fixe, dessin **interpolé** entre deux pas, caméra derrière le radeau),
   `page.js` (écran du site, charge `jeu.js` à la demande, `window.__radeau` pour les tests et pour régler depuis la console).
 - Flottaison : en chaque point sous l'eau, poussée = densité × g × surface × profondeur + amortissement de la vitesse du point ;
@@ -486,7 +496,9 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - `tests/local/podium.test.cjs` : podium de fin (déroulé du spectacle, podium refait par une mise à jour, sortie de l'écran,
   égalités, « toi », tableau en direct, animations réduites).
 - `tests/local/radeau3d.test.cjs` : jeu du radeau en 3D (chargement de Three.js + Rapier, chute libre, « plouf », flottaison
-  d'Archimède, radeau penché qui se redresse, 60 pas de physique/s, image dessinée, sortie propre, lien des réglages).
+  d'Archimède, radeau penché qui se redresse, 60 pas de physique/s, image dessinée ; joueur : appui court ≈ immobile, pet maintenu =
+  accélération progressive à l'opposé du joueur, fesses qui rougissent / blocage / récupération, glisse au joystick, commandes à
+  l'écran et au clavier ; sortie propre, lien des réglages). `window.__radeau.commande({ x, y, pete })` et `.joueur()` pour piloter.
 - `tests/online/foule.test.cjs` : Dans la foule (logique de la place, partie complète sur la télé simulée, manette des téléphones :
   joystick à la souris, clavier, bouton « Pousser »). `relay/tvmode.test.cjs` lance aussi Dans la foule par le réseau (joystick → télé).
 - `tests/lib/tv-sim.cjs` : **écran télé simulé** (1280 × 720) branché sur la logique de l'hôte (`load(module, export, réglages, n)`,

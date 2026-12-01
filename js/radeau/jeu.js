@@ -1,11 +1,13 @@
 // Jeu du radeau : la boucle de jeu. Assemble la physique (Rapier, pas de temps fixe), le niveau, le radeau, le
 // dessin (Three.js, interpolé entre deux pas de physique), la caméra, l'interface et les sons.
-// Base technique : pas encore de gameplay (ni joueurs, ni pets) ; le radeau tombe dans l'eau et flotte.
+// Étape actuelle : un joueur sur le radeau, qui glisse autour du bord (joystick) et pète (bouton maintenu) ; ses fesses
+// rougissent puis récupèrent (règles : SPEC.md §15).
 import * as THREE from '../../vendor/3d/three.module.min.js';
 import { CONFIG } from './config.js';
 import { chargerPhysique, creerMonde, Horloge } from './physique.js';
 import { creerRadeauPhysique, flottaison, creerRadeauVisuel } from './radeau.js';
 import { construireNiveau } from './niveaux.js';
+import { creerJoueurs, majJoueur, pousser, placeSurBord, creerPersonnage, creerNuages } from './joueurs.js';
 import { creerRendu } from './rendu.js';
 import { creerInterface } from './ui.js';
 import { audio } from './audio.js';
@@ -16,6 +18,8 @@ import { audio } from './audio.js';
  *   lacher(inclinaison)  : relâche le radeau de sa hauteur de départ (inclinaison en degrés)
  *   etat()               : mesures (hauteur, vitesse, inclinaison, pas, images/s…)
  *   simuler(secondes)    : fait avancer la physique tout de suite, sans attendre l'écran (pour les tests)
+ *   commande({ x, y, pete }) : joystick (-1…1, y vers le haut de l'écran) et bouton, comme l'interface (pour les tests)
+ *   joueur()             : état du joueur (angle sur le bord, rouge des fesses, bloqué, pète, boules de nuage)
  */
 export async function demarrer(conteneur, { cfg = CONFIG, lite = false } = {}) {
   const R = await chargerPhysique();
@@ -25,7 +29,13 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false } = {}) {
   const visuel = creerRadeauVisuel(THREE, cfg);
   rendu.scene.add(visuel);
   const horloge = new Horloge(cfg.physique);
-  const ui = creerInterface(conteneur, { onLacher: () => lacher(cfg.radeau.relacherInclinaison * (Math.random() * 2 - 1)) });
+  const commande = { x: 0, y: 0, pete: false };
+  const ui = creerInterface(conteneur, { commande, onLacher: () => lacher(cfg.radeau.relacherInclinaison * (Math.random() * 2 - 1)) });
+  // Un joueur (pour l'instant), son personnage posé sur le radeau, et le nuage des pets.
+  const joueurs = creerJoueurs(1, cfg), moi = joueurs[0];
+  const perso = creerPersonnage(THREE, cfg);
+  visuel.add(perso.groupe);
+  const nuages = creerNuages(THREE, cfg, rendu.scene);
 
   let radeau = null, info = { immersion: 0, profondeur: 0 }, ploufs = 0;
   const avant = { p: new THREE.Vector3(), q: new THREE.Quaternion() }, apres = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
@@ -50,6 +60,9 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false } = {}) {
     photo(avant);
     const sec = info.immersion === 0;
     info = flottaison(radeau, cfg, niveau.eau);
+    // Le joueur glisse vers le point du bord que montre le joystick ; s'il pète, la poussée part de sa place.
+    const { cible, course } = cibleJoystick();
+    if (majJoueur(moi, dt, cfg, { cible, course, pete: commande.pete })) pousser(radeau.corps, cfg, moi.angle);
     const vy = radeau.corps.linvel().y;
     if (sec && info.immersion > 0 && vy < -cfg.eau.ploufVitesse) {
       ploufs++;
@@ -59,6 +72,19 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false } = {}) {
     }
     monde.step();
     photo(apres);
+  }
+
+  // ---------- Joystick → point du bord visé (le haut de l'écran = droit devant la caméra) ----------
+  const avantCam = new THREE.Vector3(), droite = new THREE.Vector3(), dirJ = new THREE.Vector3(), HAUT = new THREE.Vector3(0, 1, 0), qInv = new THREE.Quaternion();
+  function cibleJoystick() {
+    const course = Math.min(1, Math.hypot(commande.x, commande.y));
+    if (course <= cfg.joueurs.zoneMorte) return { cible: null, course };
+    rendu.camera.getWorldDirection(avantCam); avantCam.y = 0; avantCam.normalize();
+    droite.crossVectors(avantCam, HAUT);
+    dirJ.copy(avantCam).multiplyScalar(commande.y).addScaledVector(droite, commande.x);
+    const r = radeau.corps.rotation();
+    dirJ.applyQuaternion(qInv.set(-r.x, -r.y, -r.z, r.w)); // dans le repère du radeau
+    return { cible: Math.atan2(dirJ.x, dirJ.z), course };
   }
 
   // ---------- Caméra : derrière et au-dessus du radeau, elle suit en douceur ----------
@@ -79,7 +105,8 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false } = {}) {
     haut.set(0, 1, 0).applyQuaternion(new THREE.Quaternion(r.x, r.y, r.z, r.w));
     const fond = t.y - cfg.radeau.rayonBoudin;
     return {
-      y: t.y, fond, eau: niveau.eau(t.x, t.z), vy: v.y, vitesse: Math.hypot(v.x, v.y, v.z),
+      x: t.x, y: t.y, z: t.z, fond, eau: niveau.eau(t.x, t.z), vx: v.x, vy: v.y, vz: v.z, vitesse: Math.hypot(v.x, v.y, v.z),
+      vh: Math.hypot(v.x, v.z), wy: radeau.corps.angvel().y,
       inclinaison: (Math.acos(Math.max(-1, Math.min(1, haut.y))) * 180) / Math.PI,
       immersion: info.immersion, ploufs, pas: horloge.pasFaits, temps: horloge.tempsSimule, retard: horloge.retard,
       ...rendu.qualite(),
@@ -95,6 +122,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false } = {}) {
     ui.montre('etat', e.immersion === 0 ? 'en l\'air' : calme ? 'flotte' : 'dans l\'eau');
     ui.montre('hauteur', `${(e.fond - e.eau).toFixed(2)} m`);
     ui.montre('vitesse', `${e.vy.toFixed(2)} m/s`);
+    ui.montre('glisse', `${e.vh.toFixed(2)} m/s`);
     ui.montre('penche', `${e.inclinaison.toFixed(1)}°`);
     ui.montre('images', e.fps ? String(Math.round(e.fps)) : '…');
     ui.montre('pas', String(pasSec));
@@ -103,7 +131,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false } = {}) {
 
   // ---------- La boucle ----------
   let raf = 0, dernier = null, fini = false;
-  const pos = new THREE.Vector3();
+  const pos = new THREE.Vector3(), fessesMonde = new THREE.Vector3(), dehors = new THREE.Vector3(), vRadeau = new THREE.Vector3();
   function image(ts) {
     if (fini) return;
     raf = requestAnimationFrame(image);
@@ -114,6 +142,19 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false } = {}) {
     visuel.position.lerpVectors(avant.p, apres.p, alpha);
     visuel.quaternion.slerpQuaternions(avant.q, apres.q, alpha);
     pos.copy(visuel.position);
+    // Le personnage à sa place sur le bord, tourné vers le centre ; ses fesses rougissent avec le gaz utilisé.
+    const place = placeSurBord(moi.angle, cfg);
+    perso.groupe.position.set(place.x, place.y, place.z);
+    perso.groupe.rotation.y = moi.angle + Math.PI;
+    perso.rougir(moi.rouge);
+    if (moi.pete && dt > 0) {
+      visuel.updateMatrixWorld();
+      const point = perso.groupe.localToWorld(fessesMonde.copy(perso.fesses));
+      dehors.set(place.dx, 0, place.dz).applyQuaternion(visuel.quaternion).setY(0).normalize();
+      const v = radeau.corps.linvel();
+      nuages.lacher(point, dehors, vRadeau.set(v.x, 0, v.z), dt);
+    }
+    nuages.maj(dt, niveau.eau);
     camera(dt, pos, dt === 0);
     niveau.maj(dt);
     if (eclat < 1) {
@@ -131,6 +172,12 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false } = {}) {
 
   return {
     lacher, etat,
+    commande(c) { Object.assign(commande, c); },
+    joueur() {
+      perso.rougir(moi.rouge); // couleur des fesses à jour, même entre deux images
+      return { angle: moi.angle, rouge: moi.rouge, bloque: moi.bloque, pete: moi.pete, nuages: nuages.actives(),
+        fesses: '#' + perso.couleurFesses().getHexString(), place: placeSurBord(moi.angle, cfg) };
+    },
     simuler(secondes) { const n = Math.round(secondes / cfg.physique.pasFixe); for (let i = 0; i < n; i++) pas(cfg.physique.pasFixe); return etat(); },
     /** Couleurs de l'image affichée (pour les tests : l'image n'est pas vide). */
     echantillon() {
@@ -151,7 +198,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false } = {}) {
       fini = true; cancelAnimationFrame(raf);
       document.removeEventListener('visibilitychange', auRetour);
       visuel.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
-      anneau.geometry.dispose(); anneau.material.dispose();
+      anneau.geometry.dispose(); anneau.material.dispose(); nuages.liberer();
       ui.liberer(); niveau.liberer(); monde.free(); rendu.liberer();
     },
   };

@@ -59,6 +59,74 @@ run(async () => {
   check(/Radeau/.test(await page.locator('.r3d-panneau').innerText()) && /flotte|dans l'eau/.test(await page.locator('.r3d-panneau').innerText()), 'panneau de mesures affiché', await page.locator('.r3d-panneau').innerText());
   await page.screenshot({ path: path.join(OUT, 'radeau3d-flotte.png') });
 
+  // ---------- Le joueur (règles validées : SPEC.md §15) ----------
+  const P = cfg.pets;
+  const j0 = await page.evaluate(() => { const j = window.__radeau; j.commande({ x: 0, y: 0, pete: false }); j.lacher(0); j.simuler(8); return j.joueur(); });
+  check(Math.abs(Math.abs(j0.angle) - Math.PI) < 0.01 && j0.rouge === 0 && !j0.bloque && Math.abs(Math.hypot(j0.place.x, j0.place.z) - (cfg.radeau.rayon - cfg.radeau.rayonBoudin * 0.55)) < 0.01,
+    'le joueur est sur le bord du radeau (à l\'arrière), fesses de couleur normale', j0);
+  // Appui court : le radeau avance à peine.
+  const petit = await page.evaluate(() => { const j = window.__radeau, a = j.etat(); j.commande({ pete: true }); j.simuler(0.15); j.commande({ pete: false }); const b = j.simuler(5); return { d: Math.hypot(b.x - a.x, b.z - a.z), v: b.vh }; });
+  check(petit.d < 0.8 && petit.v < 0.05, `appui court (0,15 s) : le radeau avance à peine (${petit.d.toFixed(2)} m), puis s'arrête`, petit);
+  // Pet maintenu : poussée continue, le radeau accélère petit à petit, vers l'avant (à l'opposé du joueur), sans tourner.
+  const tenu = await page.evaluate(() => {
+    const j = window.__radeau; j.commande({ pete: true });
+    const pts = []; for (let k = 0; k < 5; k++) { const e = j.simuler(0.5), p = j.joueur(); pts.push({ vh: e.vh, vx: e.vx, vz: e.vz, wy: e.wy, rouge: p.rouge, bloque: p.bloque }); }
+    return pts;
+  });
+  const vs = tenu.map((p) => p.vh);
+  check(vs.every((v, i) => !i || v > vs[i - 1]) && vs[0] < vs[4] * 0.5, `pet maintenu : le radeau accélère petit à petit (${vs.map((v) => v.toFixed(1)).join(' → ')} m/s)`, tenu);
+  check(tenu[4].vz > 0 && Math.abs(tenu[4].vx) < 0.02 * tenu[4].vz, 'la poussée part de la place du joueur (à l\'arrière) vers le centre : le radeau va droit devant', tenu[4]);
+  check(tenu.every((p) => Math.abs(p.wy) < 0.01), 'poussée dirigée vers le centre : le radeau ne tourne pas', tenu.map((p) => p.wy));
+  check(Math.abs(tenu[4].rouge - 2.5 / P.dureeVidange) < 0.02 && !tenu[4].bloque, `les fesses rougissent pendant le pet (${Math.round(tenu[4].rouge * 100)} % après 2,5 s)`, tenu[4]);
+  // Fesses entièrement rouges : plus de pet (même bouton maintenu), le radeau ralentit.
+  const vide = await page.evaluate(() => { const j = window.__radeau, a = j.simuler(0.6), p = j.joueur(), b = j.simuler(0.5); return { p, va: a.vh, vb: b.vh, p2: j.joueur() }; });
+  check(vide.p.bloque && vide.p.rouge > 0.9 && !vide.p2.pete && vide.vb < vide.va, 'fesses entièrement rouges : il ne peut plus péter, le radeau ralentit', vide);
+  // Récupération (plus rapide que la vidange) : il ne peut pas péter avant que ses fesses aient retrouvé leur couleur.
+  const recup = await page.evaluate((d) => {
+    const j = window.__radeau; j.commande({ pete: false }); j.simuler(d + 0.1); // fesses reposées
+    const normal = j.joueur().fesses;
+    j.commande({ pete: true });
+    let n = 0; while (n < 400 && !j.joueur().bloque) { j.simuler(1 / 60); n++; } // on vide jusqu'au blocage
+    const rouges = j.joueur(); j.commande({ pete: false }); j.simuler(d * 0.5);
+    const mi = j.joueur(); j.commande({ pete: true }); j.simuler(0.05); const essai = j.joueur(); j.commande({ pete: false });
+    j.simuler(d * 0.6); return { normal, vidange: n / 60, rouges, mi, essai, fin: j.joueur() };
+  }, P.dureeRecuperation);
+  const rgb = (x) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16));
+  check(Math.abs(recup.vidange - P.dureeVidange) < 0.05 && rgb(recup.rouges.fesses)[0] > 190 && rgb(recup.rouges.fesses)[1] < 90,
+    `fesses vidées en ${recup.vidange.toFixed(2)} s de pet : elles sont rouges (${recup.rouges.fesses}, normales : ${recup.normal})`, recup);
+  check(P.dureeRecuperation < P.dureeVidange, `la récupération (${P.dureeRecuperation} s) est plus rapide que la vidange (${P.dureeVidange} s)`);
+  check(recup.mi.bloque && Math.abs(recup.mi.rouge - 0.5) < 0.03 && !recup.essai.pete, 'à mi-récupération, appuyer ne fait pas péter', recup);
+  check(!recup.fin.bloque && recup.fin.rouge === 0 && recup.fin.fesses === recup.normal, `fesses revenues à leur couleur (${recup.fin.fesses}) : il peut repéter`, recup.fin);
+  // Joystick vers la droite : le joueur glisse autour du bord jusqu'au côté droit (vu de la caméra) ; son pet pousse alors vers la gauche.
+  const glisse = await page.evaluate(() => {
+    const j = window.__radeau; j.lacher(0); j.simuler(8);
+    const a = j.joueur().angle; j.commande({ x: 1, y: 0 }); const t = []; for (let k = 0; k < 4; k++) { j.simuler(0.25); t.push(j.joueur().angle); }
+    j.commande({ x: 0, y: 0 }); const p = j.joueur(), e0 = j.etat(); j.commande({ pete: true }); const e1 = j.simuler(1.5); j.commande({ pete: false });
+    return { a, t, p, dx: e1.x - e0.x, dz: e1.z - e0.z };
+  });
+  check(glisse.p.place.x < -1.2 && Math.abs(glisse.p.place.z) < 0.1, 'joystick à droite : le joueur glisse autour du bord jusqu\'au côté droit', glisse);
+  check(glisse.dx > 0.5 && Math.abs(glisse.dz) < 0.1 * glisse.dx, `pet depuis le côté droit : le radeau part vers la gauche (${glisse.dx.toFixed(2)} m)`, glisse);
+  // Les commandes à l'écran : joystick (souris), gros bouton maintenu, clavier (Espace).
+  await page.evaluate(() => { window.__radeau.lacher(0); window.__radeau.simuler(8); });
+  const stick = await page.locator('.r3d-stick').boundingBox();
+  const a0 = await page.evaluate(() => window.__radeau.joueur().angle);
+  await page.mouse.move(stick.x + stick.width / 2, stick.y + stick.height / 2); await page.mouse.down();
+  await page.mouse.move(stick.x + stick.width / 2 - 45, stick.y + stick.height / 2, { steps: 4 }); await W(900);
+  const a1 = await page.evaluate(() => window.__radeau.joueur().angle);
+  await page.mouse.up(); await W(200);
+  check(Math.abs(a1 - a0) > 0.3 && await page.evaluate(() => window.__radeau.joueur().place.x) > 0, 'joystick à l\'écran (glissé à gauche) : le joueur glisse vers la gauche', [a0, a1]);
+  const btn = await page.locator('.r3d-pet').boundingBox();
+  await page.mouse.move(btn.x + btn.width / 2, btn.y + btn.height / 2); await page.mouse.down(); await W(700);
+  const enPet = await page.evaluate(() => window.__radeau.joueur());
+  await page.screenshot({ path: path.join(OUT, 'radeau3d-pet.png') });
+  await page.mouse.up(); await W(150);
+  const apresPet = await page.evaluate(() => window.__radeau.joueur());
+  check(enPet.pete && enPet.rouge > 0.05 && enPet.nuages > 3 && !apresPet.pete, `gros bouton maintenu : il pète (nuage de ${enPet.nuages} boules), lâché : il s'arrête`, [enPet, apresPet]);
+  await page.keyboard.down(' '); await W(300);
+  const clavier = await page.evaluate(() => window.__radeau.joueur().pete);
+  await page.keyboard.up(' ');
+  check(clavier, 'clavier : Espace maintenu = péter');
+
   // « Relâcher le radeau » : le bouton le remet en l'air.
   await page.getByRole('button', { name: 'Relâcher le radeau' }).click();
   const relache = await page.evaluate(() => window.__radeau.etat());

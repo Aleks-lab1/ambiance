@@ -1825,4 +1825,17 @@ body.tv-mode #toasts { top: auto; bottom: 24px; font-size: clamp(15px, 1.2vw, 26
   background: rgba(255, 255, 255, .86); color: #2b1f45; font-size: 12px; font-variant-numeric: tabular-nums; pointer-events: none; }
 .r3d-ligne { display: flex; justify-content: space-between; gap: 12px; }
 .r3d-ligne span { opacity: .7; font-weight: 700; }
-.r3d-lacher { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); }
+.r3d-lacher { position: absolute; left: 12px; top: 12px; }
+/* Commandes du joueur : joystick en bas à gauche, gros bouton (péter, à maintenir) en bas à droite. */
+.r3d-stick { position: absolute; left: 18px; bottom: 18px; width: 132px; height: 132px; border-radius: 50%; touch-action: none; cursor: grab;
+  background: radial-gradient(circle, rgba(255, 255, 255, .55), rgba(255, 255, 255, .25)); border: 3px solid rgba(255, 255, 255, .8); box-shadow: 0 4px 14px rgba(20, 40, 80, .25); }
+.r3d-stick.on { cursor: grabbing; }
+.r3d-knob { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; pointer-events: none;
+  background: linear-gradient(145deg, #ffffff, #dfe9f5); box-shadow: 0 4px 10px rgba(20, 40, 80, .35); transition: transform .1s ease-out; }
+.r3d-stick.on .r3d-knob { transition: none; }
+.r3d-pet { position: absolute; right: 18px; bottom: 18px; width: 128px; height: 128px; border-radius: 50%; border: 0; touch-action: none; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #2b3a10; font-weight: 900; font-size: 17px;
+  -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+  background: radial-gradient(circle at 35% 28%, #f2ffb5, #b5e04f 55%, #86b82f); box-shadow: 0 8px 0 #5f8a1c, 0 12px 20px rgba(40, 70, 20, .35); }
+.r3d-pet .ic { font-size: 34px; }
+.r3d-pet.on { transform: translateY(6px) scale(.97); box-shadow: 0 2px 0 #5f8a1c, 0 4px 10px rgba(40, 70, 20, .3); }

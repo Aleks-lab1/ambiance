@@ -1,6 +1,6 @@
 # SPEC : recréer « Fart Together » dans Ambiance
 
-**Statut : validée par l'utilisateur (réponses en section 14).**
+**Statut : validée par l'utilisateur (réponses en sections 14 et 15).**
 
 Légende utilisée partout dans ce document :
 
@@ -320,4 +320,48 @@ Les images ne permettent de tirer **aucune valeur chiffrée** (vitesse, masse, f
 5. D'accord pour **notre propre nom** et des personnages **dans le même style** (pas des copies).
 6. L'ancien Pétarade est **retiré**.
 
-Toutes les autres questions (7 à 19) restent ouvertes : ne rien inventer, les reposer quand l'étape en a besoin.
+Les questions 6 et 7 ont reçu leurs réponses en section 15. Les autres (8 à 19) restent ouvertes : ne rien inventer, les reposer quand l'étape en a besoin.
+
+---
+
+## 15. Règles de jeu validées : pet, direction, jauge (réponses de l'utilisateur)
+
+Ces règles remplacent les points [INCONNU] des sections 4.1, 4.2, 5, 6 et 7.
+
+### Force du pet
+- Un **petit pet** (appui court) fait **à peine avancer** le radeau.
+- Il faut **maintenir** le pet pour prendre vraiment de la vitesse. La poussée est **continue tant que le bouton est maintenu**, et le radeau **accélère progressivement**.
+
+### Direction et rotation
+- Chaque joueur se déplace en **glissant autour du radeau, avec un joystick**.
+- Le pet pousse le radeau **depuis la position du joueur qui pète** : la force est appliquée **au point où se trouve le joueur**, dans la **direction opposée à l'endroit où il se trouve par rapport au radeau** (comme une fusée).
+- Si le joueur n'est pas aligné avec le centre du radeau, la poussée le fait aussi tourner : la force s'applique au point du joueur, pas au centre.
+- La **position de chaque joueur** sur le radeau décide donc de la direction et de la rotation.
+
+### Jauge de gaz
+- **Pas de barre de jauge à l'écran.** La jauge se voit **sur le personnage** : ses **fesses deviennent de plus en plus rouges** quand il pète.
+- **Entièrement rouges**, il **ne peut plus péter**. Il doit attendre que ses fesses aient **retrouvé leur couleur normale**.
+- La **récupération est assez rapide**, plus rapide que la vidange.
+
+### Chiffres
+Tout chiffre non donné par l'utilisateur est une **valeur de départ dans `js/radeau/config.js`, marquée « PROVISOIRE »**. L'utilisateur la règle lui-même en comparant avec le vrai jeu :
+
+| Réglage | Valeur de départ |
+|---|---|
+| `pets.force` (poussée d'un pet maintenu) | 290 N |
+| `pets.dureeVidange` | 3 s |
+| `pets.dureeRecuperation` | 1,5 s |
+| `pets.rougeFesses` | #e3262f |
+| Nuage | `parSeconde`, `vitesse`, `duree` |
+| `joueurs.vitesseGlisse` | 2,5 m/s |
+| `joueurs.zoneMorte` | 20 % |
+
+**Ne rien ajouter** (interface, mécanique) qui ne soit pas décrit.
+
+### Choix faits pour pouvoir jouer (à confirmer par l'utilisateur)
+- **Joystick** : le joueur glisse vers le point du bord que montre le joystick. Le haut de l'écran correspond à l'avant du radeau vu par la caméra. La vitesse dépend de la course du joystick.
+- **Bouton gardé enfoncé pendant le blocage** : quand les fesses ont retrouvé leur couleur, le pet repart tout seul.
+- **Poids du joueur non compté** : le joueur ne pèse rien sur le radeau (non décrit).
+- **Rotation** : avec la règle telle qu'écrite, la poussée vise toujours le centre, donc **le radeau ne tourne jamais**. Il manque la réponse à la question « qu'est-ce qui le fait tourner ? ».
+- **Personnage provisoire** : un hippo vert en formes simples, en attendant les vrais personnages.
+- **Pas de son de pet** : la question 15 est toujours ouverte.
