@@ -405,10 +405,10 @@ function renderHome() {
     installSlot,
   );
   mount(screen);
-  // Une seule mise en scène au chargement (les histoires se suivent), puis de temps en temps une case rejoue la
+  // Une seule mise en scène au chargement (les plateaux surgissent, les pions tombent, puis les histoires se suivent), puis de temps en temps une case rejoue la
   // sienne pour donner envie, une à la fois. Rien en animations réduites ni en mode allégé.
   if (calm()) return;
-  scenes.forEach((s, i) => setTimeout(() => s.play(), 520 + i * 260));
+  scenes.forEach((s, i) => { s.intro(260 + i * 150); setTimeout(() => s.play(), 1350 + i * 280); });
   if (document.documentElement.classList.contains('lite')) return;
   let k = 0;
   const idle = setInterval(() => {

@@ -249,11 +249,14 @@ details.panel[open] summary { margin-bottom: 10px; }
 @font-face { font-family: 'Fredoka'; src: url('../fonts/fredoka-700.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: swap; }
 @font-face { font-family: 'Fredoka'; src: url('../fonts/fredoka-600.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: swap; }
 .screen.home { min-height: 100vh; min-height: 100dvh; }
+/* Logo de l'accueil en relief, comme les cases (le dégradé suit le thème). */
+.home .logo { font-family: 'Fredoka', var(--font, ui-rounded, system-ui, sans-serif); font-weight: 700; font-size: 40px; line-height: 1.05; letter-spacing: -.01em; filter: drop-shadow(0 2px 0 rgba(28, 8, 64, .5)) drop-shadow(0 2px 0 rgba(28, 8, 64, .5)); }
 .modes { flex: 1; display: flex; flex-direction: column; gap: 16px; min-height: min(640px, calc(100dvh - 150px)); }
 /* Une case = un gros bouton : la face colorée posée sur sa tranche plus foncée. Sous le doigt, la face descend
-   sur la tranche et les pions se tassent ; au lâcher, elle remonte avec un petit rebond. Couleurs fixes (pas de thème). */
+   sur la tranche en basculant un peu du côté de l'appui (--tilt) et les pions se tassent ; au lâcher, elle remonte
+   avec un petit rebond. Couleurs fixes (pas de thème). */
 .mode-card {
-  --ink: #26114f; --edge-h: 8px;
+  --ink: #26114f; --edge-h: 8px; --lift: 0px; --rot: 0deg; --mx: 0; --my: 0;
   position: relative; flex: 1; min-height: 156px; border: 0; padding: 0; background: none; border-radius: 28px;
   text-align: left; color: var(--ink); font-family: 'Fredoka', var(--font, ui-rounded, system-ui, sans-serif);
   touch-action: manipulation; animation: modeIn .6s cubic-bezier(.2, .9, .3, 1.25) backwards;
@@ -262,37 +265,63 @@ details.panel[open] summary { margin-bottom: 10px; }
 .mode-card:nth-child(3) { animation-delay: .14s; }
 .mode-card::before {
   content: ''; position: absolute; inset: var(--edge-h) 0 0; border-radius: inherit; background: var(--edge);
-  box-shadow: 0 16px 24px -12px rgba(30, 10, 80, .55); transition: box-shadow .12s ease-out;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .12), 0 16px 24px -12px rgba(30, 10, 80, .55); transition: box-shadow .12s ease-out;
 }
 .mode-face {
   position: absolute; inset: 0 0 var(--edge-h); border-radius: inherit; overflow: hidden; container-type: size;
-  background: var(--face); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .5);
-  transition: transform .22s cubic-bezier(.3, 1.8, .5, 1);
+  background: radial-gradient(110% 90% at 0% 0%, rgba(255, 255, 255, .2), transparent 55%), var(--face);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .55), inset 0 -2px 0 rgba(0, 0, 0, .06);
+  transform: translateY(var(--lift)) rotate(var(--rot));
+  transition: transform .24s cubic-bezier(.3, 1.8, .5, 1);
 }
-.mode-card.is-down .mode-face { transform: translateY(calc(var(--edge-h) - 1px)); transition: transform .05s ease-out; }
-.mode-card.is-down::before { box-shadow: 0 6px 10px -8px rgba(30, 10, 80, .5); }
-@media (hover: hover) and (pointer: fine) { .mode-card:hover:not(.is-down) .mode-face { transform: translateY(-3px); } }
+/* Trame de points imprimée (comme les cases des jeux), en haut à droite derrière la scène. */
+.mode-face::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle, var(--dot) 1.3px, transparent 1.9px) 0 0 / 9px 9px;
+  -webkit-mask-image: radial-gradient(75% 95% at 88% 8%, #000 15%, transparent 70%); mask-image: radial-gradient(75% 95% at 88% 8%, #000 15%, transparent 70%);
+}
+.mode-card.is-down .mode-face { --lift: calc(var(--edge-h) - 1px); --rot: var(--tilt, 0deg); transition: transform .05s ease-out; }
+.mode-card.is-down::before { box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .12), 0 6px 10px -8px rgba(30, 10, 80, .5); }
 .mode-card:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
-.mode-local { --face: #ff6b57; --edge: #cc3f2d; --disc: #ff8a79; --glow: #ffd84d; }
-.mode-online { --face: #2fd4b6; --edge: #139a84; --disc: #68e2cb; --glow: #ffd84d; }
-.mode-tv { --face: #ffc83a; --edge: #de9300; --disc: #ffda72; --glow: #8ff0dd; }
+/* Souris : la case monte un peu et s'incline vers le pointeur, la scène glisse (profondeur). */
+@media (hover: hover) and (pointer: fine) {
+  .mode-card:hover:not(.is-down) .mode-face { --lift: -4px; }
+  .mode-face { transform: perspective(900px) rotateX(calc(var(--my) * -2.5deg)) rotateY(calc(var(--mx) * 3deg)) translateY(var(--lift)) rotate(var(--rot)); }
+  .mode-scene { translate: calc(var(--mx) * 7px) calc(var(--my) * 5px); transition: translate .25s ease-out; }
+  .mode-txt { translate: calc(var(--mx) * -3px) calc(var(--my) * -2px); transition: translate .25s ease-out; }
+}
+.mode-local { --face: #ff6b57; --edge: #cc3f2d; --dot: rgba(160, 30, 20, .22); --glow: #ffd84d; --b-top: #ffe3dc; --b-alt: #ffc6b9; --b-l: #e2533f; --b-r: #b93422; }
+.mode-online { --face: #2fd4b6; --edge: #139a84; --dot: rgba(0, 90, 75, .2); --glow: #ffd84d; --b-top: #dcfcf5; --b-alt: #aef0e2; --b-l: #19a891; --b-r: #0d7d6a; }
+.mode-tv { --face: #ffc83a; --edge: #de9300; --dot: rgba(150, 90, 0, .2); --glow: #8ff0dd; --b-top: #fff4d4; --b-alt: #ffe196; --b-l: #e9a20f; --b-r: #bd7d00; }
 /* Texte à gauche (tailles en cqh/cqw de la face), scène à droite. */
 .mode-txt {
   position: absolute; z-index: 1; inset: 0 auto 0 0; width: 62%; padding-left: clamp(18px, 8cqh, 34px);
   display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2.2cqh;
 }
-.mode-name { font-weight: 700; font-size: clamp(30px, min(23cqh, 14cqw), 68px); line-height: .9; letter-spacing: -.02em; white-space: nowrap; }
+.mode-name { font-weight: 700; font-size: clamp(32px, min(25cqh, 15cqw), 74px); line-height: .9; letter-spacing: -.025em; white-space: nowrap; text-shadow: 0 .06em 0 var(--edge); }
 .mode-sub { font-weight: 600; font-size: clamp(14px, min(8.6cqh, 5.4cqw), 24px); line-height: 1.14; white-space: nowrap; }
 .mode-more {
   margin-top: 1.4cqh; font-weight: 600; font-size: clamp(12.5px, min(7cqh, 4.3cqw), 19px); line-height: 1; white-space: nowrap;
-  padding: .5em .85em; border-radius: 999px; background: var(--ink); color: var(--face);
+  padding: .5em .85em; border-radius: 999px; background: var(--ink); color: var(--face); box-shadow: 0 .18em 0 var(--edge);
 }
-.mode-scene { position: absolute; right: 0; top: 0; width: min(48%, 112cqh); height: 100%; pointer-events: none; }
+.mode-scene { position: absolute; right: 0; top: 0; width: min(50%, 116cqh); height: 100%; pointer-events: none; }
 .mode-scene svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.m-disc { fill: var(--disc); }
-.m-shadow { fill: var(--ink); opacity: .16; }
+/* Plateau en damier vu en perspective. */
+.m-board, .m-drop, .m-rise { transform-box: fill-box; }
+.m-board { transform-origin: 50% 50%; }
+.m-drop, .m-rise { transform-origin: 50% 100%; }
+.m-bt { fill: var(--b-top); }
+.m-ba { fill: var(--b-alt); }
+.m-bl, .m-br, .m-bo { stroke: var(--ink); stroke-width: 2.4; stroke-linejoin: round; }
+.m-bl { fill: var(--b-l); }
+.m-br { fill: var(--b-r); }
+.m-bo { fill: none; }
+/* Pions : à plat + bord droit assombri + reflets. */
+.m-shadow { fill: var(--ink); opacity: .2; transform-box: fill-box; transform-origin: 50% 50%; }
 .m-pp { stroke: var(--ink); stroke-width: 2.6; stroke-linejoin: round; }
-.m-shine { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; opacity: .75; }
+.m-shade { fill: var(--ink); opacity: .2; }
+.m-shine { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; opacity: .8; }
+.m-shine2 { opacity: .45; stroke-width: 2; }
 .m-pawn { transform-box: fill-box; transform-origin: 50% 100%; transition: transform .1s ease-out; }
 .mode-card.is-down .m-pawn { transform: scale(1.08, .88); transition-duration: .06s; }
 .m-ph, .m-tv { fill: var(--ink); }
@@ -300,7 +329,7 @@ details.panel[open] summary { margin-bottom: 10px; }
 .m-bar { fill: #fff; opacity: .5; }
 .m-q, .m-tile text { font-family: 'Fredoka', sans-serif; font-weight: 700; fill: var(--ink); }
 .m-q { font-size: 21px; }
-.m-dash { fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: .1 7; opacity: .5; }
+.m-dash { fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: .1 7; opacity: .55; }
 .m-carry, .m-dot { transform-box: view-box; transform-origin: 0 0; }
 .m-tile { transform-box: fill-box; transform-origin: 50% 50%; }
 .m-tile rect { fill: #fff; stroke: var(--ink); stroke-width: 2.4; }
@@ -313,9 +342,10 @@ details.panel[open] summary { margin-bottom: 10px; }
 .m-screen { transform-box: fill-box; transform-origin: 50% 50%; }
 .m-blink { fill: #fff; opacity: 0; }
 @keyframes modeIn { from { transform: translateY(28px) scale(.96); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mode-card { animation: none; } .mode-face, .m-pawn { transition: none !important; } }
 /* Case étroite (petits téléphones) : la scène se serre un peu pour laisser la place à la pastille. */
 @container (max-width: 345px) {
-  .mode-scene { width: 41%; }
+  .mode-scene { width: 43%; }
   .mode-more { font-size: 12px; }
 }
 /* Grand écran en paysage (ordinateur, télé) : les 3 cases côte à côte, scène en haut, texte en bas. */
@@ -325,13 +355,13 @@ details.panel[open] summary { margin-bottom: 10px; }
   .mode-card { min-height: 0; }
 }
 @container (orientation: portrait) {
-  .mode-scene { inset: 5cqw 0 auto; width: 100%; height: 58%; }
+  .mode-scene { inset: 4cqw 0 auto; width: 100%; height: 60%; }
   .mode-txt { inset: auto 0 0; width: 100%; padding: 0 9cqw 9cqw; justify-content: flex-end; gap: 2.6cqw; }
-  .mode-name { font-size: 17cqw; }
+  .mode-name { font-size: 18cqw; }
   .mode-sub { font-size: 6.6cqw; }
   .mode-more { font-size: 5.4cqw; margin-top: 1.6cqw; }
+  .mode-face::before { -webkit-mask-image: radial-gradient(90% 60% at 50% 25%, #000 20%, transparent 75%); mask-image: radial-gradient(90% 60% at 50% 25%, #000 20%, transparent 75%); }
 }
-@media (prefers-reduced-motion: reduce) { .mode-card { animation: none; } .mode-face, .m-pawn { transition: none !important; } }
 .local-sub { margin-top: -8px; }
 .install-card { display: flex; gap: 12px; align-items: center; }
 .install-card .emo { font-size: 30px; }

@@ -73,14 +73,20 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   (`.mode-card`). L'ancienne version (illustrations 3D découpées dans une maquette ChatGPT, étincelles, reflets) faisait
   « trop IA » : **plus d'images**, tout est dessiné en SVG dans `js/modes-art.js` (styles « Cases des modes ») :
   - **gros bouton physique** : la face colorée (`.mode-face`) posée sur sa tranche plus foncée (`::before`, `--edge`) ; sous le
-    doigt elle descend sur la tranche (`.is-down`), les pions se tassent, son `clack` ; au lâcher elle remonte avec un rebond,
-    l'histoire de la scène se joue (pions qui sautent) et on part 240 ms après (`pressable`). Couleurs fixes, texte encre `--ink` :
-    Local corail, Online menthe, TV Mode jaune.
-  - **scène de pions** (`modeScene`, repère 170 × 170) : trois pions de jeu de société, toujours les mêmes joueurs (`CAST`).
-    Local : un seul téléphone qui saute de pion en pion (pointillés = prochaine passe). Online : chacun son téléphone, reliés au
-    code du salon (lettres en tuiles). TV Mode : la télé affiche le QR code, les pions tiennent leur téléphone comme une manette.
-  - **Mouvement** : une mise en scène au chargement (les 3 histoires à la suite), puis une case à la fois toutes les 5,2 s, au
-    survol de la souris et à l'appui. Rien en animations réduites (`calm()`), pas de tour automatique en mode allégé (`html.lite`).
+    doigt elle descend sur la tranche (`.is-down`) en **basculant du côté de l'appui** (`--tilt`), les pions se tassent, son
+    `clack` ; au lâcher elle remonte avec un rebond, l'histoire de la scène se joue (pions qui sautent) et on part 240 ms après
+    (`pressable`). Souris : la case s'incline vers le pointeur (`--mx`, `--my`, `perspective`) et la scène glisse (profondeur).
+    Couleurs fixes, texte encre `--ink` avec un relief couleur tranche : Local corail, Online menthe, TV Mode jaune ; trame de
+    points imprimée en haut à droite (`--dot`). Logo de l'accueil en Fredoka, en relief (`.home .logo`, deux `drop-shadow`).
+  - **diorama de pions** (`modeScene`, repère 170 × 170) : trois pions de jeu de société, toujours les mêmes joueurs (`CAST`),
+    ombrés comme de vraies pièces (silhouette `msil-<u>` + masque `mshade-<u>` qui assombrit le bord droit, reflets), posés
+    sur un **plateau en damier vu en perspective** (`board(cx, cy, w, t, n)`, couleurs `--b-top/--b-alt/--b-l/--b-r`).
+    Local : un plateau, un seul téléphone qui saute de pion en pion (pointillés = prochaine passe). Online : chacun sur sa
+    petite île, reliés au code du salon (lettres en tuiles). TV Mode : la télé au fond du plateau affiche le QR code, les pions
+    tiennent leur téléphone comme une manette.
+  - **Mouvement** : une entrée en scène au chargement (`intro` : les plateaux surgissent, les pions tombent un par un et leur
+    ombre grandit, puis les 3 histoires à la suite), puis une case à la fois toutes les 5,2 s, au survol de la souris et à
+    l'appui. Rien en animations réduites (`calm()`), pas de tour automatique en mode allégé (`html.lite`).
     Animations : Web Animations sur les éléments SVG (`transform-box`), état gardé dans le DOM (le téléphone reste chez son pion).
   - Tailles en **`cqh`/`cqw`** relatives à `.mode-face` (`container-type: size` : un `<button>` ne peut pas être ce repère).
     Grand écran paysage (≥ 860 px, ordinateur, télé) : les 3 cases **côte à côte** ; la face devient portrait et
