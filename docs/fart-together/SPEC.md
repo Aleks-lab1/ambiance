@@ -1,6 +1,6 @@
 # SPEC : recréer « Fart Together » dans Ambiance
 
-**Statut : validée par l'utilisateur (réponses en sections 14 à 18).**
+**Statut : validée par l'utilisateur (réponses en sections 14 à 19).**
 
 Légende utilisée partout dans ce document :
 
@@ -541,3 +541,51 @@ Seulement les personnages et le nuage : ni l'eau, ni l'écume, ni les sons, ni l
   fumée. En mode allégé, les boules sont plus anguleuses.
 - **Gros plans qui aideraient** : les 4 hippos de dos et de profil en jeu (pieds, fesses), un pet complet jusqu'au rouge, et
   le dessous du museau (bouche, dents).
+
+---
+
+## 19. Réponses de l'utilisateur sur l'étape design 1/2
+
+1. **Pieds** : l'utilisateur a laissé les deux phrases avec « garde la phrase vraie ». Les images tranchent pour **A** :
+   sur les captures 1, 2 et 5 et dans la vidéo (1 s, 47 à 50 s), les hippos vus de dos ont les jambes visibles jusque sous le
+   boudin et le corps qui dépasse au-dessus de l'eau. Règle retenue : **les hippos sont debout SUR le boudin, les pieds posés
+   dessus, le corps dépassant un peu vers l'extérieur au-dessus de l'eau**, dessinés **à la position de la physique (1,18 m du
+   centre)**, sans toucher à la physique. Réglage `personnages.surLeBoudin` (true ; false = ancienne place, sur le plancher).
+2. **Rouge final** : l'utilisateur demande la teinte des fesses sur la capture où les pseudos sont au-dessus des têtes, où
+   « toutes les fesses sont rouges ». **Mesure : aucune fesse n'y est rouge.** Sur la capture 5, les fesses du vert sont
+   vert-jaune (#95cc2b, la teinte intermédiaire), celles du bleu sont bleues (#3d6d7b) ; sur les captures 1 et 2, mêmes
+   constats. Les objets rouges sont les **pièces rouges posées sur le boudin** (#ac3a31 à #b33b2f, une près de chaque hippo :
+   les sangles de la section 3), pas des fesses. **Le rouge final reste `pets.rougeFesses` = #e3262f, PROVISOIRE**, en
+   attendant la réponse de l'utilisateur (voulait-il la teinte de ces pièces rouges ?) ou une image plus nette.
+3. **Nuage** : les bords des jets sont **plus clairs et légèrement transparents, comme de la fumée**. Mesures sur la vidéo
+   (49 s) : cœur vert citron #a6f507 à #b4ff0c ; parties claires #d6f7b7 ; bords mélangés à l'eau (#acd4ca, #b1cede : on voit
+   l'eau à travers). Réglages `pets.nuage.bord` (couleur mesurée ; clair, transparence, finesse PROVISOIRES) ; couleurs du
+   cœur remplacées par celles de la vidéo (`pets.nuage.couleurs`). En mode allégé : bord plus clair, sans transparence.
+4. **Glisser et péter en même temps** : le jet part **vers l'extérieur du radeau** même si le corps est tourné de côté.
+   **PROVISOIRE** (`pets.nuage.jetVersExterieur` = true ; false = le jet suit les fesses), l'utilisateur vérifiera dans la vidéo.
+
+Toujours : **ne pas toucher à la physique ni aux contrôles.**
+
+### Ce qui diffère encore (comparaison avec la vidéo et les captures)
+- **Position** : sur la vidéo (47 à 50 s, capture 2), les pieds paraissent encore plus à l'extérieur, presque au bord
+  extérieur du boudin (vers 1,4 à 1,5 m du centre), les mains posées sur le boudin ou le plancher. Chez nous : 1,18 m, comme
+  demandé.
+- **Nuage** : nos jets sont faits de boules qu'on devine encore une à une ; sur la vidéo, la fumée forme des rubans continus,
+  plus irréguliers, et l'intérieur des jets laisse aussi voir l'écume à travers (pas seulement les bords). Nos jets démarrent
+  à 0,5 m derrière la place du hippo ; sur la vidéo, ils sortent juste sous les fesses.
+- **Hippos** : de face, nos museaux sont des boules arrondies ; sur l'écran titre, ils sont plus carrés et plus grands
+  (surtout le vert). Les bras sont plus longs et plus fins sur la vidéo, avec des mains qui s'appuient vraiment sur le boudin.
+- **Fesses** : la teinte au-delà de l'intermédiaire n'est vue que pour le bleu (mauve #7b6a72 puis rose #a57385, à 5,75 et
+  6 s) ; le rouge final n'est vu nulle part.
+
+### Gros plans qui manquent (exactement)
+1. **Fesses entièrement rouges** : une image où un hippo a pété jusqu'au bout (bloqué), vu de dos, pour mesurer le rouge
+   final — si possible un par couleur (vert, bleu, gris, orange).
+2. **Pieds et boudin** : un hippo vu **de profil** pendant la partie, pour voir où sont posés ses pieds (dessus du boudin,
+   bord extérieur, ou bande turquoise) et à quelle distance du bord.
+3. **Mains** : un hippo vu de face pendant la partie, pour voir où il pose ses mains (sur le boudin, sur le plancher, ou dans
+   le vide).
+4. **Museaux** : chaque hippo vu de profil (forme du museau, place des dents et de la bouche).
+5. **Le nuage de près** : quelques images où un jet passe près de la caméra, pour voir la forme des « boules » de fumée et
+   leur transparence.
+6. **Glisser et péter à la fois** : quelques images où un hippo glisse en pétant, pour voir d'où part le jet.

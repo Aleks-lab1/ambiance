@@ -68,6 +68,9 @@ export const CONFIG = {
         museau: 'long', yeux: 'petits', sourcils: true, oreilles: 'pointues', dents: 'petites', bouche: 'fine' },
     ],
     traitVentre: '#7a3b2e', // trait courbe rouge foncé sur le ventre (et nombril), comme sur l'écran titre
+    // Où ils se tiennent (SPEC.md §19, réponse A) : debout SUR le boudin, à la place utilisée par la physique (1,18 m du centre),
+    // le corps dépassant un peu vers l'extérieur au-dessus de l'eau. false = debout sur le plancher, contre le bord intérieur.
+    surLeBoudin: true,
     taille: 1.5,          // hauteur d'un hippo, oreilles comprises (m) : la moitié du diamètre du radeau (écran titre, vue de dessus)
     penche: 18,           // PROVISOIRE : légèrement penché en avant, vers le centre du radeau (degrés)
     milieuFesses: 0.5,    // PROVISOIRE : moment de la jauge où les fesses ont la teinte « fessesMilieu » (0 = normales, 1 = rouges)
@@ -103,7 +106,7 @@ export const CONFIG = {
     // Le nuage du pet (SPEC.md §4.1 et §18) : de longs jets denses de petites boules vert fluo, qui ralentissent, se posent
     // sur l'eau, y restent longtemps et s'étalent sur les côtés.
     nuage: {
-      couleurs: ['#9de111', '#9cda66'], // mesurées sur les images de référence (cœur, bord plus clair)
+      couleurs: ['#a6f507', '#b4ff0c'], // cœur des jets, mesuré sur la vidéo (49 s ; #9de111 sur les captures, plus petites)
       parSeconde: 90,     // PROVISOIRE : boules lâchées par seconde et par joueur qui pète (plus = jet plus dense)
       taille: [0.17, 0.27], // PROVISOIRE : rayon d'une boule à sa naissance (m) : dès les fesses, le jet est large comme les hanches
       grossit: 1.7,       // PROVISOIRE : une boule finit ce nombre de fois plus grosse qu'à sa naissance
@@ -114,6 +117,17 @@ export const CONFIG = {
       duree: 4.5,         // PROVISOIRE : durée de vie d'une boule (s) : elle reste longtemps sur l'eau
       max: 1700,          // au plus 1 700 boules à l'écran (4 joueurs × 90/s × 4,5 s)
       maxLeger: 600,      // en mode allégé (vieilles télés) : au plus 600 boules (les plus vieilles disparaissent d'abord)
+      // Bords des jets comme de la fumée (SPEC.md §19) : plus clairs et un peu transparents (on voit l'eau à travers).
+      bord: {
+        couleur: '#d6f7b7', // teinte claire relevée sur les jets de la vidéo (49 s)
+        clair: 0.65,      // PROVISOIRE : part de cette teinte tout au bord d'une boule (0 = pas plus clair, 1 = entièrement)
+        transparence: 0.75, // PROVISOIRE : transparence tout au bord d'une boule (0 = opaque, 1 = invisible) ; le cœur reste opaque
+        finesse: 2.6,     // PROVISOIRE : plus = seul l'extrême bord change, moins = l'effet gagne vers le centre
+        enLeger: false,   // en mode allégé (vieilles télés) : pas de transparence (plus rapide), seulement le bord plus clair
+      },
+      // PROVISOIRE (SPEC.md §19) : en glissant (corps tourné de côté) et en pétant à la fois, le jet part quand même vers
+      // l'extérieur du radeau. false = le jet suit les fesses (sort sur le côté quand le corps est tourné).
+      jetVersExterieur: true,
     },
   },
 

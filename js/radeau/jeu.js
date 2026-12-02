@@ -160,9 +160,11 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
       perso.rougir(j.rouge);
       if (j.pete && dt > 0) {
         if (!maj) { visuel.updateMatrixWorld(); maj = true; }
-        // Le jet part de derrière ses fesses, vers l'extérieur du radeau (à l'opposé de la poussée).
-        const point = visuel.localToWorld(fessesMonde.set(place.x + place.dx * 0.62, place.y + 0.55, place.z + place.dz * 0.62));
-        dehors.set(place.dx, 0, place.dz).applyQuaternion(visuel.quaternion).setY(0).normalize();
+        // Le jet part de derrière ses fesses, vers l'extérieur du radeau (à l'opposé de la poussée), même s'il est tourné de
+        // côté en glissant (PROVISOIRE : pets.nuage.jetVersExterieur ; false = le jet suit ses fesses).
+        const a = cfg.pets.nuage.jetVersExterieur ? j.angle : j.angle + t.cote, sx = Math.sin(a), sz = Math.cos(a);
+        const point = visuel.localToWorld(fessesMonde.set(place.x + sx * 0.5, place.y + 0.55, place.z + sz * 0.5));
+        dehors.set(sx, 0, sz).applyQuaternion(visuel.quaternion).setY(0).normalize();
         const v = radeau.corps.linvel();
         nuages.lacher(point, dehors, vRadeau.set(v.x, 0, v.z), dt, i);
       }
@@ -195,7 +197,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
       const j = joueurs[i], p = persos[i];
       p.rougir(j.rouge); // couleur des fesses à jour, même entre deux images
       return { angle: j.angle, rouge: j.rouge, bloque: j.bloque, pete: j.pete, nuages: nuages.actives(), tourne: tours[i].cote,
-        fesses: '#' + p.couleurFesses().getHexString(), place: placeSurBord(j.angle, cfg) };
+        fesses: '#' + p.couleurFesses().getHexString(), place: placeSurBord(j.angle, cfg), dessin: placeDessin(j.angle, cfg) };
     },
     joueurs() { return joueurs.map((_, i) => this.joueur(i)); },
     nbJoueurs: joueurs.length,

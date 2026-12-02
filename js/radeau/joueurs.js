@@ -101,14 +101,20 @@ export function pousser(corps, cfg, angle) {
 // Dessin (THREE passé en paramètre).
 
 /**
- * Où se dessine un hippo (repère du radeau) : debout sur le plancher, collé au bord intérieur du boudin, tourné vers le
- * centre (SPEC.md §18). Ses talons touchent le boudin, ses fesses dépassent un peu au-dessus. La physique (poids et
- * poussée) reste au point de `placeSurBord`, juste derrière lui, sur le boudin.
+ * Où se dessine un hippo (repère du radeau), tourné vers le centre (SPEC.md §19, réponse A) : debout SUR le boudin, les pieds
+ * posés dessus, à la place utilisée par la physique (`placeSurBord`, 1,18 m du centre) ; penché vers le centre, son corps
+ * dépasse un peu vers l'extérieur, au-dessus de l'eau. Avec config.personnages.surLeBoudin = false : debout sur le plancher,
+ * les talons contre le bord intérieur du boudin (§18).
  */
 export function placeDessin(angle, cfg) {
-  const { rayon, rayonBoudin } = cfg.radeau;
-  const bordInterieur = rayon - 2 * rayonBoudin * 0.55; // bord intérieur du boudin du dessus (voir creerRadeauVisuel)
-  const r = bordInterieur - 0.12 * (cfg.personnages.taille / 1.4), dx = Math.sin(angle), dz = Math.cos(angle);
+  const { rayon, rayonBoudin } = cfg.radeau, rh = rayonBoudin * 0.55; // boudin du dessus (voir creerRadeauVisuel)
+  const dx = Math.sin(angle), dz = Math.cos(angle);
+  if (cfg.personnages.surLeBoudin) {
+    const r = rayon - rayonBoudin, d = r - (rayon - rh); // même distance que la physique ; d = écart à l'axe du boudin
+    const y = rayonBoudin - rh + Math.sqrt(Math.max(0, rh * rh - d * d)); // dessus du boudin à cet endroit
+    return { x: dx * r, y, z: dz * r, dx, dz };
+  }
+  const r = rayon - 2 * rh - 0.12 * (cfg.personnages.taille / 1.4);
   return { x: dx * r, y: 0.07, z: dz * r, dx, dz }; // 0,07 m : le dessus du plancher
 }
 
@@ -257,6 +263,21 @@ export function creerNuages(THREE, cfg, scene, { lite = false } = {}) {
   const n = cfg.pets.nuage, max = lite ? n.maxLeger : n.max;
   // Boules à 80 faces (20 en mode allégé). Seules les boules vivantes sont dessinées (inst.count).
   const geo = new THREE.IcosahedronGeometry(1, lite ? 0 : 1), mat = new THREE.MeshLambertMaterial({ color: '#ffffff' });
+  // Bords comme de la fumée : plus clairs, et un peu transparents (sauf en mode allégé si bord.enLeger = false). Le bord d'une
+  // boule est là où sa surface ne fait plus face à la caméra ; les boules se superposent, le cœur du jet reste plein.
+  const B = n.bord, transparent = !lite || B.enLeger;
+  mat.transparent = transparent; mat.depthWrite = !transparent;
+  const uBord = { value: new THREE.Color(B.couleur) };
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uBord = uBord;
+    sh.fragmentShader = sh.fragmentShader
+      .replace('void main() {', 'uniform vec3 uBord;\nvoid main() {')
+      .replace('#include <opaque_fragment>', `float bord = pow(clamp(1.0 - abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), ${B.finesse.toFixed(3)});
+outgoingLight = mix(outgoingLight, uBord, bord * ${B.clair.toFixed(3)});
+${transparent ? `diffuseColor.a *= 1.0 - bord * ${B.transparence.toFixed(3)};` : ''}
+#include <opaque_fragment>`);
+  };
+  mat.customProgramCacheKey = () => 'nuage-fumee-' + transparent;
   const inst = new THREE.InstancedMesh(geo, mat, max);
   inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   inst.frustumCulled = false;

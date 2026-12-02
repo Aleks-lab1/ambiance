@@ -252,6 +252,11 @@ run(async () => {
   const H = cfg.personnages.hippos;
   check(H.map((x) => x.nom).join(',') === 'vert,bleu,gris,orange' && depart.every((p, i) => ecartRgb(p.fesses, H[i].corps) <= 2) && new Set(depart.map((p) => p.fesses)).size === 4,
     `un hippo par joueur, dans l'ordre J1 vert, J2 bleu, J3 gris, J4 orange (${depart.map((p) => p.fesses).join(', ')})`, depart.map((p) => p.fesses));
+  // Les hippos sont dessinés debout SUR le boudin, à la place de la physique (SPEC.md §19, réponse A).
+  const dessus = cfg.radeau.rayonBoudin; // le dessus du boudin est à cette hauteur, au-dessus de son axe
+  check(cfg.personnages.surLeBoudin === true && depart.every((p) => Math.abs(Math.hypot(p.dessin.x, p.dessin.z) - Math.hypot(p.place.x, p.place.z)) < 1e-6
+    && p.dessin.y > dessus - 0.1 && p.dessin.y <= dessus + 1e-6),
+    `les hippos sont debout sur le boudin, à la place de la physique (${Math.hypot(depart[0].dessin.x, depart[0].dessin.z).toFixed(2)} m du centre, pieds à ${depart[0].dessin.y.toFixed(2)} m)`, depart.map((p) => p.dessin));
   // Les fesses de chaque hippo : couleur normale → teinte intermédiaire relevée sur la vidéo → rouge.
   const teintes = await q.page.evaluate((m) => {
     const j = window.__radeau, lire = (k) => { for (let i = 0; i < 4; i++) j.jauge(k, i); return j.joueurs().map((p) => p.fesses); };

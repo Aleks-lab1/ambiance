@@ -247,9 +247,9 @@ export const monJeuOnline = {
   **4 hippos** (`config.personnages.hippos`, ordre PROVISOIRE J1 vert, J2 bleu, J3 gris, J4 orange ; dans le vrai jeu chacun
   choisit : écran de sélection à l'étape de l'interface), en formes simples (`creerPersonnage` : corps en poire `LatheGeometry`,
   tête, museau, narines, dents, yeux, oreilles, trait du ventre en `TubeGeometry`, bras et jambes en capsules), proportions,
-  couleurs et détails relevés sur la vidéo (visages : écran titre ; **poses : images de partie seulement**). Dessinés debout sur le
-  plancher contre le boudin (`placeDessin`), penchés vers le centre ; en glissant, ils se tournent de côté (`tourneEnGlissant`).
-  La physique garde son point (`placeSurBord`, sur le boudin).
+  couleurs et détails relevés sur la vidéo (visages : écran titre ; **poses : images de partie seulement**). Dessinés debout **sur le
+  boudin**, à la place de la physique (`placeDessin` = même distance que `placeSurBord`, 1,18 m ; §19, `surLeBoudin`), penchés
+  vers le centre, le corps dépassant au-dessus de l'eau ; en glissant, ils se tournent de côté (`tourneEnGlissant`).
   Chacun **glisse le long du bord** avec le joystick (**gauche / droite seulement** : vers sa gauche / sa droite, il regarde le
   centre ; n'importe quel angle ; les joueurs **se traversent**, `joueurs.seTraversent` PROVISOIRE), **pète en maintenant** le
   bouton (poussée continue `pets.force` appliquée **à sa place**, dans la direction où il regarde = vers le centre car le radeau
@@ -265,7 +265,10 @@ export const monJeuOnline = {
   ajouter d'élément d'interface ni de mécanique non décrits**. **Fesses = jauge** : couleur du corps → `fessesMilieu` (teinte
   intermédiaire relevée sur la vidéo, à `milieuFesses`) → `pets.rougeFesses`, par mélange direct (`lerpColors`). **Nuage**
   (`creerNuages`, un `InstancedMesh` pour tous) : longs jets denses de petites boules qui restent longtemps sur l'eau et
-  s'étalent sur les côtés (`pets.nuage`) ; **seules les boules vivantes sont dessinées** (`inst.count`, rangées au début à
+  s'étalent sur les côtés (`pets.nuage`), bords plus clairs et transparents comme de la fumée (`pets.nuage.bord` : petit
+  ajout au shader Lambert par `onBeforeCompile`, matière transparente sans écriture de profondeur ; pas de transparence en
+  mode allégé) ; jet vers l'extérieur même corps tourné (`jetVersExterieur`, PROVISOIRE) ; rouge final des fesses non vu sur
+  les images (#e3262f PROVISOIRE : les pièces rouges du boudin ne sont pas des fesses) ; **seules les boules vivantes sont dessinées** (`inst.count`, rangées au début à
   chaque image : dessiner les 1 700 places à chaque image faisait tomber l'image de 20 à 9 images/s) ; mode allégé : 600 boules
   à 20 faces.
   Commandes (`config.commandes`) : **une manette par joueur** (Gamepad API, ordre de branchement, axe 0 + bouton 0), clavier de
