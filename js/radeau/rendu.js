@@ -29,7 +29,7 @@ export function creerRendu(THREE, conteneur, cfg, { lite = false } = {}) {
   const camera = new THREE.PerspectiveCamera(cfg.camera.champ, 1, 0.1, cfg.rendu.brouillard[1] + 20);
 
   // ---------- Qualité automatique ----------
-  const depart = Math.min(window.devicePixelRatio || 1, cfg.rendu.resolutionMax) * (lite ? 0.75 : 1);
+  let depart = Math.min(window.devicePixelRatio || 1, cfg.rendu.resolutionMax) * (lite ? 0.75 : 1);
   let ratio = depart, images = 0, temps = -2, fps = 0, monte = 0, remontee = false;
   function taille() {
     const r = canvas.getBoundingClientRect();
@@ -43,12 +43,15 @@ export function creerRendu(THREE, conteneur, cfg, { lite = false } = {}) {
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(taille) : null;
   if (ro) ro.observe(canvas);
 
-  /** À appeler à chaque image avec le temps réel écoulé : mesure les images/s et ajuste la résolution. */
+  /**
+   * À appeler à chaque image avec le temps réel écoulé : mesure les images/s et ajuste la résolution.
+   * → true quand une nouvelle mesure vient d'être faite (une fois par seconde environ).
+   */
   function mesure(dt) {
     temps += dt;
-    if (temps <= 0) return; // les 2 premières secondes ne comptent pas (chargement, préparation)
+    if (temps <= 0) return false; // les 2 premières secondes ne comptent pas (chargement, préparation)
     images++;
-    if (temps < 1) return;
+    if (temps < 1) return false;
     fps = images / temps; images = 0; temps = 0;
     if (fps < cfg.rendu.imagesMin && ratio > cfg.rendu.resolutionMin) {
       ratio = Math.max(cfg.rendu.resolutionMin, ratio * 0.8); taille(); temps = -1; monte = 0;
@@ -56,13 +59,21 @@ export function creerRendu(THREE, conteneur, cfg, { lite = false } = {}) {
       // Une seule remontée, après 4 s très fluides (l'écran était peut-être juste occupé au démarrage).
       if (++monte >= 4) { ratio = Math.min(depart, ratio / 0.8); remontee = true; taille(); temps = -1; }
     } else monte = 0;
+    return true;
+  }
+
+  /** Passe en mode allégé en cours de route : résolution plus basse (l'anticrénelage, choisi au départ, ne change pas). */
+  function alleger() {
+    if (lite) return;
+    lite = true;
+    depart *= 0.75; ratio = Math.min(ratio, depart); taille(); images = 0; temps = -1;
   }
 
   return {
     THREE, renderer, scene, camera, canvas,
     dessiner() { renderer.render(scene, camera); },
-    mesure,
-    qualite: () => ({ ratio, fps, largeur: canvas.width, hauteur: canvas.height }),
+    mesure, alleger,
+    qualite: () => ({ ratio, fps, largeur: canvas.width, hauteur: canvas.height, leger: lite }),
     liberer() { if (ro) ro.disconnect(); renderer.dispose(); canvas.remove(); },
   };
 }

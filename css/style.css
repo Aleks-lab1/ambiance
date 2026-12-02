@@ -1824,6 +1824,11 @@ body.tv-mode #toasts { top: auto; bottom: 24px; font-size: clamp(15px, 1.2vw, 26
 .r3d-panneau { position: absolute; top: 10px; right: 10px; display: grid; gap: 2px; min-width: 190px; padding: 8px 12px; border-radius: 14px;
   background: rgba(255, 255, 255, .86); color: #2b1f45; font-size: 12px; font-variant-numeric: tabular-nums; pointer-events: none; }
 .r3d-ligne { display: flex; justify-content: space-between; gap: 12px; }
+/* Outils de réglage (?debug=1) : compteur d'images par seconde, en grand en haut du panneau, et le mode d'affichage. */
+.r3d-fps { display: grid; gap: 1px; padding-bottom: 4px; margin-bottom: 2px; border-bottom: 1px solid rgba(43, 31, 69, .15); }
+.r3d-fps b { font-size: 28px; font-weight: 900; line-height: 1; }
+.r3d-fps small { font-size: 13px; font-weight: 800; opacity: .7; }
+.r3d-fps span { font-size: 11px; font-weight: 700; opacity: .75; }
 .r3d-choix { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 20px; text-align: center; color: #2b1f45; }
 .r3d-choix > b { font-size: 22px; font-weight: 900; }
 .r3d-choix-btns { display: grid; grid-template-columns: repeat(2, minmax(120px, 1fr)); gap: 12px; }

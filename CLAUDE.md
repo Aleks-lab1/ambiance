@@ -298,7 +298,11 @@ export const monJeuOnline = {
   à chaque pas), jamais des impulsions : Rapier découpe chaque pas en sous-pas (`iterations`) et y répartit les forces avec la
   gravité ; une impulsion donnée d'un coup laissait une fausse vitesse de −3/8 × g × pas (−0,061 m/s) sur un radeau immobile.
 - Vieilles télés : matériaux Lambert, pas d'ombres calculées, brouillard, pas d'anticrénelage en `html.lite`, résolution qui baisse
-  sous 40 images/s. Il faut **WebGL 2 et WebAssembly** (sinon la page le dit). Three.js : la 0.183.2 est la dernière livrée en
+  sous 40 images/s, et **mode allégé automatique sous 30 images/s** (2 mesures de suite, `rendu.legerSous` / `legerApres`, §21) :
+  `passerEnLeger` de `jeu.js` (classe `lite` sur tout le site, `rendu.alleger()`, nuage refait en léger) ; pas sous
+  `navigator.webdriver` (tests : `mesureImages(fps)`). Compteur d'images/s en grand en haut du panneau `?debug=1` (`ui.compteur`).
+  Couleurs encore à plusieurs endroits (`config.personnages`, `config.pets`, `COULEURS` de `radeau.js`, `PALETTE` de
+  `niveaux.js`) : à regrouper dans `config.js` quand l'utilisateur enverra les captures Steam (§21). Il faut **WebGL 2 et WebAssembly** (sinon la page le dit). Three.js : la 0.183.2 est la dernière livrée en
   version compacte (la 0.187 ferait 2,1 Mo) ; Rapier : la 0.19.3 (2,2 Mo) et non la 0.21 (4,3 Mo, corps mous inutiles).
 - Service worker : `vendor/3d/` n'est **pas pré-chargé** (3 Mo pour tous les visiteurs) ; il va dans son propre cache
   (`LIB_CACHE`, `ambiance-3d-<version>`) la première fois qu'on ouvre la page, et y reste d'une version à l'autre.
@@ -535,7 +539,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   clavier J1-J4, fausses manettes (`navigator.getGamepads` remplacé, `window.__pads`), joueurs qui se traversent, 4 serrés sans
   chavirer, cas a-d face à face / même côté / côtés voisins / 4 répartis, rotation quand un seul pète). Il faut toucher
   « 1 joueur » … « 4 joueurs » avant `window.__radeau`. API : `.commande({ x, pete }, i)`, `.placerJoueur(angle, i)`, `.joueur(i)`,
-  `.joueurs()`, `.nbJoueurs`, `.corps()` (corps Rapier), `.simuler(s)`, `.jauge(k, i)` (règle les fesses sans péter : elles
+  `.joueurs()`, `.nbJoueurs`, `.corps()` (corps Rapier), `.simuler(s)`, `.mesureImages(fps)` et `.leger()` (mode allégé
+  automatique), `.jauge(k, i)` (règle les fesses sans péter : elles
   récupèrent ensuite toutes seules, lire la couleur tout de suite), `.vue({ position, cible, seuls })` (caméra fixe dans le
   repère du radeau pour les gros plans, `null` = caméra du jeu) ; `joueur(i).tourne` (de côté en glissant). Les nuages ne
   vivent que dans la boucle d'images (pas dans `simuler`) : les compter en temps réel. Ne pas téléporter 4 joueurs d'un coup au même endroit

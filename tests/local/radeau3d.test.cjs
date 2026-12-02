@@ -208,6 +208,23 @@ run(async () => {
   const d = await open('#/radeau?debug=1');
   await choisir(d.page, 1);
   check(await attendreJeu(d.page) && await d.page.locator('.r3d-panneau').count() === 1 && /debug=1/.test(d.page.url()), '#/radeau?debug=1 : outils de réglage affichés', d.page.url());
+  // Compteur d'images par seconde (outils de réglage) et mode allégé automatique sous 30 images/s (SPEC.md §21).
+  await W(3600); // la première mesure arrive après 3 s (2 s de chargement + 1 s de mesure)
+  const cpt = await d.page.locator('.r3d-fps').innerText();
+  check(/^\d+\s*images\/s/m.test(cpt) && /mode normal/.test(cpt), `compteur d'images par seconde affiché (${cpt.replace(/\s+/g, ' ')})`, cpt);
+  const auto = await d.page.evaluate((seuil) => {
+    const j = window.__radeau, out = {};
+    j.mesureImages(seuil - 5); j.mesureImages(seuil + 10); j.mesureImages(seuil - 5); out.unSeul = j.leger();     // pas deux de suite
+    j.mesureImages(seuil - 3); out.deux = j.leger(); out.classe = document.documentElement.classList.contains('lite');
+    return out;
+  }, cfg.rendu.legerSous);
+  check(!auto.unSeul.leger && cfg.rendu.legerSous === 30, `une seule mesure sous ${cfg.rendu.legerSous} images/s : le mode reste normal`, auto);
+  check(auto.deux.leger && auto.deux.auto && auto.classe, `${cfg.rendu.legerApres} mesures de suite sous ${cfg.rendu.legerSous} images/s : passage tout seul en mode allégé (tout le site aussi)`, auto);
+  await d.page.evaluate(() => window.__radeau.commande({ pete: true })); await W(1000);
+  const apres = await d.page.evaluate(() => ({ nuages: window.__radeau.joueur().nuages, q: window.__radeau.etat() }));
+  await d.page.evaluate(() => window.__radeau.commande({ pete: false })); await W(400);
+  const cpt2 = await d.page.locator('.r3d-fps').innerText();
+  check(apres.nuages > 20 && /mode allégé/.test(cpt2) && !d.errors.length, `en mode allégé, le jeu continue : nuage de ${apres.nuages} boules, le compteur l'indique`, { apres, cpt2, err: d.errors });
   await d.browser.close();
 
   // ---------- 1 à 4 joueurs sur le même radeau (SPEC.md §17) ----------

@@ -1,6 +1,6 @@
 # SPEC : recréer « Fart Together » dans Ambiance
 
-**Statut : validée par l'utilisateur (réponses en sections 14 à 20).**
+**Statut : validée par l'utilisateur (réponses en sections 14 à 21).**
 
 Légende utilisée partout dans ce document :
 
@@ -659,3 +659,31 @@ streamer les recouvrent en partie : ignorés. Elles remplacent les 6 gros plans 
 - **Bande turquoise** : dans le clip, elle dépasse du boudin et les pieds peuvent s'y poser ; notre radeau ne l'a pas (le
   radeau n'est pas dans cette étape).
 - **Vitesse** dans le navigateur de test (sans carte graphique), 4 joueurs qui pètent : 7 images/s (25 en mode allégé).
+
+---
+
+## 21. Réponses de l'utilisateur après le clip (section 20)
+
+1. **Poids** : radeau de **160 kg**, PROVISOIRE, **sans chavirer** (4 joueurs serrés du même côté : il penche, il ne se
+   retourne pas).
+2. **Couleurs** : on garde **celles de la vidéo** pour l'instant (pas celles du clip, plus saturées). L'utilisateur enverra 2 ou
+   3 captures officielles de la page Steam pour trancher : **toute la palette sera alors ajustée d'un coup, depuis un seul
+   endroit de `config.js`**. Aujourd'hui, les couleurs sont encore à plusieurs endroits : `config.personnages` (hippos, trait du
+   ventre), `config.pets` (rouge des fesses, nuage), `COULEURS` de `js/radeau/radeau.js` (radeau) et `PALETTE` de
+   `js/radeau/niveaux.js` (eau, ciel, murs) : à regrouper à ce moment-là.
+3. **Contour noir** du hippo orange dans le clip : la réponse n'a pas été choisie (« oui, il marque mon propre hippo / non /
+   je ne sais pas »). **Ne pas l'ajouter maintenant** : on le décidera à l'étape de l'interface.
+4. **Bras** : **immobiles** pour l'instant, PROVISOIRE. L'utilisateur enverra des images d'hippos qui glissent pour
+   l'animation.
+5. **Rouge des hippos clairs** : le rouge du gris, **#c01e19**, pour les 4, PROVISOIRE, en attendant une image d'un hippo
+   clair bloqué.
+6. **Vitesse** :
+   - **Compteur d'images par seconde** dans les outils de réglage (`?debug=1`) : en grand, en haut du panneau, avec le mode
+     d'affichage (« mode normal », « mode allégé », « mode allégé (auto) »). Une mesure par seconde, après 2 s de chargement.
+   - **Mode allégé automatique** : sous **30 images/s** (`rendu.legerSous`, donné par l'utilisateur), **2 mesures de suite**
+     (`rendu.legerApres`, PROVISOIRE), le jeu passe tout seul en mode allégé pour le reste de la visite : résolution plus basse,
+     nuage plus léger (600 boules au plus, sans transparence). Tout le site passe aussi en mode allégé (classe `lite`), comme
+     l'accueil le fait déjà. L'anticrénelage, choisi au lancement, ne change pas en cours de route.
+   - Avant les 30 images/s, la résolution baisse déjà toute seule sous 40 images/s (base technique).
+   - Les tests automatiques (navigateur sans carte graphique, toujours lent) ne déclenchent pas le passage tout seul : ils le
+     testent en envoyant des mesures (`window.__radeau.mesureImages`). **À vérifier sur un vrai téléphone et une vraie télé.**

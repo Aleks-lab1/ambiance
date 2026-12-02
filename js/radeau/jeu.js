@@ -43,7 +43,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
   const hippos = cfg.personnages.hippos;
   const persos = joueurs.map((j, i) => { const p = creerPersonnage(THREE, cfg, hippos[i % hippos.length]); visuel.add(p.groupe); return p; });
   const tours = joueurs.map((j) => ({ angle: j.angle, cote: 0 })); // en glissant, le corps se tourne de côté (dessin seulement)
-  const nuages = creerNuages(THREE, cfg, rendu.scene, { lite });
+  let nuages = creerNuages(THREE, cfg, rendu.scene, { lite });
   // Commandes : l'interface (manettes, clavier, écran tactile) et, pour les tests, commande(c, i). Tout est additionné.
   const tests = joueurs.map(() => ({ x: 0, pete: false }));
   const ui = creerInterface(conteneur, { cfg, nbJoueurs: joueurs.length, debug, onLacher: () => lacher(cfg.radeau.relacherInclinaison * (Math.random() * 2 - 1)) });
@@ -127,9 +127,28 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     ui.montre('glisse', `${e.vh.toFixed(2)} m/s`);
     ui.montre('tourne', `${e.wy.toFixed(2)} rad/s`);
     ui.montre('penche', `${e.inclinaison.toFixed(1)}°`);
-    ui.montre('images', e.fps ? String(Math.round(e.fps)) : '…');
+    ui.compteur(e.fps ? String(Math.round(e.fps)) : '…', leger ? (legerAuto ? 'mode allégé (auto)' : 'mode allégé') : 'mode normal');
     ui.montre('pas', String(pasSec));
     ui.montre('resolution', `${e.largeur} × ${e.hauteur}`);
+  }
+
+  // ---------- Mode allégé automatique (SPEC.md §21) ----------
+  // Sous config.rendu.legerSous images/s, plusieurs mesures de suite : on passe en mode allégé pour le reste de la visite
+  // (résolution plus basse, nuage plus léger), et tout le site aussi (classe « lite », comme l'accueil le fait).
+  // Pas dans les tests automatiques (navigateur piloté, sans carte graphique : toujours lent) : ils passent par mesureImages().
+  let leger = lite, legerAuto = false, lents = 0;
+  const surveilleAuto = !navigator.webdriver;
+  function passerEnLeger() {
+    if (leger) return;
+    leger = true; legerAuto = true;
+    document.documentElement.classList.add('lite');
+    rendu.alleger();
+    nuages.liberer();
+    nuages = creerNuages(THREE, cfg, rendu.scene, { lite: true });
+  }
+  function surveille(fps) {
+    if (leger) return;
+    if (fps < cfg.rendu.legerSous) { if (++lents >= cfg.rendu.legerApres) passerEnLeger(); } else lents = 0;
   }
 
   // ---------- La boucle ----------
@@ -179,7 +198,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
       anneau.scale.setScalar(1.6 + eclat * 3);
       anneau.material.opacity = 0.8 * (1 - eclat);
     }
-    rendu.mesure(dt);
+    if (rendu.mesure(dt) && surveilleAuto) surveille(rendu.qualite().fps);
     rendu.dessiner();
     majPanneau(dt);
   }
@@ -204,6 +223,9 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     nbJoueurs: joueurs.length,
     /** Corps Rapier du radeau (tests et réglages depuis la console : masse(), localCom()…). */
     corps: () => radeau.corps,
+    /** Tests : une mesure d'images/s, comme celles faites chaque seconde (mode allégé automatique). */
+    mesureImages(fps) { surveille(fps); },
+    leger: () => ({ leger, auto: legerAuto }),
     /** Tests : caméra fixe dans le repère du radeau ({ position, cible } en mètres), null = caméra du jeu. */
     vue(v) { vueFixe = v; if (!v) vise.copy(pos); persos.forEach((p, i) => { p.groupe.visible = !(v && v.seuls) || v.seuls.includes(i); }); },
     /** Couleurs de l'image affichée (pour les tests : l'image n'est pas vide). */

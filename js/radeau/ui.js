@@ -16,9 +16,12 @@ export function creerInterface(conteneur, { cfg, nbJoueurs = 1, onLacher, debug 
   // ---------- Outils de réglage (?debug=1) ----------
   const lignes = {};
   const ligne = (cle, nom) => { const v = h('b'); lignes[cle] = v; return h('div', { class: 'r3d-ligne' }, h('span', null, nom), v); };
-  const panneau = h('div', { class: 'r3d-panneau', 'aria-live': 'off' },
+  // Compteur d'images par seconde (en grand, en haut du panneau) et mode d'affichage (normal / allégé).
+  const fpsNombre = h('b', null, '…'), fpsMode = h('span');
+  const compteur = h('div', { class: 'r3d-fps' }, h('div', null, fpsNombre, h('small', null, ' images/s')), fpsMode);
+  const panneau = h('div', { class: 'r3d-panneau', 'aria-live': 'off' }, compteur,
     ligne('etat', 'Radeau'), ligne('hauteur', 'Fond / eau'), ligne('vitesse', 'Vitesse verticale'), ligne('glisse', 'Vitesse sur l\'eau'),
-    ligne('tourne', 'Rotation'), ligne('penche', 'Inclinaison'), ligne('images', 'Images/s'), ligne('pas', 'Pas physiques/s'), ligne('resolution', 'Résolution'));
+    ligne('tourne', 'Rotation'), ligne('penche', 'Inclinaison'), ligne('pas', 'Pas physiques/s'), ligne('resolution', 'Résolution'));
   const relacher = h('button', { class: 'btn btn-soft btn-sm r3d-lacher', onclick: () => onLacher() }, 'Relâcher le radeau');
 
   // ---------- Écran tactile (joueur 1) : joystick qui ne bouge qu'à l'horizontale, gros bouton maintenu ----------
@@ -108,6 +111,11 @@ export function creerInterface(conteneur, { cfg, nbJoueurs = 1, onLacher, debug 
     lireManettes,
     /** Met à jour une mesure du panneau (seulement si le texte change : rien n'est redessiné pour rien). */
     montre(cle, texte) { if (vu[cle] !== texte) { vu[cle] = texte; setText(lignes[cle], texte); } },
+    /** Compteur d'images par seconde et mode d'affichage (outils de réglage). */
+    compteur(images, mode) {
+      if (vu.fps !== images) { vu.fps = images; setText(fpsNombre, images); }
+      if (vu.mode !== mode) { vu.mode = mode; setText(fpsMode, mode); }
+    },
     liberer() {
       document.removeEventListener('keydown', clavierTouche);
       document.removeEventListener('keyup', clavierTouche);

@@ -155,6 +155,10 @@ export const CONFIG = {
     resolutionMax: 1.5,   // densité de pixels maximale (1 = pixels de l'écran, 2 = écran « Retina »)
     resolutionMin: 0.5,   // jamais en dessous (l'image devient floue)
     imagesMin: 40,        // sous 40 images/s pendant 1 s, la résolution baisse d'un cran
+    // Mode allégé automatique (SPEC.md §21) : sous 30 images/s, le jeu passe tout seul en mode allégé pour le reste de la
+    // visite (résolution plus basse, nuage plus léger : moins de boules, sans transparence), comme le reste du site.
+    legerSous: 30,        // seuil donné par l'utilisateur (images/s)
+    legerApres: 2,        // PROVISOIRE : nombre de mesures de suite (une par seconde) sous le seuil avant de passer en mode allégé
     brouillard: [45, 140], // le décor s'efface entre 45 et 140 m (moins de choses à dessiner, profondeur)
   },
 };
