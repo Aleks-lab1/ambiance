@@ -69,6 +69,7 @@ function teardown() {
 
 function urlFor(id, opts) {
   if (id === 'local') return '#/local';
+  if (id === 'radeau') return '#/radeau' + (opts?.debug ? '?debug=1' : '');
   if (id === 'online') return opts?.join ? '#/join/' + opts.join : opts?.tv ? '#/tv' + (typeof opts.tv === 'string' ? '/' + opts.tv : '') : '#/online';
   return '#/' + id + (opts?.online ? '/online' : '');
 }
@@ -138,13 +139,13 @@ window.addEventListener('popstate', async (e) => {
 });
 
 function parseHash() {
-  const raw = location.hash.replace(/^#\/?/, '');
+  const raw = location.hash.replace(/^#\/?/, '').split('?')[0]; // « #/radeau?debug=1 » : la partie « ?… » n'est pas une page
   if (!raw) return null;
   const [a, b] = raw.split('/');
   if (a === 'join') return { id: 'online', opts: { join: (b || '').toUpperCase().slice(0, 4) } };
   if (a === 'online') return { id: 'online', opts: {} };
   if (a === 'local') return { id: 'local', opts: {} };
-  if (a === 'radeau') return { id: 'radeau', opts: {} };
+  if (a === 'radeau') return { id: 'radeau', opts: /[?&]debug=1\b/.test(location.hash) ? { debug: true } : {} };
   if (a === 'tv') return { id: 'online', opts: { tv: (b || '').toUpperCase().slice(0, 4) || true } };
   if (gameById(a)) return { id: a, opts: b === 'online' ? { online: true } : {} };
   return null;

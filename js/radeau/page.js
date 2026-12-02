@@ -3,6 +3,12 @@
 import { h, setText, topbar } from '../ui.js';
 import { peutAfficher3d } from './rendu.js';
 
+/**
+ * Outils de réglage (panneau de mesures, « Relâcher le radeau ») : cachés, sauf avec ?debug=1 dans l'adresse
+ * (ambiance.cheff.ch/?debug=1#/radeau ou ambiance.cheff.ch/#/radeau?debug=1).
+ */
+const avecDebug = (ctx) => !!(ctx.opts && ctx.opts.debug) || /[?&]debug=1\b/.test(location.search + location.hash);
+
 export function start(ctx) {
   const zone = h('div', { class: 'r3d' });
   const msg = h('div', { class: 'r3d-msg' }, 'Chargement du moteur 3D…');
@@ -15,7 +21,7 @@ export function start(ctx) {
     return () => {};
   }
   import('./jeu.js')
-    .then((m) => m.demarrer(zone, { lite: document.documentElement.classList.contains('lite') }))
+    .then((m) => m.demarrer(zone, { lite: document.documentElement.classList.contains('lite'), debug: avecDebug(ctx) }))
     .then((j) => {
       if (fini) { j.arreter(); return; }
       jeu = j; msg.remove();

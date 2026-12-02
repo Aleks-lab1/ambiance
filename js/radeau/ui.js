@@ -1,15 +1,15 @@
 // Jeu du radeau : l'interface par-dessus la 3D.
-// - Commandes du joueur (règles validées, SPEC.md §15) : un joystick (glisser autour du radeau) et un seul gros bouton
-//   (péter, à maintenir). Au clavier d'un ordinateur : flèches ou ZQSD/WASD = joystick, Espace = bouton.
-// - Outils de réglage (base technique) : panneau de mesures et bouton « Relâcher le radeau ».
+// - Commandes du joueur (règles validées, SPEC.md §15 et §16) : un joystick (gauche / droite = glisser le long du bord du
+//   radeau) et un seul gros bouton (péter, à maintenir). Au clavier : flèches gauche/droite ou Q/A et D, Espace = bouton.
+// - Outils de réglage, cachés par défaut (adresse avec ?debug=1) : panneau de mesures et bouton « Relâcher le radeau ».
 // Aucune jauge à l'écran : la jauge de gaz est sur le personnage (ses fesses rougissent).
 import { h, setText } from '../ui.js';
 
 /**
- * commande : objet partagé avec la boucle de jeu, mis à jour ici : { x, y } (joystick, -1…1, y vers le haut de l'écran)
- * et pete (bouton maintenu).
+ * commande : objet partagé avec la boucle de jeu, mis à jour ici : x (joystick gauche/droite, -1…1) et pete (bouton
+ * maintenu). debug : affiche aussi les outils de réglage.
  */
-export function creerInterface(conteneur, { onLacher, commande }) {
+export function creerInterface(conteneur, { onLacher, commande, debug = false }) {
   const lignes = {};
   const ligne = (cle, nom) => { const v = h('b'); lignes[cle] = v; return h('div', { class: 'r3d-ligne' }, h('span', null, nom), v); };
   const panneau = h('div', { class: 'r3d-panneau', 'aria-live': 'off' },
@@ -19,18 +19,16 @@ export function creerInterface(conteneur, { onLacher, commande }) {
 
   // ---------- Joystick : la manette suit le doigt (ou la souris), dans un cercle ----------
   const bouton = h('div', { class: 'r3d-knob' });
-  const joystick = h('div', { class: 'r3d-stick', role: 'application', 'aria-label': 'Joystick : glisser autour du radeau (ou flèches du clavier)' }, bouton);
+  const joystick = h('div', { class: 'r3d-stick', role: 'application', 'aria-label': 'Joystick : glisser le long du bord du radeau, à gauche ou à droite (ou flèches du clavier)' }, bouton);
   const R = 46;
   let doigt = null;
-  function pousseJoystick(e) {
+  function pousseJoystick(e) { // seul le gauche / droite compte : la manette ne bouge qu'à l'horizontale
     const r = joystick.getBoundingClientRect();
-    let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
-    const m = Math.hypot(dx, dy);
-    if (m > R) { dx = (dx / m) * R; dy = (dy / m) * R; }
-    bouton.style.transform = `translate(${dx}px, ${dy}px)`;
-    commande.x = dx / R; commande.y = -dy / R;
+    const dx = Math.max(-R, Math.min(R, e.clientX - (r.left + r.width / 2)));
+    bouton.style.transform = `translateX(${dx}px)`;
+    commande.x = dx / R;
   }
-  function lacheJoystick() { doigt = null; bouton.style.transform = ''; commande.x = 0; commande.y = 0; joystick.classList.remove('on'); }
+  function lacheJoystick() { doigt = null; bouton.style.transform = ''; commande.x = 0; joystick.classList.remove('on'); }
   joystick.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     if (doigt != null) return;
@@ -57,7 +55,7 @@ export function creerInterface(conteneur, { onLacher, commande }) {
   pet.addEventListener('contextmenu', (e) => e.preventDefault());
 
   // ---------- Clavier ----------
-  const TOUCHES = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1], d: [1, 0], q: [-1, 0], a: [-1, 0], z: [0, 1], w: [0, 1], s: [0, -1] };
+  const TOUCHES = { ArrowRight: 1, ArrowLeft: -1, d: 1, q: -1, a: -1 };
   const enfoncees = new Set();
   const clavier = (e) => {
     if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
@@ -67,15 +65,15 @@ export function creerInterface(conteneur, { onLacher, commande }) {
     e.preventDefault();
     if (e.type === 'keydown') enfoncees.add(k); else enfoncees.delete(k);
     if (doigt != null) return;
-    let x = 0, y = 0;
-    for (const t of enfoncees) { x += TOUCHES[t][0]; y += TOUCHES[t][1]; }
-    const m = Math.hypot(x, y) || 1;
-    commande.x = x / m; commande.y = y / m;
+    let x = 0;
+    for (const t of enfoncees) x += TOUCHES[t];
+    commande.x = Math.max(-1, Math.min(1, x));
   };
   document.addEventListener('keydown', clavier);
   document.addEventListener('keyup', clavier);
 
-  conteneur.append(panneau, relacher, joystick, pet);
+  conteneur.append(joystick, pet);
+  if (debug) conteneur.append(panneau, relacher);
   const vu = {};
   return {
     /** Met à jour une mesure (seulement si le texte change : rien n'est redessiné pour rien). */

@@ -21,7 +21,7 @@ async function attendreJeu(page) {
 
 run(async () => {
   // ---------- Écran de télé / ordinateur (1280 × 720) ----------
-  const { browser, page, errors } = await open('#/radeau', { viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
+  const { browser, page, errors } = await open('?debug=1#/radeau', { viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
   check(await attendreJeu(page), 'le moteur 3D (Three.js + Rapier) se charge et le jeu démarre');
   const cfg = await page.evaluate(async () => (await import('/js/radeau/config.js')).CONFIG);
 
@@ -97,24 +97,58 @@ run(async () => {
   check(P.dureeRecuperation < P.dureeVidange, `la récupération (${P.dureeRecuperation} s) est plus rapide que la vidange (${P.dureeVidange} s)`);
   check(recup.mi.bloque && Math.abs(recup.mi.rouge - 0.5) < 0.03 && !recup.essai.pete, 'à mi-récupération, appuyer ne fait pas péter', recup);
   check(!recup.fin.bloque && recup.fin.rouge === 0 && recup.fin.fesses === recup.normal, `fesses revenues à leur couleur (${recup.fin.fesses}) : il peut repéter`, recup.fin);
-  // Joystick vers la droite : le joueur glisse autour du bord jusqu'au côté droit (vu de la caméra) ; son pet pousse alors vers la gauche.
-  const glisse = await page.evaluate(() => {
-    const j = window.__radeau; j.lacher(0); j.simuler(8);
-    const a = j.joueur().angle; j.commande({ x: 1, y: 0 }); const t = []; for (let k = 0; k < 4; k++) { j.simuler(0.25); t.push(j.joueur().angle); }
-    j.commande({ x: 0, y: 0 }); const p = j.joueur(), e0 = j.etat(); j.commande({ pete: true }); const e1 = j.simuler(1.5); j.commande({ pete: false });
-    return { a, t, p, dx: e1.x - e0.x, dz: e1.z - e0.z };
+  // Joystick (règles SPEC.md §16) : gauche / droite = glisser le long du bord, à n'importe quel angle. Le haut/bas ne fait rien.
+  const r = cfg.radeau.rayon - cfg.radeau.rayonBoudin * 0.55, quart = ((Math.PI / 2) * r) / cfg.joueurs.vitesseGlisse; // temps d'un quart de tour
+  const glisse = await page.evaluate((quart) => {
+    const j = window.__radeau; j.commande({ x: 0, pete: false }); j.lacher(0); j.simuler(8); j.placerJoueur(Math.PI);
+    j.commande({ x: 0, y: 1 }); j.simuler(0.5); const haut = j.joueur().angle;           // haut : rien
+    j.commande({ x: 1 }); j.simuler(quart); const droite = j.joueur().place;               // un quart de tour vers sa droite
+    j.commande({ x: 0 }); j.simuler(0.5); const arret = j.joueur().place;                 // lâché : il reste là
+    j.commande({ x: -0.6 }); j.simuler(0.4); j.commande({ x: 0 }); const libre = j.joueur(); // n'importe quel angle
+    j.commande({ x: 0.1 }); j.simuler(0.5); const zone = j.joueur().angle; j.commande({ x: 0 }); // zone morte
+    return { haut, droite, arret, libre, zone };
+  }, quart);
+  check(Math.abs(glisse.haut - Math.PI) < 1e-6, 'joystick vers le haut : le joueur ne bouge pas (seul gauche/droite compte)', glisse.haut);
+  check(Math.abs(glisse.droite.x + r) < 0.05 && Math.abs(glisse.droite.z) < 0.05, 'joystick à droite (joueur à l\'arrière) : il glisse le long du bord vers sa droite, côté droit de l\'écran', glisse.droite);
+  check(Math.abs(glisse.arret.x - glisse.droite.x) < 1e-6, 'joystick lâché : il s\'arrête où il est', glisse.arret);
+  const k = (glisse.libre.angle % (Math.PI / 4) + Math.PI / 4) % (Math.PI / 4);
+  check(k > 0.05 && k < Math.PI / 4 - 0.05 && Math.abs(glisse.zone - glisse.libre.angle) < 1e-6, `il peut s\'arrêter à n\'importe quel angle (${(glisse.libre.angle * 180 / Math.PI).toFixed(0)}°) ; sous la zone morte il ne bouge pas`, glisse);
+  // Le pet pousse dans la direction où le joueur regarde (vers le centre : radeau rond), depuis sa place.
+  const pet = (angle) => page.evaluate((a) => {
+    const j = window.__radeau; j.commande({ x: 0, pete: false }); j.lacher(0); j.simuler(8); j.placerJoueur(a); j.simuler(0.2);
+    const e0 = j.etat(), p = j.joueur().place; j.commande({ pete: true }); const e1 = j.simuler(1.5); j.commande({ pete: false });
+    return { dx: e1.x - e0.x, dz: e1.z - e0.z, wy: e1.wy, place: p };
+  }, angle);
+  const dir = (m) => Math.atan2(m.dx, m.dz), versCentre = (m) => Math.atan2(-m.place.x, -m.place.z), ecart = (a, b) => Math.abs(((a - b + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
+  const deDroite = await pet(-Math.PI / 2), deHaut = await pet(0), deCoin = await pet(Math.PI / 4);
+  check(deDroite.dx > 1.5 && Math.abs(deDroite.dz) < 0.1, `pet depuis la droite du radeau : il part à gauche (${deDroite.dx.toFixed(2)} m)`, deDroite);
+  check(deHaut.dz < -1.5 && Math.abs(deHaut.dx) < 0.1, `pet depuis le haut (le bout du radeau loin de la caméra) : il descend vers la caméra (${deHaut.dz.toFixed(2)} m)`, deHaut);
+  check(ecart(dir(deCoin), versCentre(deCoin)) < 0.05 && Math.hypot(deCoin.dx, deCoin.dz) > 1.5, 'pet depuis un coin : il part en diagonale, à l\'opposé du joueur', deCoin);
+  check([deDroite, deHaut, deCoin].every((m) => Math.abs(m.wy) < 0.002), 'poussée vers le centre : le radeau ne tourne pas, d\'où qu\'on pète', [deDroite.wy, deHaut.wy, deCoin.wy]);
+  // Réglages PROVISOIRES : poids du joueur (0 par défaut) et pet qui repart tout seul si le bouton reste enfoncé.
+  const prov = await page.evaluate(async () => {
+    const C = (await import('/js/radeau/config.js')).CONFIG, j = window.__radeau, out = {};
+    C.joueurs.masse = 60; j.commande({ x: 0, pete: false }); j.lacher(0); j.placerJoueur(Math.PI); const e = j.simuler(10);
+    out.poids = { penche: e.inclinaison, enfonce: e.eau - e.fond };
+    C.joueurs.masse = 0;
+    C.pets.repartSiMaintenu = false; j.lacher(0); j.simuler(8); j.commande({ pete: true });
+    let n = 0; while (n < 600 && !j.joueur().bloque) { j.simuler(1 / 60); n++; }
+    j.simuler(C.pets.dureeRecuperation + 0.2); out.tenu = j.joueur();       // fesses revenues, bouton toujours enfoncé
+    j.commande({ pete: false }); j.simuler(0.05); j.commande({ pete: true }); j.simuler(0.1); out.reappui = j.joueur();
+    j.commande({ pete: false }); C.pets.repartSiMaintenu = true;
+    return out;
   });
-  check(glisse.p.place.x < -1.2 && Math.abs(glisse.p.place.z) < 0.1, 'joystick à droite : le joueur glisse autour du bord jusqu\'au côté droit', glisse);
-  check(glisse.dx > 0.5 && Math.abs(glisse.dz) < 0.1 * glisse.dx, `pet depuis le côté droit : le radeau part vers la gauche (${glisse.dx.toFixed(2)} m)`, glisse);
-  // Les commandes à l'écran : joystick (souris), gros bouton maintenu, clavier (Espace).
-  await page.evaluate(() => { window.__radeau.lacher(0); window.__radeau.simuler(8); });
+  check(prov.poids.penche > 0.3 && prov.poids.penche < 5 && prov.poids.enfonce > 0.02, `poids PROVISOIRE (essai à 60 kg) : le radeau penche de ${prov.poids.penche.toFixed(1)}° vers le joueur, sans chavirer`, prov.poids);
+  check(!prov.tenu.pete && prov.reappui.pete, 'réglage repartSiMaintenu = false : il faut relâcher puis réappuyer pour repéter', prov);
+  // Les commandes à l'écran : joystick (souris, gauche/droite), gros bouton maintenu, clavier (Espace).
+  await page.evaluate(() => { const j = window.__radeau; j.lacher(0); j.simuler(8); j.placerJoueur(Math.PI); });
   const stick = await page.locator('.r3d-stick').boundingBox();
   const a0 = await page.evaluate(() => window.__radeau.joueur().angle);
   await page.mouse.move(stick.x + stick.width / 2, stick.y + stick.height / 2); await page.mouse.down();
-  await page.mouse.move(stick.x + stick.width / 2 - 45, stick.y + stick.height / 2, { steps: 4 }); await W(900);
-  const a1 = await page.evaluate(() => window.__radeau.joueur().angle);
+  await page.mouse.move(stick.x + stick.width / 2 - 45, stick.y + stick.height / 2 - 30, { steps: 4 }); await W(600);
+  const a1 = await page.evaluate(() => window.__radeau.joueur());
   await page.mouse.up(); await W(200);
-  check(Math.abs(a1 - a0) > 0.3 && await page.evaluate(() => window.__radeau.joueur().place.x) > 0, 'joystick à l\'écran (glissé à gauche) : le joueur glisse vers la gauche', [a0, a1]);
+  check(a1.angle < a0 - 0.3 && a1.place.x > 0, 'joystick à l\'écran (glissé à gauche) : le joueur glisse vers sa gauche', [a0, a1]);
   const btn = await page.locator('.r3d-pet').boundingBox();
   await page.mouse.move(btn.x + btn.width / 2, btn.y + btn.height / 2); await page.mouse.down(); await W(700);
   const enPet = await page.evaluate(() => window.__radeau.joueur());
@@ -146,8 +180,15 @@ run(async () => {
   await t.page.getByRole('button', { name: 'Radeau 3D (en construction)' }).click();
   check(await attendreJeu(t.page) && /#\/radeau$/.test(t.page.url()), 'Réglages → « Radeau 3D (en construction) » ouvre la page #/radeau', t.page.url());
   await t.page.evaluate(() => window.__radeau.simuler(6));
+  check(!(await t.page.locator('.r3d-panneau').count()) && !(await t.page.getByRole('button', { name: 'Relâcher le radeau' }).count())
+    && await t.page.locator('.r3d-stick').count() === 1 && await t.page.locator('.r3d-pet').count() === 1,
+    'sans ?debug=1 : outils de réglage cachés, seuls le joystick et le gros bouton sont là');
   await W(400);
   await t.page.screenshot({ path: path.join(OUT, 'radeau3d-telephone.png') });
   check(!t.errors.length, 'aucune erreur JS (téléphone)', t.errors);
   await t.browser.close();
+  // Adresse « #/radeau?debug=1 » : les outils de réglage s'affichent (l'adresse garde le ?debug=1).
+  const d = await open('#/radeau?debug=1');
+  check(await attendreJeu(d.page) && await d.page.locator('.r3d-panneau').count() === 1 && /debug=1/.test(d.page.url()), '#/radeau?debug=1 : outils de réglage affichés', d.page.url());
+  await d.browser.close();
 });

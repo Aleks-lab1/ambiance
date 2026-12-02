@@ -1,8 +1,8 @@
 // Jeu du radeau : les joueurs (règles validées : SPEC.md §15).
-// - Chaque personnage est au bord du radeau, tourné vers le centre (SPEC §4.2). Il ne marche pas : il GLISSE autour du bord,
-//   commandé par un joystick (il va vers le point du bord que montre le joystick).
+// - Chaque personnage est au bord du radeau, tourné vers le centre (SPEC §4.2). Il ne marche pas : il GLISSE le long du
+//   bord avec le joystick (gauche / droite), et peut se placer à n'importe quel angle.
 // - Un seul gros bouton : péter. Tant qu'il est maintenu, le pet pousse le radeau en continu depuis la place du joueur,
-//   vers le centre (à l'opposé de l'endroit où il est, comme une fusée) ; le nuage part vers l'extérieur.
+//   dans la direction où il regarde : vers le centre (radeau rond) ; le nuage part vers l'extérieur.
 // - Pas de jauge à l'écran : ce sont ses fesses qui rougissent. Entièrement rouges = il ne peut plus péter jusqu'à ce
 //   qu'elles aient retrouvé leur couleur normale (récupération plus rapide que la vidange).
 // Les chiffres (vitesse de glisse, force, durées) sont dans config.js, marqués PROVISOIRE.
@@ -13,7 +13,7 @@ const ecart = (a) => ((a + Math.PI) % TOUR + TOUR) % TOUR - Math.PI; // angle ra
 /** Joueurs de départ : n personnages répartis autour du bord. Angle 0 = l'avant du radeau, π = l'arrière. */
 export function creerJoueurs(n, cfg) {
   const k = Math.max(1, Math.min(cfg.joueurs.max, n));
-  return Array.from({ length: k }, (_, i) => ({ id: i, angle: Math.PI + (i * TOUR) / k, rouge: 0, bloque: false, pete: false }));
+  return Array.from({ length: k }, (_, i) => ({ id: i, angle: Math.PI + (i * TOUR) / k, rouge: 0, bloque: false, pete: false, attend: false, poids: null }));
 }
 
 /**
@@ -26,30 +26,43 @@ export function placeSurBord(angle, cfg) {
 }
 
 /**
- * Un pas de temps pour un joueur. commande = { cible (angle visé sur le bord, ou null), course (0…1 : joystick), pete }.
- * Le joueur glisse vers la cible ; ses fesses rougissent s'il pète, récupèrent sinon. → true s'il pète vraiment.
+ * Un pas de temps pour un joueur. commande = { x (joystick gauche/droite, -1…1), pete (bouton maintenu) }.
+ * Joystick à droite = il glisse vers SA droite le long du bord (il regarde le centre du radeau) ; il peut s'arrêter à
+ * n'importe quel angle. Ses fesses rougissent s'il pète, récupèrent sinon. → true s'il pète vraiment.
  */
 export function majJoueur(j, dt, cfg, commande) {
-  const r = cfg.radeau.rayon - cfg.radeau.rayonBoudin * 0.55;
-  if (commande.cible != null && commande.course > cfg.joueurs.zoneMorte) {
-    const pasMax = ((cfg.joueurs.vitesseGlisse * Math.min(1, commande.course)) / r) * dt;
-    const d = ecart(commande.cible - j.angle);
-    j.angle = ecart(j.angle + Math.max(-pasMax, Math.min(pasMax, d)));
-  }
+  const r = cfg.radeau.rayon - cfg.radeau.rayonBoudin * 0.55, x = Math.max(-1, Math.min(1, commande.x || 0));
+  if (Math.abs(x) > cfg.joueurs.zoneMorte) j.angle = ecart(j.angle + ((cfg.joueurs.vitesseGlisse * x) / r) * dt);
   const p = cfg.pets;
-  j.pete = !!commande.pete && !j.bloque;
+  if (!commande.pete) j.attend = false; // bouton relâché : il pourra repéter
+  j.pete = !!commande.pete && !j.bloque && !j.attend;
   if (j.pete) {
     j.rouge = Math.min(1, j.rouge + dt / p.dureeVidange);
     if (j.rouge >= 1) { j.bloque = true; j.pete = false; }
   } else {
     j.rouge = Math.max(0, j.rouge - dt / p.dureeRecuperation);
-    if (j.rouge <= 0) j.bloque = false;
+    if (j.rouge <= 0 && j.bloque) { j.bloque = false; if (!p.repartSiMaintenu && commande.pete) j.attend = true; }
   }
   return j.pete;
 }
 
 /**
- * Le pet pousse le radeau : force continue (config.pets.force) appliquée à la place du joueur, vers le centre du radeau.
+ * Poids du joueur (config.joueurs.masse, PROVISOIRE, 0 = rien) : sa masse s'ajoute à celle du radeau, à sa place sur le bord
+ * (le centre de gravité se décale vers lui, le radeau penche un peu de son côté). Pas une force qui appuierait sur le bord :
+ * en chute libre, le joueur et le radeau tombent ensemble (une force ferait chavirer le radeau en l'air).
+ * À rappeler quand le joueur a glissé (mise à jour seulement s'il a bougé) ; `j.poids` retient l'angle déjà posé.
+ */
+export function peser(corps, cfg, j) {
+  const m = cfg.joueurs.masse;
+  if (!m || (j.poids != null && Math.abs(ecart(j.angle - j.poids)) < 0.01)) return;
+  const p = placeSurBord(j.angle, cfg);
+  corps.setAdditionalMassProperties(m, { x: p.x, y: p.y, z: p.z }, { x: 0.01, y: 0.01, z: 0.01 }, { x: 0, y: 0, z: 0, w: 1 }, true);
+  j.poids = j.angle;
+}
+
+/**
+ * Le pet pousse le radeau : force continue (config.pets.force) appliquée à la place du joueur, dans la direction où il
+ * regarde : vers le centre, car le radeau est rond.
  * À appeler à chaque pas de physique, après la flottaison (qui remet les forces à zéro).
  */
 export function pousser(corps, cfg, angle) {

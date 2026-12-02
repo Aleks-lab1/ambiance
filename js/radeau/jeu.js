@@ -7,7 +7,7 @@ import { CONFIG } from './config.js';
 import { chargerPhysique, creerMonde, Horloge } from './physique.js';
 import { creerRadeauPhysique, flottaison, creerRadeauVisuel } from './radeau.js';
 import { construireNiveau } from './niveaux.js';
-import { creerJoueurs, majJoueur, pousser, placeSurBord, creerPersonnage, creerNuages } from './joueurs.js';
+import { creerJoueurs, majJoueur, pousser, peser, placeSurBord, creerPersonnage, creerNuages } from './joueurs.js';
 import { creerRendu } from './rendu.js';
 import { creerInterface } from './ui.js';
 import { audio } from './audio.js';
@@ -18,10 +18,10 @@ import { audio } from './audio.js';
  *   lacher(inclinaison)  : relâche le radeau de sa hauteur de départ (inclinaison en degrés)
  *   etat()               : mesures (hauteur, vitesse, inclinaison, pas, images/s…)
  *   simuler(secondes)    : fait avancer la physique tout de suite, sans attendre l'écran (pour les tests)
- *   commande({ x, y, pete }) : joystick (-1…1, y vers le haut de l'écran) et bouton, comme l'interface (pour les tests)
+ *   commande({ x, pete }) : joystick gauche/droite (-1…1) et bouton, comme l'interface (pour les tests)
  *   joueur()             : état du joueur (angle sur le bord, rouge des fesses, bloqué, pète, boules de nuage)
  */
-export async function demarrer(conteneur, { cfg = CONFIG, lite = false } = {}) {
+export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = false } = {}) {
   const R = await chargerPhysique();
   const rendu = creerRendu(THREE, conteneur, cfg, { lite });
   const monde = creerMonde(R, cfg);
@@ -29,8 +29,8 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false } = {}) {
   const visuel = creerRadeauVisuel(THREE, cfg);
   rendu.scene.add(visuel);
   const horloge = new Horloge(cfg.physique);
-  const commande = { x: 0, y: 0, pete: false };
-  const ui = creerInterface(conteneur, { commande, onLacher: () => lacher(cfg.radeau.relacherInclinaison * (Math.random() * 2 - 1)) });
+  const commande = { x: 0, pete: false };
+  const ui = creerInterface(conteneur, { commande, debug, onLacher: () => lacher(cfg.radeau.relacherInclinaison * (Math.random() * 2 - 1)) });
   // Un joueur (pour l'instant), son personnage posé sur le radeau, et le nuage des pets.
   const joueurs = creerJoueurs(1, cfg), moi = joueurs[0];
   const perso = creerPersonnage(THREE, cfg);
@@ -44,6 +44,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false } = {}) {
   function lacher(inclinaison = cfg.radeau.inclinaisonDepart) {
     if (radeau) monde.removeRigidBody(radeau.corps);
     radeau = creerRadeauPhysique(R, monde, cfg, cfg.radeau.depart, inclinaison);
+    moi.poids = null; // nouveau radeau : le poids du joueur est à reposer
     info = { immersion: 0, profondeur: 0 };
     photo(avant); photo(apres);
   }
@@ -60,9 +61,9 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false } = {}) {
     photo(avant);
     const sec = info.immersion === 0;
     info = flottaison(radeau, cfg, niveau.eau);
-    // Le joueur glisse vers le point du bord que montre le joystick ; s'il pète, la poussée part de sa place.
-    const { cible, course } = cibleJoystick();
-    if (majJoueur(moi, dt, cfg, { cible, course, pete: commande.pete })) pousser(radeau.corps, cfg, moi.angle);
+    // Le joueur glisse le long du bord (joystick gauche/droite) ; s'il pète, la poussée part de sa place.
+    if (majJoueur(moi, dt, cfg, commande)) pousser(radeau.corps, cfg, moi.angle);
+    peser(radeau.corps, cfg, moi);
     const vy = radeau.corps.linvel().y;
     if (sec && info.immersion > 0 && vy < -cfg.eau.ploufVitesse) {
       ploufs++;
@@ -72,19 +73,6 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false } = {}) {
     }
     monde.step();
     photo(apres);
-  }
-
-  // ---------- Joystick → point du bord visé (le haut de l'écran = droit devant la caméra) ----------
-  const avantCam = new THREE.Vector3(), droite = new THREE.Vector3(), dirJ = new THREE.Vector3(), HAUT = new THREE.Vector3(0, 1, 0), qInv = new THREE.Quaternion();
-  function cibleJoystick() {
-    const course = Math.min(1, Math.hypot(commande.x, commande.y));
-    if (course <= cfg.joueurs.zoneMorte) return { cible: null, course };
-    rendu.camera.getWorldDirection(avantCam); avantCam.y = 0; avantCam.normalize();
-    droite.crossVectors(avantCam, HAUT);
-    dirJ.copy(avantCam).multiplyScalar(commande.y).addScaledVector(droite, commande.x);
-    const r = radeau.corps.rotation();
-    dirJ.applyQuaternion(qInv.set(-r.x, -r.y, -r.z, r.w)); // dans le repère du radeau
-    return { cible: Math.atan2(dirJ.x, dirJ.z), course };
   }
 
   // ---------- Caméra : derrière et au-dessus du radeau, elle suit en douceur ----------
@@ -173,6 +161,8 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false } = {}) {
   return {
     lacher, etat,
     commande(c) { Object.assign(commande, c); },
+    /** Pose le joueur à un angle du bord (pour les tests : sans attendre la glisse). */
+    placerJoueur(angle) { moi.angle = angle; moi.poids = null; },
     joueur() {
       perso.rougir(moi.rouge); // couleur des fesses à jour, même entre deux images
       return { angle: moi.angle, rouge: moi.rouge, bloque: moi.bloque, pete: moi.pete, nuages: nuages.actives(),

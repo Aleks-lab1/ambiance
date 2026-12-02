@@ -39,25 +39,26 @@ export const CONFIG = {
     courant: { x: 0, z: 0 }, // courant de l'eau (m/s) — pas encore utilisé (niveaux à venir)
   },
 
-  // ---------- Les joueurs (règles : SPEC.md §15) ----------
-  // Chaque joueur est au bord du radeau, tourné vers le centre, et GLISSE autour du bord avec le joystick : il va vers
-  // le point du bord que montre le joystick (vers le haut de l'écran = l'avant du radeau vu par la caméra).
+  // ---------- Les joueurs (règles : SPEC.md §15 et §16) ----------
+  // Chaque joueur est au bord du radeau, tourné vers le centre. Il GLISSE le long du bord avec le joystick :
+  // gauche / droite = il glisse vers sa gauche / sa droite. Il peut s'arrêter à n'importe quel angle.
   joueurs: {
     max: 4,               // 1 à 4 joueurs sur le radeau
-    vitesseGlisse: 2.5,   // PROVISOIRE : vitesse de glisse autour du bord, joystick à fond (m/s)
-    zoneMorte: 0.2,       // PROVISOIRE : sous 20 % de course du joystick, le joueur ne bouge pas
-    masse: 60,            // masse d'un personnage (kg) — pas utilisée : le poids des joueurs sur le radeau n'est pas décrit
+    vitesseGlisse: 2.5,   // PROVISOIRE : vitesse de glisse le long du bord, joystick à fond (m/s)
+    zoneMorte: 0.2,       // PROVISOIRE : sous 20 % de course du joystick (gauche/droite), le joueur ne bouge pas
+    masse: 0,             // PROVISOIRE : poids d'un joueur, posé sur le radeau à sa place (kg). 0 = il ne pèse rien
   },
 
   // ---------- Les pets (règles : SPEC.md §15) ----------
-  // Tant que le bouton est maintenu, le pet pousse le radeau en continu, depuis la place du joueur, vers le centre
-  // (à l'opposé de l'endroit où il se trouve, comme une fusée). Un appui court fait à peine avancer le radeau.
+  // Tant que le bouton est maintenu, le pet pousse le radeau en continu, depuis la place du joueur, dans la direction où
+  // il regarde : vers le centre, car le radeau est rond (SPEC.md §3). Un appui court fait à peine avancer le radeau.
   // Ses fesses rougissent pendant qu'il pète ; entièrement rouges = il ne peut plus péter jusqu'à ce qu'elles
   // aient retrouvé leur couleur normale. La récupération est plus rapide que la vidange.
   pets: {
     force: 290,           // PROVISOIRE : poussée d'un pet maintenu (N). Avec l'eau, le radeau plafonne vers force / (masse × traineeDeplacement)
     dureeVidange: 3,      // PROVISOIRE : secondes de pet pour que les fesses deviennent entièrement rouges
     dureeRecuperation: 1.5, // PROVISOIRE : secondes pour que des fesses entièrement rouges retrouvent leur couleur (plus court que la vidange)
+    repartSiMaintenu: true, // PROVISOIRE : bouton resté enfoncé pendant le blocage → le pet repart tout seul (false = il faut relâcher puis réappuyer)
     rougeFesses: '#e3262f', // PROVISOIRE : rouge des fesses quand elles sont « vides »
     // Le nuage du pet (SPEC.md §4.1 : boules vert fluo qui s'étalent et restent un moment sur l'eau).
     nuage: {

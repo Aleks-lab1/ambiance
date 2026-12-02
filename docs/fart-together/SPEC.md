@@ -1,6 +1,6 @@
 # SPEC : recréer « Fart Together » dans Ambiance
 
-**Statut : validée par l'utilisateur (réponses en sections 14 et 15).**
+**Statut : validée par l'utilisateur (réponses en sections 14, 15 et 16).**
 
 Légende utilisée partout dans ce document :
 
@@ -365,3 +365,35 @@ Tout chiffre non donné par l'utilisateur est une **valeur de départ dans `js/r
 - **Rotation** : avec la règle telle qu'écrite, la poussée vise toujours le centre, donc **le radeau ne tourne jamais**. Il manque la réponse à la question « qu'est-ce qui le fait tourner ? ».
 - **Personnage provisoire** : un hippo vert en formes simples, en attendant les vrais personnages.
 - **Pas de son de pet** : la question 15 est toujours ouverte.
+
+---
+
+## 16. Précisions validées : joystick, direction du pet, rotation (réponses de l'utilisateur)
+
+Ces règles remplacent les « choix faits pour pouvoir jouer » de la section 15 quand elles les contredisent.
+
+1. **Barre verte** en haut à gauche des références (section 7) : à **ignorer complètement**.
+2. **Joystick** : il fait glisser le joueur autour du radeau. **Gauche / droite = déplacement le long du bord.** Il n'indique plus « l'endroit où aller ». Le joueur peut se placer à **n'importe quel angle**, pas seulement sur quelques positions fixes.
+3. **Direction du pet** : le joueur **regarde vers le radeau**, et le pet pousse le radeau **dans la direction où il regarde**. Pour aller à gauche, un joueur se place à droite du radeau puis pète. Les joueurs choisissent l'angle qu'ils veulent pour diriger le radeau.
+4. **Rotation** : l'origine de la rotation vue dans les références n'est **pas encore confirmée**.
+   - La poussée s'applique **au point où se trouve le joueur**, dans la direction où il regarde : perpendiculaire au bord pour un radeau carré ou rectangulaire, **vers le centre pour un radeau rond**. Le radeau des références est rond (section 3).
+   - **Résultat mesuré** : en pleine eau, le radeau **ne tourne pas**, d'où qu'on pète, car la poussée passe toujours par le centre.
+   - **Ne pas ajouter de cause de rotation** sans confirmation.
+5. **Réglages PROVISOIRES** (gardés tels quels, l'utilisateur les règlera) :
+   - `pets.repartSiMaintenu` (true : le pet repart tout seul quand les fesses ont retrouvé leur couleur, si le bouton est resté enfoncé) ;
+   - `joueurs.masse` (poids du joueur, 0 = il ne pèse rien). Ce poids s'ajoute à la masse du radeau, à la place du joueur, et non comme une force qui appuie sur le bord : sinon le radeau chavire pendant une chute.
+6. **Outils de test cachés par défaut** : le panneau de mesures et « Relâcher le radeau » n'apparaissent qu'avec `?debug=1` dans l'adresse (`/?debug=1#/radeau` ou `#/radeau?debug=1`).
+7. **Pour des étapes suivantes** : les animaux, le nuage, l'écume, l'eau, les sons et l'interface.
+
+### Causes possibles de la rotation des références (à confirmer, aucune n'est ajoutée au jeu)
+- Le pet ne vise pas exactement le centre : le regard du personnage est décalé (pendant qu'il glisse, ou par la forme de son corps), ou le jet sort un peu de côté.
+- Le centre de gravité n'est pas au centre du radeau à cause du poids des joueurs.
+  - Avec un seul joueur, ça ne suffit pas : lui, le centre de gravité et le centre du radeau sont sur la même ligne (mesuré : rotation 0 avec 60 kg).
+  - Avec plusieurs joueurs à des endroits différents, la poussée vers le centre ne passerait plus par le centre de gravité.
+- L'eau : un courant qui n'est pas le même partout (près des bords, dans les virages), des tourbillons, des vagues.
+- Les frottements contre les murs et les obstacles. **Déjà présent dans notre physique** : un radeau qui frotte un mur en avançant se met à tourner (mesuré : environ 0,6 radian par seconde contre le mur).
+- Les chocs contre les obstacles qui bougent (rouleaux, croix tournantes, masses à piques).
+- La forme du radeau dans la physique du vrai jeu, s'il n'y est pas parfaitement rond.
+
+### Choix encore à confirmer
+- **Sens du joystick** : « droite » fait glisser le joueur vers **sa** droite (il regarde le centre). Quand il est du côté de la caméra, il va vers la droite de l'écran ; quand il est au fond du radeau, face à la caméra, il va vers la gauche de l'écran. L'autre possibilité serait « droite = vers la droite de l'écran », mais elle ne marche pas quand le joueur est sur le côté du radeau.

@@ -242,14 +242,19 @@ export const monJeuOnline = {
   vidéo décrites, mesures de couleurs, questions et **réponses validées de l'utilisateur** en fin de fichier). Une info manque ou
   est floue → poser la question, ne pas deviner. Notre propre nom et nos propres personnages « dans le même style » (pas de copie).
   Prévu en **TV Mode et en Online** ; un seul gros bouton (péter) ; les personnages **glissent autour du bord** du radeau.
-- Étape actuelle : **un joueur** (règles validées, SPEC.md §15) : il **glisse autour du bord** avec le joystick (vers le point du bord
-  que montre le joystick, haut de l'écran = devant la caméra), **pète en maintenant** le gros bouton (poussée continue `pets.force`
-  appliquée **à sa place**, vers le centre, comme une fusée ; un appui court fait à peine bouger le radeau), et ses **fesses
+- Étape actuelle : **un joueur** (règles validées, SPEC.md §15 et §16) : il **glisse le long du bord** avec le joystick
+  (**gauche / droite seulement** : vers sa gauche / sa droite, il regarde le centre ; n'importe quel angle), **pète en maintenant** le
+  gros bouton (poussée continue `pets.force` appliquée **à sa place**, dans la direction où il regarde = vers le centre car le radeau
+  est rond ; un appui court fait à peine bouger le radeau ; **le radeau ne tourne pas** en pleine eau : l'origine de la rotation des
+  références n'est pas confirmée, ne pas en ajouter), poids `joueurs.masse` PROVISOIRE (0 ; ajouté comme **masse** à sa place,
+  `setAdditionalMassProperties`, jamais comme force : le radeau chavirait en tombant), `pets.repartSiMaintenu` PROVISOIRE, et ses **fesses
   rougissent** (pas de jauge à l'écran) : entièrement rouges = bloqué jusqu'au retour de leur couleur (`dureeVidange`,
   `dureeRecuperation` plus courte). Chiffres non donnés par l'utilisateur = **« PROVISOIRE » dans `config.js`** ; **ne jamais
   ajouter d'élément d'interface ni de mécanique non décrits**. Personnage provisoire (hippo en formes simples, `creerPersonnage`),
-  nuage du pet en `InstancedMesh` (`creerNuages`). Commandes à l'écran : joystick (bas gauche) et bouton « Péter » (bas droite),
-  clavier flèches/ZQSD + Espace. Le radeau tombe dans l'eau et flotte. Page ouverte par Réglages →
+  nuage du pet en `InstancedMesh` (`creerNuages`). Commandes à l'écran : joystick (bas gauche, ne bouge qu'à l'horizontale) et
+  bouton « Péter » (bas droite), clavier flèches gauche/droite (Q/A, D) + Espace. **Outils de réglage cachés** (panneau, « Relâcher
+  le radeau ») sauf avec `?debug=1` (`/?debug=1#/radeau` ou `#/radeau?debug=1` : `parseHash` ignore la partie `?…` du hash et
+  `urlFor` la garde). Le radeau tombe dans l'eau et flotte. Page ouverte par Réglages →
   « 🚢 Radeau 3D (en construction) » (ou `#/radeau`), écran `RADEAU_META` de `app.js` (comme `local`/`online` : pas un jeu du catalogue).
 - Fichiers : `config.js` (**tous les réglages** : physique, radeau, eau, joueurs, pets, caméra, rendu, commentés en français),
   `physique.js` (chargement de Rapier, monde, `Horloge` à **pas de temps fixe** 1/60 s, au plus 5 pas par image, rattrapage limité
@@ -498,7 +503,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - `tests/local/radeau3d.test.cjs` : jeu du radeau en 3D (chargement de Three.js + Rapier, chute libre, « plouf », flottaison
   d'Archimède, radeau penché qui se redresse, 60 pas de physique/s, image dessinée ; joueur : appui court ≈ immobile, pet maintenu =
   accélération progressive à l'opposé du joueur, fesses qui rougissent / blocage / récupération, glisse au joystick, commandes à
-  l'écran et au clavier ; sortie propre, lien des réglages). `window.__radeau.commande({ x, y, pete })` et `.joueur()` pour piloter.
+  l'écran et au clavier ; pets depuis la droite / le haut / un coin, pas de rotation ; réglages PROVISOIRES ; outils cachés sans
+  `?debug=1` ; sortie propre, lien des réglages). `window.__radeau.commande({ x, pete })`, `.placerJoueur(angle)` et `.joueur()`.
 - `tests/online/foule.test.cjs` : Dans la foule (logique de la place, partie complète sur la télé simulée, manette des téléphones :
   joystick à la souris, clavier, bouton « Pousser »). `relay/tvmode.test.cjs` lance aussi Dans la foule par le réseau (joystick → télé).
 - `tests/lib/tv-sim.cjs` : **écran télé simulé** (1280 × 720) branché sur la logique de l'hôte (`load(module, export, réglages, n)`,
