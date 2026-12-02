@@ -500,7 +500,7 @@ run(async () => {
       o.hippos.push({ nom: CONFIG.personnages.hippos[i].nom, debut: hauteur(x, 0.25), fin: hauteur(x, 2.2), apres: stats(x, 2.8).pic }); // s'éteint en 0,2 s
     }
     const c = await A.ecouterHorsLigne(CONFIG, (m) => { m.debutPet(0, 0.05); m.finPet(0, 0.08); }, { duree: 0.8 });
-    o.court = { son: stats(c, 0.05, 0.15).rms, apres: stats(c, 0.35).pic };
+    o.court = { son: stats(c, 0.05, 0.15).rms, apres: stats(c, 0.36).pic }; // « pouf » (0,09 s) puis fondu : tout s'arrête à 0,35 s
     const p = await A.ecouterHorsLigne(CONFIG, (m) => m.pfff(0, 0.05), { duree: 0.9 });
     o.pfff = [stats(p, 0.05, 0.2).rms, stats(p, 0.2, 0.35).rms, stats(p, 0.35, 0.5).rms, stats(p, 0.6).pic];
     o.plouf = stats(await A.ecouterHorsLigne(CONFIG, (m) => m.plouf(1, 0.05), { duree: 1 })).rms;
