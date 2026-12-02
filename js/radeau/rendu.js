@@ -2,7 +2,6 @@
 // Optimisé pour les vieilles télés : matériaux simples (éclairage « Lambert », calculé par sommet), pas d'ombres
 // calculées, brouillard (le lointain n'est pas détaillé), pas d'anticrénelage en mode allégé, et une résolution
 // qui baisse toute seule si l'écran n'arrive pas à suivre.
-import { PALETTE } from './niveaux.js';
 
 /** La 3D a besoin de WebGL 2 (Three.js) et de WebAssembly (Rapier). */
 export function peutAfficher3d() {
@@ -19,11 +18,12 @@ export function creerRendu(THREE, conteneur, cfg, { lite = false } = {}) {
   conteneur.prepend(canvas);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lite, powerPreference: 'high-performance', stencil: false });
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(PALETTE.ciel);
-  scene.fog = new THREE.Fog(PALETTE.ciel, cfg.rendu.brouillard[0], cfg.rendu.brouillard[1]);
+  const K = cfg.couleurs;
+  scene.background = new THREE.Color(K.decor.ciel);
+  scene.fog = new THREE.Fog(K.decor.ciel, cfg.rendu.brouillard[0], cfg.rendu.brouillard[1]);
   // Lumière douce venant du ciel + soleil chaud : couleurs franches, ombrage léger (style des images de référence).
-  scene.add(new THREE.HemisphereLight('#ffffff', '#c98a78', 2.2));
-  const soleil = new THREE.DirectionalLight('#fff4e6', 1.6);
+  scene.add(new THREE.HemisphereLight(K.lumiere.ciel, K.lumiere.sol, 2.2));
+  const soleil = new THREE.DirectionalLight(K.lumiere.soleil, 1.6);
   soleil.position.set(-6, 14, -4);
   scene.add(soleil);
   const camera = new THREE.PerspectiveCamera(cfg.camera.champ, 1, 0.1, cfg.rendu.brouillard[1] + 20);

@@ -242,14 +242,15 @@ export const monJeuOnline = {
   vidéo décrites, mesures de couleurs, questions et **réponses validées de l'utilisateur** en fin de fichier). Une info manque ou
   est floue → poser la question, ne pas deviner. Notre propre nom et nos propres personnages « dans le même style » (pas de copie).
   Prévu en **TV Mode et en Online** ; un seul gros bouton (péter) ; les personnages **glissent autour du bord** du radeau.
-- Étape actuelle : **design 1/2, personnages et nuage** (SPEC.md §18), après **1 à 4 joueurs sur le même radeau** (§15 à §17),
+- Étape actuelle : **design 2/2, radeau, eau, écume, décor du niveau 1** (SPEC.md §23 : visuel seulement, collisions
+  inchangées), après le design des personnages et du nuage (§18 à §22) et **1 à 4 joueurs sur le même radeau** (§15 à §17),
   nombre choisi au lancement (« Combien de joueurs ? » dans `page.js`), répartis autour du bord au départ.
   **4 hippos** (`config.personnages.hippos`, ordre PROVISOIRE J1 vert, J2 bleu, J3 gris, J4 orange ; dans le vrai jeu chacun
   choisit : écran de sélection à l'étape de l'interface), en formes simples (`creerPersonnage` : corps en poire `LatheGeometry`,
   tête, museau, narines, dents, yeux, oreilles, trait du ventre en `TubeGeometry`, bras et jambes en capsules), proportions,
   couleurs et détails relevés sur la vidéo et le clip (§20 ; visages : écran titre ; **poses : images de partie seulement**).
   **Un seul réglage de place, `joueurs.place` (1,4 m)** pour la physique (`placeSurBord` : poids et poussée) et le dessin
-  (`placeDessin` : pieds `piedsDehors` plus loin, dans l'eau contre le radeau) : hippos sur le rebord extérieur, penchés vers
+  (`placeDessin` : pieds posés sur le bord extérieur du tube turquoise, `piedsBord`) : hippos sur le rebord extérieur, penchés vers
   le centre (`pencheCorps` + `penche`), mains posées sur le boudin (`mains`, bras construits de l'épaule à la main), museaux
   carrés (`geoCarree`, superellipsoïde) ; en glissant, ils restent **toujours tournés vers le centre**, mains sur le boudin, et
   avancent de côté à petits pas chassés (`personnages.pas`, `perso.jambes(phase, écart, sens)`, §22). Radeau 160 kg (PROVISOIRE) :
@@ -288,7 +289,8 @@ export const monJeuOnline = {
   à 0,25 s), `radeau.js` (corps Rapier = cylindre, flottaison d'Archimède en 13 points, dessin), `niveaux.js` (bassin d'essai :
   murs/sol pour la physique + décor, `PALETTE` mesurée), `joueurs.js` (glisse `majJoueur`, poussée `pousser` à appeler après
   la flottaison qui remet les forces à zéro, fesses `rougir` en 3 étapes (normale → teinte intermédiaire relevée → rouge) ; poids
-  `peserTous` ; `placeDessin` (où se dessine un hippo) ; hippo `creerPersonnage` ; nuage `creerNuages`), `rendu.js`
+  `peserTous` ; `placeDessin` (où se dessine un hippo) ; hippo `creerPersonnage` ; nuage `creerNuages`), `ecume.js` (sillage
+  en boucles, trait au ras de l'eau, éclaboussures des pieds), `rendu.js`
   (Three.js, lumières, qualité automatique), `ui.js` (commandes de chaque joueur : manettes, clavier, joystick et bouton « Péter »
   à l'écran pour le joueur 1 ; panneau de mesures et « Relâcher le
   radeau » = outils de réglage), `audio.js` (sons via
@@ -302,8 +304,17 @@ export const monJeuOnline = {
   sous 40 images/s, et **mode allégé automatique sous 30 images/s** (2 mesures de suite, `rendu.legerSous` / `legerApres`, §21) :
   `passerEnLeger` de `jeu.js` (classe `lite` sur tout le site, `rendu.alleger()`, nuage refait en léger) ; pas sous
   `navigator.webdriver` (tests : `mesureImages(fps)`). Compteur d'images/s en grand en haut du panneau `?debug=1` (`ui.compteur`).
-  Couleurs encore à plusieurs endroits (`config.personnages`, `config.pets`, `COULEURS` de `radeau.js`, `PALETTE` de
-  `niveaux.js`) : à regrouper dans `config.js` quand l'utilisateur enverra les captures Steam (§21). Il faut **WebGL 2 et WebAssembly** (sinon la page le dit). Three.js : la 0.183.2 est la dernière livrée en
+  **Toutes les couleurs** sont dans le bloc `COULEURS` en tête de `config.js` (`config.couleurs`, §23) : référence = captures
+  Steam (eau #35a7e6, plancher #95b85a), TikTok seulement pour les formes. Ne pas écrire de couleur ailleurs.
+  **Radeau dessiné** (`creerRadeauVisuel`, réglages `radeau.forme`, visuel seulement : la physique reste un cylindre) : tube
+  turquoise (`LatheGeometry` d'un rectangle arrondi) qui dépasse du boudin, boudin, plancher en planches, 4 poignées (disques
+  + sangles) et 8 pinces (X + pièce grise) en `InstancedMesh`, PROVISOIRE. **Écume** (`ecume.js`, réglages `config.ecume`) :
+  boucles de sillage (une texture d'anneau au pinceau, une boucle tous les `tous` m parcourus, qui prend la couleur de
+  l'eau en vieillissant), trait au ras de l'eau, éclaboussures des pieds. **Eau** unie, plus claire près des bords
+  (couleurs par sommet). **Décor du niveau 1** (`niveaux.js`, vidéo 0 à 18 s) : bande orange basse + bambou, sol orange,
+  plateaux rouge saumon en couches (blocs regroupés en `InstancedMesh` par forme et couleur), herbe, arbres, rochers gris ;
+  murs et sol de la physique inchangés. Obstacles, largeur du chenal (2 à 3 radeaux au début du jeu, 4 chez nous) et
+  éléments de la fin du jeu : étapes suivantes (§23). Il faut **WebGL 2 et WebAssembly** (sinon la page le dit). Three.js : la 0.183.2 est la dernière livrée en
   version compacte (la 0.187 ferait 2,1 Mo) ; Rapier : la 0.19.3 (2,2 Mo) et non la 0.21 (4,3 Mo, corps mous inutiles).
 - Service worker : `vendor/3d/` n'est **pas pré-chargé** (3 Mo pour tous les visiteurs) ; il va dans son propre cache
   (`LIB_CACHE`, `ambiance-3d-<version>`) la première fois qu'on ouvre la page, et y reste d'une version à l'autre.
@@ -544,7 +555,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   automatique), `.jauge(k, i)` (règle les fesses sans péter : elles
   récupèrent ensuite toutes seules, lire la couleur tout de suite), `.vue({ position, cible, seuls })` (caméra fixe dans le
   repère du radeau pour les gros plans, `null` = caméra du jeu) ; `joueur(i).orientation` (0 = face au centre),
-  `.jambes` (pas chassés en cours, 0…1) et `.jambesAngles`. Les nuages ne
+  `.jambes` (pas chassés en cours, 0…1) et `.jambesAngles` ; `.ecume()` (boucles de sillage) et `.piecesRadeau()`
+  (poignées, pinces, rayons du tube et du boudin). Les nuages ne
   vivent que dans la boucle d'images (pas dans `simuler`) : les compter en temps réel. Ne pas téléporter 4 joueurs d'un coup au même endroit
   (`placerJoueur`) : ce saut de 240 kg retourne le radeau ; les faire glisser comme en jeu. Hippos : un par joueur dans l'ordre,
   teintes des fesses (normale → intermédiaire relevée → rouge) pour les 4, nuage (densité, durée), face au centre et pas

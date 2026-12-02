@@ -1,6 +1,6 @@
 # SPEC : recréer « Fart Together » dans Ambiance
 
-**Statut : validée par l'utilisateur (réponses en sections 14 à 22).**
+**Statut : validée par l'utilisateur (réponses en sections 14 à 23).**
 
 Légende utilisée partout dans ce document :
 
@@ -711,3 +711,81 @@ streamer les recouvrent en partie : ignorés. Elles remplacent les 6 gros plans 
 - **Corps** : il glisse d'un seul bloc ; sur le clip, le corps de l'orange en glissade paraît de profil (vu de côté), mais c'est
   peut-être l'angle de la caméra : la règle reste « toujours face au centre ».
 - Le reste : voir sections 20 et 21 (contour noir, rose de l'orange au rouge, bande turquoise, écume).
+
+---
+
+## 23. Étape design 2/2 : radeau, eau, écume, décor du niveau 1 (réponses de l'utilisateur)
+
+**Visuel uniquement** : physique, contrôles et collisions inchangés.
+
+### Références
+- **Captures Steam (les 5 de la galerie, SPEC §0) = référence officielle pour les couleurs** (plancher olive #95b85a, eau
+  #35a7e6). Les clips TikTok (dont 2 captures du « World Record », chronos 3:11 et 3:23 sur 3:40 : la **fin** du jeu) ne
+  servent que pour les formes que Steam ne montre pas.
+- **Décor du niveau 1** : uniquement les extraits de la vidéo de **0 à 18 s** (chronos 01:00 à 08:52, début du jeu).
+
+### Descriptions validées
+- **Radeau** :
+  - **Boudin pêche** épais (#fac89a), plus orangé sur les côtés ; on voit sa face intérieure au-dessus du plancher.
+  - **Tube turquoise** dessous (#83d9cd), **plus large que le boudin** : il dépasse tout autour comme une marche ; c'est une
+    bande plate aux bords arrondis plutôt qu'un tube rond.
+  - **Poignées rouges** (#bd3a32) : de gros disques couchés sur le dessus du boudin, chacun avec une **sangle** brun-gris
+    (#61433d) qui descend jusqu'au tube turquoise.
+  - **Pinces orange** en X (#f6b348) avec une **pièce grise** (#a5a9a7), accrochées au tube turquoise.
+  - **Plancher** : planches vertes olive (#95b85a) séparées par de fins traits, environ 7 planches, un peu plus bas que le
+    haut du boudin.
+  - **Pieds des hippos** : posés sur le **bord extérieur du tube turquoise** (`personnages.piedsBord`).
+- **Eau** : bleu vif #35a7e6, **surtout unie** au début du jeu, un peu plus claire près des bords (#32b7fc, Steam capture 1).
+  Les petits traits blancs qui défilaient partout sont **retirés**.
+- **Écume** : chaîne de **grandes boucles blanches à moitié transparentes** derrière le radeau (de la taille du radeau, trait
+  épais aux bords irréguliers, qui s'effacent en s'éloignant), **fin trait d'écume au ras de l'eau** tout autour du radeau,
+  **petite éclaboussure autour des pieds** de chaque hippo.
+
+### Ce que les images montrent (vérifié)
+- **Poignées** : sur la vidéo à 7 s (radeau vu de côté), 3 poignées sont visibles, espacées d'environ 90° (arrière, avant,
+  droite) ; la 4e serait à gauche, cachée par le hippo gris. À 1 s, 3 visibles aussi. **4 poignées à 90°, PROVISOIRE.**
+- **Pinces** : à 7 s, une pince au bout de la sangle de la poignée avant, une autre entre deux poignées ; sur la capture
+  Steam 4, 4 pinces sur la moitié avant (à 3 h, 4 h 30, 7 h 30, 9 h). **8 pinces tous les 45° (une sous chaque poignée,
+  une entre deux), PROVISOIRE.**
+- **Rochers gris** : ils apparaissent bien au début du jeu (vidéo 7-8 s, chrono 02:41-02:42) : rochers gris anguleux sur les
+  plateaux rouges, à côté de troncs bruns et de touffes d'herbe. **Gardés.**
+
+### Décor du niveau 1 (vidéo 0 à 18 s ; couleurs Steam)
+- Chenal bordé d'un **gros tube de bambou vert** (#97ce2d, nœuds #7fb824) posé sur une **courte bande orange**, puis un **sol
+  orange plat** au même niveau (#f88a3f Steam ; la vidéo le montre plus clair, #f7b762).
+- **Plateaux de roche rouge saumon en couches horizontales** (#bf5350, #db6a61, #e87465), dessus plat plus clair (#d8886c),
+  avec touffes d'herbe, quelques arbres et des **rochers gris** (#686260).
+- **Ciel pâle** (#c6dcf7) avec **brume** au loin.
+
+### Pour plus tard (vus seulement à la fin du jeu, clips « World Record ») — non ajoutés
+- Berges **rose saumon** ; **rochers gris** le long du chenal de la fin ; **courant** (longs traits blancs fins sur l'eau) ;
+  **bûche rose à pointes** qui flotte.
+
+### Pour l'étape suivante (avec les collisions)
+- Obstacles du début : rouleaux violets à piques sur les bambous, mur à piques, pont-marteau, caisse marquée d'un X, arcs de
+  boules à piques.
+- **Largeur du chenal** : au début du jeu, il fait **2 à 3 fois la largeur du radeau** ; le nôtre fait **4 fois** (12 m pour
+  3 m). À corriger avec les collisions.
+
+### Couleurs : un seul endroit
+- Toutes les couleurs sont dans le bloc `COULEURS` en tête de `js/radeau/config.js` (`config.couleurs`) : hippos, fesses,
+  nuage, radeau, eau, écume, décor, lumières. Les autres réglages s'y réfèrent.
+
+### Réglages PROVISOIRES ajoutés
+| Réglage | Valeur |
+|---|---|
+| `radeau.forme` (boudin, tube, plancher) | boudin : axe 1,3 m, rayon 0,19 m ; tube : 1,05 à 1,6 m, haut 0 m ; plancher 1,16 m |
+| `radeau.forme.poignees`, `pinces` | 4, 8 |
+| `ecume.sillage` | une boucle tous les 2,6 m parcourus, 3,4 m de large, s'efface en 6 s, opacité 0,65 |
+| `ecume.ras`, `ecume.pieds` | trait au ras de l'eau à 1,6 m ; éclaboussure de 0,7 m |
+| `personnages.piedsBord` | 0,07 m en deçà du bord du tube turquoise |
+
+### Ce qui diffère encore
+- **Bande orange du bord du chenal** : dessinée plus basse (0,55 m) que le mur de la physique (1,2 m) pour ressembler à la
+  vidéo ; le radeau rebondit sur le mur invisible au-dessus (sans effet visible tant que le chenal est droit).
+- **Tube turquoise** : dessiné jusqu'à 1,6 m alors que la physique s'arrête à 1,5 m : contre un mur, le tube rentre de 10 cm
+  dans le bambou.
+- **Plateaux** : des blocs aux bords droits ; sur la vidéo, les couches sont ondulées et les bords arrondis.
+- **Sol orange** : couleur Steam (#f88a3f), plus saturée que sur la vidéo.
+- **Écume** : les boucles sont toutes de la même forme (une seule texture tournée au hasard) ; sur la vidéo, chacune est
+  différente.

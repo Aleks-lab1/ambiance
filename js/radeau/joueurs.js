@@ -101,14 +101,14 @@ export function pousser(corps, cfg, angle) {
 // Dessin (THREE passé en paramètre).
 
 /**
- * Où se dessine un hippo (repère du radeau), tourné vers le centre (SPEC.md §20, clip du vrai jeu) : sur le rebord extérieur.
- * Son corps est à la place du joueur (`joueurs.place`, là où pèsent son poids et sa poussée) ; ses pieds sont un peu plus loin
- * (`personnages.piedsDehors`), dans l'eau contre le radeau ; il se penche vers le centre et pose ses mains sur le boudin.
+ * Où se dessine un hippo (repère du radeau), tourné vers le centre (SPEC.md §20 et §23) : sur le rebord extérieur, les pieds
+ * posés sur le bord extérieur du tube turquoise (`radeau.forme.tube`, `personnages.piedsBord`) ; il se penche vers le centre
+ * et pose ses mains sur le boudin. Son poids et sa poussée restent à `joueurs.place` (physique).
  * → { x, y, z } (les pieds) et { dx, dz } (vers l'extérieur).
  */
 export function placeDessin(angle, cfg) {
-  const r = cfg.joueurs.place + cfg.personnages.piedsDehors, dx = Math.sin(angle), dz = Math.cos(angle);
-  return { x: dx * r, y: -cfg.radeau.rayonBoudin + 0.06, z: dz * r, dx, dz }; // pieds au ras de l'eau
+  const t = cfg.radeau.forme.tube, r = t.exterieur - cfg.personnages.piedsBord, dx = Math.sin(angle), dz = Math.cos(angle);
+  return { x: dx * r, y: t.haut, z: dz * r, dx, dz };
 }
 
 /** Une boule « carrée » (cube aux bords très arrondis) : sphère déformée en superellipsoïde (museaux). */
@@ -137,8 +137,9 @@ export function creerPersonnage(THREE, cfg, hippo) {
   const mat = (c) => { const m = new THREE.MeshLambertMaterial({ color: c }); mats.push(m); return m; };
   const geo = (x) => { geos.push(x); return x; };
   const corps = new THREE.Color(hippo.corps);
-  const peau = mat(corps), fonce = mat(corps.clone().multiplyScalar(0.58)), blanc = mat('#ffffff'), noir = mat('#1c1820');
-  const trait = mat(P.traitVentre);
+  const K = cfg.couleurs;
+  const peau = mat(corps), fonce = mat(corps.clone().multiplyScalar(0.58)), blanc = mat(K.yeux.blanc), noir = mat(K.yeux.pupille);
+  const trait = mat(K.traitVentre);
   const sph = geo(new THREE.SphereGeometry(1, 18, 14)), petite = geo(new THREE.SphereGeometry(1, 10, 8)), carree = geo(geoCarree(THREE));
   const boule = (parent, r, m, x, y, z, sx = 1, sy = 1, sz = 1, g2 = sph) => {
     const o = new THREE.Mesh(g2, m); o.position.set(x, y, z); o.scale.set(r * sx, r * sy, r * sz); parent.add(o); return o;
@@ -222,7 +223,7 @@ export function creerPersonnage(THREE, cfg, hippo) {
   const grandes = hippo.dents === 'grandes', ecartDents = hippo.nom === 'bleu' ? 0.11 : grandes ? 0.08 : 0.06;
   const hDent = hippo.nom === 'gris' ? 0.16 : grandes ? 0.12 : 0.085; // gris : longues dents, comme des défenses
   if (hippo.bouche === 'ouverte') {
-    const o = boule(tete, 0.2, mat('#7b3a43'), 0.02, levre - 0.1, avant - 0.1, 1.3, 0.42, 0.5);
+    const o = boule(tete, 0.2, mat(K.bouche), 0.02, levre - 0.1, avant - 0.1, 1.3, 0.42, 0.5);
     o.rotation.z = 0.16;
   } else {
     boite(tete, mat(corps.clone().multiplyScalar(0.45)), 0, levre - hDent + 0.005, avant - 0.06, longMuseau ? 0.28 : 0.38, 0.016, 0.02, longMuseau ? 0.1 : 0);
@@ -252,9 +253,9 @@ export function creerPersonnage(THREE, cfg, hippo) {
 
   // --- Bras longs et fins, mains posées sur le dessus du boudin (clip : images 1, 2, 3). Construits dans le repère du
   // hippo (en mètres), de l'épaule jusqu'à la main. ---
-  const pieds = placeDessin(0, cfg), { rayon, rayonBoudin: rb } = cfg.radeau, rh = rb * 0.55; // boudin du dessus (creerRadeauVisuel)
-  const d = Math.abs(P.mains.rayon - (rayon - rh));
-  const yBoudin = (d < rh ? rb - rh + Math.sqrt(rh * rh - d * d) : 0.07) - pieds.y; // surface sous la main (boudin ou plancher), au-dessus des pieds
+  const pieds = placeDessin(0, cfg), B = cfg.radeau.forme.boudin; // boudin pêche dessiné (creerRadeauVisuel)
+  const d = Math.abs(P.mains.rayon - B.axe);
+  const yBoudin = (d < B.rayon ? B.hauteur + Math.sqrt(B.rayon * B.rayon - d * d) : cfg.radeau.forme.plancher.haut) - pieds.y; // surface sous la main
   const devant = Math.hypot(pieds.x, pieds.z) - P.mains.rayon; // de ses pieds jusqu'aux mains, vers le centre
   for (const [k, s] of [[0, -1], [1, 1]]) {
     const epaule = haut.localToWorld(epaules[k].clone()); // repère de la racine (encore sans position ni rotation)

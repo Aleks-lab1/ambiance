@@ -271,11 +271,14 @@ run(async () => {
   const H = cfg.personnages.hippos;
   check(H.map((x) => x.nom).join(',') === 'vert,bleu,gris,orange' && depart.every((p, i) => ecartRgb(p.fesses, H[i].corps) <= 2) && new Set(depart.map((p) => p.fesses)).size === 4,
     `un hippo par joueur, dans l'ordre J1 vert, J2 bleu, J3 gris, J4 orange (${depart.map((p) => p.fesses).join(', ')})`, depart.map((p) => p.fesses));
-  // Les hippos sont sur le rebord extérieur (SPEC.md §20) : le corps à la place du joueur, les pieds juste hors du radeau, au ras de l'eau.
+  // Les hippos : poids et poussée à joueurs.place ; pieds posés sur le bord extérieur du tube turquoise (SPEC.md §23).
+  const T = cfg.radeau.forme.tube, pieces = await q.page.evaluate(() => window.__radeau.piecesRadeau());
   check(depart.every((p) => Math.abs(Math.hypot(p.place.x, p.place.z) - cfg.joueurs.place) < 1e-6
-    && Math.abs(Math.hypot(p.dessin.x, p.dessin.z) - (cfg.joueurs.place + cfg.personnages.piedsDehors)) < 1e-6
-    && Math.hypot(p.dessin.x, p.dessin.z) > cfg.radeau.rayon && p.dessin.y < 0),
-    `hippos sur le rebord extérieur : poids et poussée à ${cfg.joueurs.place} m, pieds dans l'eau à ${(cfg.joueurs.place + cfg.personnages.piedsDehors).toFixed(2)} m (radeau : ${cfg.radeau.rayon} m)`, depart.map((p) => [p.place, p.dessin]));
+    && Math.abs(Math.hypot(p.dessin.x, p.dessin.z) - (T.exterieur - cfg.personnages.piedsBord)) < 1e-6 && Math.abs(p.dessin.y - T.haut) < 1e-6),
+    `hippos sur le rebord : poids et poussée à ${cfg.joueurs.place} m, pieds sur le bord du tube turquoise (${(T.exterieur - cfg.personnages.piedsBord).toFixed(2)} m)`, depart.map((p) => [p.place, p.dessin]));
+  // Le radeau dessiné : le tube turquoise dépasse du boudin, 4 poignées, 8 pinces (PROVISOIRE).
+  check(pieces.tube > pieces.boudin && pieces.poignees === 4 && pieces.pinces === 8,
+    `radeau : tube turquoise jusqu'à ${pieces.tube} m (boudin : ${pieces.boudin.toFixed(2)} m), ${pieces.poignees} poignées, ${pieces.pinces} pinces`, pieces);
   // Les fesses de chaque hippo : couleur normale → teinte intermédiaire relevée sur la vidéo → rouge.
   const teintes = await q.page.evaluate((m) => {
     const j = window.__radeau, lire = (k) => { for (let i = 0; i < 4; i++) j.jauge(k, i); return j.joueurs().map((p) => p.fesses); };
@@ -334,6 +337,17 @@ run(async () => {
   const nFin = await q.page.evaluate(() => window.__radeau.joueur(0).nuages);
   check(nPet - n0 > cfg.pets.nuage.parSeconde * 0.6 && nApres > nPet * 0.6 && nFin === 0,
     `nuage : ${nPet - n0} boules en 1 s de pet, encore ${nApres} sur l'eau 2,5 s après, puis plus rien (durée ${cfg.pets.nuage.duree} s)`, { n0, nPet, nApres, nFin });
+  // L'écume : des boucles de sillage derrière le radeau quand il avance, plus rien à l'arrêt (elles s'effacent).
+  await q.page.evaluate(() => { const j = window.__radeau, P = Math.PI; [P, P - 0.4, P + 0.4, P + 0.8].forEach((a, i) => j.placerJoueur(a, i)); for (let i = 0; i < 4; i++) j.commande({ pete: true }, i); });
+  await W(3000);
+  const ec1 = await q.page.evaluate(() => { for (let i = 0; i < 4; i++) window.__radeau.commande({ pete: false }, i); return window.__radeau.ecume(); });
+  await W(cfg.ecume.sillage.duree * 1000 + 2500);
+  const ec2 = await q.page.evaluate(() => window.__radeau.ecume());
+  check(ec1.boucles >= 1 && ec2.boucles <= ec1.boucles, `écume : ${ec1.boucles} boucle(s) de sillage pendant que le radeau avance, ${ec2.boucles} quand elles se sont effacées`, { ec1, ec2 });
+  // Couleurs : toutes dans config.js (un seul endroit), les captures Steam comme référence (SPEC.md §23).
+  const K = cfg.couleurs;
+  check(K && K.radeau.plancher === '#95b85a' && K.eau.eau === '#35a7e6' && cfg.pets.rougeFesses === K.fessesRouges && cfg.personnages.hippos[0].corps === K.hippos.vert.corps,
+    'couleurs regroupées dans config.js (plancher #95b85a et eau #35a7e6 des captures Steam)', { plancher: K.radeau.plancher, eau: K.eau.eau });
   // En glissant, le hippo reste TOUJOURS tourné vers le centre (SPEC.md §22) et avance de côté à petits pas chassés.
   await q.page.evaluate(() => window.__radeau.commande({ x: 1 }, 0)); await W(500);
   const g1 = await q.page.evaluate(() => window.__radeau.joueurs());

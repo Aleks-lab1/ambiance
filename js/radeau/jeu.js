@@ -7,6 +7,7 @@ import { CONFIG } from './config.js';
 import { chargerPhysique, creerMonde, Horloge } from './physique.js';
 import { creerRadeauPhysique, flottaison, creerRadeauVisuel } from './radeau.js';
 import { construireNiveau } from './niveaux.js';
+import { creerEcume } from './ecume.js';
 import { creerJoueurs, majJoueur, pousser, peserTous, placeSurBord, placeDessin, creerPersonnage, creerNuages } from './joueurs.js';
 import { creerRendu } from './rendu.js';
 import { creerInterface } from './ui.js';
@@ -33,7 +34,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
   const R = await chargerPhysique();
   const rendu = creerRendu(THREE, conteneur, cfg, { lite });
   const monde = creerMonde(R, cfg);
-  const niveau = construireNiveau('essai', { THREE, R, monde, scene: rendu.scene });
+  const niveau = construireNiveau('essai', { THREE, R, monde, scene: rendu.scene, cfg });
   const visuel = creerRadeauVisuel(THREE, cfg);
   rendu.scene.add(visuel);
   const horloge = new Horloge(cfg.physique);
@@ -44,6 +45,8 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
   const persos = joueurs.map((j, i) => { const p = creerPersonnage(THREE, cfg, hippos[i % hippos.length]); visuel.add(p.groupe); return p; });
   const marche = joueurs.map((j) => ({ angle: j.angle, phase: 0, amp: 0, sens: 1 })); // pas chassés en glissant (dessin seulement)
   let nuages = creerNuages(THREE, cfg, rendu.scene, { lite });
+  const ecume = creerEcume(THREE, cfg, rendu.scene, { lite }); // sillage en boucles, trait au ras de l'eau, éclaboussures des pieds
+  const piedsMonde = joueurs.map(() => ({ x: 0, y: 0, z: 0, bouge: 0 }));
   // Commandes : l'interface (manettes, clavier, écran tactile) et, pour les tests, commande(c, i). Tout est additionné.
   const tests = joueurs.map(() => ({ x: 0, pete: false }));
   const ui = creerInterface(conteneur, { cfg, nbJoueurs: joueurs.length, debug, onLacher: () => lacher(cfg.radeau.relacherInclinaison * (Math.random() * 2 - 1)) });
@@ -65,7 +68,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
   lacher();
 
   // Éclaboussure : un anneau d'écume qui s'agrandit et s'efface quand le radeau tombe dans l'eau.
-  const anneau = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 40), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false }));
+  const anneau = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 40), new THREE.MeshBasicMaterial({ color: cfg.couleurs.eau.ecume, transparent: true, opacity: 0, depthWrite: false }));
   anneau.rotation.x = -Math.PI / 2;
   rendu.scene.add(anneau);
   let eclat = 1;
@@ -182,6 +185,10 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
       perso.groupe.position.set(place.x, place.y, place.z);
       perso.groupe.rotation.y = j.angle + Math.PI;
       perso.rougir(j.rouge);
+      // Éclaboussure autour de ses pieds : dans l'eau, juste au bord du tube turquoise.
+      const f = piedsMonde[i], rf = cfg.radeau.forme.tube.exterieur + 0.05;
+      fessesMonde.set(place.dx * rf, 0, place.dz * rf).applyQuaternion(visuel.quaternion).add(visuel.position);
+      f.x = fessesMonde.x; f.z = fessesMonde.z; f.bouge = m.amp;
       if (j.pete && dt > 0) {
         if (!maj) { visuel.updateMatrixWorld(); maj = true; }
         // Le jet part juste sous ses fesses, toujours vers l'extérieur du radeau (à l'opposé de la poussée).
@@ -194,6 +201,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
       }
     });
     nuages.maj(dt, niveau.eau);
+    ecume.maj(dt, pos, piedsMonde, niveau.eau);
     if (vueFixe) { cam.position.copy(visuel.localToWorld(cible.copy(vueFixe.position))); cam.lookAt(visuel.localToWorld(vise.copy(vueFixe.cible))); }
     else camera(dt, pos, dt === 0);
     niveau.maj(dt);
@@ -225,6 +233,10 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
         fesses: '#' + p.couleurFesses().getHexString(), place: placeSurBord(j.angle, cfg), dessin: placeDessin(j.angle, cfg) };
     },
     joueurs() { return joueurs.map((_, i) => this.joueur(i)); },
+    /** Tests : nombre de boucles d'écume du sillage à l'écran. */
+    ecume: () => ({ boucles: ecume.boucles() }),
+    /** Tests : pièces du radeau dessiné (poignées, pinces). */
+    piecesRadeau: () => ({ ...visuel.userData }),
     nbJoueurs: joueurs.length,
     /** Corps Rapier du radeau (tests et réglages depuis la console : masse(), localCom()…). */
     corps: () => radeau.corps,
@@ -252,7 +264,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
       fini = true; cancelAnimationFrame(raf);
       document.removeEventListener('visibilitychange', auRetour);
       visuel.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
-      anneau.geometry.dispose(); anneau.material.dispose(); nuages.liberer();
+      anneau.geometry.dispose(); anneau.material.dispose(); nuages.liberer(); ecume.liberer();
       ui.liberer(); niveau.liberer(); monde.free(); rendu.liberer();
     },
   };

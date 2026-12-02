@@ -5,7 +5,6 @@
 // radeau, on mesure la profondeur dans l'eau ; chaque point pousse vers le haut (poids de l'eau déplacée) et freine
 // les secousses. Comme les points sont répartis sous tout le radeau, un radeau penché se redresse tout seul.
 
-const COULEURS = { boudin: '#fac89a', bande: '#83d9cd', plancher: '#96bb5b', latte: '#7d9f48', sangle: '#bd3a32', corde: '#f0a040' };
 
 /** Points de flottaison (repère du radeau) : le centre + un anneau sous le boudin, tous au fond du radeau. */
 function pointsFlottaison(cfg) {
@@ -79,61 +78,85 @@ export function flottaison(radeau, cfg, eau) {
 // ---------------------------------------------------------------------------------------------------
 // Dessin (THREE est passé en paramètre : ce fichier ne charge pas Three.js lui-même).
 
-/** Texture du plancher : lattes vertes (dessinée une fois, 128 × 128). */
-function texturePlancher(THREE) {
+/** Texture du plancher : planches vertes séparées par de fins traits (dessinée une fois, 128 × 128 ; environ 7 planches). */
+function texturePlancher(THREE, K) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 128;
   const c = cv.getContext('2d');
-  c.fillStyle = COULEURS.plancher; c.fillRect(0, 0, 128, 128);
-  c.strokeStyle = COULEURS.latte; c.lineWidth = 3;
-  for (let y = 0; y <= 128; y += 21.3) { c.beginPath(); c.moveTo(0, y); c.lineTo(128, y); c.stroke(); }
+  c.fillStyle = K.plancher; c.fillRect(0, 0, 128, 128);
+  c.strokeStyle = K.latte; c.lineWidth = 2;
+  for (let y = 18.3; y < 128; y += 18.3) { c.beginPath(); c.moveTo(0, y); c.lineTo(128, y); c.stroke(); }
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
-/** Le radeau à dessiner (Three.js) : un groupe centré sur le centre du corps physique. */
+/**
+ * Le radeau à dessiner (Three.js), centré sur le centre du corps physique (SPEC.md §3 et §23 ; visuel seulement) :
+ * - en bas, le tube turquoise, plus large que le boudin : il dépasse tout autour (les hippos y posent les pieds) ;
+ * - dessus, le boudin pêche ; le plancher en planches est un peu plus bas que le haut du boudin ;
+ * - 4 poignées rouges (gros cylindres couchés sur le boudin), chacune avec sa sangle qui descend jusqu'au tube ;
+ * - 8 pinces orange (en X, avec une pièce grise) accrochées au tube turquoise, dont une au bout de chaque sangle.
+ */
 export function creerRadeauVisuel(THREE, cfg) {
-  const { rayon, rayonBoudin: rb } = cfg.radeau;
+  const F = cfg.radeau.forme, K = cfg.couleurs.radeau;
   const g = new THREE.Group();
-  // Deux étages, comme sur les images de référence : un boudin pêche dessus, une bande turquoise un peu plus large
-  // dessous (elle dépasse sur le côté). Les deux tiennent dans le cylindre de la physique (rayon × 2 × rayonBoudin).
-  const rh = rb * 0.55, rbas = rb * 0.48;
-  const dessus = new THREE.Mesh(new THREE.TorusGeometry(rayon - rh, rh, 10, 40).rotateX(Math.PI / 2),
-    new THREE.MeshLambertMaterial({ color: COULEURS.boudin }));
-  dessus.position.y = rb - rh;
-  const dessous = new THREE.Mesh(new THREE.TorusGeometry(rayon - rbas, rbas, 8, 40).rotateX(Math.PI / 2),
-    new THREE.MeshLambertMaterial({ color: COULEURS.bande }));
-  dessous.position.y = -rb + rbas;
-  g.add(dessus, dessous);
-  // Plancher en lattes, un peu sous le haut du boudin.
-  const rp = rayon - rh * 1.4;
-  const plancher = new THREE.Mesh(new THREE.CylinderGeometry(rp, rp, 0.1, 32),
-    new THREE.MeshLambertMaterial({ map: texturePlancher(THREE) }));
-  plancher.position.y = 0.02;
+  const mat = (c) => new THREE.MeshLambertMaterial({ color: c });
+  // Tube turquoise : un anneau au profil de rectangle aux coins arrondis, tourné autour de l'axe vertical.
+  const T = F.tube, ar = T.arrondi, prof = [];
+  const coin = (cx, cy, a0) => { for (let k = 0; k <= 4; k++) { const a = a0 + (k / 4) * (Math.PI / 2); prof.push(new THREE.Vector2(cx + Math.cos(a) * ar, cy + Math.sin(a) * ar)); } };
+  coin(T.exterieur - ar, T.bas + ar, -Math.PI / 2);  // bas extérieur
+  coin(T.exterieur - ar, T.haut - ar, 0);            // haut extérieur
+  coin(T.interieur + ar, T.haut - ar, Math.PI / 2);  // haut intérieur
+  coin(T.interieur + ar, T.bas + ar, Math.PI);       // bas intérieur
+  prof.push(prof[0].clone());
+  const tube = new THREE.Mesh(new THREE.LatheGeometry(prof, 48), mat(K.tube));
+  g.add(tube);
+  // Boudin pêche, posé sur le tube.
+  const B = F.boudin;
+  const boudin = new THREE.Mesh(new THREE.TorusGeometry(B.axe, B.rayon, 12, 48).rotateX(Math.PI / 2), mat(K.boudin));
+  boudin.position.y = B.hauteur;
+  g.add(boudin);
+  // Plancher en planches.
+  const P = F.plancher;
+  const plancher = new THREE.Mesh(new THREE.CylinderGeometry(P.rayon, P.rayon, 0.1, 40), new THREE.MeshLambertMaterial({ map: texturePlancher(THREE, K) }));
+  plancher.position.y = P.haut - 0.05;
   g.add(plancher);
-  // Sangles rouges : des anneaux qui entourent le boudin (4, tout autour).
-  const sangle = new THREE.InstancedMesh(new THREE.TorusGeometry(rh * 1.06, 0.045, 6, 14),
-    new THREE.MeshLambertMaterial({ color: COULEURS.sangle }), 4);
-  const m = new THREE.Matrix4(), qq = new THREE.Quaternion(), s1 = new THREE.Vector3(1, 1, 1);
-  for (let i = 0; i < 4; i++) {
-    const a = Math.PI / 4 + (i * Math.PI) / 2;
-    qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -a);
-    m.compose(new THREE.Vector3(Math.cos(a) * (rayon - rh), rb - rh, Math.sin(a) * (rayon - rh)), qq, s1);
-    sangle.setMatrixAt(i, m);
+  // Poignées : un gros cylindre rouge couché sur le boudin (dans le sens du boudin) + une sangle qui descend sur le côté
+  // extérieur du boudin jusqu'au tube turquoise. Placées entre les places de départ des joueurs (45°, 135°…).
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), un = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), haut = new THREE.Vector3(0, 1, 0);
+  const nP = F.poignees, angleP = (k) => Math.PI / 4 + (k * 2 * Math.PI) / nP;
+  const poignee = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.13, 0.13, 0.18, 16), mat(K.poignee), nP); // gros disque (capture Steam 4)
+  const sangle = new THREE.InstancedMesh(new THREE.TorusGeometry(B.rayon + 0.012, 0.03, 4, 12, Math.PI), mat(K.sangle), nP);
+  const bas = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 1, 0.024), mat(K.sangle), nP);
+  const hBas = Math.max(0.05, B.hauteur - (T.haut - 0.12)); // la sangle continue sur le flanc du tube turquoise
+  for (let k = 0; k < nP; k++) {
+    const a = angleP(k), dx = Math.sin(a), dz = Math.cos(a);
+    // Cylindre couché sur le dessus du boudin : son axe suit le boudin (tangent).
+    q.setFromUnitVectors(haut, v.set(dz, 0, -dx));
+    m.compose(v.set(dx * (B.axe + 0.04), B.hauteur + B.rayon + 0.1, dz * (B.axe + 0.04)), q, un); poignee.setMatrixAt(k, m);
+    // Sangle : un demi-anneau autour du boudin, côté extérieur (du dessus jusqu'en dessous).
+    q.setFromEuler(new THREE.Euler(0, a - Math.PI / 2, -Math.PI / 2, 'YXZ'));
+    m.compose(v.set(dx * B.axe, B.hauteur, dz * B.axe), q, un); sangle.setMatrixAt(k, m);
+    // Puis une bande droite sur le flanc du tube turquoise.
+    q.setFromAxisAngle(haut, a);
+    m.compose(v.set(dx * (T.exterieur + 0.005), B.hauteur - B.rayon - hBas / 2 + 0.02, dz * (T.exterieur + 0.005)), q, new THREE.Vector3(1, hBas, 1)); bas.setMatrixAt(k, m);
   }
-  g.add(sangle);
-  // Attaches en corde orange en X, sur le côté du boudin (entre les sangles).
-  const corde = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, rbas * 2.1, 0.05),
-    new THREE.MeshLambertMaterial({ color: COULEURS.corde }), 8);
-  let k = 0;
-  for (let i = 0; i < 4; i++) {
-    const a = (i * Math.PI) / 2, x = Math.cos(a) * (rayon + 0.01), z = Math.sin(a) * (rayon + 0.01);
+  g.add(poignee, sangle, bas);
+  // Pinces orange : un X de deux bâtonnets sur le flanc du tube turquoise, une pièce grise au croisement ; elles
+  // dépassent un peu sous le tube.
+  const nC = F.pinces, yC = (T.haut + T.bas) / 2 - 0.03;
+  const baton = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.036, 0.26, 3, 8), mat(K.pince), nC * 2);
+  const piece = new THREE.InstancedMesh(new THREE.TorusGeometry(0.06, 0.022, 6, 14), mat(K.pinceMetal), nC);
+  for (let k = 0; k < nC; k++) {
+    const a = Math.PI / 4 + (k * 2 * Math.PI) / nC, dx = Math.sin(a), dz = Math.cos(a), r = T.exterieur + 0.02;
     for (const sens of [-1, 1]) {
-      qq.setFromEuler(new THREE.Euler(0, -a + Math.PI / 2, sens * 0.7, 'YXZ'));
-      m.compose(new THREE.Vector3(x, -rb + rbas, z), qq, s1);
-      corde.setMatrixAt(k++, m);
+      q.setFromEuler(new THREE.Euler(0, a, sens * 0.62, 'YXZ'));
+      m.compose(v.set(dx * r, yC, dz * r), q, un); baton.setMatrixAt(k * 2 + (sens > 0 ? 1 : 0), m);
     }
+    q.setFromEuler(new THREE.Euler(0, a, 0, 'YXZ'));
+    m.compose(v.set(dx * (r + 0.02), yC, dz * (r + 0.02)), q, un); piece.setMatrixAt(k, m);
   }
-  g.add(corde);
+  g.add(baton, piece);
+  g.userData = { poignees: poignee.count, pinces: piece.count, tube: T.exterieur, boudin: B.axe + B.rayon };
   return g;
 }

@@ -2,7 +2,51 @@
 // Unités : mètres, secondes, kilogrammes, newtons. Après une modification : node scripts/gen-sw.mjs, puis recharger
 // la page du jeu (#/radeau). Le panneau de mesures de la page (en haut à droite) montre l'effet des réglages.
 
+// ---------- TOUTES les couleurs du jeu, en un seul endroit (SPEC.md §23) ----------
+// Référence officielle : les 5 captures de la galerie Steam (SPEC.md §0). La vidéo et les clips TikTok ne servent que pour ce
+// que Steam ne montre pas (indiqué à chaque fois). Pour ajuster la palette, ne changer que ce bloc.
+const COULEURS = {
+  // Les 4 hippos (Steam les montre trop petits : couleurs relevées sur la vidéo, fesses sur la vidéo et le clip).
+  hippos: {
+    vert: { corps: '#86b030', fessesMilieu: '#b1f437' },                       // vidéo 38 s (fesses), 54 s (visage)
+    bleu: { corps: '#2f7782', fessesMilieu: '#657782', orteils: '#cba89b' },    // vidéo 5,25 s (fesses)
+    gris: { corps: '#5a5548', fessesMilieu: '#8c8375', orteils: '#956d54' },    // vidéo 5,5 s (fesses)
+    orange: { corps: '#e69b6a', fessesMilieu: '#ebb46c', nez: '#e17252' },      // vidéo 25,3 s (fesses), 54 s (visage)
+  },
+  fessesRouges: '#c01e19', // PROVISOIRE : 100 % de la jauge, fesses du hippo gris (clip TikTok, image 1)
+  traitVentre: '#7a3b2e',  // trait du ventre et nombril (écran titre)
+  bouche: '#7b3a43',       // intérieur de la bouche ouverte du gris (écran titre)
+  yeux: { blanc: '#ffffff', pupille: '#1c1820' },
+  // Le nuage des pets : cœur des jets (Steam), bord clair de la fumée (vidéo 49 s : Steam ne le montre pas de près).
+  pet: { coeur: ['#9de111', '#9cda66'], bord: '#d6f7b7' },
+  // Le radeau (Steam, capture 4 ; SPEC §3).
+  radeau: {
+    boudin: '#fac89a',     // boudin pêche
+    tube: '#83d9cd',       // tube turquoise du bas
+    plancher: '#95b85a',   // plancher vert olive
+    latte: '#7d9f48',      // traits entre les planches
+    poignee: '#bd3a32',    // poignées rouges
+    sangle: '#61433d',     // sangle sous chaque poignée (Steam, capture 4)
+    pince: '#f6b348',      // pinces orange
+    pinceMetal: '#a5a9a7', // pièce grise des pinces
+  },
+  // L'eau et l'écume (Steam, captures 1 et 4).
+  eau: { eau: '#35a7e6', bord: '#32b7fc', ecume: '#ffffff' },
+  // Le décor du niveau 1 : canyon rouge du début du jeu (formes : vidéo 0 à 18 s ; couleurs : Steam, captures 1 et 3).
+  decor: {
+    ciel: '#c6dcf7',
+    sol: '#f88a3f',         // sol et murs orange du bord du chenal (vidéo : plus clair, #f7b762)
+    bambou: '#97ce2d', bambouNoeud: '#7fb824',
+    falaises: ['#bf5350', '#db6a61', '#e87465'], // couches des falaises, de la plus sombre à la plus claire
+    falaiseDessus: '#d8886c', // dessus plat des plateaux (Steam, capture 1)
+    rocher: '#686260', tronc: '#62432c', feuillage: ['#5cb052', '#6dbf5f'], herbe: '#5f9e2e',
+  },
+  lumiere: { ciel: '#ffffff', sol: '#c98a78', soleil: '#fff4e6' },
+};
+
 export const CONFIG = {
+  couleurs: COULEURS,
+
   // ---------- Physique générale (moteur Rapier) ----------
   physique: {
     pasFixe: 1 / 60,      // pas de temps FIXE de la physique : 60 calculs par seconde, quelle que soit la vitesse de l'écran
@@ -25,6 +69,14 @@ export const CONFIG = {
     depart: { x: 0, y: 6, z: -14 }, // le radeau est lâché d'ici (m) : 6 m au-dessus de l'eau
     inclinaisonDepart: 0, // inclinaison au départ (degrés) ; « Relâcher » l'incline au hasard jusqu'à relacherInclinaison
     relacherInclinaison: 35,
+    // Forme DESSINÉE (visuel seulement : la physique reste un cylindre de rayon × 2·rayonBoudin). SPEC.md §23.
+    forme: {
+      boudin: { axe: 1.3, rayon: 0.19, hauteur: 0.15 }, // boudin pêche : distance de son axe au centre, rayon du tube, hauteur de l'axe (m)
+      tube: { interieur: 1.05, exterieur: 1.6, haut: 0.0, bas: -0.32, arrondi: 0.1 }, // tube turquoise : il dépasse du boudin
+      plancher: { rayon: 1.16, haut: 0.06 },             // plancher en planches, un peu plus bas que le haut du boudin
+      poignees: 4,          // PROVISOIRE : 4 poignées à 90° (3 visibles sur la vidéo à 7 s, la 4e cachée)
+      pinces: 8,            // PROVISOIRE : 8 pinces orange tous les 45°, dont une au bout de la sangle de chaque poignée
+    },
   },
 
   // ---------- L'eau (flottaison d'Archimède + freinage) ----------
@@ -38,6 +90,14 @@ export const CONFIG = {
     traineeRotation: 1.2, // freinage du radeau qui tourne sur l'eau (par seconde)
     ploufVitesse: 2,      // vitesse de chute (m/s) au-delà de laquelle l'arrivée dans l'eau fait « plouf »
     courant: { x: 0, z: 0 }, // courant de l'eau (m/s) — pas encore utilisé (niveaux à venir)
+  },
+
+  // ---------- L'écume (visuel seulement, SPEC.md §23) ----------
+  ecume: {
+    // Sillage : des boucles blanches à moitié transparentes laissées derrière le radeau quand il avance.
+    sillage: { tous: 2.6, taille: 3.4, grossit: 1.3, duree: 6, opacite: 0.65, max: 20, maxLeger: 10, vitesseMin: 0.25 }, // PROVISOIRE
+    ras: { rayon: 1.6, largeur: 0.12, opacite: 0.9 },  // PROVISOIRE : fin trait d'écume au ras de l'eau, tout autour du radeau
+    pieds: { taille: 0.7, opacite: 0.75 },             // PROVISOIRE : petite éclaboussure autour des pieds de chaque hippo
   },
 
   // ---------- Les joueurs (règles : SPEC.md §15, §16 et §17) ----------
@@ -61,19 +121,19 @@ export const CONFIG = {
   // rouge, relevée sur les images de partie pendant un pet (plus claire ; jaunâtre pour le vert et l'orange).
   personnages: {
     hippos: [
-      { nom: 'vert', corps: '#86b030', fessesMilieu: '#b1f437', // vidéo 38 s (fesses), 54 s (visage)
+      { nom: 'vert', ...COULEURS.hippos.vert,
         museau: 'carre', yeux: 'petits', sourcils: true, oreilles: 'rondes', dents: 'petites', bouche: 'fine' },
-      { nom: 'bleu', corps: '#2f7782', fessesMilieu: '#657782', // vidéo 5,25 s (fesses : bleu → gris clair → mauve → rose)
-        museau: 'rond', yeux: 'enormes', sourcils: false, oreilles: 'pointues', dents: 'grandes', bouche: 'fine', orteils: '#cba89b' },
-      { nom: 'gris', corps: '#5a5548', fessesMilieu: '#8c8375', // vidéo 5,5 s (fesses)
-        museau: 'carre', yeux: 'cote', sourcils: false, oreilles: 'petites', dents: 'grandes', bouche: 'ouverte', orteils: '#956d54', large: 1.08 },
-      { nom: 'orange', corps: '#e69b6a', fessesMilieu: '#ebb46c', nez: '#e17252', // vidéo 25,3 s (fesses), 54 s (visage)
+      { nom: 'bleu', ...COULEURS.hippos.bleu,
+        museau: 'rond', yeux: 'enormes', sourcils: false, oreilles: 'pointues', dents: 'grandes', bouche: 'fine' },
+      { nom: 'gris', ...COULEURS.hippos.gris,
+        museau: 'carre', yeux: 'cote', sourcils: false, oreilles: 'petites', dents: 'grandes', bouche: 'ouverte', large: 1.08 },
+      { nom: 'orange', ...COULEURS.hippos.orange,
         museau: 'long', yeux: 'petits', sourcils: true, oreilles: 'pointues', dents: 'petites', bouche: 'fine' },
     ],
-    traitVentre: '#7a3b2e', // trait courbe rouge foncé sur le ventre (et nombril), comme sur l'écran titre
     // Pose en jeu (SPEC.md §20, clip du vrai jeu) : sur le rebord extérieur, le corps à la place du joueur (joueurs.place),
     // les pieds un peu plus loin, dans l'eau contre le radeau, penchés vers le centre, les mains posées sur le boudin.
-    piedsDehors: 0.2,     // PROVISOIRE : les pieds sont à cette distance (m) au-delà de joueurs.place (1,4 + 0,2 = 1,6 m : juste hors du radeau)
+    // Pieds posés sur le bord extérieur du tube turquoise (SPEC.md §23) : à cette distance (m) en deçà de son bord.
+    piedsBord: 0.07,
     pencheCorps: 8,       // PROVISOIRE : tout le corps penché vers le centre, depuis les pieds (degrés)
     mains: { ecart: 0.4, rayon: 1.17 }, // PROVISOIRE : mains posées sur le boudin, côté intérieur (écart de chaque côté et distance du centre, m)
     taille: 1.5,          // hauteur d'un hippo, oreilles comprises (m) : la moitié du diamètre du radeau (écran titre, vue de dessus)
@@ -108,11 +168,11 @@ export const CONFIG = {
     dureeVidange: 3,      // PROVISOIRE : secondes de pet pour que les fesses deviennent entièrement rouges
     dureeRecuperation: 1.5, // PROVISOIRE : secondes pour que des fesses entièrement rouges retrouvent leur couleur (plus court que la vidange)
     repartSiMaintenu: true, // PROVISOIRE : bouton resté enfoncé pendant le blocage → le pet repart tout seul (false = il faut relâcher puis réappuyer)
-    rougeFesses: '#c01e19', // PROVISOIRE : rouge des fesses « vides » (100 % de la jauge), mesuré sur les fesses du hippo gris (clip, image 1)
+    rougeFesses: COULEURS.fessesRouges, // rouge des fesses « vides » (100 % de la jauge) : voir COULEURS
     // Le nuage du pet (SPEC.md §4.1 et §18) : de longs jets denses de petites boules vert fluo, qui ralentissent, se posent
     // sur l'eau, y restent longtemps et s'étalent sur les côtés.
     nuage: {
-      couleurs: ['#a6f507', '#b4ff0c'], // cœur des jets, mesuré sur la vidéo (49 s ; #9de111 sur les captures, plus petites)
+      couleurs: COULEURS.pet.coeur, // cœur des jets : voir COULEURS
       parSeconde: 90,     // PROVISOIRE : boules lâchées par seconde et par joueur qui pète (plus = jet plus dense)
       taille: [0.17, 0.27], // PROVISOIRE : rayon d'une boule à sa naissance (m) : dès les fesses, le jet est large comme les hanches
       grossit: 1.55,      // PROVISOIRE : une boule finit ce nombre de fois plus grosse qu'à sa naissance
@@ -125,7 +185,7 @@ export const CONFIG = {
       maxLeger: 600,      // en mode allégé (vieilles télés) : au plus 600 boules (les plus vieilles disparaissent d'abord)
       // Bords des jets comme de la fumée (SPEC.md §19) : plus clairs et un peu transparents (on voit l'eau à travers).
       bord: {
-        couleur: '#d6f7b7', // teinte claire relevée sur les jets de la vidéo (49 s)
+        couleur: COULEURS.pet.bord, // teinte claire du bord : voir COULEURS
         clair: 0.3,       // PROVISOIRE : part de cette teinte tout au bord d'une boule (0 = pas plus clair, 1 = entièrement)
         transparence: 0.75, // PROVISOIRE : transparence tout au bord d'une boule (0 = opaque, 1 = invisible) ; le cœur reste opaque
         finesse: 2.6,     // PROVISOIRE : plus = seul l'extrême bord change, moins = l'effet gagne vers le centre
