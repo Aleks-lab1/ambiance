@@ -160,10 +160,11 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
       perso.rougir(j.rouge);
       if (j.pete && dt > 0) {
         if (!maj) { visuel.updateMatrixWorld(); maj = true; }
-        // Le jet part de derrière ses fesses, vers l'extérieur du radeau (à l'opposé de la poussée), même s'il est tourné de
+        // Le jet part juste sous ses fesses, vers l'extérieur du radeau (à l'opposé de la poussée), même s'il est tourné de
         // côté en glissant (PROVISOIRE : pets.nuage.jetVersExterieur ; false = le jet suit ses fesses).
         const a = cfg.pets.nuage.jetVersExterieur ? j.angle : j.angle + t.cote, sx = Math.sin(a), sz = Math.cos(a);
-        const point = visuel.localToWorld(fessesMonde.set(place.x + sx * 0.5, place.y + 0.55, place.z + sz * 0.5));
+        perso.groupe.updateMatrixWorld();
+        const point = perso.groupe.localToWorld(fessesMonde.copy(perso.fesses));
         dehors.set(sx, 0, sz).applyQuaternion(visuel.quaternion).setY(0).normalize();
         const v = radeau.corps.linvel();
         nuages.lacher(point, dehors, vRadeau.set(v.x, 0, v.z), dt, i);

@@ -247,9 +247,12 @@ export const monJeuOnline = {
   **4 hippos** (`config.personnages.hippos`, ordre PROVISOIRE J1 vert, J2 bleu, J3 gris, J4 orange ; dans le vrai jeu chacun
   choisit : écran de sélection à l'étape de l'interface), en formes simples (`creerPersonnage` : corps en poire `LatheGeometry`,
   tête, museau, narines, dents, yeux, oreilles, trait du ventre en `TubeGeometry`, bras et jambes en capsules), proportions,
-  couleurs et détails relevés sur la vidéo (visages : écran titre ; **poses : images de partie seulement**). Dessinés debout **sur le
-  boudin**, à la place de la physique (`placeDessin` = même distance que `placeSurBord`, 1,18 m ; §19, `surLeBoudin`), penchés
-  vers le centre, le corps dépassant au-dessus de l'eau ; en glissant, ils se tournent de côté (`tourneEnGlissant`).
+  couleurs et détails relevés sur la vidéo et le clip (§20 ; visages : écran titre ; **poses : images de partie seulement**).
+  **Un seul réglage de place, `joueurs.place` (1,4 m)** pour la physique (`placeSurBord` : poids et poussée) et le dessin
+  (`placeDessin` : pieds `piedsDehors` plus loin, dans l'eau contre le radeau) : hippos sur le rebord extérieur, penchés vers
+  le centre (`pencheCorps` + `penche`), mains posées sur le boudin (`mains`, bras construits de l'épaule à la main), museaux
+  carrés (`geoCarree`, superellipsoïde) ; en glissant, ils se tournent de côté (`tourneEnGlissant`). Radeau 160 kg (PROVISOIRE) :
+  à 1,4 m, 4 joueurs serrés retournaient le radeau de 120 kg.
   Chacun **glisse le long du bord** avec le joystick (**gauche / droite seulement** : vers sa gauche / sa droite, il regarde le
   centre ; n'importe quel angle ; les joueurs **se traversent**, `joueurs.seTraversent` PROVISOIRE), **pète en maintenant** le
   bouton (poussée continue `pets.force` appliquée **à sa place**, dans la direction où il regarde = vers le centre car le radeau
@@ -259,16 +262,18 @@ export const monJeuOnline = {
   tombant). **Rapier ne garde qu'une masse ajoutée par corps** (`setAdditionalMassProperties`) : `peserTous` calcule celle de
   tous les joueurs ensemble (centre de gravité commun, inertie, axes principaux), recalculée quand un joueur bouge ou que la
   masse change. **Rotation** : aucune cause ajoutée ; le radeau tourne seulement quand une poussée ne passe pas par le centre
-  de gravité décalé par le poids des joueurs (ex. un seul pète, l'autre est sur le côté). Les joueurs sont debout **sur le
-  dessus du boudin** (`rayon − rayonBoudin` = 1,18 m) : plus loin, 4 joueurs serrés faisaient chavirer le radeau.
+  de gravité décalé par le poids des joueurs (ex. un seul pète, l'autre est sur le côté). Les joueurs sont à `joueurs.place`
+  (1,4 m) ; plus loin, ou avec un radeau plus léger, 4 joueurs serrés font chavirer le radeau (le test le vérifie).
   `pets.repartSiMaintenu` PROVISOIRE. Chiffres non donnés par l'utilisateur = **« PROVISOIRE » dans `config.js`** ; **ne jamais
   ajouter d'élément d'interface ni de mécanique non décrits**. **Fesses = jauge** : couleur du corps → `fessesMilieu` (teinte
-  intermédiaire relevée sur la vidéo, à `milieuFesses`) → `pets.rougeFesses`, par mélange direct (`lerpColors`). **Nuage**
+  intermédiaire relevée sur la vidéo, à `milieuFesses`) → `pets.rougeFesses` (#c01e19, fesses du gris dans le clip), par
+  mélange direct, **par sommet** (couleurs de sommets des 2 lobes : la jauge au milieu, fondue dans le corps sur les bords). **Nuage**
   (`creerNuages`, un `InstancedMesh` pour tous) : longs jets denses de petites boules qui restent longtemps sur l'eau et
   s'étalent sur les côtés (`pets.nuage`), bords plus clairs et transparents comme de la fumée (`pets.nuage.bord` : petit
   ajout au shader Lambert par `onBeforeCompile`, matière transparente sans écriture de profondeur ; pas de transparence en
-  mode allégé) ; jet vers l'extérieur même corps tourné (`jetVersExterieur`, PROVISOIRE) ; rouge final des fesses non vu sur
-  les images (#e3262f PROVISOIRE : les pièces rouges du boudin ne sont pas des fesses) ; **seules les boules vivantes sont dessinées** (`inst.count`, rangées au début à
+  mode allégé), ombrage très doux (`plat`) et milieu un peu transparent (`coeur`) pour former des rubans continus, jet qui
+  ondule (`ondule`), départ sous les fesses (`perso.fesses`) ; jet vers l'extérieur même corps tourné (`jetVersExterieur`, PROVISOIRE) ; rouge final des fesses non vu sur
+  les premières images (les pièces rouges du boudin ne sont pas des fesses ; mesuré ensuite sur le clip, §20) ; **seules les boules vivantes sont dessinées** (`inst.count`, rangées au début à
   chaque image : dessiner les 1 700 places à chaque image faisait tomber l'image de 20 à 9 images/s) ; mode allégé : 600 boules
   à 20 faces.
   Commandes (`config.commandes`) : **une manette par joueur** (Gamepad API, ordre de branchement, axe 0 + bouton 0), clavier de

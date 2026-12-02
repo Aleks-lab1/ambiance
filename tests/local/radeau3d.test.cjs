@@ -35,7 +35,7 @@ run(async () => {
   await choisir(page, 1);
   check(await attendreJeu(page) && await page.evaluate(() => window.__radeau.nbJoueurs) === 1, 'le moteur 3D (Three.js + Rapier) se charge et le jeu démarre (1 joueur)');
   const cfg = await page.evaluate(async () => (await import('/js/radeau/config.js')).CONFIG);
-  const rBord = cfg.radeau.rayon - cfg.radeau.rayonBoudin; // les joueurs sont debout sur le dessus du boudin
+  const rBord = cfg.joueurs.place; // un seul réglage : là où pèsent et poussent les joueurs, et où leur hippo est dessiné
 
   // Chute libre : lâché à 6 m, après 0,5 s il est descendu de ½·g·t² et va à g·t.
   const chute = await page.evaluate(() => { const j = window.__radeau; j.lacher(0); const a = j.etat(); const b = j.simuler(0.5); return { a, b }; });
@@ -76,7 +76,7 @@ run(async () => {
   const P = cfg.pets;
   const j0 = await page.evaluate(() => { const j = window.__radeau; j.commande({ x: 0, y: 0, pete: false }); j.lacher(0); j.simuler(8); return j.joueur(); });
   check(Math.abs(Math.abs(j0.angle) - Math.PI) < 0.01 && j0.rouge === 0 && !j0.bloque && Math.abs(Math.hypot(j0.place.x, j0.place.z) - rBord) < 0.01,
-    'le joueur est debout sur le boudin (à l\'arrière), fesses de couleur normale', j0);
+    `le joueur est à sa place sur le rebord (à l'arrière, ${rBord} m du centre), fesses de couleur normale`, j0);
   // Appui court : le radeau avance à peine.
   const petit = await page.evaluate(() => { const j = window.__radeau, a = j.etat(); j.commande({ pete: true }); j.simuler(0.15); j.commande({ pete: false }); const b = j.simuler(5); return { d: Math.hypot(b.x - a.x, b.z - a.z), v: b.vh }; });
   check(petit.d < 0.8 && petit.v < 0.05, `appui court (0,15 s) : le radeau avance à peine (${petit.d.toFixed(2)} m), puis s'arrête`, petit);
@@ -216,6 +216,7 @@ run(async () => {
   /** Un cas : le radeau tombe (joueurs répartis), on place les joueurs, puis ceux de `petent` pètent 2 s. */
   const jouerCas = (pg, angles, petent) => pg.evaluate(({ angles, petent }) => {
     const j = window.__radeau; for (let i = 0; i < j.nbJoueurs; i++) j.commande({ x: 0, pete: false }, i);
+    for (let i = 0; i < j.nbJoueurs; i++) j.placerJoueur(Math.PI + (i * 2 * Math.PI) / j.nbJoueurs, i); // répartis pendant la chute
     j.lacher(0); j.simuler(8); angles.forEach((a, i) => j.placerJoueur(a, i)); const e0 = j.simuler(6);
     const cap = () => { const q = j.corps().rotation(); return Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y)); };
     const c0 = cap(); petent.forEach((i) => j.commande({ pete: true }, i));
@@ -225,7 +226,8 @@ run(async () => {
   }, { angles, petent });
   /** Capture du cas en temps réel, pendant que ça pète. */
   const photoCas = async (pg, angles, petent, nom) => {
-    await pg.evaluate(({ angles }) => { const j = window.__radeau; j.lacher(0); j.simuler(8); angles.forEach((a, i) => j.placerJoueur(a, i)); j.simuler(6); }, { angles });
+    await pg.evaluate(({ angles }) => { const j = window.__radeau; for (let i = 0; i < j.nbJoueurs; i++) j.placerJoueur(Math.PI + (i * 2 * Math.PI) / j.nbJoueurs, i);
+      j.lacher(0); j.simuler(8); angles.forEach((a, i) => j.placerJoueur(a, i)); j.simuler(6); }, { angles });
     await W(800);
     await pg.evaluate((petent) => petent.forEach((i) => window.__radeau.commande({ pete: true }, i)), petent);
     await W(1600);
@@ -247,16 +249,16 @@ run(async () => {
   const depart = await q.page.evaluate(() => { const j = window.__radeau; j.lacher(0); j.simuler(8); return j.joueurs(); });
   const tries = depart.map((p) => ((p.angle % TOUR) + TOUR) % TOUR).sort((a, b) => a - b);
   check(tries.every((a, i) => !i || Math.abs(a - tries[i - 1] - PI / 2) < 1e-6) && depart.every((p) => Math.abs(Math.hypot(p.place.x, p.place.z) - rBord) < 0.01),
-    'au départ, les 4 joueurs sont répartis autour du radeau (un quart de tour entre deux), sur le boudin', tries);
+    'au départ, les 4 joueurs sont répartis autour du radeau (un quart de tour entre deux), sur le rebord', tries);
   const ecartRgb = (a, b) => Math.max(...rgb(a).map((v, i) => Math.abs(v - rgb(b)[i])));
   const H = cfg.personnages.hippos;
   check(H.map((x) => x.nom).join(',') === 'vert,bleu,gris,orange' && depart.every((p, i) => ecartRgb(p.fesses, H[i].corps) <= 2) && new Set(depart.map((p) => p.fesses)).size === 4,
     `un hippo par joueur, dans l'ordre J1 vert, J2 bleu, J3 gris, J4 orange (${depart.map((p) => p.fesses).join(', ')})`, depart.map((p) => p.fesses));
-  // Les hippos sont dessinés debout SUR le boudin, à la place de la physique (SPEC.md §19, réponse A).
-  const dessus = cfg.radeau.rayonBoudin; // le dessus du boudin est à cette hauteur, au-dessus de son axe
-  check(cfg.personnages.surLeBoudin === true && depart.every((p) => Math.abs(Math.hypot(p.dessin.x, p.dessin.z) - Math.hypot(p.place.x, p.place.z)) < 1e-6
-    && p.dessin.y > dessus - 0.1 && p.dessin.y <= dessus + 1e-6),
-    `les hippos sont debout sur le boudin, à la place de la physique (${Math.hypot(depart[0].dessin.x, depart[0].dessin.z).toFixed(2)} m du centre, pieds à ${depart[0].dessin.y.toFixed(2)} m)`, depart.map((p) => p.dessin));
+  // Les hippos sont sur le rebord extérieur (SPEC.md §20) : le corps à la place du joueur, les pieds juste hors du radeau, au ras de l'eau.
+  check(depart.every((p) => Math.abs(Math.hypot(p.place.x, p.place.z) - cfg.joueurs.place) < 1e-6
+    && Math.abs(Math.hypot(p.dessin.x, p.dessin.z) - (cfg.joueurs.place + cfg.personnages.piedsDehors)) < 1e-6
+    && Math.hypot(p.dessin.x, p.dessin.z) > cfg.radeau.rayon && p.dessin.y < 0),
+    `hippos sur le rebord extérieur : poids et poussée à ${cfg.joueurs.place} m, pieds dans l'eau à ${(cfg.joueurs.place + cfg.personnages.piedsDehors).toFixed(2)} m (radeau : ${cfg.radeau.rayon} m)`, depart.map((p) => [p.place, p.dessin]));
   // Les fesses de chaque hippo : couleur normale → teinte intermédiaire relevée sur la vidéo → rouge.
   const teintes = await q.page.evaluate((m) => {
     const j = window.__radeau, lire = (k) => { for (let i = 0; i < 4; i++) j.jauge(k, i); return j.joueurs().map((p) => p.fesses); };

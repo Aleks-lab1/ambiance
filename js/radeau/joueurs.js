@@ -16,8 +16,8 @@ export function creerJoueurs(n, cfg) {
   return Array.from({ length: k }, (_, i) => ({ id: i, angle: Math.PI + (i * TOUR) / k, rouge: 0, bloque: false, pete: false, attend: false }));
 }
 
-/** Distance du centre où se tiennent les joueurs : sur le dessus du boudin (au-dessus de son axe). */
-const rayonPlace = (cfg) => cfg.radeau.rayon - cfg.radeau.rayonBoudin;
+/** Distance du centre où se tiennent les joueurs (config.joueurs.place) : un seul réglage pour la physique et le dessin. */
+const rayonPlace = (cfg) => cfg.joueurs.place;
 
 /**
  * Où se tient un personnage (repère du radeau) : debout sur le dessus du boudin, à l'angle donné.
@@ -101,39 +101,45 @@ export function pousser(corps, cfg, angle) {
 // Dessin (THREE passé en paramètre).
 
 /**
- * Où se dessine un hippo (repère du radeau), tourné vers le centre (SPEC.md §19, réponse A) : debout SUR le boudin, les pieds
- * posés dessus, à la place utilisée par la physique (`placeSurBord`, 1,18 m du centre) ; penché vers le centre, son corps
- * dépasse un peu vers l'extérieur, au-dessus de l'eau. Avec config.personnages.surLeBoudin = false : debout sur le plancher,
- * les talons contre le bord intérieur du boudin (§18).
+ * Où se dessine un hippo (repère du radeau), tourné vers le centre (SPEC.md §20, clip du vrai jeu) : sur le rebord extérieur.
+ * Son corps est à la place du joueur (`joueurs.place`, là où pèsent son poids et sa poussée) ; ses pieds sont un peu plus loin
+ * (`personnages.piedsDehors`), dans l'eau contre le radeau ; il se penche vers le centre et pose ses mains sur le boudin.
+ * → { x, y, z } (les pieds) et { dx, dz } (vers l'extérieur).
  */
 export function placeDessin(angle, cfg) {
-  const { rayon, rayonBoudin } = cfg.radeau, rh = rayonBoudin * 0.55; // boudin du dessus (voir creerRadeauVisuel)
-  const dx = Math.sin(angle), dz = Math.cos(angle);
-  if (cfg.personnages.surLeBoudin) {
-    const r = rayon - rayonBoudin, d = r - (rayon - rh); // même distance que la physique ; d = écart à l'axe du boudin
-    const y = rayonBoudin - rh + Math.sqrt(Math.max(0, rh * rh - d * d)); // dessus du boudin à cet endroit
-    return { x: dx * r, y, z: dz * r, dx, dz };
+  const r = cfg.joueurs.place + cfg.personnages.piedsDehors, dx = Math.sin(angle), dz = Math.cos(angle);
+  return { x: dx * r, y: -cfg.radeau.rayonBoudin + 0.06, z: dz * r, dx, dz }; // pieds au ras de l'eau
+}
+
+/** Une boule « carrée » (cube aux bords très arrondis) : sphère déformée en superellipsoïde (museaux). */
+function geoCarree(THREE, n = 4) {
+  const g = new THREE.SphereGeometry(1, 20, 16), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const f = (v) => Math.sign(v) * Math.abs(v) ** (2 / n);
+    p.setXYZ(i, f(p.getX(i)), f(p.getY(i)), f(p.getZ(i)));
   }
-  const r = rayon - 2 * rh - 0.12 * (cfg.personnages.taille / 1.4);
-  return { x: dx * r, y: 0.07, z: dz * r, dx, dz }; // 0,07 m : le dessus du plancher
+  g.computeVertexNormals();
+  return g;
 }
 
 /**
- * Un hippo (SPEC.md §18), en formes simples : corps trapu en poire, tête sans cou avec un gros museau, narines, 2 dents,
- * yeux, oreilles, trait rouge foncé et nombril sur le ventre, bras écartés vers le plancher, jambes courtes et écartées,
- * et les fesses, rondes, qui dépassent vers l'arrière : elles sont la jauge (normales → teinte intermédiaire → rouge).
- * `hippo` = une entrée de config.personnages.hippos. Repère : pieds en (0, 0, 0), regard vers +z, haut du corps penché.
- * → { groupe, rougir(0…1), couleurFesses(), liberer() }
+ * Un hippo (SPEC.md §18 à §20), en formes simples : corps trapu en poire, tête sans cou, gros museau carré, narines, 2 dents,
+ * yeux, oreilles, trait rouge foncé et nombril sur le ventre, jambes courtes, bras longs et fins dont les mains sont posées
+ * sur le boudin, et les fesses, rondes, vers l'extérieur : elles sont la jauge (normales → teinte intermédiaire → rouge),
+ * plus fort au milieu de chaque fesse et fondu dans la couleur du corps sur les bords (clip, image 3).
+ * `hippo` = une entrée de config.personnages.hippos. Repère : pieds en (0, 0, 0), regard vers +z.
+ * → { groupe, fesses (point de départ du jet, repère du hippo), rougir(0…1), couleurFesses(), liberer() }
  */
 export function creerPersonnage(THREE, cfg, hippo) {
-  const P = cfg.personnages, g = new THREE.Group(), haut = new THREE.Group(), tete = new THREE.Group();
+  const P = cfg.personnages, racine = new THREE.Group(), g = new THREE.Group(), corpsG = new THREE.Group();
+  const haut = new THREE.Group(), tete = new THREE.Group();
   const mats = [], geos = [];
   const mat = (c) => { const m = new THREE.MeshLambertMaterial({ color: c }); mats.push(m); return m; };
   const geo = (x) => { geos.push(x); return x; };
   const corps = new THREE.Color(hippo.corps);
   const peau = mat(corps), fonce = mat(corps.clone().multiplyScalar(0.58)), blanc = mat('#ffffff'), noir = mat('#1c1820');
-  const trait = mat(P.traitVentre), fessesMat = mat(corps);
-  const sph = geo(new THREE.SphereGeometry(1, 18, 14)), petite = geo(new THREE.SphereGeometry(1, 10, 8));
+  const trait = mat(P.traitVentre);
+  const sph = geo(new THREE.SphereGeometry(1, 18, 14)), petite = geo(new THREE.SphereGeometry(1, 10, 8)), carree = geo(geoCarree(THREE));
   const boule = (parent, r, m, x, y, z, sx = 1, sy = 1, sz = 1, g2 = sph) => {
     const o = new THREE.Mesh(g2, m); o.position.set(x, y, z); o.scale.set(r * sx, r * sy, r * sz); parent.add(o); return o;
   };
@@ -147,80 +153,83 @@ export function creerPersonnage(THREE, cfg, hippo) {
     o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
     parent.add(o); return o;
   };
-  const L = 0.8 * (hippo.large || 1); // corps environ deux fois plus haut que large (images de partie) ; le gris un peu plus large
+  const L = 1.05 * (hippo.large || 1); // massifs : un hippo fait environ un tiers de la largeur du radeau (clip, image 1) ; le gris un peu plus large
+  racine.add(g); g.add(corpsG);
+  corpsG.rotation.x = (P.pencheCorps * Math.PI) / 180; // tout le corps penché vers le centre, depuis les pieds
 
-  // --- Bas du corps (ne se penche pas) : jambes courtes et écartées, gros pieds, fesses. ---
+  // --- Jambes courtes et écartées, gros pieds ---
   for (const s of [-1, 1]) {
-    membre(g, 0.12, peau, new THREE.Vector3(s * 0.22 * L, 0.42, -0.02), new THREE.Vector3(s * 0.3 * L, 0.1, 0.03));
-    boule(g, 0.15, peau, s * 0.3 * L, 0.06, 0.07, 1.0, 0.48, 1.35);                 // pied
-    if (hippo.orteils) for (const k of [-1, 0, 1]) boule(g, 0.042, mat(hippo.orteils), s * 0.3 * L + k * 0.065, 0.05, 0.25, 1, 0.8, 1, petite);
+    membre(corpsG, 0.12, peau, new THREE.Vector3(s * 0.22 * L, 0.42, -0.02), new THREE.Vector3(s * 0.3 * L, 0.1, 0.03));
+    boule(corpsG, 0.15, peau, s * 0.3 * L, 0.06, 0.07, 1.0, 0.48, 1.35);
+    if (hippo.orteils) for (const k of [-1, 0, 1]) boule(corpsG, 0.042, mat(hippo.orteils), s * 0.3 * L + k * 0.065, 0.05, 0.25, 1, 0.8, 1, petite);
   }
-  // Les fesses : deux grosses boules rondes en bas du dos, un peu au-dessus des talons (elles dépassent vers le boudin).
-  for (const s of [-1, 1]) boule(g, 0.25, fessesMat, s * 0.18 * L, 0.56, -0.15, 1, 0.95, 0.92);
+  // --- Les fesses : deux grosses boules rondes en bas du dos. Couleur par sommet : la jauge au milieu de chaque fesse,
+  // la couleur du corps sur les bords (fondu). ---
+  const fessesGeo = geo(new THREE.SphereGeometry(1, 20, 16)), nrm = fessesGeo.attributes.normal;
+  const poids = new Float32Array(nrm.count), vers = new THREE.Vector3(0, -0.15, -1).normalize();
+  for (let i = 0; i < nrm.count; i++) {
+    const d = nrm.getX(i) * vers.x + nrm.getY(i) * vers.y + nrm.getZ(i) * vers.z, t = Math.max(0, Math.min(1, (d + 0.15) / 0.8));
+    poids[i] = t * t * (3 - 2 * t);
+  }
+  fessesGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(nrm.count * 3), 3));
+  const fessesMat = new THREE.MeshLambertMaterial({ color: '#ffffff', vertexColors: true }); mats.push(fessesMat);
+  for (const s of [-1, 1]) boule(corpsG, 0.3 * L, fessesMat, s * 0.2 * L, 0.56, -0.24 * L, 1, 0.95, 0.9, fessesGeo); // 2 gros lobes, qui dépassent
 
-  // --- Haut du corps (penché en avant, pivot aux hanches) ---
+  // --- Haut du corps (pivot aux hanches, se penche encore un peu) ---
   haut.position.set(0, 0.4, 0);
   haut.rotation.x = (P.penche * Math.PI) / 180;
-  g.add(haut);
+  corpsG.add(haut);
   const y0 = -0.34; // repère du haut : hanches en 0
-  // Le corps : une seule forme lisse en poire (large en bas, épaules rondes), tournée autour de l'axe vertical.
   const profil = [[0, 0.2], [0.3, 0.22], [0.45, 0.34], [0.5, 0.5], [0.49, 0.67], [0.45, 0.85], [0.39, 1.01], [0.31, 1.14], [0.18, 1.24], [0, 1.28]];
   const courbe = new THREE.SplineCurve(profil.map(([r, y]) => new THREE.Vector2(r, y)));
   const tronc = new THREE.Mesh(geo(new THREE.LatheGeometry(courbe.getPoints(24), 28)), peau);
-  const prof = 0.86; // le corps est un peu moins épais que large
+  const prof = 0.86;
   tronc.position.y = y0; tronc.scale.set(L, 1, prof); haut.add(tronc);
-  const rayonA = (y) => { // rayon du corps à la hauteur y (repère du corps, avant mise à l'échelle)
+  const rayonA = (y) => {
     for (let k = 1; k < profil.length; k++) if (y <= profil[k][1]) { const [r0, a] = profil[k - 1], [r1, b] = profil[k]; return r0 + ((r1 - r0) * (y - a)) / (b - a); }
     return 0;
   };
-  // Trait courbe rouge foncé sous la poitrine (collé au ventre), et le nombril.
   const yt = 0.66, rt = rayonA(yt) + 0.004, pts = [];
   for (let u = -0.62; u <= 0.621; u += 0.124) pts.push(new THREE.Vector3(Math.sin(u) * rt * L, y0 + yt - 0.035 * (u / 0.62) ** 2, Math.cos(u) * rt * prof));
   haut.add(new THREE.Mesh(geo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.014, 4)), trait));
   const yn = 0.44; boule(haut, 0.022, trait, 0.05, y0 + yn, (rayonA(yn) + 0.002) * prof, 1, 1, 0.5, petite);
-  // Bras : écartés sur les côtés (on les voit de dos), vers le bas et un peu vers l'avant, comme sur les images de partie.
-  for (const s of [-1, 1]) {
-    const epaule = new THREE.Vector3(s * 0.4 * L, y0 + 1.04, 0.02), main = new THREE.Vector3(s * 0.8 * L, y0 + 0.55, 0.2);
-    membre(haut, 0.1, peau, epaule, main);
-    boule(haut, 0.11, peau, main.x, main.y - 0.04, main.z + 0.02, 1.0, 0.75, 1.15);
-  }
+  const epaules = [-1, 1].map((s) => { const e = new THREE.Vector3(s * 0.4 * L, y0 + 1.04, 0.02); boule(haut, 0.1, peau, e.x, e.y, e.z); return e; });
 
-  // --- Tête (sans cou, posée devant le haut du corps) ---
+  // --- Tête (sans cou), gros museau carré (écran titre, clip image 3) ---
   tete.position.set(0, y0 + 1.34, 0.13);
   haut.add(tete);
   boule(tete, 0.33, peau, 0, 0.06, -0.03, 1.06, 0.92, 1.0); // crâne
   const longMuseau = hippo.museau === 'long';
+  let levre, avant;
   if (longMuseau) {
-    // Orange : long museau qui finit par un gros bout rose saumon, avec ses 2 narines.
-    boule(tete, 0.26, peau, 0, -0.05, 0.36, 0.98, 0.85, 1.35);
+    // Orange : long museau carré qui finit par un gros bout rose saumon, avec ses 2 narines.
+    boule(tete, 0.29, peau, 0, -0.06, 0.38, 1.0, 0.82, 1.3, carree);
     const nez = mat(hippo.nez);
-    boule(tete, 0.2, nez, 0, -0.04, 0.66, 1.08, 0.98, 0.45);
+    boule(tete, 0.22, nez, 0, -0.04, 0.72, 1.08, 0.92, 0.42, carree);
     const narine = mat(new THREE.Color(hippo.nez).multiplyScalar(0.62));
-    for (const s of [-1, 1]) boule(tete, 0.034, narine, s * 0.08, 0.0, 0.745, 1, 1.2, 0.5, petite);
+    for (const s of [-1, 1]) boule(tete, 0.036, narine, s * 0.09, 0.0, 0.81, 1, 1.2, 0.5, petite);
+    levre = -0.06 - 0.29 * 0.82 + 0.02; avant = 0.66; // sous le bout du museau
   } else {
-    // Vert et gris : museau carré, plat ; bleu : museau plus rond.
-    const carre = hippo.museau === 'carre';
-    boule(tete, 0.3, peau, 0, -0.07, 0.27, carre ? 1.18 : 1.1, carre ? 0.82 : 0.86, carre ? 0.92 : 0.86);
-    for (const s of [-1, 1]) boule(tete, 0.042, fonce, s * 0.1, 0.13, 0.47, 1, 0.7, 0.9, petite); // narines sur le dessus
+    // Vert, bleu, gris : gros museau carré, plat devant ; 2 narines sur le dessus, vers l'avant.
+    const sx = hippo.museau === 'carre' ? 1.3 : 1.2;
+    boule(tete, 0.33, peau, 0, -0.08, 0.3, sx, 0.84, 0.95, carree);
+    for (const s of [-1, 1]) boule(tete, 0.05, fonce, s * 0.12, 0.17, 0.52, 1, 0.65, 0.9, petite);
+    levre = -0.08 - 0.33 * 0.84 + 0.02; avant = 0.55; // sous le bord avant du museau
   }
-  // Bouche et dents : 2 dents du haut, carrées, qui dépassent sous le bord avant du museau (la lèvre du haut).
-  const levre = longMuseau ? -0.17 : -0.2, avant = longMuseau ? 0.62 : 0.53;
-  const grandes = hippo.dents === 'grandes', ecartDents = hippo.nom === 'bleu' ? 0.1 : grandes ? 0.075 : 0.055;
-  const hDent = grandes ? 0.12 : 0.08;
+  const grandes = hippo.dents === 'grandes', ecartDents = hippo.nom === 'bleu' ? 0.11 : grandes ? 0.08 : 0.06;
+  const hDent = hippo.nom === 'gris' ? 0.16 : grandes ? 0.12 : 0.085; // gris : longues dents, comme des défenses
   if (hippo.bouche === 'ouverte') {
-    // Gris : bouche ouverte de travers sous le museau, intérieur rouge foncé ; les dents pendent dedans, en haut.
-    const o = boule(tete, 0.19, mat('#7b3a43'), 0.02, levre - 0.09, avant - 0.08, 1.25, 0.42, 0.5);
+    const o = boule(tete, 0.2, mat('#7b3a43'), 0.02, levre - 0.1, avant - 0.1, 1.3, 0.42, 0.5);
     o.rotation.z = 0.16;
   } else {
-    // Les autres : une fine bouche sombre juste sous les dents.
-    boite(tete, mat(corps.clone().multiplyScalar(0.45)), 0, levre - hDent + 0.005, avant - 0.06, longMuseau ? 0.26 : 0.34, 0.016, 0.02, longMuseau ? 0.1 : 0);
+    boite(tete, mat(corps.clone().multiplyScalar(0.45)), 0, levre - hDent + 0.005, avant - 0.06, longMuseau ? 0.28 : 0.38, 0.016, 0.02, longMuseau ? 0.1 : 0);
   }
-  for (const s of [-1, 1]) boite(tete, blanc, s * ecartDents, levre - hDent / 2 + 0.02, avant - 0.02, grandes ? 0.1 : 0.07, hDent, 0.035, hippo.bouche === 'ouverte' ? 0.16 : 0);
+  for (const s of [-1, 1]) boite(tete, blanc, s * ecartDents, levre - hDent / 2 + 0.02, avant - 0.03, grandes ? 0.1 : 0.075, hDent, 0.035, hippo.bouche === 'ouverte' ? 0.16 : 0);
   // Yeux.
   const oeil = (x, y, z, r, rp) => { boule(tete, r, blanc, x, y, z); boule(tete, rp, noir, x * 1.02, y + r * 0.05, z + r * 0.78, 1, 1, 0.55, petite); };
-  if (hippo.yeux === 'enormes') for (const s of [-1, 1]) oeil(s * 0.13, 0.32, 0.1, 0.15, 0.085);  // bleu : gros yeux globuleux sur le dessus
-  else if (hippo.yeux === 'cote') for (const s of [-1, 1]) oeil(s * 0.26, 0.16, 0.12, 0.06, 0.035); // gris : petits yeux sur le côté
-  else for (const s of [-1, 1]) oeil(s * 0.12, 0.27, 0.16, 0.075, 0.042);                         // vert, orange : petits yeux sur le dessus
+  if (hippo.yeux === 'enormes') for (const s of [-1, 1]) oeil(s * 0.13, 0.32, 0.1, 0.15, 0.085);
+  else if (hippo.yeux === 'cote') for (const s of [-1, 1]) oeil(s * 0.26, 0.16, 0.12, 0.06, 0.035);
+  else for (const s of [-1, 1]) oeil(s * 0.12, 0.27, 0.16, 0.075, 0.042);
   if (hippo.sourcils) for (const s of [-1, 1]) boite(tete, noir, s * 0.13, 0.37, 0.19, 0.13, hippo.nom === 'orange' ? 0.04 : 0.022, 0.03, s * -0.28);
   // Oreilles.
   for (const s of [-1, 1]) {
@@ -231,23 +240,50 @@ export function creerPersonnage(THREE, cfg, hippo) {
     else boule(tete, 0.06, fonce, s * 0.27, 0.27, -0.1, 1, 1.1, 0.6);
   }
 
-  // Taille : on ramène la hauteur (oreilles comprises) à config.personnages.taille.
-  g.updateMatrixWorld(true);
-  const h = new THREE.Box3().setFromObject(g).max.y;
-  const echelle = P.taille / h;
-  const racine = new THREE.Group(); racine.add(g); g.scale.setScalar(echelle);
+  // Taille : on ramène la hauteur (oreilles comprises, sans les bras) à config.personnages.taille.
+  racine.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(g);
+  const echelle = P.taille / box.max.y;
+  g.scale.setScalar(echelle);
+  racine.updateMatrixWorld(true);
 
-  // Jauge : couleur normale → teinte intermédiaire relevée sur la vidéo (fessesMilieu) → rouge (pets.rougeFesses).
+  // --- Bras longs et fins, mains posées sur le dessus du boudin (clip : images 1, 2, 3). Construits dans le repère du
+  // hippo (en mètres), de l'épaule jusqu'à la main. ---
+  const pieds = placeDessin(0, cfg), { rayon, rayonBoudin: rb } = cfg.radeau, rh = rb * 0.55; // boudin du dessus (creerRadeauVisuel)
+  const d = Math.abs(P.mains.rayon - (rayon - rh));
+  const yBoudin = (d < rh ? rb - rh + Math.sqrt(rh * rh - d * d) : 0.07) - pieds.y; // surface sous la main (boudin ou plancher), au-dessus des pieds
+  const devant = Math.hypot(pieds.x, pieds.z) - P.mains.rayon; // de ses pieds jusqu'aux mains, vers le centre
+  for (const [k, s] of [[0, -1], [1, 1]]) {
+    const epaule = haut.localToWorld(epaules[k].clone()); // repère de la racine (encore sans position ni rotation)
+    const main = new THREE.Vector3(s * P.mains.ecart, yBoudin + 0.03, devant);
+    const coude = epaule.clone().lerp(main, 0.5).add(new THREE.Vector3(s * 0.09, 0.04, 0)); // coude un peu écarté
+    membre(racine, 0.05, peau, epaule, coude);
+    membre(racine, 0.045, peau, coude, main);
+    boule(racine, 0.075, peau, main.x, main.y, main.z + 0.02, 1.0, 0.55, 1.2); // main à plat sur le boudin
+  }
+  // Point de départ du jet : juste sous les fesses (repère de la racine).
+  const fesses = corpsG.localToWorld(new THREE.Vector3(0, 0.4, -0.52 * L)).clone();
+
+  // Jauge : couleur normale → teinte intermédiaire relevée sur la vidéo (fessesMilieu) → rouge (pets.rougeFesses), au milieu
+  // de chaque fesse ; les bords gardent la couleur du corps (fondu).
   const normal = corps.clone(), milieu = new THREE.Color(hippo.fessesMilieu), rouge = new THREE.Color(cfg.pets.rougeFesses);
+  const actuelle = new THREE.Color(), tmp = new THREE.Color(), cols = fessesGeo.attributes.color;
+  let dernier = -1;
+  function rougir(k) {
+    const t = Math.max(0, Math.min(1, k)), m = P.milieuFesses;
+    if (t === dernier) return;
+    dernier = t;
+    if (t <= m) actuelle.lerpColors(normal, milieu, t / m); else actuelle.lerpColors(milieu, rouge, (t - m) / (1 - m));
+    for (let i = 0; i < poids.length; i++) { tmp.lerpColors(normal, actuelle, poids[i]); cols.setXYZ(i, tmp.r, tmp.g, tmp.b); }
+    cols.needsUpdate = true;
+  }
+  rougir(0);
   return {
     groupe: racine,
-    /** 0 = couleur normale, 1 = entièrement rouges. */
-    rougir(k) {
-      const t = Math.max(0, Math.min(1, k)), m = P.milieuFesses;
-      if (t <= m) fessesMat.color.lerpColors(normal, milieu, t / m);
-      else fessesMat.color.lerpColors(milieu, rouge, (t - m) / (1 - m));
-    },
-    couleurFesses: () => fessesMat.color,
+    fesses,
+    rougir,
+    /** Couleur des fesses au milieu (là où la jauge se voit le mieux). */
+    couleurFesses: () => actuelle,
     liberer() { geos.forEach((x) => x.dispose()); mats.forEach((x) => x.dispose()); },
   };
 }
@@ -273,8 +309,9 @@ export function creerNuages(THREE, cfg, scene, { lite = false } = {}) {
     sh.fragmentShader = sh.fragmentShader
       .replace('void main() {', 'uniform vec3 uBord;\nvoid main() {')
       .replace('#include <opaque_fragment>', `float bord = pow(clamp(1.0 - abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), ${B.finesse.toFixed(3)});
+outgoingLight = mix(outgoingLight, diffuseColor.rgb, ${n.plat.toFixed(3)});
 outgoingLight = mix(outgoingLight, uBord, bord * ${B.clair.toFixed(3)});
-${transparent ? `diffuseColor.a *= 1.0 - bord * ${B.transparence.toFixed(3)};` : ''}
+${transparent ? `diffuseColor.a *= ${n.coeur.toFixed(3)} * (1.0 - bord * ${B.transparence.toFixed(3)});` : ''}
 #include <opaque_fragment>`);
   };
   mat.customProgramCacheKey = () => 'nuage-fumee-' + transparent;
@@ -288,19 +325,22 @@ ${transparent ? `diffuseColor.a *= 1.0 - bord * ${B.transparence.toFixed(3)};` :
   for (let i = 0; i < max; i++) inst.setColorAt(i, couleurs[0]);
   inst.count = 0;
   scene.add(inst);
-  let prochaine = 0;
+  let prochaine = 0, temps = 0;
   const restes = new Map(); // fraction de boule à lâcher, par point de départ (un par joueur)
+  const phases = new Map(); // ondulation de chaque jet (un par joueur)
   return {
     /** Lâche des boules depuis `point` (monde), vers `dir` (monde, horizontale), pendant dt secondes de pet. */
     lacher(point, dir, vRadeau, dt, cle = 0) {
       let reste = (restes.get(cle) || 0) + dt * n.parSeconde;
+      if (!phases.has(cle)) phases.set(cle, Math.random() * 7);
+      const ond = Math.sin((temps * 2 * Math.PI) / n.ondulePeriode + phases.get(cle)) * n.ondule; // le jet ondule de côté
       while (reste >= 1) {
         reste -= 1;
         const b = bulles[prochaine]; prochaine = (prochaine + 1) % max; // la plus vieille boule est réutilisée
         b.p.copy(point).add(s.set((Math.random() - 0.5) * 0.12, (Math.random() - 0.5) * 0.1, (Math.random() - 0.5) * 0.12));
         b.dx = dir.x; b.dz = dir.z;
         b.va = n.vitesse * (0.85 + Math.random() * 0.3);
-        b.vs = (Math.random() * 2 - 1) * n.etalement;
+        b.vs = (Math.random() * 2 - 1) * n.etalement + ond;
         b.vr.set(vRadeau.x, 0, vRadeau.z);
         b.vy = 0.2 + Math.random() * 0.25;
         b.vie = 0; b.duree = n.duree * (0.85 + Math.random() * 0.3);
@@ -310,6 +350,7 @@ ${transparent ? `diffuseColor.a *= 1.0 - bord * ${B.transparence.toFixed(3)};` :
     },
     /** Fait vivre les boules. */
     maj(dt, eau) {
+      temps += dt;
       const fj = Math.exp(-n.freinJet * dt), fc = Math.exp(-n.freinCotes * dt);
       let w = 0; // les boules vivantes sont rangées au début : on ne dessine que celles-là
       for (let i = 0; i < max; i++) {

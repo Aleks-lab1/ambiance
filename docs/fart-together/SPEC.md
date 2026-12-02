@@ -1,6 +1,6 @@
 # SPEC : recréer « Fart Together » dans Ambiance
 
-**Statut : validée par l'utilisateur (réponses en sections 14 à 19).**
+**Statut : validée par l'utilisateur (réponses en sections 14 à 20).**
 
 Légende utilisée partout dans ce document :
 
@@ -589,3 +589,73 @@ Toujours : **ne pas toucher à la physique ni aux contrôles.**
 5. **Le nuage de près** : quelques images où un jet passe près de la caméra, pour voir la forme des « boules » de fumée et
    leur transparence.
 6. **Glisser et péter à la fois** : quelques images où un hippo glisse en pétant, pour voir d'où part le jet.
+
+---
+
+## 20. Clip du vrai jeu (3 captures d'un clip TikTok) et réponses de l'utilisateur
+
+**Nouvelles références** : 3 captures d'un clip du vrai jeu (téléphone, 1080 × 2340). Les bandeaux du téléphone et la caméra du
+streamer les recouvrent en partie : ignorés. Elles remplacent les 6 gros plans demandés en section 19.
+
+### Ce que montrent les captures (vérifié, avec mesures)
+- **Pose** : les hippos sont **hors du radeau, sur le rebord extérieur** : pieds dans l'eau contre la bande turquoise (image 3,
+  hippo bleu : on voit ses pieds dans l'eau, le boudin devant son ventre), corps penché vers le centre, **mains posées sur le
+  boudin** (ou sur le bord du plancher), fesses vers l'extérieur, au-dessus de l'eau. Image 2 : l'orange, de face, s'appuie des
+  deux mains sur le boudin, coudes écartés. Images 1 et 3 : l'orange (qui glisse, de côté) tend un bras vers l'avant.
+- **Fesses rouges** : le gris a **les fesses rouges** sur les images 1 et 3 : deux lobes arrondis sur l'arrière de son corps,
+  ombrés comme le corps. Ce ne sont pas des poignées : les poignées du radeau sont des cylindres rouges avec un anneau clair,
+  posés sur le boudin (même rouge, autre forme). Mesures : **#c01e19** (fesse éclairée, image 1), #ab0407 (dans l'ombre),
+  #ac1006 (image 3). Poignées : #b30a02 à #d10604.
+- **Fesses de l'orange** (image 3) : **roses** (#fd676e au milieu), avec un **fondu** vers l'orange du corps sur les bords
+  (#ff8752). La couleur de la jauge est donc plus forte au milieu de chaque fesse et se fond dans le corps sur les bords.
+- **Nuage** (images 1 et 3) : vert vif, **très doux, d'un seul tenant** (on ne voit pas de boules) : cœur #acfe06 à #aafb00,
+  côté à l'ombre #9aea00, bord #c4ffa4 qui se mélange au fond. Il **part juste sous les fesses** en un col étroit puis
+  s'élargit en gros nuage.
+- **Museaux** : gros, **carrés**, plats devant (vert : comme un groin, 2 grosses narines ; image 3). Le grand trait blanc sous
+  le gris sur l'image 3 est **l'œil du hippo bleu** devant lui, pas une défense ; le gris a ses 2 grandes dents du haut.
+- **Taille** : un hippo fait environ un tiers de la largeur du radeau (image 1) et la moitié de son diamètre en hauteur.
+- **Autres remarques (non appliquées)** : l'hippo du streamer (orange) a un **épais contour noir** (images 1 et 3, et déjà
+  dans la vidéo turque) : sans doute « ton personnage ». Les couleurs du clip sont plus saturées (orange #fe9103 au lieu de
+  #e69b6a mesuré sur la vidéo) : autre capture, autres réglages d'écran ; on garde les couleurs de la vidéo.
+
+### Réponses de l'utilisateur
+1. **Pieds** : au bord extérieur, **environ 1,4 m**, pour le dessin ET pour la position utilisée par la physique : **un seul
+   réglage**, `joueurs.place` (1,4 m). Poids et poussée s'appliquent à 1,4 m ; le hippo est dessiné à cette place, le corps
+   penché au-dessus du boudin, les pieds 0,2 m plus loin (`personnages.piedsDehors`) pour être dans l'eau contre le radeau
+   (à 1,4 m tout juste, ils seraient dans le boudin : le radeau fait 1,5 m de rayon).
+2. **Rouge final** : le rouge des fesses du gris, **#c01e19** (image 1), pour le 100 % de la jauge de chaque hippo.
+   **PROVISOIRE** tant qu'il n'y a pas d'image plus nette.
+3. **Nuage** : réglages de la section 19 gardés ; **mode allégé gardé** pour les appareils lents.
+4. **Glisser et péter** : jet vers l'extérieur du radeau, **PROVISOIRE**.
+
+### Corrections faites
+- **Pose** : hippos hors du radeau, pieds dans l'eau, tout le corps penché vers le centre (`pencheCorps` 8°) et le haut du
+  corps encore un peu (`penche` 14°).
+- **Bras** longs et fins (coude un peu écarté), **mains posées sur le boudin**, côté intérieur (`personnages.mains`).
+- **Museaux** plus grands et **carrés** (boule « carrée » aux bords arrondis), 2 narines sur le dessus vers l'avant ; dents
+  sous le bord avant du museau (plus longues pour le gris).
+- **Corps plus massifs** (un tiers de la largeur du radeau), **fesses** en 2 gros lobes qui dépassent.
+- **Fesses** : normale → teinte intermédiaire relevée → **#c01e19** ; la couleur est au milieu de chaque fesse et se fond dans
+  la couleur du corps sur les bords (comme l'orange de l'image 3).
+- **Nuage** : ombrage très doux (`plat`) pour que les boules se fondent en une seule masse, milieu légèrement transparent
+  (`coeur` : l'eau et son écume se voient là où le jet est mince), jet qui ondule (`ondule`, `ondulePeriode`), bords moins
+  clairs (pour ne plus dessiner un cercle autour de chaque boule), départ **juste sous les fesses**.
+
+### Physique : conséquence de la place à 1,4 m (mesurée)
+- Avec le radeau de 120 kg, **4 joueurs serrés du même côté retournent le radeau** (le bras de levier passe de 1,18 à 1,4 m).
+  Règle « sans chavirer » (section 17) : **masse du radeau portée à 160 kg** (PROVISOIRE). Les 4 serrés : il penche de 8,9°
+  (au plus 10°, 11,2° s'ils pètent tous contre le mur).
+- Les 4 cas se comportent comme avant : a) face à face et d) 4 répartis : immobile, pas de rotation ; b) même côté : tout
+  droit (2,7 m en 2 s, au lieu de 3,1 m : radeau plus lourd) ; c) côtés voisins : en diagonale, pas de rotation. Un seul qui
+  pète pendant qu'un autre est ailleurs : le radeau tourne toujours (10° et 13° en 2 s, au lieu de 14° et 18°).
+- Pet maintenu seul : 1,7 m/s au bout de 2,5 s (2,1 m/s avant).
+
+### Ce qui diffère encore
+- **Fesses de l'orange au rouge** : roses dans le clip (#fd676e), rouge-orangé chez nous (mélange vers #c01e19).
+- **Contour noir** du hippo du joueur : pas ajouté (interface, à confirmer).
+- **Nuage** : on devine encore un peu les boules au bord ; l'écume vue à travers les jets de la vidéo est le sillage du radeau,
+  qui viendra avec l'eau et l'écume.
+- **Bras** : pas d'animation (l'orange tend un bras en glissant sur les images 1 et 3).
+- **Bande turquoise** : dans le clip, elle dépasse du boudin et les pieds peuvent s'y poser ; notre radeau ne l'a pas (le
+  radeau n'est pas dans cette étape).
+- **Vitesse** dans le navigateur de test (sans carte graphique), 4 joueurs qui pètent : 7 images/s (25 en mode allégé).

@@ -16,7 +16,8 @@ export const CONFIG = {
   radeau: {
     rayon: 1.5,           // rayon extérieur, boudin compris (m)
     rayonBoudin: 0.32,    // épaisseur du boudin (rayon du « tube », m) : le radeau fait 2 × 0,32 = 0,64 m de haut
-    masse: 120,           // masse du radeau seul (kg) ; chaque joueur ajoutera joueurs.masse
+    masse: 160,           // PROVISOIRE : masse du radeau seul (kg) ; chaque joueur ajoute joueurs.masse. 160 et non 120 depuis que les
+                          // joueurs sont à 1,4 m (SPEC.md §20) : avec 120 kg, 4 joueurs serrés du même côté retournaient le radeau
     frottement: 0.4,      // frottement contre les murs et le sol (0 = savon, 1 = caoutchouc)
     rebond: 0.15,         // rebond contre les murs et le sol (0 = mou, 1 = super-balle)
     amortissementAir: 0.02,     // freinage dans l'air (déplacement)
@@ -46,6 +47,8 @@ export const CONFIG = {
     max: 4,               // 1 à 4 joueurs sur le radeau (nombre choisi au lancement)
     vitesseGlisse: 2.5,   // PROVISOIRE : vitesse de glisse le long du bord, joystick à fond (m/s)
     zoneMorte: 0.2,       // PROVISOIRE : sous 20 % de course du joystick (gauche/droite), le joueur ne bouge pas
+    place: 1.4,           // distance du centre du radeau où se tient un joueur (m), environ, donnée par l'utilisateur (SPEC.md §20) :
+                          // son poids et sa poussée s'appliquent là, et son hippo y est dessiné (sur le rebord extérieur)
     masse: 60,            // PROVISOIRE : poids d'un joueur (kg), ajouté à la masse du radeau à sa place (0 = il ne pèse rien)
     seTraversent: true,   // PROVISOIRE : les joueurs se traversent en glissant (false = ils se bloquent l'un l'autre)
     largeur: 0.8,         // PROVISOIRE : place prise par un joueur sur le bord (m) — sert seulement si seTraversent = false
@@ -68,11 +71,13 @@ export const CONFIG = {
         museau: 'long', yeux: 'petits', sourcils: true, oreilles: 'pointues', dents: 'petites', bouche: 'fine' },
     ],
     traitVentre: '#7a3b2e', // trait courbe rouge foncé sur le ventre (et nombril), comme sur l'écran titre
-    // Où ils se tiennent (SPEC.md §19, réponse A) : debout SUR le boudin, à la place utilisée par la physique (1,18 m du centre),
-    // le corps dépassant un peu vers l'extérieur au-dessus de l'eau. false = debout sur le plancher, contre le bord intérieur.
-    surLeBoudin: true,
+    // Pose en jeu (SPEC.md §20, clip du vrai jeu) : sur le rebord extérieur, le corps à la place du joueur (joueurs.place),
+    // les pieds un peu plus loin, dans l'eau contre le radeau, penchés vers le centre, les mains posées sur le boudin.
+    piedsDehors: 0.2,     // PROVISOIRE : les pieds sont à cette distance (m) au-delà de joueurs.place (1,4 + 0,2 = 1,6 m : juste hors du radeau)
+    pencheCorps: 8,       // PROVISOIRE : tout le corps penché vers le centre, depuis les pieds (degrés)
+    mains: { ecart: 0.4, rayon: 1.17 }, // PROVISOIRE : mains posées sur le boudin, côté intérieur (écart de chaque côté et distance du centre, m)
     taille: 1.5,          // hauteur d'un hippo, oreilles comprises (m) : la moitié du diamètre du radeau (écran titre, vue de dessus)
-    penche: 18,           // PROVISOIRE : légèrement penché en avant, vers le centre du radeau (degrés)
+    penche: 14,           // PROVISOIRE : le haut du corps se penche encore un peu plus, depuis les hanches (degrés)
     milieuFesses: 0.5,    // PROVISOIRE : moment de la jauge où les fesses ont la teinte « fessesMilieu » (0 = normales, 1 = rouges)
     tourneEnGlissant: 90, // PROVISOIRE : en glissant autour du radeau, le corps se tourne de côté (degrés), puis revient face au centre
     vitesseTourne: 8,     // PROVISOIRE : vitesse à laquelle il se tourne (plus = plus vif)
@@ -102,17 +107,17 @@ export const CONFIG = {
     dureeVidange: 3,      // PROVISOIRE : secondes de pet pour que les fesses deviennent entièrement rouges
     dureeRecuperation: 1.5, // PROVISOIRE : secondes pour que des fesses entièrement rouges retrouvent leur couleur (plus court que la vidange)
     repartSiMaintenu: true, // PROVISOIRE : bouton resté enfoncé pendant le blocage → le pet repart tout seul (false = il faut relâcher puis réappuyer)
-    rougeFesses: '#e3262f', // PROVISOIRE : rouge des fesses quand elles sont « vides »
+    rougeFesses: '#c01e19', // PROVISOIRE : rouge des fesses « vides » (100 % de la jauge), mesuré sur les fesses du hippo gris (clip, image 1)
     // Le nuage du pet (SPEC.md §4.1 et §18) : de longs jets denses de petites boules vert fluo, qui ralentissent, se posent
     // sur l'eau, y restent longtemps et s'étalent sur les côtés.
     nuage: {
       couleurs: ['#a6f507', '#b4ff0c'], // cœur des jets, mesuré sur la vidéo (49 s ; #9de111 sur les captures, plus petites)
       parSeconde: 90,     // PROVISOIRE : boules lâchées par seconde et par joueur qui pète (plus = jet plus dense)
       taille: [0.17, 0.27], // PROVISOIRE : rayon d'une boule à sa naissance (m) : dès les fesses, le jet est large comme les hanches
-      grossit: 1.7,       // PROVISOIRE : une boule finit ce nombre de fois plus grosse qu'à sa naissance
+      grossit: 1.55,      // PROVISOIRE : une boule finit ce nombre de fois plus grosse qu'à sa naissance
       vitesse: 4.5,       // PROVISOIRE : vitesse de départ d'une boule (m/s), vers l'arrière du joueur
       freinJet: 1.3,      // PROVISOIRE : freinage le long du jet (par seconde) : le jet s'allonge puis s'arrête sur l'eau
-      etalement: 0.4,     // PROVISOIRE : vitesse sur les côtés (m/s, au hasard à gauche ou à droite du jet) : le jet s'élargit en vieillissant
+      etalement: 0.3,     // PROVISOIRE : vitesse sur les côtés (m/s, au hasard à gauche ou à droite du jet) : le jet s'élargit en vieillissant
       freinCotes: 0.12,   // PROVISOIRE : freinage sur les côtés, faible : le nuage continue de s'étaler tant qu'il reste sur l'eau
       duree: 4.5,         // PROVISOIRE : durée de vie d'une boule (s) : elle reste longtemps sur l'eau
       max: 1700,          // au plus 1 700 boules à l'écran (4 joueurs × 90/s × 4,5 s)
@@ -120,11 +125,16 @@ export const CONFIG = {
       // Bords des jets comme de la fumée (SPEC.md §19) : plus clairs et un peu transparents (on voit l'eau à travers).
       bord: {
         couleur: '#d6f7b7', // teinte claire relevée sur les jets de la vidéo (49 s)
-        clair: 0.65,      // PROVISOIRE : part de cette teinte tout au bord d'une boule (0 = pas plus clair, 1 = entièrement)
+        clair: 0.3,       // PROVISOIRE : part de cette teinte tout au bord d'une boule (0 = pas plus clair, 1 = entièrement)
         transparence: 0.75, // PROVISOIRE : transparence tout au bord d'une boule (0 = opaque, 1 = invisible) ; le cœur reste opaque
         finesse: 2.6,     // PROVISOIRE : plus = seul l'extrême bord change, moins = l'effet gagne vers le centre
         enLeger: false,   // en mode allégé (vieilles télés) : pas de transparence (plus rapide), seulement le bord plus clair
       },
+      // Rubans continus (SPEC.md §20) : les boules se fondent les unes dans les autres au lieu de se voir une à une.
+      plat: 0.7,          // PROVISOIRE : ombrage très doux (0 = boules bien ombrées, 1 = couleur unie) : le nuage forme une seule masse
+      coeur: 0.86,        // PROVISOIRE : opacité d'une boule en son milieu (1 = opaque) : là où le jet est mince, on voit l'écume au travers
+      ondule: 0.55,       // PROVISOIRE : le jet ondule de côté (m/s) : rubans irréguliers
+      ondulePeriode: 1.3, // PROVISOIRE : durée d'une ondulation (s)
       // PROVISOIRE (SPEC.md §19) : en glissant (corps tourné de côté) et en pétant à la fois, le jet part quand même vers
       // l'extérieur du radeau. false = le jet suit les fesses (sort sur le côté quand le corps est tourné).
       jetVersExterieur: true,
