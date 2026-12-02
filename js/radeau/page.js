@@ -1,8 +1,14 @@
 // Jeu du radeau : la page du site (#/radeau). Elle charge le moteur 3D seulement quand on l'ouvre
 // (Three.js + Rapier ≈ 3 Mo, gardés ensuite par le service worker), et l'arrête proprement quand on la quitte.
+// Enchaînement des écrans (SPEC.md §27) : écran titre (« Jouer ») → nombre de joueurs → choix de l'animal → partie
+// (pause : Reprendre / Recommencer / Quitter) → arrivée (temps, meilleur temps, Rejouer / Quitter). Le moteur 3D tourne dès
+// l'écran titre (la scène sert de fond à tous les écrans) : on ne recharge jamais la 3D d'un écran à l'autre.
 import { h, setText, topbar } from '../ui.js';
+import { get, set } from '../store.js';
+import { celebrate } from '../podium.js';
 import { peutAfficher3d } from './rendu.js';
 import { debloquerSon, sonCoupe, couperSon, prechargerSons } from './audio.js';
+import { creerMenus } from './menus.js';
 import { CONFIG } from './config.js';
 
 /**
@@ -25,32 +31,64 @@ export function start(ctx) {
   }
   majSon();
   ctx.root.append(topbar(ctx, { title: 'Radeau 3D (en construction)', emoji: '🚢', right: son }), zone);
-  let jeu = null, fini = false;
   if (!peutAfficher3d()) {
     zone.append(h('div', { class: 'r3d-msg' }, 'Cet écran ne sait pas afficher la 3D (il faut WebGL 2 et WebAssembly). Essaie avec un navigateur plus récent.'));
     return () => {};
   }
-  // Le moteur 3D et les pets (fichiers audio, SPEC.md §25) se chargent pendant qu'on choisit le nombre de joueurs.
+  // Le moteur 3D et les pets (fichiers audio, SPEC.md §25) se chargent pendant l'écran titre.
   prechargerSons(CONFIG);
-  const module = import('./jeu.js');
-  import('./physique.js').then((m) => m.chargerPhysique()).catch(() => {});
-  const msg = h('div', { class: 'r3d-msg' }, 'Chargement du moteur 3D…');
-  function lancer(n) {
+  let jeu = null, fini = false, fete = null;
+  const menus = creerMenus(zone, { cfg: CONFIG });
+  const msg = h('div', { class: 'r3d-charge' }, 'Chargement du moteur 3D…');
+  zone.append(msg);
+  const moteur = import('./jeu.js')
+    .then((m) => m.demarrer(zone, { lite: document.documentElement.classList.contains('lite'), debug: avecDebug(ctx), ecran: 'titre', onArrivee, onPause }))
+    .then((j) => {
+      if (fini) { j.arreter(); return null; }
+      jeu = j; msg.remove();
+      window.__radeauMoteur = j; // le moteur, dès l'écran titre (tests)
+      return j;
+    })
+    .catch((e) => { console.error(e); setText(msg, 'Impossible de démarrer la 3D sur cet écran.'); msg.classList.add('erreur'); return null; });
+
+  // Meilleur temps, gardé dans l'appareil (un par parcours ; le parcours d'essai est PROVISOIRE).
+  const cleRecord = `${CONFIG.interface.record}:essai`;
+  const arreterFete = () => { if (fete) { fete(); fete = null; } };
+
+  function titre() { menus.titre({ onJouer }); }
+  function onJouer() {
     debloquerSon(); // pendant l'appui : le son peut démarrer (règle des navigateurs mobiles)
-    choix.remove(); zone.append(msg);
-    module
-      .then((m) => m.demarrer(zone, { lite: document.documentElement.classList.contains('lite'), debug: avecDebug(ctx), nbJoueurs: n }))
-      .then((j) => {
-        if (fini) { j.arreter(); return; }
-        jeu = j; msg.remove();
-        window.__radeau = j; // pour les tests et pour régler la physique depuis la console
-      })
-      .catch((e) => { console.error(e); setText(msg, 'Impossible de démarrer la 3D sur cet écran.'); });
+    menus.nombre({ onChoix, onRetour: titre });
   }
-  // Au lancement : combien de joueurs sur le radeau (1 à 4) ?
-  const choix = h('div', { class: 'r3d-choix' },
-    h('b', null, 'Combien de joueurs ?'),
-    h('div', { class: 'r3d-choix-btns' }, ...[1, 2, 3, 4].map((n) => h('button', { class: 'btn btn-primary btn-big', onclick: () => lancer(n) }, n === 1 ? '1 joueur' : `${n} joueurs`))));
-  zone.append(choix);
-  return () => { fini = true; if (jeu) jeu.arreter(); if (window.__radeau === jeu) delete window.__radeau; };
+  function onChoix(n) {
+    menus.choix(n, { portraits: moteur.then((j) => (j ? j.portraits() : null)), onFini: lancer, onRetour: onJouer });
+  }
+  function lancer(hippos) {
+    menus.fermer();
+    moteur.then((j) => {
+      if (!j || fini) return;
+      j.partie(hippos);
+      window.__radeau = j; // pour les tests et pour régler la physique depuis la console
+    });
+  }
+  function onPause() {
+    if (!jeu || jeu.mode !== 'jeu') return;
+    jeu.pause(true);
+    menus.pause({ onReprendre, onRecommencer, onQuitter });
+  }
+  function onReprendre() { menus.fermer(); jeu.pause(false); }
+  function onRecommencer() { arreterFete(); menus.fermer(); jeu.recommencer(); }
+  function onQuitter() { arreterFete(); delete window.__radeau; jeu.titre(); titre(); }
+  function onArrivee({ temps }) {
+    const avant = get(cleRecord, null), nouveau = !(avant > 0) || temps < avant;
+    if (nouveau) set(cleRecord, temps);
+    fete = celebrate(); // confettis, fanfare et applaudissements d'Ambiance
+    menus.victoire({ temps, meilleur: nouveau ? temps : avant, nouveau, onRejouer: onRecommencer, onQuitter });
+  }
+  titre();
+  return () => {
+    fini = true; arreterFete(); menus.liberer();
+    if (jeu) jeu.arreter();
+    delete window.__radeau; delete window.__radeauMoteur;
+  };
 }

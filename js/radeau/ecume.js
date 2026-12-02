@@ -105,6 +105,8 @@ export function creerEcume(THREE, cfg, scene, { lite = false } = {}) {
       pieds.instanceMatrix.needsUpdate = true;
     },
     boucles: () => boucles.count,
+    /** Nouvelle partie (le radeau revient au départ d'un coup) : plus de sillage, et pas de boucle pour ce saut. */
+    vider() { liste.length = 0; dernier = null; parcouru = 0; boucles.count = 0; },
     liberer() {
       for (const o of objets) { scene.remove(o); o.geometry.dispose(); if (o.material.map) o.material.map.dispose(); o.material.dispose(); if (o.dispose) o.dispose(); }
     },

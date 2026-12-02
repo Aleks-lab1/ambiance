@@ -117,13 +117,116 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
     scene.add(inst); objets.push(inst);
   }
 
+  // ---------- Parcours PROVISOIRE (SPEC.md §27) : départ, 7 points de passage, arrivée. Dessin seulement. ----------
+  const parcours = construireParcours(THREE, scene, cfg, { l, ep, hBord, objets, mats });
+
   return {
     nom: N.nom,
     eau: () => N.eau, // eau plate pour ce niveau (les vagues et les pentes viendront avec les vrais niveaux)
+    /** { depart, arrivee, points } : positions le long du chenal (z, m) ; points = les 7 points de passage. */
+    parcours,
     maj() {},
     liberer() {
       for (const o of objets) { scene.remove(o); o.geometry.dispose(); if (o.dispose) o.dispose(); }
-      mats.forEach((x) => x.dispose());
+      mats.forEach((x) => { if (x.map) x.map.dispose(); x.dispose(); });
     },
   };
+}
+
+/**
+ * Panneau en planches (texture dessinée) : planches rouge-brun, fond bleu ciel, lettres jaune pâle (portique « START » de
+ * la vidéo, 57,5 s), en police Fredoka. damier = une bande à damier en bas (arrivée). Redessiné quand la police est chargée.
+ */
+function texPanneau(THREE, texte, K, largeur, hauteur, { damier = false } = {}) {
+  const cv = document.createElement('canvas'), W = 512, H = Math.round((W * hauteur) / largeur);
+  cv.width = W; cv.height = H;
+  const c = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  function dessin() {
+    c.clearRect(0, 0, W, H);
+    // Planches : 3 bandes horizontales un peu décalées, traits plus sombres entre elles.
+    c.fillStyle = K.cadre; c.fillRect(0, 0, W, H);
+    c.fillStyle = 'rgba(0, 0, 0, .18)';
+    for (let k = 1; k < 3; k++) c.fillRect(0, (H * k) / 3 - 2, W, 4);
+    c.fillStyle = 'rgba(255, 255, 255, .08)';
+    for (let k = 0; k < 3; k++) c.fillRect(0, (H * k) / 3 + 3, W, 5);
+    // Fond bleu ciel aux coins arrondis.
+    const m = Math.round(H * 0.13), bas = damier ? Math.round(H * 0.2) : 0, r = H * 0.1;
+    c.fillStyle = K.fond;
+    c.beginPath();
+    if (c.roundRect) c.roundRect(m * 1.2, m, W - m * 2.4, H - m * 2 - bas, r); else c.rect(m * 1.2, m, W - m * 2.4, H - m * 2 - bas); // vieux navigateurs
+    c.fill();
+    if (damier) {
+      const n = 16, cw = (W - m * 2.4) / n, y = H - m - bas + 4, ch = (bas - 8) / 2;
+      for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) { c.fillStyle = K.damier[(i + j) % 2]; c.fillRect(m * 1.2 + i * cw, y + j * ch, cw + 0.5, ch + 0.5); }
+    }
+    // Lettres : jaune pâle, contour plus foncé, aussi grandes que le panneau le permet.
+    let taille = Math.round((H - m * 2 - bas) * 0.78);
+    c.font = `700 ${taille}px Fredoka, sans-serif`;
+    while (c.measureText(texte).width > W - m * 4 && taille > 10) { taille -= 2; c.font = `700 ${taille}px Fredoka, sans-serif`; }
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+    const y = m + (H - m * 2 - bas) / 2 + taille * 0.04;
+    c.lineWidth = Math.max(4, taille * 0.12); c.strokeStyle = K.contourLettres; c.strokeText(texte, W / 2, y);
+    c.fillStyle = K.lettres; c.fillText(texte, W / 2, y);
+    tex.needsUpdate = true;
+  }
+  dessin();
+  if (document.fonts && document.fonts.load) document.fonts.load('700 64px Fredoka').then(dessin, () => {});
+  return tex;
+}
+
+/**
+ * Départ, points de passage et arrivée (PROVISOIRES, config.parcours) dans le bassin d'essai : rien de tout cela ne touche à
+ * la physique. Portiques comme celui de la vidéo (deux poteaux et deux barres en bambou jaune, liens orange en X, panneau
+ * suspendu par deux sangles) ; un petit panneau sur la rive gauche pour chaque point de passage (« CHECK POINT » sur la vidéo).
+ */
+function construireParcours(THREE, scene, cfg, { l, ep, hBord, objets, mats }) {
+  const C = cfg.couleurs.parcours, P = cfg.parcours, G = P.portique;
+  const depart = cfg.radeau.depart.z, arrivee = P.arrivee;
+  const points = P.points.map((f) => depart + f * (arrivee - depart));
+  const mat = (cle, opts) => { if (!mats.has(cle)) mats.set(cle, new THREE.MeshLambertMaterial(opts)); return mats.get(cle); };
+  const bambou = mat('p-bambou', { color: C.bambou }), liens = mat('p-liens', { color: C.liens }), sangle = mat('p-sangle', { color: C.sangle });
+  const cadre = mat('p-cadre', { color: C.cadre });
+  const ajoute = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => {
+    const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); scene.add(o); objets.push(o); return o;
+  };
+  // Un lien en X (deux bandes croisées) devant et derrière un bambou.
+  const lienX = (x, y, z, r) => {
+    for (const s of [-1, 1]) for (const a of [Math.PI / 4, -Math.PI / 4]) ajoute(new THREE.BoxGeometry(r * 3.4, r * 0.7, 0.05), liens, x, y, z + s * (r + 0.02), 0, 0, a);
+  };
+  // Panneau : une boîte en planches, la texture sur la face tournée vers `sens` (+1 = vers +z, -1 = vers -z). Une seule
+  // texture par texte (les 7 panneaux des points de passage la partagent).
+  const panneau = (texte, x, y, z, w, hh, sens, opts) => {
+    const cle = 'p-tex-' + texte;
+    if (!mats.has(cle)) mats.set(cle, new THREE.MeshLambertMaterial({ map: texPanneau(THREE, texte, C, w, hh, opts) }));
+    const face = mats.get(cle);
+    const m = [cadre, cadre, cadre, cadre, sens > 0 ? face : cadre, sens > 0 ? cadre : face];
+    return ajoute(new THREE.BoxGeometry(w, hh, 0.14), m, x, y, z);
+  };
+  // Portique : poteaux sur les deux rives (sur la rambarde en bambou), deux barres coupées au milieu, panneau suspendu.
+  const portique = (z, texte, sens, opts) => {
+    const xp = l / 2 + ep / 2, r = G.rayon, H = G.hauteur, [w, hh] = G.panneau;
+    for (const s of [-1, 1]) {
+      ajoute(new THREE.CylinderGeometry(r, r * 1.1, H, 10), bambou, s * xp, H / 2, z);
+      lienX(s * xp, H - 0.75, z, r); lienX(s * xp, H * 0.45, z, r);
+    }
+    const yb = H - 0.75, yh = H - 0.2;
+    for (const [a, b, y] of [[-xp - 0.4, -0.08, yb], [0.08, xp + 0.4, yb], [-xp - 0.2, -xp * 0.35, yh], [xp * 0.4, xp + 0.2, yh]]) {
+      ajoute(new THREE.CylinderGeometry(r * 0.85, r * 0.85, b - a, 10), bambou, (a + b) / 2, y, z, 0, 0, Math.PI / 2);
+    }
+    lienX(-xp * 0.62, yh - 0.25, z, r * 0.85); lienX(xp * 0.7, yh - 0.25, z, r * 0.85);
+    const bas = G.bas, haut = bas + hh;
+    for (const s of [-1, 1]) ajoute(new THREE.BoxGeometry(0.12, yb - haut, 0.04), sangle, s * w * 0.3, (yb + haut) / 2, z);
+    panneau(texte, 0, bas + hh / 2, z, w, hh, sens, opts);
+  };
+  portique(P.portiqueDepart, 'DÉPART', 1);
+  portique(arrivee, 'ARRIVÉE', -1, { damier: true });
+  // Points de passage : un petit panneau sur deux poteaux, sur la rive à gauche quand on avance (x > 0), tourné vers le
+  // radeau qui arrive.
+  const xr = l / 2 + ep + 1.6;
+  points.forEach((z) => {
+    for (const s of [-1, 1]) ajoute(new THREE.CylinderGeometry(0.1, 0.11, 2.6, 8), bambou, xr + s * 1.3, hBord + 1.3, z);
+    panneau('POINT DE PASSAGE', xr, hBord + 2.25, z - 0.12, 3.2, 0.7, -1);
+  });
+  return { depart, arrivee, points };
 }

@@ -243,15 +243,15 @@ export const monJeuOnline = {
   vidéo décrites, mesures de couleurs, questions et **réponses validées de l'utilisateur** en fin de fichier). Une info manque ou
   est floue → poser la question, ne pas deviner. Notre propre nom et nos propres personnages « dans le même style » (pas de copie).
   Prévu en **TV Mode et en Online** ; un seul gros bouton (péter) ; les personnages **glissent autour du bord** du radeau.
-- Étape suivante : **l'interface** (SPEC.md §26 : ce qui est vu sur chaque écran et questions ; **rien à coder avant la
-  validation de l'utilisateur**). Étape faite : **les sons** (SPEC.md §24, pets remplacés par les fichiers de l'utilisateur
-  §25, voir « Sons du radeau » plus bas), après le **design 2/2, radeau, eau, écume,
+- Étape suivante : **les niveaux** (vrai parcours, obstacles, collisions : poser les questions d'abord). Étape faite :
+  **l'interface** (SPEC.md §26 et §27, voir « Interface du radeau » plus bas), après **les sons** (SPEC.md §24, pets
+  remplacés par les fichiers de l'utilisateur §25, voir « Sons du radeau » plus bas), le **design 2/2, radeau, eau, écume,
   décor du niveau 1** (§23 : visuel seulement, collisions inchangées ; défauts notés pour l'étape des niveaux et des
   collisions : mur invisible, tube qui rentre de 10 cm, plateaux aux bords droits, boucles d'écume identiques),
   le design des personnages et du nuage (§18 à §22) et **1 à 4 joueurs sur le même radeau** (§15 à §17),
-  nombre choisi au lancement (« Combien de joueurs ? » dans `page.js`), répartis autour du bord au départ.
-  **4 hippos** (`config.personnages.hippos`, ordre PROVISOIRE J1 vert, J2 bleu, J3 gris, J4 orange ; dans le vrai jeu chacun
-  choisit : écran de sélection à l'étape de l'interface), en formes simples (`creerPersonnage` : corps en poire `LatheGeometry`,
+  nombre choisi sur l'écran « Combien de joueurs ? », répartis autour du bord au départ.
+  **4 hippos** (`config.personnages.hippos` : vert, bleu, gris, orange ; chaque joueur choisit le sien, deux joueurs ne
+  peuvent pas prendre le même : `partie(hippos)`, `hippos[i]` = numéro du hippo du joueur i), en formes simples (`creerPersonnage` : corps en poire `LatheGeometry`,
   tête, museau, narines, dents, yeux, oreilles, trait du ventre en `TubeGeometry`, bras et jambes en capsules), proportions,
   couleurs et détails relevés sur la vidéo et le clip (§20 ; visages : écran titre ; **poses : images de partie seulement**).
   **Un seul réglage de place, `joueurs.place` (1,4 m)** pour la physique (`placeSurBord` : poids et poussée) et le dessin
@@ -299,7 +299,25 @@ export const monJeuOnline = {
   (Three.js, lumières, qualité automatique), `ui.js` (commandes de chaque joueur : manettes, clavier, joystick et bouton « Péter »
   à l'écran pour le joueur 1 ; panneau de mesures et « Relâcher le
   radeau » = outils de réglage), `audio.js` (tous les sons : voir « Sons du radeau »), `jeu.js` (boucle : physique à pas fixe, dessin **interpolé** entre deux pas, caméra derrière le radeau),
-  `page.js` (écran du site, charge `jeu.js` à la demande, `window.__radeau` pour les tests et pour régler depuis la console).
+  `menus.js` (écrans par-dessus la 3D : titre, nombre de joueurs, choix de l'animal, pause, victoire), `hud.js`
+  (affichage pendant la partie), `page.js` (écran du site, enchaînement des écrans, charge `jeu.js` à la demande dès
+  l'écran titre : `window.__radeauMoteur` dès le titre, `window.__radeau` pendant une partie, pour les tests et pour
+  régler depuis la console).
+- **Interface du radeau** (SPEC.md §27, un seul écran, pas d'Online ni de TV Mode pour l'instant) : **un seul moteur 3D du
+  titre à la fin** (la scène sert de fond à tous les écrans), modes `titre` (décor figé, pas de physique : les 4 hippos
+  posés après 6 s de chute silencieuse, `config.interface.titre`), `jeu`, `pause` (tout figé, on redessine seulement),
+  `arrivee` (commandes coupées). Écran titre « Pétaradeau » (`config.interface.nom`, notre nom : ne pas reprendre le logo
+  ni le nom du vrai jeu) + un seul bouton « Jouer » (débloque le son) → « Combien de joueurs ? » → choix de l'animal
+  (chaque joueur rejoint et valide avec SON bouton « péter » clavier ou A de sa manette, change avec SES touches
+  gauche / droite ; souris / doigt = joueur 1 ; portraits rendus par le moteur, `portraits()`) → partie. Affichage :
+  barre de progression (7 points de passage), chrono (temps du jeu, démarre au premier pet de n'importe quel joueur),
+  pseudos « Joueur n » au-dessus de tous les hippos, « ESC Quitter » sur ordinateur seulement, bouton pause rond sur
+  écran tactile. Pause : Échap, Start (`commandes.manette.boutonPause`), bouton ; Reprendre / Recommencer / Quitter
+  (retour au titre). Arrivée : temps, meilleur temps (`store.js`, clé `radeau:record:essai`), `celebrate()` du podium,
+  Rejouer / Quitter. **Parcours PROVISOIRE** (`config.parcours`) dans le bassin d'essai : arrivée à z = 34 m, portiques
+  « DÉPART » / « ARRIVÉE » et panneaux « POINT DE PASSAGE » dessinés seulement (aucune collision). Couleurs :
+  `COULEURS.interface` (passées au CSS en `--r3d-…`) et `COULEURS.parcours`. Styles « Radeau 3D : écrans et affichage
+  de la partie » de `css/style.css` (tailles en `cqh`/`cqw` de `.r3d`, mise en colonne en portrait).
 - Flottaison : en chaque point sous l'eau, poussée = densité × g × surface × profondeur + amortissement de la vitesse du point ;
   freinage horizontal et en rotation proportionnels à la part immergée. **Toujours des forces** (`addForceAtPoint`, remises à zéro
   à chaque pas), jamais des impulsions : Rapier découpe chaque pas en sous-pas (`iterations`) et y répartit les forces avec la
@@ -323,7 +341,7 @@ export const monJeuOnline = {
 - **Sons du radeau** (`audio.js`, réglages : bloc **`sons`** de `config.js`, tous PROVISOIRES, l'utilisateur les règle à
   l'oreille). **Pets = fichiers de l'utilisateur** (`assets/sons/`, SPEC.md §25 : les pets fabriqués « sonnaient comme un
   moteur ») ; **plouf, choc et musique fabriqués avec WebAudio** (§24). Un seul contexte audio, créé **seulement pendant un
-  appui** (`debloquerSon()` : clic « n joueurs » de `page.js`, bouton muet, `pointerdown`/`keydown`) ; page cachée = pause.
+  appui** (`debloquerSon()` : bouton « Jouer » de l'écran titre, bouton muet, `pointerdown`/`keydown`) ; page cachée = pause.
   **Fichiers chargés à l'ouverture de la page** (`prechargerSons(CONFIG)` dans `page.js`, décodés dans un
   `OfflineAudioContext` : pas besoin d'appui) : une voie, **silence du début et de la fin coupé** (le pet long a 0,49 s de
   silence au début), **même niveau** (passage le plus fort sur 50 ms = `NIVEAU`) ; pas encore chargés → rien ne sonne
@@ -560,7 +578,9 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - Après une reprise, un module qui garde quelque chose hors de l'état (WeakMap, variable du module) plante au premier coup s'il
   n'a pas de `restore`.
 - Unités `cqh` : un `<button>` n'est pas un repère de taille valable (tout vaut 0), et le fond d'un repère lui-même ne peut pas
-  utiliser ses propres `cqh` (il prend celui du parent) : positions des dégradés en `%`.
+  utiliser ses propres `cqh` (il prend celui du parent) : positions des dégradés en `%`. Un repère `container-type: size`
+  qui prend sa hauteur par `flex: 1` (base 0 %) a une hauteur « inconnue » : tous ses `cqh` valent 0. Écrire `flex: 1 1 0px`
+  (bug de l'écran du radeau `.r3d`).
 - Écran télé : `tv()` est appelé comme méthode (`this.mod.tv(...)`), `this.view` y désigne bien le module. Le mot masqué de
   Je dessine (« _ _ _ ») est public (tous les devineurs le voient) : le test des secrets l'ignore.
 
@@ -578,8 +598,12 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   l'écran et au clavier ; pets depuis la droite / le haut / un coin, pas de rotation ; réglages PROVISOIRES ; outils cachés sans
   `?debug=1` ; sortie propre, lien des réglages ; **1 à 4 joueurs** : choix au lancement, positions et couleurs, jauges séparées,
   clavier J1-J4, fausses manettes (`navigator.getGamepads` remplacé, `window.__pads`), joueurs qui se traversent, 4 serrés sans
-  chavirer, cas a-d face à face / même côté / côtés voisins / 4 répartis, rotation quand un seul pète). Il faut toucher
-  « 1 joueur » … « 4 joueurs » avant `window.__radeau`. API : `.commande({ x, pete }, i)`, `.placerJoueur(angle, i)`, `.joueur(i)`,
+  chavirer, cas a-d face à face / même côté / côtés voisins / 4 répartis, rotation quand un seul pète) ; **interface**
+  (§27 : titre, nombre, choix de l'animal au clavier / souris / doigt / manettes, hippos uniques, barre, chrono, pseudos,
+  « ESC Quitter » ou bouton pause, pause Échap / Start, Recommencer, Quitter, arrivée, meilleur temps, Rejouer, hauteur des
+  pets = hippo choisi). Pour lancer une partie : `choisir(page, n)` du test (« Jouer », « n joueurs », puis chaque joueur
+  appuie deux fois sur sa touche « péter » : Espace, Entrée, G, K) ou `choisirManettes` (bouton A des fausses manettes),
+  puis attendre `window.__radeau`. API : `.commande({ x, pete }, i)`, `.placerJoueur(angle, i)`, `.joueur(i)`,
   `.joueurs()`, `.nbJoueurs`, `.corps()` (corps Rapier), `.simuler(s)`, `.mesureImages(fps)` et `.leger()` (mode allégé
   automatique), `.jauge(k, i)` (règle les fesses sans péter : elles
   récupèrent ensuite toutes seules, lire la couleur tout de suite), `.vue({ position, cible, seuls })` (caméra fixe dans le

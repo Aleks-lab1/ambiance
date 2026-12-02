@@ -1,5 +1,7 @@
-// Jeu du radeau en 3D (js/radeau/, page #/radeau) : base technique (Three.js + Rapier) et règles validées (SPEC.md §15-§17).
-// Vérifie : choix du nombre de joueurs, chargement du moteur 3D, chute libre (gravité), « plouf », flottaison (Archimède,
+// Jeu du radeau en 3D (js/radeau/, page #/radeau) : base technique (Three.js + Rapier) et règles validées (SPEC.md §15-§27).
+// Vérifie : l'interface (§27 : écran titre « Jouer », nombre de joueurs, choix de l'animal au clavier / à la souris / au
+// doigt / aux manettes, hippos uniques, barre de progression, chrono qui démarre au premier pet, pseudos, « ESC Quitter »
+// ou bouton pause, pause Échap / Start, Recommencer, Quitter, arrivée, meilleur temps, Rejouer), chargement du moteur 3D, chute libre (gravité), « plouf », flottaison (Archimède,
 // poids des joueurs compris), redressement d'un radeau lâché penché, physique à pas fixe (60 pas/s), image dessinée ;
 // un joueur (glisse, pet maintenu, fesses) ; 1 à 4 joueurs (couleurs, jauges séparées, clavier J1-J4, manettes, joueurs
 // qui se traversent, cas a-d : face à face, même côté, côtés voisins, 4 répartis) ; sortie propre, lien dans les réglages ;
@@ -16,10 +18,37 @@ const { check, run } = require('../lib/check.cjs');
 const OUT = path.join(__dirname, '..', 'out');
 fs.mkdirSync(OUT, { recursive: true });
 const W = (ms) => new Promise((r) => setTimeout(r, ms));
+/** 83.5 → « 01:23.50 » (comme le chrono du jeu). */
+const fmt = (s) => { const c = Math.floor(s * 100 + 1e-6); return `${String(Math.floor(c / 6000)).padStart(2, '0')}:${String(Math.floor(c / 100) % 60).padStart(2, '0')}.${String(c % 100).padStart(2, '0')}`; };
 
-/** Écran « Combien de joueurs ? » : touche « n joueur(s) ». */
+/** Touches « péter » (= rejoindre puis valider sur l'écran de choix) des joueurs 1 à 4 au clavier. */
+const PETS = [' ', 'Enter', 'g', 'k'];
+/**
+ * Écran titre → « Jouer » → « n joueur(s) » → choix de l'animal au clavier : chaque joueur appuie sur sa touche
+ * « péter » pour rejoindre (il prend le premier hippo libre à partir du sien : J1 vert, J2 bleu, J3 gris, J4 orange),
+ * puis encore une fois pour valider.
+ */
 async function choisir(page, n) {
+  await page.getByRole('button', { name: 'Jouer', exact: true }).click();
   await page.getByRole('button', { name: n === 1 ? '1 joueur' : `${n} joueurs` }).click();
+  await page.locator('.r3d-ecran-choix').waitFor();
+  for (let k = 0; k < n; k++) await page.keyboard.press(PETS[k]);
+  for (let k = 0; k < n; k++) await page.keyboard.press(PETS[k]);
+}
+/** Le même choix avec les manettes (fausses manettes window.__pads) : bouton A de chaque manette, deux fois. */
+async function choisirManettes(page, n) {
+  await page.getByRole('button', { name: 'Jouer', exact: true }).click();
+  await page.getByRole('button', { name: n === 1 ? '1 joueur' : `${n} joueurs` }).click();
+  await page.locator('.r3d-ecran-choix').waitFor();
+  await W(200);
+  for (let fois = 0; fois < 2; fois++) for (let k = 0; k < n; k++) await appuiManette(page, k, 0); // rejoindre, puis valider
+}
+/** Appui bref sur le bouton b de la fausse manette k. */
+async function appuiManette(page, k, b) {
+  await page.evaluate(({ k, b }) => { window.__pads[k].buttons[b] = { pressed: true, value: 1 }; }, { k, b });
+  await W(120);
+  await page.evaluate(({ k, b }) => { window.__pads[k].buttons[b] = { pressed: false, value: 0 }; }, { k, b });
+  await W(120);
 }
 
 async function attendreJeu(page) {
@@ -33,9 +62,6 @@ async function attendreJeu(page) {
 run(async () => {
   // ---------- Écran de télé / ordinateur (1280 × 720) ----------
   const { browser, page, errors } = await open('?debug=1#/radeau', { viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
-  await page.getByText('Combien de joueurs ?').waitFor();
-  const choix = await page.locator('.r3d-choix button').allInnerTexts();
-  check(choix.join('|') === '1 joueur|2 joueurs|3 joueurs|4 joueurs', 'au lancement : « Combien de joueurs ? » (1 à 4)', choix);
   await choisir(page, 1);
   check(await attendreJeu(page) && await page.evaluate(() => window.__radeau.nbJoueurs) === 1, 'le moteur 3D (Three.js + Rapier) se charge et le jeu démarre (1 joueur)');
   const cfg = await page.evaluate(async () => (await import('/js/radeau/config.js')).CONFIG);
@@ -109,6 +135,7 @@ run(async () => {
     j.simuler(d * 0.6); return { normal, vidange: n / 60, rouges, mi, essai, fin: j.joueur() };
   }, P.dureeRecuperation);
   const rgb = (x) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16));
+  const ecartRgb = (a, b) => Math.max(...rgb(a).map((v, i) => Math.abs(v - rgb(b)[i])));
   check(Math.abs(recup.vidange - P.dureeVidange) < 0.05 && rgb(recup.rouges.fesses)[0] > 190 && rgb(recup.rouges.fesses)[1] < 90,
     `fesses vidées en ${recup.vidange.toFixed(2)} s de pet : elles sont rouges (${recup.rouges.fesses}, normales : ${recup.normal})`, recup);
   check(P.dureeRecuperation < P.dureeVidange, `la récupération (${P.dureeRecuperation} s) est plus rapide que la vidange (${P.dureeVidange} s)`);
@@ -193,13 +220,181 @@ run(async () => {
   check(!errors.length, 'aucune erreur JS', errors);
   await browser.close();
 
+  // ---------- Interface (SPEC.md §27) : titre, nombre de joueurs, choix de l'animal, affichage, pause, arrivée ----------
+  const ui = await open('#/radeau', { viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
+  const pu = ui.page, moteur = (f) => pu.evaluate(f);
+  await pu.locator('.r3d-ecran-titre').waitFor();
+  for (let k = 0; k < 80 && !(await moteur(() => !!window.__radeauMoteur)); k++) await W(250);
+  await W(800);
+  const titre = {
+    nom: await pu.locator('.r3d-titre').innerText(), boutons: await pu.locator('.r3d-menu button').allInnerTexts(),
+    mode: await moteur(() => window.__radeauMoteur.mode), hippos: await moteur(() => window.__radeauMoteur.nbJoueurs),
+    pas0: await moteur(() => window.__radeauMoteur.etat().pas), hud: await pu.locator('.r3d-hud, .r3d-stick, .r3d-pet').count(),
+  };
+  await W(600);
+  titre.pas1 = await moteur(() => window.__radeauMoteur.etat().pas);
+  check(titre.nom.replace(/\s/g, '') === cfg.interface.nom.toUpperCase() && titre.boutons.join('|') === 'Jouer',
+    `écran titre : « ${cfg.interface.nom} » en grand, un seul bouton « Jouer »`, titre);
+  check(titre.mode === 'titre' && titre.hippos === 4 && titre.pas0 === titre.pas1 && titre.hud === 0,
+    'écran titre : la scène 3D en fond (les 4 hippos sur le radeau, décor figé), pas d\'affichage de partie ni de commandes', titre);
+  await pu.screenshot({ path: path.join(OUT, 'radeau3d-titre.png') });
+  // Nombre de joueurs : 1 à 4 ; « Retour » et Échap reviennent au titre ; les chiffres 1 à 4 choisissent.
+  await pu.getByRole('button', { name: 'Jouer', exact: true }).click();
+  const nombre = { titre: await pu.locator('.r3d-bandeau').innerText(), boutons: await pu.locator('.r3d-menu button').allInnerTexts() };
+  await pu.locator('.r3d-retour').click();
+  nombre.retour = await pu.locator('.r3d-ecran-titre').count();
+  await pu.getByRole('button', { name: 'Jouer', exact: true }).click();
+  await pu.keyboard.press('Escape');
+  nombre.echap = await pu.locator('.r3d-ecran-titre').count();
+  check(/combien de joueurs/i.test(nombre.titre) && nombre.boutons.join('|') === '1 joueur|2 joueurs|3 joueurs|4 joueurs|Retour' && nombre.retour === 1 && nombre.echap === 1,
+    '« Jouer » → « Combien de joueurs ? » (1 à 4) ; « Retour » et Échap reviennent au titre', nombre);
+  await pu.getByRole('button', { name: 'Jouer', exact: true }).click();
+  await pu.keyboard.press('2');
+  await pu.locator('.r3d-ecran-choix').waitFor();
+  // Choix de l'animal (2 joueurs) : les 4 hippos côte à côte, chacun dans sa case (portrait dessiné par le moteur 3D).
+  for (let k = 0; k < 40 && await pu.locator('.r3d-portrait img').count() < 4; k++) await W(150);
+  const etatChoix = () => pu.evaluate(() => [...document.querySelectorAll('.r3d-case')].map((b) => (b.classList.contains('pret') ? '✓' : '') + (b.querySelector('.r3d-etiquette').textContent || '-')).join(','));
+  const choixUi = {
+    cases: await pu.locator('.r3d-case').evaluateAll((l) => l.map((b) => b.getAttribute('aria-label'))),
+    images: await pu.locator('.r3d-portrait img').evaluateAll((l) => l.map((i) => i.naturalWidth)), aide: await pu.locator('.r3d-aide-ligne').count(), vide: await etatChoix(),
+  };
+  check(choixUi.cases.join() === 'Hippo vert,Hippo bleu,Hippo gris,Hippo orange' && choixUi.images.length === 4 && choixUi.images.every((w) => w > 50) && choixUi.aide === 2 && choixUi.vide === '-,-,-,-',
+    'choix de l\'animal : les 4 hippos côte à côte avec leur portrait, une ligne d\'aide par joueur, personne n\'a encore rejoint', choixUi);
+  await pu.screenshot({ path: path.join(OUT, 'radeau3d-choix-vide.png') });
+  const etapes = {};
+  await pu.keyboard.press(' '); etapes.j1 = await etatChoix();           // J1 rejoint (Espace) : premier hippo libre à partir du sien
+  await pu.keyboard.press('Enter'); etapes.j2 = await etatChoix();       // J2 rejoint (Entrée)
+  await pu.keyboard.press('ArrowLeft'); etapes.j2g = await etatChoix();  // J2 ← : le vert est pris, il passe à l'orange
+  await pu.keyboard.press('d'); etapes.j1d = await etatChoix();          // J1 → (D) : le bleu est libre
+  await pu.locator('.r3d-case').nth(3).click(); etapes.pris = await etatChoix(); // le doigt / la souris = joueur 1 : l'orange est pris
+  etapes.secoue = await pu.locator('.r3d-case').nth(3).evaluate((b) => b.classList.contains('non'));
+  await pu.locator('.r3d-case').nth(2).click(); etapes.gris = await etatChoix();
+  await pu.locator('.r3d-case').nth(2).click(); etapes.pret1 = await etatChoix();
+  etapes.aide = await pu.locator('.r3d-aide').innerText();
+  await W(700);
+  etapes.encore = await pu.locator('.r3d-ecran-choix').count(); // J2 n'a pas validé : on attend
+  check(etapes.j1 === 'Joueur 1,-,-,-' && etapes.j2 === 'Joueur 1,Joueur 2,-,-' && etapes.j2g === 'Joueur 1,-,-,Joueur 2' && etapes.j1d === '-,Joueur 1,-,Joueur 2',
+    'chaque joueur rejoint avec son bouton (Espace, Entrée) et choisit avec SES touches ; un hippo pris est sauté', etapes);
+  check(etapes.pris === '-,Joueur 1,-,Joueur 2' && etapes.secoue && etapes.gris === '-,-,Joueur 1,Joueur 2' && etapes.pret1 === '-,-,✓Joueur 1,Joueur 2',
+    'deux joueurs ne peuvent pas prendre le même hippo (la case prise se secoue) ; à la souris : toucher = prendre, encore = prêt', etapes);
+  check(etapes.encore === 1 && /Joueur 1 : prêt/.test(etapes.aide) && /Joueur 2 : ← \/ → pour choisir, Entrée pour valider/.test(etapes.aide),
+    'tant que tout le monde n\'est pas prêt, on reste sur le choix (aide de chaque joueur avec ses touches)', etapes.aide);
+  await pu.screenshot({ path: path.join(OUT, 'radeau3d-choix.png') });
+  await pu.keyboard.press('Enter'); // J2 valide → la partie démarre
+  check(await attendreJeu(pu), 'tout le monde prêt : la partie démarre');
+  const lesDeux = await moteur(() => window.__radeau.joueurs());
+  check(lesDeux.map((p) => p.hippo).join() === '2,3' && ecartRgb(lesDeux[0].fesses, cfg.personnages.hippos[2].corps) <= 2 && ecartRgb(lesDeux[1].fesses, cfg.personnages.hippos[3].corps) <= 2,
+    'chacun joue le hippo choisi (J1 gris, J2 orange)', lesDeux.map((p) => [p.hippo, p.fesses]));
+  // Affichage de la partie : barre en 8 parties (7 points de passage), chrono, pseudos au-dessus de tous les hippos, « ESC Quitter ».
+  await W(600);
+  const hud = {
+    coches: await pu.locator('.r3d-barre .r3d-coche').count(), drapeau: await pu.locator('.r3d-barre .r3d-drapeau svg').count(),
+    chrono: await pu.locator('.r3d-chrono b').innerText(), noms: await pu.locator('.r3d-nom').allInnerTexts(),
+    echap: await pu.locator('.r3d-echap').innerText().catch(() => ''), pause: await pu.locator('.r3d-pause').count(),
+    boites: await pu.locator('.r3d-nom').evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), e.style.visibility]; })),
+    zone: await pu.locator('.r3d').evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.right, r.bottom]; }),
+    course: await moteur(() => window.__radeau.course()),
+  };
+  check(hud.coches === 7 && hud.drapeau === 1 && hud.course.points.length === 7 && hud.course.points.every((z, i) => z > hud.course.depart && z < hud.course.ligne && (!i || z > hud.course.points[i - 1])),
+    `barre de progression en 8 parties : 7 points de passage entre le départ (${hud.course.depart.toFixed(1)} m) et l'arrivée (${hud.course.ligne} m), drapeau à damier au bout`, hud.course);
+  check(hud.chrono === '00:00.00' && !hud.course.parti, 'chrono à 00:00.00 tant que personne n\'a pété', hud);
+  check(hud.noms.join() === 'Joueur 1,Joueur 2' && hud.boites.every(([x, y, v]) => v !== 'hidden' && x > hud.zone[0] && x < hud.zone[2] && y > hud.zone[1] && y < hud.zone[3]),
+    'pseudos « Joueur 1 », « Joueur 2 » au-dessus des hippos (dans l\'image)', hud.boites);
+  check(/ESC/.test(hud.echap) && /Quitter/.test(hud.echap) && hud.pause === 0, 'ordinateur : « ESC Quitter » en bas à gauche, pas de bouton pause à l\'écran', hud.echap);
+  // Le chrono démarre au premier pet de N'IMPORTE QUEL joueur (ici le joueur 2).
+  const chronoPet = await moteur(() => {
+    const j = window.__radeau; const a = j.simuler(1) && j.course(); j.commande({ pete: true }, 1); j.simuler(1); j.commande({ pete: false }, 1);
+    const b = { ...j.course(), vz: j.etat().vz }; j.commande({ pete: true }, 0); j.simuler(1.5); j.commande({ pete: false }, 0);
+    return { a, b, c: { ...j.course(), vz: j.etat().vz } };
+  });
+  check(chronoPet.a.chrono === 0 && chronoPet.b.parti && Math.abs(chronoPet.b.chrono - 1) < 0.05,
+    `le chrono démarre au premier pet de n'importe quel joueur (ici le joueur 2) : ${chronoPet.b.chrono.toFixed(2)} s après 1 s de pet`, chronoPet);
+  // (le joueur 2 est à l'avant : son pet a fait reculer le radeau ; le joueur 1, à l'arrière, le fait avancer)
+  check(chronoPet.b.vz < -0.1 && chronoPet.c.vz > chronoPet.b.vz + 0.3,
+    `le joueur 2 (à l'avant) a fait reculer le radeau (${chronoPet.b.vz.toFixed(2)} m/s), le joueur 1 (à l'arrière) le fait avancer (${chronoPet.c.vz.toFixed(2)} m/s)`, chronoPet);
+  await W(400);
+  const chronoAffiche = await pu.locator('.r3d-chrono b').innerText();
+  check(chronoAffiche !== '00:00.00' && /^\d\d:\d\d\.\d\d$/.test(chronoAffiche), `le chrono tourne à l'écran (${chronoAffiche})`, chronoAffiche);
+  await pu.screenshot({ path: path.join(OUT, 'radeau3d-partie.png') });
+  // Pause (Échap) : tout est figé, chrono compris ; Échap encore = reprendre.
+  await pu.keyboard.press('Escape'); await W(150);
+  const pz = { mode: await moteur(() => window.__radeau.mode), boutons: await pu.locator('.r3d-ecran-pause .r3d-bouton').allInnerTexts(),
+    a: await moteur(() => ({ pas: window.__radeau.etat().pas, chrono: window.__radeau.course().chrono })), affiche: await pu.locator('.r3d-chrono b').innerText() };
+  await W(700);
+  pz.b = await moteur(() => { const j = window.__radeau; j.simuler(1); return { pas: j.etat().pas, chrono: j.course().chrono }; });
+  pz.affiche2 = await pu.locator('.r3d-chrono b').innerText();
+  await pu.screenshot({ path: path.join(OUT, 'radeau3d-pause.png') });
+  check(pz.mode === 'pause' && pz.boutons.join('|') === 'Reprendre|Recommencer|Quitter', 'Échap : la pause s\'ouvre (Reprendre, Recommencer, Quitter)', pz);
+  check(pz.a.pas === pz.b.pas && pz.a.chrono === pz.b.chrono && pz.affiche === pz.affiche2, 'pendant la pause, tout est figé : physique et chrono', pz);
+  await pu.keyboard.press('Escape'); await W(300);
+  const reprise = await moteur(() => ({ mode: window.__radeau.mode, pas: window.__radeau.etat().pas }));
+  check(reprise.mode === 'jeu' && reprise.pas > pz.b.pas && await pu.locator('.r3d-menu').count() === 0, 'Échap encore : on reprend, le jeu repart', reprise);
+  // Arrivée : le radeau passe la ligne → le chrono s'arrête, écran d'arrivée (temps, meilleur temps gardé dans l'appareil), fête.
+  const arrive = (pg) => pg.evaluate(() => {
+    const j = window.__radeau, c = j.corps(), t = c.translation();
+    c.setTranslation({ x: t.x, y: t.y, z: j.course().ligne - 0.4 }, true); c.setLinvel({ x: 0, y: 0, z: 1.5 }, true);
+    const a = j.course(); j.simuler(1); return { a, b: j.course(), mode: j.mode };
+  });
+  const fin1 = await arrive(pu);
+  await pu.locator('.r3d-ecran-victoire').waitFor();
+  const cleRec = `ambiance:${cfg.interface.record}:essai`;
+  const arr1 = { ...fin1, texte: await pu.locator('.r3d-ecran-victoire').innerText(), record: await pu.evaluate((k) => JSON.parse(localStorage.getItem(k)), cleRec),
+    confettis: await pu.locator('canvas.confetti').count(), apres: await moteur(() => { const j = window.__radeau; j.commande({ pete: true }, 0); j.simuler(0.5); const r = { pete: j.joueur(0).pete, chrono: j.course().chrono }; j.commande({ pete: false }, 0); return r; }) };
+  check(arr1.b.arrivee && arr1.mode === 'arrivee' && arr1.b.passes === 7 && arr1.b.chrono < arr1.a.chrono + 0.5 && arr1.apres.chrono === arr1.b.chrono && !arr1.apres.pete,
+    `arrivée : ligne passée, 7 points de passage, chrono arrêté à ${arr1.b.chrono.toFixed(2)} s, commandes coupées`, arr1);
+  check(/Arrivée/i.test(arr1.texte) && arr1.texte.includes(`Temps\n${fmt(arr1.b.chrono)}`) && /Nouveau record/.test(arr1.texte) && Math.abs(arr1.record - arr1.b.chrono) < 1e-9 && arr1.confettis >= 1,
+    `écran d'arrivée : temps ${fmt(arr1.b.chrono)}, « Nouveau record ! » (gardé dans l'appareil), confettis`, { texte: arr1.texte, record: arr1.record, confettis: arr1.confettis });
+  await W(1200);
+  await pu.screenshot({ path: path.join(OUT, 'radeau3d-arrivee.png') });
+  // Rejouer : même partie depuis le départ ; plus lente → pas de nouveau record, le meilleur temps reste.
+  await pu.getByRole('button', { name: 'Rejouer' }).click(); await W(300);
+  const rejoue = await moteur(() => ({ mode: window.__radeau.mode, course: window.__radeau.course(), hippos: window.__radeau.joueurs().map((p) => p.hippo) }));
+  check(rejoue.mode === 'jeu' && rejoue.course.chrono === 0 && !rejoue.course.parti && !rejoue.course.arrivee && rejoue.course.progression < 0.02 && rejoue.hippos.join() === '2,3'
+    && await pu.locator('.r3d-menu').count() === 0, '« Rejouer » : même partie (mêmes hippos), depuis le départ, chrono à zéro', rejoue);
+  await pu.evaluate((lent) => { const j = window.__radeau; j.commande({ pete: true }, 0); j.simuler(0.2); j.commande({ pete: false }, 0); j.simuler(lent); }, arr1.b.chrono + 2);
+  const fin2 = await arrive(pu);
+  await pu.locator('.r3d-ecran-victoire').waitFor();
+  const arr2 = { temps: fin2.b.chrono, texte: await pu.locator('.r3d-ecran-victoire').innerText(), record: await pu.evaluate((k) => JSON.parse(localStorage.getItem(k)), cleRec) };
+  check(arr2.temps > arr1.b.chrono && !/Nouveau record/.test(arr2.texte) && arr2.texte.includes(`Meilleur temps\n${fmt(arr1.b.chrono)}`) && arr2.record === arr1.record,
+    `plus lent (${fmt(arr2.temps)}) : pas de nouveau record, le meilleur temps reste ${fmt(arr1.b.chrono)}`, arr2);
+  // Quitter : retour à l'écran titre (le moteur 3D reste chargé).
+  await pu.getByRole('button', { name: 'Quitter' }).click(); await W(300);
+  check(await moteur(() => !window.__radeau && window.__radeauMoteur.mode === 'titre') && await pu.locator('.r3d-ecran-titre').count() === 1 && await pu.locator('.r3d-hud').count() === 0,
+    '« Quitter » : retour à l\'écran titre, sans recharger la 3D');
+  // Pause → Recommencer, puis pause → Quitter.
+  await choisir(pu, 1); await attendreJeu(pu);
+  await moteur(() => { const j = window.__radeau; j.commande({ pete: true }, 0); j.simuler(1.5); j.commande({ pete: false }, 0); });
+  await pu.keyboard.press('Escape'); await pu.getByRole('button', { name: 'Recommencer' }).click(); await W(200);
+  const recom = await moteur(() => ({ mode: window.__radeau.mode, course: window.__radeau.course(), n: window.__radeau.nbJoueurs }));
+  check(recom.mode === 'jeu' && recom.course.chrono === 0 && !recom.course.parti && recom.course.progression < 0.02 && recom.n === 1, 'pause → « Recommencer » : la partie repart du départ, chrono à zéro', recom);
+  await pu.keyboard.press('Escape'); await pu.getByRole('button', { name: 'Quitter' }).click(); await W(200);
+  check(await moteur(() => !window.__radeau && window.__radeauMoteur.mode === 'titre') && await pu.locator('.r3d-ecran-titre').count() === 1, 'pause → « Quitter » : retour à l\'écran titre');
+  check(!ui.errors.length, 'aucune erreur JS (interface)', ui.errors);
+  await ui.browser.close();
+
   // ---------- Téléphone : la page s'ouvre depuis les réglages ----------
   const t = await open('');
   await t.page.waitForTimeout(800);
   await t.page.getByRole('button', { name: 'Réglages' }).first().click();
   await t.page.getByRole('button', { name: 'Radeau 3D (en construction)' }).click();
-  await choisir(t.page, 1);
+  // Au doigt : « Jouer », « 1 joueur », toucher un hippo (il est pris), le toucher encore (prêt) → la partie démarre.
+  await t.page.getByRole('button', { name: 'Jouer', exact: true }).tap();
+  await t.page.getByRole('button', { name: '1 joueur' }).tap();
+  const casesT = t.page.locator('.r3d-case');
+  await casesT.nth(3).tap();
+  const prisT = await t.page.evaluate(() => [...document.querySelectorAll('.r3d-case')].map((b) => b.classList.contains('prise')));
+  const aideT = await t.page.locator('.r3d-aide').innerText();
+  await casesT.nth(3).tap();
   check(await attendreJeu(t.page) && /#\/radeau$/.test(t.page.url()), 'Réglages → « Radeau 3D (en construction) » ouvre la page #/radeau', t.page.url());
+  check(prisT.join() === 'false,false,false,true' && /touche encore ton hippo/.test(aideT) && await t.page.evaluate(() => window.__radeau.joueur(0).hippo) === 3,
+    'téléphone : on touche un hippo pour le prendre, encore une fois pour valider (joueur 1 = hippo orange)', { prisT, aideT });
+  check(await t.page.locator('.r3d-pause').count() === 1 && await t.page.locator('.r3d-echap').count() === 0,
+    'téléphone : petit bouton pause en haut à droite, pas de « ESC Quitter »');
+  await t.page.locator('.r3d-pause').tap(); await W(200);
+  const pauseT = { mode: await t.page.evaluate(() => window.__radeau.mode), boutons: await t.page.locator('.r3d-ecran-pause .r3d-bouton').allInnerTexts() };
+  await t.page.getByRole('button', { name: 'Reprendre' }).tap(); await W(200);
+  check(pauseT.mode === 'pause' && pauseT.boutons.join('|') === 'Reprendre|Recommencer|Quitter' && await t.page.evaluate(() => window.__radeau.mode) === 'jeu',
+    'téléphone : le bouton pause ouvre la pause (Reprendre, Recommencer, Quitter), « Reprendre » relance la partie', pauseT);
   await t.page.evaluate(() => window.__radeau.simuler(6));
   check(!(await t.page.locator('.r3d-panneau').count()) && !(await t.page.getByRole('button', { name: 'Relâcher le radeau' }).count())
     && await t.page.locator('.r3d-stick').count() === 1 && await t.page.locator('.r3d-pet').count() === 1,
@@ -265,13 +460,18 @@ run(async () => {
     window.__pads = [pad(0), pad(1), pad(2), pad(3)];
     Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => window.__pads });
   });
-  await choisir(q.page, 4);
-  check(await attendreJeu(q.page) && await q.page.evaluate(() => window.__radeau.nbJoueurs) === 4, '« 4 joueurs » : le jeu démarre avec 4 joueurs sur le même radeau');
+  await choisirManettes(q.page, 4);
+  check(await attendreJeu(q.page) && await q.page.evaluate(() => window.__radeau.nbJoueurs) === 4,
+    '« 4 joueurs » : chacun rejoint et valide avec le bouton A de SA manette, le jeu démarre avec 4 joueurs sur le même radeau');
+  // Bouton Start d'une manette : pause ; encore Start : on reprend (SPEC.md §27).
+  await appuiManette(q.page, 2, cfg.commandes.manette.boutonPause);
+  const startPause = await q.page.evaluate(() => window.__radeau.mode);
+  await appuiManette(q.page, 2, cfg.commandes.manette.boutonPause);
+  check(startPause === 'pause' && await q.page.evaluate(() => window.__radeau.mode) === 'jeu', 'bouton Start d\'une manette : pause, puis Start encore : on reprend', startPause);
   const depart = await q.page.evaluate(() => { const j = window.__radeau; j.lacher(0); j.simuler(8); return j.joueurs(); });
   const tries = depart.map((p) => ((p.angle % TOUR) + TOUR) % TOUR).sort((a, b) => a - b);
   check(tries.every((a, i) => !i || Math.abs(a - tries[i - 1] - PI / 2) < 1e-6) && depart.every((p) => Math.abs(Math.hypot(p.place.x, p.place.z) - rBord) < 0.01),
     'au départ, les 4 joueurs sont répartis autour du radeau (un quart de tour entre deux), sur le rebord', tries);
-  const ecartRgb = (a, b) => Math.max(...rgb(a).map((v, i) => Math.abs(v - rgb(b)[i])));
   const H = cfg.personnages.hippos;
   check(H.map((x) => x.nom).join(',') === 'vert,bleu,gris,orange' && depart.every((p, i) => ecartRgb(p.fesses, H[i].corps) <= 2) && new Set(depart.map((p) => p.fesses)).size === 4,
     `un hippo par joueur, dans l'ordre J1 vert, J2 bleu, J3 gris, J4 orange (${depart.map((p) => p.fesses).join(', ')})`, depart.map((p) => p.fesses));
@@ -434,7 +634,7 @@ run(async () => {
   check(!/['"]\.\/assets\/sons\//.test(swTexte.split('const ASSETS')[1].split('];')[0]) && swTexte.includes("'/assets/sons/'"),
     'service worker : les pets ne sont pas téléchargés par tous les visiteurs, mais gardés (cache du moteur 3D) dès qu\'on ouvre le radeau');
   // Son activé (les autres tests l'ont coupé), et on note chaque création de contexte audio : pendant un appui ou non.
-  const avecSon = async (n) => {
+  const avecSon = async (n, choix = choisir) => {
     const o = await open('#/radeau', tele);
     await o.page.addInitScript(() => {
       const s = JSON.parse(localStorage.getItem('ambiance:settings') || '{}'); s.sound = true; localStorage.setItem('ambiance:settings', JSON.stringify(s));
@@ -442,12 +642,12 @@ run(async () => {
       window.AudioContext = class extends C { constructor(x) { super(x); window.__ac.push(navigator.userActivation ? navigator.userActivation.isActive : true); } };
     });
     await o.page.reload();
-    await o.page.getByText('Combien de joueurs ?').waitFor();
+    await o.page.getByRole('button', { name: 'Jouer', exact: true }).waitFor();
     // Les fichiers se chargent dès l'ouverture de la page (avant tout appui).
     let fichiers = null;
     for (let k = 0; k < 40 && !(fichiers && fichiers.pret); k++) { await W(100); fichiers = await o.page.evaluate(async () => (await import('/js/radeau/audio.js')).sonsCharges()); }
     const avant = await o.page.evaluate(() => window.__ac.length);
-    await choisir(o.page, n);
+    await choix(o.page, n);
     await attendreJeu(o.page);
     return { ...o, avant, fichiers };
   };
@@ -461,7 +661,7 @@ run(async () => {
   await W(2500);
   let e = await son();
   check(await so.page.evaluate(() => window.__ac.length > 0 && window.__ac.every(Boolean)) && e.contexte === 'running' && e.pret,
-    'le son démarre au premier appui (« 1 joueur ») : contexte audio créé pendant l\'appui, en marche', { ac: await so.page.evaluate(() => window.__ac), e });
+    'le son démarre au premier appui (« Jouer ») : contexte audio créé pendant l\'appui, en marche', { ac: await so.page.evaluate(() => window.__ac), e });
   const muet = so.page.getByRole('button', { name: 'Couper le son' });
   check(await muet.isVisible() && await so.page.locator('.topbar .r3d-son .ic').count() === 1, 'bouton muet visible dans la barre du haut (icône, pas d\'emoji)');
   check(e.compte.plouf >= 1, `le radeau tombe dans l'eau au départ : « plouf » (${e.compte.plouf})`, e.compte);
@@ -595,7 +795,20 @@ run(async () => {
   check(!so.errors.length, 'en quittant la page, les sons s\'arrêtent sans erreur', so.errors);
   await so.browser.close();
   // 4 joueurs qui pètent en même temps, en direct.
-  const s4 = await avecSon(4);
+  // 4 joueurs, et des hippos qui ne sont pas dans l'ordre : J1 prend le bleu avant que les autres rejoignent (J2 → gris,
+  // J3 → orange, J4 → vert). Chaque pet a la hauteur du hippo CHOISI (SPEC.md §25, §27).
+  const s4 = await avecSon(4, async (pg) => {
+    await pg.getByRole('button', { name: 'Jouer', exact: true }).click();
+    await pg.getByRole('button', { name: '4 joueurs' }).click();
+    await pg.locator('.r3d-ecran-choix').waitFor();
+    await pg.keyboard.press(' '); await pg.keyboard.press('d');
+    for (const k of PETS.slice(1)) await pg.keyboard.press(k);
+    for (const k of PETS) await pg.keyboard.press(k);
+  });
+  const h4 = await s4.page.evaluate(() => ({ hippos: window.__radeau.joueurs().map((p) => p.hippo), hauteurs: window.__radeau.son().hauteurs }));
+  const attendues = [1, 2, 3, 0].map((c) => cfg.sons.pets.hippos[cfg.personnages.hippos[c].nom]);
+  check(h4.hippos.join() === '1,2,3,0' && h4.hauteurs.join() === attendues.join(),
+    `hippos choisis J1 bleu, J2 gris, J3 orange, J4 vert : chaque pet a la hauteur de son hippo (${h4.hauteurs.join(', ')})`, h4);
   await W(1500);
   const q4 = await s4.page.evaluate(async () => {
     const j = window.__radeau, a = j.son(); for (let i = 0; i < 4; i++) j.commande({ pete: true }, i);

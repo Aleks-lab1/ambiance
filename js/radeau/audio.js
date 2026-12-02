@@ -164,7 +164,7 @@ function bruits(c) {
  * Le moteur : tous les sons du jeu, programmés dans le contexte `c` (en direct ou hors ligne).
  * Chaque son prend un instant `t` (secondes du contexte) : maintenant par défaut.
  */
-export function creerMoteur(c, cfg, { lite = false, horsLigne = false, compte = {} } = {}) {
+export function creerMoteur(c, cfg, { lite = false, horsLigne = false, compte = {}, hippoDe = (i) => i } = {}) {
   const S = cfg.sons, P = S.pets, B = bruits(c);
   const coupe = () => !horsLigne && sonCoupe();
   const maintenant = () => c.currentTime;
@@ -189,8 +189,11 @@ export function creerMoteur(c, cfg, { lite = false, horsLigne = false, compte = 
 
   // ---------- Pets : les fichiers de l'utilisateur (assets/sons/), lus à la hauteur de chaque hippo ----------
   const voix = new Map(); // joueur → pet en cours
-  /** Vitesse de lecture du hippo du joueur i (= sa hauteur : gris le plus grave, bleu le plus aigu). */
-  const hauteurDe = (i) => { const h = cfg.personnages.hippos; return P.hippos[(h[i % h.length] || {}).nom] || 1; };
+  /**
+   * Vitesse de lecture du hippo du joueur i (= sa hauteur : gris le plus grave, bleu le plus aigu). hippoDe(i) = numéro du
+   * hippo choisi par le joueur i (écran de choix de l'animal ; par défaut J1 vert, J2 bleu, J3 gris, J4 orange).
+   */
+  const hauteurDe = (i) => { const h = cfg.personnages.hippos; return P.hippos[(h[hippoDe(i) % h.length] || {}).nom] || 1; };
   // Plusieurs pets en même temps : chacun un peu moins fort (1/√n), le limiteur fait le reste.
   const volumePets = (t) => busPets.gain.setTargetAtTime(P.volume / Math.sqrt(Math.max(1, voix.size)), t, 0.04);
   /** Lit un fichier chargé à l'instant t (vitesse = hauteur ; boucle = pet long qui se répète). */
@@ -404,6 +407,8 @@ export function creerMoteur(c, cfg, { lite = false, horsLigne = false, compte = 
 
   return {
     debutPet, finPet, pfff, plouf, choc, musique, hauteurDe,
+    /** Arrête tous les pets en cours (nouvelle partie), en fondu. */
+    arreterPets(t = maintenant()) { for (const i of [...voix.keys()]) finPet(i, t); },
     /** Nombre de pets en cours (ou : le joueur i pète-t-il ?). */
     voix: (i) => (i == null ? voix.size : voix.has(i)),
     /** Pour les tests : vitesse de lecture (= hauteur) du pet long de chaque joueur qui pète. */
@@ -425,14 +430,14 @@ export function creerMoteur(c, cfg, { lite = false, horsLigne = false, compte = 
  * Le moteur n'est créé qu'une fois le son débloqué par un appui (sinon rien ne sonne, sans erreur).
  */
 export function creerSons(cfg, { lite = false } = {}) {
-  let m = null, minuteur = 0, fini = false;
+  let m = null, minuteur = 0, fini = false, carte = null; // carte[i] = hippo choisi par le joueur i
   const compte = { pouf: 0, maintenu: 0, pfff: 0, plouf: 0, choc: 0, notes: 0 };
   const avant = []; // par joueur : { appui, pete, bloque } au pas précédent
   prechargerSons(cfg); // déjà fait à l'ouverture de la page ; réessaie si le réseau manquait
   function pret() {
     if (m || fini) return m;
     if (!contexte || contexte.state === 'closed') return null;
-    m = creerMoteur(contexte, cfg, { lite, compte });
+    m = creerMoteur(contexte, cfg, { lite, compte, hippoDe: (i) => (carte && carte[i] != null ? carte[i] : i) });
     m.musique.demarrer();
     m.musique.planifier();
     minuteur = setInterval(() => { if (contexte.state === 'running') m.musique.planifier(contexte.currentTime + 1); }, 200);
@@ -469,6 +474,14 @@ export function creerSons(cfg, { lite = false } = {}) {
         }
         a.appui = appuye; a.pete = j.pete; a.bloque = j.bloque;
       });
+    },
+    /**
+     * Nouvelle partie : hippos[i] = numéro du hippo du joueur i (sa hauteur de pet suit son hippo). Les pets en cours
+     * s'arrêtent.
+     */
+    remettre(hippos) {
+      carte = hippos ? hippos.slice() : null; avant.length = 0;
+      if (m && contexte) m.arreterPets(contexte.currentTime);
     },
     plouf(force) { const mo = pret(); if (mo) mo.plouf(force); },
     choc(force) { const mo = pret(); if (mo) mo.choc(force); },

@@ -1,6 +1,6 @@
 # SPEC : recréer « Fart Together » dans Ambiance
 
-**Statut : validée par l'utilisateur (réponses en sections 14 à 25). Section 26 (interface) : en attente de validation.**
+**Statut : validée par l'utilisateur (réponses en sections 14 à 25 et 27). Étape interface faite (section 27). Étape suivante : les niveaux.**
 
 Légende utilisée partout dans ce document :
 
@@ -898,13 +898,14 @@ Plouf, choc et musique : **« garde ceux que tu as créés »** (inchangés, sec
 
 ## 26. Étape interface : ce que je vois sur chaque écran (à valider avant de coder)
 
-**Rien n'est codé tant que l'utilisateur n'a pas validé cette section.**
+**Validée et codée : réponses et réalisation en section 27** (elles remplacent les questions en fin de section).
 
 ### Réponses de l'utilisateur
 - Écrans à faire : écran titre, choix du nombre de joueurs (il existe : le garder, mais au style du jeu), choix de
   l'animal par joueur, écran de jeu (chrono en haut, barre de progression avec les points de passage, pseudos au-dessus
   des têtes), pause, victoire avec le temps final, rejouer / quitter.
-- **4 hippos : vert, bleu, gris, orange. Deux joueurs peuvent prendre le même hippo : oui.**
+- **4 hippos : vert, bleu, gris, orange.** ~~Deux joueurs peuvent prendre le même hippo : oui.~~ **Remplacé (section 27) :
+  deux joueurs ne peuvent PAS prendre le même hippo.**
 - **Barre verte en haut à gauche : ignorée. Compteur avec icône en haut à droite : pas ajouté. Contour noir autour de
   son propre hippo : non.**
 - Physique, contrôles et sons : inchangés.
@@ -991,3 +992,99 @@ Mesuré sur la vidéo (image de 2542 × 1410), toujours au même endroit d'une i
     jeu (et alors où mettre le bouton muet, qui doit rester visible) ?
 11. **En ligne et TV Mode** : cette étape est-elle seulement pour le jeu sur un seul écran (comme aujourd'hui) ?
 
+---
+
+## 27. Étape interface : réponses de l'utilisateur et réalisation
+
+### Réponses de l'utilisateur (validées)
+1. **Captures** : aucune nouvelle. Choix de l'animal, pause et victoire n'existent dans aucune référence : **les inventer dans
+   le style du jeu** (lettres épaisses arrondies blanches avec contour sombre, panneaux gris foncé à moitié transparents
+   coupés en biais, scène 3D en fond). Image « SALON » jointe comme exemple de style : bandeau bleu nuit en trapèze en
+   haut, cartes portrait penchées au bord blanc, bord rose pour la carte choisie, étiquette bleu clair en fanion.
+2. **Police Fredoka.** Ne pas reproduire le logo du vrai jeu (ni son style autocollant, ni son nom) : **titre original**
+   avec notre nom.
+3. **Écran titre** : un seul bouton « Jouer » ; rien à la place de « WISHLIST ON STEAM » ; hippos dans la **pose du jeu**
+   (face au centre, mains sur le boudin), pas celles de l'affiche ; panneau **« DÉPART »**.
+4. **Parcours** : arrivée provisoire dans le bassin d'essai et **7 points de passage comme la vidéo** (barre en 8 parties),
+   marqués PROVISOIRE. L'étape des niveaux les remplacera.
+5. **Chrono** : démarre au **premier pet de n'importe quel joueur**, s'arrête à l'arrivée, se met en pause avec le jeu.
+   PROVISOIRE (l'utilisateur le vérifiera dans la vidéo).
+6. **Pseudos** : « Joueur 1 » à « Joueur 4 », **au-dessus de TOUS les hippos** (sur un seul écran, tout le monde est un
+   joueur local). Pas de saisie libre pour l'instant.
+7. **Choix de l'animal** : chaque joueur rejoint en appuyant sur son bouton (manette ou clavier) et choisit avec ses propres
+   touches. Les 4 hippos côte à côte, chacun dans sa case. **Deux joueurs ne peuvent PAS prendre le même hippo** (remplace
+   la réponse de la section 26). Pas de saisie de pseudo.
+8. **Pause** : Échap, bouton Start de la manette, ou petit bouton en haut à droite sur téléphone. Elle contient
+   **Reprendre, Recommencer, Quitter**. Garder « ESC Quitter » en bas à gauche **sur ordinateur seulement** (caché sur
+   téléphone et télé).
+9. **Victoire** : le temps final et le **meilleur temps enregistré sur l'appareil**. Réutiliser la fête d'Ambiance
+   (confettis, fanfare) si c'est simple.
+10. **Barre du haut d'Ambiance** (←, titre, bouton muet) : gardée pendant le jeu pour l'instant.
+11. **Périmètre** : seulement le jeu sur un seul écran (pas d'Online, pas de TV Mode). Physique, contrôles et sons inchangés.
+
+### Réalisation
+- **Fichiers** : `js/radeau/menus.js` (écrans titre, nombre de joueurs, choix de l'animal, pause, victoire, et leurs
+  commandes : souris / doigt, clavier, manettes), `js/radeau/hud.js` (affichage pendant la partie), `js/radeau/page.js`
+  (enchaînement des écrans), `js/radeau/jeu.js` (modes du moteur, course, chrono, portraits), `js/radeau/niveaux.js`
+  (portiques et panneaux), réglages dans `js/radeau/config.js` (blocs `parcours` et `interface`, couleurs dans
+  `COULEURS.parcours` et `COULEURS.interface`), styles « Radeau 3D : écrans et affichage de la partie » de `css/style.css`.
+- **Un seul moteur 3D** du titre à la fin : la scène 3D sert de fond à tous les écrans (rien n'est rechargé d'un écran à
+  l'autre). Modes du moteur : `titre` (décor figé, pas de physique), `jeu`, `pause` (tout figé : physique, chrono,
+  nuages ; on redessine seulement), `arrivee` (commandes coupées).
+- **Enchaînement** : écran titre → « Jouer » → « Combien de joueurs ? » (1 à 4, aussi les touches 1 à 4) → choix de
+  l'animal → partie → pause (Reprendre / Recommencer / Quitter) ou arrivée (Rejouer / Quitter). « Quitter » revient à
+  l'écran titre. Le son démarre à l'appui sur « Jouer » (règle des navigateurs mobiles).
+- **Nom : « Pétaradeau »** (pétarade + radeau), choisi par moi ; à changer dans `config.interface.nom`.
+- **Écran titre** : « PÉTARADEAU » en grandes lettres Fredoka blanches au contour sombre, qui ondulent doucement comme
+  sur l'eau (pas d'animation en mode allégé ni en animations réduites), en haut à gauche comme le logo de la vidéo ;
+  dessous, un seul bouton « Jouer ». Fond : la scène du départ, les 4 hippos en pose de jeu sur le radeau à droite, le
+  portique « DÉPART » derrière eux.
+- **Style des écrans** (inventé d'après l'image « SALON ») : bandeau bleu nuit en trapèze collé en haut au centre
+  (« COMBIEN DE JOUEURS ? », « CHOISIS TON HIPPO » / « CHOISISSEZ VOS HIPPOS », « PAUSE », « ARRIVÉE ! ») ; boutons
+  penchés (coupés en biais) gris foncé à moitié transparents, bord blanc au survol / à la sélection ; « Retour » en bas
+  à gauche des écrans « nombre » et « choix » (Échap aussi). Sur un écran étroit (portrait), tout passe en colonne.
+- **Choix de l'animal** : 4 cases penchées au bord blanc, côte à côte (2 × 2 en portrait), avec le **portrait de chaque
+  hippo dessiné par le moteur 3D** (le même modèle qu'en jeu). Chaque joueur **rejoint avec son bouton « péter »**
+  (Espace, Entrée, G, K ou bouton A de sa manette) : il prend le premier hippo libre à partir du sien ; il **change avec
+  ses touches gauche / droite** (Q/D, ←/→, F/H, J/L, croix ou joystick de sa manette), un hippo déjà pris est sauté ; il
+  **valide avec son bouton**. Case d'un joueur : bord rose et étiquette « Joueur n » (fanion bleu clair) ; validé : bord
+  vert et « Prêt ! ». À la souris / au doigt (= joueur 1) : toucher un hippo le prend, le toucher encore valide ; toucher
+  un hippo pris par un autre le fait trembler. Sous les cases, une ligne d'aide par joueur avec ses propres touches. Tout
+  le monde prêt → la partie démarre (après 0,45 s, PROVISOIRE).
+- **Affichage pendant la partie** (mesures de la section 26) : barre de progression blanche au contour noir tout en haut
+  (de 4,7 % à 96,5 % de la largeur), coupée par 7 traits noirs en 8 parties, un seul marqueur (anneau vert, centre blanc)
+  pour le radeau, drapeau à damier au bout ; chrono « 00:00.00 » dans un panneau gris coupé en biais sous la barre, avec
+  une icône d'horloge ; pseudos « Joueur 1 » … au-dessus de chaque hippo (ils suivent le personnage) ; « ESC Quitter » en
+  bas à gauche sur ordinateur seulement (le joystick à l'écran remonte un peu pour lui laisser la place) ; sur un écran
+  tactile, petit bouton pause rond en haut à droite.
+- **Parcours (PROVISOIRE)** : départ = là où le radeau est lâché (z = −14 m), **arrivée à z = 34 m** (48 m de course) ;
+  les 7 points de passage aux fractions de la vidéo (12,6 % … 83,0 %) : z = −7,95 / −2,91 / 3,38 / 9,42 / 15,09 / 20,22 /
+  25,84 m. Décor seulement (aucune collision) : portique « DÉPART » à z = −24 m (bambou jaune, liens orange en X, sangles,
+  panneau « DÉPART » en lettres jaune pâle sur fond bleu ciel, cadre en planches rouge-brun : couleurs relevées sur
+  l'écran titre de la vidéo) ; portique « ARRIVÉE » sur la ligne avec un damier noir et blanc ; un panneau « POINT DE
+  PASSAGE » (2 poteaux, même style) sur la berge droite à chaque point.
+- **Chrono** : temps du jeu (il s'arrête avec la pause, et quand l'onglet est caché), démarre au premier pet de n'importe
+  quel joueur, s'arrête quand le **centre du radeau** passe la ligne d'arrivée.
+- **Pause** : Échap, Start d'une manette ou bouton à l'écran → voile sombre léger, « PAUSE », Reprendre / Recommencer /
+  Quitter (souris, doigt, flèches + Entrée, croix + A ; Échap, Start ou B = Reprendre). Les pets en cours s'arrêtent ; la
+  musique continue.
+- **Arrivée** : « ARRIVÉE ! », temps final en grand, « Meilleur temps » (gardé dans l'appareil, un seul pour le parcours
+  d'essai, quel que soit le nombre de joueurs), « Nouveau record ! » quand il est battu ; **la fête d'Ambiance**
+  (`celebrate()` : confettis, fanfare, applaudissements) ; Rejouer (mêmes joueurs, mêmes hippos) / Quitter.
+- **Sons** : inchangés ; chaque pet a la hauteur du **hippo choisi** (et non plus du numéro du joueur).
+
+### Ce qui diffère encore des références
+- **Écran titre** : notre titre (nom et style) est inventé (demandé) ; la vidéo montre un logo autocollant sur deux lignes et
+  **aucun bouton**. Les hippos sont figés (le décor ne bouge pas) et placés sur la moitié arrière du radeau pour qu'on voie
+  leurs visages ; dans la vidéo, ils sont dans les poses de l'affiche. Notre portique est plus loin derrière le radeau que
+  dans la vidéo (sinon il serait devant la caméra au départ de la partie).
+- **Choix de l'animal, nombre de joueurs, pause, arrivée** : inventés (aucune référence). Les boutons « Retour » des écrans
+  « nombre » et « choix » sont un ajout (sinon on ne peut pas revenir en arrière sans quitter la page).
+- **« ESC Quitter »** : le texte est celui de la vidéo, mais chez nous Échap ouvre la **pause** (d'où on peut quitter).
+- **Chrono** : temps du jeu, démarre au premier pet (provisoire) ; la vidéo ne montre pas quand il démarre.
+- **Pseudos** : au-dessus de tous les hippos (dans la vidéo : seulement au-dessus des autres joueurs, jeu en ligne).
+- **Parcours, panneaux « POINT DE PASSAGE » et portique « ARRIVÉE »** : provisoires et inventés (la vidéo montre un panneau
+  « CHECK POINT », jamais l'arrivée). Les couleurs des panneaux sont relevées à travers la brume de la vidéo (un peu
+  approximatives).
+- **Barre du haut d'Ambiance, joystick et bouton « Péter »** gardés : ils n'existent pas dans le jeu de référence (jeu sur
+  ordinateur).

@@ -4,11 +4,12 @@
 //     · une manette par joueur (Gamepad API, dans l'ordre où elles sont branchées : manette 1 = joueur 1…) ;
 //     · le clavier (touches de config.commandes.clavier : J1 Q/D + Espace, J2 flèches + Entrée, J3 F/H + G, J4 J/L + K) ;
 //     · l'écran tactile : le joystick et le gros bouton à l'écran pilotent le joueur 1.
+// - Pause (SPEC.md §27) : touche Échap ou bouton Start d'une manette → onPause() (le bouton à l'écran est dans hud.js).
 // - Outils de réglage, cachés par défaut (adresse avec ?debug=1) : panneau de mesures et bouton « Relâcher le radeau ».
 // Aucune jauge à l'écran : la jauge de gaz est sur chaque personnage (ses fesses rougissent).
 import { h, setText } from '../ui.js';
 
-export function creerInterface(conteneur, { cfg, nbJoueurs = 1, onLacher, debug = false }) {
+export function creerInterface(conteneur, { cfg, nbJoueurs = 1, onLacher, onPause = () => {}, debug = false }) {
   const vide = () => ({ x: 0, pete: false });
   const toucher = vide(), manettes = Array.from({ length: nbJoueurs }, vide), clavier = Array.from({ length: nbJoueurs }, vide);
   const lu = Array.from({ length: nbJoueurs }, vide);
@@ -67,6 +68,7 @@ export function creerInterface(conteneur, { cfg, nbJoueurs = 1, onLacher, debug 
   const correspond = (liste, e) => liste.some((t) => t === nom(e) || t === e.code);
   const clavierTouche = (e) => {
     if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    if (e.key === 'Escape') { if (e.type === 'keydown' && !e.repeat) { e.preventDefault(); onPause(); } return; }
     const k = touches.findIndex((t) => correspond(t.gauche, e) || correspond(t.droite, e) || correspond(t.pet, e));
     if (k < 0) return;
     e.preventDefault();
@@ -85,9 +87,15 @@ export function creerInterface(conteneur, { cfg, nbJoueurs = 1, onLacher, debug 
   window.addEventListener('blur', oublie);
 
   // ---------- Manettes (Gamepad API) : une par joueur, dans l'ordre où elles sont branchées ----------
+  const start = []; // bouton Start de chaque manette à la lecture précédente (pause quand on vient de l'enfoncer)
   function lireManettes() {
     const pads = typeof navigator.getGamepads === 'function' ? [...navigator.getGamepads()].filter((p) => p && p.connected !== false) : [];
     const m = cfg.commandes.manette;
+    pads.forEach((p, k) => {
+      const b = p.buttons[m.boutonPause], appui = !!(b && (b.pressed || b.value > 0.5));
+      if (appui && start[k] === false) onPause();
+      start[k] = appui;
+    });
     manettes.forEach((c, i) => {
       const p = pads[i];
       if (!p) { c.x = 0; c.pete = false; return; }

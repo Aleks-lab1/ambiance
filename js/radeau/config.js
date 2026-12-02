@@ -42,6 +42,34 @@ const COULEURS = {
     rocher: '#686260', tronc: '#62432c', feuillage: ['#5cb052', '#6dbf5f'], herbe: '#5f9e2e',
   },
   lumiere: { ciel: '#ffffff', sol: '#c98a78', soleil: '#fff4e6' },
+  // Portique du départ (vidéo 57,5 s, écran titre ; image voilée par la brume, couleurs relevées au plus net) ; le portique
+  // d'arrivée et les panneaux des points de passage (PROVISOIRES, SPEC.md §27) reprennent les mêmes couleurs.
+  parcours: {
+    bambou: '#f6e26e',      // poteaux et barres en bambou jaune
+    liens: '#ee9464',       // liens orange en X
+    sangle: '#f6fc8e',      // sangles qui tiennent le panneau
+    cadre: '#c0624f',       // planches rouge-brun autour du panneau
+    fond: '#82e0f4',        // fond bleu ciel du panneau
+    lettres: '#fbffaa',     // lettres jaune pâle
+    contourLettres: '#c9a43c', // PROVISOIRE : contour des lettres (jaune plus foncé, pas mesuré)
+    damier: ['#1d1d1f', '#ffffff'], // PROVISOIRE : bande à damier du portique d'arrivée (comme le drapeau de la barre)
+  },
+  // L'interface (SPEC.md §26, §27) : lettres blanches épaisses et arrondies avec un contour sombre, panneaux gris foncé à
+  // moitié transparents coupés en biais (vidéo et captures Steam). Le reste n'existe dans aucune référence : PROVISOIRE.
+  interface: {
+    texte: '#ffffff',
+    contour: '#1b1d24',             // contour sombre des lettres
+    panneau: 'rgba(40, 42, 48, .5)', // panneaux gris foncé à moitié transparents (chrono, « ESC Quitter ») : vidéo 36 s, le panneau
+                                      // « ESC » donne #91aaa7 sur un fond #dcfefc, soit un gris foncé à 45-50 %
+    panneauMenu: 'rgba(30, 32, 38, .78)', // PROVISOIRE : boutons et cadres des menus, un peu plus sombres (lisibles sur la scène)
+    bandeau: 'rgba(22, 30, 54, .9)',  // PROVISOIRE : bandeau du titre de chaque écran (bleu nuit, comme l'image « SALON »)
+    barre: '#ffffff', barreContour: '#000000', // barre de progression : blanche, contour noir (vidéo)
+    pion: '#3fbf3a',                // anneau vert du marqueur de la barre (vidéo ; centre blanc)
+    carte: '#ffffff',               // PROVISOIRE : bord des cases du choix de l'animal (blanc, image « SALON »)
+    choisie: '#ff4fa3',             // PROVISOIRE : bord de la case choisie (rose, image « SALON »)
+    pret: '#7ad63a',                // PROVISOIRE : case d'un joueur prêt
+    etiquette: '#5fb8f0',           // PROVISOIRE : étiquette « Joueur 1 » au-dessus d'une case (bleu clair, image « SALON »)
+  },
 };
 
 export const CONFIG = {
@@ -149,7 +177,8 @@ export const CONFIG = {
   // glisser, un bouton fait péter. Clavier de secours : touches par joueur (le nom de la touche, en minuscules pour les
   // lettres, ou son code, ex. « Numpad4 »). Sur un écran tactile, le joystick et le bouton à l'écran pilotent le joueur 1.
   commandes: {
-    manette: { axe: 0, boutonPet: 0, zoneMorte: 0.2 }, // axe 0 = joystick gauche horizontal ; bouton 0 = A (Xbox) / croix (PlayStation)
+    manette: { axe: 0, boutonPet: 0, zoneMorte: 0.2, boutonPause: 9 }, // axe 0 = joystick gauche horizontal ; bouton 0 = A (Xbox) / croix
+                          // (PlayStation) ; bouton 9 = Start / Options : pause (SPEC.md §27)
     clavier: [
       { gauche: ['q'], droite: ['d'], pet: [' '] },                   // joueur 1 : Q / D + Espace
       { gauche: ['ArrowLeft'], droite: ['ArrowRight'], pet: ['Enter'] }, // joueur 2 : flèches gauche / droite + Entrée
@@ -237,6 +266,32 @@ export const CONFIG = {
       accords: [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [48, 52, 55, 59]], // fa maj7, mi m7, ré m7, do maj7
       mesuresParAccord: 2,
       nappe: 0.5, basse: 0.6, notes: 0.45, densite: 0.55, percussions: 0.25,
+    },
+  },
+
+  // ---------- Le parcours (SPEC.md §27) : PROVISOIRE, dans le bassin d'essai, en attendant l'étape des niveaux ----------
+  // Le départ est là où le radeau est lâché (radeau.depart.z) ; l'arrivée est une ligne en travers du chenal. Les 7 points
+  // de passage coupent la barre de progression en 8 parties, aux mêmes endroits que sur la vidéo (fractions du parcours).
+  // Le décor (portiques, panneaux) est dessiné seulement : il n'ajoute aucune collision.
+  parcours: {
+    arrivee: 34,          // PROVISOIRE : ligne d'arrivée (m, le long du chenal) ; le radeau a gagné quand son centre la passe
+    points: [0.126, 0.231, 0.362, 0.488, 0.606, 0.713, 0.83], // traits de la barre (vidéo) = points de passage (PROVISOIRE)
+    portiqueDepart: -24,  // PROVISOIRE : portique « DÉPART », derrière le radeau au départ (écran titre : derrière eux ; en jeu, derrière la caméra)
+    portique: { hauteur: 5.6, rayon: 0.22, panneau: [4.2, 1.25], bas: 3.4 }, // PROVISOIRE : poteaux, panneau (largeur, hauteur), bas du panneau (m)
+  },
+
+  // ---------- L'interface (SPEC.md §27) ----------
+  interface: {
+    nom: 'Pétaradeau',    // notre nom du jeu (titre de l'écran titre) : choisi par Claude, à changer ici si besoin
+    pseudos: ['Joueur 1', 'Joueur 2', 'Joueur 3', 'Joueur 4'], // au-dessus de tous les hippos (pas de saisie libre pour l'instant)
+    record: 'radeau:record', // clé du meilleur temps gardé dans l'appareil (une par parcours)
+    pretAvant: 0.45,      // PROVISOIRE : tout le monde est prêt → la partie démarre après ce délai (s)
+    // Écran titre : la scène 3D du départ (figée), les 4 hippos en pose de jeu (face au centre, mains sur le boudin), sur la
+    // moitié arrière du radeau pour qu'on voie leurs visages (angles en degrés, 180 = arrière). Caméra devant le radeau, un peu
+    // au-dessus, le radeau à droite de l'image et le titre à gauche (vidéo 52 à 58 s). PROVISOIRE.
+    titre: {
+      angles: [115, 158, 202, 245],
+      camera: { position: { x: -1.0, y: 2.5, z: 5.8 }, cible: { x: -3.3, y: 0.9, z: -1 } }, // par rapport au radeau (m) ; +x = droite de l'image
     },
   },
 
