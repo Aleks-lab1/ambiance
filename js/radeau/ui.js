@@ -1,34 +1,38 @@
-// Jeu du radeau : l'interface par-dessus la 3D.
-// - Commandes du joueur (règles validées, SPEC.md §15 et §16) : un joystick (gauche / droite = glisser le long du bord du
-//   radeau) et un seul gros bouton (péter, à maintenir). Au clavier : flèches gauche/droite ou Q/A et D, Espace = bouton.
+// Jeu du radeau : l'interface par-dessus la 3D, et la lecture des commandes des joueurs.
+// - Commandes (règles validées, SPEC.md §15 à §17) : pour chaque joueur, un joystick (gauche / droite = glisser le long du
+//   bord) et un seul gros bouton (péter, à maintenir). Sources, additionnées pour chaque joueur :
+//     · une manette par joueur (Gamepad API, dans l'ordre où elles sont branchées : manette 1 = joueur 1…) ;
+//     · le clavier (touches de config.commandes.clavier : J1 Q/D + Espace, J2 flèches + Entrée, J3 F/H + G, J4 J/L + K) ;
+//     · l'écran tactile : le joystick et le gros bouton à l'écran pilotent le joueur 1.
 // - Outils de réglage, cachés par défaut (adresse avec ?debug=1) : panneau de mesures et bouton « Relâcher le radeau ».
-// Aucune jauge à l'écran : la jauge de gaz est sur le personnage (ses fesses rougissent).
+// Aucune jauge à l'écran : la jauge de gaz est sur chaque personnage (ses fesses rougissent).
 import { h, setText } from '../ui.js';
 
-/**
- * commande : objet partagé avec la boucle de jeu, mis à jour ici : x (joystick gauche/droite, -1…1) et pete (bouton
- * maintenu). debug : affiche aussi les outils de réglage.
- */
-export function creerInterface(conteneur, { onLacher, commande, debug = false }) {
+export function creerInterface(conteneur, { cfg, nbJoueurs = 1, onLacher, debug = false }) {
+  const vide = () => ({ x: 0, pete: false });
+  const toucher = vide(), manettes = Array.from({ length: nbJoueurs }, vide), clavier = Array.from({ length: nbJoueurs }, vide);
+  const lu = Array.from({ length: nbJoueurs }, vide);
+
+  // ---------- Outils de réglage (?debug=1) ----------
   const lignes = {};
   const ligne = (cle, nom) => { const v = h('b'); lignes[cle] = v; return h('div', { class: 'r3d-ligne' }, h('span', null, nom), v); };
   const panneau = h('div', { class: 'r3d-panneau', 'aria-live': 'off' },
     ligne('etat', 'Radeau'), ligne('hauteur', 'Fond / eau'), ligne('vitesse', 'Vitesse verticale'), ligne('glisse', 'Vitesse sur l\'eau'),
-    ligne('penche', 'Inclinaison'), ligne('images', 'Images/s'), ligne('pas', 'Pas physiques/s'), ligne('resolution', 'Résolution'));
+    ligne('tourne', 'Rotation'), ligne('penche', 'Inclinaison'), ligne('images', 'Images/s'), ligne('pas', 'Pas physiques/s'), ligne('resolution', 'Résolution'));
   const relacher = h('button', { class: 'btn btn-soft btn-sm r3d-lacher', onclick: () => onLacher() }, 'Relâcher le radeau');
 
-  // ---------- Joystick : la manette suit le doigt (ou la souris), dans un cercle ----------
+  // ---------- Écran tactile (joueur 1) : joystick qui ne bouge qu'à l'horizontale, gros bouton maintenu ----------
   const bouton = h('div', { class: 'r3d-knob' });
-  const joystick = h('div', { class: 'r3d-stick', role: 'application', 'aria-label': 'Joystick : glisser le long du bord du radeau, à gauche ou à droite (ou flèches du clavier)' }, bouton);
+  const joystick = h('div', { class: 'r3d-stick', role: 'application', 'aria-label': 'Joystick du joueur 1 : glisser le long du bord du radeau, à gauche ou à droite' }, bouton);
   const R = 46;
   let doigt = null;
-  function pousseJoystick(e) { // seul le gauche / droite compte : la manette ne bouge qu'à l'horizontale
+  function pousseJoystick(e) {
     const r = joystick.getBoundingClientRect();
     const dx = Math.max(-R, Math.min(R, e.clientX - (r.left + r.width / 2)));
     bouton.style.transform = `translateX(${dx}px)`;
-    commande.x = dx / R;
+    toucher.x = dx / R;
   }
-  function lacheJoystick() { doigt = null; bouton.style.transform = ''; commande.x = 0; joystick.classList.remove('on'); }
+  function lacheJoystick() { doigt = null; bouton.style.transform = ''; toucher.x = 0; joystick.classList.remove('on'); }
   joystick.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     if (doigt != null) return;
@@ -40,10 +44,9 @@ export function creerInterface(conteneur, { onLacher, commande, debug = false })
   joystick.addEventListener('pointermove', (e) => { if (e.pointerId === doigt) pousseJoystick(e); });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) joystick.addEventListener(ev, (e) => { if (e.pointerId === doigt) lacheJoystick(); });
 
-  // ---------- Le gros bouton : on pète tant qu'il est maintenu ----------
-  const pet = h('button', { class: 'r3d-pet', 'aria-label': 'Péter (maintenir)' }, h('span', null, '💨'), h('b', null, 'Péter'));
+  const pet = h('button', { class: 'r3d-pet', 'aria-label': 'Péter (joueur 1, maintenir)' }, h('span', null, '💨'), h('b', null, 'Péter'));
   let doigtPet = null;
-  const appui = (v) => { commande.pete = v; pet.classList.toggle('on', v); };
+  const appui = (v) => { toucher.pete = v; pet.classList.toggle('on', v); };
   pet.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     if (doigtPet != null) return;
@@ -54,33 +57,61 @@ export function creerInterface(conteneur, { onLacher, commande, debug = false })
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) pet.addEventListener(ev, (e) => { if (e.pointerId === doigtPet) { doigtPet = null; appui(false); } });
   pet.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  // ---------- Clavier ----------
-  const TOUCHES = { ArrowRight: 1, ArrowLeft: -1, d: 1, q: -1, a: -1 };
+  // ---------- Clavier de secours : des touches par joueur (config.commandes.clavier) ----------
+  const touches = cfg.commandes.clavier.slice(0, nbJoueurs);
   const enfoncees = new Set();
-  const clavier = (e) => {
+  const nom = (e) => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
+  const correspond = (liste, e) => liste.some((t) => t === nom(e) || t === e.code);
+  const clavierTouche = (e) => {
     if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
-    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-    if (k === ' ') { e.preventDefault(); if (!e.repeat) appui(e.type === 'keydown'); return; }
-    if (!TOUCHES[k]) return;
+    const k = touches.findIndex((t) => correspond(t.gauche, e) || correspond(t.droite, e) || correspond(t.pet, e));
+    if (k < 0) return;
     e.preventDefault();
-    if (e.type === 'keydown') enfoncees.add(k); else enfoncees.delete(k);
-    if (doigt != null) return;
-    let x = 0;
-    for (const t of enfoncees) x += TOUCHES[t];
-    commande.x = Math.max(-1, Math.min(1, x));
+    const id = nom(e) + '|' + e.code;
+    if (e.type === 'keydown') enfoncees.add(id); else enfoncees.delete(id);
+    // On recalcule les commandes de tous les joueurs à partir des touches enfoncées.
+    const tenue = (liste) => [...enfoncees].some((x) => { const [n, c] = x.split('|'); return liste.includes(n) || liste.includes(c); });
+    touches.forEach((t, i) => {
+      clavier[i].x = (tenue(t.droite) ? 1 : 0) - (tenue(t.gauche) ? 1 : 0);
+      clavier[i].pete = tenue(t.pet);
+    });
   };
-  document.addEventListener('keydown', clavier);
-  document.addEventListener('keyup', clavier);
+  document.addEventListener('keydown', clavierTouche);
+  document.addEventListener('keyup', clavierTouche);
+  const oublie = () => { enfoncees.clear(); clavier.forEach((c) => { c.x = 0; c.pete = false; }); }; // fenêtre quittée : plus rien d'enfoncé
+  window.addEventListener('blur', oublie);
+
+  // ---------- Manettes (Gamepad API) : une par joueur, dans l'ordre où elles sont branchées ----------
+  function lireManettes() {
+    const pads = typeof navigator.getGamepads === 'function' ? [...navigator.getGamepads()].filter((p) => p && p.connected !== false) : [];
+    const m = cfg.commandes.manette;
+    manettes.forEach((c, i) => {
+      const p = pads[i];
+      if (!p) { c.x = 0; c.pete = false; return; }
+      const x = p.axes[m.axe] || 0, b = p.buttons[m.boutonPet];
+      c.x = Math.abs(x) > m.zoneMorte ? x : 0;
+      c.pete = !!(b && (b.pressed || b.value > 0.5));
+    });
+  }
 
   conteneur.append(joystick, pet);
   if (debug) conteneur.append(panneau, relacher);
   const vu = {};
   return {
-    /** Met à jour une mesure (seulement si le texte change : rien n'est redessiné pour rien). */
+    /** Commandes du joueur i (0 = joueur 1), toutes sources additionnées : { x (-1…1), pete }. */
+    lire(i) {
+      const o = lu[i], t = i === 0 ? toucher : null;
+      o.x = Math.max(-1, Math.min(1, (manettes[i] ? manettes[i].x : 0) + (clavier[i] ? clavier[i].x : 0) + (t ? t.x : 0)));
+      o.pete = !!((manettes[i] && manettes[i].pete) || (clavier[i] && clavier[i].pete) || (t && t.pete));
+      return o;
+    },
+    lireManettes,
+    /** Met à jour une mesure du panneau (seulement si le texte change : rien n'est redessiné pour rien). */
     montre(cle, texte) { if (vu[cle] !== texte) { vu[cle] = texte; setText(lignes[cle], texte); } },
     liberer() {
-      document.removeEventListener('keydown', clavier);
-      document.removeEventListener('keyup', clavier);
+      document.removeEventListener('keydown', clavierTouche);
+      document.removeEventListener('keyup', clavierTouche);
+      window.removeEventListener('blur', oublie);
       panneau.remove(); relacher.remove(); joystick.remove(); pet.remove();
     },
   };

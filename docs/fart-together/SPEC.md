@@ -363,7 +363,7 @@ Tout chiffre non donné par l'utilisateur est une **valeur de départ dans `js/r
 - **Bouton gardé enfoncé pendant le blocage** : quand les fesses ont retrouvé leur couleur, le pet repart tout seul.
 - **Poids du joueur non compté** : le joueur ne pèse rien sur le radeau (non décrit).
 - **Rotation** : avec la règle telle qu'écrite, la poussée vise toujours le centre, donc **le radeau ne tourne jamais**. Il manque la réponse à la question « qu'est-ce qui le fait tourner ? ».
-- **Personnage provisoire** : un hippo vert en formes simples, en attendant les vrais personnages.
+- **Personnage provisoire** : un hippo vert en formes simples, en attendant les vrais personnages (remplacé en section 17 par des formes simples, sans animal).
 - **Pas de son de pet** : la question 15 est toujours ouverte.
 
 ---
@@ -381,7 +381,7 @@ Ces règles remplacent les « choix faits pour pouvoir jouer » de la section 15
    - **Ne pas ajouter de cause de rotation** sans confirmation.
 5. **Réglages PROVISOIRES** (gardés tels quels, l'utilisateur les règlera) :
    - `pets.repartSiMaintenu` (true : le pet repart tout seul quand les fesses ont retrouvé leur couleur, si le bouton est resté enfoncé) ;
-   - `joueurs.masse` (poids du joueur, 0 = il ne pèse rien). Ce poids s'ajoute à la masse du radeau, à la place du joueur, et non comme une force qui appuie sur le bord : sinon le radeau chavire pendant une chute.
+   - `joueurs.masse` (poids du joueur, 0 = il ne pèse rien ; 60 kg depuis la section 17). Ce poids s'ajoute à la masse du radeau, à la place du joueur, et non comme une force qui appuie sur le bord : sinon le radeau chavire pendant une chute.
 6. **Outils de test cachés par défaut** : le panneau de mesures et « Relâcher le radeau » n'apparaissent qu'avec `?debug=1` dans l'adresse (`/?debug=1#/radeau` ou `#/radeau?debug=1`).
 7. **Pour des étapes suivantes** : les animaux, le nuage, l'écume, l'eau, les sons et l'interface.
 
@@ -397,3 +397,61 @@ Ces règles remplacent les « choix faits pour pouvoir jouer » de la section 15
 
 ### Choix encore à confirmer
 - **Sens du joystick** : « droite » fait glisser le joueur vers **sa** droite (il regarde le centre). Quand il est du côté de la caméra, il va vers la droite de l'écran ; quand il est au fond du radeau, face à la caméra, il va vers la gauche de l'écran. L'autre possibilité serait « droite = vers la droite de l'écran », mais elle ne marche pas quand le joueur est sur le côté du radeau.
+
+---
+
+## 17. Étape « 1 à 4 joueurs sur le même radeau » (réponses de l'utilisateur)
+
+Ces règles s'ajoutent à celles des sections 15 et 16 et les remplacent quand elles les contredisent.
+
+### Réponses aux points ouverts de la section 16
+1. **Joystick** : on garde « droite = vers la droite DU JOUEUR » (il regarde le centre du radeau).
+2. **Rotation** : rien à changer pour un joueur. Selon l'utilisateur, la rotation vient surtout de **plusieurs joueurs**. **Aucune des causes possibles de la section 16 n'est ajoutée.**
+3. **Poids du joueur** : **60 kg**, ajoutés à la masse du radeau à la place du joueur (comme une masse, pas comme une force), **sans chavirer**. Marqué PROVISOIRE.
+
+### Règles de l'étape
+- **1 à 4 joueurs** sur le **même** radeau. Le nombre de joueurs se **choisit au lancement** (écran « Combien de joueurs ? » : 1, 2, 3 ou 4).
+- **Positions de départ réparties** autour du radeau (un quart de tour entre deux joueurs à 4, face à face à 2…).
+- **Une couleur par joueur**, en **formes simples**. Pas d'animaux : ils viendront à l'étape du design.
+- **Commandes** :
+  - **une manette par joueur** (Gamepad API) : le joystick gauche, gauche / droite, fait glisser le joueur ; un bouton fait péter ;
+  - **clavier de secours** : J1 **Q / D + Espace**, J2 **flèches gauche / droite + Entrée**, J3 et J4 des touches au choix ;
+  - **tout est réglable dans `config.js`**.
+- **Chaque joueur a sa propre jauge** : ses fesses rougissent seulement quand lui pète.
+- **Les joueurs se traversent** sans se bloquer. Marqué **PROVISOIRE** : l'utilisateur vérifiera dans le vrai jeu.
+
+### Choix faits (chiffres et détails, à confirmer)
+| Réglage (`js/radeau/config.js`) | Valeur | Remarque |
+|---|---|---|
+| `joueurs.masse` | 60 kg | PROVISOIRE, donné par l'utilisateur |
+| `joueurs.seTraversent` | true | PROVISOIRE, donné par l'utilisateur ; `false` = un voisin arrête celui qui glisse |
+| `joueurs.largeur` | 0,8 m | PROVISOIRE, place d'un joueur sur le bord ; ne sert que si `seTraversent = false` |
+| `joueurs.couleurs` | #86b030, #256370, #d07e4c, #484236 | les couleurs mesurées des 4 personnages des références (section 2) |
+| `commandes.clavier` | J3 **F / H + G**, J4 **J / L + K** | touches choisies (J1 et J2 : celles de l'utilisateur) |
+| `commandes.manette` | axe 0, bouton 0, zone morte 20 % | joystick gauche horizontal ; bouton A (Xbox) / croix (PlayStation) ; manette 1 = joueur 1 dans l'ordre de branchement |
+
+- Le joystick et le gros bouton à l'écran (téléphone, écran tactile) pilotent le **joueur 1**.
+- Les joueurs sont **debout sur le dessus du boudin** (à 1,18 m du centre, au-dessus de l'axe du boudin). Avant, ils étaient un peu plus vers l'extérieur (1,32 m) : avec 4 joueurs serrés au même endroit, ce bras de levier plus long faisait chavirer le radeau.
+- **Personnages provisoires** en formes simples : un corps, une tête, deux yeux (pour voir où il regarde, donc où il pousse) et les fesses. Plus d'hippo.
+- Fesses d'un joueur bleu : le chemin de teinte le plus court passerait par le bleu puis le violet. Pour ces couleurs, on mélange directement la couleur et le rouge.
+
+### Résultats mesurés (2 s de pet maintenu, radeau de 120 kg, joueurs de 60 kg)
+| Cas | Le radeau bouge | Il tourne |
+|---|---|---|
+| a) 2 joueurs **face à face**, les 2 pètent | non (les poussées s'annulent) | **non** |
+| b) 2 joueurs **du même côté**, les 2 pètent | tout droit, 3,1 m | **non** |
+| c) 2 joueurs sur des **côtés voisins**, les 2 pètent | en diagonale, 2,4 m | **non** |
+| d) **4 joueurs répartis**, les 4 pètent | non (les poussées s'annulent) | **non** |
+| b) même place, **un seul** pète | oui | **oui**, environ 14° en 2 s |
+| c) même place, **un seul** pète (l'autre sur le côté) | oui | **oui**, environ 18° en 2 s |
+| d) 4 répartis, un seul ou deux voisins pètent | oui | non (les poids s'équilibrent) |
+
+- **Pourquoi** : chaque pet pousse vers le centre du radeau, mais le poids des joueurs déplace le **centre de gravité**. Quand une poussée ne passe pas par ce centre de gravité, le radeau tourne. C'est une conséquence des règles déjà validées (poids + poussée à la place du joueur), pas une cause ajoutée.
+- Quand les poussées sont symétriques par rapport au centre de gravité (a, b, c, d avec tout le monde qui pète), il n'y a pas de rotation.
+- **Inclinaison** au repos : 1° avec un joueur, 1,3 à 1,7° avec 2 joueurs proches, 6,4° avec les **4 serrés au même endroit** (au plus 7,4° s'ils pètent tous et tapent le mur du chenal). Pas de chavirage en jouant.
+- **Limite connue** : 4 joueurs **téléportés** d'un coup au même endroit (impossible en jeu : ils glissent), ou une très forte secousse alors qu'ils sont tous serrés au même endroit, retourne le radeau. Le jeu n'a aucune règle pour un radeau retourné. Un radeau lâché de haut avec tout le monde du même côté se retourne aussi (au départ, les joueurs sont répartis : pas de problème).
+
+### Ce qui reste à confirmer
+- Les joueurs se traversent-ils dans le vrai jeu (`joueurs.seTraversent`) ?
+- La rotation des références est-elle aussi forte que la nôtre quand un seul joueur pète ?
+- Le radeau peut-il chavirer dans le vrai jeu, et que se passe-t-il alors ?

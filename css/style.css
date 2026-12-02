@@ -1824,6 +1824,9 @@ body.tv-mode #toasts { top: auto; bottom: 24px; font-size: clamp(15px, 1.2vw, 26
 .r3d-panneau { position: absolute; top: 10px; right: 10px; display: grid; gap: 2px; min-width: 190px; padding: 8px 12px; border-radius: 14px;
   background: rgba(255, 255, 255, .86); color: #2b1f45; font-size: 12px; font-variant-numeric: tabular-nums; pointer-events: none; }
 .r3d-ligne { display: flex; justify-content: space-between; gap: 12px; }
+.r3d-choix { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 20px; text-align: center; color: #2b1f45; }
+.r3d-choix > b { font-size: 22px; font-weight: 900; }
+.r3d-choix-btns { display: grid; grid-template-columns: repeat(2, minmax(120px, 1fr)); gap: 12px; }
 .r3d-ligne span { opacity: .7; font-weight: 700; }
 .r3d-lacher { position: absolute; left: 12px; top: 12px; }
 /* Commandes du joueur : joystick en bas à gauche, gros bouton (péter, à maintenir) en bas à droite. */

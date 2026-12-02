@@ -11,22 +11,32 @@ const avecDebug = (ctx) => !!(ctx.opts && ctx.opts.debug) || /[?&]debug=1\b/.tes
 
 export function start(ctx) {
   const zone = h('div', { class: 'r3d' });
-  const msg = h('div', { class: 'r3d-msg' }, 'Chargement du moteur 3D…');
-  zone.append(msg);
   ctx.root.classList.add('r3d-screen');
   ctx.root.append(topbar(ctx, { title: 'Radeau 3D (en construction)', emoji: '🚢' }), zone);
   let jeu = null, fini = false;
   if (!peutAfficher3d()) {
-    setText(msg, 'Cet écran ne sait pas afficher la 3D (il faut WebGL 2 et WebAssembly). Essaie avec un navigateur plus récent.');
+    zone.append(h('div', { class: 'r3d-msg' }, 'Cet écran ne sait pas afficher la 3D (il faut WebGL 2 et WebAssembly). Essaie avec un navigateur plus récent.'));
     return () => {};
   }
-  import('./jeu.js')
-    .then((m) => m.demarrer(zone, { lite: document.documentElement.classList.contains('lite'), debug: avecDebug(ctx) }))
-    .then((j) => {
-      if (fini) { j.arreter(); return; }
-      jeu = j; msg.remove();
-      window.__radeau = j; // pour les tests et pour régler la physique depuis la console
-    })
-    .catch((e) => { console.error(e); setText(msg, 'Impossible de démarrer la 3D sur cet écran.'); });
+  // Le moteur 3D se charge pendant qu'on choisit le nombre de joueurs.
+  const module = import('./jeu.js');
+  import('./physique.js').then((m) => m.chargerPhysique()).catch(() => {});
+  const msg = h('div', { class: 'r3d-msg' }, 'Chargement du moteur 3D…');
+  function lancer(n) {
+    choix.remove(); zone.append(msg);
+    module
+      .then((m) => m.demarrer(zone, { lite: document.documentElement.classList.contains('lite'), debug: avecDebug(ctx), nbJoueurs: n }))
+      .then((j) => {
+        if (fini) { j.arreter(); return; }
+        jeu = j; msg.remove();
+        window.__radeau = j; // pour les tests et pour régler la physique depuis la console
+      })
+      .catch((e) => { console.error(e); setText(msg, 'Impossible de démarrer la 3D sur cet écran.'); });
+  }
+  // Au lancement : combien de joueurs sur le radeau (1 à 4) ?
+  const choix = h('div', { class: 'r3d-choix' },
+    h('b', null, 'Combien de joueurs ?'),
+    h('div', { class: 'r3d-choix-btns' }, ...[1, 2, 3, 4].map((n) => h('button', { class: 'btn btn-primary btn-big', onclick: () => lancer(n) }, n === 1 ? '1 joueur' : `${n} joueurs`))));
+  zone.append(choix);
   return () => { fini = true; if (jeu) jeu.arreter(); if (window.__radeau === jeu) delete window.__radeau; };
 }

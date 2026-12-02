@@ -1,4 +1,4 @@
-// Jeu du radeau : les joueurs (règles validées : SPEC.md §15).
+// Jeu du radeau : les joueurs (règles validées : SPEC.md §15 à §17 ; 1 à 4 joueurs sur le même radeau).
 // - Chaque personnage est au bord du radeau, tourné vers le centre (SPEC §4.2). Il ne marche pas : il GLISSE le long du
 //   bord avec le joystick (gauche / droite), et peut se placer à n'importe quel angle.
 // - Un seul gros bouton : péter. Tant qu'il est maintenu, le pet pousse le radeau en continu depuis la place du joueur,
@@ -13,26 +13,36 @@ const ecart = (a) => ((a + Math.PI) % TOUR + TOUR) % TOUR - Math.PI; // angle ra
 /** Joueurs de départ : n personnages répartis autour du bord. Angle 0 = l'avant du radeau, π = l'arrière. */
 export function creerJoueurs(n, cfg) {
   const k = Math.max(1, Math.min(cfg.joueurs.max, n));
-  return Array.from({ length: k }, (_, i) => ({ id: i, angle: Math.PI + (i * TOUR) / k, rouge: 0, bloque: false, pete: false, attend: false, poids: null }));
+  return Array.from({ length: k }, (_, i) => ({ id: i, angle: Math.PI + (i * TOUR) / k, rouge: 0, bloque: false, pete: false, attend: false }));
 }
 
+/** Distance du centre où se tiennent les joueurs : sur le dessus du boudin (au-dessus de son axe). */
+const rayonPlace = (cfg) => cfg.radeau.rayon - cfg.radeau.rayonBoudin;
+
 /**
- * Où se tient un personnage (repère du radeau) : sur le boudin, à l'angle donné.
+ * Où se tient un personnage (repère du radeau) : debout sur le dessus du boudin, à l'angle donné.
  * → { x, y, z } (ses pieds, c'est aussi là que s'applique la poussée) et { dx, dz } (vers l'extérieur : sens du nuage).
  */
 export function placeSurBord(angle, cfg) {
-  const r = cfg.radeau.rayon - cfg.radeau.rayonBoudin * 0.55, dx = Math.sin(angle), dz = Math.cos(angle);
+  const r = rayonPlace(cfg), dx = Math.sin(angle), dz = Math.cos(angle);
   return { x: dx * r, y: cfg.radeau.rayonBoudin, z: dz * r, dx, dz };
 }
 
 /**
- * Un pas de temps pour un joueur. commande = { x (joystick gauche/droite, -1…1), pete (bouton maintenu) }.
+ * Un pas de temps pour un joueur. commande = { x (joystick gauche/droite, -1…1), pete (bouton maintenu) } ; autres = tous
+ * les joueurs (pour config.joueurs.seTraversent = false).
  * Joystick à droite = il glisse vers SA droite le long du bord (il regarde le centre du radeau) ; il peut s'arrêter à
  * n'importe quel angle. Ses fesses rougissent s'il pète, récupèrent sinon. → true s'il pète vraiment.
  */
-export function majJoueur(j, dt, cfg, commande) {
-  const r = cfg.radeau.rayon - cfg.radeau.rayonBoudin * 0.55, x = Math.max(-1, Math.min(1, commande.x || 0));
-  if (Math.abs(x) > cfg.joueurs.zoneMorte) j.angle = ecart(j.angle + ((cfg.joueurs.vitesseGlisse * x) / r) * dt);
+export function majJoueur(j, dt, cfg, commande, autres = []) {
+  const r = rayonPlace(cfg), x = Math.max(-1, Math.min(1, commande.x || 0));
+  if (Math.abs(x) > cfg.joueurs.zoneMorte) {
+    const nouvel = ecart(j.angle + ((cfg.joueurs.vitesseGlisse * x) / r) * dt);
+    // PROVISOIRE (config.joueurs.seTraversent) : par défaut les joueurs se traversent ; sinon un voisin trop près l'arrête.
+    const bloque = !cfg.joueurs.seTraversent && autres.some((o) => o !== j && Math.abs(ecart(o.angle - nouvel)) < cfg.joueurs.largeur / r
+      && Math.sign(ecart(o.angle - j.angle)) === Math.sign(x));
+    if (!bloque) j.angle = nouvel;
+  }
   const p = cfg.pets;
   if (!commande.pete) j.attend = false; // bouton relâché : il pourra repéter
   j.pete = !!commande.pete && !j.bloque && !j.attend;
@@ -47,17 +57,29 @@ export function majJoueur(j, dt, cfg, commande) {
 }
 
 /**
- * Poids du joueur (config.joueurs.masse, PROVISOIRE, 0 = rien) : sa masse s'ajoute à celle du radeau, à sa place sur le bord
- * (le centre de gravité se décale vers lui, le radeau penche un peu de son côté). Pas une force qui appuierait sur le bord :
- * en chute libre, le joueur et le radeau tombent ensemble (une force ferait chavirer le radeau en l'air).
- * À rappeler quand le joueur a glissé (mise à jour seulement s'il a bougé) ; `j.poids` retient l'angle déjà posé.
+ * Poids des joueurs (config.joueurs.masse, PROVISOIRE) : leur masse s'ajoute à celle du radeau, chacun à sa place sur le bord.
+ * Le centre de gravité se décale vers eux et le radeau devient plus dur à faire tourner (inertie). Pas une force qui
+ * appuierait sur le bord : en chute libre, joueurs et radeau tombent ensemble (une force ferait chavirer le radeau en l'air).
+ * Rapier ne garde qu'UNE masse ajoutée par corps : on calcule celle de tous les joueurs ensemble (centre de gravité commun,
+ * inertie autour de lui et ses axes principaux). Recalculé seulement quand un joueur a bougé ou que la masse a changé
+ * (réglage depuis la console) ; cache = { m, angles } déjà posés.
  */
-export function peser(corps, cfg, j) {
-  const m = cfg.joueurs.masse;
-  if (!m || (j.poids != null && Math.abs(ecart(j.angle - j.poids)) < 0.01)) return;
-  const p = placeSurBord(j.angle, cfg);
-  corps.setAdditionalMassProperties(m, { x: p.x, y: p.y, z: p.z }, { x: 0.01, y: 0.01, z: 0.01 }, { x: 0, y: 0, z: 0, w: 1 }, true);
-  j.poids = j.angle;
+export function peserTous(corps, cfg, joueurs, cache) {
+  const m = cfg.joueurs.masse || 0;
+  if (cache.m === m && cache.angles && cache.angles.length === joueurs.length && joueurs.every((j, i) => Math.abs(ecart(j.angle - cache.angles[i])) < 0.01)) return;
+  cache.m = m; cache.angles = joueurs.map((j) => j.angle);
+  if (!m || !joueurs.length) { corps.setAdditionalMassProperties(0, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0, w: 1 }, true); return; }
+  const pts = joueurs.map((j) => placeSurBord(j.angle, cfg)), M = m * pts.length;
+  const c = { x: pts.reduce((a, p) => a + p.x, 0) / pts.length, y: pts[0].y, z: pts.reduce((a, p) => a + p.z, 0) / pts.length };
+  // Inertie autour du centre commun (les joueurs sont tous à la même hauteur : seul le produit x·z est non nul).
+  let ixx = 0, iyy = 0, izz = 0, ixz = 0;
+  for (const p of pts) { const x = p.x - c.x, z = p.z - c.z; ixx += m * z * z; izz += m * x * x; iyy += m * (x * x + z * z); ixz -= m * x * z; }
+  // Axes principaux dans le plan x-z : une rotation d'angle a autour de y.
+  const moy = (ixx + izz) / 2, rayon = Math.hypot((ixx - izz) / 2, ixz), l1 = moy + rayon, l2 = moy - rayon;
+  const ex = Math.abs(ixz) < 1e-9 ? (ixx >= izz ? 1 : 0) : ixz, ez = Math.abs(ixz) < 1e-9 ? (ixx >= izz ? 0 : 1) : l1 - ixx; // vecteur propre de l1 (en x, z)
+  const a = Math.atan2(-ez, ex), eps = 0.01;
+  corps.setAdditionalMassProperties(M, c, { x: Math.max(eps, l1), y: Math.max(eps, iyy), z: Math.max(eps, l2) },
+    { x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) }, true);
 }
 
 /**
@@ -79,49 +101,40 @@ export function pousser(corps, cfg, angle) {
 // Dessin (THREE passé en paramètre).
 
 /**
- * Personnage PROVISOIRE (un hippo « dans le même style » que les références, en attendant les vrais personnages) :
- * repère du personnage : pieds en (0, 0, 0), regard vers +z. Ses fesses ont leur propre matière (elles rougissent).
- * → { groupe, fesses (Point du nuage, repère du personnage), rougir(0…1), liberer() }
+ * Personnage PROVISOIRE en formes simples (SPEC §17 : pas d'animaux avant l'étape du design) : un corps, une tête, deux
+ * yeux qui montrent où il regarde (le pet pousse dans ce sens) et les fesses, qui rougissent. Une couleur par joueur.
+ * Repère du personnage : pieds en (0, 0, 0), regard vers +z. Ses fesses ont leur propre matière.
+ * → { groupe, fesses (point de départ du nuage, repère du personnage), rougir(0…1), couleurFesses(), liberer() }
  */
 export function creerPersonnage(THREE, cfg, couleur = '#86b030') {
   const g = new THREE.Group(), mats = [], geos = [];
   const mat = (c) => { const m = new THREE.MeshLambertMaterial({ color: c }); mats.push(m); return m; };
-  const peau = mat(couleur), fonce = mat(new THREE.Color(couleur).multiplyScalar(0.72)), blanc = mat('#ffffff'), noir = mat('#2a2230');
-  const fessesMat = mat(couleur), ventre = mat('#8c3a35');
+  const peau = mat(couleur), blanc = mat('#ffffff'), noir = mat('#2a2230'), fessesMat = mat(couleur);
   const boule = (r, m, x, y, z, sx = 1, sy = 1, sz = 1, seg = 14) => {
     const geo = new THREE.SphereGeometry(r, seg, Math.max(6, seg - 4)); geos.push(geo);
     const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); g.add(o); return o;
   };
-  boule(0.5, peau, 0, 0.78, 0, 1, 1.15, 0.9, 18);           // corps en poire
-  boule(0.33, peau, 0, 1.45, 0.1);                            // tête
-  boule(0.3, peau, 0, 1.36, 0.4, 1.2, 0.8, 0.95);             // gros museau
-  for (const s of [-1, 1]) {
-    boule(0.035, noir, s * 0.1, 1.48, 0.66, 1, 1, 0.6, 8);    // narines
-    boule(0.08, blanc, s * 0.13, 1.66, 0.24);                  // yeux sur le haut de la tête
-    boule(0.04, noir, s * 0.13, 1.67, 0.31, 1, 1, 0.6, 8);
-    boule(0.065, fonce, s * 0.22, 1.73, 0.02, 1, 1.2, 0.7, 8); // oreilles
-    boule(0.1, peau, s * 0.5, 0.98, 0.12, 0.85, 1.9, 0.85, 10); // bras
-    boule(0.14, peau, s * 0.2, 0.16, 0.03, 1, 1.15, 1.1, 10);  // jambes
+  boule(0.45, peau, 0, 0.62, 0, 1, 1.2, 0.9, 18);  // corps
+  boule(0.3, peau, 0, 1.3, 0.04);                   // tête
+  for (const s of [-1, 1]) {                         // yeux : il regarde le centre du radeau
+    boule(0.085, blanc, s * 0.12, 1.36, 0.27);
+    boule(0.045, noir, s * 0.12, 1.37, 0.34, 1, 1, 0.6, 8);
   }
-  for (const s of [-1, 1]) {                                   // deux dents du haut
-    const geo = new THREE.BoxGeometry(0.06, 0.08, 0.03); geos.push(geo);
-    const d = new THREE.Mesh(geo, blanc); d.position.set(s * 0.045, 1.2, 0.66); g.add(d);
-  }
-  const trait = new THREE.TorusGeometry(0.2, 0.018, 4, 14, Math.PI * 0.8); geos.push(trait); // trait sur le ventre
-  const t = new THREE.Mesh(trait, ventre); t.position.set(0, 0.72, 0.43); t.rotation.set(0.25, 0, Math.PI * 1.1); g.add(t);
-  // Les fesses (deux boules à l'arrière, en bas) et une petite queue.
-  for (const s of [-1, 1]) boule(0.27, fessesMat, s * 0.17, 0.5, -0.33, 1, 1, 0.9);
-  boule(0.05, fonce, 0, 0.66, -0.5, 1, 1, 1.4, 8);
+  for (const s of [-1, 1]) boule(0.25, fessesMat, s * 0.16, 0.42, -0.3, 1, 1, 0.9); // les fesses
   const normal = new THREE.Color(couleur), rouge = new THREE.Color(cfg.pets.rougeFesses);
   const hslA = normal.getHSL({}), hslB = rouge.getHSL({});
   const dh = ((hslB.h - hslA.h + 1.5) % 1) - 0.5; // chemin le plus court sur la roue des couleurs (vert → orange → rouge)
+  // Pour une couleur bleue (bleu canard…), ce chemin passerait par le bleu puis le violet : les fesses ne « rougiraient »
+  // pas. On mélange alors directement la couleur et le rouge (le rouge monte, le bleu descend).
+  const melange = hslA.h > 0.45 && hslA.h < 0.8;
   return {
     groupe: g,
-    fesses: new THREE.Vector3(0, 0.5, -0.5),
+    fesses: new THREE.Vector3(0, 0.42, -0.5),
     /** 0 = couleur normale, 1 = entièrement rouges. */
     rougir(k) {
       const t = Math.max(0, Math.min(1, k));
-      fessesMat.color.setHSL((hslA.h + dh * t + 1) % 1, hslA.s + (hslB.s - hslA.s) * t, hslA.l + (hslB.l - hslA.l) * t);
+      if (melange) fessesMat.color.copy(normal).lerp(rouge, t);
+      else fessesMat.color.setHSL((hslA.h + dh * t + 1) % 1, hslA.s + (hslB.s - hslA.s) * t, hslA.l + (hslB.l - hslA.l) * t);
     },
     couleurFesses: () => fessesMat.color,
     liberer() { geos.forEach((x) => x.dispose()); mats.forEach((x) => x.dispose()); },

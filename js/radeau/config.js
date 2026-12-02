@@ -39,14 +39,32 @@ export const CONFIG = {
     courant: { x: 0, z: 0 }, // courant de l'eau (m/s) — pas encore utilisé (niveaux à venir)
   },
 
-  // ---------- Les joueurs (règles : SPEC.md §15 et §16) ----------
-  // Chaque joueur est au bord du radeau, tourné vers le centre. Il GLISSE le long du bord avec le joystick :
-  // gauche / droite = il glisse vers sa gauche / sa droite. Il peut s'arrêter à n'importe quel angle.
+  // ---------- Les joueurs (règles : SPEC.md §15, §16 et §17) ----------
+  // 1 à 4 joueurs sur le même radeau, répartis autour du bord au départ. Chacun est tourné vers le centre et GLISSE le
+  // long du bord avec le joystick : gauche / droite = vers SA gauche / SA droite. Il peut s'arrêter à n'importe quel angle.
   joueurs: {
-    max: 4,               // 1 à 4 joueurs sur le radeau
+    max: 4,               // 1 à 4 joueurs sur le radeau (nombre choisi au lancement)
     vitesseGlisse: 2.5,   // PROVISOIRE : vitesse de glisse le long du bord, joystick à fond (m/s)
     zoneMorte: 0.2,       // PROVISOIRE : sous 20 % de course du joystick (gauche/droite), le joueur ne bouge pas
-    masse: 0,             // PROVISOIRE : poids d'un joueur, posé sur le radeau à sa place (kg). 0 = il ne pèse rien
+    masse: 60,            // PROVISOIRE : poids d'un joueur (kg), ajouté à la masse du radeau à sa place (0 = il ne pèse rien)
+    seTraversent: true,   // PROVISOIRE : les joueurs se traversent en glissant (false = ils se bloquent l'un l'autre)
+    largeur: 0.8,         // PROVISOIRE : place prise par un joueur sur le bord (m) — sert seulement si seTraversent = false
+    // Une couleur par joueur (couleurs mesurées sur les 4 personnages des références, SPEC.md §2) ; formes simples.
+    couleurs: ['#86b030', '#256370', '#d07e4c', '#484236'],
+  },
+
+  // ---------- Commandes (SPEC.md §17) ----------
+  // Une manette par joueur (Gamepad API, dans l'ordre où elles sont branchées) : le joystick gauche (gauche/droite) fait
+  // glisser, un bouton fait péter. Clavier de secours : touches par joueur (le nom de la touche, en minuscules pour les
+  // lettres, ou son code, ex. « Numpad4 »). Sur un écran tactile, le joystick et le bouton à l'écran pilotent le joueur 1.
+  commandes: {
+    manette: { axe: 0, boutonPet: 0, zoneMorte: 0.2 }, // axe 0 = joystick gauche horizontal ; bouton 0 = A (Xbox) / croix (PlayStation)
+    clavier: [
+      { gauche: ['q'], droite: ['d'], pet: [' '] },                   // joueur 1 : Q / D + Espace
+      { gauche: ['ArrowLeft'], droite: ['ArrowRight'], pet: ['Enter'] }, // joueur 2 : flèches gauche / droite + Entrée
+      { gauche: ['f'], droite: ['h'], pet: ['g'] },                   // joueur 3 : F / H + G
+      { gauche: ['j'], droite: ['l'], pet: ['k'] },                   // joueur 4 : J / L + K
+    ],
   },
 
   // ---------- Les pets (règles : SPEC.md §15) ----------

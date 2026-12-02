@@ -242,17 +242,25 @@ export const monJeuOnline = {
   vidéo décrites, mesures de couleurs, questions et **réponses validées de l'utilisateur** en fin de fichier). Une info manque ou
   est floue → poser la question, ne pas deviner. Notre propre nom et nos propres personnages « dans le même style » (pas de copie).
   Prévu en **TV Mode et en Online** ; un seul gros bouton (péter) ; les personnages **glissent autour du bord** du radeau.
-- Étape actuelle : **un joueur** (règles validées, SPEC.md §15 et §16) : il **glisse le long du bord** avec le joystick
-  (**gauche / droite seulement** : vers sa gauche / sa droite, il regarde le centre ; n'importe quel angle), **pète en maintenant** le
-  gros bouton (poussée continue `pets.force` appliquée **à sa place**, dans la direction où il regarde = vers le centre car le radeau
-  est rond ; un appui court fait à peine bouger le radeau ; **le radeau ne tourne pas** en pleine eau : l'origine de la rotation des
-  références n'est pas confirmée, ne pas en ajouter), poids `joueurs.masse` PROVISOIRE (0 ; ajouté comme **masse** à sa place,
-  `setAdditionalMassProperties`, jamais comme force : le radeau chavirait en tombant), `pets.repartSiMaintenu` PROVISOIRE, et ses **fesses
-  rougissent** (pas de jauge à l'écran) : entièrement rouges = bloqué jusqu'au retour de leur couleur (`dureeVidange`,
-  `dureeRecuperation` plus courte). Chiffres non donnés par l'utilisateur = **« PROVISOIRE » dans `config.js`** ; **ne jamais
-  ajouter d'élément d'interface ni de mécanique non décrits**. Personnage provisoire (hippo en formes simples, `creerPersonnage`),
-  nuage du pet en `InstancedMesh` (`creerNuages`). Commandes à l'écran : joystick (bas gauche, ne bouge qu'à l'horizontale) et
-  bouton « Péter » (bas droite), clavier flèches gauche/droite (Q/A, D) + Espace. **Outils de réglage cachés** (panneau, « Relâcher
+- Étape actuelle : **1 à 4 joueurs sur le même radeau** (règles validées, SPEC.md §15 à §17), nombre choisi au lancement
+  (« Combien de joueurs ? » dans `page.js`), répartis autour du bord au départ, une couleur par joueur (`joueurs.couleurs`).
+  Chacun **glisse le long du bord** avec le joystick (**gauche / droite seulement** : vers sa gauche / sa droite, il regarde le
+  centre ; n'importe quel angle ; les joueurs **se traversent**, `joueurs.seTraversent` PROVISOIRE), **pète en maintenant** le
+  bouton (poussée continue `pets.force` appliquée **à sa place**, dans la direction où il regarde = vers le centre car le radeau
+  est rond ; un appui court fait à peine bouger le radeau), et a **sa propre jauge** : ses **fesses rougissent** (pas de jauge à
+  l'écran) ; entièrement rouges = bloqué jusqu'au retour de leur couleur (`dureeVidange`, `dureeRecuperation` plus courte).
+  Poids `joueurs.masse` = 60 kg PROVISOIRE, ajouté comme **masse** à sa place, jamais comme force (le radeau chavirait en
+  tombant). **Rapier ne garde qu'une masse ajoutée par corps** (`setAdditionalMassProperties`) : `peserTous` calcule celle de
+  tous les joueurs ensemble (centre de gravité commun, inertie, axes principaux), recalculée quand un joueur bouge ou que la
+  masse change. **Rotation** : aucune cause ajoutée ; le radeau tourne seulement quand une poussée ne passe pas par le centre
+  de gravité décalé par le poids des joueurs (ex. un seul pète, l'autre est sur le côté). Les joueurs sont debout **sur le
+  dessus du boudin** (`rayon − rayonBoudin` = 1,18 m) : plus loin, 4 joueurs serrés faisaient chavirer le radeau.
+  `pets.repartSiMaintenu` PROVISOIRE. Chiffres non donnés par l'utilisateur = **« PROVISOIRE » dans `config.js`** ; **ne jamais
+  ajouter d'élément d'interface ni de mécanique non décrits**. Personnages provisoires en **formes simples** (corps, tête, yeux,
+  fesses ; pas d'animaux avant l'étape du design, `creerPersonnage`), nuage du pet en `InstancedMesh` (`creerNuages`, un pour tous).
+  Commandes (`config.commandes`) : **une manette par joueur** (Gamepad API, ordre de branchement, axe 0 + bouton 0), clavier de
+  secours J1 Q/D + Espace, J2 flèches + Entrée, J3 F/H + G, J4 J/L + K ; joystick (bas gauche, ne bouge qu'à l'horizontale) et
+  bouton « Péter » (bas droite) à l'écran = joueur 1. **Outils de réglage cachés** (panneau, « Relâcher
   le radeau ») sauf avec `?debug=1` (`/?debug=1#/radeau` ou `#/radeau?debug=1` : `parseHash` ignore la partie `?…` du hash et
   `urlFor` la garde). Le radeau tombe dans l'eau et flotte. Page ouverte par Réglages →
   « 🚢 Radeau 3D (en construction) » (ou `#/radeau`), écran `RADEAU_META` de `app.js` (comme `local`/`online` : pas un jeu du catalogue).
@@ -261,8 +269,10 @@ export const monJeuOnline = {
   à 0,25 s), `radeau.js` (corps Rapier = cylindre, flottaison d'Archimède en 13 points, dessin), `niveaux.js` (bassin d'essai :
   murs/sol pour la physique + décor, `PALETTE` mesurée), `joueurs.js` (glisse `majJoueur`, poussée `pousser` à appeler après
   la flottaison qui remet les forces à zéro, fesses `rougir` par le chemin de teinte le plus court, pas par `lerpHSL` qui passe par
-  le bleu, personnage, nuage), `rendu.js`
-  (Three.js, lumières, qualité automatique), `ui.js` (joystick, bouton « Péter », clavier ; panneau de mesures et « Relâcher le
+  le bleu ; pour une couleur bleue, mélange direct avec le rouge, sinon elle passerait par le violet ; poids `peserTous`,
+  personnage, nuage), `rendu.js`
+  (Three.js, lumières, qualité automatique), `ui.js` (commandes de chaque joueur : manettes, clavier, joystick et bouton « Péter »
+  à l'écran pour le joueur 1 ; panneau de mesures et « Relâcher le
   radeau » = outils de réglage), `audio.js` (sons via
   `sfx`, dont `sfx.fart`), `jeu.js` (boucle : physique à pas fixe, dessin **interpolé** entre deux pas, caméra derrière le radeau),
   `page.js` (écran du site, charge `jeu.js` à la demande, `window.__radeau` pour les tests et pour régler depuis la console).
@@ -504,7 +514,12 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   d'Archimède, radeau penché qui se redresse, 60 pas de physique/s, image dessinée ; joueur : appui court ≈ immobile, pet maintenu =
   accélération progressive à l'opposé du joueur, fesses qui rougissent / blocage / récupération, glisse au joystick, commandes à
   l'écran et au clavier ; pets depuis la droite / le haut / un coin, pas de rotation ; réglages PROVISOIRES ; outils cachés sans
-  `?debug=1` ; sortie propre, lien des réglages). `window.__radeau.commande({ x, pete })`, `.placerJoueur(angle)` et `.joueur()`.
+  `?debug=1` ; sortie propre, lien des réglages ; **1 à 4 joueurs** : choix au lancement, positions et couleurs, jauges séparées,
+  clavier J1-J4, fausses manettes (`navigator.getGamepads` remplacé, `window.__pads`), joueurs qui se traversent, 4 serrés sans
+  chavirer, cas a-d face à face / même côté / côtés voisins / 4 répartis, rotation quand un seul pète). Il faut toucher
+  « 1 joueur » … « 4 joueurs » avant `window.__radeau`. API : `.commande({ x, pete }, i)`, `.placerJoueur(angle, i)`, `.joueur(i)`,
+  `.joueurs()`, `.nbJoueurs`, `.corps()` (corps Rapier), `.simuler(s)`. Ne pas téléporter 4 joueurs d'un coup au même endroit
+  (`placerJoueur`) : ce saut de 240 kg retourne le radeau ; les faire glisser comme en jeu.
 - `tests/online/foule.test.cjs` : Dans la foule (logique de la place, partie complète sur la télé simulée, manette des téléphones :
   joystick à la souris, clavier, bouton « Pousser »). `relay/tvmode.test.cjs` lance aussi Dans la foule par le réseau (joystick → télé).
 - `tests/lib/tv-sim.cjs` : **écran télé simulé** (1280 × 720) branché sur la logique de l'hôte (`load(module, export, réglages, n)`,

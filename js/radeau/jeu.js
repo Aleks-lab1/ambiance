@@ -1,13 +1,13 @@
 // Jeu du radeau : la boucle de jeu. Assemble la physique (Rapier, pas de temps fixe), le niveau, le radeau, le
 // dessin (Three.js, interpolé entre deux pas de physique), la caméra, l'interface et les sons.
-// Étape actuelle : un joueur sur le radeau, qui glisse autour du bord (joystick) et pète (bouton maintenu) ; ses fesses
-// rougissent puis récupèrent (règles : SPEC.md §15).
+// Étape actuelle : 1 à 4 joueurs sur le même radeau ; chacun glisse le long du bord (joystick gauche/droite), pète (bouton
+// maintenu) et a sa propre jauge (ses fesses rougissent puis récupèrent). Règles : SPEC.md §15 à §17.
 import * as THREE from '../../vendor/3d/three.module.min.js';
 import { CONFIG } from './config.js';
 import { chargerPhysique, creerMonde, Horloge } from './physique.js';
 import { creerRadeauPhysique, flottaison, creerRadeauVisuel } from './radeau.js';
 import { construireNiveau } from './niveaux.js';
-import { creerJoueurs, majJoueur, pousser, peser, placeSurBord, creerPersonnage, creerNuages } from './joueurs.js';
+import { creerJoueurs, majJoueur, pousser, peserTous, placeSurBord, creerPersonnage, creerNuages } from './joueurs.js';
 import { creerRendu } from './rendu.js';
 import { creerInterface } from './ui.js';
 import { audio } from './audio.js';
@@ -18,10 +18,13 @@ import { audio } from './audio.js';
  *   lacher(inclinaison)  : relâche le radeau de sa hauteur de départ (inclinaison en degrés)
  *   etat()               : mesures (hauteur, vitesse, inclinaison, pas, images/s…)
  *   simuler(secondes)    : fait avancer la physique tout de suite, sans attendre l'écran (pour les tests)
- *   commande({ x, pete }) : joystick gauche/droite (-1…1) et bouton, comme l'interface (pour les tests)
- *   joueur()             : état du joueur (angle sur le bord, rouge des fesses, bloqué, pète, boules de nuage)
+ *   commande({ x, pete }, i) : joystick gauche/droite (-1…1) et bouton du joueur i (0 = joueur 1), comme une manette (tests)
+ *   joueur(i), joueurs() : état d'un joueur / de tous (angle sur le bord, rouge des fesses, bloqué, pète, boules de nuage)
+ *   placerJoueur(angle, i) : pose le joueur i à un angle du bord (tests ; ne pas y poser 4 joueurs d'un coup : ce saut de
+ *                        240 kg peut retourner le radeau, en jeu ils glissent)
+ *   corps()              : corps Rapier du radeau (masse, centre de gravité… pour les tests et les réglages)
  */
-export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = false } = {}) {
+export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = false, nbJoueurs = 1 } = {}) {
   const R = await chargerPhysique();
   const rendu = creerRendu(THREE, conteneur, cfg, { lite });
   const monde = creerMonde(R, cfg);
@@ -29,13 +32,16 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
   const visuel = creerRadeauVisuel(THREE, cfg);
   rendu.scene.add(visuel);
   const horloge = new Horloge(cfg.physique);
-  const commande = { x: 0, pete: false };
-  const ui = creerInterface(conteneur, { commande, debug, onLacher: () => lacher(cfg.radeau.relacherInclinaison * (Math.random() * 2 - 1)) });
-  // Un joueur (pour l'instant), son personnage posé sur le radeau, et le nuage des pets.
-  const joueurs = creerJoueurs(1, cfg), moi = joueurs[0];
-  const perso = creerPersonnage(THREE, cfg);
-  visuel.add(perso.groupe);
+  // 1 à 4 joueurs répartis autour du bord, chacun avec sa couleur (formes simples) ; un seul nuage pour tous les pets.
+  const joueurs = creerJoueurs(nbJoueurs, cfg);
+  const persos = joueurs.map((j, i) => { const p = creerPersonnage(THREE, cfg, cfg.joueurs.couleurs[i % cfg.joueurs.couleurs.length]); visuel.add(p.groupe); return p; });
   const nuages = creerNuages(THREE, cfg, rendu.scene);
+  // Commandes : l'interface (manettes, clavier, écran tactile) et, pour les tests, commande(c, i). Tout est additionné.
+  const tests = joueurs.map(() => ({ x: 0, pete: false }));
+  const ui = creerInterface(conteneur, { cfg, nbJoueurs: joueurs.length, debug, onLacher: () => lacher(cfg.radeau.relacherInclinaison * (Math.random() * 2 - 1)) });
+  const lu = joueurs.map(() => ({ x: 0, pete: false }));
+  const lire = (i) => { const a = ui.lire(i), b = tests[i], o = lu[i]; o.x = Math.max(-1, Math.min(1, a.x + b.x)); o.pete = a.pete || b.pete; return o; };
+  const poids = {}; // masses des joueurs déjà posées sur le radeau (voir peserTous)
 
   let radeau = null, info = { immersion: 0, profondeur: 0 }, ploufs = 0;
   const avant = { p: new THREE.Vector3(), q: new THREE.Quaternion() }, apres = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
@@ -44,7 +50,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
   function lacher(inclinaison = cfg.radeau.inclinaisonDepart) {
     if (radeau) monde.removeRigidBody(radeau.corps);
     radeau = creerRadeauPhysique(R, monde, cfg, cfg.radeau.depart, inclinaison);
-    moi.poids = null; // nouveau radeau : le poids du joueur est à reposer
+    poids.angles = null; // nouveau radeau : le poids des joueurs est à reposer
     info = { immersion: 0, profondeur: 0 };
     photo(avant); photo(apres);
   }
@@ -61,9 +67,9 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     photo(avant);
     const sec = info.immersion === 0;
     info = flottaison(radeau, cfg, niveau.eau);
-    // Le joueur glisse le long du bord (joystick gauche/droite) ; s'il pète, la poussée part de sa place.
-    if (majJoueur(moi, dt, cfg, commande)) pousser(radeau.corps, cfg, moi.angle);
-    peser(radeau.corps, cfg, moi);
+    // Chaque joueur glisse le long du bord (joystick gauche/droite) ; s'il pète, la poussée part de sa place.
+    joueurs.forEach((j, i) => { if (majJoueur(j, dt, cfg, lire(i), joueurs)) pousser(radeau.corps, cfg, j.angle); });
+    peserTous(radeau.corps, cfg, joueurs, poids);
     const vy = radeau.corps.linvel().y;
     if (sec && info.immersion > 0 && vy < -cfg.eau.ploufVitesse) {
       ploufs++;
@@ -111,6 +117,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     ui.montre('hauteur', `${(e.fond - e.eau).toFixed(2)} m`);
     ui.montre('vitesse', `${e.vy.toFixed(2)} m/s`);
     ui.montre('glisse', `${e.vh.toFixed(2)} m/s`);
+    ui.montre('tourne', `${e.wy.toFixed(2)} rad/s`);
     ui.montre('penche', `${e.inclinaison.toFixed(1)}°`);
     ui.montre('images', e.fps ? String(Math.round(e.fps)) : '…');
     ui.montre('pas', String(pasSec));
@@ -125,23 +132,27 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     raf = requestAnimationFrame(image);
     const dt = dernier == null ? 0 : (ts - dernier) / 1000;
     dernier = ts;
+    ui.lireManettes(); // manettes (Gamepad API) : lues une fois par image, avant les pas de physique
     const alpha = horloge.avancer(dt, pas);
     // Dessin entre l'état d'avant et l'état d'après le dernier pas : mouvement fluide à toute fréquence d'écran.
     visuel.position.lerpVectors(avant.p, apres.p, alpha);
     visuel.quaternion.slerpQuaternions(avant.q, apres.q, alpha);
     pos.copy(visuel.position);
-    // Le personnage à sa place sur le bord, tourné vers le centre ; ses fesses rougissent avec le gaz utilisé.
-    const place = placeSurBord(moi.angle, cfg);
-    perso.groupe.position.set(place.x, place.y, place.z);
-    perso.groupe.rotation.y = moi.angle + Math.PI;
-    perso.rougir(moi.rouge);
-    if (moi.pete && dt > 0) {
-      visuel.updateMatrixWorld();
-      const point = perso.groupe.localToWorld(fessesMonde.copy(perso.fesses));
-      dehors.set(place.dx, 0, place.dz).applyQuaternion(visuel.quaternion).setY(0).normalize();
-      const v = radeau.corps.linvel();
-      nuages.lacher(point, dehors, vRadeau.set(v.x, 0, v.z), dt);
-    }
+    // Chaque personnage à sa place sur le bord, tourné vers le centre ; ses fesses rougissent avec le gaz utilisé.
+    let maj = false;
+    joueurs.forEach((j, i) => {
+      const place = placeSurBord(j.angle, cfg), perso = persos[i];
+      perso.groupe.position.set(place.x, place.y, place.z);
+      perso.groupe.rotation.y = j.angle + Math.PI;
+      perso.rougir(j.rouge);
+      if (j.pete && dt > 0) {
+        if (!maj) { visuel.updateMatrixWorld(); maj = true; }
+        const point = perso.groupe.localToWorld(fessesMonde.copy(perso.fesses));
+        dehors.set(place.dx, 0, place.dz).applyQuaternion(visuel.quaternion).setY(0).normalize();
+        const v = radeau.corps.linvel();
+        nuages.lacher(point, dehors, vRadeau.set(v.x, 0, v.z), dt);
+      }
+    });
     nuages.maj(dt, niveau.eau);
     camera(dt, pos, dt === 0);
     niveau.maj(dt);
@@ -160,15 +171,19 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
 
   return {
     lacher, etat,
-    commande(c) { Object.assign(commande, c); },
-    /** Pose le joueur à un angle du bord (pour les tests : sans attendre la glisse). */
-    placerJoueur(angle) { moi.angle = angle; moi.poids = null; },
-    joueur() {
-      perso.rougir(moi.rouge); // couleur des fesses à jour, même entre deux images
-      return { angle: moi.angle, rouge: moi.rouge, bloque: moi.bloque, pete: moi.pete, nuages: nuages.actives(),
-        fesses: '#' + perso.couleurFesses().getHexString(), place: placeSurBord(moi.angle, cfg) };
-    },
     simuler(secondes) { const n = Math.round(secondes / cfg.physique.pasFixe); for (let i = 0; i < n; i++) pas(cfg.physique.pasFixe); return etat(); },
+    commande(c, i = 0) { Object.assign(tests[i], c); },
+    placerJoueur(angle, i = 0) { joueurs[i].angle = angle; },
+    joueur(i = 0) {
+      const j = joueurs[i], p = persos[i];
+      p.rougir(j.rouge); // couleur des fesses à jour, même entre deux images
+      return { angle: j.angle, rouge: j.rouge, bloque: j.bloque, pete: j.pete, nuages: nuages.actives(),
+        fesses: '#' + p.couleurFesses().getHexString(), place: placeSurBord(j.angle, cfg) };
+    },
+    joueurs() { return joueurs.map((_, i) => this.joueur(i)); },
+    nbJoueurs: joueurs.length,
+    /** Corps Rapier du radeau (tests et réglages depuis la console : masse(), localCom()…). */
+    corps: () => radeau.corps,
     /** Couleurs de l'image affichée (pour les tests : l'image n'est pas vide). */
     echantillon() {
       rendu.dessiner();
