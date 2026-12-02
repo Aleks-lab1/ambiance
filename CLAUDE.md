@@ -243,8 +243,9 @@ export const monJeuOnline = {
   vidéo décrites, mesures de couleurs, questions et **réponses validées de l'utilisateur** en fin de fichier). Une info manque ou
   est floue → poser la question, ne pas deviner. Notre propre nom et nos propres personnages « dans le même style » (pas de copie).
   Prévu en **TV Mode et en Online** ; un seul gros bouton (péter) ; les personnages **glissent autour du bord** du radeau.
-- Étape actuelle : **les sons** (SPEC.md §24, pets remplacés par les fichiers de l'utilisateur §25, voir « Sons du radeau »
-  plus bas), après le **design 2/2, radeau, eau, écume,
+- Étape suivante : **l'interface** (SPEC.md §26 : ce qui est vu sur chaque écran et questions ; **rien à coder avant la
+  validation de l'utilisateur**). Étape faite : **les sons** (SPEC.md §24, pets remplacés par les fichiers de l'utilisateur
+  §25, voir « Sons du radeau » plus bas), après le **design 2/2, radeau, eau, écume,
   décor du niveau 1** (§23 : visuel seulement, collisions inchangées ; défauts notés pour l'étape des niveaux et des
   collisions : mur invisible, tube qui rentre de 10 cm, plateaux aux bords droits, boucles d'écume identiques),
   le design des personnages et du nuage (§18 à §22) et **1 à 4 joueurs sur le même radeau** (§15 à §17),

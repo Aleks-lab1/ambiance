@@ -1,6 +1,6 @@
 # SPEC : recréer « Fart Together » dans Ambiance
 
-**Statut : validée par l'utilisateur (réponses en sections 14 à 23).**
+**Statut : validée par l'utilisateur (réponses en sections 14 à 25). Section 26 (interface) : en attente de validation.**
 
 Légende utilisée partout dans ce document :
 
@@ -895,3 +895,99 @@ Plouf, choc et musique : **« garde ceux que tu as créés »** (inchangés, sec
   « pfff » + musique : pic sous 0,99.
 - **Pas vérifié : le rendu à l'oreille** (choix de la boucle, relais court → long, hauteurs). C'est à l'utilisateur
   d'écouter.
+
+## 26. Étape interface : ce que je vois sur chaque écran (à valider avant de coder)
+
+**Rien n'est codé tant que l'utilisateur n'a pas validé cette section.**
+
+### Réponses de l'utilisateur
+- Écrans à faire : écran titre, choix du nombre de joueurs (il existe : le garder, mais au style du jeu), choix de
+  l'animal par joueur, écran de jeu (chrono en haut, barre de progression avec les points de passage, pseudos au-dessus
+  des têtes), pause, victoire avec le temps final, rejouer / quitter.
+- **4 hippos : vert, bleu, gris, orange. Deux joueurs peuvent prendre le même hippo : oui.**
+- **Barre verte en haut à gauche : ignorée. Compteur avec icône en haut à droite : pas ajouté. Contour noir autour de
+  son propre hippo : non.**
+- Physique, contrôles et sons : inchangés.
+
+### Références utilisées
+- **Aucune capture n'est arrivée avec le message de l'étape interface** (aucun nouveau fichier reçu). J'ai donc utilisé
+  ce que j'avais déjà : la vidéo (écran titre de 52 à 58 s, interface pendant la partie dans les 10 extraits), les captures
+  Steam 1 à 5 (même interface) et les clips TikTok (seulement les pseudos : l'interface y est coupée).
+- **Aucune référence ne montre** : le choix du nombre de joueurs, le choix de l'animal, un menu, la pause, l'arrivée ou la
+  victoire.
+
+### Écran 1 : écran titre (vidéo, 52 à 58 s) [VU]
+- **Fond : la scène 3D du jeu au départ du parcours.** Eau bleue. À droite, le radeau avec les 4 personnages, vus de face
+  et de trois quarts, un peu d'en haut. Derrière eux, le **portique « START »** : deux poteaux en bambou jaune avec des
+  liens orange en X, une barre en haut, et un panneau « START » (lettres jaune pâle #fbffaa en relief, fond bleu ciel,
+  cadre en planches rouge-brun). Autour : murs du chenal saumon avec la rambarde verte en bambou, bambous, arbres,
+  rochers ; au loin à gauche, un panneau « CHECK POINT ».
+- **Personnages dans les poses de l'affiche** : le vert fait le salut militaire, le bleu est accroupi avec de gros yeux,
+  le gris est penché, l'orange (un capybara chez eux, un hippo chez nous) est accoudé au boudin.
+- **Logo en haut à gauche, sur deux lignes.** 1re ligne en lettres énormes, épaisses et arrondies, un peu de travers :
+  dégradé jaune-vert #d0f51a en haut → vert #8bd40a en bas, avec un relief vert foncé (#265d04) dessous. 2e ligne
+  en blanc (#eaeaea) avec un relief gris-bleu (#787f98). Les deux lignes sont entourées d'un trait presque noir puis d'une
+  large bande brune (#9a551f → #5b2407), comme un autocollant.
+- En bas à gauche : logo Steam + « WISHLIST ON STEAM » : c'est la **publicité de la bande-annonce**, pas un bouton du jeu.
+- **Aucun bouton** (ni « Jouer », ni menu).
+- De 52 à 53 s, le logo apparaît d'abord seul sur la scène floue et assombrie, puis le flou disparaît. C'est peut-être
+  un effet de montage de la bande-annonce : je ne sais pas.
+
+### Écran 2 : choix du nombre de joueurs (existe déjà chez nous)
+- Aujourd'hui : la barre du haut d'Ambiance (←, « Radeau 3D (en construction) », bouton muet 🔊), puis « Combien de
+  joueurs ? » et 4 boutons « 1 joueur » … « 4 joueurs » au style d'Ambiance.
+- **Aucune référence** (le jeu de référence se joue en ligne, chacun sur son ordinateur). « Au style du jeu » = ce que je
+  peux reprendre de l'écran titre et de l'interface : lettres épaisses et arrondies, blanches avec contour sombre,
+  panneaux gris foncé à moitié transparents coupés en biais, fond = la scène 3D.
+
+### Écran 3 : choix de l'animal (aucune référence)
+- Rien dans les références. Ce qui est connu : les 4 hippos (déjà modélisés, couleurs de la section 20), et deux
+  joueurs peuvent prendre le même.
+
+### Écran 4 : écran de jeu (vidéo et captures) [VU]
+Mesuré sur la vidéo (image de 2542 × 1410), toujours au même endroit d'une image à l'autre :
+- **Barre de progression** : tout en haut, sur presque toute la largeur (de 4,7 % à 96,5 % de la largeur de l'écran),
+  très fine (13 px sur 1410, environ 1 % de la hauteur), **blanche avec un contour noir**. **7 traits noirs la coupent en 8
+  parties inégales**, toujours aux mêmes endroits : à **12,6 %, 23,1 %, 36,2 %, 48,8 %, 60,6 %, 71,3 % et 83,0 %** de sa
+  longueur. **Un seul marqueur** (tout le monde est sur le même radeau) : un petit **rond vert** (anneau vert, centre
+  blanc, 19 px, plus haut que la barre), à 6,8 % à 01:01 et à 87,1 % à 24:40. Au bout à droite, un **petit drapeau à
+  damier** noir et blanc. [DÉDUIT] Les traits sont les points de passage (panneau « CHECK POINT », capture 2).
+- **Chrono** : en haut au centre, juste sous la barre. Un panneau gris foncé à moitié transparent, coupé en biais, avec
+  une **icône d'horloge blanche** et des **chiffres blancs gras « 24:40.17 »** (minutes:secondes.centièmes). Il compte depuis
+  le départ (au moins 34:30 dans les références).
+- **Pseudos** : au-dessus de la tête des **autres** joueurs, en **petites lettres blanches grasses avec une ombre douce** ;
+  **aucun pseudo au-dessus de son propre personnage** (celui de la personne qui filme). Ils suivent le personnage.
+- **En bas à gauche** : la touche « ESC » (petit carré blanc arrondi) suivie de « AYRIL » (« Quitter » en turc), sur un
+  panneau gris coupé en biais. C'est la seule aide de commande visible.
+- Ignorés à la demande de l'utilisateur : la tête + barre verte (en haut à gauche), le compteur avec l'icône flèche en
+  cercle (en haut à droite), le contour noir du personnage.
+- Chez nous aujourd'hui : joystick en bas à gauche et bouton « Péter » en bas à droite (joueur 1 sur écran tactile, ils
+  ne changent pas), bouton muet dans la barre du haut d'Ambiance.
+
+### Écran 5 : pause, victoire, rejouer / quitter (aucune référence)
+- Aucune image de pause ni d'arrivée. Seuls indices : « ESC Quitter » pendant la partie, et le drapeau à damier au bout
+  de la barre (l'arrivée).
+
+### Ce qui manque (questions à l'utilisateur, rien n'est inventé à la place)
+1. **Les captures** : aucune n'est arrivée. S'il y en a (écran titre, choix de l'animal, pause, arrivée), les renvoyer.
+2. **Notre nom** (à la place de « FART TOGETHER » dans le logo) et la **police** (question 19 : Fredoka, déjà dans
+   l'appli, ou une autre).
+3. **Écran titre** : quels boutons (« Jouer » ?) ; quoi à la place de « WISHLIST ON STEAM » (rien ?) ; hippos dans les poses de
+   l'affiche ou dans la pose de jeu ; panneau « START » ou « DÉPART » ?
+4. **Le parcours** : la barre et la victoire demandent un départ, des points de passage et une arrivée. Aujourd'hui il n'y a
+   qu'un bassin d'essai, sans arrivée. Faire une arrivée et des points de passage provisoires dans ce bassin (sans toucher
+   à la physique), ou attendre l'étape des niveaux ? Combien de points de passage (7 comme la référence) ?
+5. **Chrono** : il démarre quand (passage du portique, premier pet, radeau dans l'eau) ? Il s'arrête pendant la pause ?
+6. **Pseudos en local** : « Joueur 1 » à « Joueur 4 », ou saisie libre (les deux choix étaient dans le message) ? Sur un seul
+   écran, tout le monde est « soi » : pseudo au-dessus de tous les hippos ?
+7. **Choix de l'animal** : comment chacun choisit sur un seul écran (chacun avec ses commandes, ou on touche l'écran l'un
+   après l'autre) ; comment se présente l'écran (les 4 hippos en 3D côte à côte ?) ; le pseudo se tape sur cet écran ?
+8. **Pause** : comment l'ouvrir (Échap, bouton Start de la manette, bouton à l'écran sur téléphone : où, puisque le bas à
+   gauche est pris par le joystick ?) ; ce qu'il y a dedans (Reprendre, Recommencer, Quitter ?) ; le « ESC Quitter » du bas
+   à gauche : le garder (« Échap Quitter ») ou en faire « Pause » ?
+9. **Victoire** : le temps final seul, ou aussi le meilleur temps gardé dans l'appareil ? Une fête (confettis et fanfare
+   d'Ambiance) ou rien ?
+10. **Barre du haut d'Ambiance** (←, titre, bouton muet) : la garder pendant le jeu, ou tout en plein écran au style du
+    jeu (et alors où mettre le bouton muet, qui doit rester visible) ?
+11. **En ligne et TV Mode** : cette étape est-elle seulement pour le jeu sur un seul écran (comme aujourd'hui) ?
+
