@@ -1,10 +1,10 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = 'ad01dcb631';
+const VERSION = '6c72524b98';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-c5e9c3581a';
-// Moteur 3D : rempli seulement quand on ouvre le jeu 3D, gardé tant que ces fichiers ne changent pas.
-const LIB_CACHE = 'ambiance-3d-2318182333';
+// Moteur 3D et sons du radeau : rempli seulement quand on ouvre le jeu 3D, gardé tant que ces fichiers ne changent pas.
+const LIB_CACHE = 'ambiance-3d-6f15fc42f9';
 const ASSETS = [
   "./",
   "./css/style.css",
@@ -268,7 +268,7 @@ self.addEventListener('fetch', (event) => {
     })());
     return;
   }
-  const store = url.pathname.includes('/vendor/3d/') ? LIB_CACHE : CACHE;
+  const store = url.pathname.includes('/vendor/3d/') || url.pathname.includes('/assets/sons/') ? LIB_CACHE : CACHE;
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then((cached) => cached || fetch(req).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(store).then((c) => c.put(req, copy)); }

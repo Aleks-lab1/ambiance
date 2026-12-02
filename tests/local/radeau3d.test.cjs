@@ -3,8 +3,10 @@
 // poids des joueurs compris), redressement d'un radeau lâché penché, physique à pas fixe (60 pas/s), image dessinée ;
 // un joueur (glisse, pet maintenu, fesses) ; 1 à 4 joueurs (couleurs, jauges séparées, clavier J1-J4, manettes, joueurs
 // qui se traversent, cas a-d : face à face, même côté, côtés voisins, 4 répartis) ; sortie propre, lien dans les réglages ;
-// sons (SPEC.md §24) : démarrage au premier appui, bouton muet, pets court / maintenu / bloqué, plouf, choc, musique,
-// hauteur de chaque hippo et absence de saturation (écoutés hors ligne, OfflineAudioContext).
+// sons (SPEC.md §24, §25) : pets = fichiers de l'utilisateur (assets/sons/, poids, préchargement avant le premier appui),
+// démarrage au premier appui, bouton muet, pause quand la page est cachée, pets court / maintenu (boucle) / « pfff »,
+// plouf, choc, musique ; hauteur de chaque hippo, boucle sans trou, montée, fondus et absence de saturation (écoutés hors
+// ligne, OfflineAudioContext).
 // Captures dans tests/out/ (radeau3d-*.png).
 const path = require('path');
 const fs = require('fs');
@@ -420,7 +422,17 @@ run(async () => {
   check(!deux.errors.length, 'aucune erreur JS (2 joueurs)', deux.errors);
   await deux.browser.close();
 
-  // ---------- Les sons (SPEC.md §24) : tous créés par le jeu (WebAudio), aucun fichier ----------
+  // ---------- Les sons (SPEC.md §24, §25) : pets = fichiers de l'utilisateur (assets/sons/) ; plouf, choc, musique en WebAudio ----------
+  const dossierSons = path.join(__dirname, '..', '..', 'assets', 'sons');
+  const SP = cfg.sons.pets, nomsFichiers = [...SP.court.fichiers, SP.maintenu.fichier, SP.bloque.fichier];
+  const poids = nomsFichiers.map((f) => fs.statSync(path.join(dossierSons, f)).size), poidsTotal = poids.reduce((x, y) => x + y, 0);
+  check(poids.every((o) => o < 1e6) && poidsTotal < 1.5e6,
+    `fichiers des pets assez légers pour un téléphone ou une télé : ${nomsFichiers.map((f, i) => `${f} ${Math.round(poids[i] / 1024)} Ko`).join(', ')} (poidsTotal ${Math.round(poidsTotal / 1024)} Ko)`);
+  const credits = fs.readFileSync(path.join(dossierSons, 'CREDITS.md'), 'utf8');
+  check(nomsFichiers.every((f) => credits.includes(`\`${f}\``)), 'assets/sons/CREDITS.md : une ligne par fichier audio (nom, source, licence)');
+  const swTexte = fs.readFileSync(path.join(__dirname, '..', '..', 'sw.js'), 'utf8');
+  check(!/['"]\.\/assets\/sons\//.test(swTexte.split('const ASSETS')[1].split('];')[0]) && swTexte.includes("'/assets/sons/'"),
+    'service worker : les pets ne sont pas téléchargés par tous les visiteurs, mais gardés (cache du moteur 3D) dès qu\'on ouvre le radeau');
   // Son activé (les autres tests l'ont coupé), et on note chaque création de contexte audio : pendant un appui ou non.
   const avecSon = async (n) => {
     const o = await open('#/radeau', tele);
@@ -431,14 +443,21 @@ run(async () => {
     });
     await o.page.reload();
     await o.page.getByText('Combien de joueurs ?').waitFor();
+    // Les fichiers se chargent dès l'ouverture de la page (avant tout appui).
+    let fichiers = null;
+    for (let k = 0; k < 40 && !(fichiers && fichiers.pret); k++) { await W(100); fichiers = await o.page.evaluate(async () => (await import('/js/radeau/audio.js')).sonsCharges()); }
     const avant = await o.page.evaluate(() => window.__ac.length);
     await choisir(o.page, n);
     await attendreJeu(o.page);
-    return { ...o, avant };
+    return { ...o, avant, fichiers };
   };
   const so = await avecSon(1);
-  const S = cfg.sons, son = () => so.page.evaluate(() => window.__radeau.son());
+  const son = () => so.page.evaluate(() => window.__radeau.son());
   check(so.avant === 0, 'avant le premier appui : aucun son, pas même de contexte audio (règle des navigateurs mobiles)', so.avant);
+  check(so.fichiers.pret && !so.fichiers.erreur && so.fichiers.octets === poidsTotal && so.fichiers.courts.length === 3 && so.fichiers.maintenu && so.fichiers.bloque,
+    `les 5 fichiers des pets sont chargés et prêts dès l'ouverture de la page, avant le premier appui (${so.fichiers.ms} ms) : aucun pet en retard`, so.fichiers);
+  check(so.fichiers.maintenu.boucle[1] === so.fichiers.maintenu.duree && so.fichiers.maintenu.boucle[0] > 0.3,
+    `pet long préparé pour tourner en boucle : démarrage, puis boucle de ${so.fichiers.maintenu.boucle[0]} à ${so.fichiers.maintenu.boucle[1]} s`, so.fichiers.maintenu);
   await W(2500);
   let e = await son();
   check(await so.page.evaluate(() => window.__ac.length > 0 && window.__ac.every(Boolean)) && e.contexte === 'running' && e.pret,
@@ -448,24 +467,27 @@ run(async () => {
   check(e.compte.plouf >= 1, `le radeau tombe dans l'eau au départ : « plouf » (${e.compte.plouf})`, e.compte);
   const notes0 = e.compte.notes; await W(2000); e = await son();
   check(e.compte.notes > notes0 + 3, `musique d'ambiance : ${e.compte.notes - notes0} notes en 2 s`, e.compte);
-  // Pet court : un appui bref = un « pouf » seul.
+  // Pet court : un appui bref = un pet court seul (le pet long ne démarre pas).
   const c0 = e.compte;
   e = await so.page.evaluate(() => { const j = window.__radeau; j.commande({ pete: true }); j.simuler(0.1); j.commande({ pete: false }); j.simuler(0.1); return j.son(); });
-  check(e.compte.pouf === c0.pouf + 1 && e.compte.maintenu === c0.maintenu && e.voix === 0, 'appui court : un petit « pouf », puis plus rien', e);
-  // Pet maintenu : le son continue tant qu'on tient (de plus en plus aigu : mesuré hors ligne plus bas), puis s'éteint.
-  await so.page.evaluate(() => { window.__radeau.jauge(0); window.__radeau.commande({ pete: true }); }); await W(1000);
-  const tenuSon = await son();
+  check(e.compte.pouf === c0.pouf + 1 && e.compte.maintenu === c0.maintenu && e.voix === 0, 'appui court : un pet court, puis plus rien', e);
+  // Pet maintenu : continue tant qu'on tient, de plus en plus aigu (vitesse de lecture), puis s'arrête au lâcher.
+  await so.page.evaluate(() => { window.__radeau.jauge(0); window.__radeau.commande({ pete: true }); }); await W(400);
+  const tenu1 = await son(); await W(1200);
+  const tenu2 = await son();
   await so.page.evaluate(() => window.__radeau.commande({ pete: false })); await W(300);
   e = await son();
-  check(tenuSon.voix === 1 && tenuSon.compte.maintenu === c0.maintenu + 1 && e.voix === 0, 'pet maintenu : le son continue tant que le bouton est tenu, puis s\'éteint au lâcher', [tenuSon, e]);
-  // Fesses entièrement rouges : le pet s'arrête avec un « pfff » ; chaque nouvel appui pendant le blocage refait « pfff ».
+  const v1 = tenu1.vitesses[0], v2 = tenu2.vitesses[0];
+  check(tenu2.voix === 1 && tenu2.compte.maintenu === c0.maintenu + 1 && v2 > v1 * 1.2 && v2 > 1.2 && v2 < 1.75 && e.voix === 0,
+    `pet maintenu : le pet long continue tant que le bouton est tenu, de plus en plus aigu (vitesse de lecture ×${v1} puis ×${v2}), puis s'arrête au lâcher`, [tenu1, tenu2, e]);
+  // Fesses entièrement rouges : le pet s'arrête et le « pfff » sonne une fois (ni en boucle, ni à chaque nouvel appui).
   const b = await so.page.evaluate(() => {
     const j = window.__radeau, o = {}; j.jauge(0); j.commande({ pete: true }); j.simuler(3.3); o.bloque = j.joueur().bloque; o.a = j.son();
-    j.simuler(0.3); o.tenu = j.son(); j.commande({ pete: false }); j.simuler(0.05); j.commande({ pete: true }); j.simuler(0.05); o.b = j.son();
+    j.simuler(0.3); o.tenu = j.son(); j.commande({ pete: false }); j.simuler(0.05); j.commande({ pete: true }); j.simuler(0.05); o.b = j.son(); o.encore = j.joueur().bloque;
     j.commande({ pete: false }); j.jauge(0); return o;
   });
-  check(b.bloque && b.a.compte.pfff === e.compte.pfff + 1 && b.a.voix === 0, 'fesses entièrement rouges : le pet s\'arrête sur un « pfff »', b);
-  check(b.tenu.compte.pfff === b.a.compte.pfff && b.b.compte.pfff === b.a.compte.pfff + 1, 'bouton toujours tenu : pas de « pfff » en boucle ; nouvel appui pendant le blocage : « pfff »', b);
+  check(b.bloque && b.a.compte.pfff === e.compte.pfff + 1 && b.a.voix === 0, 'fesses entièrement rouges : le pet s\'arrête et le « pfff » sonne', b);
+  check(b.encore && b.tenu.compte.pfff === b.a.compte.pfff && b.b.compte.pfff === b.a.compte.pfff, '« pfff » joué une seule fois par blocage (bouton tenu ou nouvel appui : rien de plus)', b);
   // Choc léger contre un mur : une seule fois, même si le radeau reste collé au mur.
   const mur = await so.page.evaluate(() => {
     const j = window.__radeau; j.lacher(0); j.simuler(4); const c0 = j.son().chocs; j.placerJoueur(-Math.PI / 2); j.commande({ pete: true });
@@ -475,6 +497,18 @@ run(async () => {
   const premier = mur.out.findIndex((p) => p.chocs > 0);
   check(premier > 0 && mur.out[premier].x > 4.3 && mur.out[mur.out.length - 1].chocs === 1 && mur.son.compte.choc >= 1,
     `le radeau cogne le mur (x = ${premier > 0 ? mur.out[premier].x.toFixed(2) : '?'} m) : un choc léger, pas répété tant qu'il reste collé`, mur.out);
+  // Page cachée (autre appli, écran éteint) : le son se met en pause, et reprend au retour.
+  const cache = await so.page.evaluate(async () => {
+    const dort = (ms) => new Promise((r) => setTimeout(r, ms));
+    const vrai = Object.getOwnPropertyDescriptor(Document.prototype, 'hidden');
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange')); await dort(300);
+    const cachee = window.__radeau.son().contexte;
+    delete document.hidden; if (!vrai) Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    document.dispatchEvent(new Event('visibilitychange')); await dort(300);
+    return { cachee, revenue: window.__radeau.son().contexte };
+  });
+  check(cache.cachee === 'suspended' && cache.revenue === 'running', 'page cachée : le son se met en pause, et reprend au retour', cache);
   // Bouton muet : coupe tout (gardé dans les réglages de l'appli), et le remet.
   await muet.click();
   const coupe = await so.page.evaluate(() => { const j = window.__radeau, a = j.son(); j.commande({ pete: true }); j.simuler(0.2); j.commande({ pete: false }); j.simuler(0.2);
@@ -485,44 +519,74 @@ run(async () => {
   await so.page.getByRole('button', { name: 'Remettre le son' }).click(); await W(1500);
   e = await son();
   check(!e.coupe && e.compte.notes > n2 && await so.page.evaluate(() => JSON.parse(localStorage.getItem('ambiance:settings')).sound), 'bouton muet touché à nouveau : le son revient (musique comprise)', e);
-  // « Écoute » hors ligne (OfflineAudioContext) : hauteur de chaque hippo, montée du pet tenu, durées, et pas de saturation.
+  // « Écoute » hors ligne (OfflineAudioContext, le même moteur) : hauteur de chaque hippo, boucle sans trou, montée, fondus, saturation.
   const ecoute = await so.page.evaluate(async () => {
     const A = await import('/js/radeau/audio.js'), { CONFIG } = await import('/js/radeau/config.js'), sr = 44100;
     const stats = (x, a = 0, b = x.length / sr) => { let pic = 0, s = 0; const i0 = Math.floor(a * sr), i1 = Math.min(x.length, Math.floor(b * sr)); for (let i = i0; i < i1; i++) { const v = Math.abs(x[i]); if (v > pic) pic = v; s += v * v; } return { pic, rms: Math.sqrt(s / Math.max(1, i1 - i0)) }; };
-    const hauteur = (x, a, d = 0.25) => { const i0 = Math.floor(a * sr), n = Math.floor(d * sr); let best = 0, lag = 0;
-      for (let L = Math.floor(sr / 300); L <= Math.floor(sr / 45); L++) { let s = 0, e1 = 0, e2 = 0; for (let i = i0; i < i0 + n; i++) { s += x[i] * x[i + L]; e1 += x[i] * x[i]; e2 += x[i + L] * x[i + L]; } const c = s / Math.sqrt(e1 * e2 + 1e-12); if (c > best) { best = c; lag = L; } }
-      return sr / lag; };
-    // Pour mesurer la hauteur : sans le son grave une octave en dessous, sans tremblement ni variation au hasard.
-    const net = JSON.parse(JSON.stringify(CONFIG)); Object.assign(net.sons.pets, { variation: 0 }); Object.assign(net.sons.pets.maintenu, { sous: 0, tremble: 0 });
-    const o = { hippos: [] };
-    for (let i = 0; i < 4; i++) {
-      const x = await A.ecouterHorsLigne(net, (m) => { m.debutPet(i, 0.05); m.finPet(i, 2.55); }, { duree: 3 });
-      o.hippos.push({ nom: CONFIG.personnages.hippos[i].nom, debut: hauteur(x, 0.25), fin: hauteur(x, 2.2), apres: stats(x, 2.8).pic }); // s'éteint en 0,2 s
+    const fin = (x, seuil = 0.003) => { for (let i = x.length - 1; i > 0; i--) if (Math.abs(x[i]) > seuil) return i / sr; return 0; };
+    const env = (x, a, b, w = 0.01) => { const o = []; for (let t = a; t + w <= b + 1e-9; t += w) o.push(stats(x, t, t + w).rms); return o; };
+    // Période d'une suite qui se répète (autocorrélation de l'enveloppe), entre pmin et pmax secondes.
+    const periode = (e, w, pmin, pmax) => { const m = e.reduce((s, v) => s + v, 0) / e.length, d = e.map((v) => v - m); let best = -2, lag = 0;
+      for (let L = Math.round(pmin / w); L <= Math.round(pmax / w); L++) { let s = 0, e1 = 0, e2 = 0; for (let i = 0; i + L < d.length; i++) { s += d[i] * d[i + L]; e1 += d[i] ** 2; e2 += d[i + L] ** 2; } const c = s / Math.sqrt(e1 * e2 + 1e-12); if (c > best) { best = c; lag = L; } }
+      return { p: lag * w, c: best }; };
+    const net = JSON.parse(JSON.stringify(CONFIG)); for (const k of ['court', 'maintenu', 'bloque']) net.sons.pets[k].variation = 0;
+    const plat = JSON.parse(JSON.stringify(net)); plat.sons.pets.maintenu.monte = 0;
+    const H = CONFIG.personnages.hippos.map((h) => h.nom), o = { courts: [], tenus: [] };
+    // Pets courts : chaque fichier, chaque hippo. Lu plus vite = plus aigu et plus court : la durée donne la hauteur.
+    for (let f = 0; f < 3; f++) for (let i = 0; i < 4; i++) {
+      const x = await A.ecouterHorsLigne(net, (m) => { m.debutPet(i, 0.05, f); m.finPet(i, 0.07); }, { duree: 0.8 });
+      o.courts.push({ f, nom: H[i], duree: fin(x) - 0.05, debut: stats(x, 0.05, 0.065).pic, apres: stats(x, 0.5).pic });
     }
-    const c = await A.ecouterHorsLigne(CONFIG, (m) => { m.debutPet(0, 0.05); m.finPet(0, 0.08); }, { duree: 0.8 });
-    o.court = { son: stats(c, 0.05, 0.15).rms, apres: stats(c, 0.36).pic }; // « pouf » (0,09 s) puis fondu : tout s'arrête à 0,35 s
-    const p = await A.ecouterHorsLigne(CONFIG, (m) => m.pfff(0, 0.05), { duree: 0.9 });
-    o.pfff = [stats(p, 0.05, 0.2).rms, stats(p, 0.2, 0.35).rms, stats(p, 0.35, 0.5).rms, stats(p, 0.6).pic];
+    // Très légère variation : le même pet court, 6 fois, avec les réglages du jeu.
+    o.variation = [];
+    for (let k = 0; k < 6; k++) { const x = await A.ecouterHorsLigne(CONFIG, (m) => { m.debutPet(0, 0.05, 0); m.finPet(0, 0.07); }, { duree: 0.6 }); o.variation.push(fin(x) - 0.05); }
+    // Pet long tenu 4 s (sans la montée) : la boucle se répète sans trou, à la vitesse du hippo (période = boucle ÷ vitesse).
+    for (let i = 0; i < 4; i++) {
+      const x = await A.ecouterHorsLigne(plat, (m) => { m.debutPet(i, 0.05, 0); m.finPet(i, 4.05); }, { duree: 4.5 });
+      const e = env(x, 0.6, 4, 0.02), tri = [...e].sort((p, q) => p - q);
+      o.tenus.push({ nom: H[i], ...periode(env(x, 1.2, 4.0), 0.01, 0.3, 1.1), min: tri[0], med: tri[e.length >> 1], apres: stats(x, 4.25).pic,
+        relache: stats(x, 4.05, 4.1).rms, avant: stats(x, 3.95, 4.05).rms });
+    }
+    // Avec la montée : après `duree` s, la vitesse a atteint ×(1 + monte) (la boucle se répète d'autant plus vite).
+    const xm = await A.ecouterHorsLigne(net, (m) => { m.debutPet(0, 0.05, 0); m.finPet(0, 6.05); }, { duree: 6.3 });
+    o.monte = periode(env(xm, 3.3, 6.0), 0.01, 0.2, 0.6);
+    // Pfff : une fois, il s'éteint.
+    const p = await A.ecouterHorsLigne(net, (m) => m.pfff(0, 0.05), { duree: 0.9 });
+    o.pfff = { son: stats(p, 0.05, 0.2).rms, fin: fin(p) - 0.05 };
     o.plouf = stats(await A.ecouterHorsLigne(CONFIG, (m) => m.plouf(1, 0.05), { duree: 1 })).rms;
     o.choc = stats(await A.ecouterHorsLigne(CONFIG, (m) => m.choc(1, 0.05), { duree: 0.5 })).rms;
     const un = await A.ecouterHorsLigne(CONFIG, (m) => { m.debutPet(0, 0.2); m.finPet(0, 3); }, { duree: 3.2 });
-    o.un = stats(un, 0.3, 2.9);
-    // Le pire : 4 pets ensemble + plouf + choc + 2 « pfff » + musique.
+    o.un = stats(un, 0.5, 2.9);
+    // Le pire : 4 pets tenus ensemble + plouf + 2 chocs + 2 « pfff » + musique.
     const t = await A.ecouterHorsLigne(CONFIG, (m) => { m.musique.demarrer(0); m.musique.planifier(5); for (let i = 0; i < 4; i++) { m.debutPet(i, 0.5 + i * 0.01); m.finPet(i, 3.4); }
       m.plouf(1, 0.55); m.choc(1, 1); m.choc(1, 1.02); m.pfff(1, 3.45); m.pfff(2, 3.46); }, { duree: 4.5 });
-    o.tous = stats(t, 0.6, 3.3); o.tousPic = stats(t).pic;
+    o.tous = stats(t, 0.8, 3.3); o.tousPic = stats(t).pic;
     const mu = await A.ecouterHorsLigne(CONFIG, (m) => { m.musique.demarrer(0); m.musique.planifier(10); }, { duree: 10 });
     o.musique = stats(mu, 3, 10);
     return o;
   });
-  const hz = (x) => Math.round(x);
-  const parHauteur = [...ecoute.hippos].sort((a, b) => a.debut - b.debut).map((x) => x.nom).join(' < ');
-  check(parHauteur === 'gris < vert < orange < bleu' && ecoute.hippos.every((x, i) => Math.abs(x.debut / (S.pets.hauteur * S.pets.hippos[x.nom]) - 1.1) < 0.08),
-    `un son par hippo, par la hauteur : ${ecoute.hippos.map((x) => `${x.nom} ${hz(x.debut)} Hz`).join(', ')} (${parHauteur})`, ecoute.hippos);
-  check(ecoute.hippos.every((x) => x.fin > x.debut * 1.4 && x.apres < 0.001), `pet tenu : de plus en plus aigu (${ecoute.hippos.map((x) => `${hz(x.debut)} → ${hz(x.fin)} Hz`).join(', ')}), puis il s'éteint`, ecoute.hippos);
-  check(ecoute.court.son > 0.05 && ecoute.court.apres < 0.001, `pet court : un « pouf » de moins de 0,3 s (${ecoute.court.son.toFixed(2)})`, ecoute.court);
-  check(ecoute.pfff[0] > 0.03 && ecoute.pfff[0] > ecoute.pfff[1] * 3 && ecoute.pfff[1] > ecoute.pfff[2] && ecoute.pfff[3] < 0.001, '« pfff » : un petit souffle qui s\'éteint', ecoute.pfff);
-  check(ecoute.plouf > 0.03 && ecoute.choc > 0.03, `plouf et choc s'entendent (${ecoute.plouf.toFixed(3)}, ${ecoute.choc.toFixed(3)})`, ecoute);
+  const arrondi2 = (x) => x.toFixed(2);
+  // Hauteur des pets courts : durée du vert ÷ durée du hippo = sa vitesse de lecture (config pets.hippos).
+  const ecartsCourts = ecoute.courts.map((c) => { const vert = ecoute.courts.find((d) => d.f === c.f && d.nom === 'vert'); return Math.abs(vert.duree / c.duree / SP.hippos[c.nom] - 1); });
+  const ordreCourts = [0, 1, 2].map((f) => ecoute.courts.filter((c) => c.f === f).sort((x, y) => y.duree - x.duree).map((c) => c.nom).join(' < '));
+  check(ordreCourts.every((x) => x === 'gris < vert < orange < bleu') && Math.max(...ecartsCourts) < 0.04,
+    `pets courts : un son par hippo, par la hauteur de lecture (gris le plus grave, puis vert, orange, bleu ; ${ordreCourts[0]}), sur les 3 fichiers`, ecoute.courts);
+  check(ecoute.courts.every((c) => c.debut > 0.02 && c.apres < 0.001),
+    'pet court : le son part tout de suite (silence du début coupé), et le pet long ne démarre pas après un appui bref', ecoute.courts);
+  const durees = ecoute.variation, dureeMoy = durees.reduce((x, y) => x + y, 0) / durees.length;
+  check(new Set(durees.map((d) => d.toFixed(3))).size > 1 && durees.every((d) => Math.abs(d / dureeMoy - 1) < 0.05),
+    `très légère variation de hauteur d'un pet à l'autre (durées ${durees.map((d) => Math.round(d * 1000)).join(', ')} ms)`, durees);
+  const dureeBoucle = so.fichiers.maintenu.boucle[1] - so.fichiers.maintenu.boucle[0];
+  check(ecoute.tenus.every((t) => Math.abs(t.p * SP.hippos[t.nom] / dureeBoucle - 1) < 0.06 && t.c > 0.35), // c : la période n'est pas un multiple de 10 ms (gris : 0,45)
+    `pet maintenu : la boucle se répète à la vitesse du hippo (${ecoute.tenus.map((t) => `${t.nom} toutes les ${arrondi2(t.p)} s`).join(', ')})`, ecoute.tenus);
+  check(ecoute.tenus.every((t) => t.min > t.med * 0.35 && t.med > 0.05),
+    `pet maintenu tenu 4 s : sans coupure entre les répétitions (volume jamais sous ${Math.round(Math.min(...ecoute.tenus.map((t) => t.min / t.med)) * 100)} % du volume moyen, par 20 ms)`, ecoute.tenus);
+  check(ecoute.tenus.every((t) => t.relache > t.avant * 0.3 && t.apres < 0.001),
+    `lâché : le pet long s'arrête en fondu (${SP.maintenu.fin} s), pas d'un coup`, ecoute.tenus);
+  check(Math.abs(ecoute.monte.p * (1 + SP.maintenu.monte) / dureeBoucle - 1) < 0.06,
+    `pet maintenu : monte en hauteur comme avant (×${1 + SP.maintenu.monte} après ${SP.maintenu.duree} s : boucle toutes les ${arrondi2(ecoute.monte.p)} s au lieu de ${arrondi2(dureeBoucle)})`, ecoute.monte);
+  check(ecoute.pfff.son > 0.03 && ecoute.pfff.fin < 0.5, `« pfff » : joué une fois, ${Math.round(ecoute.pfff.fin * 1000)} ms`, ecoute.pfff);
+  check(ecoute.plouf > 0.03 && ecoute.choc > 0.03, `plouf et choc (fabriqués par le jeu) s'entendent (${ecoute.plouf.toFixed(3)}, ${ecoute.choc.toFixed(3)})`, ecoute);
   check(ecoute.musique.rms > 0.01 && ecoute.musique.rms < ecoute.un.rms * 0.5, `musique d'ambiance douce, sous les pets (${ecoute.musique.rms.toFixed(3)} contre ${ecoute.un.rms.toFixed(3)})`, ecoute.musique);
   check(ecoute.tousPic < 0.99 && ecoute.tous.rms < ecoute.un.rms * 1.6,
     `4 pets en même temps (+ plouf, chocs, musique) : pas de saturation (pic ${ecoute.tousPic.toFixed(2)} < 1, volume ×${(ecoute.tous.rms / ecoute.un.rms).toFixed(2)} d'un seul pet)`, ecoute);

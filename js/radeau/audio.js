@@ -1,8 +1,12 @@
-// Jeu du radeau : les sons (SPEC.md §24). Tous fabriqués ici avec WebAudio : aucun fichier, rien du vrai jeu.
-// Tous les réglages (hauteur, durée, volume, variation) sont dans le bloc `sons` de config.js.
+// Jeu du radeau : les sons (SPEC.md §24, §25). Tous les réglages (volume, hauteur, durées, variation) sont dans le bloc
+// `sons` de config.js.
+// - Pets : les fichiers audio de l'utilisateur (assets/sons/, crédits dans assets/sons/CREDITS.md), chargés dès l'ouverture
+//   de la page (prechargerSons) pour qu'aucun pet n'ait de retard. Lus plus ou moins vite selon le hippo (= sa hauteur).
+// - Plouf, choc contre un mur et musique : fabriqués ici avec WebAudio (aucun fichier).
 // - Le son ne démarre qu'après le premier appui de l'utilisateur (règle des navigateurs mobiles) : debloquerSon() est
 //   appelé pendant un appui (« 1 joueur »…, bouton muet, toucher ou touche du clavier) ; avant, aucun contexte audio.
-// - Bouton muet (barre du haut) = le réglage « Sons » de l'appli (settings.sound).
+//   Les fichiers sont décodés sans contexte audio (OfflineAudioContext) : rien ne sonne avant l'appui.
+// - Bouton muet (barre du haut) = le réglage « Sons » de l'appli (settings.sound). Page cachée : le son se met en pause.
 // - Anti-saturation : tout passe par un limiteur puis un écrêtage doux (jamais au-delà de 0,98) ; le volume des pets
 //   baisse un peu quand plusieurs joueurs pètent en même temps.
 // - Le même moteur marche hors ligne (OfflineAudioContext) : les tests « écoutent » le résultat (pic, hauteur des pets).
@@ -36,6 +40,110 @@ export function couperSon(coupe) {
   ecouteurs.forEach((f) => f(coupe));
 }
 
+// ---------- Fichiers des pets (chargés une fois, gardés d'une partie à l'autre) ----------
+const DOSSIER = new URL('../../assets/sons/', import.meta.url);
+/** Sons chargés : court (liste), maintenu, bloque = { buffer, boucle?: [début, fin] } ; pret quand tout est là. */
+const charges = { pret: false, erreur: null, court: [], maintenu: null, bloque: null, octets: 0, ms: 0 };
+let chargement = null;
+
+// Un fichier décodé → une copie mono, sans silence au début ni à la fin.
+function nettoyer(buf) {
+  const n = buf.length, sr = buf.sampleRate, nc = buf.numberOfChannels, m = new Float32Array(n);
+  for (let k = 0; k < nc; k++) { const d = buf.getChannelData(k); for (let i = 0; i < n; i++) m[i] += d[i] / nc; }
+  let pic = 0; for (let i = 0; i < n; i++) pic = Math.max(pic, Math.abs(m[i]));
+  if (!pic) return { m, sr };
+  const seuil = pic * 0.03; // « silence » = moins de 3 % du son le plus fort
+  let a = 0, b = n - 1;
+  while (a < n && Math.abs(m[a]) < seuil) a++;
+  while (b > a && Math.abs(m[b]) < seuil) b--;
+  a = Math.max(0, a - Math.round(sr * 0.002)); b = Math.min(n - 1, b + Math.round(sr * 0.01));
+  return { m: m.slice(a, b + 1), sr };
+}
+// Tous les fichiers au même niveau : le passage le plus fort (moyenne sur 50 ms) vaut NIVEAU. Les volumes de config.js
+// se comparent donc d'un son à l'autre (un fichier enregistré plus fort ne sonne pas plus fort).
+const NIVEAU = 0.25;
+function niveler(m, sr) {
+  const w = Math.max(1, Math.round(sr * 0.05)); let max = 0;
+  for (let i = 0; i + w <= m.length; i += Math.round(w / 2)) { let e = 0; for (let k = i; k < i + w; k++) e += m[k] * m[k]; max = Math.max(max, Math.sqrt(e / w)); }
+  if (!max) { let e = 0; for (const x of m) e += x * x; max = Math.sqrt(e / Math.max(1, m.length)); }
+  const g = max ? NIVEAU / max : 1;
+  for (let i = 0; i < m.length; i++) m[i] *= g;
+  return m;
+}
+const tampon = (c, m, sr) => { const b = c.createBuffer(1, m.length, sr); b.copyToChannel(m, 0); return b; };
+
+// Pet long : boucle propre. Le niveau est égalisé dans la boucle (le fichier monte en volume : sans ça, chaque répétition
+// ferait un « creux »), puis la fin de la boucle se fond dans ce qui précède son début (fondu à puissance constante) :
+// en sautant de la fin au début, la lecture continue sans coupure ni clic. Le fichier s'arrête à la fin de la boucle.
+function preparerBoucle(c, { m, sr }, [d, f], fondu) {
+  const A = Math.round(d * sr), F = Math.round(fondu * sr);
+  const B = Math.min(Math.round(f * sr), m.length);
+  if (A - F < 0 || B - A < 2 * F) throw new Error('boucle du pet long mal placée (config.sons.pets.maintenu.boucle)');
+  // Niveau égalisé : droite ajustée sur le volume (moyenne sur 50 ms) de la boucle, puis gain inverse.
+  const w = Math.round(sr * 0.05), pts = [];
+  for (let i = A - F; i + w <= B; i += w) { let e = 0; for (let k = i; k < i + w; k++) e += m[k] * m[k]; pts.push([i + w / 2, Math.sqrt(e / w)]); }
+  const mx = pts.reduce((s, p) => s + p[0], 0) / pts.length, my = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+  const pente = pts.reduce((s, p) => s + (p[0] - mx) * (p[1] - my), 0) / pts.reduce((s, p) => s + (p[0] - mx) ** 2, 0);
+  const niveau = (i) => Math.max(my * 0.3, my + pente * (i - mx));
+  const debut = niveau(A - F), y = m.slice(0, B);
+  for (let i = A - F; i < B; i++) y[i] *= debut / niveau(i);
+  // Fondu : y[B-F+k] = y[B-F+k]·cos + y[A-F+k]·sin (k de 0 à F) ; à B, la lecture repart à A, juste après A-F+F.
+  const fin = y.slice(B - F, B);
+  for (let k = 0; k < F; k++) {
+    const x = (k + 0.5) / F, a = Math.cos(x * Math.PI / 2), b = Math.sin(x * Math.PI / 2);
+    y[B - F + k] = fin[k] * a + y[A - F + k] * b;
+  }
+  return { buffer: tampon(c, niveler(y, sr), sr), boucle: [A / sr, B / sr] };
+}
+
+async function decoder(c, nom) {
+  const r = await fetch(new URL(nom, DOSSIER));
+  if (!r.ok) throw new Error(`son introuvable : assets/sons/${nom} (${r.status})`);
+  const octets = await r.arrayBuffer();
+  charges.octets += octets.byteLength;
+  // Ancien Safari : decodeAudioData sans promesse (fonctions de rappel).
+  return new Promise((ok, ko) => { const p = c.decodeAudioData(octets, ok, ko); if (p && p.then) p.then(ok, ko); });
+}
+
+/**
+ * Charge et prépare les pets (à l'ouverture de la page, avant tout appui) : aucun son n'est joué ici.
+ * Renvoie une promesse (la même à chaque appel) ; charges.pret quand tout est prêt.
+ */
+export function prechargerSons(cfg) {
+  if (chargement) return chargement;
+  const P = cfg.sons.pets, t0 = performance.now();
+  const C = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (!C) { charges.erreur = 'WebAudio absent'; return (chargement = Promise.resolve(charges)); }
+  const c = new C(1, 1, 44100);
+  charges.octets = 0; charges.erreur = null;
+  chargement = (async () => {
+    try {
+      const [court, long, bloque] = await Promise.all([
+        Promise.all(P.court.fichiers.map((f) => decoder(c, f))),
+        decoder(c, P.maintenu.fichier),
+        decoder(c, P.bloque.fichier),
+      ]);
+      const pret = (b) => { const n = nettoyer(b); return { buffer: tampon(c, niveler(n.m, n.sr), n.sr) }; };
+      charges.court = court.map(pret);
+      charges.maintenu = preparerBoucle(c, nettoyer(long), P.maintenu.boucle, P.maintenu.fondu);
+      charges.bloque = pret(bloque);
+      charges.pret = true;
+    } catch (e) {
+      charges.erreur = String(e && e.message || e);
+      chargement = null; // on pourra réessayer (réseau revenu)
+      console.warn('Sons du radeau :', charges.erreur);
+    }
+    charges.ms = Math.round(performance.now() - t0);
+    return charges;
+  })();
+  return chargement;
+}
+/** Pour les tests : état du chargement des fichiers. */
+export const sonsCharges = () => ({ pret: charges.pret, erreur: charges.erreur, octets: charges.octets, ms: charges.ms,
+  courts: charges.court.map((s) => +s.buffer.duration.toFixed(3)),
+  maintenu: charges.maintenu && { duree: +charges.maintenu.buffer.duration.toFixed(3), boucle: charges.maintenu.boucle.map((x) => +x.toFixed(3)) },
+  bloque: charges.bloque && +charges.bloque.buffer.duration.toFixed(3) });
+
 // ---------- Outils ----------
 const midi = (n) => 440 * 2 ** ((n - 69) / 12);
 const vari = (v) => 1 + (Math.random() * 2 - 1) * v; // ±v au hasard
@@ -47,14 +155,7 @@ function bruits(c) {
   // Bruit blanc (2 s, rejoué en boucle à partir d'un point au hasard).
   const blanc = c.createBuffer(1, sr * 2, sr), b = blanc.getChannelData(0);
   for (let i = 0; i < b.length; i++) b[i] = Math.random() * 2 - 1;
-  // Tremblement lent et irrégulier (de -1 à 1), pour le « brrr » des pets : une valeur au hasard tous les 1/30 s, lissée.
-  const trem = c.createBuffer(1, sr * 2, sr), d = trem.getChannelData(0), seg = Math.round(sr / 30);
-  let a = 0, z = Math.random() * 2 - 1;
-  for (let i = 0; i < d.length; i++) {
-    if (i % seg === 0) { a = z; z = i + seg >= d.length ? d[0] : Math.random() * 2 - 1; }
-    const k = (i % seg) / seg; d[i] = a + (z - a) * (0.5 - 0.5 * Math.cos(Math.PI * k));
-  }
-  const o = { blanc, trem };
+  const o = { blanc };
   tampons.set(c, o);
   return o;
 }
@@ -86,95 +187,82 @@ export function creerMoteur(c, cfg, { lite = false, horsLigne = false, compte = 
   general.connect(lim).connect(avant).connect(ecrete).connect(c.destination);
   const busPets = gain(P.volume, general), busEffets = gain(1, general), busMusique = gain(0, general);
 
-  // ---------- Pets ----------
-  const voix = new Map(); // joueur → voix en cours
-  const hauteurDe = (i) => { const h = cfg.personnages.hippos; return P.hauteur * (P.hippos[(h[i % h.length] || {}).nom] || 1); };
+  // ---------- Pets : les fichiers de l'utilisateur (assets/sons/), lus à la hauteur de chaque hippo ----------
+  const voix = new Map(); // joueur → pet en cours
+  /** Vitesse de lecture du hippo du joueur i (= sa hauteur : gris le plus grave, bleu le plus aigu). */
+  const hauteurDe = (i) => { const h = cfg.personnages.hippos; return P.hippos[(h[i % h.length] || {}).nom] || 1; };
   // Plusieurs pets en même temps : chacun un peu moins fort (1/√n), le limiteur fait le reste.
   const volumePets = (t) => busPets.gain.setTargetAtTime(P.volume / Math.sqrt(Math.max(1, voix.size)), t, 0.04);
-  /** Hauteur (Hz) d'une voix à l'instant t : « pouf » qui monte vite à sa hauteur, puis plus aigu tant qu'on tient. */
-  function hauteurA(v, t) {
-    const K = P.court, M = P.maintenu, a = Math.max(0, t - v.t0), monteeVite = K.duree * 0.55;
-    if (a < monteeVite) return v.f * K.depart * (1 / K.depart) ** (a / monteeVite);
-    return v.f * (1 + M.monte * Math.min(1, (a - monteeVite) / (M.duree - monteeVite)));
+  /** Lit un fichier chargé à l'instant t (vitesse = hauteur ; boucle = pet long qui se répète). */
+  function lire(son, t, vitesse, volume, boucle = false) {
+    const g = gain(volume, busPets), src = c.createBufferSource();
+    src.buffer = son.buffer; src.playbackRate.value = vitesse;
+    if (boucle) { src.loop = true; src.loopStart = son.boucle[0]; src.loopEnd = son.boucle[1]; }
+    src.connect(g);
+    src.start(t);
+    tous.add(src);
+    src.onended = () => { tous.delete(src); try { src.disconnect(); g.disconnect(); } catch { /* */ } };
+    return { src, g };
   }
+  // Pet long : vitesse de lecture à l'instant t (de plus en plus aigu tant qu'on tient, comme avant).
+  const vitesseA = (v, t) => v.r0 * (1 + P.maintenu.monte * Math.min(1, Math.max(0, t - v.t0) / P.maintenu.duree));
+  // On arrête une montée là où elle en est (cancelScheduledValues seul effacerait toute la montée encore en cours), puis
+  // on repart de la valeur à cet instant : sans ce point, la rampe suivante partirait du dernier point passé (fondu de 4 s).
+  const garde = (p, valeur, t) => { if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(t); else p.cancelScheduledValues(t); p.setValueAtTime(valeur, t); };
 
-  /** Début d'un pet du joueur i (bouton appuyé) : « pouf » grave et un peu humide, qui continue tant qu'on tient. */
-  function debutPet(i, t = maintenant()) {
+  /**
+   * Bouton appuyé : un des pets courts au hasard, tout de suite (aucun retard). S'il est encore tenu après
+   * `maintenu.seuil`, le pet long prend le relais (le court s'efface), se répète sans coupure et monte en hauteur.
+   * Les fichiers pas encore chargés : rien ne sonne (jamais de pet en retard). (choix : numéro du pet court, pour les tests.)
+   */
+  function debutPet(i, t = maintenant(), choix) {
     finPet(i, t);
-    if (coupe()) return;
-    const K = P.court, M = P.maintenu, f = hauteurDe(i) * vari(P.variation);
-    // Enveloppe : coup d'attaque (le « pouf »), puis même volume tant que le bouton est tenu.
-    const env = gain(0, busPets);
-    env.gain.setValueAtTime(0, t);
-    env.gain.linearRampToValueAtTime(K.coup, t + K.attaque);
-    env.gain.setTargetAtTime(1, t + K.attaque, K.duree / 3);
-    // Le « brrr » : le son tremble en volume et un peu en hauteur, de façon irrégulière.
-    const grain = gain(1 - M.profondeur / 2, env);
-    const trem = c.createBufferSource(); trem.buffer = B.trem; trem.loop = true; trem.playbackRate.value = (M.grain / 30) * vari(0.15);
-    trem.connect(gain(M.profondeur / 2, grain.gain));
-    const tremH = gain(M.tremble * 1200); trem.connect(tremH); // en cents
-    // La vibration : dent de scie + son grave une octave en dessous, filtrés (son rond, sans aigus).
-    const lp = filtre('lowpass', M.filtre, M.resonance); lp.connect(grain);
-    lp.frequency.setValueAtTime(M.filtre * 1.8, t);
-    lp.frequency.exponentialRampToValueAtTime(M.filtre, t + K.duree);
-    const scie = osc('sawtooth', f), sous = osc('square', f / 2);
-    scie.connect(lp); sous.connect(gain(M.sous, lp));
-    tremH.connect(scie.detune); tremH.connect(sous.detune);
-    const freqs = [[scie.frequency, 1], [sous.frequency, 0.5]];
-    for (const [p, m] of freqs) {
-      p.setValueAtTime(f * K.depart * m, t);
-      p.exponentialRampToValueAtTime(f * m, t + K.duree * 0.55);
-      p.linearRampToValueAtTime(f * (1 + M.monte) * m, t + M.duree);
+    if (coupe() || !charges.pret) return;
+    const C = P.court, M = P.maintenu, h = hauteurDe(i), v = { t0: t, ts: t + M.seuil, court: null, long: null };
+    if (charges.court.length) {
+      const k = choix ?? Math.floor(Math.random() * charges.court.length);
+      v.court = lire(charges.court[k % charges.court.length], t, h * vari(C.variation), C.volume);
+      // Relais vers le pet long (annulé si le bouton est lâché avant `seuil`).
+      v.court.g.gain.setValueAtTime(C.volume, v.ts);
+      v.court.g.gain.linearRampToValueAtTime(0, v.ts + M.relais);
     }
-    // L'humide : un souffle de bruit, fort dans le « pouf », plus discret ensuite.
-    const hum = gain(0); hum.connect(filtre('bandpass', 900, 0.8)).connect(grain);
-    hum.gain.setValueAtTime(0, t);
-    hum.gain.linearRampToValueAtTime(K.humide, t + K.attaque);
-    hum.gain.setTargetAtTime(K.humide * 0.3, t + K.attaque, K.duree / 2);
-    const souffle = bruit(t); souffle.connect(hum);
-    lance(trem, t); lance(scie, t); lance(sous, t);
-    voix.set(i, { t0: t, f, env, freqs, sources: [trem, scie, sous, souffle], long: false });
+    // Pet long programmé dès l'appui pour démarrer pile à `seuil` ; annulé si le bouton est lâché avant (appui bref).
+    v.r0 = h * vari(M.variation);
+    const l = lire(charges.maintenu, v.ts, vitesseA(v, v.ts), 0, true), fin = t + M.duree;
+    l.g.gain.setValueAtTime(0, v.ts);
+    l.g.gain.linearRampToValueAtTime(M.volume, v.ts + M.attaque);
+    l.src.playbackRate.setValueAtTime(vitesseA(v, v.ts), v.ts);
+    if (fin > v.ts) l.src.playbackRate.linearRampToValueAtTime(vitesseA(v, fin), fin);
+    v.long = l;
+    voix.set(i, v);
     volumePets(t);
     compte.pouf = (compte.pouf || 0) + 1;
   }
 
-  /** Fin du pet du joueur i (bouton lâché ou gaz épuisé) : il s'éteint vite en baissant un peu. */
+  /** Bouton lâché (ou fesses entièrement rouges) : le pet long s'arrête en fondu ; un pet court finit tranquillement. */
   function finPet(i, t = maintenant()) {
     const v = voix.get(i);
     if (!v) return;
     voix.delete(i);
-    const K = P.court, F = P.fin, tf = Math.max(t, v.t0 + K.duree); // un appui très bref fait quand même tout son « pouf »
-    const h = hauteurA(v, tf);
-    // On arrête la montée là où elle en est (cancelScheduledValues seul effacerait toute la montée encore en cours).
-    const garde = (p, valeur) => { if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(tf); else { p.cancelScheduledValues(tf); p.setValueAtTime(valeur, tf); } };
-    for (const [p, m] of v.freqs) {
-      garde(p, h * m);
-      p.exponentialRampToValueAtTime(h * m * (1 - F.chute), tf + F.duree);
+    const M = P.maintenu, l = v.long;
+    if (t < v.ts) { // appui bref : le pet long ne démarre pas, le pet court va jusqu'au bout
+      if (v.court) v.court.g.gain.cancelScheduledValues(t);
+      l.g.gain.cancelScheduledValues(t);
+      l.src.stop(v.ts);
+    } else {
+      const k = Math.min(1, (t - v.ts) / M.attaque);
+      garde(l.g.gain, M.volume * k, t);
+      l.g.gain.linearRampToValueAtTime(0, t + M.fin);
+      garde(l.src.playbackRate, vitesseA(v, t), t);
+      l.src.stop(t + M.fin + 0.03);
     }
-    const a = tf - v.t0 - K.attaque, niveau = a <= 0 ? K.coup : 1 + (K.coup - 1) * Math.exp(-a / (K.duree / 3));
-    garde(v.env.gain, niveau);
-    v.env.gain.setTargetAtTime(0, tf, F.duree / 4);
-    for (const s of v.sources) s.stop(tf + F.duree * 1.6 + 0.02);
-    volumePets(tf);
+    volumePets(t);
   }
 
-  /** Fesses rouges et bloquées : petit « pfff » qui s'éteint (de l'air, presque plus de vibration). */
+  /** Fesses rouges et bloquées : le « pfff », joué une fois. */
   function pfff(i, t = maintenant()) {
-    if (coupe()) return;
-    const K = P.bloque, f = hauteurDe(i) * vari(P.variation), fin = t + K.duree;
-    const env = gain(0, busPets);
-    env.gain.setValueAtTime(0, t);
-    env.gain.linearRampToValueAtTime(K.volume, t + 0.015);
-    env.gain.exponentialRampToValueAtTime(0.001, fin);
-    const lp = filtre('lowpass', K.filtre[0], 1.2); lp.connect(env);
-    lp.frequency.setValueAtTime(K.filtre[0], t);
-    lp.frequency.exponentialRampToValueAtTime(K.filtre[1], fin);
-    bruit(t, fin + 0.05).connect(lp);
-    // Un reste de vibration, très bas, qui retombe.
-    const o = osc('triangle', f); o.connect(gain(0.18, lp));
-    o.frequency.setValueAtTime(f * 0.9, t);
-    o.frequency.exponentialRampToValueAtTime(f * 0.55, fin);
-    lance(o, t, fin + 0.05);
+    if (coupe() || !charges.pret) return;
+    lire(charges.bloque, t, hauteurDe(i) * vari(P.bloque.variation), P.bloque.volume);
     compte.pfff = (compte.pfff || 0) + 1;
   }
 
@@ -316,7 +404,10 @@ export function creerMoteur(c, cfg, { lite = false, horsLigne = false, compte = 
 
   return {
     debutPet, finPet, pfff, plouf, choc, musique, hauteurDe,
-    voix: () => voix.size,
+    /** Nombre de pets en cours (ou : le joueur i pète-t-il ?). */
+    voix: (i) => (i == null ? voix.size : voix.has(i)),
+    /** Pour les tests : vitesse de lecture (= hauteur) du pet long de chaque joueur qui pète. */
+    vitesses: () => Object.fromEntries([...voix].map(([i, v]) => [i, +v.long.src.playbackRate.value.toFixed(3)])),
     /** Son coupé ou remis (bouton muet) : en fondu très court. */
     muet(m, t = maintenant()) { general.gain.cancelScheduledValues(t); general.gain.setTargetAtTime(m ? 0 : S.volume, t, 0.03); },
     liberer() {
@@ -337,6 +428,7 @@ export function creerSons(cfg, { lite = false } = {}) {
   let m = null, minuteur = 0, fini = false;
   const compte = { pouf: 0, maintenu: 0, pfff: 0, plouf: 0, choc: 0, notes: 0 };
   const avant = []; // par joueur : { appui, pete, bloque } au pas précédent
+  prechargerSons(cfg); // déjà fait à l'ouverture de la page ; réessaie si le réseau manquait
   function pret() {
     if (m || fini) return m;
     if (!contexte || contexte.state === 'closed') return null;
@@ -360,8 +452,8 @@ export function creerSons(cfg, { lite = false } = {}) {
   return {
     /**
      * À chaque pas de physique : joueurs (état du jeu : pete, bloque) et commandes (bouton appuyé ou non).
-     * Début d'un pet → « pouf » qui continue tant qu'on tient (de plus en plus aigu) ; relâché → il s'éteint ;
-     * fesses entièrement rouges → le pet s'arrête et « pfff » ; nouvel appui pendant le blocage → « pfff ».
+     * Début d'un pet → pet court tout de suite, puis pet long en boucle si on tient (de plus en plus aigu) ;
+     * relâché → il s'arrête en fondu ; fesses entièrement rouges → le pet s'arrête et « pfff », une fois par blocage.
      */
     joueurs(liste, commandes) {
       const mo = pret();
@@ -372,8 +464,8 @@ export function creerSons(cfg, { lite = false } = {}) {
           const t = contexte.currentTime;
           if (j.pete && !a.pete) { mo.debutPet(i, t); a.t0 = t; a.long = false; }
           if (!j.pete && a.pete) mo.finPet(i, t);
-          if (j.pete && !a.long && t - a.t0 > cfg.sons.pets.court.duree * 2) { a.long = true; compte.maintenu++; }
-          if (j.bloque && (!a.bloque ? a.pete || appuye : appuye && !a.appui)) mo.pfff(i, t);
+          if (j.pete && !a.long && t - a.t0 > cfg.sons.pets.maintenu.seuil && mo.voix(i)) { a.long = true; compte.maintenu++; }
+          if (j.bloque && !a.bloque && (a.pete || appuye)) mo.pfff(i, t);
         }
         a.appui = appuye; a.pete = j.pete; a.bloque = j.bloque;
       });
@@ -382,6 +474,7 @@ export function creerSons(cfg, { lite = false } = {}) {
     choc(force) { const mo = pret(); if (mo) mo.choc(force); },
     /** Pour les tests : état du son et nombre de sons joués. */
     etat: () => ({ contexte: contexte ? contexte.state : 'aucun', coupe: sonCoupe(), pret: !!m, voix: m ? m.voix() : 0,
+      fichiers: sonsCharges(), vitesses: m ? m.vitesses() : {},
       hauteurs: m ? cfg.personnages.hippos.map((_, i) => m.hauteurDe(i)) : [], compte: { ...compte } }),
     liberer() {
       fini = true; clearInterval(minuteur);
@@ -399,6 +492,7 @@ export function creerSons(cfg, { lite = false } = {}) {
  * scenario(moteur) appelle debutPet(i, t), finPet(i, t), pfff(i, t), plouf(f, t), choc(f, t), musique… (ignore le muet).
  */
 export async function ecouterHorsLigne(cfg, scenario, { duree = 3, frequence = 44100, lite = false } = {}) {
+  await prechargerSons(cfg);
   const C = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   const c = new C(1, Math.ceil(duree * frequence), frequence);
   const m = creerMoteur(c, cfg, { horsLigne: true, lite });

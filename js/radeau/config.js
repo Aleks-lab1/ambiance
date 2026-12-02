@@ -200,27 +200,34 @@ export const CONFIG = {
     },
   },
 
-  // ---------- Les sons (SPEC.md §24) : tous créés par le jeu (WebAudio), aucun fichier. Tout est PROVISOIRE : l'utilisateur
-  // écoute et dit quoi ajuster. Hauteurs en hertz (Hz), durées en secondes, volumes de 0 à 1, variation = écart au hasard.
+  // ---------- Les sons (SPEC.md §24, §25) : pets = fichiers de l'utilisateur ; plouf, choc et musique créés par le jeu
+  // (WebAudio). Tout est PROVISOIRE : l'utilisateur écoute et dit quoi ajuster. Durées en secondes, volumes de 0 à 1,
+  // hauteurs en hertz (Hz) ou en vitesse de lecture (1 = le fichier tel quel), variation = écart au hasard (0,03 = ±3 %).
   sons: {
     volume: 0.8,          // volume général
     // Anti-saturation : un limiteur sur la sortie, et le volume des pets baisse un peu quand plusieurs pètent à la fois.
     limiteur: { seuil: -10, ratio: 20 },
+    // Pets : les fichiers de l'utilisateur (dossier assets/sons/, crédits dans assets/sons/CREDITS.md), chargés dès
+    // l'ouverture de la page. Au chargement, le jeu coupe le silence du début et de la fin et met chaque fichier au même
+    // niveau (le passage le plus fort de chaque fichier sonne pareil) : les volumes ci-dessous se comparent donc entre eux.
     pets: {
-      volume: 0.55,
-      hauteur: 72,        // hauteur de base d'un pet (Hz), multipliée par celle du hippo
-      variation: 0.06,    // chaque pet est un peu plus aigu ou plus grave (±6 %)
-      // Un son par hippo, par la hauteur : le gris plus grave, le bleu plus aigu, le vert et l'orange entre les deux.
+      volume: 0.6,        // volume de tous les pets
+      // Un son par hippo : vitesse de lecture (= hauteur) ; gris le plus grave, puis vert, orange, bleu (≈ 2 demi-tons ou plus d'écart).
       hippos: { vert: 1.0, bleu: 1.3, gris: 0.78, orange: 1.13 },
-      // Pet court (appui bref) : petit « pouf » grave, très court, un peu humide.
-      court: { attaque: 0.012, coup: 1.6, duree: 0.09, depart: 0.8, humide: 0.4 },
-      // Pet maintenu : long souffle continu qui devient PLUS AIGU avec le temps (même volume).
-      // sous = volume du son grave une octave en dessous ; grain = vitesse du « brrr » (Hz), profondeur = sa force ;
-      // tremble = la hauteur tremble un peu (±5 %) ; filtre = coupe les aigus au-dessus (Hz), resonance = son plus « nasal ».
-      maintenu: { monte: 0.9, duree: 3, sous: 0.35, grain: 23, profondeur: 0.6, tremble: 0.05, filtre: 760, resonance: 5 },
-      fin: { duree: 0.12, chute: 0.2 }, // relâché : il s'éteint vite en baissant un peu (fin humide)
-      // Fesses entièrement rouges et bloquées : petit « pfff » qui s'éteint (à chaque appui pendant le blocage).
-      bloque: { duree: 0.45, volume: 1.1, filtre: [1500, 260] },
+      // Pet court (appui bref) : un des fichiers au hasard, à chaque appui, tout de suite ; très légère variation de hauteur (±3 %).
+      court: { fichiers: ['shortfart1.wav', 'shortfart2.wav', 'shortfart3.wav'], volume: 0.9, variation: 0.03 },
+      // Pet maintenu : si le bouton est encore tenu après `seuil` (s), le pet long démarre (le pet court s'efface en `relais` s),
+      // puis se répète sans coupure tant qu'on tient : boucle entre `boucle[0]` et `boucle[1]` (s, temps du fichier après le
+      // silence du début), avec un fondu de `fondu` s entre deux répétitions ; il devient PLUS AIGU avec le temps
+      // (×(1 + monte) en `duree` s, comme la version précédente), et s'arrête en fondu (`fin`, s) quand on relâche.
+      maintenu: {
+        fichier: 'longfart.wav', volume: 1.0, variation: 0.03,
+        seuil: 0.12, attaque: 0.05, relais: 0.2,
+        boucle: [0.75, 1.45], fondu: 0.15,
+        monte: 0.9, duree: 3, fin: 0.15,
+      },
+      // Fesses entièrement rouges et bloquées : le « pfff », joué une fois.
+      bloque: { fichier: 'pffffart.wav', volume: 1.0, variation: 0.03 },
     },
     plouf: { volume: 0.8, duree: 0.6, gouttes: 4, variation: 0.1 },        // le radeau tombe dans l'eau
     choc: { volume: 0.55, duree: 0.16, vitesseMin: 0.35, pause: 0.25 },    // choc léger contre un mur (PROVISOIRE)

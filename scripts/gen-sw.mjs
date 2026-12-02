@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const SKIP = new Set(['scripts', 'sw.js', 'README.md', 'CLAUDE.md', '.git', 'node_modules', 'tests', 'docs', '.github', '.nojekyll', 'netlify.toml', 'vercel.json', 'CNAME']);
+const SKIP = new Set(['scripts', 'sw.js', 'README.md', 'CLAUDE.md', '.git', 'node_modules', 'tests', 'docs', '.github', '.nojekyll', 'netlify.toml', 'vercel.json', 'CNAME', 'CREDITS.md']);
 
 function walk(dir, out = []) {
   for (const name of readdirSync(dir).sort()) {
@@ -28,9 +28,10 @@ const digest = (list) => {
 };
 // Les images (img/) ont leur propre cache, gardé d'une version à l'autre tant qu'elles ne changent pas.
 const isImage = (f) => rel(f).startsWith('./img/');
-// Moteur 3D (Three.js + Rapier, ~3 Mo, vendor/3d/) : pas téléchargé d'office par tout le monde. Il est mis dans son
-// propre cache la première fois qu'on ouvre le jeu 3D, et gardé d'une version à l'autre tant qu'il ne change pas.
-const is3d = (f) => rel(f).startsWith('./vendor/3d/');
+// Moteur 3D (Three.js + Rapier, ~3 Mo, vendor/3d/) et sons du radeau (assets/sons/, ~0,5 Mo) : pas téléchargés d'office
+// par tout le monde. Ils sont mis dans leur propre cache la première fois qu'on ouvre le jeu 3D, et gardés d'une version à
+// l'autre tant qu'ils ne changent pas.
+const is3d = (f) => rel(f).startsWith('./vendor/3d/') || rel(f).startsWith('./assets/sons/');
 const version = digest(files);
 const imgVersion = digest(files.filter(isImage));
 const libVersion = digest(files.filter(is3d));
@@ -42,7 +43,7 @@ const VERSION = '${version}';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-${imgVersion}';
-// Moteur 3D : rempli seulement quand on ouvre le jeu 3D, gardé tant que ces fichiers ne changent pas.
+// Moteur 3D et sons du radeau : rempli seulement quand on ouvre le jeu 3D, gardé tant que ces fichiers ne changent pas.
 const LIB_CACHE = 'ambiance-3d-${libVersion}';
 const ASSETS = ${JSON.stringify(assets, null, 2)};
 const IMAGES = ${JSON.stringify(images, null, 2)};
@@ -89,7 +90,7 @@ self.addEventListener('fetch', (event) => {
     })());
     return;
   }
-  const store = url.pathname.includes('/vendor/3d/') ? LIB_CACHE : CACHE;
+  const store = url.pathname.includes('/vendor/3d/') || url.pathname.includes('/assets/sons/') ? LIB_CACHE : CACHE;
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then((cached) => cached || fetch(req).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(store).then((c) => c.put(req, copy)); }
@@ -99,4 +100,4 @@ self.addEventListener('fetch', (event) => {
 });
 `;
 writeFileSync(join(root, 'sw.js'), sw);
-console.log(`sw.js généré : version ${version}, ${assets.length} fichiers + ${images.length} images (cache ${imgVersion}), moteur 3D à la demande (cache ${libVersion}).`);
+console.log(`sw.js généré : version ${version}, ${assets.length} fichiers + ${images.length} images (cache ${imgVersion}), moteur 3D et sons du radeau à la demande (cache ${libVersion}).`);

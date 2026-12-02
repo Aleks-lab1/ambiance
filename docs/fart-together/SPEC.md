@@ -19,7 +19,7 @@ Légende utilisée partout dans ce document :
 | NOTES.md | **Non reçu.** Introuvable dans les fichiers joints et dans le dépôt. | Question 1. |
 
 - Le jeu filmé est en **turc** : le bouton en bas à gauche dit « ESC AYRIL » (« Ayrıl » = « Quitter »).
-- **Je ne peux pas écouter le son de la vidéo** : aucun son n'est décrit ici (question 15). Les sons ont été décrits par l'utilisateur ensuite : section 24.
+- **Je ne peux pas écouter le son de la vidéo** : aucun son n'est décrit ici (question 15). Les sons ont été décrits par l'utilisateur ensuite : section 24 ; pets remplacés par ses fichiers : section 25.
 - Les informations trouvées sur des wikis de fans lors de la première version **sont écartées** : elles se contredisaient et ne viennent pas de tes références.
 
 ---
@@ -805,6 +805,7 @@ streamer les recouvrent en partie : ignorés. Elles remplacent les 6 gros plans 
 
 ### Règles (de l'utilisateur)
 - **Tous les sons sont fabriqués par le jeu** (WebAudio, `js/radeau/audio.js`) : aucun fichier, rien copié du vrai jeu.
+  **Remplacé pour les pets** (section 25) : ils « sonnaient comme un moteur », ce sont maintenant les fichiers de l'utilisateur.
 - **Tous les réglages** (hauteur, durée, volume, variation) sont dans le **bloc `sons` de `js/radeau/config.js`**, tous
   PROVISOIRES : l'utilisateur écoute et dit quoi changer.
 - **Bouton muet visible** : en haut à droite de la barre (🔊 / 🔇). C'est le réglage « Sons » de l'appli (gardé d'une
@@ -836,3 +837,61 @@ streamer les recouvrent en partie : ignorés. Elles remplacent les 6 gros plans 
   orange 88 < bleu 101 au début du pet), montée du pet tenu (×1,55 après 2 s), pet court fini en moins de 0,3 s, « pfff » qui
   décroît, plouf et choc audibles, musique plus douce que les pets, pas de saturation.
 - **Pas vérifié : le rendu à l'oreille.** C'est à l'utilisateur d'écouter et de dire quoi changer.
+
+## 25. Pets : les fichiers audio de l'utilisateur (à la place des pets fabriqués)
+
+### Demande de l'utilisateur
+Les pets fabriqués par le code « ne conviennent pas du tout (ça sonne comme un moteur) ». Ils sont remplacés par ses fichiers.
+Plouf, choc et musique : **« garde ceux que tu as créés »** (inchangés, section 24). Physique, contrôles et visuel inchangés.
+
+### Les fichiers (`assets/sons/`, crédits dans `assets/sons/CREDITS.md`)
+| Fichier | Nom d'origine | Pour | Poids | Contenu |
+|---|---|---|---|---|
+| `shortfart1.wav` | shortfart1 | pet court | 34 Ko | 0,40 s (mono, 44,1 kHz) |
+| `shortfart2.wav` | shortfart2 | pet court | 3 Ko | 0,31 s (mono, 8 bits, 11 kHz) |
+| `shortfart3.wav` | sshortfart3 | pet court | 30 Ko | 0,32 s, dont un coup de 0,06 s |
+| `longfart.wav` | Longfart | pet maintenu | 414 Ko | 2,4 s (stéréo, 2 voies identiques), son de 0,49 à 2,05 s, de plus en plus fort |
+| `pffffart.wav` | pffffart | « pfff » | 65 Ko | 0,38 s (stéréo) |
+- **Total 547 Ko : aucun fichier trop lourd** pour un téléphone ou une télé. Le plus gros (`longfart.wav`, 414 Ko) pourrait
+  passer à environ 140 Ko (une seule voie, sans les silences) si besoin ; non fait (fichiers copiés sans modification).
+- **Source et licence : « à compléter »** (rien de donné par l'utilisateur). `longfart.wav` contient ces informations :
+  artiste « Jix 0lros », album « Runnin' On Fumes », 2022, « Sound Clip ».
+
+### Ce qui est fait (`js/radeau/audio.js`, réglages : `sons.pets` de `js/radeau/config.js`, tous PROVISOIRES)
+- **Chargés à l'avance** : dès l'ouverture de la page (`prechargerSons`, pendant le choix « Combien de joueurs ? »), décodés
+  sans contexte audio (rien ne sonne avant le premier appui). Au chargement : une seule voie, **silence du début et de la fin
+  coupé** (sinon le pet long partirait avec 0,49 s de retard), **même niveau pour tous** (le passage le plus fort de chaque
+  fichier sonne pareil ; les volumes de `config.js` se comparent donc entre eux). Pas encore chargés : rien ne sonne (jamais
+  un pet en retard). Service worker : gardés avec le moteur 3D (`LIB_CACHE`), pas téléchargés par tous les visiteurs.
+- **1. Pet court** : à chaque appui, **un des 3 fichiers au hasard**, tout de suite, avec une très légère variation de
+  hauteur (±3 %, `court.variation`).
+- **2. Pet maintenu** : on ne sait pas, au moment de l'appui, s'il sera bref ou tenu. Donc le pet court part tout de suite ;
+  si le bouton est **encore tenu après 0,12 s** (`maintenu.seuil`), **le pet long prend le relais** (il démarre en 0,05 s,
+  le pet court s'efface en 0,2 s). Il **se répète sans coupure** : boucle entre 0,75 et 1,45 s du fichier (après le silence
+  coupé), dont le volume est égalisé (le fichier monte en volume : sans ça, chaque répétition ferait un creux) et dont la fin
+  **se fond dans le début** (fondu de 0,15 s à puissance constante, préparé une fois au chargement). Il **monte en hauteur
+  comme avant** : vitesse de lecture ×1 → ×1,9 en 3 s (`monte`, `duree`), puis garde cette hauteur. **Relâché : il s'arrête
+  en fondu** (0,15 s, `fin`).
+- **3. Fesses rouges et bloquées** : le pet s'arrête et le **« pfff » sonne une fois** (plus à chaque nouvel appui pendant le
+  blocage, comme avant : « une fois »).
+- **4. Un son par hippo** : **vitesse de lecture** (= hauteur) gris ×0,78, vert ×1, orange ×1,13, bleu ×1,3 (`pets.hippos`) :
+  4 demi-tons entre gris et vert, puis environ 2 demi-tons entre vert et orange et entre orange et bleu ; la variation au hasard
+  (±3 %) ne mélange jamais deux hippos. Aussi pour le pet long et le « pfff ». Lire plus vite rend aussi le son plus court.
+- **5. Gardé** : bouton muet, démarrage au premier appui, pause quand la page est cachée, limiteur + écrêtage doux et volume
+  des pets en 1/√n quand plusieurs pètent.
+
+### Vérifié par les tests (`tests/local/radeau3d.test.cjs`)
+- Poids des fichiers (< 1 Mo chacun, < 1,5 Mo en tout), une ligne par fichier dans `CREDITS.md`, pas dans le pré-chargement du
+  service worker.
+- En direct : les 5 fichiers chargés **avant le premier appui** (sans contexte audio) ; appui court = pet court seul ; pet
+  tenu qui continue et dont la vitesse de lecture monte (×1,1 puis ×1,5 environ), puis s'arrête ; « pfff » une seule fois par
+  blocage ; **page cachée = son en pause**, reprise au retour ; bouton muet ; plouf, choc, musique ; 4 pets à la fois ; aucune
+  erreur, sortie propre.
+- **« Écoutés » hors ligne** : sur les 3 pets courts, durée de chaque hippo = durée du vert ÷ sa vitesse (à 4 % près : gris
+  plus grave, puis vert, orange, bleu) ; le son part tout de suite (< 15 ms) ; appui bref = pas de pet long derrière ; la
+  variation change un peu le pet d'une fois à l'autre (< 5 %) ; pet long tenu 4 s : la boucle revient à la période attendue
+  pour chaque hippo, **volume jamais sous 35 % du volume moyen** (par 20 ms : pas de trou entre les répétitions), fondu au
+  lâcher ; montée ×1,9 mesurée par la période de la boucle ; « pfff » joué une fois (< 0,5 s) ; 4 pets + plouf + chocs +
+  « pfff » + musique : pic sous 0,99.
+- **Pas vérifié : le rendu à l'oreille** (choix de la boucle, relais court → long, hauteurs). C'est à l'utilisateur
+  d'écouter.
