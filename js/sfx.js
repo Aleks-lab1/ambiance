@@ -69,66 +69,7 @@ export const sfx = {
   // Dans la foule : bonhomme en gelée qu'on pousse (boing) et qui tombe par terre (pouf).
   boing() { tone(170, 0.24, 'sine', 0.28, 0, 520); tone(340, 0.12, 'triangle', 0.1, 0.02, 760); },
   thud() { noise(0.2, 0.5, { type: 'lowpass', freq: 380, q: 0.8, decay: 4 }); tone(96, 0.18, 'sine', 0.32, 0, 52); },
-  /**
-   * Un pet (vibration grave qui « claque », un peu de souffle), pour le jeu du radeau (js/radeau/audio.js).
-   * power 0…1, pitch ≈ 0.7…1.4 (chaque joueur a sa voix). long = pet tenu : il dure jusqu'à l'appel de la fonction
-   * renvoyée (qui coupe le son dans tous les cas).
-   */
-  fart({ power = 1, pitch = 1, long = false } = {}) {
-    if (!settings.sound || farts >= 7) return () => {};
-    const c = ac(); if (!c) return () => {};
-    const t0 = c.currentTime + 0.005, dur = long ? 8 : 0.22 + 0.25 * power + Math.random() * 0.08;
-    const f0 = (62 + Math.random() * 18) * pitch, vol = 0.22 + 0.2 * power;
-    const out = c.createGain();
-    out.gain.setValueAtTime(0.0001, t0);
-    out.gain.exponentialRampToValueAtTime(vol, t0 + 0.018);
-    if (!long) out.gain.setTargetAtTime(0.0001, t0 + dur * 0.55, dur * 0.2);
-    // Tous les pets passent par un compresseur commun : à 8 hippos qui pètent ensemble, le son ne sature pas.
-    if (!fartBus || fartBus.context !== c) {
-      fartBus = c.createDynamicsCompressor();
-      fartBus.threshold.value = -14; fartBus.knee.value = 10; fartBus.ratio.value = 8; fartBus.attack.value = 0.004; fartBus.release.value = 0.2;
-      fartBus.connect(c.destination);
-    }
-    out.connect(fartBus);
-    // La vibration : une dent de scie grave, coupée en rafales par un battement (le « brrr »), filtrée.
-    const o = c.createOscillator(); o.type = 'sawtooth';
-    o.frequency.setValueAtTime(f0 * 1.25, t0);
-    o.frequency.exponentialRampToValueAtTime(f0 * (long ? 0.95 : 0.78), t0 + Math.min(dur, 0.9));
-    const am = c.createGain(); am.gain.value = 0.55;
-    const lfo = c.createOscillator(); lfo.type = 'square'; lfo.frequency.setValueAtTime(24 + Math.random() * 14, t0);
-    const depth = c.createGain(); depth.gain.value = 0.45;
-    lfo.connect(depth).connect(am.gain);
-    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 520 + 380 * power; lp.Q.value = 4;
-    o.connect(am).connect(lp).connect(out);
-    // Le souffle (un bruit calculé une seule fois, rejoué en boucle : rien à recalculer à chaque pet).
-    if (!hiss || hiss.sampleRate !== c.sampleRate) {
-      hiss = c.createBuffer(1, c.sampleRate, c.sampleRate);
-      const d = hiss.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    }
-    const n = c.createBufferSource(); n.buffer = hiss; n.loop = true;
-    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 380; bp.Q.value = 0.9;
-    const ng = c.createGain(); ng.gain.value = 0.35;
-    n.connect(bp).connect(ng).connect(out);
-    const srcs = [o, lfo, n];
-    srcs.forEach((s) => s.start(t0));
-    const end = t0 + dur + 0.2;
-    srcs.forEach((s) => s.stop(end));
-    farts++;
-    let done = false;
-    const stop = () => {
-      if (done) return;
-      done = true; farts--;
-      const t = c.currentTime;
-      try { out.gain.cancelScheduledValues(t); out.gain.setTargetAtTime(0.0001, t, 0.05); srcs.forEach((s) => s.stop(t + 0.3)); } catch { /* déjà arrêté */ }
-    };
-    if (!long) setTimeout(stop, (dur + 0.25) * 1000);
-    return stop;
-  },
-  /** « pfff » : plus de gaz. */
-  fizzle() { noise(0.25, 0.25, { type: 'bandpass', freq: 1800, q: 0.8, decay: 2 }); },
 };
-let farts = 0, hiss = null, fartBus = null; // pets qui sonnent en même temps (au plus 7) ; bruit du souffle
 
 export function buzz(pattern = 40) {
   if (settings.vibrate && navigator.vibrate) { try { navigator.vibrate(pattern); } catch { /* ignore */ } }

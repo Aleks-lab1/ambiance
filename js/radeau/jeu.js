@@ -11,7 +11,7 @@ import { creerEcume } from './ecume.js';
 import { creerJoueurs, majJoueur, pousser, peserTous, placeSurBord, placeDessin, creerPersonnage, creerNuages } from './joueurs.js';
 import { creerRendu } from './rendu.js';
 import { creerInterface } from './ui.js';
-import { audio } from './audio.js';
+import { creerSons } from './audio.js';
 
 /**
  * Démarre le jeu dans `conteneur` (un élément qui a une taille). → API :
@@ -27,6 +27,7 @@ import { audio } from './audio.js';
  *   corps()              : corps Rapier du radeau (masse, centre de gravité… pour les tests et les réglages)
  *   vue({ position, cible, seuls }) : caméra fixe dans le repère du radeau, pour regarder les personnages de près (tests ;
  *                        seuls = numéros des personnages à montrer) ; null = caméra du jeu, tout le monde visible
+ *   son()                : état du son (contexte audio, muet, pets en cours, nombre de sons joués, chocs contre un mur)
  */
 const ecart = (a) => ((a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; // angle entre -π et π
 
@@ -53,8 +54,12 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
   const lu = joueurs.map(() => ({ x: 0, pete: false }));
   const lire = (i) => { const a = ui.lire(i), b = tests[i], o = lu[i]; o.x = Math.max(-1, Math.min(1, a.x + b.x)); o.pete = a.pete || b.pete; return o; };
   const poids = {}; // masses des joueurs déjà posées sur le radeau (voir peserTous)
+  // Les sons (SPEC.md §24) : pets de chaque joueur, plouf, choc contre un mur, musique. Ils ne démarrent qu'après un appui.
+  const sons = creerSons(cfg, { lite });
 
   let radeau = null, info = { immersion: 0, profondeur: 0 }, ploufs = 0;
+  const vAvant = { x: 0, z: 0 }; // vitesse du radeau juste avant le pas (choc contre un mur)
+  let contre = false, dernierChoc = -Infinity, chocs = 0, tempsPas = 0;
   const avant = { p: new THREE.Vector3(), q: new THREE.Quaternion() }, apres = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
   const photo = (o) => { const t = radeau.corps.translation(), r = radeau.corps.rotation(); o.p.set(t.x, t.y, t.z); o.q.set(r.x, r.y, r.z, r.w); };
 
@@ -62,6 +67,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     if (radeau) monde.removeRigidBody(radeau.corps);
     radeau = creerRadeauPhysique(R, monde, cfg, cfg.radeau.depart, inclinaison);
     poids.angles = null; // nouveau radeau : le poids des joueurs est à reposer
+    contre = false;
     info = { immersion: 0, profondeur: 0 };
     photo(avant); photo(apres);
   }
@@ -73,6 +79,29 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
   rendu.scene.add(anneau);
   let eclat = 1;
 
+  // Choc léger contre un mur (son seulement) : on lit les contacts calculés par Rapier, la physique ne change pas.
+  // Un choc = un nouveau contact avec un mur, en arrivant assez vite vers lui (config.sons.choc).
+  function chocMur() {
+    const col = radeau.corps.collider(0), t = radeau.corps.translation();
+    let touche = false, approche = 0;
+    monde.contactPairsWith(col, (autre) => {
+      monde.contactPair(col, autre, (man) => {
+        for (let k = 0; k < man.numSolverContacts(); k++) {
+          const p = man.solverContactPoint(k), dx = p.x - t.x, dz = p.z - t.z, d = Math.hypot(dx, dz);
+          if (d < 0.5) continue; // contact par-dessous (sol) : pas un mur
+          touche = true;
+          approche = Math.max(approche, (vAvant.x * dx + vAvant.z * dz) / d); // vitesse vers le mur, juste avant
+        }
+      });
+    });
+    const K = cfg.sons.choc;
+    if (touche && !contre && approche >= K.vitesseMin && tempsPas - dernierChoc >= K.pause) {
+      chocs++; dernierChoc = tempsPas;
+      sons.choc(Math.min(1, approche / 3));
+    }
+    contre = touche;
+  }
+
   /** Un pas de physique (durée fixe dt). */
   function pas(dt) {
     photo(avant);
@@ -80,15 +109,19 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     info = flottaison(radeau, cfg, niveau.eau);
     // Chaque joueur glisse le long du bord (joystick gauche/droite) ; s'il pète, la poussée part de sa place.
     joueurs.forEach((j, i) => { if (majJoueur(j, dt, cfg, lire(i), joueurs)) pousser(radeau.corps, cfg, j.angle); });
+    sons.joueurs(joueurs, lu);
     peserTous(radeau.corps, cfg, joueurs, poids);
     const vy = radeau.corps.linvel().y;
     if (sec && info.immersion > 0 && vy < -cfg.eau.ploufVitesse) {
       ploufs++;
       const force = Math.min(1, -vy / 12), t = radeau.corps.translation();
       eclat = 0; anneau.position.set(t.x, niveau.eau(t.x, t.z) + 0.02, t.z);
-      audio.plouf(force);
+      sons.plouf(force);
     }
+    const v0 = radeau.corps.linvel(); vAvant.x = v0.x; vAvant.z = v0.z;
     monde.step();
+    tempsPas += dt;
+    chocMur();
     photo(apres);
   }
 
@@ -243,6 +276,8 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     /** Tests : une mesure d'images/s, comme celles faites chaque seconde (mode allégé automatique). */
     mesureImages(fps) { surveille(fps); },
     leger: () => ({ leger, auto: legerAuto }),
+    /** Tests : état du son (contexte audio, muet, pets en cours, nombre de sons joués) et chocs contre un mur. */
+    son: () => ({ ...sons.etat(), chocs }),
     /** Tests : caméra fixe dans le repère du radeau ({ position, cible } en mètres), null = caméra du jeu. */
     vue(v) { vueFixe = v; if (!v) vise.copy(pos); persos.forEach((p, i) => { p.groupe.visible = !(v && v.seuls) || v.seuls.includes(i); }); },
     /** Couleurs de l'image affichée (pour les tests : l'image n'est pas vide). */
@@ -264,7 +299,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
       fini = true; cancelAnimationFrame(raf);
       document.removeEventListener('visibilitychange', auRetour);
       visuel.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
-      anneau.geometry.dispose(); anneau.material.dispose(); nuages.liberer(); ecume.liberer();
+      anneau.geometry.dispose(); anneau.material.dispose(); nuages.liberer(); ecume.liberer(); sons.liberer();
       ui.liberer(); niveau.liberer(); monde.free(); rendu.liberer();
     },
   };

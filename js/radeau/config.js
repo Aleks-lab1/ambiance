@@ -200,6 +200,39 @@ export const CONFIG = {
     },
   },
 
+  // ---------- Les sons (SPEC.md §24) : tous créés par le jeu (WebAudio), aucun fichier. Tout est PROVISOIRE : l'utilisateur
+  // écoute et dit quoi ajuster. Hauteurs en hertz (Hz), durées en secondes, volumes de 0 à 1, variation = écart au hasard.
+  sons: {
+    volume: 0.8,          // volume général
+    // Anti-saturation : un limiteur sur la sortie, et le volume des pets baisse un peu quand plusieurs pètent à la fois.
+    limiteur: { seuil: -10, ratio: 20 },
+    pets: {
+      volume: 0.55,
+      hauteur: 72,        // hauteur de base d'un pet (Hz), multipliée par celle du hippo
+      variation: 0.06,    // chaque pet est un peu plus aigu ou plus grave (±6 %)
+      // Un son par hippo, par la hauteur : le gris plus grave, le bleu plus aigu, le vert et l'orange entre les deux.
+      hippos: { vert: 1.0, bleu: 1.3, gris: 0.78, orange: 1.13 },
+      // Pet court (appui bref) : petit « pouf » grave, très court, un peu humide.
+      court: { attaque: 0.012, coup: 1.6, duree: 0.09, depart: 0.8, humide: 0.4 },
+      // Pet maintenu : long souffle continu qui devient PLUS AIGU avec le temps (même volume).
+      // sous = volume du son grave une octave en dessous ; grain = vitesse du « brrr » (Hz), profondeur = sa force ;
+      // tremble = la hauteur tremble un peu (±5 %) ; filtre = coupe les aigus au-dessus (Hz), resonance = son plus « nasal ».
+      maintenu: { monte: 0.9, duree: 3, sous: 0.35, grain: 23, profondeur: 0.6, tremble: 0.05, filtre: 760, resonance: 5 },
+      fin: { duree: 0.12, chute: 0.2 }, // relâché : il s'éteint vite en baissant un peu (fin humide)
+      // Fesses entièrement rouges et bloquées : petit « pfff » qui s'éteint (à chaque appui pendant le blocage).
+      bloque: { duree: 0.45, volume: 1.1, filtre: [1500, 260] },
+    },
+    plouf: { volume: 0.8, duree: 0.6, gouttes: 4, variation: 0.1 },        // le radeau tombe dans l'eau
+    choc: { volume: 0.55, duree: 0.16, vitesseMin: 0.35, pause: 0.25 },    // choc léger contre un mur (PROVISOIRE)
+    // Musique d'ambiance « chill » (lo-fi) : accords doux, basse, petites notes, percussions légères. Notes en MIDI (60 = do).
+    musique: {
+      volume: 0.2, tempo: 76, swing: 0.08,
+      accords: [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [48, 52, 55, 59]], // fa maj7, mi m7, ré m7, do maj7
+      mesuresParAccord: 2,
+      nappe: 0.5, basse: 0.6, notes: 0.45, densite: 0.55, percussions: 0.25,
+    },
+  },
+
   // ---------- Caméra (derrière et au-dessus du radeau, comme dans le jeu de référence) ----------
   camera: {
     champ: 55,            // angle de vue (degrés)

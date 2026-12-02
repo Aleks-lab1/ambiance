@@ -19,7 +19,7 @@ Légende utilisée partout dans ce document :
 | NOTES.md | **Non reçu.** Introuvable dans les fichiers joints et dans le dépôt. | Question 1. |
 
 - Le jeu filmé est en **turc** : le bouton en bas à gauche dit « ESC AYRIL » (« Ayrıl » = « Quitter »).
-- **Je ne peux pas écouter le son de la vidéo** : aucun son n'est décrit ici (question 15).
+- **Je ne peux pas écouter le son de la vidéo** : aucun son n'est décrit ici (question 15). Les sons ont été décrits par l'utilisateur ensuite : section 24.
 - Les informations trouvées sur des wikis de fans lors de la première version **sont écartées** : elles se contredisaient et ne viennent pas de tes références.
 
 ---
@@ -303,7 +303,7 @@ Les images ne permettent de tirer **aucune valeur chiffrée** (vitesse, masse, f
 
 13. **Nombre de joueurs** : 1 à 4 comme le vrai jeu, ou jusqu'à 8 comme le reste d'Ambiance ?
 14. **Nom, logo et personnages** : « Fart Together », son logo et ses 4 animaux appartiennent à leur éditeur (GamesMrkt). Je te conseille de garder notre propre nom et des personnages dessinés **dans le même style**, sans être des copies exactes. Qu'en penses-tu ? Et chacun choisit-il son animal ?
-15. **Sons** : je ne peux pas écouter la vidéo. Quels sons veux-tu (pets, explosions, musique…) ? Peux-tu me les décrire ?
+15. **Sons** : je ne peux pas écouter la vidéo. Quels sons veux-tu (pets, explosions, musique…) ? Peux-tu me les décrire ? → **Réponse : section 24.**
 16. **Menus** : salon, choix du personnage, pause, écran de fin ne sont pas montrés. Que veux-tu à ces endroits ? On garde le salon d'Ambiance ?
 17. **Le Pétarade actuel** (déjà en ligne) : on le remplace par cette nouvelle version, on le retire en attendant, ou on garde les deux ?
 18. **Le texte « ESC AYRIL »** : je le traduis par « Quitter », en français comme le reste du site. D'accord ?
@@ -364,7 +364,7 @@ Tout chiffre non donné par l'utilisateur est une **valeur de départ dans `js/r
 - **Poids du joueur non compté** : le joueur ne pèse rien sur le radeau (non décrit).
 - **Rotation** : avec la règle telle qu'écrite, la poussée vise toujours le centre, donc **le radeau ne tourne jamais**. Il manque la réponse à la question « qu'est-ce qui le fait tourner ? ».
 - **Personnage provisoire** : un hippo vert en formes simples, en attendant les vrais personnages (remplacé en section 17 par des formes simples, sans animal).
-- **Pas de son de pet** : la question 15 est toujours ouverte.
+- **Pas de son de pet** : la question 15 est toujours ouverte. (Faits depuis : section 24.)
 
 ---
 
@@ -789,3 +789,50 @@ streamer les recouvrent en partie : ignorés. Elles remplacent les 6 gros plans 
 - **Sol orange** : couleur Steam (#f88a3f), plus saturée que sur la vidéo.
 - **Écume** : les boucles sont toutes de la même forme (une seule texture tournée au hasard) ; sur la vidéo, chacune est
   différente.
+
+## 24. Étape sons (réponses de l'utilisateur) et notes pour l'étape des niveaux
+
+### Réponses sur la section 23
+- **Captures Steam** : pas de nouvelles captures pour l'instant ; **4 poignées et 8 pinces restent PROVISOIRES**.
+- **Sol orange** : on garde la couleur de Steam (**#f88a3f**).
+- **À corriger à l'étape des niveaux et des collisions, pas maintenant** (notés, rien n'a été changé) :
+  1. **Mur invisible** : la bande orange du bord est dessinée à 0,55 m mais le mur de la physique monte à 1,2 m ; le radeau
+     rebondit sur un mur qu'on ne voit pas.
+  2. **Tube qui rentre de 10 cm** : le tube turquoise est dessiné jusqu'à 1,6 m, la physique s'arrête à 1,5 m : contre un
+     mur, le tube rentre de 10 cm dans le bambou.
+  3. **Plateaux aux bords droits** : sur la vidéo, les couches de roche sont ondulées, aux bords arrondis.
+  4. **Boucles d'écume identiques** : une seule forme tournée au hasard ; sur la vidéo, chaque boucle est différente.
+
+### Règles (de l'utilisateur)
+- **Tous les sons sont fabriqués par le jeu** (WebAudio, `js/radeau/audio.js`) : aucun fichier, rien copié du vrai jeu.
+- **Tous les réglages** (hauteur, durée, volume, variation) sont dans le **bloc `sons` de `js/radeau/config.js`**, tous
+  PROVISOIRES : l'utilisateur écoute et dit quoi changer.
+- **Bouton muet visible** : en haut à droite de la barre (🔊 / 🔇). C'est le réglage « Sons » de l'appli (gardé d'une
+  visite à l'autre, il coupe aussi les autres sons de l'appli).
+- **Le son ne démarre qu'après le premier appui** (règle des navigateurs mobiles) : aucun contexte audio avant le premier
+  appui (« 1 joueur »… « 4 joueurs », bouton muet, toucher, touche du clavier). Page cachée : le son se met en pause.
+- **Plusieurs joueurs qui pètent ensemble ne saturent pas** : le volume des pets baisse un peu quand ils sont plusieurs
+  (1/√n), tout passe par un limiteur puis un écrêtage doux qui ne dépasse jamais 0,98. Mesuré hors ligne : pic 0,84 avec
+  4 pets + plouf + 2 chocs + 2 « pfff » + musique ; volume ×1,2 d'un seul pet.
+- Physique, contrôles et visuel **inchangés** (seul ajout : le bouton muet, demandé).
+
+### Les sons
+| Son | Description (de l'utilisateur) | Ce qui est fait |
+|---|---|---|
+| 1. Pet court | « petit pouf grave, très court, un peu humide » | Attaque plus forte (`court.coup`), hauteur qui monte vite de ×0,8 à sa hauteur, souffle humide ; s'éteint en 0,2 s |
+| 2. Pet maintenu | **plus aigu avec le temps, même volume** | Le même son continue tant qu'on tient et monte jusqu'à ×1,9 en 3 s (`maintenu.monte`, `duree`) ; « brrr » irrégulier (`grain`, `profondeur`, `tremble`) ; au lâcher il s'éteint en baissant un peu (`fin`) |
+| 3. Pet bloqué (fesses rouges) | **petit « pfff » qui s'éteint** | Quand les fesses deviennent entièrement rouges, le pet s'arrête sur un « pfff » ; puis à chaque nouvel appui pendant le blocage (pas en boucle si on garde le bouton) |
+| 4. Un son par hippo | **par la hauteur** : gris plus grave, bleu plus aigu, vert et orange entre les deux | Hauteur de base 72 Hz × gris 0,78 / vert 1 / orange 1,13 / bleu 1,3 (`pets.hippos`) ; ±6 % au hasard à chaque pet (`variation`) |
+| 5. Plouf | Le radeau tombe dans l'eau | Souffle d'eau qui descend, « bloup » grave, quelques gouttes ; plus fort si la chute est rapide |
+| 6. Choc léger contre un mur | — | « Bom » grave et mou (le boudin gonflé), un peu de caoutchouc ; une fois par contact (pas répété tant que le radeau reste collé au mur), seulement au-dessus de 0,35 m/s vers le mur (`choc.vitesseMin`) |
+| 7. Musique | **« une musique d'ambiance chill »** | Boucle douce à 76 battements/min : accords fa maj7, mi m7, ré m7, do maj7 (2 mesures chacun), basse ronde, petites notes de piano électrique avec un écho, percussions légères ; volume bas, sous les pets |
+
+### Vérifié par les tests (`tests/local/radeau3d.test.cjs`)
+- En direct : aucun contexte audio avant l'appui, puis créé pendant l'appui ; bouton muet visible, coupe tout (pets, musique)
+  et le remet ; plouf au départ ; musique qui joue ; appui court = un « pouf » ; pet tenu qui continue puis s'éteint ;
+  « pfff » au blocage et à chaque nouvel appui ; choc contre le mur une seule fois ; 4 joueurs qui pètent ensemble ; aucune
+  erreur, sortie propre.
+- **« Écoutés » hors ligne** (OfflineAudioContext, le même moteur) : hauteur mesurée de chaque hippo (gris 61 Hz < vert 78 <
+  orange 88 < bleu 101 au début du pet), montée du pet tenu (×1,55 après 2 s), pet court fini en moins de 0,3 s, « pfff » qui
+  décroît, plouf et choc audibles, musique plus douce que les pets, pas de saturation.
+- **Pas vérifié : le rendu à l'oreille.** C'est à l'utilisateur d'écouter et de dire quoi changer.

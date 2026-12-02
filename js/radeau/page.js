@@ -2,6 +2,7 @@
 // (Three.js + Rapier ≈ 3 Mo, gardés ensuite par le service worker), et l'arrête proprement quand on la quitte.
 import { h, setText, topbar } from '../ui.js';
 import { peutAfficher3d } from './rendu.js';
+import { debloquerSon, sonCoupe, couperSon } from './audio.js';
 
 /**
  * Outils de réglage (panneau de mesures, « Relâcher le radeau ») : cachés, sauf avec ?debug=1 dans l'adresse
@@ -12,7 +13,17 @@ const avecDebug = (ctx) => !!(ctx.opts && ctx.opts.debug) || /[?&]debug=1\b/.tes
 export function start(ctx) {
   const zone = h('div', { class: 'r3d' });
   ctx.root.classList.add('r3d-screen');
-  ctx.root.append(topbar(ctx, { title: 'Radeau 3D (en construction)', emoji: '🚢' }), zone);
+  // Bouton muet, toujours visible dans la barre du haut (= réglage « Sons » de l'appli, SPEC.md §24).
+  const son = h('button', { class: 'icon-btn r3d-son', onclick: () => { debloquerSon(); couperSon(!sonCoupe()); majSon(); } });
+  function majSon() {
+    const coupe = sonCoupe();
+    setText(son, coupe ? '🔇' : '🔊');
+    son.setAttribute('aria-label', coupe ? 'Remettre le son' : 'Couper le son');
+    son.setAttribute('aria-pressed', coupe ? 'true' : 'false');
+    son.classList.toggle('off', coupe);
+  }
+  majSon();
+  ctx.root.append(topbar(ctx, { title: 'Radeau 3D (en construction)', emoji: '🚢', right: son }), zone);
   let jeu = null, fini = false;
   if (!peutAfficher3d()) {
     zone.append(h('div', { class: 'r3d-msg' }, 'Cet écran ne sait pas afficher la 3D (il faut WebGL 2 et WebAssembly). Essaie avec un navigateur plus récent.'));
@@ -23,6 +34,7 @@ export function start(ctx) {
   import('./physique.js').then((m) => m.chargerPhysique()).catch(() => {});
   const msg = h('div', { class: 'r3d-msg' }, 'Chargement du moteur 3D…');
   function lancer(n) {
+    debloquerSon(); // pendant l'appui : le son peut démarrer (règle des navigateurs mobiles)
     choix.remove(); zone.append(msg);
     module
       .then((m) => m.demarrer(zone, { lite: document.documentElement.classList.contains('lite'), debug: avecDebug(ctx), nbJoueurs: n }))

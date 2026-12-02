@@ -242,8 +242,10 @@ export const monJeuOnline = {
   vidéo décrites, mesures de couleurs, questions et **réponses validées de l'utilisateur** en fin de fichier). Une info manque ou
   est floue → poser la question, ne pas deviner. Notre propre nom et nos propres personnages « dans le même style » (pas de copie).
   Prévu en **TV Mode et en Online** ; un seul gros bouton (péter) ; les personnages **glissent autour du bord** du radeau.
-- Étape actuelle : **design 2/2, radeau, eau, écume, décor du niveau 1** (SPEC.md §23 : visuel seulement, collisions
-  inchangées), après le design des personnages et du nuage (§18 à §22) et **1 à 4 joueurs sur le même radeau** (§15 à §17),
+- Étape actuelle : **les sons** (SPEC.md §24, voir « Sons du radeau » plus bas), après le **design 2/2, radeau, eau, écume,
+  décor du niveau 1** (§23 : visuel seulement, collisions inchangées ; défauts notés pour l'étape des niveaux et des
+  collisions : mur invisible, tube qui rentre de 10 cm, plateaux aux bords droits, boucles d'écume identiques),
+  le design des personnages et du nuage (§18 à §22) et **1 à 4 joueurs sur le même radeau** (§15 à §17),
   nombre choisi au lancement (« Combien de joueurs ? » dans `page.js`), répartis autour du bord au départ.
   **4 hippos** (`config.personnages.hippos`, ordre PROVISOIRE J1 vert, J2 bleu, J3 gris, J4 orange ; dans le vrai jeu chacun
   choisit : écran de sélection à l'étape de l'interface), en formes simples (`creerPersonnage` : corps en poire `LatheGeometry`,
@@ -293,8 +295,7 @@ export const monJeuOnline = {
   en boucles, trait au ras de l'eau, éclaboussures des pieds), `rendu.js`
   (Three.js, lumières, qualité automatique), `ui.js` (commandes de chaque joueur : manettes, clavier, joystick et bouton « Péter »
   à l'écran pour le joueur 1 ; panneau de mesures et « Relâcher le
-  radeau » = outils de réglage), `audio.js` (sons via
-  `sfx`, dont `sfx.fart`), `jeu.js` (boucle : physique à pas fixe, dessin **interpolé** entre deux pas, caméra derrière le radeau),
+  radeau » = outils de réglage), `audio.js` (tous les sons, WebAudio : voir « Sons du radeau »), `jeu.js` (boucle : physique à pas fixe, dessin **interpolé** entre deux pas, caméra derrière le radeau),
   `page.js` (écran du site, charge `jeu.js` à la demande, `window.__radeau` pour les tests et pour régler depuis la console).
 - Flottaison : en chaque point sous l'eau, poussée = densité × g × surface × profondeur + amortissement de la vitesse du point ;
   freinage horizontal et en rotation proportionnels à la part immergée. **Toujours des forces** (`addForceAtPoint`, remises à zéro
@@ -316,6 +317,18 @@ export const monJeuOnline = {
   murs et sol de la physique inchangés. Obstacles, largeur du chenal (2 à 3 radeaux au début du jeu, 4 chez nous) et
   éléments de la fin du jeu : étapes suivantes (§23). Il faut **WebGL 2 et WebAssembly** (sinon la page le dit). Three.js : la 0.183.2 est la dernière livrée en
   version compacte (la 0.187 ferait 2,1 Mo) ; Rapier : la 0.19.3 (2,2 Mo) et non la 0.21 (4,3 Mo, corps mous inutiles).
+- **Sons du radeau** (`audio.js`, réglages : bloc **`sons`** de `config.js`, tous PROVISOIRES, l'utilisateur les règle à
+  l'oreille) : **tous fabriqués avec WebAudio**, aucun fichier, rien du vrai jeu. Un seul contexte audio, créé **seulement
+  pendant un appui** (`debloquerSon()` : clic « n joueurs » de `page.js`, bouton muet, `pointerdown`/`keydown`) ; page cachée
+  = pause. `creerMoteur(contexte, cfg)` : sortie général → limiteur → écrêtage doux (≤ 0,98) ; bus pets (volume en 1/√n
+  quand plusieurs pètent), effets, musique. Pets : `debutPet(i)` (« pouf » puis son tenu de plus en plus aigu, hauteur du
+  hippo `pets.hippos`), `finPet(i)` (montée arrêtée par `cancelAndHoldAtTime` : `cancelScheduledValues` seul effaçait toute
+  la montée), `pfff(i)` (blocage) ; `plouf`, `choc` (le jeu lit les contacts Rapier du radeau : nouveau contact avec un mur
+  à plus de `choc.vitesseMin` m/s, sans toucher à la physique), musique « chill » programmée par petits morceaux
+  (`musique.planifier`). `creerSons(cfg)` suit l'état des joueurs à chaque pas de physique (`sons.joueurs(joueurs,
+  commandes)`). **Bouton muet** = icône 🔊/🔇 dans la barre du haut (`page.js`), c'est le réglage « Sons » de l'appli
+  (`couperSon`). `ecouterHorsLigne(cfg, scenario)` : même moteur dans un `OfflineAudioContext` (les tests mesurent pic,
+  hauteur, durées).
 - Service worker : `vendor/3d/` n'est **pas pré-chargé** (3 Mo pour tous les visiteurs) ; il va dans son propre cache
   (`LIB_CACHE`, `ambiance-3d-<version>`) la première fois qu'on ouvre la page, et y reste d'une version à l'autre.
 - Ne pas exécuter Three.js/Rapier ailleurs que dans le navigateur de test (`local/radeau3d.test.cjs`) : voir le piège « code
@@ -494,6 +507,9 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 
 ## Pièges déjà rencontrés
 - **Rapier : forces, pas impulsions**, pour tout ce qui agit en continu (flottaison, frottement de l'eau) : voir « Jeu du radeau en 3D ».
+- **WebAudio : `cancelScheduledValues(t)` efface toute une rampe encore en cours** (elle est rangée à sa date de fin) : pour
+  arrêter un son qui monte là où il en est, `cancelAndHoldAtTime(t)` (avec repli calculé pour Firefox). Créer un
+  `AudioContext` seulement pendant un appui de l'utilisateur.
 - **`el.textContent = '🎯 …'` affiche l'emoji** (l'utilisateur n'en veut pas) : utiliser `setText(el, …)` de `js/ui.js`.
 - **Une parenthèse manquante dans `css/style.css`** (ex. `var(--font, …` non fermé) casse **toute** la feuille de style. Relire chaque `var(…)`.
 - **`makeDico()` doit toujours renvoyer `has`** (sinon Mot mystère et le Bon Mot plantent). Le test `unit/dico.test.mjs` le vérifie.
@@ -560,7 +576,11 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   vivent que dans la boucle d'images (pas dans `simuler`) : les compter en temps réel. Ne pas téléporter 4 joueurs d'un coup au même endroit
   (`placerJoueur`) : ce saut de 240 kg retourne le radeau ; les faire glisser comme en jeu. Hippos : un par joueur dans l'ordre,
   teintes des fesses (normale → intermédiaire relevée → rouge) pour les 4, nuage (densité, durée), face au centre et pas
-  chassés en glissant.
+  chassés en glissant. **Sons** (`.son()` : contexte, muet, voix, compteurs `pouf`/`maintenu`/`pfff`/`plouf`/`choc`/`notes`,
+  `chocs`) : les tests ont le son coupé (`SETTINGS` de `pw-helper.cjs`) ; la partie « sons » le remet (script ajouté puis
+  `reload`) et remplace `AudioContext` pour vérifier qu'il est créé pendant un appui. `simuler` n'avance pas l'horloge audio
+  (le pet « maintenu » se teste en temps réel). Hauteur des pets mesurée hors ligne sans le son grave (`maintenu.sous = 0`,
+  sinon l'autocorrélation trouve l'octave du dessous).
 - `tests/online/foule.test.cjs` : Dans la foule (logique de la place, partie complète sur la télé simulée, manette des téléphones :
   joystick à la souris, clavier, bouton « Pousser »). `relay/tvmode.test.cjs` lance aussi Dans la foule par le réseau (joystick → télé).
 - `tests/lib/tv-sim.cjs` : **écran télé simulé** (1280 × 720) branché sur la logique de l'hôte (`load(module, export, réglages, n)`,
