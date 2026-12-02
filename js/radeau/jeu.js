@@ -7,7 +7,7 @@ import { CONFIG } from './config.js';
 import { chargerPhysique, creerMonde, Horloge } from './physique.js';
 import { creerRadeauPhysique, flottaison, creerRadeauVisuel } from './radeau.js';
 import { construireNiveau } from './niveaux.js';
-import { creerJoueurs, majJoueur, pousser, peserTous, placeSurBord, creerPersonnage, creerNuages } from './joueurs.js';
+import { creerJoueurs, majJoueur, pousser, peserTous, placeSurBord, placeDessin, creerPersonnage, creerNuages } from './joueurs.js';
 import { creerRendu } from './rendu.js';
 import { creerInterface } from './ui.js';
 import { audio } from './audio.js';
@@ -20,10 +20,15 @@ import { audio } from './audio.js';
  *   simuler(secondes)    : fait avancer la physique tout de suite, sans attendre l'écran (pour les tests)
  *   commande({ x, pete }, i) : joystick gauche/droite (-1…1) et bouton du joueur i (0 = joueur 1), comme une manette (tests)
  *   joueur(i), joueurs() : état d'un joueur / de tous (angle sur le bord, rouge des fesses, bloqué, pète, boules de nuage)
+ *   jauge(k, i)          : règle la jauge du joueur i (0…1), pour regarder ses fesses (tests)
  *   placerJoueur(angle, i) : pose le joueur i à un angle du bord (tests ; ne pas y poser 4 joueurs d'un coup : ce saut de
  *                        240 kg peut retourner le radeau, en jeu ils glissent)
  *   corps()              : corps Rapier du radeau (masse, centre de gravité… pour les tests et les réglages)
+ *   vue({ position, cible, seuls }) : caméra fixe dans le repère du radeau, pour regarder les personnages de près (tests ;
+ *                        seuls = numéros des personnages à montrer) ; null = caméra du jeu, tout le monde visible
  */
+const ecart = (a) => ((a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; // angle entre -π et π
+
 export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = false, nbJoueurs = 1 } = {}) {
   const R = await chargerPhysique();
   const rendu = creerRendu(THREE, conteneur, cfg, { lite });
@@ -32,10 +37,13 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
   const visuel = creerRadeauVisuel(THREE, cfg);
   rendu.scene.add(visuel);
   const horloge = new Horloge(cfg.physique);
-  // 1 à 4 joueurs répartis autour du bord, chacun avec sa couleur (formes simples) ; un seul nuage pour tous les pets.
+  // 1 à 4 joueurs répartis autour du bord, un hippo fixe chacun (J1 vert, J2 bleu, J3 gris, J4 orange : SPEC.md §18) ;
+  // un seul nuage pour tous les pets.
   const joueurs = creerJoueurs(nbJoueurs, cfg);
-  const persos = joueurs.map((j, i) => { const p = creerPersonnage(THREE, cfg, cfg.joueurs.couleurs[i % cfg.joueurs.couleurs.length]); visuel.add(p.groupe); return p; });
-  const nuages = creerNuages(THREE, cfg, rendu.scene);
+  const hippos = cfg.personnages.hippos;
+  const persos = joueurs.map((j, i) => { const p = creerPersonnage(THREE, cfg, hippos[i % hippos.length]); visuel.add(p.groupe); return p; });
+  const tours = joueurs.map((j) => ({ angle: j.angle, cote: 0 })); // en glissant, le corps se tourne de côté (dessin seulement)
+  const nuages = creerNuages(THREE, cfg, rendu.scene, { lite });
   // Commandes : l'interface (manettes, clavier, écran tactile) et, pour les tests, commande(c, i). Tout est additionné.
   const tests = joueurs.map(() => ({ x: 0, pete: false }));
   const ui = creerInterface(conteneur, { cfg, nbJoueurs: joueurs.length, debug, onLacher: () => lacher(cfg.radeau.relacherInclinaison * (Math.random() * 2 - 1)) });
@@ -125,7 +133,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
   }
 
   // ---------- La boucle ----------
-  let raf = 0, dernier = null, fini = false;
+  let raf = 0, dernier = null, fini = false, vueFixe = null;
   const pos = new THREE.Vector3(), fessesMonde = new THREE.Vector3(), dehors = new THREE.Vector3(), vRadeau = new THREE.Vector3();
   function image(ts) {
     if (fini) return;
@@ -138,23 +146,30 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     visuel.position.lerpVectors(avant.p, apres.p, alpha);
     visuel.quaternion.slerpQuaternions(avant.q, apres.q, alpha);
     pos.copy(visuel.position);
-    // Chaque personnage à sa place sur le bord, tourné vers le centre ; ses fesses rougissent avec le gaz utilisé.
+    // Chaque hippo debout sur le plancher contre le boudin, tourné vers le centre ; en glissant, il se tourne de côté
+    // (vers où il va), puis revient face au centre. Ses fesses rougissent avec le gaz utilisé.
     let maj = false;
+    const P = cfg.personnages, kTourne = 1 - Math.exp(-P.vitesseTourne * dt);
     joueurs.forEach((j, i) => {
-      const place = placeSurBord(j.angle, cfg), perso = persos[i];
+      const place = placeDessin(j.angle, cfg), perso = persos[i], t = tours[i];
+      const glisse = ecart(j.angle - t.angle); t.angle = j.angle;
+      const voulu = Math.abs(glisse) > 1e-5 ? -Math.sign(glisse) * (P.tourneEnGlissant * Math.PI) / 180 : 0; // vers sa droite = angle qui monte
+      t.cote += (voulu - t.cote) * kTourne;
       perso.groupe.position.set(place.x, place.y, place.z);
-      perso.groupe.rotation.y = j.angle + Math.PI;
+      perso.groupe.rotation.y = j.angle + Math.PI + t.cote;
       perso.rougir(j.rouge);
       if (j.pete && dt > 0) {
         if (!maj) { visuel.updateMatrixWorld(); maj = true; }
-        const point = perso.groupe.localToWorld(fessesMonde.copy(perso.fesses));
+        // Le jet part de derrière ses fesses, vers l'extérieur du radeau (à l'opposé de la poussée).
+        const point = visuel.localToWorld(fessesMonde.set(place.x + place.dx * 0.62, place.y + 0.55, place.z + place.dz * 0.62));
         dehors.set(place.dx, 0, place.dz).applyQuaternion(visuel.quaternion).setY(0).normalize();
         const v = radeau.corps.linvel();
-        nuages.lacher(point, dehors, vRadeau.set(v.x, 0, v.z), dt);
+        nuages.lacher(point, dehors, vRadeau.set(v.x, 0, v.z), dt, i);
       }
     });
     nuages.maj(dt, niveau.eau);
-    camera(dt, pos, dt === 0);
+    if (vueFixe) { cam.position.copy(visuel.localToWorld(cible.copy(vueFixe.position))); cam.lookAt(visuel.localToWorld(vise.copy(vueFixe.cible))); }
+    else camera(dt, pos, dt === 0);
     niveau.maj(dt);
     if (eclat < 1) {
       eclat = Math.min(1, eclat + dt / 0.8);
@@ -174,16 +189,20 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     simuler(secondes) { const n = Math.round(secondes / cfg.physique.pasFixe); for (let i = 0; i < n; i++) pas(cfg.physique.pasFixe); return etat(); },
     commande(c, i = 0) { Object.assign(tests[i], c); },
     placerJoueur(angle, i = 0) { joueurs[i].angle = angle; },
+    /** Tests : règle la jauge du joueur i (0 = fesses normales, 1 = rouges), sans péter. */
+    jauge(k, i = 0) { joueurs[i].rouge = k; joueurs[i].bloque = false; },
     joueur(i = 0) {
       const j = joueurs[i], p = persos[i];
       p.rougir(j.rouge); // couleur des fesses à jour, même entre deux images
-      return { angle: j.angle, rouge: j.rouge, bloque: j.bloque, pete: j.pete, nuages: nuages.actives(),
+      return { angle: j.angle, rouge: j.rouge, bloque: j.bloque, pete: j.pete, nuages: nuages.actives(), tourne: tours[i].cote,
         fesses: '#' + p.couleurFesses().getHexString(), place: placeSurBord(j.angle, cfg) };
     },
     joueurs() { return joueurs.map((_, i) => this.joueur(i)); },
     nbJoueurs: joueurs.length,
     /** Corps Rapier du radeau (tests et réglages depuis la console : masse(), localCom()…). */
     corps: () => radeau.corps,
+    /** Tests : caméra fixe dans le repère du radeau ({ position, cible } en mètres), null = caméra du jeu. */
+    vue(v) { vueFixe = v; if (!v) vise.copy(pos); persos.forEach((p, i) => { p.groupe.visible = !(v && v.seuls) || v.seuls.includes(i); }); },
     /** Couleurs de l'image affichée (pour les tests : l'image n'est pas vide). */
     echantillon() {
       rendu.dessiner();

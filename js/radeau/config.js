@@ -49,8 +49,30 @@ export const CONFIG = {
     masse: 60,            // PROVISOIRE : poids d'un joueur (kg), ajouté à la masse du radeau à sa place (0 = il ne pèse rien)
     seTraversent: true,   // PROVISOIRE : les joueurs se traversent en glissant (false = ils se bloquent l'un l'autre)
     largeur: 0.8,         // PROVISOIRE : place prise par un joueur sur le bord (m) — sert seulement si seTraversent = false
-    // Une couleur par joueur (couleurs mesurées sur les 4 personnages des références, SPEC.md §2) ; formes simples.
-    couleurs: ['#86b030', '#256370', '#d07e4c', '#484236'],
+  },
+
+  // ---------- Les personnages : 4 hippos (SPEC.md §18) ----------
+  // Un hippo fixe par joueur, ordre PROVISOIRE (dans le vrai jeu, chacun choisit son animal : écran de sélection à l'étape de
+  // l'interface) : J1 vert, J2 bleu, J3 gris foncé, J4 orange. Formes simples, proportions et couleurs relevées sur la vidéo.
+  // Couleurs : `corps` = couleur relevée sur les images de partie ; `fessesMilieu` = teinte des fesses à mi-chemin vers le
+  // rouge, relevée sur les images de partie pendant un pet (plus claire ; jaunâtre pour le vert et l'orange).
+  personnages: {
+    hippos: [
+      { nom: 'vert', corps: '#86b030', fessesMilieu: '#b1f437', // vidéo 38 s (fesses), 54 s (visage)
+        museau: 'carre', yeux: 'petits', sourcils: true, oreilles: 'rondes', dents: 'petites', bouche: 'fine' },
+      { nom: 'bleu', corps: '#2f7782', fessesMilieu: '#657782', // vidéo 5,25 s (fesses : bleu → gris clair → mauve → rose)
+        museau: 'rond', yeux: 'enormes', sourcils: false, oreilles: 'pointues', dents: 'grandes', bouche: 'fine', orteils: '#cba89b' },
+      { nom: 'gris', corps: '#5a5548', fessesMilieu: '#8c8375', // vidéo 5,5 s (fesses)
+        museau: 'carre', yeux: 'cote', sourcils: false, oreilles: 'petites', dents: 'grandes', bouche: 'ouverte', orteils: '#956d54', large: 1.08 },
+      { nom: 'orange', corps: '#e69b6a', fessesMilieu: '#ebb46c', nez: '#e17252', // vidéo 25,3 s (fesses), 54 s (visage)
+        museau: 'long', yeux: 'petits', sourcils: true, oreilles: 'pointues', dents: 'petites', bouche: 'fine' },
+    ],
+    traitVentre: '#7a3b2e', // trait courbe rouge foncé sur le ventre (et nombril), comme sur l'écran titre
+    taille: 1.5,          // hauteur d'un hippo, oreilles comprises (m) : la moitié du diamètre du radeau (écran titre, vue de dessus)
+    penche: 18,           // PROVISOIRE : légèrement penché en avant, vers le centre du radeau (degrés)
+    milieuFesses: 0.5,    // PROVISOIRE : moment de la jauge où les fesses ont la teinte « fessesMilieu » (0 = normales, 1 = rouges)
+    tourneEnGlissant: 90, // PROVISOIRE : en glissant autour du radeau, le corps se tourne de côté (degrés), puis revient face au centre
+    vitesseTourne: 8,     // PROVISOIRE : vitesse à laquelle il se tourne (plus = plus vif)
   },
 
   // ---------- Commandes (SPEC.md §17) ----------
@@ -78,13 +100,20 @@ export const CONFIG = {
     dureeRecuperation: 1.5, // PROVISOIRE : secondes pour que des fesses entièrement rouges retrouvent leur couleur (plus court que la vidange)
     repartSiMaintenu: true, // PROVISOIRE : bouton resté enfoncé pendant le blocage → le pet repart tout seul (false = il faut relâcher puis réappuyer)
     rougeFesses: '#e3262f', // PROVISOIRE : rouge des fesses quand elles sont « vides »
-    // Le nuage du pet (SPEC.md §4.1 : boules vert fluo qui s'étalent et restent un moment sur l'eau).
+    // Le nuage du pet (SPEC.md §4.1 et §18) : de longs jets denses de petites boules vert fluo, qui ralentissent, se posent
+    // sur l'eau, y restent longtemps et s'étalent sur les côtés.
     nuage: {
-      couleurs: ['#9de111', '#9cda66'], // mesurées sur les images de référence
-      parSeconde: 28,     // PROVISOIRE : boules de nuage lâchées par seconde
-      vitesse: 3.2,       // PROVISOIRE : vitesse de départ d'une boule (m/s), vers l'arrière du joueur
-      duree: 1.6,         // PROVISOIRE : durée de vie d'une boule (s)
-      max: 140,           // au plus 140 boules à l'écran (vieilles télés)
+      couleurs: ['#9de111', '#9cda66'], // mesurées sur les images de référence (cœur, bord plus clair)
+      parSeconde: 90,     // PROVISOIRE : boules lâchées par seconde et par joueur qui pète (plus = jet plus dense)
+      taille: [0.17, 0.27], // PROVISOIRE : rayon d'une boule à sa naissance (m) : dès les fesses, le jet est large comme les hanches
+      grossit: 1.7,       // PROVISOIRE : une boule finit ce nombre de fois plus grosse qu'à sa naissance
+      vitesse: 4.5,       // PROVISOIRE : vitesse de départ d'une boule (m/s), vers l'arrière du joueur
+      freinJet: 1.3,      // PROVISOIRE : freinage le long du jet (par seconde) : le jet s'allonge puis s'arrête sur l'eau
+      etalement: 0.4,     // PROVISOIRE : vitesse sur les côtés (m/s, au hasard à gauche ou à droite du jet) : le jet s'élargit en vieillissant
+      freinCotes: 0.12,   // PROVISOIRE : freinage sur les côtés, faible : le nuage continue de s'étaler tant qu'il reste sur l'eau
+      duree: 4.5,         // PROVISOIRE : durée de vie d'une boule (s) : elle reste longtemps sur l'eau
+      max: 1700,          // au plus 1 700 boules à l'écran (4 joueurs × 90/s × 4,5 s)
+      maxLeger: 600,      // en mode allégé (vieilles télés) : au plus 600 boules (les plus vieilles disparaissent d'abord)
     },
   },
 

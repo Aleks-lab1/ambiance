@@ -249,8 +249,20 @@ run(async () => {
   check(tries.every((a, i) => !i || Math.abs(a - tries[i - 1] - PI / 2) < 1e-6) && depart.every((p) => Math.abs(Math.hypot(p.place.x, p.place.z) - rBord) < 0.01),
     'au départ, les 4 joueurs sont répartis autour du radeau (un quart de tour entre deux), sur le boudin', tries);
   const ecartRgb = (a, b) => Math.max(...rgb(a).map((v, i) => Math.abs(v - rgb(b)[i])));
-  check(depart.every((p, i) => ecartRgb(p.fesses, cfg.joueurs.couleurs[i]) <= 2) && new Set(depart.map((p) => p.fesses)).size === 4,
-    `une couleur par joueur (${depart.map((p) => p.fesses).join(', ')})`, depart.map((p) => p.fesses));
+  const H = cfg.personnages.hippos;
+  check(H.map((x) => x.nom).join(',') === 'vert,bleu,gris,orange' && depart.every((p, i) => ecartRgb(p.fesses, H[i].corps) <= 2) && new Set(depart.map((p) => p.fesses)).size === 4,
+    `un hippo par joueur, dans l'ordre J1 vert, J2 bleu, J3 gris, J4 orange (${depart.map((p) => p.fesses).join(', ')})`, depart.map((p) => p.fesses));
+  // Les fesses de chaque hippo : couleur normale → teinte intermédiaire relevée sur la vidéo → rouge.
+  const teintes = await q.page.evaluate((m) => {
+    const j = window.__radeau, lire = (k) => { for (let i = 0; i < 4; i++) j.jauge(k, i); return j.joueurs().map((p) => p.fesses); };
+    const out = { quart: lire(m / 2), milieu: lire(m), trois: lire((1 + m) / 2), rouge: lire(1) }; lire(0); return out;
+  }, cfg.personnages.milieuFesses);
+  const entre = (x, a, b) => rgb(x).every((v, k) => v >= Math.min(rgb(a)[k], rgb(b)[k]) - 2 && v <= Math.max(rgb(a)[k], rgb(b)[k]) + 2);
+  H.forEach((h, i) => {
+    check(ecartRgb(teintes.milieu[i], h.fessesMilieu) <= 2 && entre(teintes.quart[i], h.corps, h.fessesMilieu) && entre(teintes.trois[i], h.fessesMilieu, cfg.pets.rougeFesses)
+      && ecartRgb(teintes.rouge[i], cfg.pets.rougeFesses) <= 2,
+      `hippo ${h.nom} : fesses ${h.corps} → ${teintes.quart[i]} → ${teintes.milieu[i]} (teinte relevée ${h.fessesMilieu}) → ${teintes.trois[i]} → ${teintes.rouge[i]}`, teintes);
+  });
   // Chaque joueur a sa propre jauge : seul celui qui pète rougit.
   const jauges = await q.page.evaluate(() => { const j = window.__radeau; j.commande({ pete: true }, 1); j.simuler(1); j.commande({ pete: false }, 1); return j.joueurs().map((p) => p.rouge); });
   check(Math.abs(jauges[1] - 1 / cfg.pets.dureeVidange) < 0.02 && [0, 2, 3].every((i) => jauges[i] === 0), `chacun sa jauge : le joueur 2 a pété 1 s, ses fesses seules rougissent (${jauges.map((x) => Math.round(x * 100) + ' %').join(', ')})`, jauges);
@@ -288,6 +300,24 @@ run(async () => {
   const petEcran = await q.page.evaluate(() => window.__radeau.joueurs().map((p) => p.pete));
   await q.page.mouse.up(); await W(100);
   check(petEcran.every((p, k) => p === (k === 0)), 'le gros bouton à l\'écran fait péter le joueur 1', petEcran);
+  // Le nuage : un jet dense de petites boules, qui restent longtemps sur l'eau avant de disparaître.
+  let n0 = 1; for (let k = 0; k < 40 && n0 > 0; k++) { await W(200); n0 = await q.page.evaluate(() => window.__radeau.joueur(0).nuages); } // eau dégagée
+  await q.page.evaluate(() => window.__radeau.commande({ pete: true }, 0)); await W(1000);
+  const nPet = await q.page.evaluate(() => window.__radeau.joueur(0).nuages);
+  await q.page.evaluate(() => window.__radeau.commande({ pete: false }, 0)); await W(2500);
+  const nApres = await q.page.evaluate(() => window.__radeau.joueur(0).nuages);
+  await W(cfg.pets.nuage.duree * 1150 - 2500 + 400);
+  const nFin = await q.page.evaluate(() => window.__radeau.joueur(0).nuages);
+  check(nPet - n0 > cfg.pets.nuage.parSeconde * 0.6 && nApres > nPet * 0.6 && nFin === 0,
+    `nuage : ${nPet - n0} boules en 1 s de pet, encore ${nApres} sur l'eau 2,5 s après, puis plus rien (durée ${cfg.pets.nuage.duree} s)`, { n0, nPet, nApres, nFin });
+  // En glissant, le hippo se tourne de côté (vers où il va), puis revient face au centre.
+  await q.page.evaluate(() => window.__radeau.commande({ x: 1 }, 0)); await W(600);
+  const tourne = await q.page.evaluate(() => window.__radeau.joueurs().map((p) => p.tourne));
+  await q.page.evaluate(() => window.__radeau.commande({ x: 0 }, 0)); await W(900);
+  const retourne = await q.page.evaluate(() => window.__radeau.joueur(0).tourne);
+  const deCote = (cfg.personnages.tourneEnGlissant * Math.PI) / 180;
+  check(Math.abs(tourne[0] + deCote) < 0.15 && tourne.slice(1).every((x) => Math.abs(x) < 1e-6) && Math.abs(retourne) < 0.05,
+    `en glissant vers sa droite, le hippo se tourne de côté (${Math.round((-tourne[0] * 180) / Math.PI)}°), puis revient face au centre`, { tourne, retourne });
   // PROVISOIRE (joueurs.seTraversent) : les joueurs se traversent en glissant ; réglé sur false, le voisin arrête.
   const traverse = await q.page.evaluate(async (pi) => {
     const C = (await import('/js/radeau/config.js')).CONFIG, j = window.__radeau, out = {};

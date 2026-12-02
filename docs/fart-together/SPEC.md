@@ -1,6 +1,6 @@
 # SPEC : recréer « Fart Together » dans Ambiance
 
-**Statut : validée par l'utilisateur (réponses en sections 14, 15 et 16).**
+**Statut : validée par l'utilisateur (réponses en sections 14 à 18).**
 
 Légende utilisée partout dans ce document :
 
@@ -432,7 +432,7 @@ Ces règles s'ajoutent à celles des sections 15 et 16 et les remplacent quand e
 
 - Le joystick et le gros bouton à l'écran (téléphone, écran tactile) pilotent le **joueur 1**.
 - Les joueurs sont **debout sur le dessus du boudin** (à 1,18 m du centre, au-dessus de l'axe du boudin). Avant, ils étaient un peu plus vers l'extérieur (1,32 m) : avec 4 joueurs serrés au même endroit, ce bras de levier plus long faisait chavirer le radeau.
-- **Personnages provisoires** en formes simples : un corps, une tête, deux yeux (pour voir où il regarde, donc où il pousse) et les fesses. Plus d'hippo.
+- **Personnages provisoires** en formes simples : un corps, une tête, deux yeux (pour voir où il regarde, donc où il pousse) et les fesses. Plus d'hippo. *(Remplacé par les 4 hippos de la section 18.)*
 - Fesses d'un joueur bleu : le chemin de teinte le plus court passerait par le bleu puis le violet. Pour ces couleurs, on mélange directement la couleur et le rouge.
 
 ### Résultats mesurés (2 s de pet maintenu, radeau de 120 kg, joueurs de 60 kg)
@@ -455,3 +455,89 @@ Ces règles s'ajoutent à celles des sections 15 et 16 et les remplacent quand e
 - Les joueurs se traversent-ils dans le vrai jeu (`joueurs.seTraversent`) ?
 - La rotation des références est-elle aussi forte que la nôtre quand un seul joueur pète ?
 - Le radeau peut-il chavirer dans le vrai jeu, et que se passe-t-il alors ?
+
+---
+
+## 18. Étape design 1/2 : les personnages et le nuage de pet (réponses de l'utilisateur)
+
+Seulement les personnages et le nuage : ni l'eau, ni l'écume, ni les sons, ni l'interface. **Physique et contrôles inchangés.**
+
+### Corrections de l'utilisateur
+1. **Les 4 animaux sont 4 hippos** : vert, bleu, gris foncé et **orange**. Le 4e n'est pas un capybara (corrige la section 2).
+2. **Poses** : celles de l'écran titre viennent de l'affiche du jeu, pas du jeu. Pour les poses, seulement les images de partie.
+   Pour les visages, les couleurs et les proportions, l'écran titre reste utile.
+3. **Choix de l'animal** : dans le vrai jeu, **chaque joueur choisit son animal**. Pour l'instant, ordre provisoire :
+   **J1 vert, J2 bleu, J3 gris, J4 orange**. **L'écran de sélection sera fait à l'étape de l'interface.**
+4. **Fesses** : elles passent par une **teinte intermédiaire** (plus claire, jaunâtre) avant le rouge. Teintes relevées sur
+   les images de partie, pas devinées.
+
+### Les 4 hippos (sources : écran titre à 54 s pour les visages, images de partie pour le reste)
+| Joueur | Hippo | Corps | Détails |
+|---|---|---|---|
+| J1 | vert | #86b030 | Gros museau carré et plat, 2 narines sur le dessus, 2 petites dents carrées, petits yeux sur le dessus de la tête, sourcils noirs fins, 2 petites oreilles rondes foncées. |
+| J2 | bleu | #2f7782 | Yeux énormes et globuleux sur le dessus de la tête, sans sourcils ; 2 petites oreilles pointues foncées ; museau large et rond ; 2 grandes dents carrées écartées ; orteils clairs (#cba89b). |
+| J3 | gris foncé | #5a5548 (#524d43 à #6a675a selon la lumière) | Le plus large ; bouche ouverte de travers, intérieur rouge foncé (#7b3a43), 2 grandes dents du haut ; petits yeux sur le côté ; petites oreilles ; dessous des pieds brun rosé (#956d54). |
+| J4 | orange | #e69b6a | **Hippo** : même corps que les autres ; long museau qui finit par un gros bout rose saumon (#e17252) avec 2 narines ; petits yeux ronds sous d'épais sourcils noirs ; 2 petites oreilles pointues ; 2 petites dents. |
+
+- **Pour tous** : tête sans cou ; trait courbe rouge foncé sur le ventre et un nombril ; bras longs ; jambes courtes et épaisses ;
+  **pas de queue visible** ; 2 grosses fesses rondes en bas du dos, de la couleur du corps.
+- **Taille** : environ la moitié du diamètre du radeau en hauteur (1,5 m sur le nôtre) ; sur les images de partie, le corps est
+  à peu près deux fois plus haut que large, et on voit beaucoup de plancher entre eux.
+- **Erreur corrigée (hippo orange)** : je l'avais pris pour un capybara à cause de son long museau et de son nez rose ; c'est un
+  hippo comme les autres (même corps trapu), avec un museau d'hippo plus long dont le bout est rose saumon.
+
+### Pose en jeu (description de l'utilisateur)
+- Chaque hippo est **debout sur le plancher du radeau, collé au bord intérieur du boudin, tourné vers le centre**, le dos et
+  les fesses vers l'extérieur. Corps trapu, **légèrement penché en avant**, jambes écartées, pieds posés contre le boudin.
+  Les fesses sont rondes et dépassent légèrement vers le boudin.
+- **En glissant autour du radeau, son corps peut se tourner de côté** pendant le déplacement.
+- **Bras** (relevés sur les images de partie, 1 s, 4 à 6 s, 25 s) : **écartés sur les côtés** (on les voit de dos), **vers le bas
+  et un peu vers l'avant**, les mains vers le plancher (de face, les hippos du fond s'appuient vers le plancher).
+
+### Fesses : teintes relevées pendant un pet (images de partie)
+| Hippo | Normale | Intermédiaire relevée | Ensuite | Image |
+|---|---|---|---|---|
+| bleu | #397781 | **#657782** (plus clair, grisé), puis #687480 | mauve #7b6a72, puis rose #a57385 | vidéo 4,5 → 6,0 s |
+| gris | #665a50 | **#8c8375** (gris plus clair) | – | vidéo 5,5 s |
+| orange | #e08b5c | **#ebb46c** (plus clair, jaune-orangé), #e3bc6a | – | vidéo 25,3 s |
+| vert | #8ac82a | **#b1f437** (plus clair, jaune-vert) | – | vidéo 38 s |
+
+- Progression reproduite : **couleur normale → teinte intermédiaire relevée → rouge**, mélange direct d'une couleur à l'autre.
+  Pour le bleu, ce mélange passe bien par le mauve puis le rose, comme sur la vidéo.
+- **Le rouge final n'est visible sur aucune image** : il reste `pets.rougeFesses` = #e3262f (PROVISOIRE).
+
+### Nuage de pet (images de partie : 5 s, 47 à 50 s, capture 4)
+- De **longs jets denses de petites boules**, qui partent des fesses, restent **longtemps sur l'eau** et **s'élargissent en
+  s'éloignant**. Deux joueurs côte à côte font deux jets séparés qui finissent par se toucher.
+- **Pet depuis le haut** (joueurs à l'avant, capture 4) : le nuage s'étale aussi **sur les côtés**. Fait par un étalement sur
+  les côtés qui grandit avec l'âge des boules.
+- Couleurs mesurées : #9de111 (cœur), #9cda66 (bord plus clair).
+
+### Réglages (`js/radeau/config.js`)
+| Réglage | Valeur | |
+|---|---|---|
+| `personnages.hippos` | couleurs, teintes intermédiaires, détails | relevés sur la vidéo |
+| `personnages.taille` | 1,5 m | mesuré (moitié du diamètre du radeau) |
+| `personnages.penche` | 18° | PROVISOIRE (« légèrement penché ») |
+| `personnages.milieuFesses` | 0,5 | PROVISOIRE : moment de la jauge où la teinte intermédiaire est atteinte |
+| `personnages.tourneEnGlissant` | 90° | PROVISOIRE (« de côté ») |
+| `personnages.vitesseTourne` | 8 | PROVISOIRE |
+| `pets.nuage.parSeconde` | 90 boules/s par joueur | PROVISOIRE |
+| `pets.nuage.taille`, `grossit` | 0,17 à 0,27 m, × 1,7 | PROVISOIRE |
+| `pets.nuage.vitesse`, `freinJet` | 4,5 m/s, 1,3 | PROVISOIRE |
+| `pets.nuage.etalement`, `freinCotes` | 0,4 m/s, 0,12 | PROVISOIRE |
+| `pets.nuage.duree` | 4,5 s | PROVISOIRE |
+| `pets.nuage.max`, `maxLeger` | 1 700, 600 (mode allégé) | limites pour les vieilles télés |
+
+### Différences restantes et points à confirmer
+- **Place des pieds** : j'ai suivi ta description (sur le plancher, contre le bord intérieur du boudin). Mais sur l'image à
+  1 s, le hippo bleu vu de dos a les jambes et les pieds visibles jusque sous le boudin, comme s'il était debout dessus. Chez
+  nous, vu de derrière, le boudin cache ses pieds. À confirmer.
+- **Point physique** : le poids et la poussée restent calculés au même endroit qu'avant (sur le boudin, à 1,18 m du centre) ;
+  le dessin est maintenant sur le plancher (pieds à 1,02 m). Écart de 16 cm, physique non modifiée comme demandé.
+- **En glissant de côté puis en pétant** : le jet part toujours vers l'extérieur du radeau (à l'opposé de la poussée), même si
+  le corps est tourné. Non décrit.
+- **Le nuage** : nos boules sont opaques ; sur la vidéo, le bord des jets paraît plus clair et un peu transparent, comme de la
+  fumée. En mode allégé, les boules sont plus anguleuses.
+- **Gros plans qui aideraient** : les 4 hippos de dos et de profil en jeu (pieds, fesses), un pet complet jusqu'au rouge, et
+  le dessous du museau (bouche, dents).

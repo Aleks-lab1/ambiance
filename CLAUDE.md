@@ -242,8 +242,14 @@ export const monJeuOnline = {
   vidéo décrites, mesures de couleurs, questions et **réponses validées de l'utilisateur** en fin de fichier). Une info manque ou
   est floue → poser la question, ne pas deviner. Notre propre nom et nos propres personnages « dans le même style » (pas de copie).
   Prévu en **TV Mode et en Online** ; un seul gros bouton (péter) ; les personnages **glissent autour du bord** du radeau.
-- Étape actuelle : **1 à 4 joueurs sur le même radeau** (règles validées, SPEC.md §15 à §17), nombre choisi au lancement
-  (« Combien de joueurs ? » dans `page.js`), répartis autour du bord au départ, une couleur par joueur (`joueurs.couleurs`).
+- Étape actuelle : **design 1/2, personnages et nuage** (SPEC.md §18), après **1 à 4 joueurs sur le même radeau** (§15 à §17),
+  nombre choisi au lancement (« Combien de joueurs ? » dans `page.js`), répartis autour du bord au départ.
+  **4 hippos** (`config.personnages.hippos`, ordre PROVISOIRE J1 vert, J2 bleu, J3 gris, J4 orange ; dans le vrai jeu chacun
+  choisit : écran de sélection à l'étape de l'interface), en formes simples (`creerPersonnage` : corps en poire `LatheGeometry`,
+  tête, museau, narines, dents, yeux, oreilles, trait du ventre en `TubeGeometry`, bras et jambes en capsules), proportions,
+  couleurs et détails relevés sur la vidéo (visages : écran titre ; **poses : images de partie seulement**). Dessinés debout sur le
+  plancher contre le boudin (`placeDessin`), penchés vers le centre ; en glissant, ils se tournent de côté (`tourneEnGlissant`).
+  La physique garde son point (`placeSurBord`, sur le boudin).
   Chacun **glisse le long du bord** avec le joystick (**gauche / droite seulement** : vers sa gauche / sa droite, il regarde le
   centre ; n'importe quel angle ; les joueurs **se traversent**, `joueurs.seTraversent` PROVISOIRE), **pète en maintenant** le
   bouton (poussée continue `pets.force` appliquée **à sa place**, dans la direction où il regarde = vers le centre car le radeau
@@ -256,8 +262,12 @@ export const monJeuOnline = {
   de gravité décalé par le poids des joueurs (ex. un seul pète, l'autre est sur le côté). Les joueurs sont debout **sur le
   dessus du boudin** (`rayon − rayonBoudin` = 1,18 m) : plus loin, 4 joueurs serrés faisaient chavirer le radeau.
   `pets.repartSiMaintenu` PROVISOIRE. Chiffres non donnés par l'utilisateur = **« PROVISOIRE » dans `config.js`** ; **ne jamais
-  ajouter d'élément d'interface ni de mécanique non décrits**. Personnages provisoires en **formes simples** (corps, tête, yeux,
-  fesses ; pas d'animaux avant l'étape du design, `creerPersonnage`), nuage du pet en `InstancedMesh` (`creerNuages`, un pour tous).
+  ajouter d'élément d'interface ni de mécanique non décrits**. **Fesses = jauge** : couleur du corps → `fessesMilieu` (teinte
+  intermédiaire relevée sur la vidéo, à `milieuFesses`) → `pets.rougeFesses`, par mélange direct (`lerpColors`). **Nuage**
+  (`creerNuages`, un `InstancedMesh` pour tous) : longs jets denses de petites boules qui restent longtemps sur l'eau et
+  s'étalent sur les côtés (`pets.nuage`) ; **seules les boules vivantes sont dessinées** (`inst.count`, rangées au début à
+  chaque image : dessiner les 1 700 places à chaque image faisait tomber l'image de 20 à 9 images/s) ; mode allégé : 600 boules
+  à 20 faces.
   Commandes (`config.commandes`) : **une manette par joueur** (Gamepad API, ordre de branchement, axe 0 + bouton 0), clavier de
   secours J1 Q/D + Espace, J2 flèches + Entrée, J3 F/H + G, J4 J/L + K ; joystick (bas gauche, ne bouge qu'à l'horizontale) et
   bouton « Péter » (bas droite) à l'écran = joueur 1. **Outils de réglage cachés** (panneau, « Relâcher
@@ -268,9 +278,8 @@ export const monJeuOnline = {
   `physique.js` (chargement de Rapier, monde, `Horloge` à **pas de temps fixe** 1/60 s, au plus 5 pas par image, rattrapage limité
   à 0,25 s), `radeau.js` (corps Rapier = cylindre, flottaison d'Archimède en 13 points, dessin), `niveaux.js` (bassin d'essai :
   murs/sol pour la physique + décor, `PALETTE` mesurée), `joueurs.js` (glisse `majJoueur`, poussée `pousser` à appeler après
-  la flottaison qui remet les forces à zéro, fesses `rougir` par le chemin de teinte le plus court, pas par `lerpHSL` qui passe par
-  le bleu ; pour une couleur bleue, mélange direct avec le rouge, sinon elle passerait par le violet ; poids `peserTous`,
-  personnage, nuage), `rendu.js`
+  la flottaison qui remet les forces à zéro, fesses `rougir` en 3 étapes (normale → teinte intermédiaire relevée → rouge) ; poids
+  `peserTous` ; `placeDessin` (où se dessine un hippo) ; hippo `creerPersonnage` ; nuage `creerNuages`), `rendu.js`
   (Three.js, lumières, qualité automatique), `ui.js` (commandes de chaque joueur : manettes, clavier, joystick et bouton « Péter »
   à l'écran pour le joueur 1 ; panneau de mesures et « Relâcher le
   radeau » = outils de réglage), `audio.js` (sons via
@@ -518,8 +527,12 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   clavier J1-J4, fausses manettes (`navigator.getGamepads` remplacé, `window.__pads`), joueurs qui se traversent, 4 serrés sans
   chavirer, cas a-d face à face / même côté / côtés voisins / 4 répartis, rotation quand un seul pète). Il faut toucher
   « 1 joueur » … « 4 joueurs » avant `window.__radeau`. API : `.commande({ x, pete }, i)`, `.placerJoueur(angle, i)`, `.joueur(i)`,
-  `.joueurs()`, `.nbJoueurs`, `.corps()` (corps Rapier), `.simuler(s)`. Ne pas téléporter 4 joueurs d'un coup au même endroit
-  (`placerJoueur`) : ce saut de 240 kg retourne le radeau ; les faire glisser comme en jeu.
+  `.joueurs()`, `.nbJoueurs`, `.corps()` (corps Rapier), `.simuler(s)`, `.jauge(k, i)` (règle les fesses sans péter : elles
+  récupèrent ensuite toutes seules, lire la couleur tout de suite), `.vue({ position, cible, seuls })` (caméra fixe dans le
+  repère du radeau pour les gros plans, `null` = caméra du jeu) ; `joueur(i).tourne` (de côté en glissant). Les nuages ne
+  vivent que dans la boucle d'images (pas dans `simuler`) : les compter en temps réel. Ne pas téléporter 4 joueurs d'un coup au même endroit
+  (`placerJoueur`) : ce saut de 240 kg retourne le radeau ; les faire glisser comme en jeu. Hippos : un par joueur dans l'ordre,
+  teintes des fesses (normale → intermédiaire relevée → rouge) pour les 4, nuage (densité, durée), tour de côté en glissant.
 - `tests/online/foule.test.cjs` : Dans la foule (logique de la place, partie complète sur la télé simulée, manette des téléphones :
   joystick à la souris, clavier, bouton « Pousser »). `relay/tvmode.test.cjs` lance aussi Dans la foule par le réseau (joystick → télé).
 - `tests/lib/tv-sim.cjs` : **écran télé simulé** (1280 × 720) branché sur la logique de l'hôte (`load(module, export, réglages, n)`,
