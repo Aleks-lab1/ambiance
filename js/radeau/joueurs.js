@@ -157,12 +157,15 @@ export function creerPersonnage(THREE, cfg, hippo) {
   racine.add(g); g.add(corpsG);
   corpsG.rotation.x = (P.pencheCorps * Math.PI) / 180; // tout le corps penché vers le centre, depuis les pieds
 
-  // --- Jambes courtes et écartées, gros pieds ---
-  for (const s of [-1, 1]) {
-    membre(corpsG, 0.12, peau, new THREE.Vector3(s * 0.22 * L, 0.42, -0.02), new THREE.Vector3(s * 0.3 * L, 0.1, 0.03));
-    boule(corpsG, 0.15, peau, s * 0.3 * L, 0.06, 0.07, 1.0, 0.48, 1.35);
-    if (hippo.orteils) for (const k of [-1, 0, 1]) boule(corpsG, 0.042, mat(hippo.orteils), s * 0.3 * L + k * 0.065, 0.05, 0.25, 1, 0.8, 1, petite);
-  }
+  // --- Jambes courtes et écartées, gros pieds. Chaque jambe tourne autour de sa hanche (pas chassés en glissant). ---
+  const jambes = [-1, 1].map((s) => {
+    const jg = new THREE.Group(), hx = s * 0.22 * L, hy = 0.42, hz = -0.02; // hanche
+    jg.position.set(hx, hy, hz); corpsG.add(jg);
+    membre(jg, 0.12, peau, new THREE.Vector3(0, 0, 0), new THREE.Vector3(s * 0.3 * L - hx, 0.1 - hy, 0.03 - hz));
+    boule(jg, 0.15, peau, s * 0.3 * L - hx, 0.06 - hy, 0.07 - hz, 1.0, 0.48, 1.35);
+    if (hippo.orteils) for (const k of [-1, 0, 1]) boule(jg, 0.042, mat(hippo.orteils), s * 0.3 * L - hx + k * 0.065, 0.05 - hy, 0.25 - hz, 1, 0.8, 1, petite);
+    return jg;
+  });
   // --- Les fesses : deux grosses boules rondes en bas du dos. Couleur par sommet : la jauge au milieu de chaque fesse,
   // la couleur du corps sur les bords (fondu). ---
   const fessesGeo = geo(new THREE.SphereGeometry(1, 20, 16)), nrm = fessesGeo.attributes.normal;
@@ -282,6 +285,18 @@ export function creerPersonnage(THREE, cfg, hippo) {
     groupe: racine,
     fesses,
     rougir,
+    /**
+     * Pas chassés (en glissant de côté) : phase du pas (radians), écart des jambes (radians, 0 = immobile), sens du
+     * déplacement dans le repère du hippo (+1 vers sa gauche, -1 vers sa droite). La jambe de devant s'écarte, l'autre suit.
+     */
+    jambes(phase, ecart, sens) {
+      const a = Math.max(0, Math.sin(phase)), b = Math.max(0, -Math.sin(phase));
+      jambes[sens > 0 ? 1 : 0].rotation.z = sens * ecart * a;        // jambe de devant : s'écarte vers où il va
+      jambes[sens > 0 ? 0 : 1].rotation.z = sens * ecart * b * 0.6;  // jambe de derrière : se rapproche
+      jambes[sens > 0 ? 1 : 0].rotation.x = -ecart * 0.5 * a;        // en se levant un peu
+      jambes[sens > 0 ? 0 : 1].rotation.x = -ecart * 0.5 * b;
+    },
+    jambesAngles: () => jambes.map((j) => j.rotation.z),
     /** Couleur des fesses au milieu (là où la jauge se voit le mieux). */
     couleurFesses: () => actuelle,
     liberer() { geos.forEach((x) => x.dispose()); mats.forEach((x) => x.dispose()); },

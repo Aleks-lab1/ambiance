@@ -1,6 +1,6 @@
 # SPEC : recréer « Fart Together » dans Ambiance
 
-**Statut : validée par l'utilisateur (réponses en sections 14 à 21).**
+**Statut : validée par l'utilisateur (réponses en sections 14 à 22).**
 
 Légende utilisée partout dans ce document :
 
@@ -490,7 +490,7 @@ Seulement les personnages et le nuage : ni l'eau, ni l'écume, ni les sons, ni l
 - Chaque hippo est **debout sur le plancher du radeau, collé au bord intérieur du boudin, tourné vers le centre**, le dos et
   les fesses vers l'extérieur. Corps trapu, **légèrement penché en avant**, jambes écartées, pieds posés contre le boudin.
   Les fesses sont rondes et dépassent légèrement vers le boudin.
-- **En glissant autour du radeau, son corps peut se tourner de côté** pendant le déplacement.
+- ~~En glissant autour du radeau, son corps peut se tourner de côté pendant le déplacement.~~ **Remplacé par la section 22** : il reste toujours tourné vers le centre.
 - **Bras** (relevés sur les images de partie, 1 s, 4 à 6 s, 25 s) : **écartés sur les côtés** (on les voit de dos), **vers le bas
   et un peu vers l'avant**, les mains vers le plancher (de face, les hippos du fond s'appuient vers le plancher).
 
@@ -563,6 +563,7 @@ Seulement les personnages et le nuage : ni l'eau, ni l'écume, ni les sons, ni l
    cœur remplacées par celles de la vidéo (`pets.nuage.couleurs`). En mode allégé : bord plus clair, sans transparence.
 4. **Glisser et péter en même temps** : le jet part **vers l'extérieur du radeau** même si le corps est tourné de côté.
    **PROVISOIRE** (`pets.nuage.jetVersExterieur` = true ; false = le jet suit les fesses), l'utilisateur vérifiera dans la vidéo.
+   *(Réglé en section 22 : le jet part toujours vers l'extérieur ; le réglage `jetVersExterieur` est retiré.)*
 
 Toujours : **ne pas toucher à la physique ni aux contrôles.**
 
@@ -687,3 +688,26 @@ streamer les recouvrent en partie : ignorés. Elles remplacent les 6 gros plans 
    - Avant les 30 images/s, la résolution baisse déjà toute seule sous 40 images/s (base technique).
    - Les tests automatiques (navigateur sans carte graphique, toujours lent) ne déclenchent pas le passage tout seul : ils le
      testent en envoyant des mesures (`window.__radeau.mesureImages`). **À vérifier sur un vrai téléphone et une vraie télé.**
+
+---
+
+## 22. Glissade : toujours face au centre (correction de l'utilisateur)
+
+- **Règle** : quand un hippo glisse autour du radeau, il reste **TOUT LE TEMPS tourné vers le centre**, **les mains posées sur
+  le boudin**, et se déplace **de côté** (pas chassés). **Pas de rotation de 90° pendant la glissade** : c'était une supposition
+  de l'utilisateur (section 18), elle ne correspond pas à ce qu'il veut. Les réglages `tourneEnGlissant` et `vitesseTourne`
+  sont retirés.
+- **Jet de pet** : il part **toujours vers l'extérieur du radeau**, que le hippo glisse ou non. Le point « glisser et péter en
+  même temps » (sections 19 et 21) est **réglé** : plus de réglage `pets.nuage.jetVersExterieur`, plus de marquage PROVISOIRE.
+- **Jambes** : en glissant, **petits pas chassés** (la jambe de devant s'écarte vers où il va en se levant un peu, l'autre
+  suit), qui s'arrêtent en douceur quand il s'arrête. Réglage `personnages.pas` (longueur d'un pas 0,3 m, écart d'une jambe
+  16°), **PROVISOIRE**. Les bras ne bougent pas (section 21).
+- Physique et contrôles inchangés.
+
+### Ce qui diffère encore des images de l'utilisateur
+- **Pas chassés** : inventés en formes simples (aucune image ne montre une glissade jambe par jambe) ; à comparer avec les
+  images d'hippos qui glissent que l'utilisateur enverra.
+- **Bras** : immobiles ; dans le clip (images 1 et 3), l'orange qui glisse tend un bras vers l'avant.
+- **Corps** : il glisse d'un seul bloc ; sur le clip, le corps de l'orange en glissade paraît de profil (vu de côté), mais c'est
+  peut-être l'angle de la caméra : la règle reste « toujours face au centre ».
+- Le reste : voir sections 20 et 21 (contour noir, rose de l'orange au rouge, bande turquoise, écume).

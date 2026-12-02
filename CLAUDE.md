@@ -251,7 +251,8 @@ export const monJeuOnline = {
   **Un seul réglage de place, `joueurs.place` (1,4 m)** pour la physique (`placeSurBord` : poids et poussée) et le dessin
   (`placeDessin` : pieds `piedsDehors` plus loin, dans l'eau contre le radeau) : hippos sur le rebord extérieur, penchés vers
   le centre (`pencheCorps` + `penche`), mains posées sur le boudin (`mains`, bras construits de l'épaule à la main), museaux
-  carrés (`geoCarree`, superellipsoïde) ; en glissant, ils se tournent de côté (`tourneEnGlissant`). Radeau 160 kg (PROVISOIRE) :
+  carrés (`geoCarree`, superellipsoïde) ; en glissant, ils restent **toujours tournés vers le centre**, mains sur le boudin, et
+  avancent de côté à petits pas chassés (`personnages.pas`, `perso.jambes(phase, écart, sens)`, §22). Radeau 160 kg (PROVISOIRE) :
   à 1,4 m, 4 joueurs serrés retournaient le radeau de 120 kg.
   Chacun **glisse le long du bord** avec le joystick (**gauche / droite seulement** : vers sa gauche / sa droite, il regarde le
   centre ; n'importe quel angle ; les joueurs **se traversent**, `joueurs.seTraversent` PROVISOIRE), **pète en maintenant** le
@@ -272,7 +273,7 @@ export const monJeuOnline = {
   s'étalent sur les côtés (`pets.nuage`), bords plus clairs et transparents comme de la fumée (`pets.nuage.bord` : petit
   ajout au shader Lambert par `onBeforeCompile`, matière transparente sans écriture de profondeur ; pas de transparence en
   mode allégé), ombrage très doux (`plat`) et milieu un peu transparent (`coeur`) pour former des rubans continus, jet qui
-  ondule (`ondule`), départ sous les fesses (`perso.fesses`) ; jet vers l'extérieur même corps tourné (`jetVersExterieur`, PROVISOIRE) ; rouge final des fesses non vu sur
+  ondule (`ondule`), départ sous les fesses (`perso.fesses`) ; jet toujours vers l'extérieur du radeau (§22) ; rouge final des fesses non vu sur
   les premières images (les pièces rouges du boudin ne sont pas des fesses ; mesuré ensuite sur le clip, §20) ; **seules les boules vivantes sont dessinées** (`inst.count`, rangées au début à
   chaque image : dessiner les 1 700 places à chaque image faisait tomber l'image de 20 à 9 images/s) ; mode allégé : 600 boules
   à 20 faces.
@@ -542,10 +543,12 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   `.joueurs()`, `.nbJoueurs`, `.corps()` (corps Rapier), `.simuler(s)`, `.mesureImages(fps)` et `.leger()` (mode allégé
   automatique), `.jauge(k, i)` (règle les fesses sans péter : elles
   récupèrent ensuite toutes seules, lire la couleur tout de suite), `.vue({ position, cible, seuls })` (caméra fixe dans le
-  repère du radeau pour les gros plans, `null` = caméra du jeu) ; `joueur(i).tourne` (de côté en glissant). Les nuages ne
+  repère du radeau pour les gros plans, `null` = caméra du jeu) ; `joueur(i).orientation` (0 = face au centre),
+  `.jambes` (pas chassés en cours, 0…1) et `.jambesAngles`. Les nuages ne
   vivent que dans la boucle d'images (pas dans `simuler`) : les compter en temps réel. Ne pas téléporter 4 joueurs d'un coup au même endroit
   (`placerJoueur`) : ce saut de 240 kg retourne le radeau ; les faire glisser comme en jeu. Hippos : un par joueur dans l'ordre,
-  teintes des fesses (normale → intermédiaire relevée → rouge) pour les 4, nuage (densité, durée), tour de côté en glissant.
+  teintes des fesses (normale → intermédiaire relevée → rouge) pour les 4, nuage (densité, durée), face au centre et pas
+  chassés en glissant.
 - `tests/online/foule.test.cjs` : Dans la foule (logique de la place, partie complète sur la télé simulée, manette des téléphones :
   joystick à la souris, clavier, bouton « Pousser »). `relay/tvmode.test.cjs` lance aussi Dans la foule par le réseau (joystick → télé).
 - `tests/lib/tv-sim.cjs` : **écran télé simulé** (1280 × 720) branché sur la logique de l'hôte (`load(module, export, réglages, n)`,

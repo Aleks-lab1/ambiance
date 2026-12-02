@@ -42,7 +42,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
   const joueurs = creerJoueurs(nbJoueurs, cfg);
   const hippos = cfg.personnages.hippos;
   const persos = joueurs.map((j, i) => { const p = creerPersonnage(THREE, cfg, hippos[i % hippos.length]); visuel.add(p.groupe); return p; });
-  const tours = joueurs.map((j) => ({ angle: j.angle, cote: 0 })); // en glissant, le corps se tourne de côté (dessin seulement)
+  const marche = joueurs.map((j) => ({ angle: j.angle, phase: 0, amp: 0, sens: 1 })); // pas chassés en glissant (dessin seulement)
   let nuages = creerNuages(THREE, cfg, rendu.scene, { lite });
   // Commandes : l'interface (manettes, clavier, écran tactile) et, pour les tests, commande(c, i). Tout est additionné.
   const tests = joueurs.map(() => ({ x: 0, pete: false }));
@@ -165,23 +165,27 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     visuel.position.lerpVectors(avant.p, apres.p, alpha);
     visuel.quaternion.slerpQuaternions(avant.q, apres.q, alpha);
     pos.copy(visuel.position);
-    // Chaque hippo debout sur le plancher contre le boudin, tourné vers le centre ; en glissant, il se tourne de côté
-    // (vers où il va), puis revient face au centre. Ses fesses rougissent avec le gaz utilisé.
+    // Chaque hippo sur le rebord, TOUJOURS tourné vers le centre (SPEC.md §22) : en glissant, il se déplace de côté à petits
+    // pas chassés, les mains sur le boudin. Ses fesses rougissent avec le gaz utilisé.
     let maj = false;
-    const P = cfg.personnages, kTourne = 1 - Math.exp(-P.vitesseTourne * dt);
+    const P = cfg.personnages, kPas = 1 - Math.exp(-10 * dt);
     joueurs.forEach((j, i) => {
-      const place = placeDessin(j.angle, cfg), perso = persos[i], t = tours[i];
-      const glisse = ecart(j.angle - t.angle); t.angle = j.angle;
-      const voulu = Math.abs(glisse) > 1e-5 ? -Math.sign(glisse) * (P.tourneEnGlissant * Math.PI) / 180 : 0; // vers sa droite = angle qui monte
-      t.cote += (voulu - t.cote) * kTourne;
+      const place = placeDessin(j.angle, cfg), perso = persos[i], m = marche[i];
+      const glisse = ecart(j.angle - m.angle); m.angle = j.angle;
+      const bouge = Math.abs(glisse) > 1e-5;
+      if (bouge) {
+        m.sens = glisse > 0 ? -1 : 1; // l'angle monte quand il va vers sa droite, c'est-à-dire vers -x dans son repère
+        m.phase += ((Math.abs(glisse) * Math.hypot(place.x, place.z)) / P.pas.longueur) * Math.PI;
+      }
+      m.amp += ((bouge ? 1 : 0) - m.amp) * kPas;
+      perso.jambes(m.phase, m.amp * (P.pas.angle * Math.PI) / 180, m.sens);
       perso.groupe.position.set(place.x, place.y, place.z);
-      perso.groupe.rotation.y = j.angle + Math.PI + t.cote;
+      perso.groupe.rotation.y = j.angle + Math.PI;
       perso.rougir(j.rouge);
       if (j.pete && dt > 0) {
         if (!maj) { visuel.updateMatrixWorld(); maj = true; }
-        // Le jet part juste sous ses fesses, vers l'extérieur du radeau (à l'opposé de la poussée), même s'il est tourné de
-        // côté en glissant (PROVISOIRE : pets.nuage.jetVersExterieur ; false = le jet suit ses fesses).
-        const a = cfg.pets.nuage.jetVersExterieur ? j.angle : j.angle + t.cote, sx = Math.sin(a), sz = Math.cos(a);
+        // Le jet part juste sous ses fesses, toujours vers l'extérieur du radeau (à l'opposé de la poussée).
+        const sx = place.dx, sz = place.dz;
         perso.groupe.updateMatrixWorld();
         const point = perso.groupe.localToWorld(fessesMonde.copy(perso.fesses));
         dehors.set(sx, 0, sz).applyQuaternion(visuel.quaternion).setY(0).normalize();
@@ -216,7 +220,8 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     joueur(i = 0) {
       const j = joueurs[i], p = persos[i];
       p.rougir(j.rouge); // couleur des fesses à jour, même entre deux images
-      return { angle: j.angle, rouge: j.rouge, bloque: j.bloque, pete: j.pete, nuages: nuages.actives(), tourne: tours[i].cote,
+      return { angle: j.angle, rouge: j.rouge, bloque: j.bloque, pete: j.pete, nuages: nuages.actives(),
+        orientation: ecart(p.groupe.rotation.y - j.angle - Math.PI), jambes: marche[i].amp, jambesAngles: p.jambesAngles(),
         fesses: '#' + p.couleurFesses().getHexString(), place: placeSurBord(j.angle, cfg), dessin: placeDessin(j.angle, cfg) };
     },
     joueurs() { return joueurs.map((_, i) => this.joueur(i)); },

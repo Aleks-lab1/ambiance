@@ -334,14 +334,17 @@ run(async () => {
   const nFin = await q.page.evaluate(() => window.__radeau.joueur(0).nuages);
   check(nPet - n0 > cfg.pets.nuage.parSeconde * 0.6 && nApres > nPet * 0.6 && nFin === 0,
     `nuage : ${nPet - n0} boules en 1 s de pet, encore ${nApres} sur l'eau 2,5 s après, puis plus rien (durée ${cfg.pets.nuage.duree} s)`, { n0, nPet, nApres, nFin });
-  // En glissant, le hippo se tourne de côté (vers où il va), puis revient face au centre.
-  await q.page.evaluate(() => window.__radeau.commande({ x: 1 }, 0)); await W(600);
-  const tourne = await q.page.evaluate(() => window.__radeau.joueurs().map((p) => p.tourne));
+  // En glissant, le hippo reste TOUJOURS tourné vers le centre (SPEC.md §22) et avance de côté à petits pas chassés.
+  await q.page.evaluate(() => window.__radeau.commande({ x: 1 }, 0)); await W(500);
+  const g1 = await q.page.evaluate(() => window.__radeau.joueurs());
+  await W(230);
+  const g2 = await q.page.evaluate(() => window.__radeau.joueur(0));
   await q.page.evaluate(() => window.__radeau.commande({ x: 0 }, 0)); await W(900);
-  const retourne = await q.page.evaluate(() => window.__radeau.joueur(0).tourne);
-  const deCote = (cfg.personnages.tourneEnGlissant * Math.PI) / 180;
-  check(Math.abs(tourne[0] + deCote) < 0.15 && tourne.slice(1).every((x) => Math.abs(x) < 1e-6) && Math.abs(retourne) < 0.05,
-    `en glissant vers sa droite, le hippo se tourne de côté (${Math.round((-tourne[0] * 180) / Math.PI)}°), puis revient face au centre`, { tourne, retourne });
+  const arret = await q.page.evaluate(() => window.__radeau.joueur(0));
+  const bougeJambes = g1[0].jambesAngles.some((a, k) => Math.abs(a - g2.jambesAngles[k]) > 0.03);
+  check([...g1, g2, arret].every((p) => Math.abs(p.orientation) < 1e-6) && g1[0].jambes > 0.8 && bougeJambes && g1.slice(1).every((p) => p.jambes < 0.01),
+    'en glissant, le hippo reste tourné vers le centre et avance de côté à petits pas chassés (les autres ne bougent pas les jambes)', { g1: g1.map((p) => [p.orientation, p.jambes, p.jambesAngles]), g2: g2.jambesAngles });
+  check(arret.jambes < 0.05 && arret.jambesAngles.every((x) => Math.abs(x) < 0.02), 'arrêté : ses jambes reviennent en place', arret);
   // PROVISOIRE (joueurs.seTraversent) : les joueurs se traversent en glissant ; réglé sur false, le voisin arrête.
   const traverse = await q.page.evaluate(async (pi) => {
     const C = (await import('/js/radeau/config.js')).CONFIG, j = window.__radeau, out = {};

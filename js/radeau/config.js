@@ -79,8 +79,9 @@ export const CONFIG = {
     taille: 1.5,          // hauteur d'un hippo, oreilles comprises (m) : la moitié du diamètre du radeau (écran titre, vue de dessus)
     penche: 14,           // PROVISOIRE : le haut du corps se penche encore un peu plus, depuis les hanches (degrés)
     milieuFesses: 0.5,    // PROVISOIRE : moment de la jauge où les fesses ont la teinte « fessesMilieu » (0 = normales, 1 = rouges)
-    tourneEnGlissant: 90, // PROVISOIRE : en glissant autour du radeau, le corps se tourne de côté (degrés), puis revient face au centre
-    vitesseTourne: 8,     // PROVISOIRE : vitesse à laquelle il se tourne (plus = plus vif)
+    // En glissant autour du radeau, il reste TOUJOURS tourné vers le centre, les mains sur le boudin, et se déplace de côté
+    // (SPEC.md §22) ; ses jambes font de petits pas chassés.
+    pas: { longueur: 0.3, angle: 16 }, // PROVISOIRE : longueur d'un pas chassé (m) et écart d'une jambe sur le côté (degrés)
   },
 
   // ---------- Commandes (SPEC.md §17) ----------
@@ -135,9 +136,7 @@ export const CONFIG = {
       coeur: 0.86,        // PROVISOIRE : opacité d'une boule en son milieu (1 = opaque) : là où le jet est mince, on voit l'écume au travers
       ondule: 0.55,       // PROVISOIRE : le jet ondule de côté (m/s) : rubans irréguliers
       ondulePeriode: 1.3, // PROVISOIRE : durée d'une ondulation (s)
-      // PROVISOIRE (SPEC.md §19) : en glissant (corps tourné de côté) et en pétant à la fois, le jet part quand même vers
-      // l'extérieur du radeau. false = le jet suit les fesses (sort sur le côté quand le corps est tourné).
-      jetVersExterieur: true,
+      // Le jet part toujours vers l'extérieur du radeau, que le hippo glisse ou non (il reste face au centre : SPEC.md §22).
     },
   },
 
