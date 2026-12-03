@@ -85,11 +85,19 @@ export function creerInterface(conteneur, { cfg, nbJoueurs = 1, onLacher, onPaus
   };
   document.addEventListener('keydown', clavierTouche);
   document.addEventListener('keyup', clavierTouche);
-  const oublie = () => { enfoncees.clear(); clavier.forEach((c) => { c.x = 0; c.pete = false; }); }; // fenêtre quittée : plus rien d'enfoncé
+  // Fenêtre quittée ou page cachée : plus rien d'enfoncé (sinon une touche relâchée ailleurs resterait « tenue » et
+  // empêcherait d'aller dans l'autre sens : D bloqué = Q ne fait plus rien).
+  const oublie = () => { enfoncees.clear(); clavier.forEach((c) => { c.x = 0; c.pete = false; }); };
+  const cachee = () => { if (document.hidden) oublie(); };
   window.addEventListener('blur', oublie);
+  document.addEventListener('visibilitychange', cachee);
 
   // ---------- Manettes (Gamepad API) : une par joueur, dans l'ordre où elles sont branchées ----------
   const start = []; // bouton Start de chaque manette à la lecture précédente (pause quand on vient de l'enfoncer)
+  // Joystick d'une manette compté seulement après l'avoir vu une fois au repos (au milieu) : un appareil reconnu comme
+  // manette dont l'axe reste bloqué d'un côté (souris, volant, manette mal reconnue) pousserait sinon le joueur en
+  // permanence, et l'autre sens ne marcherait plus (le clavier et le joystick à l'écran s'additionnent à la manette).
+  const auRepos = new Map(); // manette (index + nom) → axe déjà vu au repos
   function lireManettes() {
     const pads = typeof navigator.getGamepads === 'function' ? [...navigator.getGamepads()].filter((p) => p && p.connected !== false) : [];
     const m = cfg.commandes.manette;
@@ -101,8 +109,9 @@ export function creerInterface(conteneur, { cfg, nbJoueurs = 1, onLacher, onPaus
     manettes.forEach((c, i) => {
       const p = pads[i];
       if (!p) { c.x = 0; c.pete = false; return; }
-      const x = p.axes[m.axe] || 0, b = p.buttons[m.boutonPet];
-      c.x = Math.abs(x) > m.zoneMorte ? x : 0;
+      const x = p.axes[m.axe] || 0, b = p.buttons[m.boutonPet], cle = p.index + '|' + p.id;
+      if (Math.abs(x) <= m.zoneMorte) auRepos.set(cle, true);
+      c.x = Math.abs(x) > m.zoneMorte && auRepos.get(cle) ? x : 0;
       c.pete = !!(b && (b.pressed || b.value > 0.5));
     });
   }
@@ -130,6 +139,7 @@ export function creerInterface(conteneur, { cfg, nbJoueurs = 1, onLacher, onPaus
       document.removeEventListener('keydown', clavierTouche);
       document.removeEventListener('keyup', clavierTouche);
       window.removeEventListener('blur', oublie);
+      document.removeEventListener('visibilitychange', cachee);
       panneau.remove(); relacher.remove(); joystick.remove(); pet.remove();
     },
   };

@@ -246,6 +246,7 @@ export const monJeuOnline = {
 - Étape en cours : **les niveaux**, construits **section par section** (attendre la validation de l'utilisateur entre deux).
   Faits : **analyse du parcours** (`docs/fart-together/PARCOURS.md`, vidéo de l'utilisateur = record de la démo, jamais
   copiée dans le projet) et **section 1** (départ → point 1, SPEC.md §29 : chenal, règles de base, obstacles, pendule ;
+  puis §30, retours après y avoir joué : piques = éclatement, bug de glisse à gauche, pendule dans le sens du chenal ;
   voir « Parcours de la démo » plus bas). Prochaine : section 2, après validation. Étape faite avant :
   **l'interface** (SPEC.md §26 et §27, voir « Interface du radeau » plus bas), après **les sons** (SPEC.md §24, pets
   remplacés par les fichiers de l'utilisateur §25, voir « Sons du radeau » plus bas), le **design 2/2, radeau, eau, écume,
@@ -324,22 +325,34 @@ export const monJeuOnline = {
   `radeau:record:<niveau>-1` = `radeau:record:demo-1`), `celebrate()` du podium, Rejouer / Quitter. Couleurs :
   `COULEURS.interface` (passées au CSS en `--r3d-…`), `COULEURS.parcours`, `COULEURS.obstacles`. Styles « Radeau 3D :
   écrans et affichage de la partie » de `css/style.css` (tailles en `cqh`/`cqw` de `.r3d`, mise en colonne en portrait).
-- **Parcours de la démo** (SPEC.md §29, tout PROVISOIRE) : `config.parcours.niveau` = `demo`. Repère du chemin : s = distance
+- **Parcours de la démo** (SPEC.md §29 et §30, tout PROVISOIRE) : `config.parcours.niveau` = `demo`. Repère du chemin : s = distance
   le long du milieu du chenal, d = décalage (+ = gauche), cap 0 = +z. Bassin de départ 12 m (portique « DÉPART », poteaux
-  de bambou), couloirs de 7,5 m, ligne droite du point 1 de 6 m ; virages de rayon 4,2 à 5 m ; point 1 (portique « POINT DE
+  de bambou), couloirs de 7,5 m, ligne droite du pendule de 16 m (axe à 8,5 m de son début : on attend avant), ligne
+  droite du point 1 de 7 m ; virages de rayon 4,2 à 5 m ; point 1 (portique « POINT DE
   PASSAGE » + flèches orange sur l'eau, décor) ; **arrivée PROVISOIRE** 14 m après le point 1 (fin de la partie construite).
   Berges physiques **au bord visible** (boîtes + capsule du bambou) ; sol percé par un pochoir là où il y a de l'eau
   (`stencil: true` du rendu). Le **tube turquoise** est une forme de collision sans poids du radeau. **Hippos** : une
   capsule sans poids chacun (`obstacles.hippo`), déplacée avec le joueur ; poussé par un obstacle, il glisse le long du
   bord (`pousseHippo`). Groupes (`groupes.js`) : les obstacles et le décor touchent le radeau et les hippos.
+  **Piques = éclatement** (§30) : les formes de collision des obstacles de `config.obstacles.piques.tuent` (rouleaux,
+  poteaux sombres, bouées, rondin du pendule) sont notées (`obstacles.tue(collider)`) ; à la fin de chaque pas, si le
+  radeau (ou un hippo, `piques.hippos`) en touche une (`contactPair`, distance ≤ `piques.contact`), `eclater()` : corps
+  Rapier désactivé, radeau caché, 25 morceaux (bouts de tore du tube et du boudin, planches) et hippos lancés en l'air,
+  qui retombent DANS le chenal (`vise`) et flottent ; au bout de `explosion.duree` s, `mourir()` (retour au dernier point,
+  une mort). Pendant l'éclatement : obstacles et chrono continuent, « Retour au dernier point » ignoré. Les autres
+  obstacles (bambous, rochers, borne, berges) poussent seulement.
   Règles : barre = 0 au départ, trait n de la vidéo (`config.parcours.barre`) au point n ; **retour au dernier point**
   (touche R, bouton tactile, `retour()` du moteur) et **chute** (plus de `parcours.chute` m sous l'eau) = une mort
   (`morts`), radeau relâché de 1,5 m au dernier point passé (au départ sinon), chrono qui continue. Courant : aucun
   (pas de toboggan dans la section 1). Obstacles fixes : poteaux de bambou, rouleaux à piques, poteaux sombres, rochers,
-  bouées, borne. **Pendule** : rondin pesant mené sur son arc par des forces limitées (il pousse sans soulever ni écraser ;
-  forme de collision aux flancs droits qui descend sous l'eau) : un rondin déplacé de force ou sur une charnière
-  **retournait le radeau**. Longueurs calculées avec nos vitesses (≈ 4,5 m/s en ligne droite, ≈ 3,3 m/s en virage) pour
-  ≈ 20 s jusqu'au point 1.
+  bouées, borne. **Pendule** (§30) : rondin à piques EN TRAVERS du chenal qui balance d'AVANT en ARRIÈRE (± 110°, 12 s,
+  bras 5 m), corps **cinématique** (`kinematicPositionBased`, il suit exactement son arc) ; tout en bas il passe au-dessus
+  du radeau (0,3 m) et fauche les hippos ; réglé pour qu'un joueur seul (1,5-1,9 m/s, bloqué par ses fesses après 3 s)
+  puisse passer au bon moment : ne pas l'accélérer sans refaire la mesure. Longueurs calculées avec nos vitesses
+  (≈ 4,5 m/s en ligne droite à 4, ≈ 3,3 m/s en virage) pour ≈ 20 s jusqu'au point 1 (sans l'attente au pendule).
+  Commandes, protections (§30) : touches relâchées quand la fenêtre perd le focus ou que la page est cachée ; joystick
+  d'une manette compté seulement après l'avoir vu une fois au milieu (axe bloqué d'un côté = ignoré). Bouton tactile
+  « Retour au dernier point » : classe **`r3d-retour-tactile`** (voir le piège des classes CSS).
 - Flottaison : en chaque point sous l'eau, poussée = densité × g × surface × profondeur + amortissement de la vitesse du point ;
   freinage horizontal et en rotation proportionnels à la part immergée. **Toujours des forces** (`addForceAtPoint`, remises à zéro
   à chaque pas), jamais des impulsions : Rapier découpe chaque pas en sous-pas (`iterations`) et y répartit les forces avec la
@@ -599,6 +612,10 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   message 4 fois (une par serveur). Le code doit le supporter (même demande = même connexion).
 - Après une reprise, un module qui garde quelque chose hors de l'état (WeakMap, variable du module) plante au premier coup s'il
   n'a pas de `restore`.
+- **Deux éléments avec la même classe CSS** : le bouton tactile « Retour au dernier point » avait la classe `r3d-retour`
+  du « Retour » des menus (placé en bas à gauche) : sur téléphone, il s'étirait par-dessus la moitié gauche du joystick
+  et on ne pouvait plus glisser à gauche. Donner une classe propre à chaque élément ; le test touche le joystick au doigt
+  (`Input.dispatchTouchEvent` de CDP) et vérifie `elementFromPoint` sur toute sa largeur.
 - Unités `cqh` : un `<button>` n'est pas un repère de taille valable (tout vaut 0), et le fond d'un repère lui-même ne peut pas
   utiliser ses propres `cqh` (il prend celui du parent) : positions des dégradés en `%`. Un repère `container-type: size`
   qui prend sa hauteur par `flex: 1` (base 0 %) a une hauteur « inconnue » : tous ses `cqh` valent 0. Écrire `flex: 1 1 0px`
@@ -619,8 +636,11 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   accélération progressive à l'opposé du joueur, fesses qui rougissent / blocage / récupération, glisse au joystick, commandes à
   l'écran et au clavier ; pets depuis la droite / le haut / un coin, pas de rotation ; réglages PROVISOIRES ; outils cachés sans
   `?debug=1` ; sortie propre, lien des réglages ; **parcours** (chenal, point 1, barre, touche R et bouton tactile « Retour au
-  dernier point », compteur de morts, chute = mort, pendule qui pousse sans retourner, tube contre la berge visible,
-  musique arrêtée en pause) ; **1 à 4 joueurs** : choix au lancement, positions et couleurs, jauges séparées,
+  dernier point », compteur de morts, chute = mort, tube contre la berge visible, musique arrêtée en pause) ; **retours
+  §30** : glisse à gauche ET à droite au clavier (Q, D, Q d'un AZERTY = code `KeyA`, touche restée enfoncée), au joystick
+  à l'écran (souris, doigt sur téléphone debout et couché), à la manette (manette au joystick bloqué ignorée) ; pendule
+  (en travers, dans le sens du chenal, ± 110°, hauteurs, un joueur seul passe au bon moment et éclate au mauvais) ;
+  piques (éclatement contre un rouleau, morceaux et hippo dans l'eau, retour + mort) et bambou qui pousse sans tuer ; **1 à 4 joueurs** : choix au lancement, positions et couleurs, jauges séparées,
   clavier J1-J4, fausses manettes (`navigator.getGamepads` remplacé, `window.__pads`), joueurs qui se traversent, 4 serrés sans
   chavirer, cas a-d face à face / même côté / côtés voisins / 4 répartis, rotation quand un seul pète) ; **interface**
   (§27 : titre, nombre, choix de l'animal au clavier / souris / doigt / manettes, hippos uniques, barre, chrono, pseudos,
@@ -628,8 +648,10 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   pets = hippo choisi). Pour lancer une partie : `choisir(page, n)` du test (« Jouer », « n joueurs », puis chaque joueur
   appuie deux fois sur sa touche « péter » : Espace, Entrée, G, K) ou `choisirManettes` (bouton A des fausses manettes),
   puis attendre `window.__radeau`. API : `.placerRadeau(s, d, hauteur)` (pose le radeau sur le chemin), `.retour()`,
-  `.chemin` (`a(s, d)` → x, z, tx, tz…), `.course()` (s, d, passes, points, barre, morts, progression, ligne),
-  `.niveau()`, `.obstacles()` (pendule : angle, cible, d), `.commande({ x, pete }, i)`, `.placerJoueur(angle, i)`, `.joueur(i)`,
+  `.chemin` (`a(s, d)` → x, z, tx, tz, nx, nz…), `.course()` (s, d, passes, points, barre, morts, eclatements, eclate,
+  progression, ligne), `.eclatement()` (null, ou t, radeauVisible, morceaux, morceauxDansLEau, hippos), `.piques()`
+  (nombre de formes à piques), `.niveau()`, `.obstacles()` (pendule : s, angle (> 0 = vers l'avant), x, y, z, avance,
+  longueur, rayon, periode), `.commande({ x, pete }, i)`, `.placerJoueur(angle, i)`, `.joueur(i)`,
   `.joueurs()`, `.nbJoueurs`, `.corps()` (corps Rapier), `.simuler(s)`, `.mesureImages(fps)` et `.leger()` (mode allégé
   automatique), `.jauge(k, i)` (règle les fesses sans péter : elles
   récupèrent ensuite toutes seules, lire la couleur tout de suite), `.vue({ position, cible, seuls })` (caméra fixe dans le

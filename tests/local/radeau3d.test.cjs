@@ -9,6 +9,9 @@
 // démarrage au premier appui, bouton muet, pause quand la page est cachée, pets court / maintenu (boucle) / « pfff »,
 // plouf, choc, musique ; hauteur de chaque hippo, boucle sans trou, montée, fondus et absence de saturation (écoutés hors
 // ligne, OfflineAudioContext).
+// Retours après la section 1 : glisser à gauche ET à droite avec le clavier (AZERTY compris), le joystick à l'écran (souris,
+// doigt sur téléphone debout et couché), la manette ; pendule dans le sens du chenal, très haut, franchissable au bon moment
+// (un joueur seul) ; piques = le radeau éclate (une mort, retour au dernier point), sans piques = il est seulement poussé.
 // Captures dans tests/out/ (radeau3d-*.png).
 const path = require('path');
 const fs = require('fs');
@@ -19,6 +22,8 @@ const OUT = path.join(__dirname, '..', 'out');
 fs.mkdirSync(OUT, { recursive: true });
 const W = (ms) => new Promise((r) => setTimeout(r, ms));
 /** 83.5 → « 01:23.50 » (comme le chrono du jeu). */
+/** Angle ramené entre -π et π (écart entre deux angles). */
+const ecA = (a) => ((a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
 const fmt = (s) => { const c = Math.floor(s * 100 + 1e-6); return `${String(Math.floor(c / 6000)).padStart(2, '0')}:${String(Math.floor(c / 100) % 60).padStart(2, '0')}.${String(c % 100).padStart(2, '0')}`; };
 
 /** Touches « péter » (= rejoindre puis valider sur l'écran de choix) des joueurs 1 à 4 au clavier. */
@@ -207,6 +212,51 @@ run(async () => {
   const clavier = await page.evaluate(() => window.__radeau.joueur().pete);
   await page.keyboard.up(' ');
   check(clavier, 'clavier : Espace maintenu = péter');
+  // Glisser à GAUCHE et à DROITE (retours après la section 1 : « je ne peux glisser que vers la droite ») avec chaque
+  // commande : clavier (Q / D, aussi la touche Q d'un clavier AZERTY, code KeyA), joystick à l'écran (souris), manette.
+  const angle1 = () => page.evaluate(() => window.__radeau.joueur(0).angle);
+  /** Joueur remis à l'arrière ; agir() pendant 0,45 s puis relacher() : de combien il a tourné (< 0 = gauche, > 0 = droite). */
+  const sens = async (agir, relacher) => {
+    await page.evaluate(() => { const j = window.__radeau; j.commande({ x: 0, pete: false }); j.placerJoueur(Math.PI); });
+    await W(120); const a = await angle1(); await agir(); await W(450); const b = await angle1(); await relacher(); await W(150);
+    return ecA(b - a);
+  };
+  const toucheAzerty = (type) => page.evaluate((type) => document.dispatchEvent(new KeyboardEvent(type, { key: 'q', code: 'KeyA', bubbles: true })), type);
+  const gl = {
+    q: await sens(() => page.keyboard.down('q'), () => page.keyboard.up('q')),
+    d: await sens(() => page.keyboard.down('d'), () => page.keyboard.up('d')),
+    azerty: await sens(() => toucheAzerty('keydown'), () => toucheAzerty('keyup')),
+    // D enfoncée puis relâchée hors de la fenêtre (elle perd le focus) : D n'est plus comptée, Q marche.
+    coincee: await sens(async () => { await page.keyboard.down('d'); await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await page.keyboard.down('q'); },
+      async () => { await page.keyboard.up('q'); await page.keyboard.up('d'); }),
+  };
+  const souris = (dx) => sens(async () => {
+    const s = await page.locator('.r3d-stick').boundingBox();
+    await page.mouse.move(s.x + s.width / 2, s.y + s.height / 2); await page.mouse.down();
+    await page.mouse.move(s.x + s.width / 2 + dx, s.y + s.height / 2, { steps: 4 });
+  }, () => page.mouse.up());
+  gl.sourisG = await souris(-45); gl.sourisD = await souris(45);
+  // Une manette (fausse, Gamepad API) : joystick à gauche (axe -1), à droite (+1).
+  await page.evaluate(() => {
+    const pad = (id) => ({ index: 0, id, connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })) });
+    window.__pads = [pad('Manette de test')];
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => window.__pads });
+  });
+  await W(200);
+  const axe = (v) => page.evaluate((v) => { window.__pads[0].axes[0] = v; }, v);
+  gl.maG = await sens(() => axe(-1), () => axe(0)); gl.maD = await sens(() => axe(1), () => axe(0));
+  // Un appareil reconnu comme manette dont le joystick reste bloqué d'un côté dès le branchement : il ne pousse pas le joueur
+  // tout seul (sinon l'autre sens ne marcherait plus), et Q glisse bien à gauche.
+  await page.evaluate(() => { window.__pads = [{ ...window.__pads[0], id: 'Manette bloquée', axes: [1, 0, 0, 0] }]; });
+  gl.bloquee = await sens(async () => {}, async () => {});
+  gl.bloqueeQ = await sens(() => page.keyboard.down('q'), () => page.keyboard.up('q'));
+  await page.evaluate(() => { window.__pads = []; });
+  check(gl.q < -0.3 && gl.d > 0.3 && gl.azerty < -0.3,
+    `clavier : Q glisse à gauche (${gl.q.toFixed(2)} rad), D à droite (${gl.d.toFixed(2)} rad), la touche Q d'un clavier AZERTY aussi (${gl.azerty.toFixed(2)} rad)`, gl);
+  check(gl.coincee < -0.3, `D restée « enfoncée » en quittant la fenêtre : elle est oubliée, Q glisse à gauche (${gl.coincee.toFixed(2)} rad)`, gl);
+  check(gl.sourisG < -0.3 && gl.sourisD > 0.3, `joystick à l'écran (souris) : à gauche (${gl.sourisG.toFixed(2)} rad) et à droite (${gl.sourisD.toFixed(2)} rad)`, gl);
+  check(gl.maG < -0.3 && gl.maD > 0.3, `manette : joystick à gauche (${gl.maG.toFixed(2)} rad) et à droite (${gl.maD.toFixed(2)} rad)`, gl);
+  check(Math.abs(gl.bloquee) < 1e-6 && gl.bloqueeQ < -0.3, 'manette au joystick bloqué d\'un côté dès le branchement : ignorée, Q glisse quand même à gauche', gl);
 
   // « Relâcher le radeau » : le bouton le remet en l'air.
   await page.getByRole('button', { name: 'Relâcher le radeau' }).click();
@@ -217,18 +267,109 @@ run(async () => {
   const parc = await page.evaluate(() => ({ n: window.__radeau.niveau(), c: window.__radeau.course() }));
   check(parc.n.murs > 20 && parc.n.obstacles >= 20 && parc.n.longueur > parc.c.ligne && parc.c.points.length === 1,
     `chenal de ${parc.n.longueur.toFixed(0)} m (${parc.n.murs} formes de berge), ${parc.n.obstacles} obstacles, point de passage 1 à ${parc.c.points[0].toFixed(1)} m`, parc);
-  // Pendule : il balance tout seul et pousse le radeau sur le côté, sans le retourner.
+  // Pendule (retours après la section 1) : rondin à piques EN TRAVERS du chenal, qui balance d'AVANT en ARRIÈRE (dans le
+  // sens du chenal) et monte très haut aux deux bouts ; on passe dessous au bon moment, même seul.
+  const PE = cfg.obstacles.pendule, Ex = cfg.obstacles.explosion;
   const pend = await page.evaluate(() => {
-    const j = window.__radeau, P = () => j.obstacles().find((o) => o.type === 'pendule');
-    const a0 = P().angle; j.simuler(1); const a1 = P().angle;
-    let n = 0; while (n < 400 && Math.abs(P().angle) < 36) { j.simuler(1 / 60); n++; } // tout en haut d'un côté
-    const cote = Math.sign(P().angle); j.placerRadeau(P().s, 0, 0.1);
-    let vmax = 0, incl = 0; for (let k = 0; k < 150; k++) { const e = j.simuler(1 / 60); vmax = Math.max(vmax, e.vh); incl = Math.max(incl, e.inclinaison); }
-    return { a0, a1, cote, vmax, incl, d: j.course().d, angle: P().angle };
+    const j = window.__radeau, T = 1 / 60, P = () => j.obstacles().find((o) => o.type === 'pendule');
+    const o = P(), axe = j.chemin.a(o.s), out = { longueur: o.longueur, largeur: axe.largeur, rayon: o.rayon };
+    out.a0 = o.angle; j.simuler(1); out.a1 = P().angle;
+    let lat = 0, avance = 0, haut = 0, bas = 99, amp = 0, sens = true;
+    for (let k = 0; k < o.periode / T; k++) {
+      j.simuler(T); const e = P(), dx = e.x - axe.x, dz = e.z - axe.z, av = dx * axe.tx + dz * axe.tz;
+      lat = Math.max(lat, Math.abs(dx * axe.nx + dz * axe.nz)); avance = Math.max(avance, Math.abs(av));
+      if (Math.abs(e.angle) > 5 && Math.sign(av) !== Math.sign(e.angle)) sens = false; // angle > 0 = parti vers l'avant
+      haut = Math.max(haut, e.y); bas = Math.min(bas, e.y); amp = Math.max(amp, Math.abs(e.angle));
+    }
+    // Hauteur du radeau et des hippos posés sur l'eau (haut de leurs formes de collision ; capsule = hippo).
+    j.placerRadeau(20, 0, 0.05); j.simuler(3);
+    const c = j.corps(); let corps = 0, hippo = 0;
+    for (let i = 0; i < c.numColliders(); i++) {
+      const f = c.collider(i), sh = f.shape, capsule = sh.type === 2, y = f.translation().y + sh.halfHeight + (capsule ? sh.radius : 0);
+      if (capsule) hippo = Math.max(hippo, y); else corps = Math.max(corps, y);
+    }
+    return { ...out, lat, avance, haut, bas, amp, sens, corps, hippo };
   });
   check(Math.abs(pend.a1 - pend.a0) > 10, `le pendule balance tout seul (${pend.a0.toFixed(0)}° → ${pend.a1.toFixed(0)}° en 1 s)`, pend);
-  check(pend.vmax > 1 && Math.sign(pend.d) === -pend.cote && Math.abs(pend.d) > 0.5 && pend.incl < 20,
-    `il frappe le radeau posé sous lui et le pousse de l'autre côté (${pend.d.toFixed(2)} m, ${pend.vmax.toFixed(1)} m/s) sans le retourner (${pend.incl.toFixed(0)}° au plus)`, pend);
+  check(Math.abs(pend.longueur - (pend.largeur - 2 * PE.marge)) < 0.01 && pend.lat < 0.01 && pend.avance > PE.bras * 0.95 && pend.sens,
+    `rondin de ${pend.longueur.toFixed(1)} m en travers du chenal, qui balance d'avant en arrière dans le sens du chenal (jusqu'à ${pend.avance.toFixed(1)} m devant et derrière l'axe, ${pend.lat.toFixed(3)} m sur le côté)`, pend);
+  check(Math.abs(pend.amp - PE.amplitude) < 1 && pend.haut - pend.rayon > cfg.camera.hauteur && Math.abs(pend.bas - PE.bas) < 0.01,
+    `il monte très haut aux deux bouts (± ${pend.amp.toFixed(0)}° : centre du rondin à ${pend.haut.toFixed(1)} m, plus haut que la caméra) et redescend à ${pend.bas.toFixed(1)} m`, pend);
+  check(pend.bas - pend.rayon > pend.corps + 0.2 && pend.bas - pend.rayon < pend.hippo - 0.5,
+    `tout en bas, il passe au-dessus du radeau (bas du rondin à ${(pend.bas - pend.rayon).toFixed(2)} m, radeau ${pend.corps.toFixed(2)} m) mais fauche les hippos (${pend.hippo.toFixed(2)} m)`, pend);
+  // Un joueur seul attend 6,5 m avant l'axe, puis pète (en restant à l'arrière) quand le rondin est à la phase φ
+  // (0 = en bas en allant vers l'avant, 0,25 = tout devant, en haut).
+  const passer = (phi) => page.evaluate((phi) => {
+    const j = window.__radeau, T = 1 / 60, P = () => j.obstacles().find((o) => o.type === 'pendule'), sP = P().s, per = P().periode;
+    j.commande({ x: 0, pete: false }); j.placerJoueur(Math.PI);
+    j.placerRadeau(sP - 6.5, 0, 0.05); j.simuler(1.5);
+    let prev = P().angle;
+    for (let n = 0; n < (per / T) * 1.2; n++) { j.simuler(T); const a = P().angle; if (prev < 0 && a >= 0) break; prev = a; }
+    j.simuler(phi * per);
+    const e0 = j.course().eclatements;
+    let t = 0, res = 'trop lent';
+    while (t < 25) {
+      const c = j.course();
+      if (c.eclate || c.eclatements > e0) { res = 'éclaté'; break; }
+      if (c.s > sP + 7) { res = 'passé'; break; }
+      const q = j.corps().rotation(), p = j.chemin.a(c.s + 3, c.d * 0.5), e = j.etat();
+      const cap = Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.x * q.x)), vise = Math.atan2(p.x - e.x, p.z - e.z);
+      const d = ((vise - cap + 3 * Math.PI) % (2 * Math.PI)) - Math.PI, dd = ((Math.PI + d - j.joueur().angle + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+      j.commande({ x: Math.max(-1, Math.min(1, dd * 4)), pete: true });
+      j.simuler(T); t += T;
+    }
+    j.commande({ x: 0, pete: false });
+    return { res, t, s: j.course().s - sP };
+  }, phi);
+  const bonMoment = await passer(0.27), mauvaisMoment = await passer(0.5);
+  await page.evaluate((d) => window.__radeau.simuler(d + 0.5), Ex.duree);
+  check(bonMoment.res === 'passé', `un joueur seul, parti au bon moment (rondin tout devant, en haut), passe sous le pendule (${bonMoment.t.toFixed(1)} s)`, bonMoment);
+  check(mauvaisMoment.res === 'éclaté', `parti au mauvais moment, le rondin le rattrape : le radeau éclate (${mauvaisMoment.s.toFixed(1)} m de l'axe)`, mauvaisMoment);
+  // Capture : le rondin passe tout en bas, au ras du radeau arrêté 3 m avant l'axe (hippo à l'arrière, hors de sa portée).
+  await page.evaluate(() => { const j = window.__radeau; j.commande({ x: 0, pete: false }); j.placerJoueur(Math.PI); j.placerRadeau(j.obstacles().find((o) => o.type === 'pendule').s - 3, 0, 0.05); });
+  for (let k = 0; k < 140; k++) {
+    await W(100);
+    const a = await page.evaluate(() => window.__radeau.obstacles().find((o) => o.type === 'pendule').angle);
+    if (k > 15 && Math.abs(a) < 12) break;
+  }
+  await page.screenshot({ path: path.join(OUT, 'radeau3d-pendule.png') });
+  check(await page.evaluate(() => !window.__radeau.course().eclate), 'le rondin passe au ras du radeau sans toucher le hippo resté à l\'arrière (capture radeau3d-pendule.png)');
+
+  // Piques (retours après la section 1) : toucher un obstacle à piques fait ÉCLATER le radeau (une mort) ; les obstacles
+  // sans piques (bambous, rochers, borne, berges) poussent seulement.
+  const boum = await page.evaluate((E) => {
+    const j = window.__radeau, T = 1 / 60, out = { piques: j.piques() };
+    // Couloir à piques (1b) : rouleaux sur les deux berges. Le joueur, à droite du radeau, pète → le radeau part à gauche.
+    j.commande({ x: 0, pete: false }); j.placerJoueur(-Math.PI / 2);
+    j.placerRadeau(13.5, 0.3, 0.05); j.simuler(0.5);
+    out.avant = j.course(); j.commande({ pete: true });
+    let n = 0; while (n < 400 && !j.course().eclate) { j.simuler(T); n++; }
+    j.commande({ pete: false });
+    out.t = n * T; out.debut = j.eclatement(); out.corps = j.corps().isEnabled();
+    j.simuler(1.2); out.chute = j.eclatement();
+    j.simuler(E.duree); out.apres = j.course(); out.fin = j.eclatement(); out.corps2 = j.corps().isEnabled();
+    return out;
+  }, Ex);
+  check(boum.piques > 50, `obstacles à piques : ${boum.piques} formes de collision (${cfg.obstacles.piques.tuent.join(', ')})`, boum.piques);
+  check(boum.debut && boum.t < 3 && !boum.debut.radeauVisible && !boum.corps && boum.debut.morceaux >= 20 && boum.debut.hippos.every((h) => !h.surLeRadeau),
+    `le radeau touche un rouleau à piques (${boum.t.toFixed(2)} s) : il éclate en ${boum.debut && boum.debut.morceaux} morceaux, le hippo est projeté`, boum.debut);
+  check(boum.chute && boum.chute.morceauxDansLEau > 0 && boum.chute.hippos.every((h) => h.dans && h.y < h.eau + 0.2 && h.y > h.eau - Ex.flotte - 0.3),
+    'les morceaux et le hippo retombent dans l\'eau', boum.chute);
+  check(!boum.fin && boum.corps2 && boum.apres.morts === boum.avant.morts + 1 && boum.apres.eclatements === boum.avant.eclatements + 1 && !boum.apres.eclate
+    && Math.abs(boum.apres.s - boum.apres.depart) < 0.5,
+    `au bout de ${Ex.duree} s : retour au dernier point de passage (ici le départ), une mort de plus (${boum.apres.morts})`, boum.apres);
+  // Sans piques : un poteau de bambou du bassin de départ (parcours.js : s = 5,6 m, 1,4 m de la berge droite) pousse seulement.
+  const bambou = await page.evaluate(() => {
+    const j = window.__radeau, T = 1 / 60, poteau = j.chemin.a(5.6, -(6 - 1.4));
+    j.commande({ x: 0, pete: false }); j.placerJoueur(Math.PI / 2); // à gauche : son pet pousse le radeau à droite, vers le bambou
+    j.placerRadeau(5.6, -1.2, 0.05); j.simuler(0.5);
+    const avant = j.course(); j.commande({ pete: true });
+    let dmin = 99; for (let k = 0; k < 240; k++) { const e = j.simuler(T); dmin = Math.min(dmin, Math.hypot(e.x - poteau.x, e.z - poteau.z)); }
+    j.commande({ pete: false });
+    return { avant, apres: j.course(), dmin };
+  });
+  check(bambou.apres.eclatements === bambou.avant.eclatements && bambou.apres.morts === bambou.avant.morts && bambou.dmin > 1.75 && bambou.dmin < 2.3,
+    `sans piques, un poteau de bambou arrête le radeau (centre à ${bambou.dmin.toFixed(2)} m du poteau) sans le faire éclater`, bambou);
 
   // Quitter la page : tout s'arrête et la mémoire est libérée.
   await page.getByRole('button', { name: 'Retour' }).click();
@@ -308,7 +449,7 @@ run(async () => {
     coches: await pu.locator('.r3d-barre .r3d-coche').count(), drapeau: await pu.locator('.r3d-barre .r3d-drapeau svg').count(),
     chrono: await pu.locator('.r3d-chrono b').innerText(), noms: await pu.locator('.r3d-nom').allInnerTexts(),
     echap: await pu.locator('.r3d-echap').first().innerText().catch(() => ''), pause: await pu.locator('.r3d-pause').count(),
-    retourPc: await pu.locator('.r3d-retour-pc').innerText().catch(() => ''), retourBouton: await pu.locator('.r3d-retour').count(),
+    retourPc: await pu.locator('.r3d-retour-pc').innerText().catch(() => ''), retourBouton: await pu.locator('.r3d-retour-tactile').count(),
     morts: await pu.locator('.r3d-morts').innerText().catch(() => ''), mortsIcone: await pu.locator('.r3d-morts .ic').count(),
     boites: await pu.locator('.r3d-nom').evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), e.style.visibility]; })),
     zone: await pu.locator('.r3d').evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.right, r.bottom]; }),
@@ -443,6 +584,36 @@ run(async () => {
   check(await t.page.evaluate(() => window.__radeau.course().morts) === mortsT + 1 && await t.page.locator('.r3d-retour-pc').count() === 0
     && /0|1/.test(await t.page.locator('.r3d-morts').innerText()),
     'téléphone : bouton « Retour au dernier point » à l\'écran (une mort de plus au compteur), pas de touche R affichée');
+  // Joystick à l'écran au DOIGT (vrai toucher) : à gauche ET à droite, téléphone debout puis couché. Cause du bug « je ne
+  // peux glisser que vers la droite » : le bouton « Retour au dernier point » avait la même classe que le « Retour » des
+  // menus et s'étirait par-dessus la moitié gauche du joystick (le doigt touchait le bouton, pas le joystick).
+  const cdp = await t.page.context().newCDPSession(t.page);
+  const doigt = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+  const auDoigt = async () => {
+    const s = await t.page.locator('.r3d-stick').boundingBox(), r = await t.page.locator('.r3d-retour-tactile').boundingBox();
+    const sous = await t.page.evaluate((s) => [0.08, 0.3, 0.5, 0.7, 0.92].map((f) => {
+      const e = document.elementFromPoint(s.x + s.width * f, s.y + s.height / 2); return !!(e && e.closest('.r3d-stick'));
+    }), s);
+    const chevauche = !!r && !(r.x + r.width <= s.x || s.x + s.width <= r.x || r.y + r.height <= s.y || s.y + s.height <= r.y);
+    const glisse = async (dx) => {
+      await t.page.evaluate(() => { const j = window.__radeau; j.commande({ x: 0 }); j.placerJoueur(Math.PI); }); await W(120);
+      const a = await t.page.evaluate(() => window.__radeau.joueur(0).angle), cx = s.x + s.width / 2, cy = s.y + s.height / 2;
+      await doigt('touchStart', cx, cy);
+      for (let k = 1; k <= 5; k++) { await doigt('touchMove', cx + (dx * k) / 5, cy); await W(20); }
+      await W(450); const b = await t.page.evaluate(() => window.__radeau.joueur(0).angle);
+      await doigt('touchEnd'); await W(150);
+      return ecA(b - a);
+    };
+    return { sous, chevauche, gauche: await glisse(-45), droite: await glisse(45) };
+  };
+  const debout = await auDoigt(), tailleT = t.page.viewportSize();
+  await t.page.setViewportSize({ width: tailleT.height, height: tailleT.width }); await W(600);
+  const couche = await auDoigt();
+  await t.page.setViewportSize(tailleT); await W(400);
+  for (const [nom, m] of [['debout', debout], ['couché', couche]]) {
+    check(m.sous.every(Boolean) && !m.chevauche && m.gauche < -0.3 && m.droite > 0.3,
+      `téléphone ${nom} : rien ne couvre le joystick (le bouton « Retour au dernier point » est à côté) ; au doigt, il glisse à gauche (${m.gauche.toFixed(2)} rad) et à droite (${m.droite.toFixed(2)} rad)`, m);
+  }
   await t.page.evaluate(() => window.__radeau.simuler(6));
   check(!(await t.page.locator('.r3d-panneau').count()) && !(await t.page.getByRole('button', { name: 'Relâcher le radeau' }).count())
     && await t.page.locator('.r3d-stick').count() === 1 && await t.page.locator('.r3d-pet').count() === 1,
@@ -568,6 +739,10 @@ run(async () => {
   const petManette = await q.page.evaluate(() => window.__radeau.joueurs().map((p) => p.pete));
   await q.page.evaluate(() => { window.__pads[3].buttons[0] = { pressed: false, value: 0 }; }); await W(100);
   check(parManette[2] > 0.3 && parManette.every((b, k) => k === 2 || Math.abs(b) < 1e-9), 'manette 3, joystick à droite : seul le joueur 3 glisse (vers sa droite)', parManette);
+  b0 = await angles4();
+  await q.page.evaluate(() => { window.__pads[2].axes[0] = -1; }); await W(400); await q.page.evaluate(() => { window.__pads[2].axes[0] = 0; }); await W(100);
+  b1 = await angles4(); const aGauche = b1.map((a, k) => ec(a - b0[k]));
+  check(aGauche[2] < -0.3 && aGauche.every((b, k) => k === 2 || Math.abs(b) < 1e-9), 'manette 3, joystick à gauche : seul le joueur 3 glisse (vers sa gauche)', aGauche);
   check(petManette.every((p, k) => p === (k === 3)), 'manette 4, bouton : seul le joueur 4 pète', petManette);
   b0 = await angles4();
   await q.page.evaluate(() => { window.__pads[1].axes[0] = 0.1; }); await W(300); await q.page.evaluate(() => { window.__pads[1].axes[0] = 0; });

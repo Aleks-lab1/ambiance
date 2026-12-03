@@ -90,6 +90,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
 
   /** Met les joueurs sur le radeau : liste = numéros de leurs hippos ; angles (radians) = leurs places (sinon répartis). */
   function installer(liste, angles = null) {
+    nettoyerEclatement(); // un éclatement en cours : les hippos reviennent sur le radeau avant d'être remplacés
     persos.forEach((p) => { visuel.remove(p.groupe); p.liberer(); });
     choix = liste.slice();
     joueurs = creerJoueurs(liste.length, cfg);
@@ -114,6 +115,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
    * sens du chenal (son avant vers l'avant du parcours) et incliné de `inclinaison` degrés.
    */
   function lacher(inclinaison = cfg.radeau.inclinaisonDepart, place = parcours.depart, hauteur = cfg.radeau.hauteurDepart) {
+    nettoyerEclatement();
     if (radeau) monde.removeRigidBody(radeau.corps); // ses formes (et celles des hippos) partent avec lui
     const y = niveau.eau(place.x, place.z) + hauteur;
     radeau = creerRadeauPhysique(R, monde, cfg, { x: place.x, y, z: place.z }, inclinaison, place.cap, FILTRE_RADEAU);
@@ -171,6 +173,134 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
       });
       if (Math.abs(pousse) > 1e-3) j.angle = ecart(j.angle + (Math.sign(pousse) * cfg.obstacles.pousseHippo * dt) / Math.hypot(p.x, p.z));
     });
+  }
+
+  // ---------- Les piques et l'éclatement (retours de l'utilisateur après la section 1, PROVISOIRE) ----------
+  // Le radeau (ou un hippo : config.obstacles.piques.hippos) touche un obstacle à piques → il éclate : il disparaît en
+  // morceaux lancés en l'air, les hippos sont projetés et tombent à l'eau ; au bout de config.obstacles.explosion.duree s,
+  // retour au dernier point de passage (une mort de plus, le chrono continue). Rien de cela n'est visible dans la vidéo.
+  function surLesPiques() {
+    const Pq = cfg.obstacles.piques, obs = niveau.obstacles;
+    let pique = false;
+    const regarde = (col) => {
+      if (pique || !col) return;
+      monde.contactPairsWith(col, (autre) => {
+        if (pique || !obs.tue(autre)) return;
+        monde.contactPair(col, autre, (man) => {
+          for (let k = 0; k < man.numContacts(); k++) if (man.contactDist(k) <= Pq.contact) { pique = true; return; }
+        });
+      });
+    };
+    radeau.formes.forEach(regarde);
+    if (Pq.hippos) formesHippos.forEach(regarde);
+    return pique;
+  }
+  let eclatement = null, eclatements = 0;
+  const morceauxGeo = [], morceauxMat = [];
+  /** Géométries et matières des morceaux du radeau (faites une seule fois) : bouts du tube, du boudin, planches. */
+  function preparerMorceaux() {
+    if (morceauxGeo.length) return;
+    const F = cfg.radeau.forme, K = cfg.couleurs.radeau;
+    const arc = (R, r, a) => new THREE.TorusGeometry(R, r, 6, 4, a).rotateZ(-a / 2).rotateX(Math.PI / 2).translate(-R, 0, 0);
+    const Rt = (F.tube.interieur + F.tube.exterieur) / 2, rt = (F.tube.exterieur - F.tube.interieur) / 2;
+    morceauxGeo.push(arc(Rt, rt, (Math.PI * 2) / 10 * 0.9), arc(F.boudin.axe, F.boudin.rayon, (Math.PI * 2) / 10 * 0.9), new THREE.BoxGeometry(1, 0.06, 0.34));
+    morceauxMat.push(...[K.tube, K.boudin, K.plancher].map((c) => new THREE.MeshLambertMaterial({ color: c })));
+  }
+  const auHasard = ([a, b]) => a + Math.random() * (b - a);
+  const vLocal = new THREE.Vector3(), qPiece = new THREE.Quaternion(), axeY = new THREE.Vector3(0, 1, 0);
+  function eclater() {
+    const E = cfg.obstacles.explosion, F = cfg.radeau.forme, vr = radeau.corps.linvel();
+    preparerMorceaux();
+    eclatements++;
+    // Les pets s'arrêtent, plus personne ne commande.
+    joueurs.forEach((j) => { j.pete = false; });
+    lu.forEach((o) => { o.x = 0; o.pete = false; });
+    if (!silence) sons.joueurs(joueurs, lu);
+    radeau.corps.setEnabled(false); // le radeau ne touche plus rien (ses formes et celles des hippos)
+    // Le dessin à la place du radeau au moment du choc (entre deux images, ou dans simuler(), il peut être en retard).
+    visuel.position.copy(apres.p); visuel.quaternion.copy(apres.q);
+    joueurs.forEach((j, i) => { const pl = placeDessin(j.angle, cfg); persos[i].groupe.position.set(pl.x, pl.y, pl.z); persos[i].groupe.rotation.set(0, j.angle + Math.PI, 0); });
+    visuel.updateMatrixWorld(true);
+    const c = visuel.position, morceaux = [];
+    const lance = (geo, mat, x, y, z, a) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.copy(visuel.localToWorld(vLocal.set(x, y, z)));
+      m.quaternion.copy(visuel.quaternion).multiply(qPiece.setFromAxisAngle(axeY, a));
+      rendu.scene.add(m);
+      const dx = m.position.x - c.x, dz = m.position.z - c.z, l = Math.hypot(dx, dz) || 1, va = auHasard(E.vitesse);
+      morceaux.push({ m, v: new THREE.Vector3((dx / l) * va + vr.x * 0.4, auHasard(E.monte), (dz / l) * va + vr.z * 0.4),
+        w: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(), vw: E.tourne * (0.5 + Math.random() / 2), dans: false });
+      return m;
+    };
+    const Rt = (F.tube.interieur + F.tube.exterieur) / 2, yt = (F.tube.haut + F.tube.bas) / 2;
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * Math.PI * 2, b = a + Math.PI / 10;
+      lance(morceauxGeo[0], morceauxMat[0], Rt * Math.cos(a), yt, Rt * Math.sin(a), -a);
+      lance(morceauxGeo[1], morceauxMat[1], F.boudin.axe * Math.cos(b), F.boudin.hauteur, F.boudin.axe * Math.sin(b), -b);
+    }
+    for (let k = -2; k <= 2; k++) { // planches du plancher, chacune à sa longueur
+      const z = k * 0.42, L = 2 * Math.sqrt(Math.max(0.1, F.plancher.rayon ** 2 - z * z));
+      lance(morceauxGeo[2], morceauxMat[2], 0, F.plancher.haut, z, 0).scale.x = L * 0.9;
+    }
+    // Les hippos quittent le radeau (même place à l'écran) et sont projetés vers l'extérieur.
+    const hippos = persos.map((p) => {
+      rendu.scene.attach(p.groupe);
+      const dx = p.groupe.position.x - c.x, dz = p.groupe.position.z - c.z, l = Math.hypot(dx, dz) || 1;
+      return { p, v: new THREE.Vector3((dx / l) * E.hippoVitesse + vr.x * 0.4, E.hippoMonte, (dz / l) * E.hippoVitesse + vr.z * 0.4),
+        w: new THREE.Vector3(-dz / l, 0, dx / l), vw: E.hippoTourne, dans: false, t: Math.random() * 6 };
+    });
+    // Chacun retombe dans l'eau du chenal, jamais sur la berge (il y serait caché sous le sol) : on vise le point d'arrivée
+    // prévu, ramené à `bord` m à l'intérieur du chenal.
+    const vise = (o, flotte, bord) => {
+      const obj = o.m || o.p.groupe, y = obj.position.y, e = niveau.eau(obj.position.x, obj.position.z);
+      const T = (o.v.y + Math.sqrt(o.v.y * o.v.y + 2 * g * Math.max(0, y - (e - flotte)))) / g;
+      const lx = obj.position.x + o.v.x * T, lz = obj.position.z + o.v.z * T;
+      const l = chemin.localiser(lx, lz, suivi.indice, 10), lim = chemin.a(l.s).largeur / 2 - bord;
+      if (Math.abs(l.d) <= lim) return;
+      const cible = chemin.a(l.s, Math.sign(l.d) * lim);
+      o.v.x = (cible.x - obj.position.x) / T; o.v.z = (cible.z - obj.position.z) / T;
+    };
+    const g = cfg.physique.gravite;
+    morceaux.forEach((o) => vise(o, 0.08, 0.3));
+    hippos.forEach((o) => vise(o, E.flotte, 0.9));
+    visuel.visible = false;
+    eclatement = { t: 0, morceaux, hippos };
+  }
+  /** Un pas pendant l'éclatement : morceaux et hippos tombent puis flottent ; à la fin, retour au dernier point. */
+  function pasEclatement(dt) {
+    const E = cfg.obstacles.explosion, g = cfg.physique.gravite;
+    const tombe = (o, flotte) => {
+      const obj = o.m || o.p.groupe;
+      if (!o.dans) {
+        o.v.y -= g * dt;
+        obj.position.addScaledVector(o.v, dt);
+        obj.rotateOnWorldAxis(o.w, o.vw * dt);
+        const e = niveau.eau(obj.position.x, obj.position.z);
+        if (obj.position.y <= e - flotte && o.v.y < 0) {
+          o.dans = true; obj.position.y = e - flotte; o.v.y = 0;
+          if (o.p && eclat >= 1) { eclat = 0; anneau.position.set(obj.position.x, e + 0.02, obj.position.z); } // éclaboussure
+        }
+        return;
+      }
+      // Dans l'eau : il flotte et ralentit ; un morceau tourne encore un peu, un hippo reste sur le dos et se balance.
+      const amorti = Math.exp(-1.6 * dt);
+      o.v.x *= amorti; o.v.z *= amorti; o.vw *= amorti;
+      obj.position.x += o.v.x * dt; obj.position.z += o.v.z * dt;
+      if (o.m) obj.rotateOnWorldAxis(o.w, o.vw * dt);
+      if (o.p) { o.t += dt; obj.position.y = niveau.eau(obj.position.x, obj.position.z) - flotte + Math.sin(o.t * 3) * 0.04; }
+    };
+    for (const o of eclatement.morceaux) tombe(o, 0.08);
+    for (const o of eclatement.hippos) tombe(o, E.flotte);
+    eclatement.t += dt;
+    if (eclatement.t >= E.duree) { nettoyerEclatement(); mourir(); }
+  }
+  /** Fin de l'éclatement : morceaux retirés, hippos remis sur le radeau (à leur place), radeau de nouveau visible. */
+  function nettoyerEclatement() {
+    if (!eclatement) return;
+    for (const o of eclatement.morceaux) rendu.scene.remove(o.m);
+    for (const o of eclatement.hippos) { visuel.add(o.p.groupe); o.p.groupe.rotation.set(0, 0, 0); }
+    visuel.visible = true;
+    eclatement = null;
   }
 
   // ---------- La course (PROVISOIRE, SPEC.md §27) : chrono, points de passage, arrivée ----------
@@ -248,6 +378,14 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
 
   /** Un pas de physique (durée fixe dt). */
   function pas(dt) {
+    if (eclatement) { // le radeau a éclaté : seuls les obstacles bougent, le chrono continue
+      niveau.maj(tempsPas + dt);
+      monde.step();
+      tempsPas += dt;
+      if (mode === 'jeu' && chronoParti) chrono += dt;
+      pasEclatement(dt);
+      return;
+    }
     photo(avant);
     const sec = info.immersion === 0;
     info = flottaison(radeau, cfg, niveau.eau);
@@ -271,6 +409,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     pousseHippos(dt);
     photo(apres);
     course(dt);
+    if (mode === 'jeu' && surLesPiques()) eclater();
   }
 
   // ---------- Caméra : derrière et au-dessus du radeau, dans le sens du chenal ; elle suit en douceur ----------
@@ -353,7 +492,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
 
   // ---------- Écrans : titre, partie, pause ----------
   const surPause = () => { if (mode === 'jeu') onPause(); };
-  const surRetour = () => { if (mode === 'jeu') mourir(); };
+  const surRetour = () => { if (mode === 'jeu' && !eclatement) mourir(); };
   function libererCommandes() { if (ui) { ui.liberer(); ui = null; } if (hud) { hud.liberer(); hud = null; } }
   /** Nouvelle partie : les joueurs (hippos choisis) sur le radeau, lâché au départ ; chrono à zéro. */
   function partie(liste) {
@@ -461,7 +600,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     // pas chassés, les mains sur le boudin. Ses fesses rougissent avec le gaz utilisé.
     let maj = false;
     const P = cfg.personnages, kPas = 1 - Math.exp(-10 * dt);
-    joueurs.forEach((j, i) => {
+    if (!eclatement) joueurs.forEach((j, i) => {
       const place = placeDessin(j.angle, cfg), perso = persos[i], m = marche[i];
       const glisse = ecart(j.angle - m.angle); m.angle = j.angle;
       const bouge = Math.abs(glisse) > 1e-5;
@@ -531,7 +670,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     recommencer() { partie(choix); },
     get mode() { return mode; },
     /** La course : progression (0…1), points de passage passés, chrono (s), chrono parti, arrivée, positions (z). */
-    course: () => ({ progression: progression(suivi.s), passes, chrono, parti: chronoParti, arrivee, morts, s: suivi.s, d: suivi.d,
+    course: () => ({ progression: progression(suivi.s), passes, chrono, parti: chronoParti, arrivee, morts, eclatements, eclate: !!eclatement, s: suivi.s, d: suivi.d,
       depart: parcours.depart.s, ligne: parcours.arrivee, points: parcours.points.map((p) => p.s), barre: cfg.parcours.barre.slice() }),
     retour: surRetour,
     /** Tests : pose le radeau sur le chemin (s, d en m), à `hauteur` m au-dessus de l'eau, tourné dans le sens du chenal. */
@@ -539,6 +678,13 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     chemin,
     niveau: () => ({ murs: niveau.murs, longueur: chemin.longueur, obstacles: niveau.obstacles.nombre, hippos: formesHippos.length }),
     obstacles: () => niveau.obstacles.etat(tempsPas),
+    /** Tests : l'éclatement en cours (null sinon) : temps écoulé, morceaux (en l'air / dans l'eau), hippos (hauteur, eau). */
+    eclatement: () => eclatement && {
+      t: eclatement.t, radeauVisible: visuel.visible, morceaux: eclatement.morceaux.length, morceauxDansLEau: eclatement.morceaux.filter((o) => o.dans).length,
+      hippos: eclatement.hippos.map((o) => { const q = o.p.groupe.position; return { x: q.x, y: q.y, z: q.z, eau: niveau.eau(q.x, q.z), dans: o.dans, surLeRadeau: o.p.groupe.parent === visuel }; }),
+    },
+    /** Tests : nombre de formes de collision à piques (elles font éclater le radeau). */
+    piques: () => niveau.obstacles.tueurs(),
     simuler(secondes) {
       const n = Math.round(secondes / cfg.physique.pasFixe);
       for (let i = 0; i < n && mode !== 'pause'; i++) pas(cfg.physique.pasFixe);
@@ -590,6 +736,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
       fini = true; cancelAnimationFrame(raf);
       document.removeEventListener('visibilitychange', auRetour);
       visuel.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
+      nettoyerEclatement(); morceauxGeo.forEach((g) => g.dispose()); morceauxMat.forEach((m) => m.dispose());
       anneau.geometry.dispose(); anneau.material.dispose(); nuages.liberer(); ecume.liberer(); sons.liberer();
       libererCommandes(); niveau.liberer(); monde.free(); rendu.liberer();
     },

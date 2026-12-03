@@ -1220,3 +1220,114 @@ meilleur temps (nouvelle clé).
 3. **Pendule** : est-ce qu'il doit pousser le radeau (comme maintenant), le faire tourner, éjecter les hippos ?
 4. **Caméra** plus haute, comme dans la vidéo ?
 5. **Temps** : après avoir joué, la section 1 est-elle trop longue, trop courte ? (le pilote automatique met 26 à 30 s)
+
+## 30. Section 1 : retours de l'utilisateur après avoir joué (piques, glisse à gauche, pendule), PROVISOIRE, à valider
+
+### Retours de l'utilisateur
+1. **Piques** : toucher des piques fait **éclater le radeau**. C'est une mort : effet d'éclatement simple (morceaux du
+   radeau, les hippos tombent à l'eau), puis retour au dernier point de passage et compteur de morts + 1. Lister les
+   obstacles à piques de la vidéo et dire lesquels tuent ; ceux sans piques poussent seulement. PROVISOIRE ce qui ne se
+   voit pas dans la vidéo. (Remplace la réponse 2 du §29 : « sans mort ».)
+2. **Bug de glisse** : on ne peut glisser que vers la droite, jamais vers la gauche. Trouver la cause, corriger, tester la
+   gauche ET la droite au clavier, au joystick tactile et à la manette.
+3. **Pendule** : il doit bouger d'**avant en arrière** (dans le sens du chenal), pas de droite à gauche, et monter assez
+   haut pour que le radeau passe dessous entre deux passages. Corriger l'orientation, l'amplitude et le rythme.
+4. **Caméra** : parfaite, ne pas la changer.
+
+### 1. Les piques : quels obstacles tuent (images de la vidéo, P1 0-22 s)
+| Obstacle | Piques dans la vidéo ? | Chez nous |
+|---|---|---|
+| Rouleaux violets le long des berges | **oui**, piques blanches bien visibles tout autour | **éclate** |
+| Poteaux sombres (porte du couloir, 8 s) | **oui**, piques sur les faces | **éclate** |
+| Bouées rouges du S (12-16 s) | **oui**, piques blanches | **éclate** |
+| Rondin du pendule (10-13 s) | **oui**, rangées de piques blanches | **éclate** |
+| Poteaux de bambou du bassin de départ | non | pousse |
+| Rochers gris | non | pousse |
+| Borne orange (long virage) | non | pousse |
+| Berges (bande orange + gros bambou) | non | pousse |
+
+- **PROVISOIRE (rien de visible dans la vidéo, le record ne meurt jamais)** : que les piques tuent à chaque contact (même
+  très léger : 1 cm), l'effet d'éclatement, sa durée (1,8 s), et que **les hippos comptent aussi** (un hippo qui touche des
+  piques fait éclater le radeau). Réglages : `config.obstacles.piques` (`tuent`, `hippos`, `contact`) et
+  `config.obstacles.explosion`.
+- **L'éclatement** (`js/radeau/jeu.js`) : le radeau disparaît (sa physique est arrêtée) et se casse en **25 morceaux**
+  (10 bouts du tube turquoise, 10 du boudin pêche, 5 planches) lancés vers l'extérieur et vers le haut, qui tournent et
+  retombent dans l'eau ; les **hippos sont projetés**, basculent et tombent à l'eau (une éclaboussure), où ils flottent ;
+  morceaux et hippos retombent toujours dans le chenal (jamais sous la terre). Au bout de 1,8 s : **retour au dernier
+  point de passage**, une mort de plus, le chrono continue (comme le retour au dernier point). Aucun son ajouté (on ne
+  change pas les sons) : les pets s'arrêtent.
+- Le couloir et le S ont été vérifiés pour qu'il reste toujours un passage : les bouées et un rouleau du S ont été
+  déplacés (bouée du milieu à 1,9 m à gauche, la suivante à 1,8 m à droite, rouleau de droite raccourci), et la ligne
+  droite du point 1 passe de 6 à 7 m de large (avec les rouleaux des deux côtés, 1,6 m de jeu). Passage le plus étroit :
+  0,8 m de jeu pour le centre du radeau, contre un rocher (qui ne fait que pousser).
+
+### 2. Le bug de glisse : la cause
+- **Cause trouvée (écran tactile)** : le bouton « Retour au dernier point » avait la même classe CSS (`r3d-retour`) que le
+  bouton « Retour » des menus, qui est placé en bas à gauche. Sur téléphone, il se retrouvait **étiré par-dessus la moitié
+  gauche du joystick** : en poussant le joystick vers la gauche, le doigt touchait ce bouton (invisible à cet endroit) et
+  non le joystick ; vers la droite, il touchait bien le joystick. Corrigé : le bouton a sa propre classe
+  (`r3d-retour-tactile`), en haut à gauche sous la barre.
+- **Clavier et manette** : je n'ai pas pu reproduire le bug (l'appareil n'était pas indiqué dans le message). Q / D,
+  la touche Q d'un clavier AZERTY (code `KeyA`) et le joystick d'une manette marchaient dans les deux sens. Deux
+  protections ajoutées quand même, pour deux cas qui donnent exactement « seulement à droite » :
+  - une touche relâchée hors de la fenêtre (ou page cachée) restait « enfoncée » : avec D coincée, Q ne fait plus rien
+    (D + Q = immobile). Maintenant, tout est relâché quand la fenêtre perd le focus ou que la page est cachée ;
+  - un appareil reconnu comme manette dont le joystick reste bloqué d'un côté (souris, volant, manette mal reconnue)
+    poussait le joueur en permanence. Maintenant, le joystick d'une manette ne compte qu'après l'avoir vu une fois au
+    milieu.
+- Rappel des touches (inchangées) : joueur 1 = **Q / D** + Espace ; les **flèches** sont au joueur 2 (avec 1 seul
+  joueur, elles ne font rien) ; la croix directionnelle d'une manette n'est pas lue (seul le joystick gauche).
+
+### 3. Le pendule
+- **Vidéo (P1 10-13,6 s)** : rondin violet à piques **en travers du chenal**, au bout de deux longs bras orange ; il
+  balance **dans le sens du chenal** ; à 12,3 s il descend sur le radeau, à 13,3-13,6 s il est **tout en haut, derrière
+  le radeau, plus haut que la caméra** (il remplit le haut de l'image). On ne voit qu'un demi-balancement : ni la durée
+  d'un balancement, ni la hauteur exacte ne se mesurent.
+- **Ce qui a changé** :
+  - **orientation** : le rondin est en travers du chenal (6,6 m, d'une berge à l'autre moins 0,45 m de chaque côté), il
+    balance d'**avant en arrière** autour d'un axe lui aussi en travers du chenal ;
+  - **amplitude** : ± 110° (au lieu de ± 40° de droite à gauche) : aux deux bouts, il passe au-dessus de l'horizontale,
+    centre du rondin à **8,3 m** au-dessus de l'eau (plus haut que la caméra, comme dans la vidéo) ;
+  - **hauteur tout en bas** : centre du rondin à 1,6 m : il **passe juste au-dessus du radeau** (0,3 m au-dessus du
+    boudin) et **fauche les hippos** (1,7 m de haut) : piques → éclatement ;
+  - **rythme** : un aller-retour en **12 s** (va-et-vient régulier, réponse 8 du §29) ; bras de 5 m ; le rondin va vite en
+    bas (5 m/s) et ralentit en haut ;
+  - **ligne droite du pendule** : 16 m au lieu de 8 m, l'axe à 8,5 m de son début (au lieu de 3,5 m) : on peut **attendre le bon moment**
+    6 à 7 m avant l'axe, hors de portée ;
+  - **mouvement** : le rondin suit exactement son arc (corps « cinématique ») et ne peut plus être retardé par le radeau ;
+    l'ancien rondin mené par des forces n'a plus de raison d'être (il ne fait plus que tuer).
+- **Comment le rythme a été choisi (mesuré dans le navigateur, pilote automatique)** : un joueur seul avance à
+  1,5-1,9 m/s (ses fesses le bloquent après 3 s de pet) ; 4 joueurs à 4,5-5,5 m/s. Pour passer, le radeau doit faire
+  environ 13 m pendant un demi-balancement (suivre le rondin qui s'en va, puis sortir avant qu'il revienne).
+  | Réglage | 1 joueur | 4 joueurs |
+  |---|---|---|
+  | ± 80°, 6 s, rondin au ras de l'eau (premier essai) | ne passe jamais | passe 6 fois sur 20 |
+  | ± 110°, 10-18 s, rondin au ras de l'eau | presque jamais (2/20 à 16 s) | — |
+  | **± 110°, 12 s, rondin à hauteur des têtes (choisi)** | **passe 8 fois sur 24 : ≈ 4 s de bons moments pour partir par balancement de 12 s** | passe 18 fois sur 24 : un mauvais moment tue encore |
+
+  Départ arrêté 6,5 m avant l'axe, hippo à l'arrière : un joueur seul passe s'il part quand le rondin est tout devant
+  (en haut) ou tout derrière ; s'il part quand le rondin redescend vers lui, il est fauché.
+- **Pas vérifiable** : la vraie durée d'un balancement, la vraie hauteur des bras et du rondin, et si le rondin du vrai
+  jeu touche le radeau lui-même ou seulement les hippos. Avec le rythme de la vidéo (plus rapide, environ 5-6 s), seul un
+  groupe de 3-4 joueurs pourrait passer.
+
+### Vérifié par les tests (`tests/local/radeau3d.test.cjs`, 176 vérifications)
+- Glisse **à gauche et à droite** : clavier (Q, D, Q d'un clavier AZERTY), touche D restée enfoncée en quittant la
+  fenêtre, joystick à l'écran à la souris, **au doigt sur téléphone debout et couché** (vrai toucher ; rien ne couvre le
+  joystick), manette (axe -1 et +1, aussi pour le joueur 3 d'une partie à 4), manette au joystick bloqué ignorée.
+- Pendule : en travers du chenal, balance dans le sens du chenal (0 cm sur le côté), ± 110°, centre à 8,3 m en haut et
+  1,6 m en bas, au-dessus du radeau mais dans les hippos ; un joueur seul parti au bon moment passe (10,6 s), parti au
+  mauvais moment il éclate ; capture `radeau3d-pendule.png`.
+- Piques : 211 formes de collision à piques ; contre un rouleau, le radeau éclate (25 morceaux, hippo projeté), morceaux
+  et hippo tombent dans l'eau, puis retour au départ (aucun point passé) et une mort de plus ; un poteau de bambou arrête
+  le radeau sans le faire éclater.
+
+### Positions (s, m le long du chenal)
+Pendule 47,8 ; point 1 79,7 ; arrivée PROVISOIRE 93,7. Il reste 1,8 m de terre entre la ligne droite du point 1 et le S.
+
+### Questions à l'utilisateur
+1. Un **hippo** qui touche des piques fait-il éclater le radeau (comme maintenant), ou seulement le radeau lui-même ?
+2. Rythme du pendule : 12 s permet à un joueur seul de passer ; la vidéo semble plus rapide (5-6 s), mais alors il faut
+   être 3 ou 4. Lequel préférer ?
+3. Faut-il un **son** pour l'éclatement (aucun pour l'instant) ?
+4. Faut-il lire aussi la **croix directionnelle** des manettes (en plus du joystick) ?

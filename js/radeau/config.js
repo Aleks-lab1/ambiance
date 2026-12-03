@@ -319,26 +319,37 @@ export const CONFIG = {
   },
 
   // ---------- Les obstacles (PARCOURS.md partie 3 ; places : js/radeau/parcours.js ; couleurs : COULEURS.obstacles) ----------
-  // Tout est PROVISOIRE : tailles estimées sur la vidéo par rapport au radeau (3 m de large). Toucher un obstacle = une
-  // collision qui pousse le radeau et les hippos, sans mort (réponse 2) ; bouées et poteaux fixes (réponses 9 et 10) ;
-  // ce qui bouge a un mouvement simple et régulier (réponse 8).
+  // Tout est PROVISOIRE : tailles estimées sur la vidéo par rapport au radeau (3 m de large). Toucher des PIQUES fait
+  // éclater le radeau (une mort, retour au dernier point : retours de l'utilisateur après la section 1) ; les obstacles
+  // sans piques poussent seulement (collision). Bouées et poteaux fixes (réponses 9 et 10) ; ce qui bouge a un mouvement
+  // simple et régulier (réponse 8).
   obstacles: {
     bambouEau: { rayon: 0.3, rayonFin: 0.19, hauteur: 2.3, hauteurFin: 1.7, noeuds: 0.75 }, // poteaux de bambou du départ (m)
     rouleau: { rayon: 0.3, hauteur: 0.22, piques: 0.3, piqueRayon: 0.1, ecart: 0.55, collision: 0.42 }, // axe à 0,22 m au-dessus de l'eau
     poteauPiques: { largeur: 0.6, epaisseur: 0.6, hauteur: 2.4, piques: 0.28, piqueRayon: 0.09 },
     bouee: { petite: 0.45, moyenne: 0.65, hauteur: 0.05 }, // rayons (m), hauteur de la base au-dessus de l'eau
     borne: { rayon: 0.45, hauteur: 1.1 },
-    // Pendule : axe au-dessus du milieu du chenal, rondin au bout de deux bras de `bras` m, son centre `bas` m au-dessus de
-    // l'eau tout en bas (au ras de l'eau) ; il balance de ± `amplitude` degrés en `periode` s (va-et-vient régulier,
-    // réponse 8). La vidéo montre qu'il passe d'un bord au milieu en moins d'une seconde. C'est un vrai rondin de `masse` kg
-    // mené sur son arc par des forces limitées : sur le côté `force` fois ce qu'il faut sans obstacle, vers le haut `porte`
-    // fois (il ne soulève pas le radeau) ; `raideur` (rad/s) : avec quelle force il revient sur son arc après un choc, au
-    // plus `appui` fois ce qu'il faut sans obstacle (bloqué contre le radeau, il appuie peu au lieu de l'écraser) ;
-    // `dessous` : sa forme de collision descend d'autant sous le rondin (sous l'eau), pour pousser le radeau à plat.
-    pendule: { bras: 6, bas: 0.6, longueur: 4.2, rayon: 0.45, piques: 0.36, piqueRayon: 0.12, amplitude: 40, periode: 4,
-      masse: 150, force: 1.5, porte: 1.2, appui: 0.2, raideur: 10, frottement: 0.1, dessous: 1 },
-    // Les hippos sont touchés eux aussi (une capsule autour de chacun, attachée au radeau) : poussés par un obstacle, ils
-    // glissent le long du bord (m/s).
+    // Pendule (vidéo P1 10-13 s) : rondin à piques couché EN TRAVERS du chenal, de `marge` m de chaque berge, au bout de deux
+    // bras de `bras` m qui pendent d'un axe en hauteur, lui aussi en travers du chenal. Il balance d'AVANT en ARRIÈRE (dans
+    // le sens du chenal), de ± `amplitude` degrés en `periode` s (va-et-vient régulier, réponse 8). Tout en bas, son centre
+    // est à `bas` m au-dessus de l'eau : le rondin frôle le boudin (0,3 m au-dessus) et fauche les hippos (ils font 1,7 m) ;
+    // aux deux bouts de sa course il monte très haut (8,3 m, plus haut que la caméra), comme à 13,3 s dans la vidéo. On
+    // passe dessous entre deux passages : réglé pour qu'un joueur seul (1,5 à 1,9 m/s) ait environ 4 s de bons moments
+    // pour partir, en attendant 6 à 7 m avant l'axe (mesuré au pilote automatique). La vidéo ne montre qu'un
+    // demi-balancement, sans durée lisible : amplitude, rythme et hauteurs PROVISOIRES.
+    pendule: { bras: 5, bas: 1.6, marge: 0.45, rayon: 0.45, piques: 0.36, piqueRayon: 0.12, amplitude: 110, periode: 12 },
+    // Les piques (retours de l'utilisateur après la section 1) : les obstacles à piques de la vidéo (rouleaux violets,
+    // poteaux sombres, bouées rouges, rondin du pendule) font éclater le radeau quand le radeau (ou un hippo, si `hippos`)
+    // les touche à moins de `contact` m. Les autres (bambous, rochers, borne, berges) poussent seulement. PROVISOIRE : la
+    // vidéo du record ne montre aucune mort.
+    piques: { tuent: ['rouleau', 'poteauPiques', 'bouee', 'pendule'], hippos: true, contact: 0.01 },
+    // Éclatement (PROVISOIRE, rien de visible dans la vidéo) : le radeau disparaît en `morceaux` (bouts du tube turquoise, du
+    // boudin et du plancher) lancés vers l'extérieur (`vitesse` m/s) et vers le haut (`monte` m/s), les hippos sont projetés
+    // (`hippoVitesse`, `hippoMonte`), basculent sur le dos (`hippoTourne` rad/s) et tombent à l'eau où ils flottent (pieds
+    // `flotte` m sous l'eau) ; au bout de `duree` s, retour au dernier point de passage.
+    explosion: { duree: 1.8, vitesse: [2, 4.5], monte: [2.5, 5], tourne: 9, hippoVitesse: 2.2, hippoMonte: 3.5, hippoTourne: 1.5, flotte: 0.25 },
+    // Les hippos sont touchés eux aussi (une capsule autour de chacun, attachée au radeau) : poussés par un obstacle sans
+    // piques, ils glissent le long du bord (m/s).
     hippo: { rayon: 0.34, hauteur: 1.45 },
     pousseHippo: 2.5,
   },

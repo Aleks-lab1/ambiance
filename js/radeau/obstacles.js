@@ -1,11 +1,12 @@
 // Jeu du radeau : les OBSTACLES du parcours (PARCOURS.md, partie 3), physique (Rapier) + dessin (Three.js).
-// Réponses de l'utilisateur (PROVISOIRES) : toucher un obstacle ou des piques = une collision qui pousse le radeau et les
-// hippos, sans mort ; les bouées et poteaux sont fixes ; les obstacles qui bougent ont un mouvement simple et régulier.
+// Retours de l'utilisateur (PROVISOIRES) : toucher des PIQUES fait éclater le radeau (config.obstacles.piques : rouleaux,
+// poteaux sombres, bouées, pendule) ; les obstacles sans piques (bambous, rochers, borne) poussent seulement le radeau et
+// les hippos ; les bouées et poteaux sont fixes ; les obstacles qui bougent ont un mouvement simple et régulier.
 // Section 1 : poteaux de bambou dans l'eau, rouleaux à piques le long des berges, poteaux sombres à piques, rochers gris,
-// bouées rouges à piques, borne orange, pendule (rondin à piques au bout de deux longs bras, qui balance d'un bord à l'autre).
+// bouées rouges à piques, borne orange, pendule (rondin à piques en travers du chenal, qui balance d'avant en arrière).
 // Tailles et mouvements : config.obstacles ; couleurs : config.couleurs.obstacles ; places : js/radeau/parcours.js.
-// Les obstacles fixes sont des formes de collision sur un seul corps fixe ; ceux qui bougent sont de vrais corps pesants,
-// menés sur leur mouvement régulier par une force limitée (ils poussent ce qu'ils touchent et en sont un peu freinés).
+// Les obstacles fixes sont des formes de collision sur un seul corps fixe ; ceux qui bougent sont des corps cinématiques
+// menés exactement sur leur mouvement (leurs piques tuent : ils n'ont pas à pousser le radeau).
 import { GROUPES, groupes } from './groupes.js';
 
 const ENTRE = groupes(GROUPES.obstacle, GROUPES.radeau | GROUPES.hippo); // un obstacle touche le radeau et les hippos
@@ -16,7 +17,14 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste }) {
   const mat = (c, plat = false) => { const k = c + plat; if (!mats.has(k)) mats.set(k, new THREE.MeshLambertMaterial({ color: c, flatShading: plat })); return mats.get(k); };
   const geo = (g) => { geos.push(g); return g; };
   const fixe = monde.createRigidBody(R.RigidBodyDesc.fixed());
-  const coll = (desc, corps = fixe) => monde.createCollider(desc.setCollisionGroups(ENTRE).setFriction(0.4).setRestitution(0.2), corps);
+  // Formes de collision des obstacles à piques (config.obstacles.piques.tuent) : les toucher fait éclater le radeau.
+  const tueurs = new Set(), tuent = new Set(O.piques.tuent);
+  let typeEnCours = '';
+  const coll = (desc, corps = fixe) => {
+    const c = monde.createCollider(desc.setCollisionGroups(ENTRE).setFriction(0.4).setRestitution(0.2), corps);
+    if (tuent.has(typeEnCours)) tueurs.add(c.handle);
+    return c;
+  };
   const qY = (a) => ({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) });
   const v = new THREE.Vector3(), q = new THREE.Quaternion(), m4 = new THREE.Matrix4(), un = new THREE.Vector3(1, 1, 1), haut = new THREE.Vector3(0, 1, 0);
 
@@ -40,6 +48,7 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste }) {
   const mobiles = []; // obstacles qui bougent : { maj(t) avant un pas de physique, dessin(t) à chaque image, etat() }
 
   for (const o of liste) {
+    typeEnCours = o.type;
     if (o.type === 'bambouEau') {
       // Poteau de bambou planté dans l'eau (vidéo P1 0-2 s) : vert, nœuds plus foncés ; 3 gros à droite, des plus fins à gauche.
       const B = O.bambouEau, p = ou(o), r = o.fin ? B.rayonFin : B.rayon, h = o.fin ? B.hauteurFin : B.hauteur, bas = -1;
@@ -134,103 +143,73 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste }) {
   }
 
   /**
-   * Pendule (vidéo P1 10-12 s) : un rondin violet à piques, couché dans le sens du chenal, embouts turquoise au centre
-   * orange, tenu à chaque bout par un long bras orange qui descend d'un axe en hauteur (au-dessus du milieu du chenal).
-   * Il balance d'un bord à l'autre, au ras de l'eau : va-et-vient régulier (sinus), PROVISOIRE (réponse 8).
-   * Physique : un vrai rondin pesant (config.obstacles.pendule.masse), sans rotation, mené sur l'arc du balancier par des
-   * forces LIMITÉES : sur le côté, `force` fois ce qu'il faut sans obstacle (il pousse le radeau et les hippos par son élan,
-   * et en est freiné) ; vers le haut, seulement `porte` fois ce qu'il faut (il ne peut pas soulever le radeau).
-   * Essais : rondin déplacé de force ou sur une charnière → il soulevait le bord du radeau en remontant et le retournait.
+   * Pendule (vidéo P1 10-13 s) : un rondin violet à piques couché EN TRAVERS du chenal (presque d'une berge à l'autre),
+   * embouts turquoise au centre orange, tenu à chaque bout par un long bras orange qui pend d'un axe en hauteur, lui aussi
+   * en travers du chenal. Il balance d'AVANT en ARRIÈRE (dans le sens du chenal) : au ras de l'eau tout en bas, haut
+   * au-dessus du radeau aux deux bouts de sa course (on passe dessous au bon moment). Va-et-vient régulier (sinus),
+   * PROVISOIRE (réponse 8). Ses piques tuent : il est mené exactement sur son arc (corps cinématique), sans force.
    */
   function pendule(o) {
     const P = O.pendule, p = chemin.a(o.s), H = P.bras + P.bas; // H : hauteur de l'axe au-dessus de l'eau
+    const long = p.largeur - 2 * P.marge;                         // longueur du rondin : la largeur du chenal moins les marges
     const amp = (P.amplitude * Math.PI) / 180, w = (2 * Math.PI) / P.periode, ph = ((o.phase || 0) * Math.PI) / 180;
-    const nx = Math.cos(p.cap), nz = -Math.sin(p.cap), tx = Math.sin(p.cap), tz = Math.cos(p.cap); // côté (+ = gauche), sens du chenal
-    // Où doit être le rondin au temps t : décalage sur le côté (l) et hauteur (y), vitesses et accélérations.
-    const voulu = (t) => {
-      const th = amp * Math.sin(w * t + ph), om = amp * w * Math.cos(w * t + ph), al = -amp * w * w * Math.sin(w * t + ph);
-      const sn = Math.sin(th), cs = Math.cos(th);
-      return { th, l: P.bras * sn, y: H - P.bras * cs, vl: P.bras * cs * om, vy: P.bras * sn * om,
-        al: P.bras * (cs * al - sn * om * om), ay: P.bras * (sn * al + cs * om * om) };
-    };
-    const v0 = voulu(0), m = P.masse;
-    const corps = monde.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(p.x + nx * v0.l, v0.y, p.z + nz * v0.l).setRotation(qY(p.cap))
-      .lockRotations().setGravityScale(0).setCanSleep(false).setLinearDamping(0).setLinvel(nx * v0.vl, v0.vy, nz * v0.vl));
-    // Forme de collision : une boîte aux flancs droits, de la largeur du rondin (piques comptées en partie), qui descend
-    // `dessous` m sous le rondin (partie cachée sous l'eau) : le rondin touche le flanc du radeau à plat et le pousse sur le
-    // côté, sans passer sous son bord pour le soulever (essai avec un cylindre : le radeau se retournait).
-    const rCol = P.rayon + P.piques * 0.6;
-    coll(R.ColliderDesc.cuboid(rCol, rCol + P.dessous / 2, P.longueur / 2).setTranslation(0, -P.dessous / 2, 0).setMass(m), corps)
-      .setFriction(P.frottement);
-    // Forces sur le côté : celle d'un balancier régulier À L'ENDROIT OÙ EST le rondin (angle'' = -w² × angle : sans
-    // obstacle, il suit exactement le va-et-vient voulu), plus un rappel vers le mouvement voulu (ressort amorti de
-    // pulsation `raideur`) limité à `appui` fois le plus grand besoin : bloqué par le radeau, il appuie peu au lieu de
-    // l'écraser, puis se recale en quelques allers-retours. Vers le haut : il reste sur son arc (cercle autour de l'axe).
-    const kp = m * P.raideur * P.raideur, kd = 2 * m * P.raideur;
-    const besoinCote = m * P.bras * amp * w * w, besoinHaut = m * P.bras * amp * amp * w * w;
-    const fCote = P.force * besoinCote, fHaut = P.porte * besoinHaut, fSens = 20 * besoinCote;
-    const rCote = P.appui * besoinCote;
-    const borne = (x, b) => Math.max(-b, Math.min(b, x));
-    const ici = () => { const r = corps.translation(); const dx = r.x - p.x, dz = r.z - p.z; return { l: dx * nx + dz * nz, y: r.y, t: dx * tx + dz * tz }; };
-    let avant = ici(), apres = avant, ecartMax = 0;
-    // Dessin : un groupe à l'axe (tourné dans le sens du chenal) ; dedans, le balancier (tourné vers le rondin), ses bras
-    // (étirés jusqu'au rondin) et le rondin lui-même (à sa vraie distance de l'axe).
-    const gr = new THREE.Group(), balance = new THREE.Group(), lesBras = new THREE.Group(), bout = new THREE.Group();
-    gr.position.set(p.x, H, p.z); gr.rotation.y = p.cap; gr.add(balance); balance.add(lesBras, bout); scene.add(gr); objets.push(gr);
-    const zb = P.longueur / 2 - 0.15; // les bras tiennent le rondin près de ses bouts
-    balance.add(new THREE.Mesh(geo(new THREE.BoxGeometry(0.5, 0.5, P.longueur + 0.5)), mat(K.embout, true))); // l'axe, en haut
+    const tx = Math.sin(p.cap), tz = Math.cos(p.cap);              // sens du chenal (+ = vers l'avant du parcours)
+    const angle = (t) => amp * Math.sin(w * t + ph);               // > 0 : parti vers l'avant
+    const centre = (th) => ({ x: p.x + tx * P.bras * Math.sin(th), y: H - P.bras * Math.cos(th), z: p.z + tz * P.bras * Math.sin(th) });
+    let thAvant = angle(0), thApres = thAvant;
+    const corps = monde.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(centre(thAvant).x, centre(thAvant).y, centre(thAvant).z)
+      .setRotation(qY(p.cap)));
+    // Forme de collision : un cylindre couché en travers du chenal (axe x du rondin), piques comptées en partie.
+    const rCol = P.rayon + P.piques * 0.6, s2 = Math.SQRT1_2;
+    coll(R.ColliderDesc.cylinder(long / 2 + 0.15, rCol).setRotation({ x: 0, y: 0, z: s2, w: s2 }), corps);
+    // Dessin : un groupe à l'axe (tourné dans le sens du chenal) ; dedans, le balancier qui tourne autour de l'axe (x).
+    const gr = new THREE.Group(), balance = new THREE.Group();
+    gr.position.set(p.x, H, p.z); gr.rotation.y = p.cap; gr.add(balance); scene.add(gr); objets.push(gr);
+    const xb = long / 2 - 0.15; // les bras tiennent le rondin près de ses bouts
+    gr.add(new THREE.Mesh(geo(new THREE.BoxGeometry(long + 0.5, 0.5, 0.5)), mat(K.embout, true))); // l'axe, en haut
     for (const sg of [-1, 1]) {
       const bras = new THREE.Mesh(geo(new THREE.CylinderGeometry(0.16, 0.2, P.bras, 8)), mat(K.bras));
-      bras.position.set(0, -P.bras / 2, sg * zb); lesBras.add(bras);
+      bras.position.set(sg * xb, -P.bras / 2, 0); balance.add(bras);
     }
-    // Rondin à 8 pans, couché dans le sens du chenal, embouts turquoise (anneau) avec un centre orange.
-    bout.add(new THREE.Mesh(geo(new THREE.CylinderGeometry(P.rayon, P.rayon, P.longueur, 8).rotateX(Math.PI / 2)), mat(K.rondin, true)));
+    // Rondin à 8 pans, couché en travers, embouts turquoise (anneau) avec un centre orange.
+    const bout = new THREE.Group();
+    bout.position.y = -P.bras; balance.add(bout);
+    bout.add(new THREE.Mesh(geo(new THREE.CylinderGeometry(P.rayon, P.rayon, long, 8).rotateZ(Math.PI / 2)), mat(K.rondin, true)));
     for (const sg of [-1, 1]) {
-      const e = new THREE.Mesh(geo(new THREE.CylinderGeometry(P.rayon * 1.12, P.rayon * 1.12, 0.3, 8).rotateX(Math.PI / 2)), mat(K.embout, true));
-      e.position.set(0, 0, sg * (P.longueur / 2 + 0.1)); bout.add(e);
-      const c = new THREE.Mesh(geo(new THREE.CylinderGeometry(P.rayon * 0.55, P.rayon * 0.55, 0.32, 12).rotateX(Math.PI / 2)), mat(K.emboutCentre));
-      c.position.set(0, 0, sg * (P.longueur / 2 + 0.12)); bout.add(c);
+      const e = new THREE.Mesh(geo(new THREE.CylinderGeometry(P.rayon * 1.12, P.rayon * 1.12, 0.3, 8).rotateZ(Math.PI / 2)), mat(K.embout, true));
+      e.position.set(sg * (long / 2 + 0.1), 0, 0); bout.add(e);
+      const c = new THREE.Mesh(geo(new THREE.CylinderGeometry(P.rayon * 0.55, P.rayon * 0.55, 0.32, 12).rotateZ(Math.PI / 2)), mat(K.emboutCentre));
+      c.position.set(sg * (long / 2 + 0.12), 0, 0); bout.add(c);
     }
     // Piques du rondin : rangées tout autour, en quinconce.
-    const pr = [], n = Math.floor((P.longueur - 0.4) / 0.42);
+    const pr = [], n = Math.floor((long - 0.4) / 0.42);
     for (let k = 0; k <= n; k++) {
-      const z = -P.longueur / 2 + 0.2 + k * 0.42;
+      const x = -long / 2 + 0.2 + k * 0.42;
       for (let j = 0; j < 6; j++) {
-        const a = (j / 6) * Math.PI * 2 + (k % 2 ? Math.PI / 6 : 0), dx = Math.cos(a), dy = Math.sin(a);
-        q.setFromUnitVectors(haut, v.set(dx, dy, 0));
-        pr.push(m4.clone().compose(new THREE.Vector3(dx * (P.rayon + P.piques / 2), dy * (P.rayon + P.piques / 2), z), q.clone(), new THREE.Vector3(P.piqueRayon, P.piques, P.piqueRayon)));
+        const a = (j / 6) * Math.PI * 2 + (k % 2 ? Math.PI / 6 : 0), dy = Math.cos(a), dz = Math.sin(a);
+        q.setFromUnitVectors(haut, v.set(0, dy, dz));
+        pr.push(m4.clone().compose(new THREE.Vector3(x, dy * (P.rayon + P.piques / 2), dz * (P.rayon + P.piques / 2)), q.clone(), new THREE.Vector3(P.piqueRayon, P.piques, P.piqueRayon)));
       }
     }
     const pp = new THREE.InstancedMesh(geoCone, mat(K.pique), pr.length);
     pr.forEach((mm, i) => pp.setMatrixAt(i, mm)); pp.computeBoundingSphere(); bout.add(pp);
     gr.userData.obstacle = 'pendule';
-    const angleDe = (e) => Math.atan2(e.l, H - e.y);
+    const dessine = (th) => { balance.rotation.x = -th; }; // rotation autour de x de -th : le rondin part vers +z (l'avant)
+    dessine(thAvant);
     return {
-      /** Avant un pas (t = temps du monde à la fin du pas) : les forces qui le mènent pendant ce pas. */
+      /** Avant un pas (t = temps du monde à la fin du pas) : sa place à la fin de ce pas. */
       maj(t) {
-        avant = apres = ici();
-        const c = voulu(t), vv = corps.linvel(), vl = vv.x * nx + vv.z * nz, vt = vv.x * tx + vv.z * tz;
-        ecartMax = Math.max(ecartMax, Math.abs(angleDe(avant) - voulu(t - 1 / 60).th));
-        const th = Math.asin(borne(avant.l / P.bras, 0.99)), cs = Math.cos(th), om = vl / (P.bras * cs);
-        const al = P.bras * (-w * w * th * cs - Math.sin(th) * om * om);              // balancier régulier, là où il est
-        const yArc = H - P.bras * cs, vyArc = P.bras * Math.sin(th) * om, ay = P.bras * om * om * cs;
-        const fl = borne(m * al + borne(kp * (c.l - avant.l) + kd * (c.vl - vl), rCote), fCote);
-        const fy = borne(m * ay + kp * (yArc - avant.y) + kd * (vyArc - vv.y), fHaut);
-        const ft = borne(-kp * avant.t - kd * vt, fSens);
-        corps.resetForces(true);
-        corps.addForce({ x: nx * fl + tx * ft, y: fy, z: nz * fl + tz * ft }, true);
+        thAvant = thApres; thApres = angle(t);
+        const c = centre(thApres);
+        corps.setNextKinematicTranslation(c);
       },
       /** À chaque image : dessiné entre sa place d'avant et d'après le dernier pas (alpha : 0…1). */
-      dessin(alpha) {
-        apres = ici();
-        const l = avant.l + (apres.l - avant.l) * alpha, y = avant.y + (apres.y - avant.y) * alpha, dist = Math.hypot(l, H - y);
-        balance.rotation.z = Math.atan2(l, H - y); lesBras.scale.y = dist / P.bras; bout.position.y = -dist;
-      },
-      /** Centre du rondin dans le monde (angle > 0 : il est parti vers la gauche du chenal) et décalage sur le côté (d). */
-      etat(t) {
-        const e = ici(), r = corps.translation();
-        return { type: 'pendule', s: o.s, angle: (angleDe(e) * 180) / Math.PI, cible: (voulu(t).th * 180) / Math.PI,
-          ecartMax: (ecartMax * 180) / Math.PI, d: e.l, x: r.x, y: r.y, z: r.z, sens: e.t };
+      dessin(alpha) { dessine(thAvant + (thApres - thAvant) * alpha); },
+      /** Tests : angle (degrés, > 0 = vers l'avant), centre du rondin, son avance le long du chenal (m), sa longueur. */
+      etat() {
+        const r = corps.translation();
+        return { type: 'pendule', s: o.s, angle: (thApres * 180) / Math.PI, x: r.x, y: r.y, z: r.z,
+          avance: P.bras * Math.sin(thApres), hauteur: r.y, longueur: long, rayon: rCol, periode: P.periode };
       },
     };
   }
@@ -252,6 +231,9 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste }) {
     dessin(alpha) { for (const o of mobiles) o.dessin(alpha); },
     /** Tests : état des obstacles qui bougent. */
     etat: (t) => mobiles.map((o) => o.etat(t)),
+    /** Vrai si cette forme de collision est un obstacle à piques (le toucher fait éclater le radeau). */
+    tue: (c) => tueurs.has(c.handle),
+    tueurs: () => tueurs.size,
     nombre: liste.length,
     liberer() {
       for (const o of objets) { scene.remove(o); if (o.dispose) o.dispose(); }

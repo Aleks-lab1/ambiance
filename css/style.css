@@ -1973,9 +1973,9 @@ html.lite .r3d-lettre { animation: none; }
 .r3d-morts-ic .ic { font-size: 1.15em; }
 .r3d.r3d-tactile .r3d-morts { right: 64px; }
 /* « Retour au dernier point » sur un écran tactile : bouton en haut à gauche, sous la barre. */
-.r3d-retour { position: absolute; z-index: 3; left: 10px; top: calc(1.2cqh + 14px); min-height: 44px; padding: 0 14px; border: 0; border-radius: 22px;
+.r3d-retour-tactile { position: absolute; z-index: 3; left: 10px; top: calc(1.2cqh + 14px); min-height: 44px; padding: 0 14px; border: 0; border-radius: 22px;
   background: var(--r3d-panneau); color: var(--r3d-texte); font: 700 14px/1 var(--r3d-f); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-.r3d-retour[hidden] { display: none; }
+.r3d-retour-tactile[hidden] { display: none; }
 .r3d-echap kbd { display: inline-grid; place-items: center; min-width: 1.7em; height: 1.55em; padding: 0 .2em; border-radius: .3em; background: var(--r3d-texte);
   color: var(--r3d-panneau); font: inherit; font-size: .7em; line-height: 1; }
 .r3d.r3d-pc .r3d-stick { bottom: calc(18px + 5cqh); }

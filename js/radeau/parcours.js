@@ -28,13 +28,13 @@ export const PARCOURS = {
     // ---- 1c. Canyon sinueux (P1 9-20 s) : virage à droite autour d'un rocher, ligne droite du pendule, S droite puis
     // gauche (bouées), long virage à gauche (≈ 180°), ligne droite du point 1 (≈ 2 radeaux).
     { virage: -90, rayon: 4.2 },
-    { droit: 8 },
+    { droit: 16 },                   // le pendule balance dans le sens du chenal : on attend devant lui, puis on passe dessous
     { virage: -35, rayon: 5 },
     { droit: 0.5 },
     { virage: 35, rayon: 5 },
     { droit: 1 },
     { virage: 170, rayon: 5 },
-    { droit: 3, largeur: 6 },
+    { droit: 3, largeur: 7 },        // ≈ 2 radeaux dans la vidéo ; 7 m : avec les rouleaux à piques des deux côtés, il reste 1,6 m de jeu
     { droit: 18 },
   ],
   depart: 3,             // le radeau est lâché ici (s, m), au milieu du bassin
@@ -73,17 +73,19 @@ PARCOURS.obstacles = [
   // 1c. Virage à droite autour d'un rocher gris posé dans l'angle (vidéo P1 9-10 s), rouleaux sur la berge extérieure.
   { type: 'rocher', s: milieu(6), cote: -1, bord: 0.5, taille: 1.4 },
   { type: 'rouleau', cote: 1, de: S[6] + 0.5, a: fin(6) },
-  // Ligne droite du pendule (vidéo P1 10-12 s) : rondin à piques au bout de deux longs bras, qui balance d'un bord à l'autre.
-  { type: 'pendule', s: S[7] + 3.5 },
+  // Ligne droite du pendule (vidéo P1 10-13 s) : rondin à piques en travers du chenal, au bout de deux longs bras, qui
+  // balance d'avant en arrière ; on passe dessous quand il est haut.
+  { type: 'pendule', s: S[7] + 8.5 },   // 8,5 m de ligne droite avant (on y attend le bon moment), 7,5 m après
   { type: 'rouleau', cote: 1, de: S[7], a: fin(7) },
   { type: 'rouleau', cote: -1, de: S[7] + 2.5, a: fin(7) },
   // S droite puis gauche avec des bouées rouges à piques (vidéo P1 12-16 s), rouleaux à droite, un rocher dans l'angle
-  // gauche. Placés en slalom : il reste toujours un passage d'au moins 3,5 m (le radeau fait 3,2 m avec son tube).
+  // gauche. Placés en slalom : les piques font éclater le radeau, il reste donc toujours au moins 1 m de jeu pour le centre
+  // du radeau, hippos compris (3,9 m de large quand deux hippos sont sur les côtés).
   { type: 'bouee', s: fin(7) + 0.5, cote: 1, bord: 1.2, taille: 'petite' },
-  { type: 'bouee', s: milieu(8), d: 1.5, taille: 'moyenne' },           // on passe à droite
+  { type: 'bouee', s: milieu(8), d: 1.9, taille: 'moyenne' },           // on passe à droite
   { type: 'rocher', s: S[10] + 0.3, cote: 1, bord: 0.1, taille: 0.9 },
-  { type: 'bouee', s: fin(11) - 0.3, d: -1.2, taille: 'moyenne' },      // puis à gauche
-  { type: 'rouleau', cote: -1, de: S[8] + 1, a: fin(10) - 0.8 },
+  { type: 'bouee', s: fin(11) - 0.3, d: -1.8, taille: 'moyenne' },      // puis à gauche
+  { type: 'rouleau', cote: -1, de: S[9], a: fin(10) - 0.8 },
   { type: 'bouee', s: S[12] + 3.5, cote: 1, bord: 1.0, taille: 'petite' },
   // Long virage à gauche (vidéo P1 17-20 s) : piques sur la berge extérieure, un rocher à l'intérieur, une borne orange.
   { type: 'rouleau', cote: -1, de: S[12] + 1, a: fin(12) - 1 },

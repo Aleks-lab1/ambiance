@@ -36,7 +36,9 @@ export function creerHud(conteneur, { cfg, noms, points, onPause = () => {}, onR
   const hud = h('div', { class: 'r3d-hud' }, barre, chrono, morts, h('div', { class: 'r3d-noms' }, ...pseudos), bas);
   const appui = (f) => (e) => { e.preventDefault(); f(); };
   const bouton = tactile ? h('button', { class: 'r3d-pause', 'aria-label': 'Pause', onclick: appui(onPause) }, '⏸') : null;
-  const retour = tactile ? h('button', { class: 'r3d-retour', onclick: appui(onRetour) }, 'Retour au dernier point') : null;
+  // Classe à part (r3d-retour-tactile) : « r3d-retour » est le bouton « Retour » des menus, placé en bas à gauche ; les deux
+  // règles ensemble étiraient ce bouton sur toute la hauteur de l'écran, par-dessus le joystick (bug de la section 1).
+  const retour = tactile ? h('button', { class: 'r3d-retour-tactile', onclick: appui(onRetour) }, 'Retour au dernier point') : null;
   conteneur.classList.toggle('r3d-pc', !!ordinateur);
   conteneur.classList.toggle('r3d-tactile', !!tactile);
   conteneur.append(hud);
