@@ -182,20 +182,21 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
   function surLesPiques() {
     const Pq = cfg.obstacles.piques, obs = niveau.obstacles;
     let pique = false;
-    const regarde = (col) => {
+    const regarde = (par) => (col) => {
       if (pique || !col) return;
       monde.contactPairsWith(col, (autre) => {
-        if (pique || !obs.tue(autre)) return;
+        const type = obs.tue(autre);
+        if (pique || !type) return;
         monde.contactPair(col, autre, (man) => {
-          for (let k = 0; k < man.numContacts(); k++) if (man.contactDist(k) <= Pq.contact) { pique = true; return; }
+          for (let k = 0; k < man.numContacts(); k++) if (man.contactDist(k) <= Pq.contact) { pique = true; cause = { obstacle: type, par }; return; }
         });
       });
     };
-    radeau.formes.forEach(regarde);
-    if (Pq.hippos) formesHippos.forEach(regarde);
+    radeau.formes.forEach(regarde('radeau'));
+    if (Pq.hippos) formesHippos.forEach(regarde('hippo'));
     return pique;
   }
-  let eclatement = null, eclatements = 0;
+  let eclatement = null, eclatements = 0, cause = null; // cause : le dernier obstacle à piques touché, et par qui
   const morceauxGeo = [], morceauxMat = [];
   /** Géométries et matières des morceaux du radeau (faites une seule fois) : bouts du tube, du boudin, planches. */
   function preparerMorceaux() {
@@ -215,7 +216,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     // Les pets s'arrêtent, plus personne ne commande.
     joueurs.forEach((j) => { j.pete = false; });
     lu.forEach((o) => { o.x = 0; o.pete = false; });
-    if (!silence) sons.joueurs(joueurs, lu);
+    if (!silence) { sons.joueurs(joueurs, lu); sons.eclatement(); } // son : fichier de l'utilisateur s'il y en a un (sinon rien)
     radeau.corps.setEnabled(false); // le radeau ne touche plus rien (ses formes et celles des hippos)
     // Le dessin à la place du radeau au moment du choc (entre deux images, ou dans simuler(), il peut être en retard).
     visuel.position.copy(apres.p); visuel.quaternion.copy(apres.q);
@@ -678,9 +679,9 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     chemin,
     niveau: () => ({ murs: niveau.murs, longueur: chemin.longueur, obstacles: niveau.obstacles.nombre, hippos: formesHippos.length }),
     obstacles: () => niveau.obstacles.etat(tempsPas),
-    /** Tests : l'éclatement en cours (null sinon) : temps écoulé, morceaux (en l'air / dans l'eau), hippos (hauteur, eau). */
+    /** Tests : l'éclatement en cours (null sinon) : temps écoulé, cause ({ obstacle, par : 'radeau' | 'hippo' }), morceaux (en l'air / dans l'eau), hippos (hauteur, eau). */
     eclatement: () => eclatement && {
-      t: eclatement.t, radeauVisible: visuel.visible, morceaux: eclatement.morceaux.length, morceauxDansLEau: eclatement.morceaux.filter((o) => o.dans).length,
+      t: eclatement.t, cause, radeauVisible: visuel.visible, morceaux: eclatement.morceaux.length, morceauxDansLEau: eclatement.morceaux.filter((o) => o.dans).length,
       hippos: eclatement.hippos.map((o) => { const q = o.p.groupe.position; return { x: q.x, y: q.y, z: q.z, eau: niveau.eau(q.x, q.z), dans: o.dans, surLeRadeau: o.p.groupe.parent === visuel }; }),
     },
     /** Tests : nombre de formes de collision à piques (elles font éclater le radeau). */

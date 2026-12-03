@@ -1331,3 +1331,137 @@ Pendule 47,8 ; point 1 79,7 ; arrivée PROVISOIRE 93,7. Il reste 1,8 m de terre 
    être 3 ou 4. Lequel préférer ?
 3. Faut-il un **son** pour l'éclatement (aucun pour l'instant) ?
 4. Faut-il lire aussi la **croix directionnelle** des manettes (en plus du joystick) ?
+
+## 31. Réponses après la section 1, touche A, croix de la manette ; section 2 (point 1 → point 2), PROVISOIRE, à valider
+
+### Réponses de l'utilisateur (questions du §30)
+1. **Un hippo qui touche des piques** fait éclater le radeau : comportement gardé, PROVISOIRE.
+2. **Pendule** : garder **12 s**, durée réglable dans `config.js` (`obstacles.pendule.periode` = durée d'un aller-retour).
+   On recalera plus tard sur le vrai rythme.
+3. **Son d'éclatement** : oui, mais avec **un fichier audio de l'utilisateur** (dossier, nom, source et licence à venir).
+   En attendant : **aucun son d'éclatement**, rien de fabriqué par code.
+4. **Croix directionnelle** de la manette : elle fait aussi glisser, en plus du joystick.
+5. En jouant sur ordinateur, la touche pour glisser à gauche doit être **A** et non Q.
+
+### Ce qui a changé
+- **Touche A** : le joueur 1 glisse avec **A / D** (+ Espace pour péter). Q ne fait plus rien. Les touches sont lues par
+  la lettre tapée : sur un clavier suisse (QWERTZ) ou anglais (QWERTY), l'ancienne touche Q n'était pas à côté de D, et la
+  touche A ne faisait rien. C'est sans doute le « bug de glisse à gauche » sur ordinateur. Sur un clavier AZERTY, c'est
+  la touche marquée A (en haut à gauche) qui marche.
+- **Croix directionnelle** (`commandes.manette.croix` : boutons 14 et 15 de la manette standard) : gauche / droite font
+  glisser, en plus du joystick (les deux s'ajoutent, au plus à fond). Elle marche aussi quand le joystick d'une manette
+  est ignoré parce qu'il est bloqué d'un côté.
+- **Son d'éclatement** : une place est prête, `sons.eclatement` dans `config.js` (`fichier: ''`, `volume`). Tant que le
+  nom du fichier est vide, rien ne sonne. Le fichier sera chargé comme les pets (à l'ouverture de la page, silence coupé,
+  même niveau) et joué une fois à l'éclatement. Il faut : **le fichier** (à mettre dans `assets/sons/`), **son nom**, **sa
+  source et sa licence** (pour la ligne de `assets/sons/CREDITS.md`, pas encore écrite faute de ces informations). Le
+  test l'a essayé avec un des pets en guise de fichier (sans le garder).
+- **Pendule** : 12 s gardées, le commentaire de `config.js` dit où la régler.
+
+### Section 2 : ce que montrent les images (vidéo P1 21-37 s, jeu 20 → 36 s, barre 13,5 → 23,8 %, 16 s)
+- **2a. Pilon** (P1 22-24, de près P2 15-18) : ligne droite d'environ 2 radeaux, rouleaux à piques sur les deux berges. Un
+  gros **disque brun** (dessus foncé #533326, tour plus clair #986142, dessous bleu clair #60e0ff) bordé de **dents
+  blanches**, au bout d'un **piston gris** (#615549) qui pend d'une **poutre orange** (#e15b26) en travers du chenal,
+  portée par **deux poteaux inclinés** (#f09f60) aux pieds et bagues **turquoise** (#8dc39f). Il **descend jusqu'à
+  l'eau et remonte** ; en haut, on voit son **ombre ronde** sur l'eau.
+- **2b. Virages serrés** (P1 24-28) : à gauche, à droite (≈ 90° chacun), courte ligne droite, petit S ; piques sur les
+  berges extérieures.
+- **2c. « Barres croisées »** (P1 28-31) : vues de près, ce sont **deux portes en « Λ »** : deux grosses barres roses
+  (#ce52aa) à piques blanches qui partent d'un **moyeu vert foncé** (#2f5a4f) au-dessus du milieu du chenal. Vues de
+  loin, les deux portes l'une derrière l'autre forment un X. Sur les images, la première est droite quand le radeau passe
+  dessous ; la deuxième est **penchée** (une barre presque verticale qui descend dans le chenal, l'autre relevée). On ne
+  voit pas le mouvement entier.
+- **2d. Virages et petit bassin** (P1 31-37) : à droite, à gauche autour d'une pointe de plateau, à droite ; rouleaux
+  sur les berges extérieures ; un **bassin plus large** (≈ 3 radeaux) avec des **rochers gris** à gauche ; **flèches
+  orange juste avant le portique** « CHECK POINT » (point 2), fleurs roses au pied des poteaux.
+
+### Section 2 : ce qui est construit (`parcours.js`, `obstacles.js`, réglages `obstacles.pilon` et `obstacles.porte`)
+- **Chenal** : ligne droite du pilon 1 + 3 + 19 m ; virages gauche 80° et droite 80° (rayon 4 m), 2 m droit, S droite 45°
+  / gauche 45° (rayon 4,5 m) ; ligne droite des portes 15 m ; virages droite 60° (rayon 4 m), gauche 110° (rayon 3,6 m),
+  droite 50° (rayon 4 m) ; bassin de 9 m de large ; **point 2** 5 m après le début du bassin ; **arrivée PROVISOIRE**
+  14 m après le point 2. Largeurs : **7,5 m dans les lignes droites** (comme les couloirs de la section 1 : à 7 m, avec des
+  rouleaux des deux côtés, un radeau à 4 dont deux hippos sont sur les côtés n'aurait que ± 0,5 m de jeu), **7 m dans
+  les virages serrés**.
+- **Rouleaux à piques** : sur les deux berges des lignes droites, sur la berge extérieure des virages. Les rouleaux du
+  point 1 s'arrêtent maintenant au bout de la ligne droite du pilon (avant, ils allaient jusqu'à l'arrivée provisoire).
+- **Pilon** (9 m après le point 1) : disque de 1,9 m de rayon et 0,7 m d'épaisseur, 16 dents en biais sous le bord et 16
+  plots sur le tour ; le **dessous du disque va de 0 m (au ras de l'eau) à 3,6 m** et revient, va-et-vient régulier en
+  **12 s** (comme le pendule) ; poutre à 5,6 m. Corps « cinématique » (il suit exactement sa course). Ses dents tuent : en
+  bas il écrase le radeau, à mi-hauteur il touche les têtes des hippos.
+- **Portes en « Λ »** (4 m et 11 m après le début de la ligne droite, 7 m entre les deux) : moyeu à 5,5 m, deux barres
+  de 5,2 m (rayon 0,38 m) écartées de 100° ; tout le « Λ » **bascule d'un côté puis de l'autre, en travers du chenal, de ±
+  30° en 12 s**. Droit, il laisse passer le radeau et ses hippos au milieu ; penché, une barre descend jusqu'à l'eau dans
+  le chenal. La deuxième porte est décalée d'un quart de période : elle est droite 3 s après la première (et laisse le
+  temps d'attendre entre les deux). Leurs barres à piques tuent.
+- **Point 2** : portique « POINT DE PASSAGE » (le même qu'au point 1), flèches orange 0,5 m avant ; barre à 23,8 % au
+  point 2 (trait 2 de la vidéo) ; retour au point 2 après une mort.
+- **Bassin** : deux rochers gris à gauche, autour du portique.
+
+### Comment les rythmes ont été choisis (mesuré dans le navigateur, pilote automatique)
+Le radeau attend 6 m avant l'obstacle sans bouger, puis part à une phase donnée et va tout droit ; 20 départs répartis
+sur une période. « Passe » = sans éclater.
+| Pilon | 1 joueur | 4 joueurs |
+|---|---|---|
+| 8 s | ne passe jamais (il met 5 s pour passer dessous) | 4 fois sur 10 |
+| 10 s, monte à 4 m | 1 fois sur 10 | — |
+| **12 s, monte à 3,6 m (choisi)** | **3 fois sur 20** (≈ 2 s de bons moments pour partir) | **8 fois sur 20** |
+
+| Portes (les deux) | 1 joueur | 4 joueurs |
+|---|---|---|
+| ± 25°, 8 s | 16 fois sur 20 (trop facile : penchée, la barre touche à peine un radeau au milieu) | 19 sur 20 |
+| ± 35°, 8 s | jamais | 7 sur 20 |
+| ± 42°, 8 s | jamais | 3 sur 20 |
+| **± 30°, 12 s (choisi)** | **5 fois sur 20** | **9 sur 20** |
+| ± 33°, 12 s | jamais | 6 sur 20 |
+
+Un joueur seul passe le pilon s'il part quand le disque est en bas (il remonte pendant qu'il arrive) ; il passe les deux
+portes s'il part quand la première est droite.
+
+### Temps de la section 2
+- Vidéo : **16 s** (bon groupe de 4, record).
+- Chez nous, **calculé** avec les vitesses mesurées en section 1 (4,5 m/s en ligne droite à 4, 3,3 m/s en virage) :
+  45 m de lignes droites + 33 m de virages ≈ **20 s**, sans compter l'attente au pilon et aux portes. C'est plus long
+  surtout parce que la ligne droite du pilon fait 23 m au lieu de ≈ 12 m : plus courte, les virages qui suivent
+  passeraient sur la ligne droite du pendule (section 1). Il reste 1,5 m de terre entre les deux.
+- **Pas confirmé par le pilote automatique** : il prend mal les virages serrés (il ralentit trop, à 1,5-2,5 m/s, ou
+  touche les rouleaux s'il va plus vite) et met environ 35 s. Il faudra le vérifier en jouant.
+
+### Ce qui diffère des images
+1. Ligne droite du pilon : 23 m au lieu de ≈ 12 m (voir plus haut) ; virages du 2b à 80° au lieu de ≈ 90° (même raison).
+2. Largeurs : 7,5 m dans les lignes droites et 7 m dans les virages, un peu plus large que « 2 radeaux » (≈ 6,6 m) et
+   « 1,5 à 2 radeaux » de la vidéo, pour garder du jeu aux hippos sur les côtés (ils font éclater le radeau).
+3. **Pas d'ombre ronde du pilon** sur l'eau (notre moteur ne calcule pas d'ombres).
+4. Poteaux du pilon : en « A » de part et d'autre du chenal, pieds derrière les berges ; dans la vidéo, ils semblent
+   aussi un peu penchés vers l'arrière, et leurs pieds turquoise plus près de l'eau.
+5. Portes : barres un peu plus fines que dans la vidéo (rayon 0,38 m), mouvement inventé (bascule de côté régulière) :
+   la vidéo ne montre que deux positions.
+6. Rochers du bassin : placés à l'œil (deux, à gauche).
+7. Le décor autour (plateaux, arbres) est celui du niveau 1, pas celui de cette partie de la vidéo.
+
+### Pas vérifiable
+- Le vrai rythme du pilon et des portes, la vraie hauteur du pilon, le vrai mouvement des portes (bascule, ciseaux…).
+- Le vrai temps d'un bon groupe chez nous (voir « Temps de la section 2 »).
+- Le vrai son d'éclatement (fichier à venir).
+
+### Vérifié par les tests (`tests/local/radeau3d.test.cjs`, 188 vérifications)
+- Clavier : **A** glisse à gauche, D à droite, la touche A d'un clavier AZERTY aussi, Q ne fait plus rien ; croix
+  directionnelle à gauche et à droite ; croix et A marchent avec une manette au joystick bloqué.
+- Son d'éclatement : sans fichier, rien ne sonne et rien n'est chargé ; avec un fichier (essai), il est chargé et joué une
+  fois à l'éclatement.
+- Section 2 : 2 points de passage ; pilon au milieu du chenal, de 0 à 3,6 m en 12 s, il écrase le radeau en bas et passe
+  au-dessus des hippos en haut ; deux portes qui basculent de ± 30° des deux côtés, moyeu fixe ; un joueur seul passe le
+  pilon et les deux portes au bon moment et éclate au mauvais (`eclatement().cause` dit quel obstacle) ; point 2 : barre
+  à 24 %, retour au point 2 ; captures `radeau3d-pilon.png`, `radeau3d-portes.png`.
+
+### Positions (s, m le long du chenal)
+Point 1 79,7 ; pilon 88,7 ; portes 127,0 et 134,0 ; point 2 157,6 ; arrivée PROVISOIRE 171,6.
+
+### Questions à l'utilisateur
+1. Les « barres croisées » : est-ce bien **deux portes en Λ qui basculent de côté** ? Sinon, comment bougent-elles ?
+2. Pilon et portes en **12 s**, comme le pendule : d'accord, ou un autre rythme ?
+3. Ligne droite du pilon plus longue que dans la vidéo (23 m au lieu de ≈ 12 m) : d'accord ? Sinon, il faudrait
+   changer la fin de la section 1 (le long virage du point 1) pour faire de la place.
+4. Largeurs (7,5 m et 7 m) : d'accord, ou plus étroit comme dans la vidéo (plus difficile avec les hippos sur les côtés) ?
+5. Son d'éclatement : nom du fichier, dossier, source et licence.
+6. Glisse à gauche sur ordinateur : est-ce que ça marche maintenant avec A ? (les champs du point 5 de ton message
+   étaient restés vides).

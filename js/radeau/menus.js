@@ -3,7 +3,7 @@
 // (police Fredoka), panneaux gris foncé à moitié transparents coupés en biais, la scène 3D en fond. Le choix de l'animal,
 // la pause et la victoire n'existent dans aucune référence : inventés dans ce style, à la demande de l'utilisateur.
 // Commandes des menus : souris / doigt, clavier (flèches, Entrée, Espace, Échap) et manettes (croix ou joystick, A, B,
-// Start). Sur l'écran de choix de l'animal, chaque joueur utilise SES commandes (config.commandes : J1 Q/D + Espace…,
+// Start). Sur l'écran de choix de l'animal, chaque joueur utilise SES commandes (config.commandes : J1 A/D + Espace…,
 // manette n° k = joueur k) ; le doigt et la souris sont au joueur 1, comme en jeu.
 import { h, setText } from '../ui.js';
 

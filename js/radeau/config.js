@@ -76,6 +76,16 @@ const COULEURS = {
     embout: '#5aa39e',      // ses embouts turquoise (et l'axe en haut)
     emboutCentre: '#fbc27b', // le centre orange des embouts
     bras: '#e3915f',        // ses deux longs bras orange
+    // Section 2 (SPEC.md §31) : couleurs relevées sur la vidéo (pilon de près : P2 18 s ; portes : P1 29-30 s).
+    pilonDessus: '#533326', // dessus du disque du pilon, brun foncé
+    pilonBord: '#986142',   // son tour, brun plus clair
+    pilonDessous: '#60e0ff', // dessous du disque, bleu clair
+    piston: '#615549',      // piston gris foncé
+    poutre: '#e15b26',      // poutre orange en travers du chenal
+    poteauPilon: '#f09f60', // les deux poteaux inclinés qui la portent
+    pilonTurquoise: '#8dc39f', // pieds des poteaux et bagues aux bouts de la poutre
+    porte: '#ce52aa',       // barres roses à piques des portes en « Λ »
+    moyeu: '#2f5a4f',       // moyeu vert foncé qui les tient
   },
   // L'interface (SPEC.md §26, §27) : lettres blanches épaisses et arrondies avec un contour sombre, panneaux gris foncé à
   // moitié transparents coupés en biais (vidéo et captures Steam). Le reste n'existe dans aucune référence : PROVISOIRE.
@@ -202,10 +212,12 @@ export const CONFIG = {
   // glisser, un bouton fait péter. Clavier de secours : touches par joueur (le nom de la touche, en minuscules pour les
   // lettres, ou son code, ex. « Numpad4 »). Sur un écran tactile, le joystick et le bouton à l'écran pilotent le joueur 1.
   commandes: {
-    manette: { axe: 0, boutonPet: 0, zoneMorte: 0.2, boutonPause: 9 }, // axe 0 = joystick gauche horizontal ; bouton 0 = A (Xbox) / croix
-                          // (PlayStation) ; bouton 9 = Start / Options : pause (SPEC.md §27)
+    manette: { axe: 0, boutonPet: 0, zoneMorte: 0.2, boutonPause: 9, croix: { gauche: 14, droite: 15 } },
+                          // axe 0 = joystick gauche horizontal ; bouton 0 = A (Xbox) / croix (PlayStation) ; bouton 9 = Start / Options :
+                          // pause (SPEC.md §27) ; croix directionnelle (boutons 14 et 15 : gauche, droite) : fait aussi glisser, en
+                          // plus du joystick (réponse 4, SPEC.md §31)
     clavier: [
-      { gauche: ['q'], droite: ['d'], pet: [' '] },                   // joueur 1 : Q / D + Espace
+      { gauche: ['a'], droite: ['d'], pet: [' '] },                   // joueur 1 : A / D + Espace (A et non Q : SPEC.md §31)
       { gauche: ['ArrowLeft'], droite: ['ArrowRight'], pet: ['Enter'] }, // joueur 2 : flèches gauche / droite + Entrée
       { gauche: ['f'], droite: ['h'], pet: ['g'] },                   // joueur 3 : F / H + G
       { gauche: ['j'], droite: ['l'], pet: ['k'] },                   // joueur 4 : J / L + K
@@ -283,6 +295,10 @@ export const CONFIG = {
       // Fesses entièrement rouges et bloquées : le « pfff », joué une fois.
       bloque: { fichier: 'pffffart.wav', volume: 1.0, variation: 0.03 },
     },
+    // Éclatement du radeau sur des piques (SPEC.md §31, réponse 3) : un fichier audio de l'utilisateur, à mettre dans
+    // assets/sons/ (avec sa source et sa licence dans assets/sons/CREDITS.md), puis à écrire ici, ex. 'eclatement.wav'.
+    // Vide = AUCUN son d'éclatement (on n'en fabrique pas par code). Préparé comme les pets (silence coupé, même niveau).
+    eclatement: { fichier: '', volume: 1.0 },
     plouf: { volume: 0.8, duree: 0.6, gouttes: 4, variation: 0.1 },        // le radeau tombe dans l'eau
     choc: { volume: 0.55, duree: 0.16, vitesseMin: 0.35, pause: 0.25 },    // choc léger contre un mur (PROVISOIRE)
     // Musique d'ambiance « chill » (lo-fi) : accords doux, basse, petites notes, percussions légères. Notes en MIDI (60 = do).
@@ -337,17 +353,36 @@ export const CONFIG = {
     // passe dessous entre deux passages : réglé pour qu'un joueur seul (1,5 à 1,9 m/s) ait environ 4 s de bons moments
     // pour partir, en attendant 6 à 7 m avant l'axe (mesuré au pilote automatique). La vidéo ne montre qu'un
     // demi-balancement, sans durée lisible : amplitude, rythme et hauteurs PROVISOIRES.
+    // `periode` = durée d'un aller-retour complet (s) : 12 s gardé par l'utilisateur (SPEC.md §31), à régler ici ; on le
+    // recalera plus tard sur le vrai rythme. Plus court = plus dur (à 5-6 s, il faut être 3 ou 4 pour passer).
     pendule: { bras: 5, bas: 1.6, marge: 0.45, rayon: 0.45, piques: 0.36, piqueRayon: 0.12, amplitude: 110, periode: 12 },
     // Les piques (retours de l'utilisateur après la section 1) : les obstacles à piques de la vidéo (rouleaux violets,
     // poteaux sombres, bouées rouges, rondin du pendule) font éclater le radeau quand le radeau (ou un hippo, si `hippos`)
     // les touche à moins de `contact` m. Les autres (bambous, rochers, borne, berges) poussent seulement. PROVISOIRE : la
-    // vidéo du record ne montre aucune mort.
-    piques: { tuent: ['rouleau', 'poteauPiques', 'bouee', 'pendule'], hippos: true, contact: 0.01 },
+    // vidéo du record ne montre aucune mort. Un hippo qui touche des piques fait éclater le radeau : gardé par
+    // l'utilisateur (SPEC.md §31), PROVISOIRE.
+    piques: { tuent: ['rouleau', 'poteauPiques', 'bouee', 'pendule', 'pilon', 'porte'], hippos: true, contact: 0.01 },
     // Éclatement (PROVISOIRE, rien de visible dans la vidéo) : le radeau disparaît en `morceaux` (bouts du tube turquoise, du
     // boudin et du plancher) lancés vers l'extérieur (`vitesse` m/s) et vers le haut (`monte` m/s), les hippos sont projetés
     // (`hippoVitesse`, `hippoMonte`), basculent sur le dos (`hippoTourne` rad/s) et tombent à l'eau où ils flottent (pieds
     // `flotte` m sous l'eau) ; au bout de `duree` s, retour au dernier point de passage.
     explosion: { duree: 1.8, vitesse: [2, 4.5], monte: [2.5, 5], tourne: 9, hippoVitesse: 2.2, hippoMonte: 3.5, hippoTourne: 1.5, flotte: 0.25 },
+    // ---- Section 2 (SPEC.md §31) : tout PROVISOIRE (tailles estimées par rapport au radeau, rythmes non visibles) ----
+    // Pilon (vidéo P1 21-24 s, de près P2 15-18 s) : un gros disque brun bordé de dents blanches au bout d'un piston gris,
+    // sous une poutre orange en travers du chenal, portée par deux poteaux inclinés plantés derrière les berges (pieds
+    // turquoise). Il DESCEND jusqu'au ras de l'eau et REMONTE (va-et-vient régulier, réponse 8) : on passe dessous quand il
+    // est en haut (vidéo P1 22-23 s : le radeau passe dans son ombre ronde). Ses dents tuent (éclatement).
+    // `rayon`, `epaisseur` : le disque (m) ; `dents` : nombre de dents autour ; `haut`, `bas` : hauteur du DESSOUS du
+    // disque au-dessus de l'eau, en haut et en bas de sa course (m) ; `poutre` : hauteur de la poutre (m) ; `periode` : durée
+    // d'une descente + remontée (s), à régler ici. 12 s : un joueur seul passe s'il part au bon moment (mesuré, SPEC.md §31).
+    pilon: { rayon: 1.9, epaisseur: 0.7, dents: 16, dent: 0.32, haut: 3.6, bas: 0, poutre: 5.6, periode: 12 },
+    // Portes en « Λ » (vidéo P1 28-31 s) : deux grosses barres roses à piques qui partent d'un moyeu vert foncé au-dessus du
+    // milieu du chenal, écartées de `ouverture` degrés. Tout le « Λ » BASCULE d'un côté puis de l'autre, en travers du
+    // chenal, de ± `amplitude` degrés en `periode` s (va-et-vient régulier, réponse 8 ; la vidéo montre une porte droite
+    // et l'autre penchée, sans qu'on voie le mouvement entier). On passe sous le moyeu, entre les barres, quand le « Λ »
+    // est droit. `hauteur` : moyeu au-dessus de l'eau (m) ; `longueur`, `rayon` : chaque barre (m). ± 30° en 12 s : un
+    // joueur seul passe les deux portes s'il part au bon moment (mesuré, SPEC.md §31) ; plus penché ou plus vite, jamais.
+    porte: { hauteur: 5.5, longueur: 5.2, rayon: 0.38, piques: 0.3, piqueRayon: 0.14, ouverture: 100, amplitude: 30, periode: 12 },
     // Les hippos sont touchés eux aussi (une capsule autour de chacun, attachée au radeau) : poussés par un obstacle sans
     // piques, ils glissent le long du bord (m/s).
     hippo: { rayon: 0.34, hauteur: 1.45 },

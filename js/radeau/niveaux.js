@@ -213,7 +213,7 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
   // ---------- Parcours : départ, flèches, points de passage, arrivée (décor seulement) ----------
   construireParcours(THREE, scene, cfg, { chemin, PA, ep, hB, objets, mats });
   // ---------- Obstacles (physique + dessin) ----------
-  const obstacles = creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste: PA.obstacles });
+  const obstacles = creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste: PA.obstacles, berge: { ep, haut: hB } });
 
   const place = (s) => { const p = chemin.a(s); return { s, x: p.x, z: p.z, cap: p.cap }; };
   return {

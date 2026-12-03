@@ -1,8 +1,9 @@
 // Jeu du radeau : l'interface par-dessus la 3D, et la lecture des commandes des joueurs.
 // - Commandes (règles validées, SPEC.md §15 à §17) : pour chaque joueur, un joystick (gauche / droite = glisser le long du
 //   bord) et un seul gros bouton (péter, à maintenir). Sources, additionnées pour chaque joueur :
-//     · une manette par joueur (Gamepad API, dans l'ordre où elles sont branchées : manette 1 = joueur 1…) ;
-//     · le clavier (touches de config.commandes.clavier : J1 Q/D + Espace, J2 flèches + Entrée, J3 F/H + G, J4 J/L + K) ;
+//     · une manette par joueur (Gamepad API, dans l'ordre où elles sont branchées : manette 1 = joueur 1…) : joystick
+//       gauche et croix directionnelle (les deux font glisser) ;
+//     · le clavier (touches de config.commandes.clavier : J1 A/D + Espace, J2 flèches + Entrée, J3 F/H + G, J4 J/L + K) ;
 //     · l'écran tactile : le joystick et le gros bouton à l'écran pilotent le joueur 1.
 // - Pause (SPEC.md §27) : touche Échap ou bouton Start d'une manette → onPause() (le bouton à l'écran est dans hud.js).
 // - Retour au dernier point de passage : touche R (config.parcours.retour.touche) → onRetour() (bouton tactile : hud.js).
@@ -109,10 +110,12 @@ export function creerInterface(conteneur, { cfg, nbJoueurs = 1, onLacher, onPaus
     manettes.forEach((c, i) => {
       const p = pads[i];
       if (!p) { c.x = 0; c.pete = false; return; }
-      const x = p.axes[m.axe] || 0, b = p.buttons[m.boutonPet], cle = p.index + '|' + p.id;
+      const x = p.axes[m.axe] || 0, cle = p.index + '|' + p.id;
+      const enfonce = (n) => { const b = p.buttons[n]; return !!(b && (b.pressed || b.value > 0.5)); };
       if (Math.abs(x) <= m.zoneMorte) auRepos.set(cle, true);
-      c.x = Math.abs(x) > m.zoneMorte && auRepos.get(cle) ? x : 0;
-      c.pete = !!(b && (b.pressed || b.value > 0.5));
+      const croix = (enfonce(m.croix.droite) ? 1 : 0) - (enfonce(m.croix.gauche) ? 1 : 0); // croix directionnelle, en plus
+      c.x = Math.max(-1, Math.min(1, (Math.abs(x) > m.zoneMorte && auRepos.get(cle) ? x : 0) + croix));
+      c.pete = enfonce(m.boutonPet);
     });
   }
 

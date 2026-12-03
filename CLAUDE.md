@@ -247,7 +247,9 @@ export const monJeuOnline = {
   Faits : **analyse du parcours** (`docs/fart-together/PARCOURS.md`, vidéo de l'utilisateur = record de la démo, jamais
   copiée dans le projet) et **section 1** (départ → point 1, SPEC.md §29 : chenal, règles de base, obstacles, pendule ;
   puis §30, retours après y avoir joué : piques = éclatement, bug de glisse à gauche, pendule dans le sens du chenal ;
-  voir « Parcours de la démo » plus bas). Prochaine : section 2, après validation. Étape faite avant :
+  voir « Parcours de la démo » plus bas), puis §31 : touche **A** (et non Q) pour glisser à gauche, croix de la manette,
+  place du son d'éclatement, et **section 2** (point 1 → point 2 : pilon, virages serrés, portes en « Λ », bassin, point 2).
+  Prochaine : section 3, après validation. Étape faite avant :
   **l'interface** (SPEC.md §26 et §27, voir « Interface du radeau » plus bas), après **les sons** (SPEC.md §24, pets
   remplacés par les fichiers de l'utilisateur §25, voir « Sons du radeau » plus bas), le **design 2/2, radeau, eau, écume,
   décor du niveau 1** (§23 : visuel seulement, collisions inchangées ; défauts notés pour l'étape des niveaux et des
@@ -287,8 +289,9 @@ export const monJeuOnline = {
   les premières images (les pièces rouges du boudin ne sont pas des fesses ; mesuré ensuite sur le clip, §20) ; **seules les boules vivantes sont dessinées** (`inst.count`, rangées au début à
   chaque image : dessiner les 1 700 places à chaque image faisait tomber l'image de 20 à 9 images/s) ; mode allégé : 600 boules
   à 20 faces.
-  Commandes (`config.commandes`) : **une manette par joueur** (Gamepad API, ordre de branchement, axe 0 + bouton 0), clavier de
-  secours J1 Q/D + Espace, J2 flèches + Entrée, J3 F/H + G, J4 J/L + K ; joystick (bas gauche, ne bouge qu'à l'horizontale) et
+  Commandes (`config.commandes`) : **une manette par joueur** (Gamepad API, ordre de branchement, axe 0 + bouton 0, et la
+  **croix directionnelle** `manette.croix` = boutons 14/15, qui s'ajoute au joystick), clavier de
+  secours J1 **A/D** + Espace (A et non Q : réponse de l'utilisateur, §31), J2 flèches + Entrée, J3 F/H + G, J4 J/L + K ; joystick (bas gauche, ne bouge qu'à l'horizontale) et
   bouton « Péter » (bas droite) à l'écran = joueur 1. **Outils de réglage cachés** (panneau, « Relâcher
   le radeau ») sauf avec `?debug=1` (`/?debug=1#/radeau` ou `#/radeau?debug=1` : `parseHash` ignore la partie `?…` du hash et
   `urlFor` la garde). Le radeau tombe dans l'eau et flotte. Page ouverte par Réglages →
@@ -298,7 +301,7 @@ export const monJeuOnline = {
   à 0,25 s), `radeau.js` (corps Rapier = cylindre + tube turquoise sans poids, flottaison d'Archimède en 13 points, dessin), `niveaux.js` (niveau `demo` :
   berges et sol pour la physique + eau, sol percé, falaises, portiques, flèches), `chemin.js` (le chemin du chenal : morceaux
   droits et virages, `a(s, d)`, `localiser`, `distanceEau`, `berge` ; nombres seulement), `parcours.js` (le parcours de la démo :
-  morceaux, départ, points de passage, obstacles), `obstacles.js` (obstacles : physique + dessin, pendule), `groupes.js`
+  morceaux, départ, points de passage, obstacles), `obstacles.js` (obstacles : physique + dessin, pendule, pilon, portes en « Λ »), `groupes.js`
   (groupes de collision : décor, obstacle, radeau, hippo), `joueurs.js` (glisse `majJoueur`, poussée `pousser` à appeler après
   la flottaison qui remet les forces à zéro, fesses `rougir` en 3 étapes (normale → teinte intermédiaire relevée → rouge) ; poids
   `peserTous` ; `placeDessin` (où se dessine un hippo) ; hippo `creerPersonnage` ; nuage `creerNuages`), `ecume.js` (sillage
@@ -353,6 +356,17 @@ export const monJeuOnline = {
   Commandes, protections (§30) : touches relâchées quand la fenêtre perd le focus ou que la page est cachée ; joystick
   d'une manette compté seulement après l'avoir vu une fois au milieu (axe bloqué d'un côté = ignoré). Bouton tactile
   « Retour au dernier point » : classe **`r3d-retour-tactile`** (voir le piège des classes CSS).
+  **Section 2** (§31, tout PROVISOIRE) : ligne droite du pilon 23 m (≈ 12 m dans la vidéo : plus courte, les virages
+  suivants passeraient sur la section 1 ; 1,5 m de terre entre les deux), virages serrés (rayon 3,6 à 4,5 m), ligne
+  droite des portes 15 m, bassin de 9 m, **point 2** (barre 23,8 %), arrivée PROVISOIRE 14 m après. Largeurs 7,5 m en
+  ligne droite, 7 m en virage (à 7 m avec des rouleaux des deux côtés, un hippo sur le côté n'a que ± 0,5 m de jeu).
+  **Pilon** (`obstacles.pilon`, `pilon(o)` de `obstacles.js`) : disque à dents au bout d'un piston, sous une poutre en
+  « A » ; le dessous va de 0 à 3,6 m et revient en 12 s (cosinus), corps cinématique. **Portes en « Λ »**
+  (`obstacles.porte`, `porte(o)`) : deux barres à piques sous un moyeu à 5,5 m, le « Λ » bascule de ± 30° en travers du
+  chenal en 12 s ; la 2e porte (`phase: 90`) est droite 3 s après la 1re. Rythmes choisis au pilote automatique : un
+  joueur seul passe au bon moment (pilon 3 départs sur 20, portes 5 sur 20), 4 joueurs plus souvent (8 et 9 sur 20) ;
+  ne pas les accélérer sans refaire la mesure. `obstacles.tue(c)` rend le **type** d'obstacle ; l'éclatement garde sa
+  cause (`eclatement().cause` = `{ obstacle, par: 'radeau' | 'hippo' }`).
 - Flottaison : en chaque point sous l'eau, poussée = densité × g × surface × profondeur + amortissement de la vitesse du point ;
   freinage horizontal et en rotation proportionnels à la part immergée. **Toujours des forces** (`addForceAtPoint`, remises à zéro
   à chaque pas), jamais des impulsions : Rapier découpe chaque pas en sous-pas (`iterations`) et y répartit les forces avec la
@@ -386,7 +400,9 @@ export const monJeuOnline = {
   plusieurs pètent), effets, musique. `debutPet(i)` : un pet court au hasard tout de suite, et le pet long programmé à
   `maintenu.seuil` (annulé si on lâche avant) qui prend le relais, vitesse de lecture qui monte ; vitesse = hauteur du
   hippo (`pets.hippos`) × petite variation. `finPet(i)` : fondu (`maintenu.fin`) ; montée arrêtée par `cancelAndHoldAtTime`
-  **puis `setValueAtTime`** (voir piège WebAudio). `pfff(i)` : une fois par blocage. `plouf`, `choc` (le jeu lit les
+  **puis `setValueAtTime`** (voir piège WebAudio). `pfff(i)` : une fois par blocage. **Éclatement** : `sons.eclatement.fichier`
+  (vide = aucun son, et **rien de fabriqué** : l'utilisateur fournira le fichier, à mettre dans `assets/sons/` avec sa
+  ligne dans `CREDITS.md`), chargé comme les pets, `eclatement()` du moteur. `plouf`, `choc` (le jeu lit les
   contacts Rapier du radeau : nouveau contact avec un mur à plus de `choc.vitesseMin` m/s, sans toucher à la physique),
   musique « chill » programmée par petits morceaux (`musique.planifier`). `creerSons(cfg)` suit l'état des joueurs à chaque
   pas de physique (`sons.joueurs(joueurs, commandes)`). **Bouton muet** = icône 🔊/🔇 dans la barre du haut (`page.js`),
@@ -637,10 +653,14 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   l'écran et au clavier ; pets depuis la droite / le haut / un coin, pas de rotation ; réglages PROVISOIRES ; outils cachés sans
   `?debug=1` ; sortie propre, lien des réglages ; **parcours** (chenal, point 1, barre, touche R et bouton tactile « Retour au
   dernier point », compteur de morts, chute = mort, tube contre la berge visible, musique arrêtée en pause) ; **retours
-  §30** : glisse à gauche ET à droite au clavier (Q, D, Q d'un AZERTY = code `KeyA`, touche restée enfoncée), au joystick
-  à l'écran (souris, doigt sur téléphone debout et couché), à la manette (manette au joystick bloqué ignorée) ; pendule
+  §30 et §31** : glisse à gauche ET à droite au clavier (A, D, A d'un AZERTY = code `KeyQ`, Q ne fait rien, touche
+  restée enfoncée), au joystick à l'écran (souris, doigt sur téléphone debout et couché), à la manette (joystick et
+  croix ; manette au joystick bloqué ignorée) ; pendule
   (en travers, dans le sens du chenal, ± 110°, hauteurs, un joueur seul passe au bon moment et éclate au mauvais) ;
-  piques (éclatement contre un rouleau, morceaux et hippo dans l'eau, retour + mort) et bambou qui pousse sans tuer ; **1 à 4 joueurs** : choix au lancement, positions et couleurs, jauges séparées,
+  piques (éclatement contre un rouleau, morceaux et hippo dans l'eau, retour + mort) et bambou qui pousse sans tuer ;
+  son d'éclatement (aucun sans fichier ; avec un fichier d'essai servi par `page.route`, chargé et joué une fois) ;
+  **section 2** (pilon : place, course, hauteurs ; portes : bascule des deux côtés, moyeu fixe ; un joueur seul passe
+  le pilon et les deux portes au bon moment et éclate au mauvais, cause vérifiée ; point 2 : barre, retour) ; **1 à 4 joueurs** : choix au lancement, positions et couleurs, jauges séparées,
   clavier J1-J4, fausses manettes (`navigator.getGamepads` remplacé, `window.__pads`), joueurs qui se traversent, 4 serrés sans
   chavirer, cas a-d face à face / même côté / côtés voisins / 4 répartis, rotation quand un seul pète) ; **interface**
   (§27 : titre, nombre, choix de l'animal au clavier / souris / doigt / manettes, hippos uniques, barre, chrono, pseudos,
@@ -649,9 +669,10 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   appuie deux fois sur sa touche « péter » : Espace, Entrée, G, K) ou `choisirManettes` (bouton A des fausses manettes),
   puis attendre `window.__radeau`. API : `.placerRadeau(s, d, hauteur)` (pose le radeau sur le chemin), `.retour()`,
   `.chemin` (`a(s, d)` → x, z, tx, tz, nx, nz…), `.course()` (s, d, passes, points, barre, morts, eclatements, eclate,
-  progression, ligne), `.eclatement()` (null, ou t, radeauVisible, morceaux, morceauxDansLEau, hippos), `.piques()`
+  progression, ligne), `.eclatement()` (null, ou t, cause, radeauVisible, morceaux, morceauxDansLEau, hippos), `.piques()`
   (nombre de formes à piques), `.niveau()`, `.obstacles()` (pendule : s, angle (> 0 = vers l'avant), x, y, z, avance,
-  longueur, rayon, periode), `.commande({ x, pete }, i)`, `.placerJoueur(angle, i)`, `.joueur(i)`,
+  longueur, rayon, periode ; pilon : s, dessous (m au-dessus de l'eau), haut, bas, rayon, periode ; porte : s, angle
+  (> 0 = le bas part à gauche), amplitude, ouverture, longueur, rayon, periode), `.commande({ x, pete }, i)`, `.placerJoueur(angle, i)`, `.joueur(i)`,
   `.joueurs()`, `.nbJoueurs`, `.corps()` (corps Rapier), `.simuler(s)`, `.mesureImages(fps)` et `.leger()` (mode allégé
   automatique), `.jauge(k, i)` (règle les fesses sans péter : elles
   récupèrent ensuite toutes seules, lire la couleur tout de suite), `.vue({ position, cible, seuls })` (caméra fixe dans le

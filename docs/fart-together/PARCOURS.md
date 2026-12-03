@@ -105,6 +105,8 @@ obstacles, décor et points de passage.
 - **Deux barres roses à piques qui se croisent en X au-dessus du chenal**, à l'entrée d'une ligne droite (≈ 2 radeaux).
   Elles bougent (l'angle entre elles change d'une image à l'autre), mais je ne vois pas comment : ciseaux, barrières
   qui montent et descendent, ou croix qui tourne [?].
+  **Vu de près ensuite (SPEC.md §31)** : ce sont deux portes en « Λ » (deux barres partant d'un moyeu vert foncé), l'une
+  derrière l'autre ; de loin elles forment un X. Construites comme des portes qui basculent de côté (PROVISOIRE).
 
 **2d. S et petit bassin** (P1 32-37, jeu 31 → 36)
 - S serrés (≈ 1,5 à 2 radeaux), puis un **petit bassin plus large (≈ 3 radeaux)** avec rochers gris.

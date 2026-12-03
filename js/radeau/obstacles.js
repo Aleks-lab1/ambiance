@@ -4,6 +4,8 @@
 // les hippos ; les bouées et poteaux sont fixes ; les obstacles qui bougent ont un mouvement simple et régulier.
 // Section 1 : poteaux de bambou dans l'eau, rouleaux à piques le long des berges, poteaux sombres à piques, rochers gris,
 // bouées rouges à piques, borne orange, pendule (rondin à piques en travers du chenal, qui balance d'avant en arrière).
+// Section 2 : pilon (disque à dents qui descend jusqu'à l'eau et remonte), portes en « Λ » (deux barres à piques qui
+// basculent d'un côté puis de l'autre, en travers du chenal).
 // Tailles et mouvements : config.obstacles ; couleurs : config.couleurs.obstacles ; places : js/radeau/parcours.js.
 // Les obstacles fixes sont des formes de collision sur un seul corps fixe ; ceux qui bougent sont des corps cinématiques
 // menés exactement sur leur mouvement (leurs piques tuent : ils n'ont pas à pousser le radeau).
@@ -11,18 +13,18 @@ import { GROUPES, groupes } from './groupes.js';
 
 const ENTRE = groupes(GROUPES.obstacle, GROUPES.radeau | GROUPES.hippo); // un obstacle touche le radeau et les hippos
 
-export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste }) {
+export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, berge = { ep: 1, haut: 0.55 } }) {
   const O = cfg.obstacles, K = cfg.couleurs.obstacles, D = cfg.couleurs.decor;
   const objets = [], geos = [], mats = new Map();
   const mat = (c, plat = false) => { const k = c + plat; if (!mats.has(k)) mats.set(k, new THREE.MeshLambertMaterial({ color: c, flatShading: plat })); return mats.get(k); };
   const geo = (g) => { geos.push(g); return g; };
   const fixe = monde.createRigidBody(R.RigidBodyDesc.fixed());
   // Formes de collision des obstacles à piques (config.obstacles.piques.tuent) : les toucher fait éclater le radeau.
-  const tueurs = new Set(), tuent = new Set(O.piques.tuent);
+  const tueurs = new Map(), tuent = new Set(O.piques.tuent); // forme de collision → type d'obstacle
   let typeEnCours = '';
   const coll = (desc, corps = fixe) => {
     const c = monde.createCollider(desc.setCollisionGroups(ENTRE).setFriction(0.4).setRestitution(0.2), corps);
-    if (tuent.has(typeEnCours)) tueurs.add(c.handle);
+    if (tuent.has(typeEnCours)) tueurs.set(c.handle, typeEnCours);
     return c;
   };
   const qY = (a) => ({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) });
@@ -139,7 +141,139 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste }) {
       coll(R.ColliderDesc.cylinder((B.hauteur - bas) / 2, B.rayon).setTranslation(p.x, (B.hauteur + bas) / 2, p.z));
     } else if (o.type === 'pendule') {
       mobiles.push(pendule(o));
+    } else if (o.type === 'pilon') {
+      mobiles.push(pilon(o));
+    } else if (o.type === 'porte') {
+      mobiles.push(porte(o));
     }
+  }
+
+  /**
+   * Pilon (vidéo P1 21-24 s, de près P2 15-18 s) : un gros disque brun (dessus foncé, tour plus clair, dessous bleu clair)
+   * bordé de dents blanches, au bout d'un piston gris qui pend d'une poutre orange en travers du chenal ; la poutre est
+   * portée par deux poteaux inclinés plantés derrière les berges (pieds et bagues turquoise). Le disque descend jusqu'au
+   * ras de l'eau et remonte : va-et-vient régulier (cosinus), PROVISOIRE (réponse 8). Corps cinématique mené exactement
+   * sur sa course ; ses dents tuent.
+   */
+  function pilon(o) {
+    const P = O.pilon, p = chemin.a(o.s), ph = ((o.phase || 0) * Math.PI) / 180, w = (2 * Math.PI) / P.periode;
+    // Hauteur du DESSOUS du disque : en haut à t = 0 (phase 0), en bas à la demi-période.
+    const dessous = (t) => P.bas + (P.haut - P.bas) * (1 + Math.cos(w * t + ph)) / 2;
+    const centreY = (yb) => yb + P.epaisseur / 2;
+    let yAvant = dessous(0), yApres = yAvant;
+    const corps = monde.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(p.x, centreY(yAvant), p.z));
+    const rCol = P.rayon + P.dent * 0.6;
+    coll(R.ColliderDesc.cylinder(P.epaisseur / 2 + P.dent * 0.3, rCol), corps);
+    // Dessin : un groupe posé sur le chemin (x local = gauche, z = sens de la course).
+    const gr = new THREE.Group();
+    gr.position.set(p.x, 0, p.z); gr.rotation.y = p.cap; scene.add(gr); objets.push(gr);
+    gr.userData.obstacle = 'pilon';
+    const xBout = p.largeur / 2 + berge.ep + 0.5, xPied = xBout + 1.6, rP = 0.3;
+    // Poutre en travers, bagues turquoise à ses bouts.
+    const poutre = new THREE.Mesh(geo(new THREE.CylinderGeometry(0.32, 0.32, 2 * xBout + 0.8, 12).rotateZ(Math.PI / 2)), mat(K.poutre));
+    poutre.position.y = P.poutre; gr.add(poutre);
+    for (const k of [-1, 1]) {
+      const bague = new THREE.Mesh(geo(new THREE.CylinderGeometry(0.4, 0.4, 0.45, 12).rotateZ(Math.PI / 2)), mat(K.pilonTurquoise));
+      bague.position.set(k * xBout, P.poutre, 0); gr.add(bague);
+      // Poteau incliné : du pied (derrière la berge) au bout de la poutre.
+      const a = new THREE.Vector3(k * xPied, berge.haut, 0), b = new THREE.Vector3(k * xBout, P.poutre, 0), l = a.distanceTo(b);
+      const pot = new THREE.Mesh(geo(new THREE.CylinderGeometry(rP, rP, l, 10)), mat(K.poteauPilon));
+      pot.position.copy(a).add(b).multiplyScalar(0.5); pot.quaternion.setFromUnitVectors(haut, v.copy(b).sub(a).normalize()); gr.add(pot);
+      const pied = new THREE.Mesh(geo(new THREE.CylinderGeometry(0.5, 0.55, 0.5, 12)), mat(K.pilonTurquoise));
+      pied.position.set(k * xPied, berge.haut + 0.2, 0); gr.add(pied);
+    }
+    // Le disque et ses dents (un groupe qui monte et descend), le piston (étiré de la poutre au disque).
+    const disque = new THREE.Group(); gr.add(disque);
+    const brun = [mat(K.pilonBord), mat(K.pilonDessus), mat(K.pilonDessous)]; // côté, dessus, dessous
+    disque.add(new THREE.Mesh(geo(new THREE.CylinderGeometry(P.rayon * 0.97, P.rayon, P.epaisseur, 24)), brun));
+    const dessousBleu = new THREE.Mesh(geo(new THREE.CylinderGeometry(P.rayon * 0.92, P.rayon * 0.92, 0.1, 24)), mat(K.pilonDessous));
+    dessousBleu.position.y = -P.epaisseur / 2 - 0.04; disque.add(dessousBleu);
+    const dents = [];
+    for (let k = 0; k < P.dents; k++) {
+      const a = (k / P.dents) * Math.PI * 2, cx = Math.cos(a), cz = Math.sin(a);
+      // Une dent en biais vers le bas au bord du dessous, un plot blanc sur le tour (en quinconce).
+      q.setFromUnitVectors(haut, v.set(cx * 0.55, -0.83, cz * 0.55).normalize());
+      dents.push(m4.clone().compose(new THREE.Vector3(cx * (P.rayon - 0.05) + v.x * P.dent / 2, -P.epaisseur / 2 + v.y * P.dent / 2, cz * (P.rayon - 0.05) + v.z * P.dent / 2), q.clone(), new THREE.Vector3(0.13, P.dent, 0.13)));
+      const b = a + Math.PI / P.dents;
+      q.setFromUnitVectors(haut, v.set(Math.cos(b), 0, Math.sin(b)));
+      dents.push(m4.clone().compose(new THREE.Vector3(Math.cos(b) * (P.rayon + 0.08), 0.05, Math.sin(b) * (P.rayon + 0.08)), q.clone(), new THREE.Vector3(0.12, 0.2, 0.12)));
+    }
+    const id = new THREE.InstancedMesh(geoCone, mat(K.pique), dents.length);
+    dents.forEach((mm, i) => id.setMatrixAt(i, mm)); id.computeBoundingSphere(); disque.add(id);
+    const piston = new THREE.Mesh(geo(new THREE.BoxGeometry(0.8, 1, 0.8).translate(0, 0.5, 0)), mat(K.piston, true)); gr.add(piston);
+    const chapeau = new THREE.Mesh(geo(new THREE.BoxGeometry(0.9, 0.9, 0.9)), mat(K.piston, true)); chapeau.position.y = P.poutre + 0.15; gr.add(chapeau);
+    const dessine = (yb) => {
+      const yc = centreY(yb); disque.position.y = yc;
+      piston.position.y = yc + P.epaisseur / 2; piston.scale.y = Math.max(0.05, P.poutre - piston.position.y);
+    };
+    dessine(yAvant);
+    return {
+      maj(t) { yAvant = yApres; yApres = dessous(t); corps.setNextKinematicTranslation({ x: p.x, y: centreY(yApres), z: p.z }); },
+      dessin(alpha) { dessine(yAvant + (yApres - yAvant) * alpha); },
+      /** Tests : hauteur du dessous du disque (m au-dessus de l'eau), rayon de la forme de collision, période. */
+      etat() {
+        const r = corps.translation();
+        return { type: 'pilon', s: o.s, x: r.x, y: r.y, z: r.z, dessous: yApres, rayon: rCol, haut: P.haut, bas: P.bas, periode: P.periode };
+      },
+    };
+  }
+
+  /**
+   * Porte en « Λ » (vidéo P1 28-31 s) : deux grosses barres roses à piques blanches qui partent d'un moyeu vert foncé
+   * au-dessus du milieu du chenal, écartées de `ouverture` degrés ; tout le « Λ » bascule d'un côté puis de l'autre en
+   * travers du chenal (autour d'un axe dans le sens du chenal) : va-et-vient régulier (sinus), PROVISOIRE (réponse 8).
+   * On passe sous le moyeu, entre les deux barres, quand le « Λ » est droit. Corps cinématique ; ses piques tuent.
+   */
+  function porte(o) {
+    const P = O.porte, p = chemin.a(o.s), ph = ((o.phase || 0) * Math.PI) / 180, w = (2 * Math.PI) / P.periode;
+    const amp = (P.amplitude * Math.PI) / 180, beta = (P.ouverture * Math.PI) / 360; // beta : angle de chaque barre avec la verticale
+    const bascule = (t) => amp * Math.sin(w * t + ph); // > 0 : le bas du « Λ » part vers la gauche du chenal
+    const eul = new THREE.Euler(0, 0, 0, 'YXZ'), qq = new THREE.Quaternion();
+    const rot = (phi) => { qq.setFromEuler(eul.set(0, p.cap, phi, 'YXZ')); return { x: qq.x, y: qq.y, z: qq.z, w: qq.w }; };
+    let fAvant = bascule(0), fApres = fAvant;
+    const corps = monde.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(p.x, P.hauteur, p.z).setRotation(rot(fAvant)));
+    const rCol = P.rayon + P.piques * 0.6, L = P.longueur;
+    const qZ = (a) => ({ x: 0, y: 0, z: Math.sin(a / 2), w: Math.cos(a / 2) });
+    for (const k of [-1, 1]) {
+      // Barre k : du moyeu vers le bas, penchée de k·beta (k = +1 : vers la gauche du chenal, x local +).
+      coll(R.ColliderDesc.capsule(L / 2, rCol).setTranslation(k * Math.sin(beta) * L / 2, -Math.cos(beta) * L / 2, 0).setRotation(qZ(k * beta)), corps);
+    }
+    // Dessin : le groupe au moyeu (tourné dans le sens du chenal) ; dedans, le « Λ » qui bascule (rotation autour de z).
+    const gr = new THREE.Group(), lambda = new THREE.Group();
+    gr.position.set(p.x, P.hauteur, p.z); gr.rotation.y = p.cap; gr.add(lambda); scene.add(gr); objets.push(gr);
+    gr.userData.obstacle = 'porte';
+    lambda.add(new THREE.Mesh(geo(new THREE.BoxGeometry(1.15, 1.1, 1.15)), mat(K.moyeu, true)));
+    const pr = [], nR = Math.floor((L - 0.9) / 0.75);
+    for (const k of [-1, 1]) {
+      const barre = new THREE.Group(); barre.rotation.z = k * beta; lambda.add(barre);
+      const c = new THREE.Mesh(geo(new THREE.CylinderGeometry(P.rayon, P.rayon, L, 12)), mat(K.porte));
+      c.position.y = -L / 2; barre.add(c);
+      const bout = new THREE.Mesh(geo(new THREE.SphereGeometry(P.rayon, 12, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2)), mat(K.porte));
+      bout.position.y = -L; barre.add(bout);
+      // Piques : rangées de 4 autour de la barre, en quinconce (vidéo : peu de piques, assez grosses).
+      for (let r = 0; r <= nR; r++) {
+        const y = -0.9 - r * 0.75;
+        for (let j = 0; j < 4; j++) {
+          const a = (j / 4) * Math.PI * 2 + (r % 2 ? Math.PI / 4 : 0), dx = Math.cos(a), dz = Math.sin(a);
+          q.setFromUnitVectors(haut, v.set(dx, 0, dz));
+          const m = m4.clone().compose(new THREE.Vector3(dx * (P.rayon + P.piques / 2), y, dz * (P.rayon + P.piques / 2)), q.clone(), new THREE.Vector3(P.piqueRayon, P.piques, P.piqueRayon));
+          pr.push(new THREE.Matrix4().makeRotationZ(k * beta).multiply(m));
+        }
+      }
+    }
+    const pp = new THREE.InstancedMesh(geoCone, mat(K.pique), pr.length);
+    pr.forEach((mm, i) => pp.setMatrixAt(i, mm)); pp.computeBoundingSphere(); lambda.add(pp);
+    const dessine = (f) => { lambda.rotation.z = f; };
+    dessine(fAvant);
+    return {
+      maj(t) { fAvant = fApres; fApres = bascule(t); corps.setNextKinematicRotation(rot(fApres)); },
+      dessin(alpha) { dessine(fAvant + (fApres - fAvant) * alpha); },
+      /** Tests : bascule (degrés, > 0 = le bas part vers la gauche), hauteur du moyeu, barres (longueur, rayon de collision). */
+      etat() {
+        const r = corps.translation();
+        return { type: 'porte', s: o.s, angle: (fApres * 180) / Math.PI, x: r.x, y: r.y, z: r.z, ouverture: P.ouverture, longueur: L, rayon: rCol, periode: P.periode, amplitude: P.amplitude };
+      },
+    };
   }
 
   /**
@@ -231,8 +365,8 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste }) {
     dessin(alpha) { for (const o of mobiles) o.dessin(alpha); },
     /** Tests : état des obstacles qui bougent. */
     etat: (t) => mobiles.map((o) => o.etat(t)),
-    /** Vrai si cette forme de collision est un obstacle à piques (le toucher fait éclater le radeau). */
-    tue: (c) => tueurs.has(c.handle),
+    /** Le type d'obstacle si cette forme de collision a des piques (la toucher fait éclater le radeau), sinon undefined. */
+    tue: (c) => tueurs.get(c.handle),
     tueurs: () => tueurs.size,
     nombre: liste.length,
     liberer() {

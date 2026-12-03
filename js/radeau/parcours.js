@@ -34,14 +34,38 @@ export const PARCOURS = {
     { virage: 35, rayon: 5 },
     { droit: 1 },
     { virage: 170, rayon: 5 },
-    { droit: 3, largeur: 7 },        // ≈ 2 radeaux dans la vidéo ; 7 m : avec les rouleaux à piques des deux côtés, il reste 1,6 m de jeu
-    { droit: 18 },
+    { droit: 3, largeur: 7 },        // 13 : ≈ 2 radeaux dans la vidéo ; 7 m : avec les rouleaux à piques des deux côtés, il reste 1,6 m de jeu
+    // ==== SECTION 2 : du point 1 au point 2 (vidéo P1 21-37 s, jeu 20 → 36 s ; SPEC.md §31) ====
+    // ---- 2a. Ligne droite du pilon (P1 21-24) : ≈ 2 radeaux, rouleaux à piques des deux côtés. Plus longue que dans la
+    // vidéo (≈ 12 m) : plus courte, les virages qui suivent passeraient dans la ligne droite du pendule (section 1).
+    // 7,5 m comme les couloirs de la section 1 : à 7 m, avec des rouleaux des deux côtés, un radeau à 4 (hippos sur les
+    // côtés) n'aurait que ± 0,5 m de jeu sur 22 m.
+    { droit: 3, largeur: 7.5 },      // 14 : le chenal s'élargit un peu après le point 1
+    { droit: 19 },                   // 15 : le pilon
+    // ---- 2b. Virages serrés (P1 24-28) : ≈ 1,5 à 2 radeaux, à gauche ≈ 90°, à droite ≈ 90° (80° ici, même raison),
+    // courte ligne droite, puis un petit S (à droite puis à gauche) qui débouche sur la ligne droite des portes. Piques sur
+    // les berges extérieures.
+    { virage: 80, rayon: 4, largeur: 7 },    // 16
+    { virage: -80, rayon: 4 },               // 17
+    { droit: 2 },                            // 18
+    { virage: -45, rayon: 4.5 },             // 19
+    { virage: 45, rayon: 4.5, largeur: 7.5 }, // 20
+    // ---- 2c. Ligne droite des portes (P1 28-31) : ≈ 2 radeaux, rouleaux des deux côtés, deux portes en « Λ » à piques.
+    { droit: 15 },                           // 21
+    // ---- 2d. Virages serrés puis petit bassin (P1 31-37) : à droite, à gauche autour d'une pointe de plateau, à droite,
+    // puis un bassin plus large (≈ 3 radeaux) avec des rochers gris ; point 2 au bout.
+    { virage: -60, rayon: 4, largeur: 7 },   // 22
+    { virage: 110, rayon: 3.6 },             // 23
+    { virage: -50, rayon: 4, largeur: 9 },   // 24
+    { droit: 7 },                            // 25 : le bassin, point 2 vers la fin
+    { droit: 16, largeur: 7 },               // 26 : PROVISOIRE, jusqu'à l'arrivée provisoire (la section 3 viendra ici)
   ],
   depart: 3,             // le radeau est lâché ici (s, m), au milieu du bassin
   titre: 11,             // écran titre : le radeau est posé ici, juste après le portique « DÉPART » (qu'on voit derrière lui)
   portiqueDepart: 8,     // portique « DÉPART » (vidéo : « START », au bout du bassin, devant le radeau au départ)
   // Points de passage déjà construits (s) ; portique = la vidéo en montre un (réponse 6 de l'utilisateur).
-  points: [{ s: 0, nom: 'point 1', portique: true }],  // s calculé plus bas (fin du long virage + 2 m)
+  // fleches = où sont les flèches orange par rapport au portique (m, - = avant) : vidéo P1 20-21 s et 36-37 s.
+  points: [{ s: 0, nom: 'point 1', portique: true, fleches: -1.5 }, { s: 0, nom: 'point 2', portique: true, fleches: -0.5 }], // s calculés plus bas
   fleches: [],           // flèches orange sur l'eau (s) : juste après le départ et à chaque point (calculées plus bas)
   arrivee: 0,            // PROVISOIRE : fin de la partie construite (s), calculée plus bas
   obstacles: [],         // rempli plus bas (il faut connaître les s de chaque morceau)
@@ -54,8 +78,9 @@ const fin = (i) => S[i + 1];
 const milieu = (i) => (S[i] + S[i + 1]) / 2;
 
 PARCOURS.points[0].s = fin(12) + 2;               // juste après le long virage, dans la ligne droite du point 1
-PARCOURS.fleches = [S[2] + 0.5, PARCOURS.points[0].s + 1.5];
-PARCOURS.arrivee = PARCOURS.points[0].s + 14;
+PARCOURS.points[1].s = S[25] + 5;                 // vers le bout du petit bassin (vidéo P1 37 s)
+PARCOURS.fleches = [S[2] + 0.5, ...PARCOURS.points.map((p) => p.s + p.fleches)];
+PARCOURS.arrivee = PARCOURS.points[1].s + 14;
 
 PARCOURS.obstacles = [
   // 1a. Poteaux de bambou plantés dans l'eau du bassin (vidéo P1 0-2 s) : 3 gros à droite, 3 plus fins à gauche.
@@ -91,7 +116,25 @@ PARCOURS.obstacles = [
   { type: 'rouleau', cote: -1, de: S[12] + 1, a: fin(12) - 1 },
   { type: 'rocher', s: S[12] + 6, cote: 1, bord: 0.4, taille: 1.2 },
   { type: 'borne', s: fin(12) - 4, cote: -1, bord: 1.6 },
-  // Ligne droite du point 1 (vidéo P1 21-22 s) : rouleaux sur les deux berges, un peu après le portique.
-  { type: 'rouleau', cote: 1, de: PARCOURS.points[0].s + 3, a: PARCOURS.arrivee + 2 },
-  { type: 'rouleau', cote: -1, de: PARCOURS.points[0].s + 3, a: PARCOURS.arrivee + 2 },
+  // Ligne droite du point 1 et du pilon (vidéo P1 21-24 s) : rouleaux sur les deux berges, un peu après le portique.
+  { type: 'rouleau', cote: 1, de: PARCOURS.points[0].s + 3, a: fin(15) },
+  { type: 'rouleau', cote: -1, de: PARCOURS.points[0].s + 3, a: fin(15) },
+  // ==== SECTION 2 ====
+  // 2a. Pilon (vidéo P1 22-24 s) : il descend jusqu'à l'eau et remonte ; on passe dessous quand il est en haut.
+  { type: 'pilon', s: PARCOURS.points[0].s + 9 },
+  // 2b. Virages serrés : rouleaux sur les berges extérieures.
+  { type: 'rouleau', cote: -1, de: S[16] + 0.5, a: fin(16) - 0.3 },   // extérieur du virage à gauche
+  { type: 'rouleau', cote: 1, de: S[17] + 0.3, a: fin(19) - 0.5 },    // extérieur des virages à droite
+  { type: 'rouleau', cote: -1, de: S[20] + 0.5, a: fin(20) },         // extérieur du virage à gauche
+  // 2c. Ligne droite des portes (vidéo P1 28-31 s) : deux portes en « Λ » qui basculent, rouleaux des deux côtés.
+  { type: 'rouleau', cote: 1, de: S[21], a: fin(21) },
+  { type: 'rouleau', cote: -1, de: S[21], a: fin(21) },
+  { type: 'porte', s: S[21] + 4 },
+  { type: 'porte', s: S[21] + 11, phase: 90 },  // droite un quart de période après la première
+  // 2d. Virages serrés (rouleaux à l'extérieur), petit bassin avec des rochers gris à gauche (vidéo P1 34-37 s).
+  { type: 'rouleau', cote: 1, de: S[22] + 0.5, a: fin(22) },
+  { type: 'rouleau', cote: -1, de: S[23] + 0.5, a: fin(23) - 0.5 },
+  { type: 'rouleau', cote: 1, de: S[24] + 0.5, a: fin(24) - 1 },
+  { type: 'rocher', s: PARCOURS.points[1].s - 2.5, cote: 1, bord: 0.6, taille: 1.3 },
+  { type: 'rocher', s: PARCOURS.points[1].s + 2.5, cote: 1, bord: 0.3, taille: 1.6 },
 ];

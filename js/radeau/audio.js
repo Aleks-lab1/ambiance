@@ -2,6 +2,7 @@
 // `sons` de config.js.
 // - Pets : les fichiers audio de l'utilisateur (assets/sons/, crédits dans assets/sons/CREDITS.md), chargés dès l'ouverture
 //   de la page (prechargerSons) pour qu'aucun pet n'ait de retard. Lus plus ou moins vite selon le hippo (= sa hauteur).
+// - Éclatement du radeau : fichier de l'utilisateur (config sons.eclatement.fichier) ; tant qu'il n'y en a pas, aucun son.
 // - Plouf, choc contre un mur et musique : fabriqués ici avec WebAudio (aucun fichier).
 // - Le son ne démarre qu'après le premier appui de l'utilisateur (règle des navigateurs mobiles) : debloquerSon() est
 //   appelé pendant un appui (« 1 joueur »…, bouton muet, toucher ou touche du clavier) ; avant, aucun contexte audio.
@@ -43,7 +44,7 @@ export function couperSon(coupe) {
 // ---------- Fichiers des pets (chargés une fois, gardés d'une partie à l'autre) ----------
 const DOSSIER = new URL('../../assets/sons/', import.meta.url);
 /** Sons chargés : court (liste), maintenu, bloque = { buffer, boucle?: [début, fin] } ; pret quand tout est là. */
-const charges = { pret: false, erreur: null, court: [], maintenu: null, bloque: null, octets: 0, ms: 0 };
+const charges = { pret: false, erreur: null, court: [], maintenu: null, bloque: null, eclatement: null, octets: 0, ms: 0 };
 let chargement = null;
 
 // Un fichier décodé → une copie mono, sans silence au début ni à la fin.
@@ -116,6 +117,11 @@ export function prechargerSons(cfg) {
   if (!C) { charges.erreur = 'WebAudio absent'; return (chargement = Promise.resolve(charges)); }
   const c = new C(1, 1, 44100);
   charges.octets = 0; charges.erreur = null;
+  // Éclatement : seulement si l'utilisateur a mis son fichier (config sons.eclatement.fichier), chargé en même temps que
+  // les pets ; un fichier absent ou illisible ne gêne pas les pets (aucun son d'éclatement, c'est tout).
+  const E = cfg.sons.eclatement;
+  const eclat = E && E.fichier && !charges.eclatement
+    ? decoder(c, E.fichier).catch((e) => { console.warn('Son d\'éclatement :', String(e && e.message || e)); return null; }) : null;
   chargement = (async () => {
     try {
       const [court, long, bloque] = await Promise.all([
@@ -127,6 +133,8 @@ export function prechargerSons(cfg) {
       charges.court = court.map(pret);
       charges.maintenu = preparerBoucle(c, nettoyer(long), P.maintenu.boucle, P.maintenu.fondu);
       charges.bloque = pret(bloque);
+      const e = eclat && await eclat;
+      if (e) charges.eclatement = pret(e);
       charges.pret = true;
     } catch (e) {
       charges.erreur = String(e && e.message || e);
@@ -142,7 +150,8 @@ export function prechargerSons(cfg) {
 export const sonsCharges = () => ({ pret: charges.pret, erreur: charges.erreur, octets: charges.octets, ms: charges.ms,
   courts: charges.court.map((s) => +s.buffer.duration.toFixed(3)),
   maintenu: charges.maintenu && { duree: +charges.maintenu.buffer.duration.toFixed(3), boucle: charges.maintenu.boucle.map((x) => +x.toFixed(3)) },
-  bloque: charges.bloque && +charges.bloque.buffer.duration.toFixed(3) });
+  bloque: charges.bloque && +charges.bloque.buffer.duration.toFixed(3),
+  eclatement: charges.eclatement && +charges.eclatement.buffer.duration.toFixed(3) });
 
 // ---------- Outils ----------
 const midi = (n) => 440 * 2 ** ((n - 69) / 12);
@@ -319,6 +328,16 @@ export function creerMoteur(c, cfg, { lite = false, horsLigne = false, compte = 
     compte.choc = (compte.choc || 0) + 1;
   }
 
+  /** Le radeau éclate sur des piques : le fichier de l'utilisateur (config sons.eclatement), s'il y en a un ; sinon rien. */
+  function eclatement(t = maintenant()) {
+    if (coupe() || !charges.eclatement) return;
+    const g = gain(S.eclatement.volume, busEffets), src = c.createBufferSource();
+    src.buffer = charges.eclatement.buffer;
+    src.connect(g);
+    lance(src, t);
+    compte.eclatement = (compte.eclatement || 0) + 1;
+  }
+
   // ---------- Musique d'ambiance « chill » ----------
   // Accords doux (nappe), basse ronde, petites notes de piano électrique avec un écho, percussions légères.
   // Programmée en avance par petits morceaux (planifier), jamais tout d'un coup.
@@ -418,7 +437,7 @@ export function creerMoteur(c, cfg, { lite = false, horsLigne = false, compte = 
   };
 
   return {
-    debutPet, finPet, pfff, plouf, choc, musique, hauteurDe,
+    debutPet, finPet, pfff, plouf, choc, eclatement, musique, hauteurDe,
     /** Arrête tous les pets en cours (nouvelle partie), en fondu. */
     arreterPets(t = maintenant()) { for (const i of [...voix.keys()]) finPet(i, t); },
     /** Nombre de pets en cours (ou : le joueur i pète-t-il ?). */
@@ -443,7 +462,7 @@ export function creerMoteur(c, cfg, { lite = false, horsLigne = false, compte = 
  */
 export function creerSons(cfg, { lite = false } = {}) {
   let m = null, minuteur = 0, fini = false, carte = null, enPause = false; // carte[i] = hippo choisi par le joueur i
-  const compte = { pouf: 0, maintenu: 0, pfff: 0, plouf: 0, choc: 0, notes: 0 };
+  const compte = { pouf: 0, maintenu: 0, pfff: 0, plouf: 0, choc: 0, eclatement: 0, notes: 0 };
   const avant = []; // par joueur : { appui, pete, bloque } au pas précédent
   prechargerSons(cfg); // déjà fait à l'ouverture de la page ; réessaie si le réseau manquait
   function pret() {
@@ -502,6 +521,7 @@ export function creerSons(cfg, { lite = false } = {}) {
     },
     plouf(force) { const mo = pret(); if (mo) mo.plouf(force); },
     choc(force) { const mo = pret(); if (mo) mo.choc(force); },
+    eclatement() { const mo = pret(); if (mo) mo.eclatement(); },
     /** Pour les tests : état du son et nombre de sons joués. */
     etat: () => ({ contexte: contexte ? contexte.state : 'aucun', coupe: sonCoupe(), pret: !!m, voix: m ? m.voix() : 0, musique: m ? m.musique.joue : false,
       fichiers: sonsCharges(), vitesses: m ? m.vitesses() : {},

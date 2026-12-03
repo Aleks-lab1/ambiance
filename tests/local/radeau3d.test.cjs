@@ -213,7 +213,8 @@ run(async () => {
   await page.keyboard.up(' ');
   check(clavier, 'clavier : Espace maintenu = péter');
   // Glisser à GAUCHE et à DROITE (retours après la section 1 : « je ne peux glisser que vers la droite ») avec chaque
-  // commande : clavier (Q / D, aussi la touche Q d'un clavier AZERTY, code KeyA), joystick à l'écran (souris), manette.
+  // commande : clavier (A / D, réponse de l'utilisateur §31 ; aussi la touche A d'un clavier AZERTY, code KeyQ ; Q ne fait
+  // plus rien), joystick à l'écran (souris), manette (joystick et croix directionnelle).
   const angle1 = () => page.evaluate(() => window.__radeau.joueur(0).angle);
   /** Joueur remis à l'arrière ; agir() pendant 0,45 s puis relacher() : de combien il a tourné (< 0 = gauche, > 0 = droite). */
   const sens = async (agir, relacher) => {
@@ -221,14 +222,15 @@ run(async () => {
     await W(120); const a = await angle1(); await agir(); await W(450); const b = await angle1(); await relacher(); await W(150);
     return ecA(b - a);
   };
-  const toucheAzerty = (type) => page.evaluate((type) => document.dispatchEvent(new KeyboardEvent(type, { key: 'q', code: 'KeyA', bubbles: true })), type);
+  const toucheAzerty = (type) => page.evaluate((type) => document.dispatchEvent(new KeyboardEvent(type, { key: 'a', code: 'KeyQ', bubbles: true })), type);
   const gl = {
-    q: await sens(() => page.keyboard.down('q'), () => page.keyboard.up('q')),
+    a: await sens(() => page.keyboard.down('a'), () => page.keyboard.up('a')),
     d: await sens(() => page.keyboard.down('d'), () => page.keyboard.up('d')),
+    q: await sens(() => page.keyboard.down('q'), () => page.keyboard.up('q')),
     azerty: await sens(() => toucheAzerty('keydown'), () => toucheAzerty('keyup')),
-    // D enfoncée puis relâchée hors de la fenêtre (elle perd le focus) : D n'est plus comptée, Q marche.
-    coincee: await sens(async () => { await page.keyboard.down('d'); await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await page.keyboard.down('q'); },
-      async () => { await page.keyboard.up('q'); await page.keyboard.up('d'); }),
+    // D enfoncée puis relâchée hors de la fenêtre (elle perd le focus) : D n'est plus comptée, A marche.
+    coincee: await sens(async () => { await page.keyboard.down('d'); await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await page.keyboard.down('a'); },
+      async () => { await page.keyboard.up('a'); await page.keyboard.up('d'); }),
   };
   const souris = (dx) => sens(async () => {
     const s = await page.locator('.r3d-stick').boundingBox();
@@ -245,18 +247,24 @@ run(async () => {
   await W(200);
   const axe = (v) => page.evaluate((v) => { window.__pads[0].axes[0] = v; }, v);
   gl.maG = await sens(() => axe(-1), () => axe(0)); gl.maD = await sens(() => axe(1), () => axe(0));
+  // Croix directionnelle (boutons 14 = gauche, 15 = droite de la manette standard) : fait aussi glisser.
+  const croix = (n, v) => page.evaluate(([n, v]) => { window.__pads[0].buttons[n] = { pressed: v, value: v ? 1 : 0 }; }, [n, v]);
+  gl.croixG = await sens(() => croix(cfg.commandes.manette.croix.gauche, true), () => croix(cfg.commandes.manette.croix.gauche, false));
+  gl.croixD = await sens(() => croix(cfg.commandes.manette.croix.droite, true), () => croix(cfg.commandes.manette.croix.droite, false));
   // Un appareil reconnu comme manette dont le joystick reste bloqué d'un côté dès le branchement : il ne pousse pas le joueur
-  // tout seul (sinon l'autre sens ne marcherait plus), et Q glisse bien à gauche.
+  // tout seul (sinon l'autre sens ne marcherait plus), et A glisse bien à gauche ; sa croix marche quand même.
   await page.evaluate(() => { window.__pads = [{ ...window.__pads[0], id: 'Manette bloquée', axes: [1, 0, 0, 0] }]; });
   gl.bloquee = await sens(async () => {}, async () => {});
-  gl.bloqueeQ = await sens(() => page.keyboard.down('q'), () => page.keyboard.up('q'));
+  gl.bloqueeA = await sens(() => page.keyboard.down('a'), () => page.keyboard.up('a'));
+  gl.bloqueeCroix = await sens(() => croix(cfg.commandes.manette.croix.gauche, true), () => croix(cfg.commandes.manette.croix.gauche, false));
   await page.evaluate(() => { window.__pads = []; });
-  check(gl.q < -0.3 && gl.d > 0.3 && gl.azerty < -0.3,
-    `clavier : Q glisse à gauche (${gl.q.toFixed(2)} rad), D à droite (${gl.d.toFixed(2)} rad), la touche Q d'un clavier AZERTY aussi (${gl.azerty.toFixed(2)} rad)`, gl);
-  check(gl.coincee < -0.3, `D restée « enfoncée » en quittant la fenêtre : elle est oubliée, Q glisse à gauche (${gl.coincee.toFixed(2)} rad)`, gl);
+  check(cfg.commandes.clavier[0].gauche.join() === 'a' && gl.a < -0.3 && gl.d > 0.3 && gl.azerty < -0.3 && Math.abs(gl.q) < 1e-6,
+    `clavier : A glisse à gauche (${gl.a.toFixed(2)} rad), D à droite (${gl.d.toFixed(2)} rad), la touche A d'un clavier AZERTY aussi (${gl.azerty.toFixed(2)} rad) ; Q ne fait plus rien`, gl);
+  check(gl.coincee < -0.3, `D restée « enfoncée » en quittant la fenêtre : elle est oubliée, A glisse à gauche (${gl.coincee.toFixed(2)} rad)`, gl);
   check(gl.sourisG < -0.3 && gl.sourisD > 0.3, `joystick à l'écran (souris) : à gauche (${gl.sourisG.toFixed(2)} rad) et à droite (${gl.sourisD.toFixed(2)} rad)`, gl);
   check(gl.maG < -0.3 && gl.maD > 0.3, `manette : joystick à gauche (${gl.maG.toFixed(2)} rad) et à droite (${gl.maD.toFixed(2)} rad)`, gl);
-  check(Math.abs(gl.bloquee) < 1e-6 && gl.bloqueeQ < -0.3, 'manette au joystick bloqué d\'un côté dès le branchement : ignorée, Q glisse quand même à gauche', gl);
+  check(gl.croixG < -0.3 && gl.croixD > 0.3, `manette : croix directionnelle à gauche (${gl.croixG.toFixed(2)} rad) et à droite (${gl.croixD.toFixed(2)} rad)`, gl);
+  check(Math.abs(gl.bloquee) < 1e-6 && gl.bloqueeA < -0.3 && gl.bloqueeCroix < -0.3, 'manette au joystick bloqué d\'un côté dès le branchement : ignorée, A et la croix glissent quand même à gauche', gl);
 
   // « Relâcher le radeau » : le bouton le remet en l'air.
   await page.getByRole('button', { name: 'Relâcher le radeau' }).click();
@@ -265,8 +273,8 @@ run(async () => {
 
   // ---------- Le parcours de la démo, section 1 (SPEC.md §29, PROVISOIRE) ----------
   const parc = await page.evaluate(() => ({ n: window.__radeau.niveau(), c: window.__radeau.course() }));
-  check(parc.n.murs > 20 && parc.n.obstacles >= 20 && parc.n.longueur > parc.c.ligne && parc.c.points.length === 1,
-    `chenal de ${parc.n.longueur.toFixed(0)} m (${parc.n.murs} formes de berge), ${parc.n.obstacles} obstacles, point de passage 1 à ${parc.c.points[0].toFixed(1)} m`, parc);
+  check(parc.n.murs > 20 && parc.n.obstacles >= 20 && parc.n.longueur > parc.c.ligne && parc.c.points.length === 2 && parc.c.points[1] > parc.c.points[0] + 50,
+    `chenal de ${parc.n.longueur.toFixed(0)} m (${parc.n.murs} formes de berge), ${parc.n.obstacles} obstacles, points de passage 1 et 2 à ${parc.c.points.map((s) => s.toFixed(1)).join(' et ')} m`, parc);
   // Pendule (retours après la section 1) : rondin à piques EN TRAVERS du chenal, qui balance d'AVANT en ARRIÈRE (dans le
   // sens du chenal) et monte très haut aux deux bouts ; on passe dessous au bon moment, même seul.
   const PE = cfg.obstacles.pendule, Ex = cfg.obstacles.explosion;
@@ -371,6 +379,90 @@ run(async () => {
   check(bambou.apres.eclatements === bambou.avant.eclatements && bambou.apres.morts === bambou.avant.morts && bambou.dmin > 1.75 && bambou.dmin < 2.3,
     `sans piques, un poteau de bambou arrête le radeau (centre à ${bambou.dmin.toFixed(2)} m du poteau) sans le faire éclater`, bambou);
 
+  // ---------- Section 2 (SPEC.md §31, PROVISOIRE) : pilon, virages serrés, portes en « Λ », bassin, point 2 ----------
+  const PIL = cfg.obstacles.pilon, PO = cfg.obstacles.porte;
+  const mob = await page.evaluate(() => {
+    const j = window.__radeau, T = 1 / 60, liste = (t) => j.obstacles().filter((o) => o.type === t);
+    const pil = liste('pilon')[0], axe = j.chemin.a(pil.s), out = { pilon: { ...pil, largeur: axe.largeur }, portes: liste('porte').map((o) => ({ ...o })) };
+    let haut = 0, bas = 99, lat = 0, amp = 0, bouge = 0, signes = new Set();
+    for (let k = 0; k < Math.max(pil.periode, out.portes[0].periode) / T; k++) {
+      j.simuler(T); const p = liste('pilon')[0], g = liste('porte');
+      haut = Math.max(haut, p.dessous); bas = Math.min(bas, p.dessous); lat = Math.max(lat, Math.hypot(p.x - axe.x, p.z - axe.z));
+      amp = Math.max(amp, ...g.map((o) => Math.abs(o.angle))); g.forEach((o) => signes.add(Math.sign(Math.round(o.angle))));
+      bouge = Math.max(bouge, ...g.map((o, i) => Math.hypot(o.x - out.portes[i].x, o.y - out.portes[i].y, o.z - out.portes[i].z)));
+    }
+    return { ...out, haut, bas, lat, amp, bouge, signes: [...signes], points: j.course().points };
+  });
+  check(mob.pilon.s > mob.points[0] && mob.pilon.s < mob.points[0] + 15 && mob.lat < 0.01 && Math.abs(mob.haut - PIL.haut) < 0.05 && mob.bas < PIL.bas + 0.05 && mob.pilon.periode === PIL.periode,
+    `pilon ${(mob.pilon.s - mob.points[0]).toFixed(1)} m après le point 1, au milieu du chenal : il descend jusqu'à l'eau (dessous à ${mob.bas.toFixed(2)} m) et remonte à ${mob.haut.toFixed(1)} m, en ${PIL.periode} s`, mob);
+  check(mob.bas < pend.corps && mob.haut > pend.hippo + 1,
+    `en bas il écrase le radeau (${pend.corps.toFixed(2)} m), en haut il passe bien au-dessus des hippos (${pend.hippo.toFixed(2)} m)`, mob);
+  check(mob.portes.length === 2 && mob.portes.every((o) => o.s > mob.pilon.s && o.s < mob.points[1]) && mob.portes[1].s - mob.portes[0].s > 5
+    && Math.abs(mob.amp - PO.amplitude) < 0.5 && mob.signes.includes(1) && mob.signes.includes(-1) && mob.bouge < 0.01,
+    `deux portes en « Λ » (${(mob.portes[1].s - mob.portes[0].s).toFixed(1)} m l'une de l'autre) qui basculent d'un côté puis de l'autre du chenal (± ${mob.amp.toFixed(0)}°), moyeu fixe`, mob);
+  // Franchir le pilon ou les deux portes : le radeau attend `avant` m avant le premier, sans pousser ; il part quand
+  // l'obstacle est à la phase φ de sa période (pilon : 0 = tout en haut ; porte : 0 = droite, en partant vers la gauche) ;
+  // le joueur glisse là où son pet pousse vers le milieu du chenal, quelques mètres devant, et pète.
+  const franchir = (type, phi, avant = 6, apres = 5) => page.evaluate(([type, phi, avant, apres]) => {
+    const j = window.__radeau, T = 1 / 60, ch = j.chemin, liste = () => j.obstacles().filter((o) => o.type === type);
+    const O = () => liste()[0], sO = O().s, per = O().periode, sFin = Math.max(...liste().map((o) => o.s)) + apres;
+    const val = (o) => (type === 'pilon' ? o.dessous : o.angle);
+    const ecart = (a) => ((a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+    j.commande({ x: 0, pete: false }); j.placerRadeau(sO - avant, 0, 0.05); j.simuler(1.5);
+    let prev = val(O()), prevD = 0;
+    for (let n = 0; n < (per / T) * 1.2; n++) {
+      j.simuler(T); const v = val(O()), dv = v - prev;
+      if (type === 'pilon' ? prevD > 0 && dv <= 0 : prev < 0 && v >= 0) break;
+      prev = v; prevD = dv;
+    }
+    j.simuler(phi * per);
+    const e0 = j.course().eclatements;
+    let t = 0, res = 'trop lent', cause = null;
+    while (t < 30) {
+      const c = j.course();
+      if (c.eclate || c.eclatements > e0) { res = 'éclaté'; cause = j.eclatement() && j.eclatement().cause; break; }
+      if (c.s > sFin) { res = 'passé'; break; }
+      const e = j.etat(), p = ch.a(c.s + 4, 0), ici = ch.a(c.s, 0), dlat = (e.x - ici.x) * ici.nx + (e.z - ici.z) * ici.nz;
+      const l = Math.hypot(p.x - e.x, p.z - e.z) || 1;
+      const ux = ((p.x - e.x) / l) * 8 - e.vx - ici.nx * dlat * 0.8, uz = ((p.z - e.z) / l) * 8 - e.vz - ici.nz * dlat * 0.8;
+      const q = j.corps().rotation(), cap = Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.x * q.x));
+      const lx = ux * Math.cos(cap) - uz * Math.sin(cap), lz = ux * Math.sin(cap) + uz * Math.cos(cap);
+      const d = ecart(Math.atan2(-lx, -lz) - j.joueur().angle);
+      j.commande({ x: Math.max(-1, Math.min(1, d * 3)), pete: Math.hypot(ux, uz) > 0.25 && Math.abs(d) < 0.6 });
+      j.simuler(T); t += T;
+    }
+    j.commande({ x: 0, pete: false });
+    return { res, cause, t, s: j.course().s - sO };
+  }, [type, phi, avant, apres]);
+  const attendre = () => page.evaluate((d) => window.__radeau.simuler(d + 0.5), Ex.duree);
+  const pilBon = await franchir('pilon', 0.55); await attendre();
+  const pilMal = await franchir('pilon', 0.8); await attendre();
+  check(pilBon.res === 'passé', `un joueur seul, parti quand le pilon est en bas (il remonte pendant qu'il arrive), passe dessous (${pilBon.t.toFixed(1)} s)`, pilBon);
+  check(pilMal.res === 'éclaté' && pilMal.cause && pilMal.cause.obstacle === 'pilon',
+    `parti au mauvais moment, le pilon redescend sur lui : éclaté (${pilMal.cause && pilMal.cause.par} touché, ${pilMal.s.toFixed(1)} m de l'axe)`, pilMal);
+  const porBon = await franchir('porte', 0); await attendre();
+  const porMal = await franchir('porte', 0.35); await attendre();
+  check(porBon.res === 'passé', `parti quand la première porte est droite, il passe les deux portes (${porBon.t.toFixed(1)} s)`, porBon);
+  check(porMal.res === 'éclaté' && porMal.cause && porMal.cause.obstacle === 'porte',
+    `parti quand elle est penchée, une barre à piques le touche : éclaté (${porMal.s.toFixed(1)} m de la première porte)`, porMal);
+  // Point 2 : la barre monte à son trait, le retour y ramène.
+  const p2 = await page.evaluate(() => {
+    const j = window.__radeau, P2 = j.course().points[1];
+    j.commande({ x: 0, pete: false }); j.placerRadeau(P2 + 2, 0, 0.2); j.simuler(0.5);
+    const avant = j.course(); j.placerRadeau(P2 + 6, 0, 0.2); j.simuler(0.3); j.retour(); j.simuler(2);
+    return { avant, apres: j.course() };
+  });
+  check(p2.avant.passes === 2 && p2.avant.progression >= cfg.parcours.barre[1] && p2.avant.progression < cfg.parcours.barre[2]
+    && Math.abs(p2.apres.s - p2.avant.points[1]) < 0.5 && p2.apres.morts === p2.avant.morts + 1,
+    `point 2 passé (barre à ${(p2.avant.progression * 100).toFixed(1)} %, son trait à ${(cfg.parcours.barre[1] * 100).toFixed(1)} %) : le retour ramène au point 2`, p2);
+  // Captures : le pilon en bas, puis les portes, depuis la caméra du jeu.
+  await page.evaluate(() => { const j = window.__radeau; j.placerRadeau(j.obstacles().find((o) => o.type === 'pilon').s - 7, 0, 0.05); });
+  for (let k = 0; k < 160; k++) { await W(100); if (k > 15 && await page.evaluate(() => window.__radeau.obstacles().find((o) => o.type === 'pilon').dessous < 1.2)) break; }
+  await page.screenshot({ path: path.join(OUT, 'radeau3d-pilon.png') });
+  await page.evaluate(() => { const j = window.__radeau; j.placerRadeau(j.obstacles().find((o) => o.type === 'porte').s - 4, 0, 0.05); });
+  await W(1500);
+  await page.screenshot({ path: path.join(OUT, 'radeau3d-portes.png') });
+
   // Quitter la page : tout s'arrête et la mémoire est libérée.
   await page.getByRole('button', { name: 'Retour' }).click();
   await W(500);
@@ -455,9 +547,9 @@ run(async () => {
     zone: await pu.locator('.r3d').evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.right, r.bottom]; }),
     course: await moteur(() => window.__radeau.course()),
   };
-  check(hud.coches === 7 && hud.drapeau === 1 && hud.course.barre.length === 7 && hud.course.points.length === 1
-    && hud.course.points[0] > hud.course.depart && hud.course.points[0] < hud.course.ligne,
-    `barre de progression en 8 parties (7 traits, drapeau à damier au bout) ; point de passage 1 construit à ${hud.course.points[0].toFixed(1)} m du départ du chenal, arrivée PROVISOIRE à ${hud.course.ligne.toFixed(1)} m`, hud.course);
+  check(hud.coches === 7 && hud.drapeau === 1 && hud.course.barre.length === 7 && hud.course.points.length === 2
+    && hud.course.points[0] > hud.course.depart && hud.course.points[1] > hud.course.points[0] && hud.course.points[1] < hud.course.ligne,
+    `barre de progression en 8 parties (7 traits, drapeau à damier au bout) ; points de passage 1 et 2 construits à ${hud.course.points.map((s) => s.toFixed(1)).join(' et ')} m du départ du chenal, arrivée PROVISOIRE à ${hud.course.ligne.toFixed(1)} m`, hud.course);
   check(hud.chrono === '00:00.00' && !hud.course.parti, 'chrono à 00:00.00 tant que personne n\'a pété', hud);
   check(hud.noms.join() === 'Joueur 1,Joueur 2' && hud.boites.every(([x, y, v]) => v !== 'hidden' && x > hud.zone[0] && x < hud.zone[2] && y > hud.zone[1] && y < hud.zone[3]),
     'pseudos « Joueur 1 », « Joueur 2 » au-dessus des hippos (dans l\'image)', hud.boites);
@@ -524,8 +616,8 @@ run(async () => {
   const cleRec = `ambiance:${cfg.interface.record}:${cfg.parcours.niveau}-1`;
   const arr1 = { ...fin1, texte: await pu.locator('.r3d-ecran-victoire').innerText(), record: await pu.evaluate((k) => JSON.parse(localStorage.getItem(k)), cleRec),
     confettis: await pu.locator('canvas.confetti').count(), apres: await moteur(() => { const j = window.__radeau; j.commande({ pete: true }, 0); j.simuler(0.5); const r = { pete: j.joueur(0).pete, chrono: j.course().chrono }; j.commande({ pete: false }, 0); return r; }) };
-  check(arr1.b.arrivee && arr1.mode === 'arrivee' && arr1.b.passes === 1 && arr1.b.chrono < arr1.a.chrono + 0.5 && arr1.apres.chrono === arr1.b.chrono && !arr1.apres.pete,
-    `arrivée : ligne passée (point 1 compté), chrono arrêté à ${arr1.b.chrono.toFixed(2)} s, commandes coupées`, arr1);
+  check(arr1.b.arrivee && arr1.mode === 'arrivee' && arr1.b.passes === 2 && arr1.b.chrono < arr1.a.chrono + 0.5 && arr1.apres.chrono === arr1.b.chrono && !arr1.apres.pete,
+    `arrivée : ligne passée (points 1 et 2 comptés), chrono arrêté à ${arr1.b.chrono.toFixed(2)} s, commandes coupées`, arr1);
   check(/Arrivée/i.test(arr1.texte) && arr1.texte.includes(`Temps\n${fmt(arr1.b.chrono)}`) && /Nouveau record/.test(arr1.texte) && Math.abs(arr1.record - arr1.b.chrono) < 1e-9 && arr1.confettis >= 1,
     `écran d'arrivée : temps ${fmt(arr1.b.chrono)}, « Nouveau record ! » (gardé dans l'appareil), confettis`, { texte: arr1.texte, record: arr1.record, confettis: arr1.confettis });
   await W(1200);
@@ -717,7 +809,7 @@ run(async () => {
   const jauges = await q.page.evaluate(() => { const j = window.__radeau; j.commande({ pete: true }, 1); j.simuler(1); j.commande({ pete: false }, 1); return j.joueurs().map((p) => p.rouge); });
   check(Math.abs(jauges[1] - 1 / cfg.pets.dureeVidange) < 0.02 && [0, 2, 3].every((i) => jauges[i] === 0), `chacun sa jauge : le joueur 2 a pété 1 s, ses fesses seules rougissent (${jauges.map((x) => Math.round(x * 100) + ' %').join(', ')})`, jauges);
   await q.page.evaluate(() => window.__radeau.simuler(3));
-  // Clavier de secours : J1 Q/D + Espace, J2 flèches + Entrée, J3 F/H + G, J4 J/L + K (config.commandes.clavier).
+  // Clavier de secours : J1 A/D + Espace, J2 flèches + Entrée, J3 F/H + G, J4 J/L + K (config.commandes.clavier).
   const angles4 = () => q.page.evaluate(() => window.__radeau.joueurs().map((p) => p.angle));
   for (let i = 0; i < 4; i++) {
     const t = cfg.commandes.clavier[i], nomTouche = (k) => (k === ' ' ? 'Space' : k.length === 1 ? k.toUpperCase() : k);
@@ -778,13 +870,14 @@ run(async () => {
   // En glissant, le hippo reste TOUJOURS tourné vers le centre (SPEC.md §22) et avance de côté à petits pas chassés.
   await q.page.evaluate(() => window.__radeau.commande({ x: 1 }, 0)); await W(500);
   const g1 = await q.page.evaluate(() => window.__radeau.joueurs());
-  await W(230);
-  const g2 = await q.page.evaluate(() => window.__radeau.joueur(0));
+  // Les jambes bougent : plusieurs mesures sur 0,7 s (deux seulement peuvent tomber au même moment du pas si l'image ralentit).
+  const vus = [g1[0]];
+  for (let k = 0; k < 7; k++) { await W(100); vus.push(await q.page.evaluate(() => window.__radeau.joueur(0))); }
   await q.page.evaluate(() => window.__radeau.commande({ x: 0 }, 0)); await W(900);
   const arret = await q.page.evaluate(() => window.__radeau.joueur(0));
-  const bougeJambes = g1[0].jambesAngles.some((a, k) => Math.abs(a - g2.jambesAngles[k]) > 0.03);
-  check([...g1, g2, arret].every((p) => Math.abs(p.orientation) < 1e-6) && g1[0].jambes > 0.8 && bougeJambes && g1.slice(1).every((p) => p.jambes < 0.01),
-    'en glissant, le hippo reste tourné vers le centre et avance de côté à petits pas chassés (les autres ne bougent pas les jambes)', { g1: g1.map((p) => [p.orientation, p.jambes, p.jambesAngles]), g2: g2.jambesAngles });
+  const bougeJambes = g1[0].jambesAngles.some((_, k) => Math.max(...vus.map((p) => p.jambesAngles[k])) - Math.min(...vus.map((p) => p.jambesAngles[k])) > 0.03);
+  check([...g1, ...vus, arret].every((p) => Math.abs(p.orientation) < 1e-6) && g1[0].jambes > 0.8 && bougeJambes && g1.slice(1).every((p) => p.jambes < 0.01),
+    'en glissant, le hippo reste tourné vers le centre et avance de côté à petits pas chassés (les autres ne bougent pas les jambes)', { g1: g1.map((p) => [p.orientation, p.jambes, p.jambesAngles]), vus: vus.map((p) => p.jambesAngles) });
   check(arret.jambes < 0.05 && arret.jambesAngles.every((x) => Math.abs(x) < 0.02), 'arrêté : ses jambes reviennent en place', arret);
   // PROVISOIRE (joueurs.seTraversent) : les joueurs se traversent en glissant ; réglé sur false, le voisin arrête.
   const traverse = await q.page.evaluate(async (pi) => {
@@ -857,8 +950,14 @@ run(async () => {
   check(!/['"]\.\/assets\/sons\//.test(swTexte.split('const ASSETS')[1].split('];')[0]) && swTexte.includes("'/assets/sons/'"),
     'service worker : les pets ne sont pas téléchargés par tous les visiteurs, mais gardés (cache du moteur 3D) dès qu\'on ouvre le radeau');
   // Son activé (les autres tests l'ont coupé), et on note chaque création de contexte audio : pendant un appui ou non.
-  const avecSon = async (n, choix = choisir) => {
+  const avecSon = async (n, choix = choisir, sonEclatement = '') => {
     const o = await open('#/radeau', tele);
+    // Son d'éclatement : config.js servie avec un fichier (en attendant celui de l'utilisateur, un des pets sert d'essai).
+    if (sonEclatement) {
+      const texte = fs.readFileSync(path.join(__dirname, '..', '..', 'js', 'radeau', 'config.js'), 'utf8');
+      await o.page.route(/\/js\/radeau\/config\.js$/, (r) => r.fulfill({ contentType: 'text/javascript',
+        body: texte.replace("eclatement: { fichier: ''", `eclatement: { fichier: '${sonEclatement}'`) }));
+    }
     await o.page.addInitScript(() => {
       const s = JSON.parse(localStorage.getItem('ambiance:settings') || '{}'); s.sound = true; localStorage.setItem('ambiance:settings', JSON.stringify(s));
       const C = window.AudioContext; window.__ac = [];
@@ -952,6 +1051,20 @@ run(async () => {
   await so.page.getByRole('button', { name: 'Remettre le son' }).click(); await W(1500);
   e = await son();
   check(!e.coupe && e.compte.notes > n2 && await so.page.evaluate(() => JSON.parse(localStorage.getItem('ambiance:settings')).sound), 'bouton muet touché à nouveau : le son revient (musique comprise)', e);
+  // Éclatement sur des piques (réponse 3, SPEC.md §31) : le son sera un fichier de l'utilisateur. Pas encore fourni → aucun
+  // son (rien n'est fabriqué par code).
+  const eclaterIci = (pg) => pg.evaluate(() => {
+    const j = window.__radeau, T = 1 / 60;
+    j.commande({ x: 0, pete: false }); j.placerJoueur(-Math.PI / 2); j.placerRadeau(13.5, 0.3, 0.05); j.simuler(0.5);
+    const avant = j.son().compte.eclatement;
+    j.commande({ pete: true }); let n = 0; while (n < 400 && !j.course().eclate) { j.simuler(T); n++; }
+    j.commande({ pete: false });
+    const o = { eclate: j.course().eclate, avant, apres: j.son().compte.eclatement, fichier: j.son().fichiers.eclatement };
+    j.simuler(2.5); return o;
+  });
+  const sansFichier = await eclaterIci(so.page);
+  check(cfg.sons.eclatement.fichier === '' && sansFichier.eclate && sansFichier.apres === sansFichier.avant && !sansFichier.fichier,
+    'éclatement : pas encore de fichier de l\'utilisateur dans config.js → aucun son (aucun son fabriqué)', sansFichier);
   // « Écoute » hors ligne (OfflineAudioContext, le même moteur) : hauteur de chaque hippo, boucle sans trou, montée, fondus, saturation.
   const ecoute = await so.page.evaluate(async () => {
     const A = await import('/js/radeau/audio.js'), { CONFIG } = await import('/js/radeau/config.js'), sr = 44100;
@@ -1027,6 +1140,13 @@ run(async () => {
   await so.page.getByRole('button', { name: 'Retour' }).click(); await W(600);
   check(!so.errors.length, 'en quittant la page, les sons s\'arrêtent sans erreur', so.errors);
   await so.browser.close();
+  // Le jour où le fichier est là (ici un pet sert d'essai) : chargé dès l'ouverture, joué une fois à l'éclatement.
+  const se = await avecSon(1, choisir, 'pffffart.wav');
+  const avecFichier = await eclaterIci(se.page);
+  check(se.fichiers.eclatement > 0.1 && avecFichier.eclate && avecFichier.apres === avecFichier.avant + 1,
+    `éclatement avec un fichier dans config.js (essai) : chargé à l'ouverture (${se.fichiers.eclatement} s) et joué une fois`, { fichiers: se.fichiers, avecFichier });
+  check(!se.errors.length, 'aucune erreur JS (son d\'éclatement)', se.errors);
+  await se.browser.close();
   // 4 joueurs qui pètent en même temps, en direct.
   // 4 joueurs, et des hippos qui ne sont pas dans l'ordre : J1 prend le bleu avant que les autres rejoignent (J2 → gris,
   // J3 → orange, J4 → vert). Chaque pet a la hauteur du hippo CHOISI (SPEC.md §25, §27).
