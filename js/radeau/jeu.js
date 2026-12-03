@@ -4,7 +4,10 @@
 // propre jauge (ses fesses rougissent puis récupèrent). Règles : SPEC.md §15 à §17.
 // Un seul moteur de l'écran titre à l'arrivée (SPEC.md §27), sans recharger la 3D : modes « titre » (fond de l'écran titre
 // et des menus : les 4 hippos sur le radeau, caméra fixe), « jeu », « pause » (tout est figé, chrono compris) et « arrivee »
-// (le radeau a passé la ligne : chrono arrêté, plus de commandes). Parcours PROVISOIRE (config.parcours).
+// (le radeau a passé la ligne : chrono arrêté, plus de commandes).
+// Le parcours de la démo (PARCOURS.md) suit un chemin (js/radeau/chemin.js) : la progression, les points de passage,
+// l'arrivée et la caméra se repèrent par la distance parcourue le long de ce chemin (s). Mort (chute hors du chenal ou
+// « Retour au dernier point ») : le radeau revient au dernier point de passage passé, le compteur de morts augmente.
 import * as THREE from '../../vendor/3d/three.module.min.js';
 import { CONFIG } from './config.js';
 import { chargerPhysique, creerMonde, Horloge } from './physique.js';
@@ -16,6 +19,7 @@ import { creerRendu } from './rendu.js';
 import { creerInterface } from './ui.js';
 import { creerHud } from './hud.js';
 import { creerSons } from './audio.js';
+import { GROUPES, groupes } from './groupes.js';
 
 /**
  * Démarre le moteur dans `conteneur` (un élément qui a une taille). ecran = 'titre' (écran titre) ou 'jeu' (une partie tout
@@ -26,7 +30,10 @@ import { creerSons } from './audio.js';
  *   titre()              : retour à l'écran titre (les 4 hippos, radeau posé sur l'eau, caméra fixe)
  *   pause(oui)           : met en pause / reprend (physique, chrono, nuages et écume figés)
  *   mode                 : 'titre', 'jeu', 'pause' ou 'arrivee'
- *   course()             : progression (0…1), points de passage passés, chrono (s), arrivée
+ *   course()             : progression (0…1), points de passage passés, chrono (s), arrivée, morts, s et d (place sur le chemin)
+ *   retour()             : retour au dernier point de passage (comme le bouton « Retour au dernier point ») : une mort de plus
+ *   placerRadeau(s, d, hauteur) : pose le radeau sur le chemin (tests) ; chemin : le chemin du parcours (a, localiser…)
+ *   obstacles()          : état des obstacles qui bougent (pendule : angle, position du rondin)
  *   portraits()          : images des 4 hippos de face (écran de choix de l'animal)
  *   arreter()            : arrête tout et libère la mémoire (à appeler en quittant la page)
  *   lacher(inclinaison)  : relâche le radeau de sa hauteur de départ (inclinaison en degrés)
@@ -43,14 +50,22 @@ import { creerSons } from './audio.js';
  *   son()                : état du son (contexte audio, muet, pets en cours, nombre de sons joués, chocs contre un mur)
  */
 const ecart = (a) => ((a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; // angle entre -π et π
+// Le radeau touche le décor (berges, sol) et les obstacles ; les hippos aussi (une capsule autour de chacun, attachée au radeau).
+const FILTRE_RADEAU = groupes(GROUPES.radeau, GROUPES.decor | GROUPES.obstacle);
+const FILTRE_HIPPO = groupes(GROUPES.hippo, GROUPES.decor | GROUPES.obstacle);
 
 
 export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = false, nbJoueurs = 1, hippos = null, ecran = 'jeu', onArrivee = () => {}, onPause = () => {} } = {}) {
   const R = await chargerPhysique();
   const rendu = creerRendu(THREE, conteneur, cfg, { lite });
   const monde = creerMonde(R, cfg);
-  const niveau = construireNiveau('essai', { THREE, R, monde, scene: rendu.scene, cfg });
-  const parcours = niveau.parcours; // PROVISOIRE : départ, 7 points de passage, arrivée (z le long du chenal)
+  const niveau = construireNiveau(cfg.parcours.niveau, { THREE, R, monde, scene: rendu.scene, cfg });
+  const parcours = niveau.parcours, chemin = niveau.chemin; // départ, points de passage, arrivée : s (m) le long du chemin
+  /** Point du chemin à s, décalé de d sur le côté ; prolongé en ligne droite avant le début et après la fin. */
+  const surChemin = (s, d = 0) => {
+    const p = chemin.a(s, d), hors = s < 0 ? s : s > chemin.longueur ? s - chemin.longueur : 0;
+    return { x: p.x + p.tx * hors, z: p.z + p.tz * hors, cap: p.cap, tx: p.tx, tz: p.tz };
+  };
   const visuel = creerRadeauVisuel(THREE, cfg);
   rendu.scene.add(visuel);
   const horloge = new Horloge(cfg.physique);
@@ -94,22 +109,86 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
   const avant = { p: new THREE.Vector3(), q: new THREE.Quaternion() }, apres = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
   const photo = (o) => { const t = radeau.corps.translation(), r = radeau.corps.rotation(); o.p.set(t.x, t.y, t.z); o.q.set(r.x, r.y, r.z, r.w); };
 
-  function lacher(inclinaison = cfg.radeau.inclinaisonDepart) {
-    if (radeau) monde.removeRigidBody(radeau.corps);
-    radeau = creerRadeauPhysique(R, monde, cfg, cfg.radeau.depart, inclinaison);
+  /**
+   * Lâche le radeau à `place` ({ s, x, z, cap } : le départ par défaut), `hauteur` m au-dessus de l'eau, tourné dans le
+   * sens du chenal (son avant vers l'avant du parcours) et incliné de `inclinaison` degrés.
+   */
+  function lacher(inclinaison = cfg.radeau.inclinaisonDepart, place = parcours.depart, hauteur = cfg.radeau.hauteurDepart) {
+    if (radeau) monde.removeRigidBody(radeau.corps); // ses formes (et celles des hippos) partent avec lui
+    const y = niveau.eau(place.x, place.z) + hauteur;
+    radeau = creerRadeauPhysique(R, monde, cfg, { x: place.x, y, z: place.z }, inclinaison, place.cap, FILTRE_RADEAU);
+    creerFormesHippos();
     poids.angles = null; // nouveau radeau : le poids des joueurs est à reposer
     contre = false;
     info = { immersion: 0, profondeur: 0 };
+    suivi = chemin.localiser(place.x, place.z, chemin.a(place.s ?? 0).i, 8);
+    suiviVue = { ...suivi };
     photo(avant); photo(apres);
+  }
+
+  // ---------- Les hippos touchés par les obstacles (réponse 2 de l'utilisateur, PROVISOIRE) ----------
+  // Une capsule autour de chaque hippo, attachée au radeau, sans poids (le poids des joueurs : peserTous). Un obstacle qui
+  // la touche pousse donc le radeau, et fait glisser le hippo le long du bord (config.obstacles.pousseHippo).
+  let formesHippos = [];
+  const vuAngles = [];
+  function creerFormesHippos() {
+    const H = cfg.obstacles.hippo;
+    formesHippos = joueurs.map(() => monde.createCollider(R.ColliderDesc.capsule(Math.max(0.01, H.hauteur / 2 - H.rayon), H.rayon)
+      .setDensity(0).setFriction(0.3).setRestitution(0.1).setCollisionGroups(FILTRE_HIPPO), radeau.corps));
+    vuAngles.length = 0;
+    placerFormesHippos();
+  }
+  function placerFormesHippos() {
+    const H = cfg.obstacles.hippo;
+    joueurs.forEach((j, i) => {
+      if (vuAngles[i] === j.angle || !formesHippos[i]) return;
+      vuAngles[i] = j.angle;
+      const p = placeDessin(j.angle, cfg);
+      formesHippos[i].setTranslationWrtParent({ x: p.x, y: p.y + H.hauteur / 2, z: p.z });
+    });
+  }
+  const qRadeau = new THREE.Quaternion(), centre = new THREE.Vector3(), tangente = new THREE.Vector3();
+  const estObstacle = (c) => ((c.collisionGroups() >>> 16) & GROUPES.obstacle) !== 0;
+  function pousseHippos(dt) {
+    if (!formesHippos.length) return;
+    const r = radeau.corps.rotation(), t = radeau.corps.translation(), H = cfg.obstacles.hippo;
+    qRadeau.set(r.x, r.y, r.z, r.w);
+    joueurs.forEach((j, i) => {
+      const col = formesHippos[i];
+      if (!col) return;
+      const p = placeDessin(j.angle, cfg);
+      centre.set(p.x, p.y + H.hauteur / 2, p.z).applyQuaternion(qRadeau).add(t);
+      tangente.set(Math.cos(j.angle), 0, -Math.sin(j.angle)).applyQuaternion(qRadeau); // sens où l'angle augmente
+      let pousse = 0;
+      monde.contactPairsWith(col, (autre) => {
+        if (!estObstacle(autre)) return;
+        monde.contactPair(col, autre, (man) => {
+          for (let k = 0; k < man.numSolverContacts(); k++) {
+            const c = man.solverContactPoint(k);
+            pousse += (centre.x - c.x) * tangente.x + (centre.z - c.z) * tangente.z; // l'obstacle pousse le hippo de ce côté
+          }
+        });
+      });
+      if (Math.abs(pousse) > 1e-3) j.angle = ecart(j.angle + (Math.sign(pousse) * cfg.obstacles.pousseHippo * dt) / Math.hypot(p.x, p.z));
+    });
   }
 
   // ---------- La course (PROVISOIRE, SPEC.md §27) : chrono, points de passage, arrivée ----------
   // Le chrono démarre au premier pet d'un joueur, compte le temps du jeu (il s'arrête donc avec la pause) et s'arrête quand
   // le centre du radeau passe la ligne d'arrivée.
-  let chrono = 0, chronoParti = false, passes = 0, arrivee = false, aSignaler = false;
-  const progression = (z) => Math.max(0, Math.min(1, (z - parcours.depart) / (parcours.arrivee - parcours.depart)));
+  let chrono = 0, chronoParti = false, passes = 0, arrivee = false, aSignaler = false, morts = 0;
+  let suivi = { indice: 0, s: 0, d: 0 }, suiviVue = { indice: 0, s: 0, d: 0 }; // place sur le chemin (physique, dessin)
+  // Barre de progression : 0 au départ, puis le trait n de la barre (config.parcours.barre, vidéo) au point de passage n ;
+  // entre deux, au prorata du chemin ; après le dernier point construit, à la même allure (l'arrivée est PROVISOIRE).
+  const reperes = [[parcours.depart.s, 0], ...parcours.points.map((p, i) => [p.s, cfg.parcours.barre[i]])];
+  function progression(s) {
+    let k = 0;
+    while (k < reperes.length - 2 && s > reperes[k + 1][0]) k++;
+    const [s0, f0] = reperes[k], [s1, f1] = reperes[k + 1];
+    return Math.max(0, Math.min(1, f0 + ((s - s0) * (f1 - f0)) / (s1 - s0)));
+  }
   function nouvelleCourse() {
-    chrono = 0; chronoParti = false; passes = 0; arrivee = false; aSignaler = false;
+    chrono = 0; chronoParti = false; passes = 0; arrivee = false; aSignaler = false; morts = 0;
     ploufs = 0; chocs = 0; dernierChoc = -Infinity;
     nuages.liberer(); nuages = creerNuages(THREE, cfg, rendu.scene, { lite: leger }); // plus de nuage de la partie d'avant
     ecume.vider();
@@ -118,9 +197,21 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     if (mode !== 'jeu') return;
     if (!chronoParti && joueurs.some((j) => j.pete)) chronoParti = true;
     if (chronoParti) chrono += dt;
-    const z = radeau.corps.translation().z;
-    while (passes < parcours.points.length && z >= parcours.points[passes]) passes++;
-    if (z >= parcours.arrivee) { arrivee = true; mode = 'arrivee'; aSignaler = true; }
+    const t = radeau.corps.translation();
+    suivi = chemin.localiser(t.x, t.z, suivi.indice, 6);
+    while (passes < parcours.points.length && suivi.s >= parcours.points[passes].s) passes++;
+    if (t.y < niveau.eau(t.x, t.z) - cfg.parcours.chute) { mourir(); return; } // tombé hors du chenal
+    if (suivi.s >= parcours.arrivee) { arrivee = true; mode = 'arrivee'; aSignaler = true; }
+  }
+  /**
+   * Mort (chute, ou un joueur demande le retour) : le radeau revient au dernier point de passage passé (au départ s'il n'y en
+   * a pas), lâché d'un peu haut, tourné dans le sens du chenal. Les joueurs gardent leur place et leurs fesses ; le chrono
+   * continue (PROVISOIRE : la vidéo ne montre aucune mort).
+   */
+  function mourir() {
+    morts++;
+    lacher(0, passes ? parcours.points[passes - 1] : parcours.depart, cfg.parcours.retour.hauteur);
+    camNeuve = true;
   }
   function signaler() { if (aSignaler) { aSignaler = false; onArrivee({ temps: chrono }); } }
 
@@ -133,18 +224,20 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
   // Choc léger contre un mur (son seulement) : on lit les contacts calculés par Rapier, la physique ne change pas.
   // Un choc = un nouveau contact avec un mur, en arrivant assez vite vers lui (config.sons.choc).
   function chocMur() {
-    const col = radeau.corps.collider(0), t = radeau.corps.translation();
+    const t = radeau.corps.translation();
     let touche = false, approche = 0;
-    monde.contactPairsWith(col, (autre) => {
-      monde.contactPair(col, autre, (man) => {
-        for (let k = 0; k < man.numSolverContacts(); k++) {
-          const p = man.solverContactPoint(k), dx = p.x - t.x, dz = p.z - t.z, d = Math.hypot(dx, dz);
-          if (d < 0.5) continue; // contact par-dessous (sol) : pas un mur
-          touche = true;
-          approche = Math.max(approche, (vAvant.x * dx + vAvant.z * dz) / d); // vitesse vers le mur, juste avant
-        }
+    for (const col of radeau.formes) { // le radeau et son tube (les hippos ne comptent pas)
+      monde.contactPairsWith(col, (autre) => {
+        monde.contactPair(col, autre, (man) => {
+          for (let k = 0; k < man.numSolverContacts(); k++) {
+            const p = man.solverContactPoint(k), dx = p.x - t.x, dz = p.z - t.z, d = Math.hypot(dx, dz);
+            if (d < 0.5) continue; // contact par-dessous (sol) : pas un mur
+            touche = true;
+            approche = Math.max(approche, (vAvant.x * dx + vAvant.z * dz) / d); // vitesse vers le mur (ou l'obstacle), juste avant
+          }
+        });
       });
-    });
+    }
     const K = cfg.sons.choc;
     if (touche && !contre && approche >= K.vitesseMin && tempsPas - dernierChoc >= K.pause) {
       chocs++; dernierChoc = tempsPas;
@@ -162,6 +255,8 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     joueurs.forEach((j, i) => { if (majJoueur(j, dt, cfg, lire(i), joueurs)) pousser(radeau.corps, cfg, j.angle); });
     if (!silence) sons.joueurs(joueurs, lu);
     peserTous(radeau.corps, cfg, joueurs, poids);
+    placerFormesHippos();
+    niveau.maj(tempsPas + dt); // obstacles qui bougent : leur place à la fin de ce pas
     const vy = radeau.corps.linvel().y;
     if (sec && info.immersion > 0 && vy < -cfg.eau.ploufVitesse) {
       ploufs++;
@@ -173,26 +268,36 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     monde.step();
     tempsPas += dt;
     chocMur();
+    pousseHippos(dt);
     photo(apres);
     course(dt);
   }
 
-  // ---------- Caméra : derrière et au-dessus du radeau, elle suit en douceur ----------
+  // ---------- Caméra : derrière et au-dessus du radeau, dans le sens du chenal ; elle suit en douceur ----------
+  // Elle se place `distance` m en arrière LE LONG DU CHEMIN (dans un virage, elle reste au-dessus du chenal), décalée sur
+  // le côté comme le radeau, et regarde un peu devant lui dans le sens du chenal.
   const cam = rendu.camera, vise = new THREE.Vector3(), voulu = new THREE.Vector3(), cible = new THREE.Vector3();
   let camNeuve = true;
   function camera(dt, pos, premier = false) {
     const c = cfg.camera;
-    voulu.set(pos.x, Math.max(pos.y, niveau.eau(pos.x, pos.z)) + c.hauteur, pos.z - c.distance);
+    suiviVue = chemin.localiser(pos.x, pos.z, suiviVue.indice, 6);
+    const arriere = surChemin(suiviVue.s - c.distance, suiviVue.d), ici = surChemin(suiviVue.s);
+    voulu.set(arriere.x, Math.max(pos.y, niveau.eau(pos.x, pos.z)) + c.hauteur, arriere.z);
     const k = premier ? 1 : 1 - Math.exp(-c.souplesse * dt);
     cam.position.lerp(voulu, k);
-    vise.lerp(cible.set(pos.x, pos.y + 0.5, pos.z + c.viseeDevant), k);
+    vise.lerp(cible.set(pos.x + ici.tx * c.viseeDevant, pos.y + 0.5, pos.z + ici.tz * c.viseeDevant), k);
     cam.lookAt(vise);
   }
-  /** Écran titre : caméra fixe devant le radeau posé au départ (config.interface.titre.camera). */
+  /**
+   * Écran titre : caméra fixe devant le radeau posé à sa place (config.interface.titre.camera, donnée dans le repère du
+   * chenal : +z = vers l'avant du parcours).
+   */
   function cameraTitre() {
-    const D = cfg.radeau.depart, c = cfg.interface.titre.camera, e = niveau.eau(D.x, D.z);
-    cam.position.set(D.x + c.position.x, e + c.position.y, D.z + c.position.z);
-    cam.lookAt(vise.set(D.x + c.cible.x, e + c.cible.y, D.z + c.cible.z));
+    const T = parcours.titre, c = cfg.interface.titre.camera, e = niveau.eau(T.x, T.z), cs = Math.cos(T.cap), sn = Math.sin(T.cap);
+    const tourne = (o) => ({ x: o.x * cs + o.z * sn, z: -o.x * sn + o.z * cs });
+    const p = tourne(c.position), q = tourne(c.cible);
+    cam.position.set(T.x + p.x, e + c.position.y, T.z + p.z);
+    cam.lookAt(vise.set(T.x + q.x, e + c.cible.y, T.z + q.z));
   }
 
   // ---------- Mesures (panneau) ----------
@@ -205,7 +310,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
       x: t.x, y: t.y, z: t.z, fond, eau: niveau.eau(t.x, t.z), vx: v.x, vy: v.y, vz: v.z, vitesse: Math.hypot(v.x, v.y, v.z),
       vh: Math.hypot(v.x, v.z), wy: radeau.corps.angvel().y,
       inclinaison: (Math.acos(Math.max(-1, Math.min(1, haut.y))) * 180) / Math.PI,
-      immersion: info.immersion, ploufs, pas: horloge.pasFaits, temps: horloge.tempsSimule, retard: horloge.retard,
+      immersion: info.immersion, ploufs, pas: horloge.pasFaits, temps: horloge.tempsSimule, retard: horloge.retard, s: suivi.s, d: suivi.d,
       ...rendu.qualite(),
     };
   }
@@ -248,6 +353,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
 
   // ---------- Écrans : titre, partie, pause ----------
   const surPause = () => { if (mode === 'jeu') onPause(); };
+  const surRetour = () => { if (mode === 'jeu') mourir(); };
   function libererCommandes() { if (ui) { ui.liberer(); ui = null; } if (hud) { hud.liberer(); hud = null; } }
   /** Nouvelle partie : les joueurs (hippos choisis) sur le radeau, lâché au départ ; chrono à zéro. */
   function partie(liste) {
@@ -255,8 +361,10 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     mode = 'jeu';
     installer(liste);
     nouvelleCourse();
-    ui = creerInterface(conteneur, { cfg, nbJoueurs: liste.length, debug, onPause: surPause, onLacher: () => lacher(cfg.radeau.relacherInclinaison * (Math.random() * 2 - 1)) });
-    hud = creerHud(conteneur, { cfg, noms: liste.map((_, i) => cfg.interface.pseudos[i]), points: cfg.parcours.points, onPause: surPause });
+    ui = creerInterface(conteneur, { cfg, nbJoueurs: liste.length, debug, onPause: surPause, onRetour: surRetour,
+      onLacher: () => lacher(cfg.radeau.relacherInclinaison * (Math.random() * 2 - 1), { ...surChemin(suivi.s, suivi.d), s: suivi.s }) }); // relâché là où il est
+    hud = creerHud(conteneur, { cfg, noms: liste.map((_, i) => cfg.interface.pseudos[i]), points: cfg.parcours.barre, onPause: surPause, onRetour: surRetour });
+    sons.pause(false);
     lacher();
     camNeuve = true; dernier = null; horloge.reprendre();
   }
@@ -270,7 +378,8 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     mode = 'titre';
     installer(cfg.personnages.hippos.map((_, i) => i));
     nouvelleCourse();
-    lacher();
+    sons.pause(false);
+    lacher(cfg.radeau.inclinaisonDepart, parcours.titre); // juste après le portique « DÉPART », qu'on voit derrière lui
     silence = true;
     for (let k = 0, n = Math.round(6 / cfg.physique.pasFixe); k < n; k++) pas(cfg.physique.pasFixe); // il tombe et se pose
     silence = false;
@@ -288,10 +397,12 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
       joueurs.forEach((j) => { j.pete = false; });
       lu.forEach((o) => { o.x = 0; o.pete = false; });
       sons.joueurs(joueurs, lu);
+      sons.pause(true); // la musique aussi
       if (hud) hud.pause(true);
     } else if (!oui && mode === 'pause') {
       mode = 'jeu';
       dernier = null; horloge.reprendre(); // pas de rattrapage du temps passé en pause
+      sons.pause(false);
       if (hud) hud.pause(false);
     }
   }
@@ -383,7 +494,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     if (vueFixe) { cam.position.copy(visuel.localToWorld(cible.copy(vueFixe.position))); cam.lookAt(visuel.localToWorld(vise.copy(vueFixe.cible))); }
     else if (mode === 'titre') cameraTitre();
     else { camera(dt, pos, dt === 0 || camNeuve); camNeuve = false; }
-    niveau.maj(dt);
+    niveau.dessin(alpha); // obstacles qui bougent, entre deux pas
     if (eclat < 1) {
       eclat = Math.min(1, eclat + dt / 0.8);
       anneau.scale.setScalar(1.6 + eclat * 3);
@@ -406,7 +517,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     });
     tetes.length = persos.length;
     const enCours = mode === 'jeu' && chronoParti && !arrivee ? alpha * cfg.physique.pasFixe : 0; // centièmes fluides entre deux pas
-    hud.maj({ progression: progression(pos.z), chrono: chrono + enCours, tetes });
+    hud.maj({ progression: progression(suiviVue.s), chrono: chrono + enCours, tetes, morts });
   }
   const auRetour = () => { if (!document.hidden) { dernier = null; horloge.reprendre(); } };
   document.addEventListener('visibilitychange', auRetour);
@@ -420,8 +531,14 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     recommencer() { partie(choix); },
     get mode() { return mode; },
     /** La course : progression (0…1), points de passage passés, chrono (s), chrono parti, arrivée, positions (z). */
-    course: () => ({ progression: progression(radeau.corps.translation().z), passes, chrono, parti: chronoParti, arrivee,
-      depart: parcours.depart, ligne: parcours.arrivee, points: parcours.points.slice() }),
+    course: () => ({ progression: progression(suivi.s), passes, chrono, parti: chronoParti, arrivee, morts, s: suivi.s, d: suivi.d,
+      depart: parcours.depart.s, ligne: parcours.arrivee, points: parcours.points.map((p) => p.s), barre: cfg.parcours.barre.slice() }),
+    retour: surRetour,
+    /** Tests : pose le radeau sur le chemin (s, d en m), à `hauteur` m au-dessus de l'eau, tourné dans le sens du chenal. */
+    placerRadeau(s, d = 0, hauteur = 0.2) { const p = surChemin(s, d); lacher(0, { ...p, s }, hauteur); camNeuve = true; },
+    chemin,
+    niveau: () => ({ murs: niveau.murs, longueur: chemin.longueur, obstacles: niveau.obstacles.nombre, hippos: formesHippos.length }),
+    obstacles: () => niveau.obstacles.etat(tempsPas),
     simuler(secondes) {
       const n = Math.round(secondes / cfg.physique.pasFixe);
       for (let i = 0; i < n && mode !== 'pause'; i++) pas(cfg.physique.pasFixe);

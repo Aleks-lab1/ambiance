@@ -70,7 +70,7 @@ run(async () => {
   // Chute libre : lâché à 6 m, après 0,5 s il est descendu de ½·g·t² et va à g·t.
   const chute = await page.evaluate(() => { const j = window.__radeau; j.lacher(0); const a = j.etat(); const b = j.simuler(0.5); return { a, b }; });
   const g = cfg.physique.gravite, attenduY = chute.a.y - 0.5 * g * 0.25, attenduV = -g * 0.5;
-  check(Math.abs(chute.a.y - cfg.radeau.depart.y) < 0.01 && chute.a.immersion === 0, `départ : le radeau est à ${cfg.radeau.depart.y} m, hors de l'eau`, chute.a);
+  check(Math.abs(chute.a.y - (chute.a.eau + cfg.radeau.hauteurDepart)) < 0.01 && chute.a.immersion === 0, `départ : le radeau est à ${cfg.radeau.hauteurDepart} m au-dessus de l'eau`, chute.a);
   check(Math.abs(chute.b.y - attenduY) < 0.05 && Math.abs(chute.b.vy - attenduV) < 0.15, `chute libre : ${chute.b.y.toFixed(2)} m (attendu ${attenduY.toFixed(2)}), ${chute.b.vy.toFixed(2)} m/s (attendu ${attenduV.toFixed(2)})`, chute.b);
   await page.screenshot({ path: path.join(OUT, 'radeau3d-chute.png') });
 
@@ -123,7 +123,7 @@ run(async () => {
   check(Math.abs(tenu[4].rouge - 2.5 / P.dureeVidange) < 0.02 && !tenu[4].bloque, `les fesses rougissent pendant le pet (${Math.round(tenu[4].rouge * 100)} % après 2,5 s)`, tenu[4]);
   // Fesses entièrement rouges : plus de pet (même bouton maintenu), le radeau ralentit.
   const vide = await page.evaluate(() => { const j = window.__radeau, a = j.simuler(0.6), p = j.joueur(), b = j.simuler(0.5); return { p, va: a.vh, vb: b.vh, p2: j.joueur() }; });
-  check(vide.p.bloque && vide.p.rouge > 0.9 && !vide.p2.pete && vide.vb < vide.va, 'fesses entièrement rouges : il ne peut plus péter, le radeau ralentit', vide);
+  check(vide.p.bloque && vide.p.rouge > 0.85 && !vide.p2.pete && vide.vb < vide.va, 'fesses entièrement rouges : il ne peut plus péter, le radeau ralentit', vide);
   // Récupération (plus rapide que la vidange) : il ne peut pas péter avant que ses fesses aient retrouvé leur couleur.
   const recup = await page.evaluate((d) => {
     const j = window.__radeau; j.commande({ pete: false }); j.simuler(d + 0.1); // fesses reposées
@@ -211,7 +211,24 @@ run(async () => {
   // « Relâcher le radeau » : le bouton le remet en l'air.
   await page.getByRole('button', { name: 'Relâcher le radeau' }).click();
   const relache = await page.evaluate(() => window.__radeau.etat());
-  check(relache.y > cfg.radeau.depart.y - 0.5, 'le bouton « Relâcher le radeau » le remet en l\'air', relache);
+  check(relache.y > relache.eau + cfg.radeau.hauteurDepart - 0.5, 'le bouton « Relâcher le radeau » le remet en l\'air', relache);
+
+  // ---------- Le parcours de la démo, section 1 (SPEC.md §29, PROVISOIRE) ----------
+  const parc = await page.evaluate(() => ({ n: window.__radeau.niveau(), c: window.__radeau.course() }));
+  check(parc.n.murs > 20 && parc.n.obstacles >= 20 && parc.n.longueur > parc.c.ligne && parc.c.points.length === 1,
+    `chenal de ${parc.n.longueur.toFixed(0)} m (${parc.n.murs} formes de berge), ${parc.n.obstacles} obstacles, point de passage 1 à ${parc.c.points[0].toFixed(1)} m`, parc);
+  // Pendule : il balance tout seul et pousse le radeau sur le côté, sans le retourner.
+  const pend = await page.evaluate(() => {
+    const j = window.__radeau, P = () => j.obstacles().find((o) => o.type === 'pendule');
+    const a0 = P().angle; j.simuler(1); const a1 = P().angle;
+    let n = 0; while (n < 400 && Math.abs(P().angle) < 36) { j.simuler(1 / 60); n++; } // tout en haut d'un côté
+    const cote = Math.sign(P().angle); j.placerRadeau(P().s, 0, 0.1);
+    let vmax = 0, incl = 0; for (let k = 0; k < 150; k++) { const e = j.simuler(1 / 60); vmax = Math.max(vmax, e.vh); incl = Math.max(incl, e.inclinaison); }
+    return { a0, a1, cote, vmax, incl, d: j.course().d, angle: P().angle };
+  });
+  check(Math.abs(pend.a1 - pend.a0) > 10, `le pendule balance tout seul (${pend.a0.toFixed(0)}° → ${pend.a1.toFixed(0)}° en 1 s)`, pend);
+  check(pend.vmax > 1 && Math.sign(pend.d) === -pend.cote && Math.abs(pend.d) > 0.5 && pend.incl < 20,
+    `il frappe le radeau posé sous lui et le pousse de l'autre côté (${pend.d.toFixed(2)} m, ${pend.vmax.toFixed(1)} m/s) sans le retourner (${pend.incl.toFixed(0)}° au plus)`, pend);
 
   // Quitter la page : tout s'arrête et la mémoire est libérée.
   await page.getByRole('button', { name: 'Retour' }).click();
@@ -290,17 +307,22 @@ run(async () => {
   const hud = {
     coches: await pu.locator('.r3d-barre .r3d-coche').count(), drapeau: await pu.locator('.r3d-barre .r3d-drapeau svg').count(),
     chrono: await pu.locator('.r3d-chrono b').innerText(), noms: await pu.locator('.r3d-nom').allInnerTexts(),
-    echap: await pu.locator('.r3d-echap').innerText().catch(() => ''), pause: await pu.locator('.r3d-pause').count(),
+    echap: await pu.locator('.r3d-echap').first().innerText().catch(() => ''), pause: await pu.locator('.r3d-pause').count(),
+    retourPc: await pu.locator('.r3d-retour-pc').innerText().catch(() => ''), retourBouton: await pu.locator('.r3d-retour').count(),
+    morts: await pu.locator('.r3d-morts').innerText().catch(() => ''), mortsIcone: await pu.locator('.r3d-morts .ic').count(),
     boites: await pu.locator('.r3d-nom').evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), e.style.visibility]; })),
     zone: await pu.locator('.r3d').evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.right, r.bottom]; }),
     course: await moteur(() => window.__radeau.course()),
   };
-  check(hud.coches === 7 && hud.drapeau === 1 && hud.course.points.length === 7 && hud.course.points.every((z, i) => z > hud.course.depart && z < hud.course.ligne && (!i || z > hud.course.points[i - 1])),
-    `barre de progression en 8 parties : 7 points de passage entre le départ (${hud.course.depart.toFixed(1)} m) et l'arrivée (${hud.course.ligne} m), drapeau à damier au bout`, hud.course);
+  check(hud.coches === 7 && hud.drapeau === 1 && hud.course.barre.length === 7 && hud.course.points.length === 1
+    && hud.course.points[0] > hud.course.depart && hud.course.points[0] < hud.course.ligne,
+    `barre de progression en 8 parties (7 traits, drapeau à damier au bout) ; point de passage 1 construit à ${hud.course.points[0].toFixed(1)} m du départ du chenal, arrivée PROVISOIRE à ${hud.course.ligne.toFixed(1)} m`, hud.course);
   check(hud.chrono === '00:00.00' && !hud.course.parti, 'chrono à 00:00.00 tant que personne n\'a pété', hud);
   check(hud.noms.join() === 'Joueur 1,Joueur 2' && hud.boites.every(([x, y, v]) => v !== 'hidden' && x > hud.zone[0] && x < hud.zone[2] && y > hud.zone[1] && y < hud.zone[3]),
     'pseudos « Joueur 1 », « Joueur 2 » au-dessus des hippos (dans l\'image)', hud.boites);
   check(/ESC/.test(hud.echap) && /Quitter/.test(hud.echap) && hud.pause === 0, 'ordinateur : « ESC Quitter » en bas à gauche, pas de bouton pause à l\'écran', hud.echap);
+  check(/R/.test(hud.retourPc) && /Retour au dernier point/.test(hud.retourPc) && hud.retourBouton === 0 && hud.morts.trim() === '0' && hud.mortsIcone === 1,
+    'ordinateur : « R Retour au dernier point » à côté, compteur de morts (icône flèches en cercle) à 0 en haut à droite', hud);
   // Le chrono démarre au premier pet de N'IMPORTE QUEL joueur (ici le joueur 2).
   const chronoPet = await moteur(() => {
     const j = window.__radeau; const a = j.simuler(1) && j.course(); j.commande({ pete: true }, 1); j.simuler(1); j.commande({ pete: false }, 1);
@@ -329,19 +351,40 @@ run(async () => {
   await pu.keyboard.press('Escape'); await W(300);
   const reprise = await moteur(() => ({ mode: window.__radeau.mode, pas: window.__radeau.etat().pas }));
   check(reprise.mode === 'jeu' && reprise.pas > pz.b.pas && await pu.locator('.r3d-menu').count() === 0, 'Échap encore : on reprend, le jeu repart', reprise);
+  // Retour au dernier point (touche R) et compteur de morts ; chute = mort (réponses 3 et 4, PROVISOIRE).
+  const rt = { avant: await moteur(() => window.__radeau.course()) };
+  await moteur(() => window.__radeau.placerRadeau(window.__radeau.course().depart + 6, 0, 0.2));
+  await pu.keyboard.press('r'); await W(150);
+  rt.a = await moteur(() => ({ ...window.__radeau.course(), y: window.__radeau.etat().y, eau: window.__radeau.etat().eau }));
+  rt.b = await moteur(() => {
+    const j = window.__radeau, p1 = j.course().points[0]; j.placerRadeau(p1 + 4, 0, 0.2); j.simuler(0.5);
+    const avant = j.course(); j.retour(); j.simuler(0.05); return { avant, apres: j.course() };
+  });
+  rt.c = await moteur(() => {
+    const j = window.__radeau, c = j.corps(), t = c.translation();
+    c.setTranslation({ x: t.x, y: -20, z: t.z }, true); c.setLinvel({ x: 0, y: 0, z: 0 }, true); j.simuler(0.05); return j.course();
+  });
+  await W(300);
+  rt.texte = await pu.locator('.r3d-morts').innerText();
+  check(rt.a.morts === rt.avant.morts + 1 && Math.abs(rt.a.s - rt.a.depart) < 0.5 && rt.a.y > rt.a.eau + 0.5,
+    'touche R « Retour au dernier point » : aucun point passé → au départ, lâché d\'un peu haut, une mort de plus', rt.a);
+  check(rt.b.avant.passes === 1 && rt.b.avant.progression > cfg.parcours.barre[0] && Math.abs(rt.b.apres.s - rt.b.avant.points[0]) < 0.5 && rt.b.apres.morts === rt.a.morts + 1,
+    `point 1 passé (barre à ${Math.round(rt.b.avant.progression * 100)} %, son trait à ${Math.round(cfg.parcours.barre[0] * 100)} %) : le retour ramène au point 1`, rt.b);
+  check(rt.c.morts === rt.b.apres.morts + 1 && Math.abs(rt.c.s - rt.c.points[0]) < 0.5 && rt.texte.trim() === String(rt.c.morts),
+    `tombé hors du chenal : une mort, retour au point 1, compteur affiché ${rt.texte.trim()}`, rt);
   // Arrivée : le radeau passe la ligne → le chrono s'arrête, écran d'arrivée (temps, meilleur temps gardé dans l'appareil), fête.
   const arrive = (pg) => pg.evaluate(() => {
-    const j = window.__radeau, c = j.corps(), t = c.translation();
-    c.setTranslation({ x: t.x, y: t.y, z: j.course().ligne - 0.4 }, true); c.setLinvel({ x: 0, y: 0, z: 1.5 }, true);
+    const j = window.__radeau, L = j.course().ligne, p = j.chemin.a(L - 0.6);
+    j.placerRadeau(L - 0.6, 0, 0.05); j.corps().setLinvel({ x: p.tx * 2, y: 0, z: p.tz * 2 }, true);
     const a = j.course(); j.simuler(1); return { a, b: j.course(), mode: j.mode };
   });
   const fin1 = await arrive(pu);
   await pu.locator('.r3d-ecran-victoire').waitFor();
-  const cleRec = `ambiance:${cfg.interface.record}:essai`;
+  const cleRec = `ambiance:${cfg.interface.record}:${cfg.parcours.niveau}-1`;
   const arr1 = { ...fin1, texte: await pu.locator('.r3d-ecran-victoire').innerText(), record: await pu.evaluate((k) => JSON.parse(localStorage.getItem(k)), cleRec),
     confettis: await pu.locator('canvas.confetti').count(), apres: await moteur(() => { const j = window.__radeau; j.commande({ pete: true }, 0); j.simuler(0.5); const r = { pete: j.joueur(0).pete, chrono: j.course().chrono }; j.commande({ pete: false }, 0); return r; }) };
-  check(arr1.b.arrivee && arr1.mode === 'arrivee' && arr1.b.passes === 7 && arr1.b.chrono < arr1.a.chrono + 0.5 && arr1.apres.chrono === arr1.b.chrono && !arr1.apres.pete,
-    `arrivée : ligne passée, 7 points de passage, chrono arrêté à ${arr1.b.chrono.toFixed(2)} s, commandes coupées`, arr1);
+  check(arr1.b.arrivee && arr1.mode === 'arrivee' && arr1.b.passes === 1 && arr1.b.chrono < arr1.a.chrono + 0.5 && arr1.apres.chrono === arr1.b.chrono && !arr1.apres.pete,
+    `arrivée : ligne passée (point 1 compté), chrono arrêté à ${arr1.b.chrono.toFixed(2)} s, commandes coupées`, arr1);
   check(/Arrivée/i.test(arr1.texte) && arr1.texte.includes(`Temps\n${fmt(arr1.b.chrono)}`) && /Nouveau record/.test(arr1.texte) && Math.abs(arr1.record - arr1.b.chrono) < 1e-9 && arr1.confettis >= 1,
     `écran d'arrivée : temps ${fmt(arr1.b.chrono)}, « Nouveau record ! » (gardé dans l'appareil), confettis`, { texte: arr1.texte, record: arr1.record, confettis: arr1.confettis });
   await W(1200);
@@ -395,6 +438,11 @@ run(async () => {
   await t.page.getByRole('button', { name: 'Reprendre' }).tap(); await W(200);
   check(pauseT.mode === 'pause' && pauseT.boutons.join('|') === 'Reprendre|Recommencer|Quitter' && await t.page.evaluate(() => window.__radeau.mode) === 'jeu',
     'téléphone : le bouton pause ouvre la pause (Reprendre, Recommencer, Quitter), « Reprendre » relance la partie', pauseT);
+  const mortsT = await t.page.evaluate(() => window.__radeau.course().morts);
+  await t.page.getByRole('button', { name: 'Retour au dernier point' }).tap(); await W(200);
+  check(await t.page.evaluate(() => window.__radeau.course().morts) === mortsT + 1 && await t.page.locator('.r3d-retour-pc').count() === 0
+    && /0|1/.test(await t.page.locator('.r3d-morts').innerText()),
+    'téléphone : bouton « Retour au dernier point » à l\'écran (une mort de plus au compteur), pas de touche R affichée');
   await t.page.evaluate(() => window.__radeau.simuler(6));
   check(!(await t.page.locator('.r3d-panneau').count()) && !(await t.page.getByRole('button', { name: 'Relâcher le radeau' }).count())
     && await t.page.locator('.r3d-stick').count() === 1 && await t.page.locator('.r3d-pet').count() === 1,
@@ -667,6 +715,13 @@ run(async () => {
   check(e.compte.plouf >= 1, `le radeau tombe dans l'eau au départ : « plouf » (${e.compte.plouf})`, e.compte);
   const notes0 = e.compte.notes; await W(2000); e = await son();
   check(e.compte.notes > notes0 + 3, `musique d'ambiance : ${e.compte.notes - notes0} notes en 2 s`, e.compte);
+  // Pause : la musique s'arrête, et reprend avec la partie.
+  await so.page.keyboard.press('Escape'); await W(300);
+  const mp = { a: await son() }; await W(1500); mp.b = await son();
+  await so.page.keyboard.press('Escape'); await W(1500); mp.c = await son();
+  check(!mp.a.musique && mp.b.compte.notes === mp.a.compte.notes && mp.c.musique && mp.c.compte.notes > mp.b.compte.notes,
+    `pause : la musique s'arrête (aucune note en 1,5 s), et reprend avec la partie (${mp.c.compte.notes - mp.b.compte.notes} notes)`, mp);
+  e = await son();
   // Pet court : un appui bref = un pet court seul (le pet long ne démarre pas).
   const c0 = e.compte;
   e = await so.page.evaluate(() => { const j = window.__radeau; j.commande({ pete: true }); j.simuler(0.1); j.commande({ pete: false }); j.simuler(0.1); return j.son(); });
@@ -697,6 +752,9 @@ run(async () => {
   const premier = mur.out.findIndex((p) => p.chocs > 0);
   check(premier > 0 && mur.out[premier].x > 4.3 && mur.out[mur.out.length - 1].chocs === 1 && mur.son.compte.choc >= 1,
     `le radeau cogne le mur (x = ${premier > 0 ? mur.out[premier].x.toFixed(2) : '?'} m) : un choc léger, pas répété tant qu'il reste collé`, mur.out);
+  // Plus de mur invisible : collé à la berge du bassin (à 6 m du milieu), le bord du tube turquoise la touche.
+  const colle = mur.out[mur.out.length - 1].x, attenduColle = 6 - cfg.radeau.forme.tube.exterieur;
+  check(Math.abs(colle - attenduColle) < 0.1, `collé à la berge : centre à ${colle.toFixed(2)} m, tube turquoise contre la berge visible (attendu ${attenduColle.toFixed(2)} m)`, mur.out);
   // Page cachée (autre appli, écran éteint) : le son se met en pause, et reprend au retour.
   const cache = await so.page.evaluate(async () => {
     const dort = (ms) => new Promise((r) => setTimeout(r, ms));

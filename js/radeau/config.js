@@ -43,7 +43,7 @@ const COULEURS = {
   },
   lumiere: { ciel: '#ffffff', sol: '#c98a78', soleil: '#fff4e6' },
   // Portique du départ (vidéo 57,5 s, écran titre ; image voilée par la brume, couleurs relevées au plus net) ; le portique
-  // d'arrivée et les panneaux des points de passage (PROVISOIRES, SPEC.md §27) reprennent les mêmes couleurs.
+  // d'arrivée (PROVISOIRE) reprend les mêmes couleurs. Portique d'un point de passage, flèches, plantes : vidéo P1 21 s.
   parcours: {
     bambou: '#f6e26e',      // poteaux et barres en bambou jaune
     liens: '#ee9464',       // liens orange en X
@@ -53,6 +53,29 @@ const COULEURS = {
     lettres: '#fbffaa',     // lettres jaune pâle
     contourLettres: '#c9a43c', // PROVISOIRE : contour des lettres (jaune plus foncé, pas mesuré)
     damier: ['#1d1d1f', '#ffffff'], // PROVISOIRE : bande à damier du portique d'arrivée (comme le drapeau de la barre)
+    poteauPoint: '#efbf51', // poteaux jaune orangé du portique d'un point de passage (« CHECK POINT »)
+    fondPoint: '#5ca9c6',   // fond bleu de son panneau
+    lettresPoint: '#fdfe95', // ses grosses lettres jaunes
+    plante: '#b54787',      // plantes roses au pied de ses poteaux
+    fleche: '#bb4c31',      // flèches orange sur l'eau
+    flecheBord: '#ffffff',  // leur bord blanc
+  },
+  // Les obstacles de la section 1 (vidéo P1 0 à 22 s ; couleurs relevées sur les images, sauf mention).
+  obstacles: {
+    rouleau: '#ac448c',     // rouleaux violets couchés le long des berges
+    rouleauBout: '#d1ef77', // leurs bouts vert clair
+    pique: '#f6f3ee',       // toutes les piques (blanches)
+    poteau: '#363b40',      // poteaux sombres à piques (P1 8 s)
+    poteauChapeau: '#a47c44', // leur chapeau brun-orange
+    bouee: '#a8444c',       // bouées rouges à piques
+    boueeVert: '#68a675',   // leur anneau et leur petit bout verts
+    borne: '#f49444',       // borne orange dans l'eau (P1 18-19 s)
+    borneBague: '#fccc5c',  // sa bague jaune
+    borneChapeau: '#a4a4ac', // son chapeau gris
+    rondin: '#ac448c',      // rondin violet du pendule (P1 10-12 s)
+    embout: '#5aa39e',      // ses embouts turquoise (et l'axe en haut)
+    emboutCentre: '#fbc27b', // le centre orange des embouts
+    bras: '#e3915f',        // ses deux longs bras orange
   },
   // L'interface (SPEC.md §26, §27) : lettres blanches épaisses et arrondies avec un contour sombre, panneaux gris foncé à
   // moitié transparents coupés en biais (vidéo et captures Steam). Le reste n'existe dans aucune référence : PROVISOIRE.
@@ -94,13 +117,15 @@ export const CONFIG = {
     rebond: 0.15,         // rebond contre les murs et le sol (0 = mou, 1 = super-balle)
     amortissementAir: 0.02,     // freinage dans l'air (déplacement)
     amortissementAirRotation: 0.1, // freinage dans l'air (rotation)
-    depart: { x: 0, y: 6, z: -14 }, // le radeau est lâché d'ici (m) : 6 m au-dessus de l'eau
+    hauteurDepart: 6,     // le radeau est lâché de 6 m au-dessus de l'eau, au départ du parcours (js/radeau/parcours.js)
     inclinaisonDepart: 0, // inclinaison au départ (degrés) ; « Relâcher » l'incline au hasard jusqu'à relacherInclinaison
     relacherInclinaison: 35,
-    // Forme DESSINÉE (visuel seulement : la physique reste un cylindre de rayon × 2·rayonBoudin). SPEC.md §23.
+    // Forme DESSINÉE (SPEC.md §23). La physique : un cylindre de rayon × 2·rayonBoudin (il porte la masse), plus le tube
+    // turquoise du bas (forme.tube, sans poids) pour que les chocs se fassent au bord dessiné.
     forme: {
       boudin: { axe: 1.3, rayon: 0.19, hauteur: 0.15 }, // boudin pêche : distance de son axe au centre, rayon du tube, hauteur de l'axe (m)
-      tube: { interieur: 1.05, exterieur: 1.6, haut: 0.0, bas: -0.32, arrondi: 0.1 }, // tube turquoise : il dépasse du boudin
+      tube: { interieur: 1.05, exterieur: 1.6, haut: 0.0, bas: -0.32, arrondi: 0.1 }, // tube turquoise : il dépasse du boudin ;
+                            // la physique a aussi ce tube (anneau sans poids) : contre un mur, il touche au lieu de rentrer de 10 cm
       plancher: { rayon: 1.16, haut: 0.06 },             // plancher en planches, un peu plus bas que le haut du boudin
       poignees: 4,          // PROVISOIRE : 4 poignées à 90° (3 visibles sur la vidéo à 7 s, la 4e cachée)
       pinces: 8,            // PROVISOIRE : 8 pinces orange tous les 45°, dont une au bout de la sangle de chaque poignée
@@ -117,7 +142,7 @@ export const CONFIG = {
     traineeDeplacement: 0.6, // freinage du radeau qui glisse sur l'eau (par seconde) : plus = il s'arrête plus vite
     traineeRotation: 1.2, // freinage du radeau qui tourne sur l'eau (par seconde)
     ploufVitesse: 2,      // vitesse de chute (m/s) au-delà de laquelle l'arrivée dans l'eau fait « plouf »
-    courant: { x: 0, z: 0 }, // courant de l'eau (m/s) — pas encore utilisé (niveaux à venir)
+    courant: { x: 0, z: 0 }, // courant de l'eau (m/s) : aucun dans les parties calmes (réponse 5) ; les toboggans viendront plus tard
   },
 
   // ---------- L'écume (visuel seulement, SPEC.md §23) ----------
@@ -269,15 +294,53 @@ export const CONFIG = {
     },
   },
 
-  // ---------- Le parcours (SPEC.md §27) : PROVISOIRE, dans le bassin d'essai, en attendant l'étape des niveaux ----------
-  // Le départ est là où le radeau est lâché (radeau.depart.z) ; l'arrivée est une ligne en travers du chenal. Les 7 points
-  // de passage coupent la barre de progression en 8 parties, aux mêmes endroits que sur la vidéo (fractions du parcours).
-  // Le décor (portiques, panneaux) est dessiné seulement : il n'ajoute aucune collision.
+  // ---------- Le parcours de la démo (PARCOURS.md), construit section par section ----------
+  // Forme du chenal, places du départ, des points de passage, des flèches et des obstacles : js/radeau/parcours.js.
+  // Le décor du parcours (portiques, flèches) est dessiné seulement : il n'ajoute aucune collision.
   parcours: {
-    arrivee: 34,          // PROVISOIRE : ligne d'arrivée (m, le long du chenal) ; le radeau a gagné quand son centre la passe
-    points: [0.126, 0.231, 0.362, 0.488, 0.606, 0.713, 0.83], // traits de la barre (vidéo) = points de passage (PROVISOIRE)
-    portiqueDepart: -24,  // PROVISOIRE : portique « DÉPART », derrière le radeau au départ (écran titre : derrière eux ; en jeu, derrière la caméra)
-    portique: { hauteur: 5.6, rayon: 0.22, panneau: [4.2, 1.25], bas: 3.4 }, // PROVISOIRE : poteaux, panneau (largeur, hauteur), bas du panneau (m)
+    niveau: 'demo',
+    // Les 7 traits de la barre de progression de la démo (vidéo du record, PARCOURS.md partie 1) : le marqueur passe sur
+    // le trait n au point de passage n. Entre deux points construits, il avance au prorata du chemin parcouru ; après le
+    // dernier point construit, à la même allure qu'avant.
+    barre: [0.135, 0.238, 0.404, 0.503, 0.584, 0.651, 0.832],
+    portique: {
+      hauteur: 5.6, rayon: 0.22, panneau: [4.2, 1.25], bas: 3.4, // PROVISOIRE : portiques DÉPART / ARRIVÉE (poteaux, panneau, bas du panneau, m)
+      // PROVISOIRE : portique d'un point de passage (vidéo P1 21 s) : hauteur des poteaux, rayon, distance derrière la
+      // berge, panneau (largeur, hauteur) en haut (m).
+      point: { hauteur: 8, rayon: 0.26, recul: 0.8, panneau: [8, 2.1] },
+      // PROVISOIRE : flèches sur l'eau : largeur d'un chevron, profondeur de sa pointe, épaisseur, écart entre les deux (m).
+      fleche: { largeur: 2.2, hauteur: 0.55, epaisseur: 0.38, ecart: 0.85 },
+    },
+    // Mort (réponses 2 et 3 de l'utilisateur, PROVISOIRE) : le radeau tombe hors du chenal (plus de `chute` m sous l'eau)
+    // ou un joueur demande le retour : il revient au dernier point de passage passé (au départ s'il n'y en a pas),
+    // lâché de `hauteur` m, tourné dans le sens du chenal ; le compteur de morts augmente ; le chrono continue.
+    chute: 6,
+    retour: { hauteur: 1.5, touche: 'r' }, // touche R (ordinateur) pour le retour au dernier point (comme la vidéo)
+  },
+
+  // ---------- Les obstacles (PARCOURS.md partie 3 ; places : js/radeau/parcours.js ; couleurs : COULEURS.obstacles) ----------
+  // Tout est PROVISOIRE : tailles estimées sur la vidéo par rapport au radeau (3 m de large). Toucher un obstacle = une
+  // collision qui pousse le radeau et les hippos, sans mort (réponse 2) ; bouées et poteaux fixes (réponses 9 et 10) ;
+  // ce qui bouge a un mouvement simple et régulier (réponse 8).
+  obstacles: {
+    bambouEau: { rayon: 0.3, rayonFin: 0.19, hauteur: 2.3, hauteurFin: 1.7, noeuds: 0.75 }, // poteaux de bambou du départ (m)
+    rouleau: { rayon: 0.3, hauteur: 0.22, piques: 0.3, piqueRayon: 0.1, ecart: 0.55, collision: 0.42 }, // axe à 0,22 m au-dessus de l'eau
+    poteauPiques: { largeur: 0.6, epaisseur: 0.6, hauteur: 2.4, piques: 0.28, piqueRayon: 0.09 },
+    bouee: { petite: 0.45, moyenne: 0.65, hauteur: 0.05 }, // rayons (m), hauteur de la base au-dessus de l'eau
+    borne: { rayon: 0.45, hauteur: 1.1 },
+    // Pendule : axe au-dessus du milieu du chenal, rondin au bout de deux bras de `bras` m, son centre `bas` m au-dessus de
+    // l'eau tout en bas (au ras de l'eau) ; il balance de ± `amplitude` degrés en `periode` s (va-et-vient régulier,
+    // réponse 8). La vidéo montre qu'il passe d'un bord au milieu en moins d'une seconde. C'est un vrai rondin de `masse` kg
+    // mené sur son arc par des forces limitées : sur le côté `force` fois ce qu'il faut sans obstacle, vers le haut `porte`
+    // fois (il ne soulève pas le radeau) ; `raideur` (rad/s) : avec quelle force il revient sur son arc après un choc, au
+    // plus `appui` fois ce qu'il faut sans obstacle (bloqué contre le radeau, il appuie peu au lieu de l'écraser) ;
+    // `dessous` : sa forme de collision descend d'autant sous le rondin (sous l'eau), pour pousser le radeau à plat.
+    pendule: { bras: 6, bas: 0.6, longueur: 4.2, rayon: 0.45, piques: 0.36, piqueRayon: 0.12, amplitude: 40, periode: 4,
+      masse: 150, force: 1.5, porte: 1.2, appui: 0.2, raideur: 10, frottement: 0.1, dessous: 1 },
+    // Les hippos sont touchés eux aussi (une capsule autour de chacun, attachée au radeau) : poussés par un obstacle, ils
+    // glissent le long du bord (m/s).
+    hippo: { rayon: 0.34, hauteur: 1.45 },
+    pousseHippo: 2.5,
   },
 
   // ---------- L'interface (SPEC.md §27) ----------

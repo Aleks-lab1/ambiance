@@ -1,33 +1,40 @@
-// Jeu du radeau : les niveaux (décor dessiné + murs et sol pour la physique + hauteur de l'eau).
-// Pour l'instant un seul niveau d'essai : un bassin droit (chenal) pour vérifier que le radeau tombe et flotte.
-// Couleurs : config.couleurs.eau et config.couleurs.decor (un seul endroit, SPEC.md §23).
+// Jeu du radeau : le niveau (décor dessiné + berges et sol pour la physique + hauteur de l'eau), construit le long du
+// CHEMIN du parcours (js/radeau/chemin.js) décrit dans js/radeau/parcours.js (PARCOURS.md : la démo, section par section).
+// Couleurs : config.couleurs (eau, decor, parcours, obstacles) ; tailles des obstacles : config.obstacles.
+//
+// Berges (défaut « mur invisible » de SPEC.md §24 corrigé) : la collision suit EXACTEMENT la berge dessinée : une bande
+// orange qui monte de l'eau jusqu'à `hBord`, le gros bambou posé dessus (même forme pour la physique : une capsule), puis le
+// sol orange, plat, au même niveau. Au-delà du sol de la physique, le vide : un radeau qui y tomberait « meurt » et revient
+// au dernier point de passage (jeu.js).
+import { creerChemin } from './chemin.js';
+import { PARCOURS } from './parcours.js';
+import { creerObstacles } from './obstacles.js';
+import { GROUPES, groupes } from './groupes.js';
 
 export const NIVEAUX = {
-  essai: {
-    nom: 'Niveau 1 : canyon rouge (début du jeu)',
-    eau: 0,              // hauteur de l'eau (m)
-    longueur: 80,        // longueur du chenal (m), le long de l'axe z
-    largeur: 12,         // largeur d'eau entre les murs (m)
-    profondeur: 3,       // profondeur de l'eau (m) : sol du chenal à -3 m
-    murHaut: 1.2,        // hauteur des murs au-dessus de l'eau (m)
+  demo: {
+    nom: 'Démo : le canyon',
+    parcours: PARCOURS,
+    eau: 0,              // hauteur de l'eau (m) : plate dans toute la section 1 (ni pente, ni courant : PARCOURS.md)
+    profondeur: 3,       // profondeur de l'eau (m)
+    hBord: 0.55,         // haut de la bande orange de la berge (m) ; le bambou est posé dessus
+    ep: 1,               // épaisseur de la bande orange (m) : le bambou est au milieu
+    bambou: 0.42,        // rayon du gros bambou de la berge (m)
+    sol: 8,              // largeur du sol derrière la berge pour la physique (m) ; moins là où une autre partie du chenal est proche
+    falaises: 5,         // les plateaux de roche restent à au moins 5 m de l'eau (m)
   },
 };
 
+const DECOR = groupes(GROUPES.decor, GROUPES.radeau | GROUPES.hippo); // berges et sol : touchent le radeau et les hippos
+
 /**
- * Construit le niveau `id` : collisions dans le monde Rapier (murs, sol) et décor dans la scène Three.js.
- * → { eau(x, z) : hauteur de l'eau, maj(dt) : animation du décor (eau qui coule), liberer() }
+ * Construit le niveau `id` : collisions dans le monde Rapier et décor dans la scène Three.js.
+ * → { eau(x, z), chemin, parcours : { depart, titre, points, arrivee, longueur }, obstacles, maj(t), dessin(t), liberer() }
  */
 export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
-  const N = NIVEAUX[id], C = cfg.couleurs.decor, E = cfg.couleurs.eau;
-  const L = N.longueur, l = N.largeur, P = N.profondeur, H = N.murHaut, ep = 1; // ep : épaisseur des murs
-  // ---------- Physique : sol et murs (boîtes fixes) — inchangés (SPEC.md §23 : le décor ne touche pas aux collisions) ----------
-  const fixe = monde.createRigidBody(R.RigidBodyDesc.fixed());
-  const boite = (cx, cy, cz, hx, hy, hz) => monde.createCollider(R.ColliderDesc.cuboid(hx, hy, hz).setTranslation(cx, cy, cz).setFriction(0.5), fixe);
-  boite(0, -P - 0.5, 0, l / 2 + ep, 0.5, L / 2);                // sol
-  for (const s of [-1, 1]) boite(s * (l / 2 + ep / 2), (H - P) / 2, 0, ep / 2, (H + P) / 2, L / 2); // murs gauche et droit
-  for (const s of [-1, 1]) boite(0, (H - P) / 2, s * (L / 2 + ep / 2), l / 2 + ep, (H + P) / 2, ep / 2); // bouts
-
-  // ---------- Décor du niveau 1 : le canyon rouge du début du jeu (vidéo 0 à 18 s) ----------
+  const N = NIVEAUX[id], PA = N.parcours, C = cfg.couleurs.decor, E = cfg.couleurs.eau;
+  const chemin = creerChemin(PA.chenal, { largeur: PA.largeurDepart });
+  const L = chemin.longueur, P = N.profondeur, hB = N.hBord, ep = N.ep, rB = N.bambou, yB = hB + 0.3;
   const objets = [], mats = new Map();
   // lumineux : la roche garde sa couleur claire même à l'ombre (falaises rose saumon claires sur la vidéo).
   const mat = (couleur, plat = false, lumineux = 0) => {
@@ -35,81 +42,167 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
     if (!mats.has(k)) mats.set(k, new THREE.MeshLambertMaterial({ color: couleur, flatShading: plat, emissive: new THREE.Color(couleur).multiplyScalar(lumineux) }));
     return mats.get(k);
   };
-  const ajoute = (geo, materiau, x, y, z) => { const o = new THREE.Mesh(geo, materiau); o.position.set(x, y, z); scene.add(o); objets.push(o); return o; };
-  // Les nombreux petits morceaux du décor (couches de roche, brins d'herbe, arbres, rochers) sont regroupés : un seul dessin
-  // par forme et par couleur (InstancedMesh), pour les vieilles télés.
-  const lots = new Map(), eu = new THREE.Euler(), qq = new THREE.Quaternion(), mm = new THREE.Matrix4();
+  const ajoute = (geo, materiau, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, materiau); o.position.set(x, y, z); scene.add(o); objets.push(o); return o; };
+  const haut = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), q = new THREE.Quaternion();
+
+  // ---------- Physique : berges, sol derrière, fond, bouts du chenal ----------
+  const fixe = monde.createRigidBody(R.RigidBodyDesc.fixed());
+  const coll = (desc) => monde.createCollider(desc.setFriction(0.5).setCollisionGroups(DECOR), fixe);
+  const qY = (a) => ({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) });
+  const boite = (cx, cy, cz, hx, hy, hz, cap = 0) => coll(R.ColliderDesc.cuboid(hx, hy, hz).setTranslation(cx, cy, cz).setRotation(qY(cap)));
+  const capsule = (cx, cz, ux, uz, demi) => {
+    q.setFromUnitVectors(haut, v.set(ux, 0, uz));
+    coll(R.ColliderDesc.capsule(demi, rB).setTranslation(cx, yB, cz).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }));
+  };
+  /** Largeur de terre derrière un point de berge (vers n) avant une autre partie du chenal (virage en épingle…). */
+  const terre = (p) => { let w = ep; for (let t = ep + 0.5; t <= N.sol; t += 0.5) { if (chemin.distanceEau(p.x + p.nx * t, p.z + p.nz * t) < 0.9) break; w = t; } return w; };
+  const bas = -P - 0.5;
+  let murs = 0;
+  for (const cote of [1, -1]) {
+    const pts = chemin.berge(cote, { ecart: 1 });
+    // On regroupe les morceaux alignés (une ligne droite de même largeur = une seule boîte).
+    const dir = (a, b) => Math.atan2(pts[b].x - pts[a].x, pts[b].z - pts[a].z);
+    let i = 0;
+    while (i < pts.length - 1) {
+      let j = i + 1;
+      while (j < pts.length - 1 && Math.abs(dir(i, j + 1) - dir(i, j)) < 0.005 && Math.abs(pts[j + 1].largeur - pts[i].largeur) < 0.01) j++;
+      const a = pts[i], b = pts[j], lx = b.x - a.x, lz = b.z - a.z, l = Math.hypot(lx, lz);
+      if (l > 1e-3) {
+        const ux = lx / l, uz = lz / l, cap = Math.atan2(ux, uz);
+        const nx = (a.nx + b.nx) / 2, nz = (a.nz + b.nz) / 2, nl = Math.hypot(nx, nz) || 1; // vers la terre
+        const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, n = { nx: nx / nl, nz: nz / nl };
+        let W = N.sol;
+        for (let k = i; k <= j; k++) W = Math.min(W, terre(pts[k]));
+        W = Math.min(W, terre({ x: mx, z: mz, ...n }));
+        // Bande orange + sol derrière : une boîte du fond jusqu'au haut de la berge, de la face côté eau jusqu'à W.
+        boite(mx + n.nx * W / 2, (hB + bas) / 2, mz + n.nz * W / 2, W / 2, (hB - bas) / 2, l / 2 + 0.02, cap);
+        // Le gros bambou posé sur la bande : une capsule (même forme que le dessin).
+        capsule(mx + n.nx * ep / 2, mz + n.nz * ep / 2, ux, uz, l / 2);
+        murs++;
+      }
+      i = j;
+    }
+  }
+  // Bouts du chenal (derrière le départ, après l'arrivée provisoire) : une berge en travers, avec son bambou.
+  for (const [s, sens] of [[0, -1], [L, 1]]) {
+    const p = chemin.a(s), W = p.largeur + 2 * ep + 2;
+    boite(p.x + p.tx * sens * (ep / 2 + 4), (hB + bas) / 2, p.z + p.tz * sens * (ep / 2 + 4), W / 2, (hB - bas) / 2, ep / 2 + 4, p.cap);
+    capsule(p.x + p.tx * sens * ep / 2, p.z + p.tz * sens * ep / 2, p.nx, p.nz, p.largeur / 2 + ep / 2);
+  }
+  // Fond du chenal : une grande boîte sous tout le parcours.
+  const xs = chemin.points.map((p) => p.x), zs = chemin.points.map((p) => p.z);
+  const bx0 = Math.min(...xs) - 20, bx1 = Math.max(...xs) + 20, bz0 = Math.min(...zs) - 20, bz1 = Math.max(...zs) + 20;
+  boite((bx0 + bx1) / 2, bas, (bz0 + bz1) / 2, (bx1 - bx0) / 2, 0.5, (bz1 - bz0) / 2);
+
+  // ---------- Décor : l'eau, le sol percé par le chenal, les berges (bande orange + bambou) ----------
+  // Un ruban qui suit le chemin d'une berge à l'autre (demi-largeur + marge), `colonnes` bandes en travers.
+  const ruban = (y, marge, colonnes, couleur) => {
+    const pts = chemin.points, n = pts.length, k1 = colonnes + 1, pos = new Float32Array(n * k1 * 3), cols = couleur ? new Float32Array(n * k1 * 3) : null, idx = [];
+    const c = new THREE.Color();
+    pts.forEach((p, i) => {
+      const nx = Math.cos(p.cap), nz = -Math.sin(p.cap), hw = p.largeur / 2 + marge;
+      for (let k = 0; k <= colonnes; k++) {
+        const f = 1 - (2 * k) / colonnes, o = (i * k1 + k) * 3;
+        pos[o] = p.x + nx * hw * f; pos[o + 1] = y; pos[o + 2] = p.z + nz * hw * f;
+        if (cols) { couleur(c, (Math.abs(f) * hw) / (p.largeur / 2)); cols[o] = c.r; cols[o + 1] = c.g; cols[o + 2] = c.b; }
+      }
+      if (i) for (let k = 0; k < colonnes; k++) { const a = (i - 1) * k1 + k, b = a + k1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    if (cols) g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    g.setIndex(idx); g.computeVertexNormals();
+    return g;
+  };
+  // L'eau : bleue et unie, un peu plus claire près des berges (au début du jeu, le blanc ne vient que de l'écume).
+  const cEau = new THREE.Color(E.eau), cBord = new THREE.Color(E.bord);
+  mats.set('eau', new THREE.MeshLambertMaterial({ vertexColors: true }));
+  ajoute(ruban(N.eau, 0.6, 16, (c, k) => { const t = Math.max(0, (Math.min(1, k) - 0.6) / 0.4); c.copy(cEau).lerp(cBord, t * t); }), mats.get('eau'));
+  // Le sol orange : un grand plan au niveau du haut des berges, percé là où coule le chenal. Le trou est fait au pochoir
+  // (stencil) : le ruban du chenal, invisible et dessiné avant, marque les pixels où le sol ne doit pas être dessiné.
+  // (Le plan et le ruban sont à la même hauteur : un rayon de la caméra les touche au même point.)
+  const trou = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
+  mats.set('trou', trou);
+  ajoute(ruban(hB, 0, 1), trou).renderOrder = -10;
+  const solMat = new THREE.MeshLambertMaterial({ color: C.sol, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc });
+  mats.set('sol', solMat);
+  const sol = ajoute(new THREE.PlaneGeometry(bx1 - bx0 + 400, bz1 - bz0 + 400), solMat, (bx0 + bx1) / 2, hB, (bz0 + bz1) / 2);
+  sol.rotation.x = -Math.PI / 2; sol.renderOrder = -9;
+  // Berges : la bande orange (face côté eau, de sous l'eau jusqu'en haut) et le gros bambou (nœuds tous les 3 m).
+  const bande = (pts) => {
+    const pos = new Float32Array(pts.length * 6), idx = [];
+    pts.forEach((p, i) => {
+      pos.set([p.x, -0.6, p.z, p.x, hB, p.z], i * 6);
+      if (i) { const a = (i - 1) * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    return g;
+  };
+  mats.set('bande', new THREE.MeshLambertMaterial({ color: C.sol, side: THREE.DoubleSide }));
+  const noeuds = [], un = new THREE.Vector3(1, 1, 1);
+  const bambou = (pts) => {
+    const courbe = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p.x, yB, p.z)));
+    const longueur = courbe.getLength();
+    ajoute(new THREE.TubeGeometry(courbe, Math.max(2, Math.ceil(longueur / 0.5)), rB, 12, false), mat(C.bambou));
+    for (let u = 1.5; u < longueur; u += 3) {
+      q.setFromUnitVectors(haut, courbe.getTangentAt(u / longueur));
+      noeuds.push(new THREE.Matrix4().compose(courbe.getPointAt(u / longueur), q.clone(), un));
+    }
+  };
+  for (const cote of [1, -1]) {
+    ajoute(bande(chemin.berge(cote, { ecart: 0.5 })), mats.get('bande'));
+    bambou(chemin.berge(cote, { ecart: 0.5, retrait: -ep / 2 }));
+  }
+  for (const [s, sens] of [[0, -1], [L, 1]]) { // berges en travers aux deux bouts
+    const p = chemin.a(s), hw = p.largeur / 2;
+    ajoute(bande([-1, 1].map((k) => ({ x: p.x + p.nx * hw * k, z: p.z + p.nz * hw * k }))), mats.get('bande'));
+    const off = (k) => ({ x: p.x + p.nx * (hw + ep / 2) * k + p.tx * sens * ep / 2, z: p.z + p.nz * (hw + ep / 2) * k + p.tz * sens * ep / 2 });
+    bambou([off(-1), off(0), off(1)]);
+  }
+  const iNoeuds = new THREE.InstancedMesh(new THREE.CylinderGeometry(rB + 0.04, rB + 0.04, 0.14, 12), mat(C.bambouNoeud), noeuds.length);
+  noeuds.forEach((m, i) => iNoeuds.setMatrixAt(i, m)); iNoeuds.computeBoundingSphere(); scene.add(iNoeuds); objets.push(iNoeuds);
+
+  // ---------- Plateaux de roche rouge saumon en couches, herbe, arbres, rochers (vidéo P1 0 à 22 s) ----------
+  // Posés sur une grille autour du chenal (un peu au hasard, avec des trouées), jamais à moins de N.falaises m de l'eau.
+  const lots = new Map(), eu = new THREE.Euler(), mm = new THREE.Matrix4();
   const pose = (forme, geo, materiau, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) => {
     const k = forme + '|' + materiau.uuid;
     if (!lots.has(k)) lots.set(k, { geo, materiau, liste: [] });
-    lots.get(k).liste.push(mm.clone().compose(new THREE.Vector3(x, y, z), qq.setFromEuler(eu.set(rx, ry, rz)).clone(), new THREE.Vector3(sx, sy, sz)));
+    lots.get(k).liste.push(mm.clone().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(eu.set(rx, ry, rz)), new THREE.Vector3(sx, sy, sz)));
   };
   const cube = new THREE.BoxGeometry(1, 1, 1), brinGeo = new THREE.ConeGeometry(0.08, 0.9, 4), troncGeo = new THREE.CylinderGeometry(0.28, 0.42, 3.2, 7);
   const feuilleGeo = new THREE.IcosahedronGeometry(1.7, 0), rocGeo = new THREE.DodecahedronGeometry(1, 0);
   let graine = 7; const hasard = () => (graine = (graine * 16807) % 2147483647) / 2147483647;
-
-  // L'eau : bleue et unie, un peu plus claire près des bords (au début du jeu, le blanc ne vient que de l'écume).
-  const eauGeo = new THREE.PlaneGeometry(l, L, 24, 1), pos = eauGeo.attributes.position, cols = new Float32Array(pos.count * 3);
-  const cEau = new THREE.Color(E.eau), cBord = new THREE.Color(E.bord), c = new THREE.Color();
-  for (let i = 0; i < pos.count; i++) {
-    const k = Math.max(0, (Math.abs(pos.getX(i)) / (l / 2) - 0.6) / 0.4); // 0 au milieu, 1 contre le mur
-    c.copy(cEau).lerp(cBord, k * k); cols[i * 3] = c.r; cols[i * 3 + 1] = c.g; cols[i * 3 + 2] = c.b;
-  }
-  eauGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-  mats.set('eau', new THREE.MeshLambertMaterial({ vertexColors: true }));
-  const eauMesh = ajoute(eauGeo, mats.get('eau'), 0, N.eau, 0);
-  eauMesh.rotation.x = -Math.PI / 2;
-
-  const G = 6;          // largeur du sol orange entre le chenal et les falaises (m)
-  const hBord = 0.55;   // haut du bord orange du chenal, dessiné (m) ; le mur de la physique, lui, monte à murHaut (inchangé)
-  for (const s of [-1, 1]) {
-    const xMur = s * (l / 2 + ep / 2);
-    // Bord du chenal : une bande orange courte, le gros tube de bambou vert posé dessus (nœuds tous les 3 m), puis le sol
-    // orange, plat, au même niveau (vidéo 0 à 18 s).
-    ajoute(new THREE.BoxGeometry(ep, hBord + 0.4, L), mat(C.sol), xMur, (hBord - 0.4) / 2, 0);
-    const ramb = ajoute(new THREE.CylinderGeometry(0.42, 0.42, L, 14), mat(C.bambou), xMur, hBord + 0.3, 0);
-    ramb.rotation.x = Math.PI / 2;
-    const noeuds = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.46, 0.46, 0.14, 14), mat(C.bambouNoeud), Math.floor(L / 3));
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2), un = new THREE.Vector3(1, 1, 1);
-    for (let i = 0; i < noeuds.count; i++) { m.compose(new THREE.Vector3(xMur, hBord + 0.3, -L / 2 + 1.5 + i * 3), q, un); noeuds.setMatrixAt(i, m); }
-    scene.add(noeuds); objets.push(noeuds);
-    ajoute(new THREE.BoxGeometry(G + 30, 1, L + 60), mat(C.sol), s * (l / 2 + ep + (G + 30) / 2), hBord - 0.5, 0);
-
-    // Plateaux de roche rouge saumon, en couches horizontales (chaque couche un peu en retrait de celle du dessous, d'une
-    // autre teinte : les bandes se voient), dessus plat plus clair. Hauteurs et retraits variés, des trouées entre eux.
-    let z = -L / 2 - 24;
-    while (z < L / 2 + 24) {
-      const long = 10 + hasard() * 12, x0 = l / 2 + ep + G + hasard() * 5, couches = 2 + Math.floor(hasard() * 3);
-      let y = hBord, retrait = 0;
+  const coins = [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1], [0, 1], [0, -1], [1, 0], [-1, 0]];
+  for (let gx = bx0 - 40; gx < bx1 + 40; gx += 15) {
+    for (let gz = bz0 - 40; gz < bz1 + 40; gz += 15) {
+      const larg = 10 + hasard() * 8, long = 10 + hasard() * 8, ry = (hasard() - 0.5) * 0.5;
+      const cx = gx + (hasard() - 0.5) * 6, cz = gz + (hasard() - 0.5) * 6, couches = 2 + Math.floor(hasard() * 3);
+      if (hasard() < 0.18) continue; // des trouées : on voit le sol orange au-delà
+      const cs = Math.cos(ry), sn = Math.sin(ry), sur = (a, b) => [cx + a * cs + b * sn, cz - a * sn + b * cs];
+      if (coins.some(([a, b]) => chemin.distanceEau(...sur((a * larg) / 2, (b * long) / 2)) < N.falaises)) continue;
+      let y = hB, retrait = 0;
       for (let k = 0; k < couches; k++) {
-        const haut = 1.1 + hasard() * 0.9, larg = 14 - retrait;
-        const coul = C.falaises[(k + Math.floor(hasard() * 2)) % C.falaises.length];
-        pose('cube', cube, mat(coul, true, 0.28), s * (x0 + retrait + larg / 2), y + haut / 2, z + long / 2, larg, haut, long - retrait * 1.4);
-        y += haut; retrait += 0.25 + hasard() * 0.6;
+        const h = 1.1 + hasard() * 0.9, coul = C.falaises[(k + Math.floor(hasard() * 2)) % C.falaises.length];
+        pose('cube', cube, mat(coul, true, 0.28), cx, y + h / 2, cz, larg - retrait * 2, h, long - retrait * 2, 0, ry, 0);
+        y += h; retrait += 0.25 + hasard() * 0.6;
       }
-      const lDessus = 14 - retrait, longDessus = long - retrait * 1.4;
-      pose('cube', cube, mat(C.falaiseDessus, true, 0.25), s * (x0 + retrait + lDessus / 2), y + 0.06, z + long / 2, lDessus, 0.12, longDessus);
-      // Sur le dessus : touffes d'herbe, parfois un arbre ou un rocher gris anguleux (vus à 7-8 s de la vidéo).
-      const dessus = y + 0.12;
+      pose('cube', cube, mat(C.falaiseDessus, true, 0.25), cx, y + 0.06, cz, larg - retrait * 2, 0.12, long - retrait * 2, 0, ry, 0);
+      const dessus = y + 0.12, lu = larg / 2 - retrait - 1, lo = long / 2 - retrait - 1;
       for (let k = 0; k < 3; k++) {
-        const tx = s * (x0 + retrait + 1 + hasard() * 6), tz = z + 1.5 + hasard() * Math.max(1, longDessus - 3);
-        for (let f = 0; f < 4; f++) {
-          pose('brin', brinGeo, mat(C.herbe, true), tx + (hasard() - 0.5) * 0.4, dessus + 0.4, tz + (hasard() - 0.5) * 0.4, 1, 1, 1, (hasard() - 0.5) * 0.9, 0, (hasard() - 0.5) * 0.9);
-        }
+        const [tx, tz] = sur((hasard() * 2 - 1) * lu, (hasard() * 2 - 1) * lo);
+        for (let f = 0; f < 4; f++) pose('brin', brinGeo, mat(C.herbe, true), tx + (hasard() - 0.5) * 0.4, dessus + 0.4, tz + (hasard() - 0.5) * 0.4, 1, 1, 1, (hasard() - 0.5) * 0.9, 0, (hasard() - 0.5) * 0.9);
       }
-      const r = hasard();
+      const r = hasard(), [tx, tz] = sur((hasard() * 2 - 1) * lu * 0.7, (hasard() * 2 - 1) * lo * 0.7);
       if (r < 0.45) {
-        const tx = s * (x0 + retrait + 3 + hasard() * 6), tz = z + long / 2;
         pose('tronc', troncGeo, mat(C.tronc, true), tx, dessus + 1.6, tz);
         pose('feuille', feuilleGeo, mat(C.feuillage[Math.floor(hasard() * 2)], true), tx, dessus + 3.9, tz);
       } else if (r < 0.75) {
         const t = 1.2 + hasard() * 0.8;
-        pose('roc', rocGeo, mat(C.rocher, true), s * (x0 + retrait + 2.5 + hasard() * 5), dessus + 0.7, z + long / 2, t, t * 1.3, t * 0.9, 0, hasard() * 3, 0);
+        pose('roc', rocGeo, mat(C.rocher, true), tx, dessus + 0.7, tz, t, t * 1.3, t * 0.9, 0, hasard() * 3, 0);
       }
-      z += long + (hasard() < 0.35 ? 3 + hasard() * 5 : 0); // parfois une trouée : on voit le sol orange au-delà
     }
   }
-
   for (const { geo, materiau, liste } of lots.values()) {
     const inst = new THREE.InstancedMesh(geo, materiau, liste.length);
     liste.forEach((m, i) => inst.setMatrixAt(i, m));
@@ -117,42 +210,58 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
     scene.add(inst); objets.push(inst);
   }
 
-  // ---------- Parcours PROVISOIRE (SPEC.md §27) : départ, 7 points de passage, arrivée. Dessin seulement. ----------
-  const parcours = construireParcours(THREE, scene, cfg, { l, ep, hBord, objets, mats });
+  // ---------- Parcours : départ, flèches, points de passage, arrivée (décor seulement) ----------
+  construireParcours(THREE, scene, cfg, { chemin, PA, ep, hB, objets, mats });
+  // ---------- Obstacles (physique + dessin) ----------
+  const obstacles = creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste: PA.obstacles });
 
+  const place = (s) => { const p = chemin.a(s); return { s, x: p.x, z: p.z, cap: p.cap }; };
   return {
     nom: N.nom,
-    eau: () => N.eau, // eau plate pour ce niveau (les vagues et les pentes viendront avec les vrais niveaux)
-    /** { depart, arrivee, points } : positions le long du chenal (z, m) ; points = les 7 points de passage. */
-    parcours,
-    maj() {},
+    eau: () => N.eau, // eau plate dans la section 1 (les pentes viendront avec les toboggans)
+    chemin,
+    /** Départ, place de l'écran titre, points de passage construits, arrivée (provisoire) : s (m) le long du chemin. */
+    parcours: { depart: place(PA.depart), titre: place(PA.titre), points: PA.points.map((p) => ({ ...place(p.s), nom: p.nom })), arrivee: PA.arrivee, longueur: L },
+    obstacles,
+    murs,
+    hBord: hB,
+    /** Avant chaque pas de physique (t = temps du monde à la fin du pas). */
+    maj(t) { obstacles.maj(t); },
+    /** À chaque image : alpha = où en est l'image entre le dernier pas de physique et le suivant (0…1). */
+    dessin(alpha) { obstacles.dessin(alpha); },
     liberer() {
-      for (const o of objets) { scene.remove(o); o.geometry.dispose(); if (o.dispose) o.dispose(); }
+      for (const o of objets) {
+        scene.remove(o);
+        o.traverse((x) => { if (x.geometry) x.geometry.dispose(); });
+        if (o.dispose) o.dispose();
+      }
+      [cube, brinGeo, troncGeo, feuilleGeo, rocGeo].forEach((g) => g.dispose());
       mats.forEach((x) => { if (x.map) x.map.dispose(); x.dispose(); });
+      obstacles.liberer();
     },
   };
 }
 
 /**
- * Panneau en planches (texture dessinée) : planches rouge-brun, fond bleu ciel, lettres jaune pâle (portique « START » de
- * la vidéo, 57,5 s), en police Fredoka. damier = une bande à damier en bas (arrivée). Redessiné quand la police est chargée.
+ * Panneau en planches (texture dessinée) : planches rouge-brun, fond bleu, lettres jaune pâle (portique « START » de la
+ * vidéo, 57,5 s), en police Fredoka. damier = une bande à damier en bas (arrivée). Redessiné quand la police est chargée.
  */
-function texPanneau(THREE, texte, K, largeur, hauteur, { damier = false } = {}) {
+function texPanneau(THREE, texte, K, largeur, hauteur, { damier = false, fond = K.fond, lettres = K.lettres } = {}) {
   const cv = document.createElement('canvas'), W = 512, H = Math.round((W * hauteur) / largeur);
   cv.width = W; cv.height = H;
   const c = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   function dessin() {
     c.clearRect(0, 0, W, H);
-    // Planches : 3 bandes horizontales un peu décalées, traits plus sombres entre elles.
+    // Planches : 3 bandes horizontales, traits plus sombres entre elles.
     c.fillStyle = K.cadre; c.fillRect(0, 0, W, H);
     c.fillStyle = 'rgba(0, 0, 0, .18)';
     for (let k = 1; k < 3; k++) c.fillRect(0, (H * k) / 3 - 2, W, 4);
     c.fillStyle = 'rgba(255, 255, 255, .08)';
     for (let k = 0; k < 3; k++) c.fillRect(0, (H * k) / 3 + 3, W, 5);
-    // Fond bleu ciel aux coins arrondis.
+    // Fond aux coins arrondis.
     const m = Math.round(H * 0.13), bas = damier ? Math.round(H * 0.2) : 0, r = H * 0.1;
-    c.fillStyle = K.fond;
+    c.fillStyle = fond;
     c.beginPath();
     if (c.roundRect) c.roundRect(m * 1.2, m, W - m * 2.4, H - m * 2 - bas, r); else c.rect(m * 1.2, m, W - m * 2.4, H - m * 2 - bas); // vieux navigateurs
     c.fill();
@@ -160,14 +269,14 @@ function texPanneau(THREE, texte, K, largeur, hauteur, { damier = false } = {}) 
       const n = 16, cw = (W - m * 2.4) / n, y = H - m - bas + 4, ch = (bas - 8) / 2;
       for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) { c.fillStyle = K.damier[(i + j) % 2]; c.fillRect(m * 1.2 + i * cw, y + j * ch, cw + 0.5, ch + 0.5); }
     }
-    // Lettres : jaune pâle, contour plus foncé, aussi grandes que le panneau le permet.
+    // Lettres : contour plus foncé, aussi grandes que le panneau le permet.
     let taille = Math.round((H - m * 2 - bas) * 0.78);
     c.font = `700 ${taille}px Fredoka, sans-serif`;
     while (c.measureText(texte).width > W - m * 4 && taille > 10) { taille -= 2; c.font = `700 ${taille}px Fredoka, sans-serif`; }
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
     const y = m + (H - m * 2 - bas) / 2 + taille * 0.04;
     c.lineWidth = Math.max(4, taille * 0.12); c.strokeStyle = K.contourLettres; c.strokeText(texte, W / 2, y);
-    c.fillStyle = K.lettres; c.fillText(texte, W / 2, y);
+    c.fillStyle = lettres; c.fillText(texte, W / 2, y);
     tex.needsUpdate = true;
   }
   dessin();
@@ -176,57 +285,89 @@ function texPanneau(THREE, texte, K, largeur, hauteur, { damier = false } = {}) 
 }
 
 /**
- * Départ, points de passage et arrivée (PROVISOIRES, config.parcours) dans le bassin d'essai : rien de tout cela ne touche à
- * la physique. Portiques comme celui de la vidéo (deux poteaux et deux barres en bambou jaune, liens orange en X, panneau
- * suspendu par deux sangles) ; un petit panneau sur la rive gauche pour chaque point de passage (« CHECK POINT » sur la vidéo).
+ * Départ, flèches, points de passage et arrivée (js/radeau/parcours.js) : du décor, rien ne touche à la physique.
+ * - Portique « DÉPART » au bout du bassin de départ, devant le radeau (vidéo : « START ») : deux poteaux et deux barres en
+ *   bambou jaune, liens orange en X, panneau suspendu par deux sangles ; écrit des deux côtés (on le voit de face en
+ *   partie, de dos sur l'écran titre).
+ * - Portique « POINT DE PASSAGE » là où la vidéo en montre un (point 1, P1 21 s : « CHECK POINT ») : deux grands poteaux
+ *   ronds jaune orangé posés sur le sol derrière les berges, plantes roses au pied, grand panneau bleu à lettres jaunes
+ *   en haut.
+ * - Flèches orange sur l'eau (deux chevrons bordés de blanc, pointe vers l'avant) juste après le départ et à chaque point.
+ * - Arrivée PROVISOIRE (fin de la partie construite) : portique « ARRIVÉE » avec un damier.
  */
-function construireParcours(THREE, scene, cfg, { l, ep, hBord, objets, mats }) {
-  const C = cfg.couleurs.parcours, P = cfg.parcours, G = P.portique;
-  const depart = cfg.radeau.depart.z, arrivee = P.arrivee;
-  const points = P.points.map((f) => depart + f * (arrivee - depart));
+function construireParcours(THREE, scene, cfg, { chemin, PA, ep, hB, objets, mats }) {
+  const C = cfg.couleurs.parcours, G = cfg.parcours.portique;
   const mat = (cle, opts) => { if (!mats.has(cle)) mats.set(cle, new THREE.MeshLambertMaterial(opts)); return mats.get(cle); };
   const bambou = mat('p-bambou', { color: C.bambou }), liens = mat('p-liens', { color: C.liens }), sangle = mat('p-sangle', { color: C.sangle });
-  const cadre = mat('p-cadre', { color: C.cadre });
-  const ajoute = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => {
-    const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); scene.add(o); objets.push(o); return o;
-  };
+  const cadre = mat('p-cadre', { color: C.cadre }), poteauPoint = mat('p-poteau', { color: C.poteauPoint });
+  const plante = mat('p-plante', { color: C.plante, side: THREE.DoubleSide });
+  /** Un groupe posé sur le chemin à s : x local = gauche, z local = sens de la course. */
+  const groupe = (s) => { const p = chemin.a(s), g = new THREE.Group(); g.position.set(p.x, 0, p.z); g.rotation.y = p.cap; scene.add(g); objets.push(g); return { g, p }; };
+  const ajoute = (g, geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); g.add(o); return o; };
   // Un lien en X (deux bandes croisées) devant et derrière un bambou.
-  const lienX = (x, y, z, r) => {
-    for (const s of [-1, 1]) for (const a of [Math.PI / 4, -Math.PI / 4]) ajoute(new THREE.BoxGeometry(r * 3.4, r * 0.7, 0.05), liens, x, y, z + s * (r + 0.02), 0, 0, a);
+  const lienX = (g, x, y, r) => {
+    for (const s of [-1, 1]) for (const a of [Math.PI / 4, -Math.PI / 4]) ajoute(g, new THREE.BoxGeometry(r * 3.4, r * 0.7, 0.05), liens, x, y, s * (r + 0.02), 0, 0, a);
   };
-  // Panneau : une boîte en planches, la texture sur la face tournée vers `sens` (+1 = vers +z, -1 = vers -z). Une seule
-  // texture par texte (les 7 panneaux des points de passage la partagent).
-  const panneau = (texte, x, y, z, w, hh, sens, opts) => {
+  // Panneau : une boîte en planches ; le texte sur la face tournée vers le radeau qui arrive (-z), et aussi sur l'autre
+  // face si deuxFaces. Une seule texture par texte.
+  const panneau = (g, texte, y, w, hh, { deuxFaces = false, ...opts } = {}) => {
     const cle = 'p-tex-' + texte;
     if (!mats.has(cle)) mats.set(cle, new THREE.MeshLambertMaterial({ map: texPanneau(THREE, texte, C, w, hh, opts) }));
     const face = mats.get(cle);
-    const m = [cadre, cadre, cadre, cadre, sens > 0 ? face : cadre, sens > 0 ? cadre : face];
-    return ajoute(new THREE.BoxGeometry(w, hh, 0.14), m, x, y, z);
+    return ajoute(g, new THREE.BoxGeometry(w, hh, 0.14), [cadre, cadre, cadre, cadre, deuxFaces ? face : cadre, face], 0, y, 0);
   };
-  // Portique : poteaux sur les deux rives (sur la rambarde en bambou), deux barres coupées au milieu, panneau suspendu.
-  const portique = (z, texte, sens, opts) => {
-    const xp = l / 2 + ep / 2, r = G.rayon, H = G.hauteur, [w, hh] = G.panneau;
-    for (const s of [-1, 1]) {
-      ajoute(new THREE.CylinderGeometry(r, r * 1.1, H, 10), bambou, s * xp, H / 2, z);
-      lienX(s * xp, H - 0.75, z, r); lienX(s * xp, H * 0.45, z, r);
+  // Portique en bambou (« DÉPART », « ARRIVÉE ») : poteaux sur les deux berges (sur le gros bambou), deux barres coupées au
+  // milieu, panneau suspendu.
+  const portique = (s, texte, opts) => {
+    const { g, p } = groupe(s), xp = p.largeur / 2 + ep / 2, r = G.rayon, H = G.hauteur, [w, hh] = G.panneau;
+    for (const k of [-1, 1]) {
+      ajoute(g, new THREE.CylinderGeometry(r, r * 1.1, H, 10), bambou, k * xp, H / 2, 0);
+      lienX(g, k * xp, H - 0.75, r); lienX(g, k * xp, H * 0.45, r);
     }
     const yb = H - 0.75, yh = H - 0.2;
     for (const [a, b, y] of [[-xp - 0.4, -0.08, yb], [0.08, xp + 0.4, yb], [-xp - 0.2, -xp * 0.35, yh], [xp * 0.4, xp + 0.2, yh]]) {
-      ajoute(new THREE.CylinderGeometry(r * 0.85, r * 0.85, b - a, 10), bambou, (a + b) / 2, y, z, 0, 0, Math.PI / 2);
+      ajoute(g, new THREE.CylinderGeometry(r * 0.85, r * 0.85, b - a, 10), bambou, (a + b) / 2, y, 0, 0, 0, Math.PI / 2);
     }
-    lienX(-xp * 0.62, yh - 0.25, z, r * 0.85); lienX(xp * 0.7, yh - 0.25, z, r * 0.85);
-    const bas = G.bas, haut = bas + hh;
-    for (const s of [-1, 1]) ajoute(new THREE.BoxGeometry(0.12, yb - haut, 0.04), sangle, s * w * 0.3, (yb + haut) / 2, z);
-    panneau(texte, 0, bas + hh / 2, z, w, hh, sens, opts);
+    lienX(g, -xp * 0.62, yh - 0.25, r * 0.85); lienX(g, xp * 0.7, yh - 0.25, r * 0.85);
+    const bas = G.bas, top = bas + hh;
+    for (const k of [-1, 1]) ajoute(g, new THREE.BoxGeometry(0.12, yb - top, 0.04), sangle, k * w * 0.3, (yb + top) / 2, 0);
+    panneau(g, texte, bas + hh / 2, w, hh, opts);
   };
-  portique(P.portiqueDepart, 'DÉPART', 1);
-  portique(arrivee, 'ARRIVÉE', -1, { damier: true });
-  // Points de passage : un petit panneau sur deux poteaux, sur la rive à gauche quand on avance (x > 0), tourné vers le
-  // radeau qui arrive.
-  const xr = l / 2 + ep + 1.6;
-  points.forEach((z) => {
-    for (const s of [-1, 1]) ajoute(new THREE.CylinderGeometry(0.1, 0.11, 2.6, 8), bambou, xr + s * 1.3, hBord + 1.3, z);
-    panneau('POINT DE PASSAGE', xr, hBord + 2.25, z - 0.12, 3.2, 0.7, -1);
-  });
-  return { depart, arrivee, points };
+  // Portique d'un point de passage (vidéo P1 21 s).
+  const portiquePoint = (s) => {
+    const Pp = G.point, { g, p } = groupe(s), xp = p.largeur / 2 + ep + Pp.recul, H = Pp.hauteur, [w, hh] = Pp.panneau;
+    for (const k of [-1, 1]) {
+      ajoute(g, new THREE.CylinderGeometry(Pp.rayon, Pp.rayon * 1.1, H - hB, 12), poteauPoint, k * xp, hB + (H - hB) / 2, 0);
+      for (let f = 0; f < 6; f++) { // touffe de longues feuilles roses, couchées en étoile
+        const a = (f / 6) * Math.PI * 2 + 0.3;
+        const feuille = ajoute(g, new THREE.PlaneGeometry(0.2, 1.1), plante, k * xp + Math.cos(a) * 0.45, hB + 0.22, Math.sin(a) * 0.45);
+        feuille.rotation.set(0, -a + Math.PI / 2, 0); feuille.rotateX(1.15);
+      }
+    }
+    ajoute(g, new THREE.BoxGeometry(xp * 2 + 0.4, 0.32, 0.32), poteauPoint, 0, H - 0.16, 0);
+    panneau(g, 'POINT DE PASSAGE', H - 0.32 - hh / 2, w, hh, { fond: C.fondPoint, lettres: C.lettresPoint });
+  };
+  // Flèches orange sur l'eau : deux chevrons à plat, pointe vers l'avant (+z), bordés de blanc (vidéo P1 3 s et 21 s).
+  const F = G.fleche;
+  const chevron = (k) => {
+    const l = F.largeur / 2, e = F.epaisseur, h = F.hauteur, cy = (h + e) / 2, sh = new THREE.Shape();
+    // Pointe vers -y dans le plan de la forme : une fois couchée (rotation de -90° autour de x), elle pointe vers +z.
+    const pts = [[-l, h], [0, 0], [l, h], [l, h + e], [0, e], [-l, h + e]].map(([x, y]) => [x * k, (y - cy) * k]);
+    sh.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(([x, y]) => sh.lineTo(x, y)); sh.closePath();
+    return new THREE.ShapeGeometry(sh);
+  };
+  const decale = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
+  const orange = mat('p-fleche', { color: C.fleche, ...decale }), blanc = mat('p-flecheBord', { color: C.flecheBord, ...decale });
+  const gFond = chevron(1.22), gDessus = chevron(1);
+  const fleches = (s) => {
+    const { g } = groupe(s);
+    for (const dz of [0, F.ecart]) {
+      ajoute(g, gFond, 0, 0.02, dz, -Math.PI / 2);
+      ajoute(g, gDessus, 0, 0.035, dz, -Math.PI / 2);
+    }
+  };
+  portique(PA.portiqueDepart, 'DÉPART', { deuxFaces: true });
+  PA.fleches.forEach(fleches);
+  PA.points.forEach((p) => { if (p.portique) portiquePoint(p.s); });
+  portique(PA.arrivee, 'ARRIVÉE', { damier: true });
 }

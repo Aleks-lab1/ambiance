@@ -14,19 +14,30 @@ function pointsFlottaison(cfg) {
   return pts;
 }
 
-/** Corps physique du radeau, posé à `position` (et incliné de `inclinaison` degrés autour de l'axe x). */
-export function creerRadeauPhysique(R, monde, cfg, position = cfg.radeau.depart, inclinaison = cfg.radeau.inclinaisonDepart) {
-  const c = cfg.radeau;
-  const a = (inclinaison * Math.PI) / 180;
+/**
+ * Corps physique du radeau, posé à `position`, incliné de `inclinaison` degrés autour de son axe x et tourné de `cap`
+ * (radians, autour de la verticale : 0 = l'avant du radeau vers +z ; on le tourne dans le sens du chenal).
+ * Deux formes de collision : le cylindre du radeau (il porte toute la masse) et le tube turquoise du bas, plus large
+ * (radeau.forme.tube, sans poids) : contre un mur ou un obstacle, c'est lui qui touche, au bord dessiné.
+ * → { corps, points (flottaison), formes (les deux colliders) }
+ */
+export function creerRadeauPhysique(R, monde, cfg, position, inclinaison = cfg.radeau.inclinaisonDepart, cap = 0, filtre = null) {
+  const c = cfg.radeau, T = c.forme.tube;
+  const a = (inclinaison * Math.PI) / 180, sx = Math.sin(a / 2), cx = Math.cos(a / 2), sy = Math.sin(cap / 2), cy = Math.cos(cap / 2);
   const corps = monde.createRigidBody(R.RigidBodyDesc.dynamic()
     .setTranslation(position.x, position.y, position.z)
-    .setRotation({ x: Math.sin(a / 2), y: 0, z: 0, w: Math.cos(a / 2) })
+    .setRotation({ x: cy * sx, y: sy * cx, z: -sy * sx, w: cy * cx }) // cap (autour de y), puis inclinaison (autour de x)
     .setLinearDamping(c.amortissementAir)
     .setAngularDamping(c.amortissementAirRotation)
     .setCanSleep(false));
-  monde.createCollider(R.ColliderDesc.cylinder(c.rayonBoudin, c.rayon)
-    .setMass(c.masse).setFriction(c.frottement).setRestitution(c.rebond), corps);
-  return { corps, points: pointsFlottaison(cfg) };
+  const groupes = (d) => (filtre != null ? d.setCollisionGroups(filtre) : d);
+  const formes = [
+    monde.createCollider(groupes(R.ColliderDesc.cylinder(c.rayonBoudin, c.rayon)
+      .setMass(c.masse).setFriction(c.frottement).setRestitution(c.rebond)), corps),
+    monde.createCollider(groupes(R.ColliderDesc.cylinder((T.haut - T.bas) / 2, T.exterieur).setTranslation(0, (T.haut + T.bas) / 2, 0)
+      .setDensity(0).setFriction(c.frottement).setRestitution(c.rebond)), corps),
+  ];
+  return { corps, points: pointsFlottaison(cfg), formes };
 }
 
 /** Point du repère du radeau → monde (rotation par le quaternion q, puis translation t). */

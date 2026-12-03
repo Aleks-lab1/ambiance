@@ -243,9 +243,10 @@ export const monJeuOnline = {
   vidéo décrites, mesures de couleurs, questions et **réponses validées de l'utilisateur** en fin de fichier). Une info manque ou
   est floue → poser la question, ne pas deviner. Notre propre nom et nos propres personnages « dans le même style » (pas de copie).
   Prévu en **TV Mode et en Online** ; un seul gros bouton (péter) ; les personnages **glissent autour du bord** du radeau.
-- Étape suivante : **les niveaux** (vrai parcours, obstacles, collisions : poser les questions d'abord). Partie 1 faite :
-  **analyse du parcours** dans `docs/fart-together/PARCOURS.md` (vidéo de l'utilisateur = record de la démo, jamais copiée
-  dans le projet ; 8 sections, obstacles, inconnues, questions, ordre de construction) : attendre les réponses avant de coder. Étape faite :
+- Étape en cours : **les niveaux**, construits **section par section** (attendre la validation de l'utilisateur entre deux).
+  Faits : **analyse du parcours** (`docs/fart-together/PARCOURS.md`, vidéo de l'utilisateur = record de la démo, jamais
+  copiée dans le projet) et **section 1** (départ → point 1, SPEC.md §29 : chenal, règles de base, obstacles, pendule ;
+  voir « Parcours de la démo » plus bas). Prochaine : section 2, après validation. Étape faite avant :
   **l'interface** (SPEC.md §26 et §27, voir « Interface du radeau » plus bas), après **les sons** (SPEC.md §24, pets
   remplacés par les fichiers de l'utilisateur §25, voir « Sons du radeau » plus bas), le **design 2/2, radeau, eau, écume,
   décor du niveau 1** (§23 : visuel seulement, collisions inchangées ; défauts notés pour l'étape des niveaux et des
@@ -293,8 +294,11 @@ export const monJeuOnline = {
   « 🚢 Radeau 3D (en construction) » (ou `#/radeau`), écran `RADEAU_META` de `app.js` (comme `local`/`online` : pas un jeu du catalogue).
 - Fichiers : `config.js` (**tous les réglages** : physique, radeau, eau, joueurs, pets, caméra, rendu, commentés en français),
   `physique.js` (chargement de Rapier, monde, `Horloge` à **pas de temps fixe** 1/60 s, au plus 5 pas par image, rattrapage limité
-  à 0,25 s), `radeau.js` (corps Rapier = cylindre, flottaison d'Archimède en 13 points, dessin), `niveaux.js` (bassin d'essai :
-  murs/sol pour la physique + décor, `PALETTE` mesurée), `joueurs.js` (glisse `majJoueur`, poussée `pousser` à appeler après
+  à 0,25 s), `radeau.js` (corps Rapier = cylindre + tube turquoise sans poids, flottaison d'Archimède en 13 points, dessin), `niveaux.js` (niveau `demo` :
+  berges et sol pour la physique + eau, sol percé, falaises, portiques, flèches), `chemin.js` (le chemin du chenal : morceaux
+  droits et virages, `a(s, d)`, `localiser`, `distanceEau`, `berge` ; nombres seulement), `parcours.js` (le parcours de la démo :
+  morceaux, départ, points de passage, obstacles), `obstacles.js` (obstacles : physique + dessin, pendule), `groupes.js`
+  (groupes de collision : décor, obstacle, radeau, hippo), `joueurs.js` (glisse `majJoueur`, poussée `pousser` à appeler après
   la flottaison qui remet les forces à zéro, fesses `rougir` en 3 étapes (normale → teinte intermédiaire relevée → rouge) ; poids
   `peserTous` ; `placeDessin` (où se dessine un hippo) ; hippo `creerPersonnage` ; nuage `creerNuages`), `ecume.js` (sillage
   en boucles, trait au ras de l'eau, éclaboussures des pieds), `rendu.js`
@@ -313,13 +317,29 @@ export const monJeuOnline = {
   (chaque joueur rejoint et valide avec SON bouton « péter » clavier ou A de sa manette, change avec SES touches
   gauche / droite ; souris / doigt = joueur 1 ; portraits rendus par le moteur, `portraits()`) → partie. Affichage :
   barre de progression (7 points de passage), chrono (temps du jeu, démarre au premier pet de n'importe quel joueur),
-  pseudos « Joueur n » au-dessus de tous les hippos, « ESC Quitter » sur ordinateur seulement, bouton pause rond sur
-  écran tactile. Pause : Échap, Start (`commandes.manette.boutonPause`), bouton ; Reprendre / Recommencer / Quitter
-  (retour au titre). Arrivée : temps, meilleur temps (`store.js`, clé `radeau:record:essai`), `celebrate()` du podium,
-  Rejouer / Quitter. **Parcours PROVISOIRE** (`config.parcours`) dans le bassin d'essai : arrivée à z = 34 m, portiques
-  « DÉPART » / « ARRIVÉE » et panneaux « POINT DE PASSAGE » dessinés seulement (aucune collision). Couleurs :
-  `COULEURS.interface` (passées au CSS en `--r3d-…`) et `COULEURS.parcours`. Styles « Radeau 3D : écrans et affichage
-  de la partie » de `css/style.css` (tailles en `cqh`/`cqw` de `.r3d`, mise en colonne en portrait).
+  pseudos « Joueur n » au-dessus de tous les hippos, « ESC Quitter » et « R Retour au dernier point » sur ordinateur
+  seulement (`.r3d-bas`), bouton pause rond et bouton « Retour au dernier point » sur écran tactile, **compteur de morts**
+  (icône 🔄, `.r3d-morts`) en haut à droite. Pause : Échap, Start (`commandes.manette.boutonPause`), bouton ; Reprendre / Recommencer / Quitter
+  (retour au titre ; la musique s'arrête aussi, `sons.pause(oui)`). Arrivée : temps, meilleur temps (`store.js`, clé
+  `radeau:record:<niveau>-1` = `radeau:record:demo-1`), `celebrate()` du podium, Rejouer / Quitter. Couleurs :
+  `COULEURS.interface` (passées au CSS en `--r3d-…`), `COULEURS.parcours`, `COULEURS.obstacles`. Styles « Radeau 3D :
+  écrans et affichage de la partie » de `css/style.css` (tailles en `cqh`/`cqw` de `.r3d`, mise en colonne en portrait).
+- **Parcours de la démo** (SPEC.md §29, tout PROVISOIRE) : `config.parcours.niveau` = `demo`. Repère du chemin : s = distance
+  le long du milieu du chenal, d = décalage (+ = gauche), cap 0 = +z. Bassin de départ 12 m (portique « DÉPART », poteaux
+  de bambou), couloirs de 7,5 m, ligne droite du point 1 de 6 m ; virages de rayon 4,2 à 5 m ; point 1 (portique « POINT DE
+  PASSAGE » + flèches orange sur l'eau, décor) ; **arrivée PROVISOIRE** 14 m après le point 1 (fin de la partie construite).
+  Berges physiques **au bord visible** (boîtes + capsule du bambou) ; sol percé par un pochoir là où il y a de l'eau
+  (`stencil: true` du rendu). Le **tube turquoise** est une forme de collision sans poids du radeau. **Hippos** : une
+  capsule sans poids chacun (`obstacles.hippo`), déplacée avec le joueur ; poussé par un obstacle, il glisse le long du
+  bord (`pousseHippo`). Groupes (`groupes.js`) : les obstacles et le décor touchent le radeau et les hippos.
+  Règles : barre = 0 au départ, trait n de la vidéo (`config.parcours.barre`) au point n ; **retour au dernier point**
+  (touche R, bouton tactile, `retour()` du moteur) et **chute** (plus de `parcours.chute` m sous l'eau) = une mort
+  (`morts`), radeau relâché de 1,5 m au dernier point passé (au départ sinon), chrono qui continue. Courant : aucun
+  (pas de toboggan dans la section 1). Obstacles fixes : poteaux de bambou, rouleaux à piques, poteaux sombres, rochers,
+  bouées, borne. **Pendule** : rondin pesant mené sur son arc par des forces limitées (il pousse sans soulever ni écraser ;
+  forme de collision aux flancs droits qui descend sous l'eau) : un rondin déplacé de force ou sur une charnière
+  **retournait le radeau**. Longueurs calculées avec nos vitesses (≈ 4,5 m/s en ligne droite, ≈ 3,3 m/s en virage) pour
+  ≈ 20 s jusqu'au point 1.
 - Flottaison : en chaque point sous l'eau, poussée = densité × g × surface × profondeur + amortissement de la vitesse du point ;
   freinage horizontal et en rotation proportionnels à la part immergée. **Toujours des forces** (`addForceAtPoint`, remises à zéro
   à chaque pas), jamais des impulsions : Rapier découpe chaque pas en sous-pas (`iterations`) et y répartit les forces avec la
@@ -598,14 +618,18 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   d'Archimède, radeau penché qui se redresse, 60 pas de physique/s, image dessinée ; joueur : appui court ≈ immobile, pet maintenu =
   accélération progressive à l'opposé du joueur, fesses qui rougissent / blocage / récupération, glisse au joystick, commandes à
   l'écran et au clavier ; pets depuis la droite / le haut / un coin, pas de rotation ; réglages PROVISOIRES ; outils cachés sans
-  `?debug=1` ; sortie propre, lien des réglages ; **1 à 4 joueurs** : choix au lancement, positions et couleurs, jauges séparées,
+  `?debug=1` ; sortie propre, lien des réglages ; **parcours** (chenal, point 1, barre, touche R et bouton tactile « Retour au
+  dernier point », compteur de morts, chute = mort, pendule qui pousse sans retourner, tube contre la berge visible,
+  musique arrêtée en pause) ; **1 à 4 joueurs** : choix au lancement, positions et couleurs, jauges séparées,
   clavier J1-J4, fausses manettes (`navigator.getGamepads` remplacé, `window.__pads`), joueurs qui se traversent, 4 serrés sans
   chavirer, cas a-d face à face / même côté / côtés voisins / 4 répartis, rotation quand un seul pète) ; **interface**
   (§27 : titre, nombre, choix de l'animal au clavier / souris / doigt / manettes, hippos uniques, barre, chrono, pseudos,
   « ESC Quitter » ou bouton pause, pause Échap / Start, Recommencer, Quitter, arrivée, meilleur temps, Rejouer, hauteur des
   pets = hippo choisi). Pour lancer une partie : `choisir(page, n)` du test (« Jouer », « n joueurs », puis chaque joueur
   appuie deux fois sur sa touche « péter » : Espace, Entrée, G, K) ou `choisirManettes` (bouton A des fausses manettes),
-  puis attendre `window.__radeau`. API : `.commande({ x, pete }, i)`, `.placerJoueur(angle, i)`, `.joueur(i)`,
+  puis attendre `window.__radeau`. API : `.placerRadeau(s, d, hauteur)` (pose le radeau sur le chemin), `.retour()`,
+  `.chemin` (`a(s, d)` → x, z, tx, tz…), `.course()` (s, d, passes, points, barre, morts, progression, ligne),
+  `.niveau()`, `.obstacles()` (pendule : angle, cible, d), `.commande({ x, pete }, i)`, `.placerJoueur(angle, i)`, `.joueur(i)`,
   `.joueurs()`, `.nbJoueurs`, `.corps()` (corps Rapier), `.simuler(s)`, `.mesureImages(fps)` et `.leger()` (mode allégé
   automatique), `.jauge(k, i)` (règle les fesses sans péter : elles
   récupèrent ensuite toutes seules, lire la couleur tout de suite), `.vue({ position, cible, seuls })` (caméra fixe dans le

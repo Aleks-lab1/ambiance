@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = 'adab085385';
+const VERSION = '36de716ef7';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-c5e9c3581a';
@@ -140,14 +140,18 @@ const ASSETS = [
   "./js/podium.js",
   "./js/race-core.js",
   "./js/radeau/audio.js",
+  "./js/radeau/chemin.js",
   "./js/radeau/config.js",
   "./js/radeau/ecume.js",
+  "./js/radeau/groupes.js",
   "./js/radeau/hud.js",
   "./js/radeau/jeu.js",
   "./js/radeau/joueurs.js",
   "./js/radeau/menus.js",
   "./js/radeau/niveaux.js",
+  "./js/radeau/obstacles.js",
   "./js/radeau/page.js",
+  "./js/radeau/parcours.js",
   "./js/radeau/physique.js",
   "./js/radeau/radeau.js",
   "./js/radeau/rendu.js",

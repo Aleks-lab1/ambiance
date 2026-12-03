@@ -16,7 +16,7 @@ export function creerRendu(THREE, conteneur, cfg, { lite = false } = {}) {
   const canvas = document.createElement('canvas');
   canvas.className = 'r3d-cv';
   conteneur.prepend(canvas);
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lite, powerPreference: 'high-performance', stencil: false });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lite, powerPreference: 'high-performance', stencil: true });
   const scene = new THREE.Scene();
   const K = cfg.couleurs;
   scene.background = new THREE.Color(K.decor.ciel);

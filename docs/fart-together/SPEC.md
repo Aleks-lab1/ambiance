@@ -1103,3 +1103,120 @@ Mesuré sur la vidéo (image de 2542 × 1410), toujours au même endroit d'une i
   ce que la vidéo ne permet pas de savoir ; **11 questions** ; ordre de construction proposé.
 - À noter : les traits de la barre de cette vidéo (13,5 / 23,8 / 40,4 / 50,3 / 58,4 / 65,1 / 83,2 %) ne sont pas ceux de
   la section 26 (autre vidéo, sans doute le jeu complet). Rien n'est changé dans le jeu avant les réponses.
+
+## 29. Étape niveaux, partie 2 : section 1 du parcours (départ → point 1), PROVISOIRE, à valider
+
+### Réponses de l'utilisateur (après PARCOURS.md)
+1. Construire la démo **section par section** ; d'abord seulement les étapes 1 (chenal, règles de base, départ, points de
+   passage, barre, retour au dernier point) et 2 (canyon sinueux et premier pendule, jusqu'au point 1). Tester, puis attendre.
+2. Toucher un obstacle ou des piques : **collision physique qui pousse le radeau et les hippos, sans mort** (PROVISOIRE).
+3. Tomber des chenaux du ciel : **mort et retour au dernier point de passage** (PROVISOIRE).
+4. Bouton **« Retour au dernier point »** et **compteur de morts** (icône flèches en cercle, en haut à droite). Pas de « LEAVE »
+   (la pause a déjà « Quitter »). Nos propres mots.
+5. Courant : seulement sur les toboggans (pente + courant) ; **aucun dans les parties calmes**. Vitesse à régler par l'utilisateur.
+6. Portiques : suivre la vidéo. **Flèches orange sur l'eau à chacun des 7 points** ; portique « POINT DE PASSAGE » seulement
+   là où la vidéo en montre un.
+7. Flèches orange : **simple décor** (elles ne poussent pas).
+8. Mouvements inconnus (barres croisées, plaques à clous, demi-anneaux, rondins suspendus, marteaux) : version simple et
+   régulière (rotation constante ou va-et-vient), PROVISOIRE, réglée plus tard avec des images.
+9. Bouées, rondins posés sur l'eau, croix flottantes : **fixes** (PROVISOIRE).
+10. Poteaux de bambou dans l'eau au départ : **obstacles fixes avec collision**.
+11. Longueurs : régler chaque section pour qu'un **bon groupe** mette à peu près le temps du record ; calculer avec notre
+    physique et noter les vitesses utilisées (ci-dessous).
+- Aussi : corriger le mur invisible, le tube qui rentre de 10 cm, le chenal trop large ; musique en pause pendant la pause ;
+  ne changer ni les commandes ni les sons.
+
+### Ce qui est fait
+- **Chenal le long d'une ligne** (`js/radeau/chemin.js`) : morceaux droits et virages mis bout à bout, largeur qui change en
+  douceur. Tout s'appuie dessus : berges (physique et dessin), eau, obstacles, points de passage, barre, caméra.
+- **Parcours** (`js/radeau/parcours.js`, niveau `demo` de `js/radeau/niveaux.js`), tout PROVISOIRE :
+
+  | Morceau (vidéo P1) | Forme chez nous | Largeur |
+  |---|---|---|
+  | Bassin de départ (0-2 s) | droit 9 m, portique « DÉPART » à 8 m, radeau lâché à 3 m | 12 m (4 radeaux) |
+  | Couloir à piques (3-8 s) | droit 2,5 + 3,5 m, virage à gauche 90° (rayon 4,2 m), à droite 90° (4,2 m), droit 4,5 m | 7,5 m (2,5 radeaux) |
+  | Virage autour du rocher (9-10 s) | à droite 90° (4,2 m) | 7,5 m |
+  | Ligne droite du pendule (10-12 s) | droit 8 m, pendule à 3,5 m de son début | 7,5 m |
+  | S avec bouées (12-16 s) | à droite 35° (5 m), droit 0,5 m, à gauche 35° (5 m), droit 1 m | 7,5 m |
+  | Long virage à gauche (17-20 s) | 170° (5 m) | 7,5 m |
+  | Ligne droite du point 1 (21-22 s) | droit 3 + 18 m, point 1 à 2 m du début | 6 m (2 radeaux) |
+
+  Le long virage fait 170° et non 180° : à 180°, la ligne droite du point 1 passait à 1,2 m du chenal du pendule (2,3 m de
+  terre à 170°). Les obstacles du S ont été placés en slalom pour qu'il reste toujours un passage (le radeau fait 3,2 m
+  avec son tube).
+- **Berges** : la physique suit le bord visible de l'eau (**plus de mur invisible**) ; le **tube turquoise** est une forme de
+  collision (anneau sans poids) : contre une berge, c'est lui qui touche (**plus de 10 cm qui rentrent**). Le sol est percé
+  là où il y a de l'eau (pochoir), falaises en couches au-delà de 5 m de l'eau.
+- **Règles de base** : départ (radeau lâché de 6 m au-dessus de l'eau, tourné dans le sens du chenal) ; **flèches orange**
+  sur l'eau (décor : bordure blanche, deux chevrons) juste après le départ et au point 1 ; **point 1** avec son portique
+  « POINT DE PASSAGE » (poteaux jaunes, touffes roses, panneau bleu) ; **barre** : 0 au départ, le trait n de la vidéo
+  (13,5 / 23,8 / 40,4 / 50,3 / 58,4 / 65,1 / 83,2 %) au point n, au prorata du chemin entre deux, à la même allure après
+  le dernier point construit ; **retour au dernier point** (touche **R** sur ordinateur, à côté de « ESC Quitter » ;
+  bouton « Retour au dernier point » sur écran tactile ; aucun bouton de manette) : radeau relâché de 1,5 m au point, les
+  joueurs gardent leur place et leurs fesses, le chrono continue ; **compteur de morts** en haut à droite ; **chute** :
+  radeau à plus de 6 m sous l'eau = mort (aucun endroit de la section 1 ne permet de tomber). **Arrivée PROVISOIRE**
+  14 m après le point 1 (fin de la partie construite) ; meilleur temps gardé sous `radeau:record:demo-1`.
+- **Courant** : aucun (la section 1 n'a pas de toboggan).
+- **Obstacles** (`js/radeau/obstacles.js`, tailles dans `config.obstacles`, couleurs dans `COULEURS.obstacles`), tous fixes
+  sauf le pendule : poteaux de bambou dans l'eau du bassin (3 gros à droite, 3 fins à gauche), **rouleaux violets à piques**
+  le long des berges (bouts verts), **poteaux sombres à piques** (porte à la fin du couloir), **rochers gris**, **bouées
+  rouges à piques**, **borne orange**. Chaque obstacle touche le radeau ET les hippos.
+- **Hippos** : une capsule par hippo (sans poids) qui touche les berges et les obstacles ; poussé par un obstacle, le hippo
+  **glisse le long du bord** (`obstacles.pousseHippo` = 2,5 m/s, PROVISOIRE).
+- **Pendule** (vidéo P1 10-12 s) : rondin violet à piques, embouts turquoise au centre orange, deux longs bras orange,
+  axe au-dessus du milieu du chenal. **Va-et-vient régulier PROVISOIRE** : ± 40° en 4 s, bras de 6 m, rondin au ras de l'eau
+  tout en bas. Physique : un vrai rondin de 150 kg qui suit son arc, mené par des **forces limitées** (il pousse le radeau
+  par son élan, il est freiné par lui ; il ne peut pas le soulever ; bloqué contre le radeau, il appuie peu, puis se recale
+  en quelques allers-retours). Sa forme de collision a des flancs droits qui descendent 1 m sous le rondin (sous l'eau) :
+  il pousse le radeau à plat. Essais avant ce choix : rondin déplacé de force, puis sur une charnière → il passait sous le
+  bord du radeau en remontant et le **retournait** (jusqu'à 180°). Maintenant : radeau poussé à 3-5 m/s, penché de 3° au plus.
+- **Musique** en pause pendant la pause (elle reprend avec la partie).
+
+### Longueurs : calcul avec notre physique (réponse 11)
+Vitesses mesurées dans le navigateur (4 joueurs, `pets.force` = 290 N, radeau 160 kg + 4 × 60 kg, tous PROVISOIRES) :
+**≈ 4,5 m/s en ligne droite** (4,8 au plus), **≈ 4,5 m en 2 s** depuis l'arrêt, **≈ 3,3 m/s dans un virage de rayon
+4,2 m**, **≈ 3,5 m/s dans un virage de rayon 5 m**. Un virage de 90° ne peut pas se faire en 1 s comme dans la vidéo : avec
+un radeau de 3,2 m dans un chenal de 7,5 m, il fait au moins 6,6 m (rayon 4,2) ; les lignes droites sont donc plus courtes.
+
+| Partie | Temps vidéo | Longueur chez nous | Temps calculé |
+|---|---|---|---|
+| Départ → portique « DÉPART » | 2 s | 5 m | ≈ 2 s |
+| Ligne droite après le portique | 2 s | 7 m | ≈ 1,6 s |
+| Virage à gauche 90° | 1 s | 6,6 m | ≈ 2 s |
+| Virage à droite 90° | 1 s | 6,6 m | ≈ 2 s |
+| Ligne droite des poteaux | 2 s | 4,5 m | ≈ 1 s |
+| Virage à droite autour du rocher | 2 s | 6,6 m | ≈ 2 s |
+| Ligne droite du pendule | 2 s | 8 m | ≈ 1,8 s |
+| S | 4 s | 7,6 m | ≈ 2,2 s |
+| Long virage à gauche | 4 s | 14,8 m | ≈ 4,2 s |
+| Jusqu'au point 1 | (compris) | 2 m | ≈ 0,5 s |
+| **Total** | **≈ 20 s** | **68,7 m** | **≈ 19,3 s** |
+
+Mesure avec un **pilote automatique** (4 joueurs qui suivent une trajectoire qui évite les obstacles, script de test hors
+du projet) : **26 à 30 s** jusqu'au point 1 (il freine mal avant les virages, se fait parfois bloquer par le pendule et
+cogne 6 à 9 fois). Un bon groupe humain devrait être entre les deux : **à vérifier en jouant**.
+
+### Vérifié par les tests (`tests/local/radeau3d.test.cjs`)
+Chenal et obstacles construits, point 1 placé ; barre (7 traits) ; touche R : retour au départ puis au point 1, compteur
+de morts affiché ; chute = mort ; pendule qui balance et pousse le radeau de l'autre côté sans le retourner ; collé à la
+berge du bassin, le tube turquoise la touche (plus de mur invisible) ; musique arrêtée pendant la pause ; arrivée, chrono,
+meilleur temps (nouvelle clé).
+
+### Ce qui diffère encore de la vidéo, et ce qui n'est pas vérifié
+- **Caméra** : celle de la vidéo est plus haute et regarde plus vers le bas ; la nôtre, dans le virage du rocher, a le
+  rocher et un poteau sombre devant elle.
+- **Falaises** : dans la vidéo, elles montent juste derrière la berge ; chez nous à 5 m de l'eau.
+- **Virages** plus longs que dans la vidéo (voir le calcul) ; **2,3 m de terre** seulement entre le chenal du pendule et la
+  ligne droite du point 1 : les bras du pendule se voient depuis le long virage.
+- **Pendule** : hauteur, poids, force et vitesse inventés (PROVISOIRES) ; il peut coincer le radeau contre un rouleau tant
+  que personne ne pète.
+- **Rouleaux à piques** : fixes chez nous (la vidéo ne permet pas de dire s'ils tournent).
+- **Hippos poussés par un obstacle** : faits, mais pas vérifiés par un test.
+- Pas encore joué « à la main » avec de vraies personnes : seulement avec le pilote automatique et les tests.
+
+### Questions à l'utilisateur (avant la section 2)
+1. Touche **R** et bouton à l'écran pour « Retour au dernier point » : d'accord ? Faut-il un bouton de manette (lequel) ?
+2. **Arrivée provisoire** 14 m après le point 1, pour pouvoir finir une partie : d'accord en attendant la suite ?
+3. **Pendule** : est-ce qu'il doit pousser le radeau (comme maintenant), le faire tourner, éjecter les hippos ?
+4. **Caméra** plus haute, comme dans la vidéo ?
+5. **Temps** : après avoir joué, la section 1 est-elle trop longue, trop courte ? (le pilote automatique met 26 à 30 s)

@@ -329,7 +329,7 @@ export function creerMoteur(c, cfg, { lite = false, horsLigne = false, compte = 
   const notes = gain(Mu.notes, busMusique), echo = c.createDelay(2), retour = gain(0.32), fEcho = filtre('lowpass', 1800);
   echo.delayTime.value = croche * 3;
   notes.connect(echo); echo.connect(fEcho).connect(retour).connect(echo); fEcho.connect(gain(0.45, busMusique));
-  let pas = 0, tPas = 0, joue = false, note = 2;
+  let pas = 0, tPas = 0, joue = false, enPause = false, note = 2;
   const accordDe = (k) => Mu.accords[Math.floor(k / (8 * Mu.mesuresParAccord)) % Mu.accords.length];
   const compter = () => { compte.notes = (compte.notes || 0) + 1; };
 
@@ -402,7 +402,19 @@ export function creerMoteur(c, cfg, { lite = false, horsLigne = false, compte = 
         pas++; tPas += croche;
       }
     },
-    arreter(t = maintenant()) { joue = false; busMusique.gain.cancelScheduledValues(t); busMusique.gain.setTargetAtTime(0, t, 0.15); },
+    arreter(t = maintenant()) { joue = false; enPause = false; busMusique.gain.cancelScheduledValues(t); busMusique.gain.setTargetAtTime(0, t, 0.15); },
+    /** Pause du jeu : la musique s'efface vite et ne programme plus rien ; elle reprend là où elle en était (même accord). */
+    pause(t = maintenant()) {
+      if (!joue) return;
+      joue = false; enPause = true;
+      busMusique.gain.cancelScheduledValues(t); busMusique.gain.setValueAtTime(busMusique.gain.value, t); busMusique.gain.setTargetAtTime(0, t, 0.08);
+    },
+    reprendre(t = maintenant()) {
+      if (!enPause) return;
+      joue = true; enPause = false; tPas = t + 0.1;
+      busMusique.gain.cancelScheduledValues(t); busMusique.gain.setValueAtTime(busMusique.gain.value, t); busMusique.gain.linearRampToValueAtTime(Mu.volume, t + 0.6);
+    },
+    get joue() { return joue; },
   };
 
   return {
@@ -430,7 +442,7 @@ export function creerMoteur(c, cfg, { lite = false, horsLigne = false, compte = 
  * Le moteur n'est créé qu'une fois le son débloqué par un appui (sinon rien ne sonne, sans erreur).
  */
 export function creerSons(cfg, { lite = false } = {}) {
-  let m = null, minuteur = 0, fini = false, carte = null; // carte[i] = hippo choisi par le joueur i
+  let m = null, minuteur = 0, fini = false, carte = null, enPause = false; // carte[i] = hippo choisi par le joueur i
   const compte = { pouf: 0, maintenu: 0, pfff: 0, plouf: 0, choc: 0, notes: 0 };
   const avant = []; // par joueur : { appui, pete, bloque } au pas précédent
   prechargerSons(cfg); // déjà fait à l'ouverture de la page ; réessaie si le réseau manquait
@@ -439,7 +451,7 @@ export function creerSons(cfg, { lite = false } = {}) {
     if (!contexte || contexte.state === 'closed') return null;
     m = creerMoteur(contexte, cfg, { lite, compte, hippoDe: (i) => (carte && carte[i] != null ? carte[i] : i) });
     m.musique.demarrer();
-    m.musique.planifier();
+    if (enPause) m.musique.pause(); else m.musique.planifier();
     minuteur = setInterval(() => { if (contexte.state === 'running') m.musique.planifier(contexte.currentTime + 1); }, 200);
     return m;
   }
@@ -483,10 +495,15 @@ export function creerSons(cfg, { lite = false } = {}) {
       carte = hippos ? hippos.slice() : null; avant.length = 0;
       if (m && contexte) m.arreterPets(contexte.currentTime);
     },
+    /** Pause du jeu (oui) ou reprise : la musique s'arrête et reprend ; les pets en cours se sont déjà arrêtés (jeu.js). */
+    pause(oui) {
+      enPause = !!oui;
+      if (m && contexte) { if (oui) m.musique.pause(contexte.currentTime); else m.musique.reprendre(contexte.currentTime); }
+    },
     plouf(force) { const mo = pret(); if (mo) mo.plouf(force); },
     choc(force) { const mo = pret(); if (mo) mo.choc(force); },
     /** Pour les tests : état du son et nombre de sons joués. */
-    etat: () => ({ contexte: contexte ? contexte.state : 'aucun', coupe: sonCoupe(), pret: !!m, voix: m ? m.voix() : 0,
+    etat: () => ({ contexte: contexte ? contexte.state : 'aucun', coupe: sonCoupe(), pret: !!m, voix: m ? m.voix() : 0, musique: m ? m.musique.joue : false,
       fichiers: sonsCharges(), vitesses: m ? m.vitesses() : {},
       hauteurs: m ? cfg.personnages.hippos.map((_, i) => m.hauteurDe(i)) : [], compte: { ...compte } }),
     liberer() {
