@@ -1465,3 +1465,109 @@ Point 1 79,7 ; pilon 88,7 ; portes 127,0 et 134,0 ; point 2 157,6 ; arrivée PRO
 5. Son d'éclatement : nom du fichier, dossier, source et licence.
 6. Glisse à gauche sur ordinateur : est-ce que ça marche maintenant avec A ? (les champs du point 5 de ton message
    étaient restés vides).
+
+## 32. Réponses sur la section 2 ; pente et courant ; section 3 (point 2 → point 3), PROVISOIRE, à valider
+
+### Réponses de l'utilisateur (questions du §31)
+1. **Barres croisées** : réponse laissée vide → **je garde ma version** (deux portes en « Λ » qui basculent de côté),
+   PROVISOIRE.
+2. **Pilon et portes en 12 s** : d'accord, durées dans `config.js`.
+3. **Ligne droite du pilon à 23 m** : d'accord.
+4. **Largeurs 7,5 m et 7 m** : d'accord, on affinera à la calibration.
+5. **Son d'éclatement** : pas encore de fichier, ignoré pour l'instant.
+6. **Glisse à gauche avec A** et 7. **difficulté** : réponses laissées vides (pas de retour).
+
+Règle donnée pour le courant : **sur les toboggans, la pente et le courant font avancer le radeau tout seul ; dans les
+parties calmes, il n'y a pas de courant.** Consigne : ne poser que les questions bloquantes, tout le reste en PROVISOIRE.
+
+### Pente et courant (nouveau pour tout le parcours)
+- **Le chemin a une hauteur d'eau** : un morceau du chenal peut **descendre** (`descente`, m) et être un **toboggan**
+  (`toboggan: true`, dans `parcours.js`). Hauteur et courant sont adoucis sur ± 2 m aux raccords (pas de marche). Les
+  parties sans `descente` sont plates et **sans courant**.
+- **L'eau d'un toboggan coule dans le sens du chenal** à `eau.courant.vitesse` (**3,5 m/s, PROVISOIRE**). Le freinage
+  de l'eau entraîne le radeau vers cette vitesse ; sur un toboggan, il est plus fort (`eau.courant.entrainement`,
+  **+ 2 par seconde, PROVISOIRE**) : l'eau rapide emporte le radeau, qui suit les virages au lieu de partir tout droit
+  dans les piques ; les pets y comptent donc un peu moins.
+- **La pente fait glisser le radeau** comme en vrai (poids × sinus de la pente, `eau.pente` = 1, PROVISOIRE).
+- Tout ce qui est posé sur l'eau suit sa hauteur : radeau (flottaison), obstacles, berges et leurs collisions (inclinées
+  dans les pentes), sol, bande orange et bambou, décor, écume, nuage, morceaux d'un radeau éclaté, retour au dernier point,
+  chute (toujours mesurée sous l'eau de l'endroit).
+- **Traînées blanches** du courant (vidéo P1 39-46) : dessinées sur l'eau des toboggans, elles avancent avec le courant
+  (`eau.courant.traineesVitesse`, visuel seulement), couleur `COULEURS.eau.courant`.
+
+### Section 3 : ce que montrent les images (vidéo P1 37-56 s, jeu 36 → 55 s, barre 23,8 → 40,4 %, 19 s)
+- **3a.** Après le point 2, **virage à droite** autour d'un gros rocher gris (P1 38), puis le chenal **plonge** (P1 39).
+- **3b. Toboggan** (P1 39-46) : il descend en tournant un peu, puis longue ligne droite en pente plus douce ; **rouleaux à
+  piques des deux côtés** ; **traînées blanches** (courant fort). Largeur entre les pointes des piques : **≈ 1,8 diamètre
+  de radeau** (mesuré à P1 42) ; les joueurs se rangent devant / derrière pour passer. Au bout, **petit S sans rouleaux**
+  (berges de bambou seules, P1 46-47) qui débouche sur le bassin.
+- **3c. Grand bassin** (P1 47-55) : ≈ 4 à 5 radeaux de large ; **croix à 4 bras roses à piques** (#be4ca2) autour d'un
+  moyeu turquoise (#72d9a5) et orange (#ebb374), à plat au ras de l'eau, **qui tournent** ; rondins roses à piques près des
+  bords ; bornes orange ; rochers gris ; puis **bouées rouges à piques, petites et grandes** (les grandes presque de la
+  taille du radeau) ; **point 3** au bout (portique « CHECK POINT », flèches).
+
+### Section 3 : ce qui est construit (`parcours.js`, `obstacles.js`, réglages `obstacles.croix`, `obstacles.rondin`)
+- **Chenal** : virage à droite de 60° (rayon 5 m), 3 m droit ; **toboggan** : virage à gauche de 30° (rayon 15 m) qui
+  descend de 2 m (≈ 14°), ligne droite de 20 m qui descend de 2 m (≈ 6°), petit S 40° / 40° (rayon 6 m) qui descend de
+  0,4 + 0,4 m ; **grand bassin** plat et calme : 14 m de large sur 5 + 28 m, puis 11 m de large sur 12 m ; point 3 au
+  bout ; **arrivée PROVISOIRE** 14 m après. L'eau descend en tout de **4,8 m**. Largeur du toboggan 7,5 m (≈ 2 radeaux
+  entre les pointes des piques), 8 m dans le S.
+- **Rouleaux à piques** des deux côtés du toboggan, du haut jusqu'au bout de la ligne droite ; aucun dans le S.
+- **Croix** (3, à gauche, à droite, à gauche, tous les 10 m) : 4 bras de 3,2 m (rayon 0,3 m) à piques, moyeu turquoise et
+  orange, à 0,1 m au-dessus de l'eau, **tournent à 20°/s** (mesuré une fois dans la vidéo), deux dans un sens, une dans
+  l'autre. Chacune laisse un passage d'au moins 6 m de l'autre côté. Les bras tuent, le moyeu pousse seulement.
+- **Rondins à piques** posés sur l'eau, en biais près des berges (2). Ils tuent.
+- **Bouées** : 2 grandes (rayon 1,1 m) et 2 petites, en slalom avant le point 3. Rochers gris, bornes orange près des
+  berges, rouleaux sur un bout de berge.
+- **Point 3** : portique, flèches 1 m avant ; barre à 40,4 % (trait 3 de la vidéo).
+- **Portique d'un point de passage** monté de 8 m à **9,5 m** (PROVISOIRE) : la caméra (5,5 m au-dessus du radeau)
+  traversait son panneau, la vue était cachée un instant à chaque point. Dans la vidéo, elle passe dessous (P1 37).
+
+### Mesuré dans le navigateur
+- **Personne ne pète** (1 joueur ou 4) : posé en haut du toboggan, le radeau **descend tout seul** (≈ 3,8 m/s), dérive
+  d'environ 1 m vers l'extérieur du premier virage sans toucher les piques, passe le S, entre dans le bassin et **s'y
+  arrête** (eau calme) ; posé dans le bassin, il ne bouge pas.
+- Avec 2,5 m/s de courant et sans `entrainement`, un radeau laissé seul partait dans les piques dès le premier virage ;
+  avec des rouleaux dans le S, il y éclatait aussi (d'où le S sans rouleaux, comme dans la vidéo).
+- **Pilote automatique** (il suit le milieu du toboggan puis une ligne en slalom entre les croix et les bouées, du point 2
+  au point 3) : **4 joueurs 38 s, 2 joueurs 41 s, 1 joueur 56 s**, sans mort. Il passe le toboggan en ≈ 14 s.
+
+### Temps de la section 3
+- Vidéo : **19 s** (≈ 10 s de toboggan, ≈ 9 s de bassin).
+- Chez nous : toboggan ≈ 14 s (le courant fait 3,5 m/s, le radeau y va à 3,5-5,5 m/s) ; bassin ≈ 23 s avec mon pilote
+  automatique, qui zigzague beaucoup trop (il tape les berges entre deux croix). Un bon groupe devrait faire mieux ;
+  **à vérifier en jouant**. Pour aller plus vite : `eau.courant.vitesse` (toboggan) ou des croix moins écartées du milieu.
+
+### Ce qui diffère des images
+1. **Toboggan** : dans la vidéo, il semble **en l'air** (on voit le ciel et le vide à côté, P1 40-45) ; chez nous, le
+   sol descend avec l'eau (canyon qui descend). Le vrai décor « dans le ciel » viendra avec la section 4.
+2. **Bassin sans courant** (ta règle) : dans la vidéo, on voit encore des traînées blanches au début du bassin (le courant
+   qui sort du toboggan). Chez nous, le courant s'arrête sur ± 2 m à la fin du toboggan.
+3. Toboggan un peu plus large que dans la vidéo (≈ 2 radeaux entre les piques au lieu de ≈ 1,8).
+4. Traînées blanches en zigzags réguliers, plus marquées que les fines lignes ondulées de la vidéo.
+5. Nombre et place des croix, rondins, bouées, rochers et bornes : choisis à l'œil (la vidéo n'en montre qu'une partie à
+   la fois). Croix : 3 (il y en a peut-être 4 dans la vidéo).
+6. Bornes : la même borne orange qu'en section 1 (dans la vidéo, elles paraissent plus pâles, peut-être la brume).
+7. Le décor autour (plateaux, arbres) est celui du niveau 1.
+
+### Pas vérifiable
+- La **vraie vitesse du courant** et la **vraie pente** (la vidéo ne donne ni mètres ni vitesses).
+- Le vrai rythme des croix (20°/s mesuré une seule fois), leur vrai nombre, si les rondins bougent (fixes chez nous).
+- Le vrai temps d'un bon groupe chez nous (voir plus haut).
+- Ce que tu ressens en jouant (difficulté, sensation du courant).
+
+### Vérifié par les tests (`tests/local/radeau3d.test.cjs`)
+- 3 points de passage ; l'eau descend du point 2 au point 3 seulement sur le toboggan (plate et sans courant ailleurs).
+- Personne ne pète : le radeau avance tout seul sur le toboggan, posé sur l'eau qui descend, puis s'arrête dans le
+  bassin et y reste immobile, sans mort.
+- 3 croix entre le toboggan et le point 3, une fois à gauche une fois à droite, qui tournent à 20°/s dans les deux sens ;
+  une croix et un rondin font éclater le radeau.
+- Point 3 : barre à 40,4 %, retour au point 3 (sur l'eau du bassin, plus bas) ; arrivée après les 3 points.
+- Captures `radeau3d-toboggan.png`, `radeau3d-croix.png`.
+
+### Positions (s, m le long du chenal)
+Point 2 157,6 ; haut du toboggan 167,8 ; bas de la ligne droite 195,7 ; bassin 204,0 ; croix 214, 224, 234 ; bouées 239,5,
+243,5, 247 ; point 3 249,0 ; arrivée PROVISOIRE 263,0.
+
+### Questions à l'utilisateur
+Aucune question bloquante. À ton avis en jouant : vitesse du courant (3,5 m/s), difficulté du slalom entre les croix.

@@ -4,8 +4,11 @@
 //
 // Berges (défaut « mur invisible » de SPEC.md §24 corrigé) : la collision suit EXACTEMENT la berge dessinée : une bande
 // orange qui monte de l'eau jusqu'à `hBord`, le gros bambou posé dessus (même forme pour la physique : une capsule), puis le
-// sol orange, plat, au même niveau. Au-delà du sol de la physique, le vide : un radeau qui y tomberait « meurt » et revient
+// sol orange, au même niveau. Au-delà du sol de la physique, le vide : un radeau qui y tomberait « meurt » et revient
 // au dernier point de passage (jeu.js).
+// Pentes (SPEC.md §32) : la hauteur de l'eau suit le chemin (chemin.js : `descente` des morceaux) ; berges, fond, sol
+// orange, falaises, portiques et obstacles sont posés à la hauteur de l'eau de leur endroit. Le sol est un relief qui
+// prend la hauteur du morceau de chenal le plus proche ; sur les toboggans, des traînées blanches montrent le courant.
 import { creerChemin } from './chemin.js';
 import { PARCOURS } from './parcours.js';
 import { creerObstacles } from './obstacles.js';
@@ -15,7 +18,7 @@ export const NIVEAUX = {
   demo: {
     nom: 'Démo : le canyon',
     parcours: PARCOURS,
-    eau: 0,              // hauteur de l'eau (m) : plate dans toute la section 1 (ni pente, ni courant : PARCOURS.md)
+    eau: 0,              // hauteur de l'eau au départ (m) ; elle descend ensuite avec les pentes du parcours (parcours.js)
     profondeur: 3,       // profondeur de l'eau (m)
     hBord: 0.55,         // haut de la bande orange de la berge (m) ; le bambou est posé dessus
     ep: 1,               // épaisseur de la bande orange (m) : le bambou est au milieu
@@ -33,7 +36,8 @@ const DECOR = groupes(GROUPES.decor, GROUPES.radeau | GROUPES.hippo); // berges 
  */
 export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
   const N = NIVEAUX[id], PA = N.parcours, C = cfg.couleurs.decor, E = cfg.couleurs.eau;
-  const chemin = creerChemin(PA.chenal, { largeur: PA.largeurDepart });
+  const chemin = creerChemin(PA.chenal, { largeur: PA.largeurDepart, y: N.eau });
+  const eau = chemin.grilleEau(); // hauteur de l'eau partout (m) : celle du morceau de chenal le plus proche
   const L = chemin.longueur, P = N.profondeur, hB = N.hBord, ep = N.ep, rB = N.bambou, yB = hB + 0.3;
   const objets = [], mats = new Map();
   // lumineux : la roche garde sa couleur claire même à l'ombre (falaises rose saumon claires sur la vidéo).
@@ -44,58 +48,82 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
   };
   const ajoute = (geo, materiau, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, materiau); o.position.set(x, y, z); scene.add(o); objets.push(o); return o; };
   const haut = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), q = new THREE.Quaternion();
+  const bx = new THREE.Vector3(), by = new THREE.Vector3(), bz = new THREE.Vector3(), mb = new THREE.Matrix4();
+  /** Rotation d'une boîte dont l'axe z suit (ux, uy, uz) (en pente) et l'axe x reste à l'horizontale. */
+  const qPente = (ux, uy, uz) => {
+    bz.set(ux, uy, uz).normalize(); bx.crossVectors(haut, bz).normalize(); by.crossVectors(bz, bx);
+    q.setFromRotationMatrix(mb.makeBasis(bx, by, bz));
+    return { x: q.x, y: q.y, z: q.z, w: q.w };
+  };
 
   // ---------- Physique : berges, sol derrière, fond, bouts du chenal ----------
   const fixe = monde.createRigidBody(R.RigidBodyDesc.fixed());
   const coll = (desc) => monde.createCollider(desc.setFriction(0.5).setCollisionGroups(DECOR), fixe);
   const qY = (a) => ({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) });
-  const boite = (cx, cy, cz, hx, hy, hz, cap = 0) => coll(R.ColliderDesc.cuboid(hx, hy, hz).setTranslation(cx, cy, cz).setRotation(qY(cap)));
-  const capsule = (cx, cz, ux, uz, demi) => {
-    q.setFromUnitVectors(haut, v.set(ux, 0, uz));
-    coll(R.ColliderDesc.capsule(demi, rB).setTranslation(cx, yB, cz).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }));
+  const boite = (cx, cy, cz, hx, hy, hz, rot) => coll(R.ColliderDesc.cuboid(hx, hy, hz).setTranslation(cx, cy, cz).setRotation(typeof rot === 'number' ? qY(rot) : rot));
+  // Bambou de la berge : une capsule le long de (ux, uy, uz), à yB au-dessus de la ligne de la berge (perpendiculairement
+  // à la pente : by, l'axe « haut » de la dernière boîte penchée, ou la verticale).
+  const capsule = (cx, cy, cz, ux, uy, uz, demi, h = haut) => {
+    q.setFromUnitVectors(haut, v.set(ux, uy, uz).normalize());
+    coll(R.ColliderDesc.capsule(demi, rB).setTranslation(cx + h.x * yB, cy + h.y * yB, cz + h.z * yB).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }));
   };
   /** Largeur de terre derrière un point de berge (vers n) avant une autre partie du chenal (virage en épingle…). */
   const terre = (p) => { let w = ep; for (let t = ep + 0.5; t <= N.sol; t += 0.5) { if (chemin.distanceEau(p.x + p.nx * t, p.z + p.nz * t) < 0.9) break; w = t; } return w; };
   const bas = -P - 0.5;
   let murs = 0;
-  for (const cote of [1, -1]) {
-    const pts = chemin.berge(cote, { ecart: 1 });
-    // On regroupe les morceaux alignés (une ligne droite de même largeur = une seule boîte).
+  /**
+   * Parcourt une suite de points (x, y, z, largeur) en regroupant ceux qui sont alignés (même direction, même largeur,
+   * même pente) : faire(a, b, ux, uy, uz, l, i, j) pour chaque groupe (u = direction en 3D, l = longueur, i…j = ses
+   * points). → nombre de groupes.
+   */
+  function alignes(pts, faire) {
     const dir = (a, b) => Math.atan2(pts[b].x - pts[a].x, pts[b].z - pts[a].z);
-    let i = 0;
+    const pente = (a, b) => (pts[b].y - pts[a].y) / Math.max(1e-6, Math.hypot(pts[b].x - pts[a].x, pts[b].z - pts[a].z));
+    let i = 0, n = 0;
     while (i < pts.length - 1) {
       let j = i + 1;
-      while (j < pts.length - 1 && Math.abs(dir(i, j + 1) - dir(i, j)) < 0.005 && Math.abs(pts[j + 1].largeur - pts[i].largeur) < 0.01) j++;
-      const a = pts[i], b = pts[j], lx = b.x - a.x, lz = b.z - a.z, l = Math.hypot(lx, lz);
-      if (l > 1e-3) {
-        const ux = lx / l, uz = lz / l, cap = Math.atan2(ux, uz);
-        const nx = (a.nx + b.nx) / 2, nz = (a.nz + b.nz) / 2, nl = Math.hypot(nx, nz) || 1; // vers la terre
-        const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, n = { nx: nx / nl, nz: nz / nl };
-        let W = N.sol;
-        for (let k = i; k <= j; k++) W = Math.min(W, terre(pts[k]));
-        W = Math.min(W, terre({ x: mx, z: mz, ...n }));
-        // Bande orange + sol derrière : une boîte du fond jusqu'au haut de la berge, de la face côté eau jusqu'à W.
-        boite(mx + n.nx * W / 2, (hB + bas) / 2, mz + n.nz * W / 2, W / 2, (hB - bas) / 2, l / 2 + 0.02, cap);
-        // Le gros bambou posé sur la bande : une capsule (même forme que le dessin).
-        capsule(mx + n.nx * ep / 2, mz + n.nz * ep / 2, ux, uz, l / 2);
-        murs++;
-      }
+      while (j < pts.length - 1 && Math.abs(dir(i, j + 1) - dir(i, j)) < 0.005 && Math.abs(pts[j + 1].largeur - pts[i].largeur) < 0.01
+        && Math.abs(pente(i, j + 1) - pente(i, j)) < 0.004) j++;
+      const a = pts[i], b = pts[j], lx = b.x - a.x, ly = b.y - a.y, lz = b.z - a.z, l = Math.hypot(lx, ly, lz);
+      if (Math.hypot(lx, lz) > 1e-3) { faire(a, b, lx / l, ly / l, lz / l, l, i, j); n++; }
       i = j;
     }
+    return n;
+  }
+  for (const cote of [1, -1]) {
+    const pts = chemin.berge(cote, { ecart: 1 });
+    // On regroupe les morceaux alignés (une ligne droite de même largeur et de même pente = une seule boîte).
+    murs += alignes(pts, (a, b, ux, uy, uz, l, i, j) => {
+      const nx = (a.nx + b.nx) / 2, nz = (a.nz + b.nz) / 2, nl = Math.hypot(nx, nz) || 1; // vers la terre
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, mz = (a.z + b.z) / 2, n = { nx: nx / nl, nz: nz / nl };
+      let W = N.sol;
+      for (let k = i; k <= j; k++) W = Math.min(W, terre(pts[k]));
+      W = Math.min(W, terre({ x: mx, z: mz, ...n }));
+      // Bande orange + sol derrière : une boîte du fond jusqu'au haut de la berge, de la face côté eau jusqu'à W (penchée
+      // comme le chenal là où il descend : son « haut » est by, perpendiculaire à la pente).
+      const rot = qPente(ux, uy, uz), hc = (hB + bas) / 2;
+      boite(mx + n.nx * W / 2 + by.x * hc, my + by.y * hc, mz + n.nz * W / 2 + by.z * hc, W / 2, (hB - bas) / 2, l / 2 + 0.02, rot);
+      // Le gros bambou posé sur la bande : une capsule (même forme que le dessin).
+      capsule(mx + n.nx * ep / 2, my, mz + n.nz * ep / 2, ux, uy, uz, l / 2, by);
+    });
   }
   // Bouts du chenal (derrière le départ, après l'arrivée provisoire) : une berge en travers, avec son bambou.
   for (const [s, sens] of [[0, -1], [L, 1]]) {
     const p = chemin.a(s), W = p.largeur + 2 * ep + 2;
-    boite(p.x + p.tx * sens * (ep / 2 + 4), (hB + bas) / 2, p.z + p.tz * sens * (ep / 2 + 4), W / 2, (hB - bas) / 2, ep / 2 + 4, p.cap);
-    capsule(p.x + p.tx * sens * ep / 2, p.z + p.tz * sens * ep / 2, p.nx, p.nz, p.largeur / 2 + ep / 2);
+    boite(p.x + p.tx * sens * (ep / 2 + 4), p.y + (hB + bas) / 2, p.z + p.tz * sens * (ep / 2 + 4), W / 2, (hB - bas) / 2, ep / 2 + 4, p.cap);
+    capsule(p.x + p.tx * sens * ep / 2, p.y, p.z + p.tz * sens * ep / 2, p.nx, 0, p.nz, p.largeur / 2 + ep / 2);
   }
-  // Fond du chenal : une grande boîte sous tout le parcours.
+  // Fond du chenal : des boîtes sous le milieu du chenal, à `profondeur` m sous l'eau de leur endroit.
+  alignes(chemin.berge(0, { ecart: 2 }), (a, b, ux, uy, uz, l) => {
+    const rot = qPente(ux, uy, uz);
+    boite((a.x + b.x) / 2 + by.x * bas, (a.y + b.y) / 2 + by.y * bas, (a.z + b.z) / 2 + by.z * bas, Math.max(a.largeur, b.largeur) / 2 + ep + 1, 0.5, l / 2 + 0.3, rot);
+  });
   const xs = chemin.points.map((p) => p.x), zs = chemin.points.map((p) => p.z);
   const bx0 = Math.min(...xs) - 20, bx1 = Math.max(...xs) + 20, bz0 = Math.min(...zs) - 20, bz1 = Math.max(...zs) + 20;
-  boite((bx0 + bx1) / 2, bas, (bz0 + bz1) / 2, (bx1 - bx0) / 2, 0.5, (bz1 - bz0) / 2);
 
   // ---------- Décor : l'eau, le sol percé par le chenal, les berges (bande orange + bambou) ----------
-  // Un ruban qui suit le chemin d'une berge à l'autre (demi-largeur + marge), `colonnes` bandes en travers.
+  // Un ruban qui suit le chemin d'une berge à l'autre (demi-largeur + marge), `colonnes` bandes en travers, `y` m
+  // au-dessus de l'eau.
   const ruban = (y, marge, colonnes, couleur) => {
     const pts = chemin.points, n = pts.length, k1 = colonnes + 1, pos = new Float32Array(n * k1 * 3), cols = couleur ? new Float32Array(n * k1 * 3) : null, idx = [];
     const c = new THREE.Color();
@@ -103,7 +131,7 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
       const nx = Math.cos(p.cap), nz = -Math.sin(p.cap), hw = p.largeur / 2 + marge;
       for (let k = 0; k <= colonnes; k++) {
         const f = 1 - (2 * k) / colonnes, o = (i * k1 + k) * 3;
-        pos[o] = p.x + nx * hw * f; pos[o + 1] = y; pos[o + 2] = p.z + nz * hw * f;
+        pos[o] = p.x + nx * hw * f; pos[o + 1] = p.y + y; pos[o + 2] = p.z + nz * hw * f;
         if (cols) { couleur(c, (Math.abs(f) * hw) / (p.largeur / 2)); cols[o] = c.r; cols[o + 1] = c.g; cols[o + 2] = c.b; }
       }
       if (i) for (let k = 0; k < colonnes; k++) { const a = (i - 1) * k1 + k, b = a + k1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
@@ -117,22 +145,83 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
   // L'eau : bleue et unie, un peu plus claire près des berges (au début du jeu, le blanc ne vient que de l'écume).
   const cEau = new THREE.Color(E.eau), cBord = new THREE.Color(E.bord);
   mats.set('eau', new THREE.MeshLambertMaterial({ vertexColors: true }));
-  ajoute(ruban(N.eau, 0.6, 16, (c, k) => { const t = Math.max(0, (Math.min(1, k) - 0.6) / 0.4); c.copy(cEau).lerp(cBord, t * t); }), mats.get('eau'));
-  // Le sol orange : un grand plan au niveau du haut des berges, percé là où coule le chenal. Le trou est fait au pochoir
-  // (stencil) : le ruban du chenal, invisible et dessiné avant, marque les pixels où le sol ne doit pas être dessiné.
-  // (Le plan et le ruban sont à la même hauteur : un rayon de la caméra les touche au même point.)
+  ajoute(ruban(0, 0.6, 16, (c, k) => { const t = Math.max(0, (Math.min(1, k) - 0.6) / 0.4); c.copy(cEau).lerp(cBord, t * t); }), mats.get('eau'));
+  // Traînées blanches du courant sur les toboggans (vidéo P1 39-53 s : longs traits blancs fins et ondulés qui filent vers
+  // l'aval). Un ruban au ras de l'eau là où il y a du courant, une texture de traits qui défile (anime) ; effacé au début
+  // et à la fin du courant (couleurs des sommets, mélange additif : noir = rien).
+  const trainees = (() => {
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 256;
+    const c = cv.getContext('2d');
+    c.fillStyle = '#000'; c.fillRect(0, 0, 128, 256);
+    c.strokeStyle = E.courant; c.lineCap = 'round'; c.lineJoin = 'round';
+    let gr = 3; const h = () => (gr = (gr * 16807) % 2147483647) / 2147483647;
+    for (let k = 0; k < 7; k++) { // traits ondulés le long du courant (vers le bas de la texture = vers l'aval)
+      const x0 = 8 + h() * 112, y0 = h() * 256, l = 60 + h() * 110;
+      c.lineWidth = 1.2 + h() * 1.3; c.globalAlpha = 0.45 + h() * 0.4; // fins, comme dans la vidéo (P1 42)
+      const zig = [];
+      for (let y = 0, i = 0; y <= l; y += 14 + h() * 10, i++) zig.push([x0 + (i % 2 ? 1 : -1) * (3 + h() * 7), y0 + y]);
+      for (const dy of [0, -256]) { // deux fois : le trait qui dépasse en bas revient en haut (texture répétée)
+        c.beginPath(); c.moveTo(zig[0][0], zig[0][1] + dy);
+        for (let i = 1; i < zig.length - 1; i++) { // ondulé : courbes qui passent par le milieu de chaque segment
+          const [x, y] = zig[i], [x2, y2] = zig[i + 1]; c.quadraticCurveTo(x, y + dy, (x + x2) / 2, (y + y2) / 2 + dy);
+        }
+        const [xf, yf] = zig[zig.length - 1]; c.lineTo(xf, yf + dy); c.stroke();
+      }
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    const pts = chemin.points, pos = [], cols = [], uv = [], idx = [];
+    let n = 0, avant = false;
+    pts.forEach((p) => {
+      const k = Math.min(1, p.k * 1.15), dedans = p.k > 0.02;
+      if (dedans) {
+        const nx = Math.cos(p.cap), nz = -Math.sin(p.cap), hw = p.largeur / 2 - 0.2;
+        for (const f of [1, -1]) {
+          pos.push(p.x + nx * hw * f, p.y + 0.03, p.z + nz * hw * f);
+          cols.push(k * 0.6, k * 0.6, k * 0.6);
+          uv.push(((1 - f) / 2) * (p.largeur / 3.5), -p.s / 6);
+        }
+        if (avant) idx.push(n - 2, n - 1, n, n - 1, n + 1, n);
+        n += 2;
+      }
+      avant = dedans;
+    });
+    if (!n) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    const m = new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    mats.set('trainees', m);
+    ajoute(g, m);
+    return tex;
+  })();
+  // Le sol orange : un relief au niveau du haut des berges (hauteur de l'eau la plus proche + hBord), percé là où coule le
+  // chenal. Le trou est fait au pochoir (stencil) : le ruban du chenal, invisible et dessiné avant, marque les pixels où le
+  // sol ne doit pas être dessiné. (Le relief et le ruban sont à la même hauteur au bord de l'eau.)
   const trou = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
   mats.set('trou', trou);
   ajoute(ruban(hB, 0, 1), trou).renderOrder = -10;
   const solMat = new THREE.MeshLambertMaterial({ color: C.sol, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc });
   mats.set('sol', solMat);
-  const sol = ajoute(new THREE.PlaneGeometry(bx1 - bx0 + 400, bz1 - bz0 + 400), solMat, (bx0 + bx1) / 2, hB, (bz0 + bz1) / 2);
-  sol.rotation.x = -Math.PI / 2; sol.renderOrder = -9;
+  // Une case tous les 2 m autour du parcours, puis de plus en plus grandes jusqu'à l'horizon (200 m plus loin).
+  const lignes = (a0, a1) => { const o = [a0 - 200, a0 - 100, a0 - 50]; for (let x = a0 - 20; x < a1 + 20; x += 2) o.push(x); o.push(a1 + 20, a1 + 50, a1 + 100, a1 + 200); return o; };
+  const solGeo = (() => {
+    const lx = lignes(bx0, bx1), lz = lignes(bz0, bz1), nx = lx.length, pos = new Float32Array(nx * lz.length * 3), idx = [];
+    lz.forEach((z, j) => lx.forEach((x, i) => { pos.set([x, eau(x, z) + hB, z], (j * nx + i) * 3); }));
+    for (let j = 0; j < lz.length - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i; idx.push(a, a + nx, a + 1, a + 1, a + nx, a + nx + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    return g;
+  })();
+  const sol = ajoute(solGeo, solMat);
+  sol.renderOrder = -9;
   // Berges : la bande orange (face côté eau, de sous l'eau jusqu'en haut) et le gros bambou (nœuds tous les 3 m).
   const bande = (pts) => {
     const pos = new Float32Array(pts.length * 6), idx = [];
     pts.forEach((p, i) => {
-      pos.set([p.x, -0.6, p.z, p.x, hB, p.z], i * 6);
+      pos.set([p.x, p.y - 0.6, p.z, p.x, p.y + hB, p.z], i * 6);
       if (i) { const a = (i - 1) * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
     });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
@@ -141,7 +230,7 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
   mats.set('bande', new THREE.MeshLambertMaterial({ color: C.sol, side: THREE.DoubleSide }));
   const noeuds = [], un = new THREE.Vector3(1, 1, 1);
   const bambou = (pts) => {
-    const courbe = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p.x, yB, p.z)));
+    const courbe = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p.x, p.y + yB, p.z)));
     const longueur = courbe.getLength();
     ajoute(new THREE.TubeGeometry(courbe, Math.max(2, Math.ceil(longueur / 0.5)), rB, 12, false), mat(C.bambou));
     for (let u = 1.5; u < longueur; u += 3) {
@@ -155,8 +244,8 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
   }
   for (const [s, sens] of [[0, -1], [L, 1]]) { // berges en travers aux deux bouts
     const p = chemin.a(s), hw = p.largeur / 2;
-    ajoute(bande([-1, 1].map((k) => ({ x: p.x + p.nx * hw * k, z: p.z + p.nz * hw * k }))), mats.get('bande'));
-    const off = (k) => ({ x: p.x + p.nx * (hw + ep / 2) * k + p.tx * sens * ep / 2, z: p.z + p.nz * (hw + ep / 2) * k + p.tz * sens * ep / 2 });
+    ajoute(bande([-1, 1].map((k) => ({ x: p.x + p.nx * hw * k, y: p.y, z: p.z + p.nz * hw * k }))), mats.get('bande'));
+    const off = (k) => ({ x: p.x + p.nx * (hw + ep / 2) * k + p.tx * sens * ep / 2, y: p.y, z: p.z + p.nz * (hw + ep / 2) * k + p.tz * sens * ep / 2 });
     bambou([off(-1), off(0), off(1)]);
   }
   const iNoeuds = new THREE.InstancedMesh(new THREE.CylinderGeometry(rB + 0.04, rB + 0.04, 0.14, 12), mat(C.bambouNoeud), noeuds.length);
@@ -181,7 +270,8 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
       if (hasard() < 0.18) continue; // des trouées : on voit le sol orange au-delà
       const cs = Math.cos(ry), sn = Math.sin(ry), sur = (a, b) => [cx + a * cs + b * sn, cz - a * sn + b * cs];
       if (coins.some(([a, b]) => chemin.distanceEau(...sur((a * larg) / 2, (b * long) / 2)) < N.falaises)) continue;
-      let y = hB, retrait = 0;
+      // Posé sur le sol le plus bas sous lui (là où le sol descend avec le chenal, la roche descend jusqu'en bas).
+      let y = hB + Math.min(...coins.map(([a, b]) => eau(...sur((a * larg) / 2, (b * long) / 2)))), retrait = 0;
       for (let k = 0; k < couches; k++) {
         const h = 1.1 + hasard() * 0.9, coul = C.falaises[(k + Math.floor(hasard() * 2)) % C.falaises.length];
         pose('cube', cube, mat(coul, true, 0.28), cx, y + h / 2, cz, larg - retrait * 2, h, long - retrait * 2, 0, ry, 0);
@@ -218,7 +308,7 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
   const place = (s) => { const p = chemin.a(s); return { s, x: p.x, z: p.z, cap: p.cap }; };
   return {
     nom: N.nom,
-    eau: () => N.eau, // eau plate dans la section 1 (les pentes viendront avec les toboggans)
+    eau, // hauteur de l'eau en (x, z) : celle du morceau de chenal le plus proche (pentes des toboggans comprises)
     chemin,
     /** Départ, place de l'écran titre, points de passage construits, arrivée (provisoire) : s (m) le long du chemin. */
     parcours: { depart: place(PA.depart), titre: place(PA.titre), points: PA.points.map((p) => ({ ...place(p.s), nom: p.nom })), arrivee: PA.arrivee, longueur: L },
@@ -229,6 +319,8 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
     maj(t) { obstacles.maj(t); },
     /** À chaque image : alpha = où en est l'image entre le dernier pas de physique et le suivant (0…1). */
     dessin(alpha) { obstacles.dessin(alpha); },
+    /** À chaque image (dt en s, 0 en pause) : les traînées du courant filent vers l'aval. */
+    anime(dt) { if (trainees) trainees.offset.y += (dt * cfg.eau.courant.traineesVitesse) / 6; },
     liberer() {
       for (const o of objets) {
         scene.remove(o);
@@ -302,7 +394,7 @@ function construireParcours(THREE, scene, cfg, { chemin, PA, ep, hB, objets, mat
   const cadre = mat('p-cadre', { color: C.cadre }), poteauPoint = mat('p-poteau', { color: C.poteauPoint });
   const plante = mat('p-plante', { color: C.plante, side: THREE.DoubleSide });
   /** Un groupe posé sur le chemin à s : x local = gauche, z local = sens de la course. */
-  const groupe = (s) => { const p = chemin.a(s), g = new THREE.Group(); g.position.set(p.x, 0, p.z); g.rotation.y = p.cap; scene.add(g); objets.push(g); return { g, p }; };
+  const groupe = (s) => { const p = chemin.a(s), g = new THREE.Group(); g.position.set(p.x, p.y, p.z); g.rotation.y = p.cap; scene.add(g); objets.push(g); return { g, p }; };
   const ajoute = (g, geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); g.add(o); return o; };
   // Un lien en X (deux bandes croisées) devant et derrière un bambou.
   const lienX = (g, x, y, r) => {

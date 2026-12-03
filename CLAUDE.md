@@ -248,8 +248,10 @@ export const monJeuOnline = {
   copiée dans le projet) et **section 1** (départ → point 1, SPEC.md §29 : chenal, règles de base, obstacles, pendule ;
   puis §30, retours après y avoir joué : piques = éclatement, bug de glisse à gauche, pendule dans le sens du chenal ;
   voir « Parcours de la démo » plus bas), puis §31 : touche **A** (et non Q) pour glisser à gauche, croix de la manette,
-  place du son d'éclatement, et **section 2** (point 1 → point 2 : pilon, virages serrés, portes en « Λ », bassin, point 2).
-  Prochaine : section 3, après validation. Étape faite avant :
+  place du son d'éclatement, et **section 2** (point 1 → point 2 : pilon, virages serrés, portes en « Λ », bassin, point 2),
+  puis §32 : **pente et courant** (règle de l'utilisateur : sur les toboggans, la pente et le courant font avancer le radeau
+  tout seul ; dans les parties calmes, aucun courant) et **section 3** (point 2 → point 3 : toboggan, grand bassin calme,
+  croix qui tournent, rondins, bouées, point 3). Prochaine : section 4, après validation. Étape faite avant :
   **l'interface** (SPEC.md §26 et §27, voir « Interface du radeau » plus bas), après **les sons** (SPEC.md §24, pets
   remplacés par les fichiers de l'utilisateur §25, voir « Sons du radeau » plus bas), le **design 2/2, radeau, eau, écume,
   décor du niveau 1** (§23 : visuel seulement, collisions inchangées ; défauts notés pour l'étape des niveaux et des
@@ -300,8 +302,10 @@ export const monJeuOnline = {
   `physique.js` (chargement de Rapier, monde, `Horloge` à **pas de temps fixe** 1/60 s, au plus 5 pas par image, rattrapage limité
   à 0,25 s), `radeau.js` (corps Rapier = cylindre + tube turquoise sans poids, flottaison d'Archimède en 13 points, dessin), `niveaux.js` (niveau `demo` :
   berges et sol pour la physique + eau, sol percé, falaises, portiques, flèches), `chemin.js` (le chemin du chenal : morceaux
-  droits et virages, `a(s, d)`, `localiser`, `distanceEau`, `berge` ; nombres seulement), `parcours.js` (le parcours de la démo :
-  morceaux, départ, points de passage, obstacles), `obstacles.js` (obstacles : physique + dessin, pendule, pilon, portes en « Λ »), `groupes.js`
+  droits et virages, hauteur d'eau `y`, `pente` et `courant` (0…1) de chaque point, `a(s, d)`, `localiser`, `distanceEau`,
+  `berge`, `grilleEau()` (hauteur de l'eau en x, z : grille de 1 m, lecture bilinéaire, assez rapide pour le nuage) ;
+  nombres seulement), `parcours.js` (le parcours de la démo :
+  morceaux, départ, points de passage, obstacles), `obstacles.js` (obstacles : physique + dessin, pendule, pilon, portes en « Λ », croix qui tournent, rondins à piques), `groupes.js`
   (groupes de collision : décor, obstacle, radeau, hippo), `joueurs.js` (glisse `majJoueur`, poussée `pousser` à appeler après
   la flottaison qui remet les forces à zéro, fesses `rougir` en 3 étapes (normale → teinte intermédiaire relevée → rouge) ; poids
   `peserTous` ; `placeDessin` (où se dessine un hippo) ; hippo `creerPersonnage` ; nuage `creerNuages`), `ecume.js` (sillage
@@ -367,6 +371,21 @@ export const monJeuOnline = {
   joueur seul passe au bon moment (pilon 3 départs sur 20, portes 5 sur 20), 4 joueurs plus souvent (8 et 9 sur 20) ;
   ne pas les accélérer sans refaire la mesure. `obstacles.tue(c)` rend le **type** d'obstacle ; l'éclatement garde sa
   cause (`eclatement().cause` = `{ obstacle, par: 'radeau' | 'hippo' }`).
+  **Pente et courant** (§32, PROVISOIRE) : un morceau du chenal peut descendre (`descente`, m) et être un toboggan
+  (`toboggan: true`) ; hauteur et courant adoucis sur ± 2 m (`lissage`). **Tout ce qui est sur l'eau suit sa hauteur**
+  (`niveau.eau(x, z)` = la grille de `chemin.grilleEau()`) : flottaison, obstacles (posés à `p.y`), berges de collision
+  inclinées dans les pentes (boîtes tournées par un quaternion, groupées par direction ET pente), sol (grille à pas
+  variable, `eau + hB`), bande, bambou, plateaux, écume, nuage, éclatement, retour au dernier point, chute (mesurée sous
+  l'eau de l'endroit). Sur un toboggan, l'eau coule à `eau.courant.vitesse` (3,5 m/s) dans le sens du chenal :
+  `flottaison(radeau, cfg, eau, ici)` freine le radeau **par rapport à l'eau** (`traineeDeplacement` + `courant.entrainement`
+  sur les toboggans, sinon un radeau laissé seul partait dans les piques au premier virage) et ajoute la pente (poids ×
+  sinus, `eau.pente`) ; `ici` vient de `eauIci()` de `jeu.js` à chaque pas. Traînées blanches qui défilent (ruban additif,
+  texture de zigzags, `niveau.anime(dt)`). **Section 3** : virage à droite, toboggan (virage 30° rayon 15 m qui descend de
+  2 m, ligne droite de 20 m qui descend de 2 m, petit S **sans rouleaux** comme dans la vidéo), grand bassin plat 14 puis
+  11 m de large, 3 **croix** (`obstacles.croix` : 4 bras à piques qui tuent, moyeu qui pousse seulement, corps cinématique
+  qui tourne à 20°/s), 2 **rondins** fixes (`obstacles.rondin`), bouées grandes (`bouee.grande`) et petites, point 3
+  (barre 40,4 %). Pilote automatique : 4 joueurs 38 s, 1 joueur 56 s (vidéo 19 s, voir §32). Portique d'un point de
+  passage à 9,5 m : à 8 m, la caméra traversait son panneau.
 - Flottaison : en chaque point sous l'eau, poussée = densité × g × surface × profondeur + amortissement de la vitesse du point ;
   freinage horizontal et en rotation proportionnels à la part immergée. **Toujours des forces** (`addForceAtPoint`, remises à zéro
   à chaque pas), jamais des impulsions : Rapier découpe chaque pas en sous-pas (`iterations`) et y répartit les forces avec la
@@ -660,7 +679,9 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   piques (éclatement contre un rouleau, morceaux et hippo dans l'eau, retour + mort) et bambou qui pousse sans tuer ;
   son d'éclatement (aucun sans fichier ; avec un fichier d'essai servi par `page.route`, chargé et joué une fois) ;
   **section 2** (pilon : place, course, hauteurs ; portes : bascule des deux côtés, moyeu fixe ; un joueur seul passe
-  le pilon et les deux portes au bon moment et éclate au mauvais, cause vérifiée ; point 2 : barre, retour) ; **1 à 4 joueurs** : choix au lancement, positions et couleurs, jauges séparées,
+  le pilon et les deux portes au bon moment et éclate au mauvais, cause vérifiée ; point 2 : barre, retour) ; **section 3**
+  (l'eau ne descend que sur le toboggan ; sans pet, le radeau y avance tout seul, puis s'arrête dans le bassin calme ;
+  3 croix qui tournent dans les deux sens ; croix et rondin font éclater ; point 3 : barre, retour sur l'eau plus basse) ; **1 à 4 joueurs** : choix au lancement, positions et couleurs, jauges séparées,
   clavier J1-J4, fausses manettes (`navigator.getGamepads` remplacé, `window.__pads`), joueurs qui se traversent, 4 serrés sans
   chavirer, cas a-d face à face / même côté / côtés voisins / 4 répartis, rotation quand un seul pète) ; **interface**
   (§27 : titre, nombre, choix de l'animal au clavier / souris / doigt / manettes, hippos uniques, barre, chrono, pseudos,
@@ -668,11 +689,13 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   pets = hippo choisi). Pour lancer une partie : `choisir(page, n)` du test (« Jouer », « n joueurs », puis chaque joueur
   appuie deux fois sur sa touche « péter » : Espace, Entrée, G, K) ou `choisirManettes` (bouton A des fausses manettes),
   puis attendre `window.__radeau`. API : `.placerRadeau(s, d, hauteur)` (pose le radeau sur le chemin), `.retour()`,
-  `.chemin` (`a(s, d)` → x, z, tx, tz, nx, nz…), `.course()` (s, d, passes, points, barre, morts, eclatements, eclate,
+  `.chemin` (`a(s, d)` → x, z, y, pente, courant, tx, tz, nx, nz…), `.eauIci()` (hauteur, pente en degrés, vitesse du
+  courant, s sous le radeau), `.course()` (s, d, passes, points, barre, morts, eclatements, eclate,
   progression, ligne), `.eclatement()` (null, ou t, cause, radeauVisible, morceaux, morceauxDansLEau, hippos), `.piques()`
   (nombre de formes à piques), `.niveau()`, `.obstacles()` (pendule : s, angle (> 0 = vers l'avant), x, y, z, avance,
   longueur, rayon, periode ; pilon : s, dessous (m au-dessus de l'eau), haut, bas, rayon, periode ; porte : s, angle
-  (> 0 = le bas part à gauche), amplitude, ouverture, longueur, rayon, periode), `.commande({ x, pete }, i)`, `.placerJoueur(angle, i)`, `.joueur(i)`,
+  (> 0 = le bas part à gauche), amplitude, ouverture, longueur, rayon, periode ; croix : s, x, y, z, angle (0-360),
+  vitesse (°/s, signe = sens), bras, rayon), `.commande({ x, pete }, i)`, `.placerJoueur(angle, i)`, `.joueur(i)`,
   `.joueurs()`, `.nbJoueurs`, `.corps()` (corps Rapier), `.simuler(s)`, `.mesureImages(fps)` et `.leger()` (mode allégé
   automatique), `.jauge(k, i)` (règle les fesses sans péter : elles
   récupèrent ensuite toutes seules, lire la couleur tout de suite), `.vue({ position, cible, seuls })` (caméra fixe dans le

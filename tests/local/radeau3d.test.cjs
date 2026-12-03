@@ -12,6 +12,8 @@
 // Retours après la section 1 : glisser à gauche ET à droite avec le clavier (AZERTY compris), le joystick à l'écran (souris,
 // doigt sur téléphone debout et couché), la manette ; pendule dans le sens du chenal, très haut, franchissable au bon moment
 // (un joueur seul) ; piques = le radeau éclate (une mort, retour au dernier point), sans piques = il est seulement poussé.
+// Section 2 (§31) : pilon, portes en « Λ », point 2. Section 3 (§32) : l'eau descend sur le toboggan, le radeau y avance
+// tout seul puis s'arrête dans le bassin calme ; croix qui tournent, rondin à piques, point 3.
 // Captures dans tests/out/ (radeau3d-*.png).
 const path = require('path');
 const fs = require('fs');
@@ -273,15 +275,17 @@ run(async () => {
 
   // ---------- Le parcours de la démo, section 1 (SPEC.md §29, PROVISOIRE) ----------
   const parc = await page.evaluate(() => ({ n: window.__radeau.niveau(), c: window.__radeau.course() }));
-  check(parc.n.murs > 20 && parc.n.obstacles >= 20 && parc.n.longueur > parc.c.ligne && parc.c.points.length === 2 && parc.c.points[1] > parc.c.points[0] + 50,
-    `chenal de ${parc.n.longueur.toFixed(0)} m (${parc.n.murs} formes de berge), ${parc.n.obstacles} obstacles, points de passage 1 et 2 à ${parc.c.points.map((s) => s.toFixed(1)).join(' et ')} m`, parc);
+  check(parc.n.murs > 20 && parc.n.obstacles >= 20 && parc.n.longueur > parc.c.ligne && parc.c.points.length === 3 && parc.c.points[1] > parc.c.points[0] + 50 && parc.c.points[2] > parc.c.points[1] + 50,
+    `chenal de ${parc.n.longueur.toFixed(0)} m (${parc.n.murs} formes de berge), ${parc.n.obstacles} obstacles, points de passage 1, 2 et 3 à ${parc.c.points.map((s) => s.toFixed(1)).join(', ')} m`, parc);
   // Pendule (retours après la section 1) : rondin à piques EN TRAVERS du chenal, qui balance d'AVANT en ARRIÈRE (dans le
   // sens du chenal) et monte très haut aux deux bouts ; on passe dessous au bon moment, même seul.
   const PE = cfg.obstacles.pendule, Ex = cfg.obstacles.explosion;
   const pend = await page.evaluate(() => {
     const j = window.__radeau, T = 1 / 60, P = () => j.obstacles().find((o) => o.type === 'pendule');
     const o = P(), axe = j.chemin.a(o.s), out = { longueur: o.longueur, largeur: axe.largeur, rayon: o.rayon };
-    out.a0 = o.angle; j.simuler(1); out.a1 = P().angle;
+    out.a0 = o.angle; out.min = o.angle; out.max = o.angle; // sur 2 s (le sixième d'une période) : même autour d'un bout de sa course, il bouge
+    for (let k = 0; k < 120; k++) { j.simuler(T); const a = P().angle; out.min = Math.min(out.min, a); out.max = Math.max(out.max, a); }
+    out.a1 = P().angle;
     let lat = 0, avance = 0, haut = 0, bas = 99, amp = 0, sens = true;
     for (let k = 0; k < o.periode / T; k++) {
       j.simuler(T); const e = P(), dx = e.x - axe.x, dz = e.z - axe.z, av = dx * axe.tx + dz * axe.tz;
@@ -298,7 +302,7 @@ run(async () => {
     }
     return { ...out, lat, avance, haut, bas, amp, sens, corps, hippo };
   });
-  check(Math.abs(pend.a1 - pend.a0) > 10, `le pendule balance tout seul (${pend.a0.toFixed(0)}° → ${pend.a1.toFixed(0)}° en 1 s)`, pend);
+  check(pend.max - pend.min > 10, `le pendule balance tout seul (${pend.a0.toFixed(0)}° → ${pend.a1.toFixed(0)}° en 2 s, ${(pend.max - pend.min).toFixed(0)}° parcourus)`, pend);
   check(Math.abs(pend.longueur - (pend.largeur - 2 * PE.marge)) < 0.01 && pend.lat < 0.01 && pend.avance > PE.bras * 0.95 && pend.sens,
     `rondin de ${pend.longueur.toFixed(1)} m en travers du chenal, qui balance d'avant en arrière dans le sens du chenal (jusqu'à ${pend.avance.toFixed(1)} m devant et derrière l'axe, ${pend.lat.toFixed(3)} m sur le côté)`, pend);
   check(Math.abs(pend.amp - PE.amplitude) < 1 && pend.haut - pend.rayon > cfg.camera.hauteur && Math.abs(pend.bas - PE.bas) < 0.01,
@@ -463,6 +467,75 @@ run(async () => {
   await W(1500);
   await page.screenshot({ path: path.join(OUT, 'radeau3d-portes.png') });
 
+  // ---------- Section 3 (SPEC.md §32, PROVISOIRE) : toboggan (pente + courant), grand bassin calme, croix, point 3 ----------
+  // Règle de l'utilisateur : sur les toboggans, la pente et le courant font avancer le radeau tout seul ; dans les
+  // parties calmes, aucun courant.
+  const CR = cfg.obstacles.croix, CO = cfg.eau.courant;
+  const s3 = await page.evaluate(() => {
+    const j = window.__radeau, ch = j.chemin, [, P2, P3] = j.course().points, out = { P2, P3 };
+    const prof = []; for (let s = P2; s <= P3; s += 0.5) { const p = ch.a(s); prof.push({ s, y: p.y, pente: p.pente, k: p.courant }); }
+    const tob = prof.filter((p) => p.k > 0.99), calme = prof.filter((p) => p.k === 0);
+    out.haut = tob[0].s; out.bas = tob[tob.length - 1].s; out.yP2 = ch.a(P2).y; out.yP3 = ch.a(P3).y;
+    out.descend = prof.every((p, i) => i === 0 || p.y <= prof[i - 1].y + 1e-9);
+    out.penteTob = Math.max(...tob.map((p) => p.pente)); out.calmes = calme.length; out.penteCalme = Math.max(...calme.map((p) => Math.abs(p.pente)));
+    // Le radeau posé en haut du toboggan, personne ne pète : il descend tout seul, puis s'arrête dans le bassin calme.
+    j.commande({ x: 0, pete: false }); j.placerRadeau(out.haut, 0, 0.05); j.simuler(0.5);
+    const e0 = j.course().eclatements, m0 = j.course().morts, c0 = j.course();
+    j.simuler(3); const c3 = j.course(), e3 = j.etat();
+    out.avance3 = c3.s - c0.s; out.vitesse3 = e3.vh; out.surLEau = e3.y - e3.eau; out.eauSous = e3.eau - ch.a(c3.s).y;
+    j.simuler(17); const c20 = j.course(), e20 = j.etat(); out.fin = c20.s; out.vFin = e20.vh; out.kFin = ch.a(c20.s).courant;
+    j.simuler(5); out.bouge = j.course().s - c20.s; out.morts = j.course().morts - m0; out.eclatements = j.course().eclatements - e0;
+    // Croix qui tournent : vitesse et sens de chacune.
+    const liste = () => j.obstacles().filter((o) => o.type === 'croix'), a0 = liste().map((o) => o.angle);
+    j.simuler(1); out.croix = liste().map((o, i) => { const p = ch.a(o.s); return { s: o.s, d: (o.x - p.x) * p.nx + (o.z - p.z) * p.nz, y: o.y, eau: p.y, vitesse: o.vitesse, tour: ((o.angle - a0[i] + 540) % 360) - 180 }; });
+    return out;
+  });
+  check(s3.descend && s3.yP3 < s3.yP2 - 4 && s3.penteTob < -0.03 && s3.calmes > 40 && s3.penteCalme < 1e-3,
+    `l'eau descend de ${(s3.yP2 - s3.yP3).toFixed(1)} m du point 2 au point 3, seulement sur le toboggan (${s3.haut.toFixed(0)} → ${s3.bas.toFixed(0)} m) ; ailleurs elle est plate et sans courant`, s3);
+  check(s3.avance3 > 7 && s3.vitesse3 > CO.vitesse - 0.5 && Math.abs(s3.surLEau) < 0.6 && Math.abs(s3.eauSous) < 0.05,
+    `personne ne pète : sur le toboggan le radeau avance tout seul (${s3.avance3.toFixed(1)} m en 3 s, ${s3.vitesse3.toFixed(1)} m/s ; courant ${CO.vitesse} m/s), posé sur l'eau qui descend`, s3);
+  check(s3.fin > s3.bas && s3.kFin === 0 && s3.vFin < 0.1 && Math.abs(s3.bouge) < 0.05 && s3.morts === 0 && s3.eclatements === 0,
+    `il arrive dans le grand bassin (eau calme) et s'y arrête : immobile ensuite (${s3.bouge.toFixed(3)} m en 5 s), sans toucher de piques`, s3);
+  check(s3.croix.length === 3 && s3.croix.every((o) => o.s > s3.bas && o.s < s3.P3 && Math.abs(Math.abs(o.tour) - CR.vitesse) < 0.5 && Math.sign(o.tour) === Math.sign(o.vitesse)
+    && Math.abs(o.y - o.eau - CR.hauteur) < 0.01) && s3.croix.some((o) => o.vitesse > 0) && s3.croix.some((o) => o.vitesse < 0)
+    && s3.croix.every((o, i) => i === 0 || Math.sign(o.d) !== Math.sign(s3.croix[i - 1].d)),
+    `3 croix dans le bassin, une fois à gauche, une fois à droite (${s3.croix.map((o) => o.d.toFixed(1)).join(', ')} m), qui tournent à ${CR.vitesse}°/s dans un sens ou dans l'autre`, s3.croix);
+  // Une croix ou un rondin à piques fait éclater le radeau.
+  const toucher3 = (type) => page.evaluate(async ([type, Bc]) => {
+    const j = window.__radeau, ch = j.chemin, T = 1 / 60, P2 = j.course().points[1];
+    let s, d;
+    if (type === 'croix') { const o = j.obstacles().find((q) => q.type === 'croix'), p = ch.a(o.s); s = o.s; const dc = (o.x - p.x) * p.nx + (o.z - p.z) * p.nz; d = dc - Math.sign(dc) * (Bc - 0.8); }
+    else {
+      const { PARCOURS } = await import('/js/radeau/parcours.js'), o = PARCOURS.obstacles.find((q) => q.type === 'rondin' && q.s > P2);
+      s = o.s; d = o.cote * (ch.a(o.s).largeur / 2 - o.bord - 2);
+    }
+    j.commande({ x: 0, pete: false }); j.placerRadeau(s, d, 0.05);
+    const e0 = j.course().eclatements; let t = 0;
+    while (t < 20 && j.course().eclatements === e0) { j.simuler(T); t += T; }
+    return { t, s, d, cause: j.eclatement() && j.eclatement().cause };
+  }, [type, CR.bras]);
+  const croixTue = await toucher3('croix'); await attendre();
+  const rondinTue = await toucher3('rondin'); await attendre();
+  check(croixTue.cause && croixTue.cause.obstacle === 'croix', `radeau posé à portée des bras d'une croix : un bras à piques arrive et le fait éclater (${croixTue.t.toFixed(1)} s)`, croixTue);
+  check(rondinTue.cause && rondinTue.cause.obstacle === 'rondin', 'radeau posé contre un rondin à piques du bassin : éclaté', rondinTue);
+  // Point 3 : la barre monte à son trait, le retour y ramène (et le radeau y retombe sur l'eau du bassin, plus bas).
+  const p3 = await page.evaluate(() => {
+    const j = window.__radeau, P3 = j.course().points[2];
+    j.commande({ x: 0, pete: false }); j.placerRadeau(P3 + 2, 0, 0.2); j.simuler(0.5);
+    const avant = j.course(); j.placerRadeau(P3 + 6, 0, 0.2); j.simuler(0.3); j.retour(); j.simuler(2);
+    const e = j.etat(); return { avant, apres: j.course(), y: e.y, eau: e.eau };
+  });
+  check(p3.avant.passes === 3 && p3.avant.progression >= cfg.parcours.barre[2] && p3.avant.progression < cfg.parcours.barre[3]
+    && Math.abs(p3.apres.s - p3.avant.points[2]) < 0.5 && p3.apres.morts === p3.avant.morts + 1 && Math.abs(p3.y - p3.eau) < 0.6 && p3.eau < -4,
+    `point 3 passé (barre à ${(p3.avant.progression * 100).toFixed(1)} %, son trait à ${(cfg.parcours.barre[2] * 100).toFixed(1)} %) : le retour ramène au point 3, sur l'eau du bassin (${p3.eau.toFixed(1)} m)`, p3);
+  // Captures : le toboggan, puis les croix du bassin, depuis la caméra du jeu.
+  await page.evaluate((s) => window.__radeau.placerRadeau(s + 6, 0, 0.05), s3.haut);
+  await W(1500);
+  await page.screenshot({ path: path.join(OUT, 'radeau3d-toboggan.png') });
+  await page.evaluate((s) => window.__radeau.placerRadeau(s - 6, 0, 0.05), s3.croix[0].s);
+  await W(1500);
+  await page.screenshot({ path: path.join(OUT, 'radeau3d-croix.png') });
+
   // Quitter la page : tout s'arrête et la mémoire est libérée.
   await page.getByRole('button', { name: 'Retour' }).click();
   await W(500);
@@ -547,9 +620,9 @@ run(async () => {
     zone: await pu.locator('.r3d').evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.right, r.bottom]; }),
     course: await moteur(() => window.__radeau.course()),
   };
-  check(hud.coches === 7 && hud.drapeau === 1 && hud.course.barre.length === 7 && hud.course.points.length === 2
-    && hud.course.points[0] > hud.course.depart && hud.course.points[1] > hud.course.points[0] && hud.course.points[1] < hud.course.ligne,
-    `barre de progression en 8 parties (7 traits, drapeau à damier au bout) ; points de passage 1 et 2 construits à ${hud.course.points.map((s) => s.toFixed(1)).join(' et ')} m du départ du chenal, arrivée PROVISOIRE à ${hud.course.ligne.toFixed(1)} m`, hud.course);
+  check(hud.coches === 7 && hud.drapeau === 1 && hud.course.barre.length === 7 && hud.course.points.length === 3
+    && hud.course.points[0] > hud.course.depart && hud.course.points.every((s, i) => i === 0 || s > hud.course.points[i - 1]) && hud.course.points[2] < hud.course.ligne,
+    `barre de progression en 8 parties (7 traits, drapeau à damier au bout) ; points de passage 1, 2 et 3 construits à ${hud.course.points.map((s) => s.toFixed(1)).join(', ')} m du départ du chenal, arrivée PROVISOIRE à ${hud.course.ligne.toFixed(1)} m`, hud.course);
   check(hud.chrono === '00:00.00' && !hud.course.parti, 'chrono à 00:00.00 tant que personne n\'a pété', hud);
   check(hud.noms.join() === 'Joueur 1,Joueur 2' && hud.boites.every(([x, y, v]) => v !== 'hidden' && x > hud.zone[0] && x < hud.zone[2] && y > hud.zone[1] && y < hud.zone[3]),
     'pseudos « Joueur 1 », « Joueur 2 » au-dessus des hippos (dans l\'image)', hud.boites);
@@ -616,8 +689,8 @@ run(async () => {
   const cleRec = `ambiance:${cfg.interface.record}:${cfg.parcours.niveau}-1`;
   const arr1 = { ...fin1, texte: await pu.locator('.r3d-ecran-victoire').innerText(), record: await pu.evaluate((k) => JSON.parse(localStorage.getItem(k)), cleRec),
     confettis: await pu.locator('canvas.confetti').count(), apres: await moteur(() => { const j = window.__radeau; j.commande({ pete: true }, 0); j.simuler(0.5); const r = { pete: j.joueur(0).pete, chrono: j.course().chrono }; j.commande({ pete: false }, 0); return r; }) };
-  check(arr1.b.arrivee && arr1.mode === 'arrivee' && arr1.b.passes === 2 && arr1.b.chrono < arr1.a.chrono + 0.5 && arr1.apres.chrono === arr1.b.chrono && !arr1.apres.pete,
-    `arrivée : ligne passée (points 1 et 2 comptés), chrono arrêté à ${arr1.b.chrono.toFixed(2)} s, commandes coupées`, arr1);
+  check(arr1.b.arrivee && arr1.mode === 'arrivee' && arr1.b.passes === 3 && arr1.b.chrono < arr1.a.chrono + 0.5 && arr1.apres.chrono === arr1.b.chrono && !arr1.apres.pete,
+    `arrivée : ligne passée (points 1, 2 et 3 comptés), chrono arrêté à ${arr1.b.chrono.toFixed(2)} s, commandes coupées`, arr1);
   check(/Arrivée/i.test(arr1.texte) && arr1.texte.includes(`Temps\n${fmt(arr1.b.chrono)}`) && /Nouveau record/.test(arr1.texte) && Math.abs(arr1.record - arr1.b.chrono) < 1e-9 && arr1.confettis >= 1,
     `écran d'arrivée : temps ${fmt(arr1.b.chrono)}, « Nouveau record ! » (gardé dans l'appareil), confettis`, { texte: arr1.texte, record: arr1.record, confettis: arr1.confettis });
   await W(1200);

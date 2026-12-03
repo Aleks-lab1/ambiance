@@ -132,6 +132,9 @@ obstacles, décor et points de passage.
   - **Bouées rouges à piques** (P1 52-55), **petites et grandes** (les grandes font presque la taille du radeau), éparpillées
     sur toute la largeur.
 - **Point 3** (P1 55-56) : portique « CHECK POINT » au bout du bassin, flèches orange.
+- **Vu de plus près ensuite (SPEC.md §32)** : le toboggan fait ≈ 1,8 diamètre de radeau entre les pointes des piques
+  (P1 42), les joueurs s'y rangent devant / derrière ; le petit S du bas n'a **pas** de rouleaux (P1 46-47). Construite
+  avec la règle de l'utilisateur : courant et pente seulement sur le toboggan, bassin calme (PROVISOIRE).
 
 ### Section 4 : du point 3 au point 4 (jeu 55 → 82 s, P1 56 → P2 0 ; barre 40,4 → 50,3 %, 27 s)
 

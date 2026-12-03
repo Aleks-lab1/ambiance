@@ -54,9 +54,13 @@ function versMonde(p, q, t) {
 /**
  * Flottaison et freinage dans l'eau, à appeler avant chaque monde.step(). Ce sont des FORCES (pas des à-coups) :
  * Rapier découpe chaque pas en sous-pas et les y applique en même temps que la gravité, comme dans la réalité.
- * eau(x, z) → hauteur de la surface. Renvoie { immersion (0…1 : part des points sous l'eau), profondeur (m) }.
+ * eau(x, z) → hauteur de la surface. ici (facultatif) = { courant: { x, z } (vitesse de l'eau, m/s), pente: { x, z }
+ * (accélération le long de la pente, m/s², vers le bas de la pente), entrainement (freinage en plus vers la vitesse de
+ * l'eau, par seconde) } : sur un toboggan, l'eau entraîne le radeau vers
+ * sa vitesse et la pente le fait glisser (SPEC.md §32) ; ailleurs, l'eau est immobile et plate.
+ * Renvoie { immersion (0…1 : part des points sous l'eau), profondeur (m) }.
  */
-export function flottaison(radeau, cfg, eau) {
+export function flottaison(radeau, cfg, eau, ici = null) {
   const { corps, points } = radeau;
   corps.resetForces(true); corps.resetTorques(true); // les forces du pas précédent ne comptent plus
   const t = corps.translation(), q = corps.rotation(), m = corps.mass();
@@ -76,10 +80,11 @@ export function flottaison(radeau, cfg, eau) {
   }
   const immersion = mouilles / points.length;
   if (immersion > 0) {
-    // Freinage par l'eau : le radeau glisse et tourne de moins en moins vite (par rapport au courant).
-    const v = corps.linvel(), w = corps.angvel(), cx = e.courant.x, cz = e.courant.z;
-    const k = e.traineeDeplacement * immersion * m;
-    corps.addForce({ x: -(v.x - cx) * k, y: 0, z: -(v.z - cz) * k }, true);
+    // Freinage par l'eau : le radeau glisse et tourne de moins en moins vite PAR RAPPORT À L'EAU : sur un toboggan, l'eau
+    // qui coule l'entraîne vers sa vitesse (courant). La pente le fait glisser vers le bas (poids le long de la pente).
+    const v = corps.linvel(), w = corps.angvel(), cx = ici ? ici.courant.x : 0, cz = ici ? ici.courant.z : 0;
+    const k = (e.traineeDeplacement + (ici ? ici.entrainement : 0)) * immersion * m, gx = ici ? ici.pente.x * immersion * m : 0, gz = ici ? ici.pente.z * immersion * m : 0;
+    corps.addForce({ x: -(v.x - cx) * k + gx, y: 0, z: -(v.z - cz) * k + gz }, true);
     const I = corps.principalInertia(), kr = e.traineeRotation * immersion;
     corps.addTorque({ x: -w.x * I.x * kr, y: -w.y * I.y * kr, z: -w.z * I.z * kr }, true);
   }

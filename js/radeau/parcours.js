@@ -1,6 +1,6 @@
 // Jeu du radeau : le parcours de la DÉMO (docs/fart-together/PARCOURS.md), construit section par section.
-// Pour l'instant : SECTION 1 seulement (du départ au point de passage 1), puis une ligne droite et une arrivée
-// PROVISOIRE (le reste du parcours viendra section par section, après validation de l'utilisateur).
+// Pour l'instant : SECTIONS 1 à 3 (du départ au point de passage 3), puis une ligne droite et une arrivée PROVISOIRE (le
+// reste du parcours viendra section par section, après validation de l'utilisateur).
 //
 // TOUT ce fichier est PROVISOIRE : la vidéo ne donne ni les mètres, ni les angles exacts. Les formes (virages, largeurs en
 // radeaux, place des obstacles) sont relevées sur la vidéo (PARCOURS.md, section 1) ; les longueurs sont réglées pour qu'un
@@ -9,6 +9,8 @@
 //
 // Repère du chemin (js/radeau/chemin.js) : s = distance le long du milieu du chenal (m), d = décalage sur le côté (m,
 // + = à gauche quand on avance, - = à droite). Virage + = à gauche, - = à droite (degrés).
+// Pentes et courant (règle de l'utilisateur, SPEC.md §32) : `descente` = de combien l'eau descend sur le morceau (m) ;
+// `toboggan: true` = l'eau y coule (courant : config.eau.courant) ; sans `toboggan`, eau calme (aucun courant).
 // Obstacles : soit `d` (décalage depuis le milieu), soit `cote` (+1 gauche, -1 droite) et `bord` (distance du centre de
 // l'obstacle à la berge, m). Tailles, couleurs et mouvements de chaque sorte d'obstacle : config.js (bloc `obstacles`).
 
@@ -58,14 +60,32 @@ export const PARCOURS = {
     { virage: 110, rayon: 3.6 },             // 23
     { virage: -50, rayon: 4, largeur: 9 },   // 24
     { droit: 7 },                            // 25 : le bassin, point 2 vers la fin
-    { droit: 16, largeur: 7 },               // 26 : PROVISOIRE, jusqu'à l'arrivée provisoire (la section 3 viendra ici)
+    // ==== SECTION 3 : du point 2 au point 3 (vidéo P1 37-56 s, jeu 36 → 55 s ; SPEC.md §32) ====
+    // ---- 3a. Virage à droite (P1 38) : un gros rocher gris à gauche, puis le haut du toboggan.
+    { virage: -60, rayon: 5, largeur: 7.5 }, // 26
+    { droit: 3 },                            // 27 : le haut du toboggan (encore plat, le courant commence)
+    // ---- 3b. Toboggan (P1 39-46) : ≈ 2,5 radeaux (≈ 2 radeaux entre les pointes des piques, P1 42),
+    // rouleaux à piques des deux côtés sauf dans le petit S du bas, courant fort (traînées blanches). Il PLONGE d'abord en tournant un peu à gauche (P1 39-41), puis longue ligne droite en pente
+    // plus douce (P1 42-45), puis petit S (gauche puis droite) qui débouche sur le grand bassin (P1 46).
+    { virage: 30, rayon: 15, descente: 2, toboggan: true },              // 28 : 7,9 m, pente ≈ 14°
+    { droit: 20, descente: 2, toboggan: true },                          // 29 : pente ≈ 6°
+    { virage: 40, rayon: 6, descente: 0.4, toboggan: true, largeur: 8 }, // 30 : petit S
+    { virage: -40, rayon: 6, descente: 0.4, toboggan: true },            // 31
+    // ---- 3c. Grand bassin (P1 47-55) : ≈ 4,5 radeaux, eau calme (pas de toboggan : aucun courant), croix qui tournent,
+    // rondins à piques sur l'eau, bornes, rochers ; puis un peu plus étroit (≈ 3,5 radeaux) avec des bouées rouges à
+    // piques, petites et grandes ; point 3 au bout.
+    { droit: 5, largeur: 14 },               // 32 : le bassin s'ouvre
+    { droit: 28 },                           // 33 : les croix
+    { droit: 12, largeur: 11 },              // 34 : les bouées, point 3 vers la fin
+    { droit: 16, largeur: 8 },               // 35 : PROVISOIRE, jusqu'à l'arrivée provisoire (la section 4 viendra ici)
   ],
   depart: 3,             // le radeau est lâché ici (s, m), au milieu du bassin
   titre: 11,             // écran titre : le radeau est posé ici, juste après le portique « DÉPART » (qu'on voit derrière lui)
   portiqueDepart: 8,     // portique « DÉPART » (vidéo : « START », au bout du bassin, devant le radeau au départ)
   // Points de passage déjà construits (s) ; portique = la vidéo en montre un (réponse 6 de l'utilisateur).
   // fleches = où sont les flèches orange par rapport au portique (m, - = avant) : vidéo P1 20-21 s et 36-37 s.
-  points: [{ s: 0, nom: 'point 1', portique: true, fleches: -1.5 }, { s: 0, nom: 'point 2', portique: true, fleches: -0.5 }], // s calculés plus bas
+  points: [{ s: 0, nom: 'point 1', portique: true, fleches: -1.5 }, { s: 0, nom: 'point 2', portique: true, fleches: -0.5 },
+    { s: 0, nom: 'point 3', portique: true, fleches: -1 }], // s calculés plus bas
   fleches: [],           // flèches orange sur l'eau (s) : juste après le départ et à chaque point (calculées plus bas)
   arrivee: 0,            // PROVISOIRE : fin de la partie construite (s), calculée plus bas
   obstacles: [],         // rempli plus bas (il faut connaître les s de chaque morceau)
@@ -79,8 +99,9 @@ const milieu = (i) => (S[i] + S[i + 1]) / 2;
 
 PARCOURS.points[0].s = fin(12) + 2;               // juste après le long virage, dans la ligne droite du point 1
 PARCOURS.points[1].s = S[25] + 5;                 // vers le bout du petit bassin (vidéo P1 37 s)
+PARCOURS.points[2].s = S[34] + 12;                  // au bout du grand bassin, après les bouées (vidéo P1 55-56 s)
 PARCOURS.fleches = [S[2] + 0.5, ...PARCOURS.points.map((p) => p.s + p.fleches)];
-PARCOURS.arrivee = PARCOURS.points[1].s + 14;
+PARCOURS.arrivee = PARCOURS.points[2].s + 14;
 
 PARCOURS.obstacles = [
   // 1a. Poteaux de bambou plantés dans l'eau du bassin (vidéo P1 0-2 s) : 3 gros à droite, 3 plus fins à gauche.
@@ -137,4 +158,30 @@ PARCOURS.obstacles = [
   { type: 'rouleau', cote: 1, de: S[24] + 0.5, a: fin(24) - 1 },
   { type: 'rocher', s: PARCOURS.points[1].s - 2.5, cote: 1, bord: 0.6, taille: 1.3 },
   { type: 'rocher', s: PARCOURS.points[1].s + 2.5, cote: 1, bord: 0.3, taille: 1.6 },
+  // ==== SECTION 3 ====
+  // 3a. Virage à droite : gros rocher gris à gauche (extérieur), vidéo P1 38 s.
+  { type: 'rocher', s: milieu(26) + 0.5, cote: 1, bord: 0.4, taille: 1.6 },
+  // 3b. Toboggan : rouleaux à piques des deux côtés, du haut de la pente jusqu'au bout de la ligne droite (vidéo P1
+  // 39-46 s) ; le petit S du bas n'en a pas (berges de bambou seulement, vidéo P1 46-47 s).
+  { type: 'rouleau', cote: 1, de: S[28], a: fin(29) },
+  { type: 'rouleau', cote: -1, de: S[28], a: fin(29) },
+  // 3c. Grand bassin (vidéo P1 47-52 s) : trois croix qui tournent, en quinconce (gauche, droite, gauche : vidéo P1 48,
+  // 50 et 52 s), chacune laissant un passage d'au moins 6 m de l'autre côté, espacées de 10 m pour avoir le temps de
+  // changer de côté ; rochers gris au bord, bornes près des berges, rondins à piques posés en biais près des berges,
+  // rouleaux sur une partie des berges.
+  { type: 'rocher', s: S[32] + 2.5, cote: 1, bord: 0.9, taille: 1.4 },
+  { type: 'borne', s: S[33] + 1, cote: -1, bord: 1.2 },
+  { type: 'croix', s: S[33] + 5, d: 3, sens: 1 },                      // on passe à droite
+  { type: 'rouleau', cote: 1, de: S[33] + 6, a: S[33] + 10 },
+  { type: 'rocher', s: S[33] + 9.5, cote: -1, bord: 0.4, taille: 1.3 },
+  { type: 'croix', s: S[33] + 15, d: -3, sens: -1, phase: 45 },        // on passe à gauche
+  { type: 'rondin', s: S[33] + 19.5, cote: -1, bord: 1.5, angle: 25 },
+  { type: 'borne', s: S[33] + 20, cote: 1, bord: 1.2 },
+  { type: 'croix', s: S[33] + 25, d: 3.2, sens: 1, phase: 20 },        // on passe à droite
+  // Bouées rouges à piques, petites et grandes (vidéo P1 52-55 s), en slalom : on passe entre elles.
+  { type: 'bouee', s: S[34] + 2.5, d: 3.3, taille: 'grande' },          // on passe à droite
+  { type: 'rondin', s: S[34] + 1.5, cote: -1, bord: 0.7, angle: 15, longueur: 2.6 },
+  { type: 'bouee', s: S[34] + 6.5, d: -3, taille: 'grande' },          // à gauche
+  { type: 'bouee', s: S[34] + 10, d: 4.2, taille: 'petite' },          // entre les deux petites
+  { type: 'bouee', s: S[34] + 10, d: -2.6, taille: 'petite' },
 ];

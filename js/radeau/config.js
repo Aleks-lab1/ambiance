@@ -31,7 +31,7 @@ const COULEURS = {
     pinceMetal: '#a5a9a7', // pièce grise des pinces
   },
   // L'eau et l'écume (Steam, captures 1 et 4).
-  eau: { eau: '#35a7e6', bord: '#32b7fc', ecume: '#ffffff' },
+  eau: { eau: '#35a7e6', bord: '#32b7fc', ecume: '#ffffff', courant: '#ffffff' }, // courant : traînées blanches des toboggans (P1 39-46 s)
   // Le décor du niveau 1 : canyon rouge du début du jeu (formes : vidéo 0 à 18 s ; couleurs : Steam, captures 1 et 3).
   decor: {
     ciel: '#c6dcf7',
@@ -86,6 +86,13 @@ const COULEURS = {
     pilonTurquoise: '#8dc39f', // pieds des poteaux et bagues aux bouts de la poutre
     porte: '#ce52aa',       // barres roses à piques des portes en « Λ »
     moyeu: '#2f5a4f',       // moyeu vert foncé qui les tient
+    // Section 3 (SPEC.md §32) : croix qui tournent et rondins posés sur l'eau, relevés de près (P2 25 s, même objet que
+    // dans le bassin de la section 3, P1 47-52 s).
+    croixBras: '#be4ca2',   // bras roses à piques (et rondins roses sur l'eau)
+    croixMoyeu: '#72d9a5',  // moyeu turquoise au ras de l'eau
+    croixDessus: '#ebb374', // son dessus orange clair
+    croixTige: '#da894e',   // tiges orange entre le moyeu et les bras
+    croixCorde: '#e6ac6e',  // cordes orange enroulées au bout des bras
   },
   // L'interface (SPEC.md §26, §27) : lettres blanches épaisses et arrondies avec un contour sombre, panneaux gris foncé à
   // moitié transparents coupés en biais (vidéo et captures Steam). Le reste n'existe dans aucune référence : PROVISOIRE.
@@ -152,7 +159,19 @@ export const CONFIG = {
     traineeDeplacement: 0.6, // freinage du radeau qui glisse sur l'eau (par seconde) : plus = il s'arrête plus vite
     traineeRotation: 1.2, // freinage du radeau qui tourne sur l'eau (par seconde)
     ploufVitesse: 2,      // vitesse de chute (m/s) au-delà de laquelle l'arrivée dans l'eau fait « plouf »
-    courant: { x: 0, z: 0 }, // courant de l'eau (m/s) : aucun dans les parties calmes (réponse 5) ; les toboggans viendront plus tard
+    // Toboggans (règle de l'utilisateur, SPEC.md §32) : la PENTE et le COURANT font avancer le radeau tout seul ; dans les
+    // parties calmes, aucun courant. Les morceaux en pente et les toboggans sont dans js/radeau/parcours.js (`descente`,
+    // `toboggan`).
+    // - courant : vitesse de l'eau sur les toboggans (m/s), dans le sens du chenal : le freinage de l'eau
+    //   (traineeDeplacement) entraîne le radeau vers cette vitesse. PROVISOIRE, à régler ici (la vidéo ne donne aucune
+    //   vitesse). `entrainement` : freinage EN PLUS vers la vitesse de l'eau sur un toboggan (par seconde, s'ajoute à
+    //   traineeDeplacement) : l'eau rapide emporte le radeau dans le sens du chenal, il suit les virages au lieu de partir
+    //   tout droit dans les piques ; les pets y comptent donc un peu moins. PROVISOIRE. `traineesVitesse` : vitesse des
+    //   traînées blanches dessinées (m/s), visuel seulement.
+    // - pente : part du poids qui fait glisser le radeau le long de la pente (1 = comme en vrai : g × sin(pente)) ;
+    //   0 = seul le courant pousse. PROVISOIRE.
+    courant: { vitesse: 3.5, entrainement: 2, traineesVitesse: 3 },
+    pente: 1,
   },
 
   // ---------- L'écume (visuel seulement, SPEC.md §23) ----------
@@ -322,8 +341,9 @@ export const CONFIG = {
     portique: {
       hauteur: 5.6, rayon: 0.22, panneau: [4.2, 1.25], bas: 3.4, // PROVISOIRE : portiques DÉPART / ARRIVÉE (poteaux, panneau, bas du panneau, m)
       // PROVISOIRE : portique d'un point de passage (vidéo P1 21 s) : hauteur des poteaux, rayon, distance derrière la
-      // berge, panneau (largeur, hauteur) en haut (m).
-      point: { hauteur: 8, rayon: 0.26, recul: 0.8, panneau: [8, 2.1] },
+      // berge, panneau (largeur, hauteur) en haut (m). Assez haut pour que la caméra (5,5 m au-dessus du radeau) passe
+      // dessous, comme dans la vidéo (P1 37 s) : à 8 m, elle traversait le panneau (vue cachée un instant).
+      point: { hauteur: 9.5, rayon: 0.26, recul: 0.8, panneau: [8, 2.1] },
       // PROVISOIRE : flèches sur l'eau : largeur d'un chevron, profondeur de sa pointe, épaisseur, écart entre les deux (m).
       fleche: { largeur: 2.2, hauteur: 0.55, epaisseur: 0.38, ecart: 0.85 },
     },
@@ -343,7 +363,7 @@ export const CONFIG = {
     bambouEau: { rayon: 0.3, rayonFin: 0.19, hauteur: 2.3, hauteurFin: 1.7, noeuds: 0.75 }, // poteaux de bambou du départ (m)
     rouleau: { rayon: 0.3, hauteur: 0.22, piques: 0.3, piqueRayon: 0.1, ecart: 0.55, collision: 0.42 }, // axe à 0,22 m au-dessus de l'eau
     poteauPiques: { largeur: 0.6, epaisseur: 0.6, hauteur: 2.4, piques: 0.28, piqueRayon: 0.09 },
-    bouee: { petite: 0.45, moyenne: 0.65, hauteur: 0.05 }, // rayons (m), hauteur de la base au-dessus de l'eau
+    bouee: { petite: 0.45, moyenne: 0.65, grande: 1.1, hauteur: 0.05 }, // rayons (m), hauteur de la base au-dessus de l'eau ; grande : section 3 (P1 53-55 s, presque la taille du radeau)
     borne: { rayon: 0.45, hauteur: 1.1 },
     // Pendule (vidéo P1 10-13 s) : rondin à piques couché EN TRAVERS du chenal, de `marge` m de chaque berge, au bout de deux
     // bras de `bras` m qui pendent d'un axe en hauteur, lui aussi en travers du chenal. Il balance d'AVANT en ARRIÈRE (dans
@@ -361,7 +381,7 @@ export const CONFIG = {
     // les touche à moins de `contact` m. Les autres (bambous, rochers, borne, berges) poussent seulement. PROVISOIRE : la
     // vidéo du record ne montre aucune mort. Un hippo qui touche des piques fait éclater le radeau : gardé par
     // l'utilisateur (SPEC.md §31), PROVISOIRE.
-    piques: { tuent: ['rouleau', 'poteauPiques', 'bouee', 'pendule', 'pilon', 'porte'], hippos: true, contact: 0.01 },
+    piques: { tuent: ['rouleau', 'poteauPiques', 'bouee', 'pendule', 'pilon', 'porte', 'croix', 'rondin'], hippos: true, contact: 0.01 },
     // Éclatement (PROVISOIRE, rien de visible dans la vidéo) : le radeau disparaît en `morceaux` (bouts du tube turquoise, du
     // boudin et du plancher) lancés vers l'extérieur (`vitesse` m/s) et vers le haut (`monte` m/s), les hippos sont projetés
     // (`hippoVitesse`, `hippoMonte`), basculent sur le dos (`hippoTourne` rad/s) et tombent à l'eau où ils flottent (pieds
@@ -383,6 +403,17 @@ export const CONFIG = {
     // est droit. `hauteur` : moyeu au-dessus de l'eau (m) ; `longueur`, `rayon` : chaque barre (m). ± 30° en 12 s : un
     // joueur seul passe les deux portes s'il part au bon moment (mesuré, SPEC.md §31) ; plus penché ou plus vite, jamais.
     porte: { hauteur: 5.5, longueur: 5.2, rayon: 0.38, piques: 0.3, piqueRayon: 0.14, ouverture: 100, amplitude: 30, periode: 12 },
+    // ---- Section 3 (SPEC.md §32) : tout PROVISOIRE (tailles estimées par rapport au radeau) ----
+    // Croix qui tournent (vidéo P1 47-52 s ; de près P2 25 s) : 4 bras roses à piques au ras de l'eau, tenus par des tiges
+    // orange à un moyeu turquoise. `bras` : du centre au bout d'un bras (m, ≈ 1,1 radeau : la croix fait ≈ 2 radeaux de
+    // large dans un bassin de ≈ 4,5 radeaux) ; `debut` : où commence le bras rose ; `rayon` : épaisseur d'un bras ;
+    // `hauteur` : axe des bras au-dessus de l'eau ; `moyeu` : rayon du moyeu ; `ecart` : entre deux rangées de piques.
+    // Elle tourne à plat à `vitesse` degrés/s (≈ 20°/s mesuré une seule fois, caméra qui bouge : à vérifier ; sens dans
+    // parcours.js). Ses bras tuent, son moyeu pousse seulement.
+    croix: { bras: 3.2, debut: 0.95, rayon: 0.3, hauteur: 0.1, moyeu: 0.62, piques: 0.28, piqueRayon: 0.1, ecart: 0.42, vitesse: 20 },
+    // Rondins roses à piques posés sur l'eau, fixes (vidéo P1 48-53 s, réponse 9) : longueur (m), rayon, axe au-dessus
+    // de l'eau (même bras rose que les croix).
+    rondin: { longueur: 3.2, rayon: 0.3, hauteur: 0.1 },
     // Les hippos sont touchés eux aussi (une capsule autour de chacun, attachée au radeau) : poussés par un obstacle sans
     // piques, ils glissent le long du bord (m/s).
     hippo: { rayon: 0.34, hauteur: 1.45 },

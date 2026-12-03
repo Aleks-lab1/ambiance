@@ -3,6 +3,9 @@
 // (d'une berge à l'autre) à la fin de chaque morceau ; la largeur change en douceur d'un morceau à l'autre.
 // Tout le reste s'appuie dessus : berges (physique et dessin), eau, obstacles, points de passage, barre de progression,
 // caméra qui suit le chenal. Aucun Three.js ici : des nombres seulement (testable partout).
+// Pentes et courant (SPEC.md §32, règle de l'utilisateur) : un morceau peut DESCENDRE (`descente`, m sur sa longueur) ;
+// un morceau `toboggan` a du courant (l'eau y coule dans le sens du chenal) ; ailleurs (parties calmes), aucun courant.
+// La hauteur de l'eau (y) et la part de courant (0…1) sont adoucies sur `lissage` m (pas de cassure au haut d'une pente).
 //
 // Repère : x = gauche quand on regarde vers +z (caméra derrière le radeau au départ), y = haut, z = devant au départ.
 // cap = direction de la course (radians) : 0 = vers +z, il AUGMENTE dans un virage à GAUCHE (vers +x).
@@ -10,18 +13,19 @@
 
 /**
  * morceaux = [{ droit: longueur, largeur }, { virage: angle en degrés (+ = à gauche), rayon, largeur }, …] ;
- * largeur facultative (sinon celle d'avant). debut = { x, z, cap, largeur } ; pas = un point tous les `pas` mètres.
+ * largeur facultative (sinon celle d'avant) ; descente (m, l'eau descend d'autant sur le morceau) et toboggan (courant)
+ * facultatifs. debut = { x, z, cap, largeur, y } ; pas = un point tous les `pas` mètres ; lissage (m) : voir plus haut.
  */
-export function creerChemin(morceaux, { x = 0, z = 0, cap = 0, largeur = 8, pas = 0.5 } = {}) {
-  const pts = [{ x, z, cap, s: 0, largeur }];
-  let px = x, pz = z, pc = cap, ps = 0, pl = largeur;
+export function creerChemin(morceaux, { x = 0, z = 0, cap = 0, largeur = 8, y = 0, pas = 0.5, lissage = 2 } = {}) {
+  const pts = [{ x, z, cap, s: 0, largeur, y, k: 0 }];
+  let px = x, pz = z, pc = cap, ps = 0, pl = largeur, py = y;
   for (const m of morceaux) {
-    const l1 = m.largeur ?? pl;
+    const l1 = m.largeur ?? pl, chute = m.descente || 0, k = m.toboggan ? 1 : 0;
     if (m.droit != null) {
       const n = Math.max(1, Math.ceil(m.droit / pas));
-      for (let k = 1; k <= n; k++) {
-        const f = k / n, d = m.droit * f;
-        pts.push({ x: px + Math.sin(pc) * d, z: pz + Math.cos(pc) * d, cap: pc, s: ps + d, largeur: pl + (l1 - pl) * f });
+      for (let i = 1; i <= n; i++) {
+        const f = i / n, d = m.droit * f;
+        pts.push({ x: px + Math.sin(pc) * d, z: pz + Math.cos(pc) * d, cap: pc, s: ps + d, largeur: pl + (l1 - pl) * f, y: py - chute * f, k });
       }
       px += Math.sin(pc) * m.droit; pz += Math.cos(pc) * m.droit; ps += m.droit;
     } else if (m.virage != null) {
@@ -29,25 +33,45 @@ export function creerChemin(morceaux, { x = 0, z = 0, cap = 0, largeur = 8, pas 
       // Centre du virage : à gauche (virage à gauche) ou à droite, à R du point de départ.
       const cx = px + Math.cos(pc) * R * sens, cz = pz - Math.sin(pc) * R * sens;
       const long = Math.abs(a) * R, n = Math.max(2, Math.ceil(long / pas));
-      for (let k = 1; k <= n; k++) {
-        const f = k / n, c = pc + a * f;
-        pts.push({ x: cx - Math.cos(c) * R * sens, z: cz + Math.sin(c) * R * sens, cap: c, s: ps + long * f, largeur: pl + (l1 - pl) * f });
+      for (let i = 1; i <= n; i++) {
+        const f = i / n, c = pc + a * f;
+        pts.push({ x: cx - Math.cos(c) * R * sens, z: cz + Math.sin(c) * R * sens, cap: c, s: ps + long * f, largeur: pl + (l1 - pl) * f, y: py - chute * f, k });
       }
       pc += a; ps += long;
       const fin = pts[pts.length - 1]; px = fin.x; pz = fin.z;
     }
-    pl = l1;
+    pl = l1; py -= chute;
   }
   const longueur = ps;
+  // Hauteur de l'eau et part de courant adoucies (moyenne pondérée sur ± lissage m), puis pente (dy/ds, < 0 = descend).
+  if (lissage > 0) {
+    const ys = pts.map((p) => p.y), ks = pts.map((p) => p.k);
+    let lo = 0, hi = 0;
+    pts.forEach((p, i) => {
+      while (pts[lo].s < p.s - lissage) lo++;
+      while (hi < pts.length - 1 && pts[hi + 1].s <= p.s + lissage) hi++;
+      let sy = 0, sk = 0, sw = 0;
+      for (let j = lo; j <= hi; j++) { const w = 1 - Math.abs(pts[j].s - p.s) / lissage + 1e-6; sy += ys[j] * w; sk += ks[j] * w; sw += w; }
+      p.y = sy / sw; p.k = sk / sw;
+    });
+  }
+  pts.forEach((p, i) => {
+    const a0 = pts[Math.max(0, i - 1)], a1 = pts[Math.min(pts.length - 1, i + 1)];
+    p.pente = a1.s > a0.s ? (a1.y - a0.y) / (a1.s - a0.s) : 0;
+  });
 
-  /** Point du chemin à la distance s (m), décalé de d (m, + = à gauche) → { x, z, cap, largeur, s, nx, nz, tx, tz, i }. */
+  /**
+   * Point du chemin à la distance s (m), décalé de d (m, + = à gauche) → { x, z, y (hauteur de l'eau), pente (dy/ds),
+   * courant (0…1 : part du courant des toboggans), cap, largeur, s, nx, nz, tx, tz, i }.
+   */
   function a(s, d = 0) {
     s = Math.max(0, Math.min(longueur, s));
     let lo = 0, hi = pts.length - 1;
     while (hi - lo > 1) { const mi = (lo + hi) >> 1; if (pts[mi].s <= s) lo = mi; else hi = mi; }
     const p = pts[lo], q = pts[hi], f = q.s > p.s ? (s - p.s) / (q.s - p.s) : 0;
     const cp = p.cap + (q.cap - p.cap) * f, tx = Math.sin(cp), tz = Math.cos(cp), nx = Math.cos(cp), nz = -Math.sin(cp);
-    return { x: p.x + (q.x - p.x) * f + nx * d, z: p.z + (q.z - p.z) * f + nz * d, cap: cp, largeur: p.largeur + (q.largeur - p.largeur) * f, s, nx, nz, tx, tz, i: lo };
+    return { x: p.x + (q.x - p.x) * f + nx * d, z: p.z + (q.z - p.z) * f + nz * d, y: p.y + (q.y - p.y) * f, pente: p.pente + (q.pente - p.pente) * f,
+      courant: p.k + (q.k - p.k) * f, cap: cp, largeur: p.largeur + (q.largeur - p.largeur) * f, s, nx, nz, tx, tz, i: lo };
   }
 
   /** Projection d'un point (x, z) sur un segment du chemin → { s, d, dist, f }. */
@@ -91,10 +115,48 @@ export function creerChemin(morceaux, { x = 0, z = 0, cap = 0, largeur = 8, pas 
     const n = Math.max(1, Math.ceil((s1 - s0) / ecart)), out = [];
     for (let k = 0; k <= n; k++) {
       const s = s0 + ((s1 - s0) * k) / n, p = a(s), d = cote * (p.largeur / 2 - retrait);
-      out.push({ x: p.x + p.nx * d, z: p.z + p.nz * d, s, cap: p.cap, nx: p.nx * cote, nz: p.nz * cote, largeur: p.largeur });
+      out.push({ x: p.x + p.nx * d, z: p.z + p.nz * d, y: p.y, s, cap: p.cap, nx: p.nx * cote, nz: p.nz * cote, largeur: p.largeur });
     }
     return out;
   }
 
-  return { points: pts, longueur, pas, a, localiser, distanceEau, berge };
+  /**
+   * Hauteur de l'eau partout : une grille (une case tous les `pasGrille` m) où chaque case prend la hauteur du point du
+   * chemin le plus proche ; lue en mélangeant les 4 cases voisines (rapide : les boules du nuage la lisent à chaque image).
+   * Au-delà de la grille : la case du bord. → fonction (x, z) → hauteur (m).
+   */
+  function grilleEau({ pasGrille = 1, marge = 30 } = {}) {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const p of pts) { const r = p.largeur / 2 + marge; x0 = Math.min(x0, p.x - r); x1 = Math.max(x1, p.x + r); z0 = Math.min(z0, p.z - r); z1 = Math.max(z1, p.z + r); }
+    const nx = Math.ceil((x1 - x0) / pasGrille) + 1, nz = Math.ceil((z1 - z0) / pasGrille) + 1;
+    const loin = new Float32Array(nx * nz).fill(Infinity), val = new Float32Array(nx * nz);
+    for (const p of pts) {
+      const r = p.largeur / 2 + marge;
+      const i0 = Math.max(0, Math.floor((p.x - r - x0) / pasGrille)), i1 = Math.min(nx - 1, Math.ceil((p.x + r - x0) / pasGrille));
+      const j0 = Math.max(0, Math.floor((p.z - r - z0) / pasGrille)), j1 = Math.min(nz - 1, Math.ceil((p.z + r - z0) / pasGrille));
+      for (let j = j0; j <= j1; j++) {
+        const dz = z0 + j * pasGrille - p.z;
+        for (let i = i0; i <= i1; i++) {
+          const dx = x0 + i * pasGrille - p.x, d2 = dx * dx + dz * dz, c = j * nx + i;
+          if (d2 < loin[c]) { loin[c] = d2; val[c] = p.y; }
+        }
+      }
+    }
+    // Cases loin de tout (plus de `marge` m du chenal, par ex. au milieu d'une boucle) : hauteur du point le plus proche,
+    // cherché parmi un point sur 4 (sinon le sol y ferait une marche).
+    const quelques = pts.filter((p, i) => i % 4 === 0);
+    for (let c = 0; c < val.length; c++) {
+      if (loin[c] !== Infinity) continue;
+      const cx = x0 + (c % nx) * pasGrille, cz = z0 + Math.floor(c / nx) * pasGrille;
+      let best = Infinity;
+      for (const p of quelques) { const d2 = (cx - p.x) ** 2 + (cz - p.z) ** 2; if (d2 < best) { best = d2; val[c] = p.y; } }
+    }
+    return (x, z) => {
+      const u = Math.max(0, Math.min(nx - 1.001, (x - x0) / pasGrille)), w = Math.max(0, Math.min(nz - 1.001, (z - z0) / pasGrille));
+      const i = Math.floor(u), j = Math.floor(w), fu = u - i, fw = w - j, c = j * nx + i;
+      return (val[c] * (1 - fu) + val[c + 1] * fu) * (1 - fw) + (val[c + nx] * (1 - fu) + val[c + nx + 1] * fu) * fw;
+    };
+  }
+
+  return { points: pts, longueur, pas, a, localiser, distanceEau, berge, grilleEau };
 }

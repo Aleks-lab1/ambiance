@@ -105,6 +105,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
   }
 
   let radeau = null, info = { immersion: 0, profondeur: 0 }, ploufs = 0;
+  const ici = { courant: { x: 0, z: 0 }, pente: { x: 0, z: 0 }, entrainement: 0, indice: 0, s: 0, vitesse: 0, angle: 0 }; // l'eau sous le radeau (eauIci)
   const vAvant = { x: 0, z: 0 }; // vitesse du radeau juste avant le pas (choc contre un mur)
   let contre = false, dernierChoc = -Infinity, chocs = 0, tempsPas = 0;
   const avant = { p: new THREE.Vector3(), q: new THREE.Quaternion() }, apres = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
@@ -124,6 +125,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     contre = false;
     info = { immersion: 0, profondeur: 0 };
     suivi = chemin.localiser(place.x, place.z, chemin.a(place.s ?? 0).i, 8);
+    ici.indice = suivi.indice;
     suiviVue = { ...suivi };
     photo(avant); photo(apres);
   }
@@ -377,6 +379,16 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     contre = touche;
   }
 
+  // L'eau là où est le radeau (SPEC.md §32) : sur un toboggan, elle coule dans le sens du chenal (config.eau.courant) et
+  // la pente fait glisser le radeau ; ailleurs, eau calme (rien). Objets réutilisés à chaque pas.
+  function eauIci() {
+    const t = radeau.corps.translation(), l = chemin.localiser(t.x, t.z, ici.indice, 6), p = chemin.a(l.s);
+    const vc = cfg.eau.courant.vitesse * p.courant, ga = (cfg.eau.pente * cfg.physique.gravite * -p.pente) / (1 + p.pente * p.pente);
+    ici.indice = l.indice; ici.s = l.s; ici.vitesse = vc; ici.entrainement = cfg.eau.courant.entrainement * p.courant; ici.angle = (Math.atan(-p.pente) * 180) / Math.PI;
+    ici.courant.x = p.tx * vc; ici.courant.z = p.tz * vc; ici.pente.x = p.tx * ga; ici.pente.z = p.tz * ga;
+    return ici;
+  }
+
   /** Un pas de physique (durée fixe dt). */
   function pas(dt) {
     if (eclatement) { // le radeau a éclaté : seuls les obstacles bougent, le chrono continue
@@ -389,7 +401,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     }
     photo(avant);
     const sec = info.immersion === 0;
-    info = flottaison(radeau, cfg, niveau.eau);
+    info = flottaison(radeau, cfg, niveau.eau, eauIci());
     // Chaque joueur glisse le long du bord (joystick gauche/droite) ; s'il pète, la poussée part de sa place.
     joueurs.forEach((j, i) => { if (majJoueur(j, dt, cfg, lire(i), joueurs)) pousser(radeau.corps, cfg, j.angle); });
     if (!silence) sons.joueurs(joueurs, lu);
@@ -635,6 +647,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     else if (mode === 'titre') cameraTitre();
     else { camera(dt, pos, dt === 0 || camNeuve); camNeuve = false; }
     niveau.dessin(alpha); // obstacles qui bougent, entre deux pas
+    if (mode !== 'titre') niveau.anime(dt); // traînées du courant (figées sur l'écran titre)
     if (eclat < 1) {
       eclat = Math.min(1, eclat + dt / 0.8);
       anneau.scale.setScalar(1.6 + eclat * 3);
@@ -674,6 +687,8 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     course: () => ({ progression: progression(suivi.s), passes, chrono, parti: chronoParti, arrivee, morts, eclatements, eclate: !!eclatement, s: suivi.s, d: suivi.d,
       depart: parcours.depart.s, ligne: parcours.arrivee, points: parcours.points.map((p) => p.s), barre: cfg.parcours.barre.slice() }),
     retour: surRetour,
+    /** Tests : l'eau sous le radeau : hauteur (m), pente (degrés, > 0 = descend), vitesse du courant (m/s, 0 = eau calme). */
+    eauIci: () => { const i = eauIci(), t = radeau.corps.translation(); return { hauteur: niveau.eau(t.x, t.z), pente: i.angle, courant: i.vitesse, s: i.s }; },
     /** Tests : pose le radeau sur le chemin (s, d en m), à `hauteur` m au-dessus de l'eau, tourné dans le sens du chenal. */
     placerRadeau(s, d = 0, hauteur = 0.2) { const p = surChemin(s, d); lacher(0, { ...p, s }, hauteur); camNeuve = true; },
     chemin,
