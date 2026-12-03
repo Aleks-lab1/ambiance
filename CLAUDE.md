@@ -25,7 +25,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/radeau/` | **Jeu du radeau en 3D** (en construction, page `#/radeau`) : voir « Jeu du radeau en 3D » |
 | `vendor/3d/` | Moteur 3D : Three.js 0.183.2 (`three.module.min.js` + `three.core.min.js`, MIT) et Rapier 3D 0.19.3 (`rapier.mjs`, WebAssembly inclus, Apache 2.0), licences à côté. Chargés seulement par la page du radeau |
 | `assets/sons/` | Sons des pets du radeau : **fichiers audio de l'utilisateur** (`shortfart1-3.wav`, `longfart.wav`, `pffffart.wav`, copiés sans modification), crédits dans `assets/sons/CREDITS.md` (source et licence « à compléter »). Chargés seulement par la page du radeau |
-| `docs/` | Documents de travail (pas dans l'appli, ni dans le service worker) : `docs/fart-together/SPEC.md` (spec validée du jeu du radeau) |
+| `docs/` | Documents de travail (pas dans l'appli, ni dans le service worker) : `docs/fart-together/SPEC.md` (spec validée du jeu du radeau), `docs/fart-together/PARCOURS.md` (analyse du parcours de la démo, section par section, questions) |
 | `fonts/` | Police **Fredoka** (600, 700, licence OFL dans `OFL.txt`) pour les titres des cases de l'accueil |
 | `scripts/` | `gen-sw.mjs` (service worker), `gen-mots.mjs` (dictionnaire), `argot.txt` (argot/verlan ajoutés à la main), `gen-images.mjs` (images des jeux, compositions dans `images/scenes.mjs`, silhouettes game-icons.net dans `images/icons/` + `CREDITS.md`), `gen-icons.mjs` + `icons-map.mjs` (icônes de l'interface : table emoji → icône) |
 | `css/style.css` | Toute la feuille de style |
@@ -243,7 +243,9 @@ export const monJeuOnline = {
   vidéo décrites, mesures de couleurs, questions et **réponses validées de l'utilisateur** en fin de fichier). Une info manque ou
   est floue → poser la question, ne pas deviner. Notre propre nom et nos propres personnages « dans le même style » (pas de copie).
   Prévu en **TV Mode et en Online** ; un seul gros bouton (péter) ; les personnages **glissent autour du bord** du radeau.
-- Étape suivante : **les niveaux** (vrai parcours, obstacles, collisions : poser les questions d'abord). Étape faite :
+- Étape suivante : **les niveaux** (vrai parcours, obstacles, collisions : poser les questions d'abord). Partie 1 faite :
+  **analyse du parcours** dans `docs/fart-together/PARCOURS.md` (vidéo de l'utilisateur = record de la démo, jamais copiée
+  dans le projet ; 8 sections, obstacles, inconnues, questions, ordre de construction) : attendre les réponses avant de coder. Étape faite :
   **l'interface** (SPEC.md §26 et §27, voir « Interface du radeau » plus bas), après **les sons** (SPEC.md §24, pets
   remplacés par les fichiers de l'utilisateur §25, voir « Sons du radeau » plus bas), le **design 2/2, radeau, eau, écume,
   décor du niveau 1** (§23 : visuel seulement, collisions inchangées ; défauts notés pour l'étape des niveaux et des

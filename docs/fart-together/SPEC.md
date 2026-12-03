@@ -1,6 +1,6 @@
 # SPEC : recréer « Fart Together » dans Ambiance
 
-**Statut : validée par l'utilisateur (réponses en sections 14 à 25 et 27). Étape interface faite (section 27). Étape suivante : les niveaux.**
+**Statut : validée par l'utilisateur (réponses en sections 14 à 25 et 27). Étape interface faite (section 27). Étape en cours : les niveaux (section 28 : analyse du parcours dans `PARCOURS.md`, questions en attente).**
 
 Légende utilisée partout dans ce document :
 
@@ -1094,3 +1094,12 @@ Mesuré sur la vidéo (image de 2542 × 1410), toujours au même endroit d'une i
 - **Meilleur temps : un seul**, commun à tous les nombres de joueurs (déjà le cas).
 - **Départ 0,45 s après que tout le monde est prêt** : validé (déjà le cas).
 - **Nom « Pétaradeau » : gardé.**
+
+## 28. Étape niveaux, partie 1 : analyse du parcours (sans code)
+- Source : la vidéo du parcours complet de l'utilisateur (deux fichiers, **non copiés dans le projet**) = le **record de la
+  démo à 4 joueurs** (2 min 43,71 s, aucune mort). Images extraites avec ffmpeg hors du projet.
+- Tout est dans **`docs/fart-together/PARCOURS.md`** : 8 sections (une par point de passage), largeurs en radeaux,
+  virages, pentes et courant, obstacles et leur mouvement, décor, points de passage ; liste des 19 types d'obstacles ;
+  ce que la vidéo ne permet pas de savoir ; **11 questions** ; ordre de construction proposé.
+- À noter : les traits de la barre de cette vidéo (13,5 / 23,8 / 40,4 / 50,3 / 58,4 / 65,1 / 83,2 %) ne sont pas ceux de
+  la section 26 (autre vidéo, sans doute le jeu complet). Rien n'est changé dans le jeu avant les réponses.
