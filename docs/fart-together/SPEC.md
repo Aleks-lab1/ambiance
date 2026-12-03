@@ -1088,3 +1088,9 @@ Mesuré sur la vidéo (image de 2542 × 1410), toujours au même endroit d'une i
   approximatives).
 - **Barre du haut d'Ambiance, joystick et bouton « Péter »** gardés : ils n'existent pas dans le jeu de référence (jeu sur
   ordinateur).
+
+### Réponses de l'utilisateur après l'étape interface
+- **Musique : en pause pendant la pause** (aujourd'hui elle continue : à changer à la prochaine étape où l'on code).
+- **Meilleur temps : un seul**, commun à tous les nombres de joueurs (déjà le cas).
+- **Départ 0,45 s après que tout le monde est prêt** : validé (déjà le cas).
+- **Nom « Pétaradeau » : gardé.**
