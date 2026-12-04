@@ -307,7 +307,7 @@ export const monJeuOnline = {
   **croix directionnelle** `manette.croix` = boutons 14/15, qui s'ajoute au joystick), clavier de
   secours J1 **A/D** + Espace (A et non Q : réponse de l'utilisateur, §31), J2 flèches + Entrée, J3 F/H + G, J4 J/L + K ; joystick (bas gauche, ne bouge qu'à l'horizontale) et
   bouton « Péter » (bas droite) à l'écran = joueur 1. **Outils de réglage cachés** (panneau, « Relâcher
-  le radeau », curseurs de calibration) sauf avec `?debug=1` (`/?debug=1#/radeau` ou `#/radeau?debug=1` : `parseHash` ignore la partie `?…` du hash et
+  le radeau », curseurs de calibration, liste « Commencer au point » = `allerAuPoint(n)` du moteur, sans mort) sauf avec `?debug=1` (`/?debug=1#/radeau` ou `#/radeau?debug=1` : `parseHash` ignore la partie `?…` du hash et
   `urlFor` la garde). Le radeau tombe dans l'eau et flotte. Page ouverte par Réglages →
   « 🚢 Radeau 3D (en construction) » (ou `#/radeau`), écran `RADEAU_META` de `app.js` (comme `local`/`online` : pas un jeu du catalogue).
 - Fichiers : `config.js` (**tous les réglages** : physique, radeau, eau, joueurs, pets, caméra, rendu, commentés en français),

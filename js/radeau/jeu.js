@@ -342,6 +342,13 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
    * a pas), lâché d'un peu haut, tourné dans le sens du chenal. Les joueurs gardent leur place et leurs fesses ; le chrono
    * continue (PROVISOIRE : la vidéo ne montre aucune mort).
    */
+  /** Outil de test (?debug=1) : le radeau est posé au point de passage n (0 = départ), les points d'avant comptent comme passés. */
+  function allerAuPoint(n) {
+    if (mode !== 'jeu') return;
+    passes = Math.max(0, Math.min(parcours.points.length, n));
+    lacher(0, passes ? parcours.points[passes - 1] : parcours.depart, cfg.parcours.retour.hauteur);
+    camNeuve = true;
+  }
   function mourir() {
     morts++;
     lacher(0, passes ? parcours.points[passes - 1] : parcours.depart, cfg.parcours.retour.hauteur);
@@ -525,6 +532,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     installer(liste);
     nouvelleCourse();
     ui = creerInterface(conteneur, { cfg, nbJoueurs: liste.length, debug, onPause: surPause, onRetour: surRetour,
+      points: parcours.points.map((p) => p.nom), onAllerAuPoint: allerAuPoint,
       onLacher: () => lacher(cfg.radeau.relacherInclinaison * (Math.random() * 2 - 1), { ...surChemin(suivi.s, suivi.d), s: suivi.s }) }); // relâché là où il est
     hud = creerHud(conteneur, { cfg, noms: liste.map((_, i) => cfg.interface.pseudos[i]), points: cfg.parcours.barre, onPause: surPause, onRetour: surRetour });
     sons.pause(false);
@@ -705,6 +713,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     chemin,
     niveau: () => ({ murs: niveau.murs, longueur: chemin.longueur, obstacles: niveau.obstacles.nombre, hippos: formesHippos.length }),
     obstacles: () => niveau.obstacles.etat(tempsPas),
+    allerAuPoint,
     /** Tests : caméra (distance au radeau utilisée, m ; position). */
     camera: () => ({ distance: distanceCamera(), x: cam.position.x, y: cam.position.y, z: cam.position.z }),
     /** Tests : l'éclatement en cours (null sinon) : temps écoulé, cause ({ obstacle, par : 'radeau' | 'hippo' }), morceaux (en l'air / dans l'eau), hippos (hauteur, eau). */

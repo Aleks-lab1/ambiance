@@ -286,6 +286,13 @@ run(async () => {
   check(curTextes.length === 5 && /Puissance des pets\s*× 2\.35/.test(curTextes[0]) && /Vitesse du courant\s*6\.6 m\/s/.test(curTextes[1]) && /Période du pendule\s*9\.0 s/.test(curTextes[2])
     && /Résistance de l'eau\s*× 0\.30 \(−70 %\)/.test(curTextes[3]) && /Distance de la caméra\s*7\.5 m/.test(curTextes[4]),
     `panneau ?debug=1 : 5 curseurs avec leur valeur (${curTextes.map((t) => t.replace(/\s+/g, ' ')).join(' | ')})`, curTextes);
+  // Outil de test (?debug=1, SPEC.md §36) : « Commencer au point » pose le radeau au point choisi, sans compter de mort.
+  const choixPoint = page.getByRole('combobox', { name: 'Commencer au point' });
+  const cp = { options: await choixPoint.locator('option').allInnerTexts() };
+  await choixPoint.selectOption('3'); cp.p3 = await page.evaluate(() => window.__radeau.course());
+  await choixPoint.selectOption('0'); cp.dep = await page.evaluate(() => window.__radeau.course());
+  check(cp.options.join() === 'Départ,Point 1,Point 2,Point 3,Point 4' && cp.p3.passes === 3 && Math.abs(cp.p3.s - cp.p3.points[2]) < 0.5 && cp.p3.morts === 0 && cp.dep.passes === 0,
+    `« Commencer au point » (?debug=1) : point 3 → radeau à ${cp.p3.s.toFixed(1)} m, 3 points passés, aucune mort ; retour au départ`, cp);
   const regle = async (nom, v) => { await page.getByRole('slider', { name: nom }).fill(String(v)); return page.evaluate(async () => { const C = (await import('/js/radeau/config.js')).CONFIG; return { puissance: C.pets.puissance, courant: C.eau.courant.vitesse, pendule: C.obstacles.pendule.periode, resistance: C.eau.resistance }; }); };
   const cr = { puissance: await regle('Puissance des pets', 2.25), courant: await regle('Vitesse du courant', 5.2), pendule: await regle('Période du pendule', 5.5), resistance: await regle('Résistance de l\'eau', 0.4) };
   cr.textes = await curs.allInnerTexts();

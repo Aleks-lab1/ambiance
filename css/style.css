@@ -1837,6 +1837,7 @@ body.tv-mode #toasts { top: auto; bottom: 24px; font-size: clamp(15px, 1.2vw, 26
 .r3d-curseur span { opacity: .7; font-weight: 700; }
 .r3d-curseur b { font-size: 13px; }
 .r3d-curseur input { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: #2b1f45; touch-action: pan-x; }
+.r3d-curseur select { grid-column: 1 / -1; width: 100%; margin: 2px 0 0; font: inherit; font-size: 13px; padding: 3px 6px; border-radius: 8px; }
 .r3d-lacher { position: absolute; left: 12px; top: 12px; }
 /* Commandes du joueur : joystick en bas à gauche, gros bouton (péter, à maintenir) en bas à droite. */
 .r3d-stick { position: absolute; left: 18px; bottom: 18px; width: 132px; height: 132px; border-radius: 50%; touch-action: none; cursor: grab;

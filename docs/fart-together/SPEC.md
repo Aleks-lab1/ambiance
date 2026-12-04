@@ -2177,3 +2177,10 @@ du parcours est décalé de 6 m (rien d'autre ne change).
 Aucune question bloquante. Quand tu auras essayé : le mouvement des demi-anneaux te va-t-il (roue qui tourne sans
 arrêt, 20°/s) ? Faut-il qu'ils soient plus dangereux (aujourd'hui, un joueur seul à l'arrière passe toujours) ? Et la
 distance de la caméra au curseur.
+
+### Ajout : « Commencer au point » (outil de test, panneau `?debug=1`)
+Demande de l'utilisateur : choisir sur quel point commencer pour faire les tests. Une liste « Commencer au point »
+(Départ, Point 1 à 4) sous les curseurs : le radeau est posé au point choisi comme après un « retour au dernier point »,
+les points d'avant comptent comme passés, **sans compter de mort** (chrono inchangé). « Retour au dernier point » repart
+ensuite de ce point. Vérifié : point 3 → 249 m, 3 points passés ; point 4 → 408 m ; Départ ; parti du point 2, le retour
+y ramène. Seulement avec `?debug=1` (pas dans le jeu normal).

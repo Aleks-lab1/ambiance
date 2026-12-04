@@ -12,7 +12,7 @@
 // Aucune jauge à l'écran : la jauge de gaz est sur chaque personnage (ses fesses rougissent).
 import { h, setText } from '../ui.js';
 
-export function creerInterface(conteneur, { cfg, nbJoueurs = 1, onLacher, onPause = () => {}, onRetour = () => {}, debug = false }) {
+export function creerInterface(conteneur, { cfg, nbJoueurs = 1, onLacher, points = [], onAllerAuPoint = () => {}, onPause = () => {}, onRetour = () => {}, debug = false }) {
   const vide = () => ({ x: 0, pete: false });
   const toucher = vide(), manettes = Array.from({ length: nbJoueurs }, vide), clavier = Array.from({ length: nbJoueurs }, vide);
   const lu = Array.from({ length: nbJoueurs }, vide);
@@ -49,6 +49,11 @@ export function creerInterface(conteneur, { cfg, nbJoueurs = 1, onLacher, onPaus
     }),
     // Distance de la caméra (SPEC.md §36) : du radeau à la caméra ; plus petit = zoom plus serré.
     curseur('Distance de la caméra', 4, 14, 0.1, () => cfg.camera.distance, (v) => { cfg.camera.distance = v; }, (v) => `${v.toFixed(1)} m`));
+  // Commencer à un point de passage (outil de test, ?debug=1) : le radeau est posé à ce point comme après un « retour au
+  // dernier point » (sans compter de mort) ; les points d'avant comptent comme passés. Chrono et morts inchangés.
+  const choixPoint = h('select', { 'aria-label': 'Commencer au point', onchange: (e) => { onAllerAuPoint(Number(e.target.value)); e.target.blur(); } },
+    h('option', { value: 0 }, 'Départ'), ...points.map((nom, i) => h('option', { value: i + 1 }, nom.replace(/^point/, 'Point'))));
+  curseurs.append(h('label', { class: 'r3d-curseur' }, h('span', null, 'Commencer au point'), choixPoint));
   panneau.append(curseurs);
 
   // ---------- Écran tactile (joueur 1) : joystick qui ne bouge qu'à l'horizontale, gros bouton maintenu ----------
