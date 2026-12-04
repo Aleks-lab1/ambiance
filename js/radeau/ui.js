@@ -8,7 +8,7 @@
 // - Pause (SPEC.md §27) : touche Échap ou bouton Start d'une manette → onPause() (le bouton à l'écran est dans hud.js).
 // - Retour au dernier point de passage : touche R (config.parcours.retour.touche) → onRetour() (bouton tactile : hud.js).
 // - Outils de réglage, cachés par défaut (adresse avec ?debug=1) : panneau de mesures, curseurs de calibration (puissance
-//   des pets, vitesse du courant, période du pendule : SPEC.md §34) et bouton « Relâcher le radeau ».
+//   des pets, vitesse du courant, période du pendule, résistance de l'eau : SPEC.md §34 et §35) et bouton « Relâcher le radeau ».
 // Aucune jauge à l'écran : la jauge de gaz est sur chaque personnage (ses fesses rougissent).
 import { h, setText } from '../ui.js';
 
@@ -41,7 +41,12 @@ export function creerInterface(conteneur, { cfg, nbJoueurs = 1, onLacher, onPaus
   const curseurs = h('div', { class: 'r3d-curseurs' },
     curseur('Puissance des pets', 0.5, 3, 0.05, () => cfg.pets.puissance, (v) => { cfg.pets.puissance = v; }, (v) => `× ${v.toFixed(2)}`),
     curseur('Vitesse du courant', 0, 8, 0.1, () => cfg.eau.courant.vitesse, (v) => { cfg.eau.courant.vitesse = v; }, (v) => `${v.toFixed(1)} m/s`),
-    curseur('Période du pendule', 3, 16, 0.5, () => cfg.obstacles.pendule.periode, (v) => { cfg.obstacles.pendule.periode = v; }, (v) => `${v.toFixed(1)} s`));
+    curseur('Période du pendule', 3, 16, 0.5, () => cfg.obstacles.pendule.periode, (v) => { cfg.obstacles.pendule.periode = v; }, (v) => `${v.toFixed(1)} s`),
+    // Résistance de l'eau (SPEC.md §35) : multiplie le freinage du radeau par l'eau (glisse et rotation) ; 1 = celui d'avant.
+    curseur('Résistance de l\'eau', 0.2, 1.5, 0.05, () => cfg.eau.resistance, (v) => { cfg.eau.resistance = v; }, (v) => {
+      const pc = Math.round((v - 1) * 100);
+      return `× ${v.toFixed(2)}${pc ? ` (${pc > 0 ? '+' : '−'}${Math.abs(pc)} %)` : ''}`;
+    }));
   panneau.append(curseurs);
 
   // ---------- Écran tactile (joueur 1) : joystick qui ne bouge qu'à l'horizontale, gros bouton maintenu ----------

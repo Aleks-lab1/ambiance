@@ -1853,3 +1853,220 @@ c'est le temps de trajet à fond. Il faut y ajouter les attentes (en moyenne ≈
 ### Questions à l'utilisateur
 Aucune question bloquante. Quand tu auras essayé avec les curseurs, donne-moi les trois valeurs (puissance, courant,
 période du pendule) ; je les mets dans `config.js` et je refais les mesures de réussite avec.
+
+## 35. Valeurs retenues aux curseurs ; résistance de l'eau (le radeau glisse plus longtemps), PROVISOIRE, à valider
+
+### Retour de l'utilisateur après avoir essayé les curseurs
+- Valeurs retenues : **puissance des pets ×2,35**, **vitesse du courant 6,6 m/s**, **période du pendule 9 s
+  (inchangée)**. À mettre dans `config.js`.
+- Nouveau réglage : **après un pet, le radeau freine trop fort dans l'eau** ; il doit glisser plus longtemps.
+  1. réduire la résistance (frottement) de l'eau sur le radeau, **en glisse ET en rotation**, avec **un seul paramètre**
+     dans `config.js`, en commençant par **environ -35 % de freinage** ;
+  2. un curseur **« Résistance de l'eau »** dans le panneau `?debug=1`, avec la valeur affichée, pour régler en direct ;
+  3. **ne pas toucher** à la poussée des pets ni au courant : seul le freinage change ;
+  4. le radeau doit **rester contrôlable** : s'arrêter en quelques secondes si on ne fait rien (hors courant), sans partir
+     en toupie ;
+  5. refaire tourner le pilote automatique (1 et 4 joueurs), tableau avant / après des taux de réussite et des temps par
+     section ; rééquilibrer **seulement** les obstacles devenus trop faciles ou trop durs (cible : environ 1 réussite sur
+     3 seul ; croix de la section 1 : une sur deux) ;
+  6. tout noter ici ; **ne pas passer à la partie 2 de l'étape 5**.
+
+### 1. Valeurs retenues (`config.js`)
+
+| Réglage | Avant (§34) | Maintenant |
+|---|---|---|
+| `pets.puissance` (puissance des pets) | × 1,5 | **× 2,35** |
+| `eau.courant.vitesse` (courant des toboggans) | 3,5 m/s | **6,6 m/s** |
+| `obstacles.pendule.periode` (pendule) | 9 s | **9 s** (inchangée) |
+
+### 2. Un seul réglage de freinage : `eau.resistance`
+- `eau.resistance = 0.65` (PROVISOIRE : -35 % pour commencer, comme demandé). Il multiplie les deux freinages du radeau
+  par l'eau : en glisse (`traineeDeplacement`, 0,6 par seconde) **et** en rotation (`traineeRotation`, 1,2 par seconde).
+  1 = le freinage d'avant.
+- **Ne change pas** : la poussée des pets (`pets.force × pets.puissance`), le courant des toboggans (sa vitesse et la
+  force avec laquelle l'eau qui coule entraîne le radeau, `courant.entrainement` : sur un toboggan, le radeau suit
+  l'eau comme avant), la pente, les rebonds et le roulis (`amortissement`), le freinage dans l'air.
+- Le radeau perd sa vitesse en exp(-k t) ; k vaut maintenant 0,65 fois celui d'avant : il glisse **1/0,65 ≈ 1,5 fois
+  plus loin** et sa vitesse de pointe pendant un long pet monte d'autant (en pratique, le blocage des fesses au bout de
+  3 s de pet l'arrête avant).
+
+### 3. Curseur « Résistance de l'eau » (panneau `?debug=1`)
+Quatrième curseur, sous les trois du §34 :
+
+| Curseur | Plage | Valeur de départ (`config.js`) | Ce qu'il change |
+|---|---|---|---|
+| Résistance de l'eau | × 0,20 à × 1,50 (pas 0,05) | × 0,65 (affiché « × 0.65 (−35 %) ») | `eau.resistance` |
+
+- Comme les autres : agit tout de suite, en pleine partie ; pas enregistré (en rechargeant la page, on revient à
+  `config.js`) ; invisible sans `?debug=1`. Les trois autres affichent maintenant « × 2.35 », « 6.6 m/s », « 9.0 s ».
+
+### 4. Correction en passant : le freinage de la rotation avec 4 joueurs
+- En mesurant la toupie, j'ai trouvé une erreur (déjà là avant) : Rapier donne l'inertie du radeau chargé **dans ses
+  propres axes** (axes principaux), qu'il range parfois autrement que ceux du radeau. Avec **4 joueurs répartis**, l'axe
+  vertical est son troisième axe ; le code prenait le deuxième (un axe couché, inertie deux fois plus petite). Résultat :
+  **à 4, la rotation sur l'eau était freinée deux fois trop peu** (radeau lancé en toupie : il tournait encore 4,7 s,
+  contre 2,6 s seul).
+- Corrigé : le freinage de la rotation se calcule maintenant dans ces axes principaux. Seul ou à 4, le radeau s'arrête de
+  tourner pareil. Sans cette correction, avec -35 % de freinage, le radeau à 4 aurait tourné 6,7 s (0,9 tour) : la
+  « toupie » que tu ne voulais pas.
+- Rien d'autre ne change : seul, les axes sont ceux du radeau (mesure identique avant / après la correction).
+
+### 5. Toujours contrôlable : arrêt sans rien faire (eau calme)
+Mesures dans le grand bassin de la section 3 (eau calme, obstacles retirés), radeau lancé puis plus aucune commande :
+
+| Mesure | Résistance 1 (avant) | **0,65 (maintenant)** |
+|---|---|---|
+| Lancé à 4 m/s : vitesse divisée par 2 au bout de | 1,1 s | **1,7 s** |
+| Lancé à 4 m/s : arrêté (moins de 0,2 m/s) au bout de | 4,8 s | **7,3 s** (1 m/s après 3,4 s, 0,5 m/s après 5 s) |
+| Lancé à 4 m/s : distance parcourue | 6,1 m | **9,2 m** |
+| Lancé en toupie à 3 rad/s (≈ un demi-tour par seconde) : ne tourne plus (moins de 0,1 rad/s) au bout de | 2,6 s, 0,35 tour (à 4 : 4,7 s, 0,63 tour, voir 4.) | **3,9 s, 0,52 tour** (seul ou à 4) |
+| Un joueur seul pète à fond jusqu'au blocage (× 2,35) : vitesse atteinte | 4,3 m/s | **5,5 m/s** |
+| … puis lâche tout : arrêté au bout de | 7,9 s | **11,1 s** |
+| … distance totale (pet + glisse) | 15 m | **23 m** |
+
+- Le freinage est proportionnel au poids : seul ou à 4, le radeau lancé à la même vitesse s'arrête pareil (mesuré).
+  À 4, un pet de tous ensemble va bien plus vite (≈ 12 m/s à × 2,35) : le bassin est trop court pour mesurer l'arrêt.
+- Le radeau ne part pas en toupie : moins d'un tour, puis plus rien.
+
+Deux effets à connaître (mesurés, rien changé) :
+
+| Mesure | §34 (× 1,5, courant 3,5 m/s, résistance 1) | × 2,35 et 6,6 m/s, résistance 1 | **Maintenant (résistance 0,65)** |
+|---|---|---|---|
+| Appui court (0,15 s), radeau à l'arrêt : distance glissée | 0,46 m | 0,72 m | **0,99 m** |
+| Radeau posé en haut du toboggan de la section 3, personne ne pète | il s'arrête dans le bassin, 3,2 m après le bas du toboggan | il arrive en bas à 6,9 m/s et glisse jusqu'à la **première croix** du bassin (8 m plus loin) : éclaté | pareil : **première croix**, éclaté |
+
+- L'appui court fait toujours « à peine » bouger le radeau (moins d'un tiers de sa largeur), mais 2 fois plus qu'au §34.
+- Le toboggan : le **courant à 6,6 m/s** lance le radeau jusqu'à la croix, même avec l'ancien freinage ; la résistance
+  0,65 seule le ferait aussi (avec le courant du §34, 3,5 m/s : il arrive à 4 m/s et glisse jusqu'à la croix). Il faut
+  donc piloter (freiner ou s'écarter) en arrivant dans le bassin. Je n'ai rien changé (tu as choisi ce courant et tu m'as
+  demandé de ne pas y toucher).
+
+### 6. Taux de réussite au pilote automatique : avant / après
+**Méthode** (la même qu'au §34) : radeau posé à l'arrêt avant l'obstacle, départ à un moment au hasard dans le mouvement
+de l'obstacle (20 départs répartis sur une période), trajectoire fixe. Réussi = passé sans éclater. Ce sont des
+**plafonds** (joueur « parfait »).
+- **Avant** = les valeurs retenues (× 2,35, courant 6,6 m/s, pendule 9 s) avec le freinage d'avant (résistance 1, et
+  l'erreur de rotation à 4 joueurs). **Après** = les mêmes avec la résistance 0,65 (et l'erreur corrigée). Pour
+  mémoire, la colonne du §34 (× 1,5, courant 3,5 m/s).
+- Deux changements de la méthode, obligés par la nouvelle puissance :
+  - **le pilote ne fonce plus toujours** : à × 2,35, « à fond » tout le temps, il glisse dans les piques **quel que soit le
+    moment** à la croix de la section 1 (0 sur 20, avant comme après) et dans le slalom de la section 3. Pour ces deux
+    croix, il arrive à une vitesse choisie, comme le ferait un joueur : **3 m/s** à la croix de la section 1, **3,5 m/s**
+    dans le slalom (là, il vise aussi sa trajectoire de côté en freinant à temps pour ne pas la dépasser). Les autres
+    obstacles : à fond, comme au §34 ;
+  - le radeau est **posé 1,5 s avant le départ** (au §34 : posé, puis on attendait le bon moment) : près du bas du
+    toboggan, avec le courant à 6,6 m/s, il dérivait de plusieurs mètres pendant l'attente. Départ du slalom de la
+    section 3 : 7,5 m avant la première croix (9 m au §34 : c'était encore dans le courant du toboggan).
+
+**Un joueur seul** (sur 20) :
+
+| Obstacle | §34 (× 1,5) | Avant (× 2,35, résistance 1) | Après (× 2,35, résistance 0,65) | **Rééquilibré** |
+|---|---|---|---|---|
+| Croix de la section 1 (à gauche, arrivée à 3 m/s) | 11 (à fond) | 9 (à fond : 0) | 9 (à fond : 0) | **9** (inchangée) |
+| Pilon | 6 | 8 | 8 | **8** (inchangé) |
+| Portes en « Λ » (10 s) | 7 | 12 | 10 | **6** (± 35° au lieu de ± 30°) |
+| Croix du bassin de la section 3 (slalom) | 15 (à fond) | à fond : 20 ; à 3,5 m/s : 16 | **à fond : 0** ; à 3,5 m/s : 20 | inchangées |
+| Plaque à clous A | 7 | 7 | 8 | **8** (inchangée) |
+| Plaque à clous B | 5 | 4 | 5 | **5** (inchangée) |
+| Pendule (9 s) | 6 | 13 | 14 | **14** (9 s gardé) |
+
+**4 joueurs** (sur 20) :
+
+| Obstacle | §34 (× 1,5) | Avant | Après | **Rééquilibré** |
+|---|---|---|---|---|
+| Croix de la section 1 (arrivée à 3 m/s) | 6 (à fond) | 7 (à fond : 4) | 3 (à fond : 0) | **3** |
+| Pilon | 10 | 10 | 10 | **10** |
+| Portes en « Λ » | 7 | 8 | 7 | **4** (± 35°) |
+| Croix du bassin (slalom) | 5 (à fond) | à fond : 0 ; à 3,5 m/s : 20 | à fond : 0 ; à 3,5 m/s : 14 | inchangées |
+| Plaque à clous A | 8 | 7 | 7 | **7** |
+| Plaque à clous B | 4 | 3 | 3 | **3** |
+| Pendule (9 s) | 16 | 16 | 16 | **16** |
+
+Ce que montre le tableau :
+- **Le freinage seul change peu les obstacles à attendre** (pilon, portes, plaques, pendule : ± 2 départs sur 20). Les
+  grands écarts avec le §34 viennent de la **puissance × 2,35** que tu as choisie (pendule 6 → 13, portes 7 → 12).
+- **Ce que le freinage change vraiment : le contrôle à grande vitesse.** Dans le slalom de la section 3, le radeau seul
+  qui fonce passait toujours avec l'ancien freinage (20 sur 20) et ne passe plus jamais (0 sur 20) : il glisse trop
+  loin sur le côté et touche un bras ou un rondin. En arrivant plus doucement (3,5 m/s) et en anticipant, il passe
+  toujours (20 sur 20). C'est l'effet demandé (le radeau glisse plus longtemps) : il faut anticiper.
+- À 4, la croix de la section 1 devient plus dure (7 → 3) : le radeau à 4 hippos est large, il glisse plus, et la baie
+  laisse peu de place.
+
+### 7. Rééquilibrage (cible : ≈ 1 sur 3 seul, soit ≈ 7 sur 20 ; croix de la section 1 : ≈ 1 sur 2, soit ≈ 10 sur 20)
+- **Portes en « Λ » : ± 35° au lieu de ± 30°** (`obstacles.porte.amplitude`, PROVISOIRE ; même rythme, 10 s). À ± 30°,
+  10 sur 20 seul : trop facile. **Changer leur rythme n'y fait plus rien** : 6 s → 11, 7 s → 11, 8 s → 10, 9 s → 10,
+  10 s → 10 sur 20. L'amplitude, oui : ± 35° → **6 sur 20** (4 à 4 joueurs), ± 40° → 4, ± 45° → 3. La vidéo ne montre
+  pas tout le mouvement des portes (§31) : l'amplitude était déjà PROVISOIRE.
+- **Pendule : gardé à 9 s, comme tu l'as choisi**, même s'il est au-dessus de la cible (14 sur 20 seul). Comme pour les
+  portes, son rythme compte peu maintenant : 5 s → 11, 6 s → 11, 7 s → 12, 8 s → 13, 9 s → 14 sur 20. **Le rythme de la
+  vidéo (5 à 6 s) passe maintenant** (il fallait ≈ × 2,5 au §34 ; × 2,35 suffit). À toi de voir avec le curseur.
+- **Croix de la section 1** : 9 sur 20 seul en arrivant à 3 m/s : ≈ 1 sur 2, inchangée. Attention : **en fonçant, plus
+  personne ne passe** (0 sur 20), à cause de la puissance × 2,35 (avec l'ancien freinage aussi).
+- **Pilon** : 8 sur 20 : ≈ 1 sur 3, inchangé. **Plaques à clous** : 8 et 5 sur 20, inchangées (tu les voulais telles
+  quelles, §34).
+- **Croix du bassin de la section 3** : inchangées. Ce n'est pas un obstacle à attendre mais un slalom (il y a toujours
+  un passage de l'autre côté) : impossible en fonçant, toujours possible en anticipant. Les rendre « 1 sur 3 » voudrait
+  dire reconstruire le bassin : je ne l'ai pas fait.
+
+### 8. Temps estimés par section (pilote automatique, SANS les attentes aux obstacles qui bougent)
+Même méthode qu'au §34 : obstacles qui bougent retirés, le reste en place (bouées, rouleaux, courant) ; temps de
+trajet à fond. Il faut y ajouter les attentes (en moyenne ≈ une demi-période par obstacle qui bouge).
+
+| Section | Vidéo (groupe de 4, record) | 1 joueur : §34 (× 1,5) → avant (× 2,35, résistance 1) → **après (0,65)** | 4 joueurs : §34 → avant → **après** |
+|---|---|---|---|
+| 1 : départ → point 1 (79,7 m) | ≈ 20 s | 40,3 → 33,0 → **31,7 s** | 25,7 → 24,6 → **26,3 s** |
+| 2 : point 1 → point 2 (77,8 m) | 16 s | 38,6 → 31,6 → **30,6 s** | 27,2 → 25,4 → **31,7 s** |
+| 3 : point 2 → point 3 (91,5 m, toboggan) | 19 s | 35,5 → 24,5 → **21,1 s** | 21,0 → 21,3 → **22,2 s** |
+| 4, partie 1 : point 3 → arrivée provisoire (86,3 m) | ≈ 10 s (sans la ligne droite du pendule) | 37,0 → 26,5 → **23,5 s** | 22,4 → 21,2 → **25,4 s** (voir plus bas) |
+
+- **Seul** : la puissance × 2,35 fait gagner 18 à 31 % ; le freinage plus faible encore 3 à 14 % (le radeau garde son
+  élan entre deux pets ; section 3 : le toboggan à 6,6 m/s le lance, il glisse plus loin dans le bassin).
+- **À 4** : pas de gain, plutôt une perte (1 à 6 s par section). À × 2,35, 4 joueurs qui pètent ensemble poussent si fort que le
+  pilote automatique doit **freiner avant chaque virage** ; avec moins de freinage par l'eau, il lui faut freiner plus tôt
+  et plus fort. Le radeau à 4 est le plus rapide en ligne droite, mais les virages serrés de la section 2 (rayon 3,6 à
+  4,5 m, rouleaux des deux côtés) le ralentissent.
+- **Mesures à 4 fragiles** : avec × 2,35, le pilote automatique à 4 touche souvent les piques (avant comme après). J'ai
+  essayé plusieurs façons de piloter (vitesse plafonnée à 4, 5 ou 8 m/s, vitesse dans les virages 2,5 ou 3,2 m/s, point
+  visé 3 ou 4 m devant) ; le tableau donne **le meilleur passage réussi** de chaque section. Selon le réglage du pilote,
+  le temps d'une même section à 4 varie de 15 à 25 %. **Ces temps à 4 sont des ordres de grandeur.**
+- **Section 4 à 4** : le pilote le plus rapide (vitesse plafonnée à 8 m/s) passait avant en 21,2 s ; avec moins de
+  freinage, il glisse sur le côté dans la grande étendue et touche les rouleaux à chaque essai. Avec un même pilote plus
+  prudent (4 m/s au plus), on passe dans les deux cas : **avant 26,3 à 28,0 s, après 25,4 à 25,5 s** (3 réglages du
+  pilote). Moins de freinage aide donc un groupe qui garde le contrôle, et punit celui qui fonce.
+- Comparé à la vidéo, on reste **1,1 à 2 fois plus lent** (record d'un bon groupe qui frôle les piques ; section 4 : pas
+  comparable, la vidéo n'y a pas la ligne droite du pendule).
+
+### Ce qui n'a pas changé
+- La poussée des pets (seule la valeur × 2,35 que tu as choisie), le courant (6,6 m/s, entraînement inchangé), la
+  pente, les rebonds et le roulis, le poids des joueurs, la durée avant le blocage des fesses, les points de passage,
+  les longueurs, le décor, les sons, la caméra. Obstacles : seule l'amplitude des portes change (± 35°).
+- La partie 2 de l'étape 5 (toboggan du ciel aux demi-anneaux, point 4) **n'est pas commencée** (demande de
+  l'utilisateur).
+
+### Vérifié par les tests (`tests/local/radeau3d.test.cjs`)
+- Valeurs : puissance réglée à × 2,35 (un seul multiplicateur : même pet de 1 s, × 1 puis × 1,5 → 1,5 fois plus vite).
+- Curseurs (`?debug=1`) : **4 curseurs** avec leur valeur (« × 2.35 », « 6.6 m/s », « 9.0 s », « × 0.65 (−35 %) ») ; les
+  bouger change les réglages en direct (résistance réglée à 0,40, affichée « × 0.40 (−60 %) »), puis remis aux valeurs
+  de `config.js`.
+- **Freinage** : radeau lancé à 3 m/s dans la grande étendue de la section 4 (eau calme), résistance 1 puis 0,65 : il
+  perd sa vitesse 0,65 fois moins vite (rapport mesuré sur 1,2 s), glisse plus loin, et reste contrôlable : arrêté
+  (moins de 0,2 m/s) en moins de 10 s ; lancé en toupie à 3 rad/s, il ne tourne plus au bout de moins de 5 s (moins
+  de 0,75 tour), un peu plus longtemps qu'avant.
+- **Toupie à 4 joueurs répartis** : elle s'arrête aussi vite que seul (à 15 % près), moins de 0,75 tour.
+- Pilote automatique des tests (`piloter`, même méthode que les mesures, radeau posé 1,5 s avant le départ ; à la croix
+  de la section 1 il arrive à 3 m/s) : croix de la section 1, pilon, portes (± 35°), plaque A, pendule : chacun passé au
+  bon moment et éclaté au mauvais (cause vérifiée), moments choisis au milieu des plages mesurées avec les nouvelles
+  valeurs.
+- **Tests adaptés à la nouvelle puissance** (le jeu n'a pas changé) : à × 2,35, les essais qui pétaient longtemps depuis
+  le bassin de départ (12 m) envoyaient le radeau contre le mur de derrière, dans un bambou ou dans les rouleaux du
+  couloir. Ils se font maintenant **en eau libre, dans la grande étendue de la section 4** : pets depuis la droite, le
+  haut et un coin (le radeau part à l'opposé, sans tourner), les cas a à d à 2 et 4 joueurs, l'écume, le « pfff » du
+  blocage. Le réglage « repartSiMaintenu » se vérifie poussée coupée (seul le bouton compte). L'appui court doit faire
+  glisser le radeau de moins de 1,2 m (0,8 m avant). Toboggan sans pilote : rien ne le tue sur le toboggan lui-même ; avec
+  les réglages du §32 (courant 3,5 m/s, résistance 1), il s'arrête toujours dans le bassin sans toucher de piques.
+
+### Questions à l'utilisateur
+Aucune question bloquante. Quand tu auras essayé la résistance de l'eau avec le curseur, donne-moi la valeur retenue
+(et, si tu veux, une autre période pour le pendule : le rythme de la vidéo, 5-6 s, passe maintenant). Et dis-moi si un
+radeau laissé seul en bas du toboggan de la section 3 doit pouvoir s'arrêter avant la première croix (aujourd'hui, avec
+le courant à 6,6 m/s, il glisse jusqu'à elle : il faut piloter).

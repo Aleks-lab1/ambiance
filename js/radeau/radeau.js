@@ -40,6 +40,13 @@ export function creerRadeauPhysique(R, monde, cfg, position, inclinaison = cfg.r
   return { corps, points: pointsFlottaison(cfg), formes };
 }
 
+const ZERO = { x: 0, y: 0, z: 0 };
+/** Produit de deux quaternions (a puis b dans le repère de a : a × b). */
+function qMul(a, b) {
+  return { x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+    z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z };
+}
+
 /** Point du repère du radeau → monde (rotation par le quaternion q, puis translation t). */
 function versMonde(p, q, t) {
   const ix = q.w * p.x + q.y * p.z - q.z * p.y, iy = q.w * p.y + q.z * p.x - q.x * p.z;
@@ -83,10 +90,18 @@ export function flottaison(radeau, cfg, eau, ici = null) {
     // Freinage par l'eau : le radeau glisse et tourne de moins en moins vite PAR RAPPORT À L'EAU : sur un toboggan, l'eau
     // qui coule l'entraîne vers sa vitesse (courant). La pente le fait glisser vers le bas (poids le long de la pente).
     const v = corps.linvel(), w = corps.angvel(), cx = ici ? ici.courant.x : 0, cz = ici ? ici.courant.z : 0;
-    const k = (e.traineeDeplacement + (ici ? ici.entrainement : 0)) * immersion * m, gx = ici ? ici.pente.x * immersion * m : 0, gz = ici ? ici.pente.z * immersion * m : 0;
+    // Résistance de l'eau (SPEC.md §35) : un seul réglage multiplie le freinage en glisse et en rotation ; l'entraînement
+    // par le courant des toboggans n'en dépend pas.
+    const r = e.resistance ?? 1;
+    const k = (e.traineeDeplacement * r + (ici ? ici.entrainement : 0)) * immersion * m, gx = ici ? ici.pente.x * immersion * m : 0, gz = ici ? ici.pente.z * immersion * m : 0;
     corps.addForce({ x: -(v.x - cx) * k + gx, y: 0, z: -(v.z - cz) * k + gz }, true);
-    const I = corps.principalInertia(), kr = e.traineeRotation * immersion;
-    corps.addTorque({ x: -w.x * I.x * kr, y: -w.y * I.y * kr, z: -w.z * I.z * kr }, true);
+    // Freinage de la rotation = -kr × (inertie × vitesse de rotation), calculé dans les AXES PRINCIPAUX du radeau chargé :
+    // avec les joueurs, Rapier peut ranger ces axes autrement (à 4 joueurs répartis, l'axe vertical est son « z ») ;
+    // prendre I.x, I.y, I.z sur les axes du monde freinait alors la rotation sur l'eau deux fois trop peu (SPEC.md §35).
+    const I = corps.principalInertia(), kr = e.traineeRotation * r * immersion;
+    const qp = qMul(q, corps.principalInertiaLocalFrame()), qi = { x: -qp.x, y: -qp.y, z: -qp.z, w: qp.w };
+    const wl = versMonde(w, qi, ZERO);                                       // vitesse de rotation dans les axes principaux
+    corps.addTorque(versMonde({ x: -wl.x * I.x * kr, y: -wl.y * I.y * kr, z: -wl.z * I.z * kr }, qp, ZERO), true);
   }
   return { immersion, profondeur };
 }

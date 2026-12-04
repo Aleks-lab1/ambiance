@@ -54,7 +54,8 @@ async function choisirManettes(page, n) {
  * Pilote automatique d'un joueur seul (le même que pour les mesures de SPEC.md §34) : radeau posé à l'arrêt avant
  * l'obstacle ; il part à la phase φ (0…1) du mouvement de l'obstacle, comptée depuis un moment de référence (pilon tout
  * en haut ; porte, pendule : passage au milieu vers + ; plaque fermée ; croix : un bras passe à 0°), suit une ligne (d en
- * fonction de s : quelques mètres devant lui) et pète à fond. cas : 'croix1' (croix de la section 1, passage à gauche),
+ * fonction de s : quelques mètres devant lui) et pète à fond (croix de la section 1 : il vise 3 m/s, SPEC.md §35 : à ×2,35,
+ * à fond, il glissait dans les piques quel que soit le moment). cas : 'croix1' (croix de la section 1, passage à gauche),
  * 'pilon', 'portes', 'plaqueA', 'pendule'. → { res : 'passé' | 'éclaté' | 'mort' | 'trop lent' | 'mal posé', cause, t, s }.
  * Après un éclatement, attend la fin de l'éclatement (retour au dernier point) avant de rendre la main.
  */
@@ -65,14 +66,14 @@ function piloter(page, cas, phi) {
     const ecart = (a) => ((a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
     const croixS1 = () => ob().filter((o) => o.type === 'croix' && o.s < pts[0]);
     const defs = {
-      croix1: () => { const c = croixS1()[0]; return { ref: () => croixS1()[0], kind: 'croix', s0: c.s - 11, sFin: c.s + 4.2, vise: 2.5,
+      croix1: () => { const c = croixS1()[0]; return { ref: () => croixS1()[0], kind: 'croix', s0: c.s - 11, sFin: c.s + 4.2, vise: 2.5, vitesse: 3,
         ligne: [[0, 0], [c.s - 8, 0.8], [c.s - 3, 1.25], [c.s + 2.5, 1.25], [c.s + 5, 0.3], [1e4, 0]] }; },
       pilon: () => { const r = () => ob().find((q) => q.type === 'pilon'); return { ref: r, kind: 'pilon', s0: r().s - 6, sFin: r().s + 5, ligne: [[0, 0], [1e4, 0]] }; },
       portes: () => { const l = ob().filter((q) => q.type === 'porte'); return { ref: () => ob().filter((q) => q.type === 'porte')[0], kind: 'zero', s0: l[0].s - 6, sFin: l[l.length - 1].s + 5, ligne: [[0, 0], [1e4, 0]] }; },
       plaqueA: () => { const r = () => ob().filter((q) => q.type === 'plaque')[0]; return { ref: r, kind: 'plaque', s0: r().s - 6, sFin: r().s + 3, ligne: [[0, 2], [1e4, 2]] }; },
       pendule: () => { const r = () => ob().find((q) => q.type === 'pendule'); return { ref: r, kind: 'zero', s0: r().s - 6.5, sFin: r().s + 7, ligne: [[0, 0], [1e4, 0]] }; },
     };
-    const { ref, kind, s0, sFin, ligne, vise = 4 } = defs[cas]();
+    const { ref, kind, s0, sFin, ligne, vise = 4, vitesse = 8 } = defs[cas]();
     const dv = (s) => { for (let i = 1; i < ligne.length; i++) if (s <= ligne[i][0]) { const [a0, b0] = ligne[i - 1], [a1, b1] = ligne[i]; return b0 + ((b1 - b0) * (s - a0)) / (a1 - a0 || 1); } return ligne[ligne.length - 1][1]; };
     const val = (o) => (kind === 'pilon' ? o.dessous : kind === 'croix' ? ((o.angle % 90) + 90) % 90 : o.angle);
     const per = kind === 'croix' ? 90 / Math.abs(ref().vitesse) : ref().periode;
@@ -84,7 +85,9 @@ function piloter(page, cas, phi) {
       if (kind === 'pilon' ? prevD > 0 && d <= 0 : kind === 'plaque' ? prevD < 0 && d >= 0 : kind === 'croix' ? Math.abs(d) > 45 : prev < 0 && v >= 0) break;
       prev = v; prevD = d;
     }
-    j.simuler(phi * per);
+    // Posé 1,5 s avant de partir (SPEC.md §35) : près d'un toboggan, le radeau ne dérive pas pendant l'attente.
+    let attente = phi * per - 1.5; if (attente < 0) attente += per;
+    j.simuler(attente); j.placerRadeau(s0, dv(s0), 0.05); j.simuler(1.5);
     const c0 = j.course(), e0 = c0.eclatements, m0 = c0.morts;
     if (Math.abs(c0.s - s0) > 3 || c0.eclate) return { res: 'mal posé', s: c0.s - s0, t: 0 };
     let t = 0, res = 'trop lent', cause = null;
@@ -95,7 +98,7 @@ function piloter(page, cas, phi) {
       if (c.s > sFin) { res = 'passé'; break; }
       const e = j.etat(), sv = c.s + vise, p = ch.a(sv, dv(sv)), ici = ch.a(c.s, dv(c.s)), dlat = (e.x - ici.x) * ici.nx + (e.z - ici.z) * ici.nz;
       const l = Math.hypot(p.x - e.x, p.z - e.z) || 1;
-      const ux = ((p.x - e.x) / l) * 8 - e.vx - ici.nx * dlat * 1.5, uz = ((p.z - e.z) / l) * 8 - e.vz - ici.nz * dlat * 1.5;
+      const ux = ((p.x - e.x) / l) * vitesse - e.vx - ici.nx * dlat * 1.5, uz = ((p.z - e.z) / l) * vitesse - e.vz - ici.nz * dlat * 1.5;
       const q = j.corps().rotation(), cap = Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.x * q.x));
       const lx = ux * Math.cos(cap) - uz * Math.sin(cap), lz = ux * Math.sin(cap) + uz * Math.cos(cap);
       const d = ecart(Math.atan2(-lx, -lz) - j.joueur().angle);
@@ -172,9 +175,10 @@ run(async () => {
   const j0 = await page.evaluate(() => { const j = window.__radeau; j.commande({ x: 0, y: 0, pete: false }); j.lacher(0); j.simuler(8); return j.joueur(); });
   check(Math.abs(Math.abs(j0.angle) - Math.PI) < 0.01 && j0.rouge === 0 && !j0.bloque && Math.abs(Math.hypot(j0.place.x, j0.place.z) - rBord) < 0.01,
     `le joueur est à sa place sur le rebord (à l'arrière, ${rBord} m du centre), fesses de couleur normale`, j0);
-  // Appui court : le radeau avance à peine.
+  // Appui court : le radeau avance à peine. Avec les valeurs retenues (SPEC.md §35 : ×2,35, résistance de l'eau 0,65), un
+  // appui de 0,15 s le fait glisser d'environ 1 m (0,46 m au §34 avec ×1,5 ; 0,72 m à ×2,35 avec l'ancien freinage).
   const petit = await page.evaluate(() => { const j = window.__radeau, a = j.etat(); j.commande({ pete: true }); j.simuler(0.15); j.commande({ pete: false }); const b = j.simuler(5); return { d: Math.hypot(b.x - a.x, b.z - a.z), v: b.vh }; });
-  check(petit.d < 0.8 && petit.v < 0.05, `appui court (0,15 s) : le radeau avance à peine (${petit.d.toFixed(2)} m), puis s'arrête`, petit);
+  check(petit.d < 1.2 && petit.v < 0.08, `appui court (0,15 s) : le radeau avance à peine (${petit.d.toFixed(2)} m), puis s'arrête`, petit);
   // Pet maintenu : poussée continue, le radeau accélère petit à petit, vers l'avant (à l'opposé du joueur), sans tourner.
   const tenu = await page.evaluate(() => {
     const j = window.__radeau; j.commande({ pete: true });
@@ -223,11 +227,15 @@ run(async () => {
   check(Math.abs(glisse.arret.x - glisse.droite.x) < 1e-6, 'joystick lâché : il s\'arrête où il est', glisse.arret);
   const k = (glisse.libre.angle % (Math.PI / 4) + Math.PI / 4) % (Math.PI / 4);
   check(k > 0.05 && k < Math.PI / 4 - 0.05 && Math.abs(glisse.zone - glisse.libre.angle) < 1e-6, `il peut s\'arrêter à n\'importe quel angle (${(glisse.libre.angle * 180 / Math.PI).toFixed(0)}°) ; sous la zone morte il ne bouge pas`, glisse);
-  // Le pet pousse dans la direction où le joueur regarde (vers le centre : radeau rond), depuis sa place.
+  // Le pet pousse dans la direction où le joueur regarde (vers le centre : radeau rond), depuis sa place. Mesuré en eau
+  // libre, dans la grande étendue de la section 4 (SPEC.md §35 : à ×2,35, le radeau du bassin de départ touchait le mur de
+  // derrière ou un bambou), déplacement dans le repère du radeau (x = sa gauche, z = devant).
   const pet = (angle) => page.evaluate((a) => {
-    const j = window.__radeau; j.commande({ x: 0, pete: false }); j.lacher(0); j.simuler(8); j.placerJoueur(a); j.simuler(0.2);
+    const j = window.__radeau; j.commande({ x: 0, pete: false }); j.placerRadeau(286, 0, 0.05); j.simuler(8); j.placerJoueur(a); j.simuler(0.2);
+    const q = j.corps().rotation(), cap = Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.x * q.x));
     const e0 = j.etat(), p = j.joueur().place; j.commande({ pete: true }); const e1 = j.simuler(1.5); j.commande({ pete: false });
-    return { dx: e1.x - e0.x, dz: e1.z - e0.z, wy: e1.wy, place: p };
+    const dx = e1.x - e0.x, dz = e1.z - e0.z;
+    return { dx: dx * Math.cos(cap) - dz * Math.sin(cap), dz: dx * Math.sin(cap) + dz * Math.cos(cap), wy: e1.wy, place: p };
   }, angle);
   const dir = (m) => Math.atan2(m.dx, m.dz), versCentre = (m) => Math.atan2(-m.place.x, -m.place.z), ecart = (a, b) => Math.abs(((a - b + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
   const deDroite = await pet(-Math.PI / 2), deHaut = await pet(0), deCoin = await pet(Math.PI / 4);
@@ -242,11 +250,13 @@ run(async () => {
     out.poids = { masse: C.joueurs.masse, penche: e.inclinaison, enfonce: e.eau - e.fond };
     C.joueurs.masse = 0; e = j.simuler(6); out.sansPoids = { penche: e.inclinaison, enfonce: e.eau - e.fond, total: j.corps().mass() };
     C.joueurs.masse = 60;
+    // Seul le bouton compte ici : poussée coupée (à ×2,35, 3 s de pet emmenaient le radeau dans les rouleaux du couloir).
+    const puissance = C.pets.puissance; C.pets.puissance = 0;
     C.pets.repartSiMaintenu = false; j.lacher(0); j.simuler(8); j.commande({ pete: true });
     let n = 0; while (n < 600 && !j.joueur().bloque) { j.simuler(1 / 60); n++; }
     j.simuler(C.pets.dureeRecuperation + 0.2); out.tenu = j.joueur();       // fesses revenues, bouton toujours enfoncé
     j.commande({ pete: false }); j.simuler(0.05); j.commande({ pete: true }); j.simuler(0.1); out.reappui = j.joueur();
-    j.commande({ pete: false }); C.pets.repartSiMaintenu = true;
+    j.commande({ pete: false }); C.pets.repartSiMaintenu = true; C.pets.puissance = puissance;
     return out;
   });
   check(prov.poids.masse === 60 && prov.poids.penche > 0.3 && prov.poids.penche < 2, `poids PROVISOIRE (60 kg) : le radeau penche de ${prov.poids.penche.toFixed(1)}° vers le joueur, sans chavirer`, prov.poids);
@@ -265,16 +275,18 @@ run(async () => {
     C.pets.puissance = garde; j.simuler(C.pets.dureeRecuperation + 2);
     return out;
   });
-  check(puiss.reglage === 1.5 && Math.abs(puiss[1.5] / puiss[1] - 1.5) < 0.1,
+  check(puiss.reglage === 2.35 && Math.abs(puiss[1.5] / puiss[1] - 1.5) < 0.1,
     `puissance des pets = un seul multiplicateur (réglé à ×${puiss.reglage}) : après 1 s de pet, ${puiss[1].toFixed(2)} m/s à ×1, ${puiss[1.5].toFixed(2)} m/s à ×1,5 (rapport ${(puiss[1.5] / puiss[1]).toFixed(2)})`, puiss);
-  // Curseurs de calibration du panneau ?debug=1 (SPEC.md §34) : puissance des pets, vitesse du courant, période du
-  // pendule, avec leur valeur affichée ; ils changent les réglages EN DIRECT (le pendule ne saute pas quand sa période change).
+  // Curseurs de calibration du panneau ?debug=1 (SPEC.md §34 et §35) : puissance des pets, vitesse du courant, période du
+  // pendule, résistance de l'eau, avec leur valeur affichée ; ils changent les réglages EN DIRECT (le pendule ne saute pas
+  // quand sa période change). Valeurs retenues par l'utilisateur (§35) : ×2,35, 6,6 m/s, 9 s ; résistance 0,65 (-35 %).
   const curs = page.locator('.r3d-curseur');
   const curTextes = await curs.allInnerTexts();
-  check(curTextes.length === 3 && /Puissance des pets\s*× 1\.50/.test(curTextes[0]) && /Vitesse du courant\s*3\.5 m\/s/.test(curTextes[1]) && /Période du pendule\s*9\.0 s/.test(curTextes[2]),
-    `panneau ?debug=1 : 3 curseurs avec leur valeur (${curTextes.map((t) => t.replace(/\s+/g, ' ')).join(' | ')})`, curTextes);
-  const regle = async (nom, v) => { await page.getByRole('slider', { name: nom }).fill(String(v)); return page.evaluate(async () => { const C = (await import('/js/radeau/config.js')).CONFIG; return { puissance: C.pets.puissance, courant: C.eau.courant.vitesse, pendule: C.obstacles.pendule.periode }; }); };
-  const cr = { puissance: await regle('Puissance des pets', 2.25), courant: await regle('Vitesse du courant', 5.2), pendule: await regle('Période du pendule', 5.5) };
+  check(curTextes.length === 4 && /Puissance des pets\s*× 2\.35/.test(curTextes[0]) && /Vitesse du courant\s*6\.6 m\/s/.test(curTextes[1]) && /Période du pendule\s*9\.0 s/.test(curTextes[2])
+    && /Résistance de l'eau\s*× 0\.65 \(−35 %\)/.test(curTextes[3]),
+    `panneau ?debug=1 : 4 curseurs avec leur valeur (${curTextes.map((t) => t.replace(/\s+/g, ' ')).join(' | ')})`, curTextes);
+  const regle = async (nom, v) => { await page.getByRole('slider', { name: nom }).fill(String(v)); return page.evaluate(async () => { const C = (await import('/js/radeau/config.js')).CONFIG; return { puissance: C.pets.puissance, courant: C.eau.courant.vitesse, pendule: C.obstacles.pendule.periode, resistance: C.eau.resistance }; }); };
+  const cr = { puissance: await regle('Puissance des pets', 2.25), courant: await regle('Vitesse du courant', 5.2), pendule: await regle('Période du pendule', 5.5), resistance: await regle('Résistance de l\'eau', 0.4) };
   cr.textes = await curs.allInnerTexts();
   // Le pendule suit sa nouvelle période (un aller-retour complet en 5,5 s), et ne saute pas quand elle change (7 s → 5,5 s
   // d'une image à l'autre : il bouge de moins de 2,5°, comme à son allure normale : au plus 110° × 2π / 5,5 s / 60 = 2,1°).
@@ -286,12 +298,41 @@ run(async () => {
     return { periode: zeros.length >= 2 ? zeros[zeros.length - 1] - zeros[zeros.length - 2] : null, saut: Math.abs(A() - a0) };
   }));
   await regle('Puissance des pets', cfg.pets.puissance); await regle('Vitesse du courant', cfg.eau.courant.vitesse);
+  await regle('Résistance de l\'eau', cfg.eau.resistance);
   cr.remis = await regle('Période du pendule', cfg.obstacles.pendule.periode);
-  check(cr.puissance.puissance === 2.25 && cr.courant.courant === 5.2 && cr.pendule.pendule === 5.5 && /× 2\.25/.test(cr.textes[0]) && /5\.2 m\/s/.test(cr.textes[1]) && /5\.5 s/.test(cr.textes[2]),
-    'les curseurs changent la puissance, le courant et la période du pendule en direct, et affichent la nouvelle valeur', cr);
+  check(cr.puissance.puissance === 2.25 && cr.courant.courant === 5.2 && cr.pendule.pendule === 5.5 && cr.resistance.resistance === 0.4
+    && /× 2\.25/.test(cr.textes[0]) && /5\.2 m\/s/.test(cr.textes[1]) && /5\.5 s/.test(cr.textes[2]) && /× 0\.40 \(−60 %\)/.test(cr.textes[3]),
+    'les curseurs changent la puissance, le courant, la période du pendule et la résistance de l\'eau en direct, et affichent la nouvelle valeur', cr);
   check(cr.saut < 2.5 && cr.periode && Math.abs(cr.periode - 5.5) < 0.1,
     `période du pendule changée en pleine partie : il ne saute pas (${cr.saut.toFixed(2)}° en une image), puis balance en ${cr.periode && cr.periode.toFixed(2)} s`, cr);
-  check(cr.remis.puissance === cfg.pets.puissance && cr.remis.courant === cfg.eau.courant.vitesse && cr.remis.pendule === cfg.obstacles.pendule.periode, 'curseurs remis aux valeurs de config.js', cr.remis);
+  check(cr.remis.puissance === cfg.pets.puissance && cr.remis.courant === cfg.eau.courant.vitesse && cr.remis.pendule === cfg.obstacles.pendule.periode
+    && cr.remis.resistance === cfg.eau.resistance, 'curseurs remis aux valeurs de config.js', cr.remis);
+  // Résistance de l'eau (SPEC.md §35) : UN seul réglage multiplie le freinage du radeau, en glisse ET en rotation ; la
+  // poussée des pets et le courant n'y sont pour rien. Le radeau, lancé à 3 m/s dans la grande étendue (eau calme), perd sa
+  // vitesse en exp(-k t) : avec 0,65, k est 0,65 fois celui d'avant (il glisse plus loin) ; il reste contrôlable : arrêté
+  // (< 0,2 m/s) en moins de 10 s, et lancé en toupie à 3 rad/s, il ne tourne plus (< 0,1 rad/s) en moins de 5 s.
+  const frein = await page.evaluate(async () => {
+    const C = (await import('/js/radeau/config.js')).CONFIG, j = window.__radeau, garde = C.eau.resistance, out = { reglage: garde }, T = 1 / 60;
+    const poser = () => { j.commande({ x: 0, pete: false }); j.placerRadeau(280, 0, 0.05); j.simuler(3); return j.chemin.a(280, 0); };
+    for (const r of [1, garde]) {
+      C.eau.resistance = r; const p = poser(), o = { r };
+      j.corps().setLinvel({ x: p.tx * 3, y: 0, z: p.tz * 3 }, true);
+      let t = 0, v = 3; const x0 = j.etat();
+      while (v > 0.2 && t < 20) { j.simuler(T); t += T; const e = j.etat(); v = Math.hypot(e.vx, e.vz); if (Math.abs(t - 1.2) < T / 2) o.v12 = v; }
+      const x1 = j.etat(); o.arret = t; o.distance = Math.hypot(x1.x - x0.x, x1.z - x0.z);
+      poser(); j.corps().setAngvel({ x: 0, y: 3, z: 0 }, true); t = 0; let w = 3, tours = 0;
+      while (w > 0.1 && t < 20) { j.simuler(T); t += T; w = Math.abs(j.corps().angvel().y); tours += (w * T) / (2 * Math.PI); }
+      o.toupie = t; o.tours = tours; out[r] = o;
+    }
+    C.eau.resistance = garde; j.lacher(0); j.simuler(4);
+    return out;
+  });
+  const toupie1 = frein[frein.reglage];
+  const kRapport = Math.log(frein[frein.reglage].v12 / 3) / Math.log(frein[1].v12 / 3);
+  check(frein.reglage === 0.65 && Math.abs(kRapport - 0.65) < 0.08 && frein[0.65].distance > frein[1].distance * 1.3,
+    `résistance de l'eau ×0,65 : le radeau lancé à 3 m/s freine ${kRapport.toFixed(2)} fois moins vite et glisse ${frein[0.65].distance.toFixed(1)} m (${frein[1].distance.toFixed(1)} m avant)`, frein);
+  check(frein[0.65].arret < 10 && frein[0.65].toupie < 5 && frein[0.65].tours < 0.75 && frein[0.65].toupie > frein[1].toupie,
+    `toujours contrôlable : arrêté en ${frein[0.65].arret.toFixed(1)} s (${frein[1].arret.toFixed(1)} s avant), lancé en toupie il ne tourne plus au bout de ${frein[0.65].toupie.toFixed(1)} s (${frein[0.65].tours.toFixed(2)} tour)`, frein);
   // Les commandes à l'écran : joystick (souris, gauche/droite), gros bouton maintenu, clavier (Espace).
   await page.evaluate(() => { const j = window.__radeau; j.lacher(0); j.simuler(8); j.placerJoueur(Math.PI); });
   const stick = await page.locator('.r3d-stick').boundingBox();
@@ -409,7 +450,7 @@ run(async () => {
     `tout en bas, il passe au-dessus du radeau (bas du rondin à ${(pend.bas - pend.rayon).toFixed(2)} m, radeau ${pend.corps.toFixed(2)} m) mais fauche les hippos (${pend.hippo.toFixed(2)} m)`, pend);
   // Un joueur seul attend 6,5 m avant l'axe, puis part à la phase φ du balancement (0 = le rondin passe en bas vers
   // l'avant). Moments choisis au milieu des plages mesurées (SPEC.md §34 : 6 départs sur 20 passent, avec ×1,5 et 9 s).
-  const bonMoment = await piloter(page, 'pendule', 0.3), mauvaisMoment = await piloter(page, 'pendule', 0.5);
+  const bonMoment = await piloter(page, 'pendule', 0.5), mauvaisMoment = await piloter(page, 'pendule', 0.2);
   check(bonMoment.res === 'passé', `un joueur seul, parti au bon moment, passe sous le pendule (${bonMoment.t.toFixed(1)} s, période ${PE.periode} s)`, bonMoment);
   check(mauvaisMoment.res === 'éclaté' && mauvaisMoment.cause && mauvaisMoment.cause.obstacle === 'pendule', `parti au mauvais moment, le rondin le fauche : le radeau éclate (${mauvaisMoment.s.toFixed(1)} m après le départ)`, mauvaisMoment);
   // Capture : le rondin passe tout en bas, au ras du radeau arrêté 3 m avant l'axe (hippo à l'arrière, hors de sa portée).
@@ -483,13 +524,13 @@ run(async () => {
   const attendre = () => page.evaluate((d) => window.__radeau.simuler(d + 0.5), Ex.duree);
   // Franchir le pilon ou les deux portes (pilote automatique, départ à la phase φ ; SPEC.md §34 : avec ×1,5, un joueur
   // seul passe le pilon 6 fois sur 20 et les portes 7 fois sur 20 en partant au hasard) : moments au milieu des plages.
-  const pilBon = await piloter(page, 'pilon', 0.625);
+  const pilBon = await piloter(page, 'pilon', 0.8);
   const pilMal = await piloter(page, 'pilon', 0.15);
   check(pilBon.res === 'passé', `un joueur seul, parti quand le pilon est en bas (il remonte pendant qu'il arrive), passe dessous (${pilBon.t.toFixed(1)} s)`, pilBon);
   check(pilMal.res === 'éclaté' && pilMal.cause && pilMal.cause.obstacle === 'pilon',
     `parti au mauvais moment, le pilon redescend sur lui : éclaté (${pilMal.cause && pilMal.cause.par} touché, ${pilMal.s.toFixed(1)} m après le départ)`, pilMal);
-  const porBon = await piloter(page, 'portes', 0.125);
-  const porMal = await piloter(page, 'portes', 0.375);
+  const porBon = await piloter(page, 'portes', 0.325);
+  const porMal = await piloter(page, 'portes', 0.6);
   check(porBon.res === 'passé', `parti au bon moment, il passe les deux portes (${porBon.t.toFixed(1)} s, période ${cfg.obstacles.porte.periode} s)`, porBon);
   check(porMal.res === 'éclaté' && porMal.cause && porMal.cause.obstacle === 'porte',
     `parti au mauvais moment, une barre à piques le touche : éclaté (${porMal.s.toFixed(1)} m après le départ)`, porMal);
@@ -515,20 +556,32 @@ run(async () => {
   // Règle de l'utilisateur : sur les toboggans, la pente et le courant font avancer le radeau tout seul ; dans les
   // parties calmes, aucun courant.
   const CR = cfg.obstacles.croix, CO = cfg.eau.courant;
-  const s3 = await page.evaluate(() => {
-    const j = window.__radeau, ch = j.chemin, [, P2, P3] = j.course().points, out = { P2, P3 };
+  const s3 = await page.evaluate(async () => {
+    const C = (await import('/js/radeau/config.js')).CONFIG, j = window.__radeau, ch = j.chemin, [, P2, P3] = j.course().points, out = { P2, P3 };
     const prof = []; for (let s = P2; s <= P3; s += 0.5) { const p = ch.a(s); prof.push({ s, y: p.y, pente: p.pente, k: p.courant }); }
     const tob = prof.filter((p) => p.k > 0.99), calme = prof.filter((p) => p.k === 0);
     out.haut = tob[0].s; out.bas = tob[tob.length - 1].s; out.yP2 = ch.a(P2).y; out.yP3 = ch.a(P3).y;
     out.descend = prof.every((p, i) => i === 0 || p.y <= prof[i - 1].y + 1e-9);
     out.penteTob = Math.max(...tob.map((p) => p.pente)); out.calmes = calme.length; out.penteCalme = Math.max(...calme.map((p) => Math.abs(p.pente)));
-    // Le radeau posé en haut du toboggan, personne ne pète : il descend tout seul, puis s'arrête dans le bassin calme.
+    // Le radeau posé en haut du toboggan, personne ne pète : il descend tout seul. Rien ne le tue sur le toboggan ; avec le
+    // courant retenu (6,6 m/s, SPEC.md §35), il arrive en bas si vite qu'il glisse dans le bassin jusqu'à la première croix
+    // (il faut piloter) : on note seulement où.
     j.commande({ x: 0, pete: false }); j.placerRadeau(out.haut, 0, 0.05); j.simuler(0.5);
-    const e0 = j.course().eclatements, m0 = j.course().morts, c0 = j.course();
+    const e0 = j.course().eclatements, c0 = j.course();
     j.simuler(3); const c3 = j.course(), e3 = j.etat();
     out.avance3 = c3.s - c0.s; out.vitesse3 = e3.vh; out.surLEau = e3.y - e3.eau; out.eauSous = e3.eau - ch.a(c3.s).y;
-    j.simuler(17); const c20 = j.course(), e20 = j.etat(); out.fin = c20.s; out.vFin = e20.vh; out.kFin = ch.a(c20.s).courant;
-    j.simuler(5); out.bouge = j.course().s - c20.s; out.morts = j.course().morts - m0; out.eclatements = j.course().eclatements - e0;
+    let n = 0; while (j.course().s < out.bas && j.course().eclatements === e0 && n < 1200) { j.simuler(1 / 60); n++; }
+    out.basAtteint = j.course().s; out.vBas = j.etat().vh; out.eclTob = j.course().eclatements - e0;
+    n = 0; while (j.course().eclatements === e0 && n < 1500) { j.simuler(1 / 60); n++; }
+    out.apres = j.course().eclatements > e0 ? { s: j.course().s, cause: j.eclatement() && j.eclatement().cause } : null;
+    j.simuler(C.obstacles.explosion.duree + 0.5);
+    // Même descente avec les réglages du §32 (courant 3,5 m/s, freinage d'avant) : il s'arrête dans le bassin calme, sans
+    // toucher de piques (l'eau calme n'a pas de courant). Avec 3,5 m/s et la résistance 0,65, il glisse jusqu'à la croix.
+    const courant = C.eau.courant.vitesse, resistance = C.eau.resistance; C.eau.courant.vitesse = 3.5; C.eau.resistance = 1;
+    j.placerRadeau(out.haut, 0, 0.05); j.simuler(0.5); const e1 = j.course().eclatements, m1 = j.course().morts;
+    j.simuler(20); const c20 = j.course(), e20 = j.etat(); out.fin = c20.s; out.vFin = e20.vh; out.kFin = ch.a(c20.s).courant;
+    j.simuler(5); out.bouge = j.course().s - c20.s; out.morts = j.course().morts - m1; out.eclatements = j.course().eclatements - e1;
+    C.eau.courant.vitesse = courant; C.eau.resistance = resistance;
     // Croix qui tournent : vitesse et sens de chacune.
     const liste = () => j.obstacles().filter((o) => o.type === 'croix' && o.s > P2), a0 = liste().map((o) => o.angle); // celles du bassin
     j.simuler(1); out.croix = liste().map((o, i) => { const p = ch.a(o.s); return { s: o.s, d: (o.x - p.x) * p.nx + (o.z - p.z) * p.nz, y: o.y, eau: p.y, vitesse: o.vitesse, tour: ((o.angle - a0[i] + 540) % 360) - 180 }; });
@@ -538,8 +591,10 @@ run(async () => {
     `l'eau descend de ${(s3.yP2 - s3.yP3).toFixed(1)} m du point 2 au point 3, seulement sur le toboggan (${s3.haut.toFixed(0)} → ${s3.bas.toFixed(0)} m) ; ailleurs elle est plate et sans courant`, s3);
   check(s3.avance3 > 7 && s3.vitesse3 > CO.vitesse - 0.5 && Math.abs(s3.surLEau) < 0.6 && Math.abs(s3.eauSous) < 0.05,
     `personne ne pète : sur le toboggan le radeau avance tout seul (${s3.avance3.toFixed(1)} m en 3 s, ${s3.vitesse3.toFixed(1)} m/s ; courant ${CO.vitesse} m/s), posé sur l'eau qui descend`, s3);
+  check(s3.basAtteint >= s3.bas && s3.eclTob === 0 && s3.vBas > CO.vitesse - 1 && (!s3.apres || s3.apres.s > s3.bas),
+    `rien ne le tue sur le toboggan : il arrive en bas à ${s3.vBas.toFixed(1)} m/s, puis glisse dans le bassin calme${s3.apres ? ` jusqu'à ${s3.apres.cause ? `un obstacle (${s3.apres.cause.obstacle})` : 'un obstacle'}, ${(s3.apres.s - s3.bas).toFixed(1)} m après le bas` : ''}`, s3);
   check(s3.fin > s3.bas && s3.kFin === 0 && s3.vFin < 0.1 && Math.abs(s3.bouge) < 0.05 && s3.morts === 0 && s3.eclatements === 0,
-    `il arrive dans le grand bassin (eau calme) et s'y arrête : immobile ensuite (${s3.bouge.toFixed(3)} m en 5 s), sans toucher de piques`, s3);
+    `avec les réglages du §32 (courant 3,5 m/s, résistance de l'eau 1), il arrive dans le grand bassin (eau calme) et s'y arrête : immobile ensuite (${s3.bouge.toFixed(3)} m en 5 s), sans toucher de piques`, s3);
   check(s3.croix.length === 3 && s3.croix.every((o) => o.s > s3.bas && o.s < s3.P3 && Math.abs(Math.abs(o.tour) - CR.vitesse) < 0.5 && Math.sign(o.tour) === Math.sign(o.vitesse)
     && Math.abs(o.y - o.eau - CR.hauteur) < 0.01) && s3.croix.some((o) => o.vitesse > 0) && s3.croix.some((o) => o.vitesse < 0)
     && s3.croix.every((o, i) => i === 0 || Math.sign(o.d) !== Math.sign(s3.croix[i - 1].d)),
@@ -596,7 +651,7 @@ run(async () => {
   // côté ou de l'autre en évitant ses bras. À gauche, un joueur seul passe au bon moment et éclate au mauvais (au pilote
   // automatique, 11 départs au hasard sur 20 passent).
   const cx1 = sec4.croix1[0];
-  const croixBon = await piloter(page, 'croix1', 0.1), croixMal = await piloter(page, 'croix1', 0.6);
+  const croixBon = await piloter(page, 'croix1', 0.5), croixMal = await piloter(page, 'croix1', 0.1);
   check(Math.abs(cx1.d - cx1.dc) < 0.05 && cx1.largeur / 2 - cfg.obstacles.croix.bras > cfg.radeau.forme.tube.exterieur * 1.6,
     `section 1 : la croix tourne au milieu de l'eau de la baie (moyeu à ${cx1.d.toFixed(2)} m, milieu de l'eau ${cx1.dc.toFixed(2)} m), il reste ${(cx1.largeur / 2 - cfg.obstacles.croix.bras).toFixed(1)} m de chaque côté de ses bras`, cx1);
   check(croixBon.res === 'passé' && croixMal.res === 'éclaté' && croixMal.cause && croixMal.cause.obstacle === 'croix',
@@ -614,7 +669,7 @@ run(async () => {
     && plq.every((r) => Math.abs(r.min - PQ.ferme) < 1 && Math.abs(r.max - PQ.ouvert) < 1 && r.boutMin < 2.6),
     `lagune : 2 plaques à clous au bord, une de chaque côté, qui pivotent de ${PQ.ferme}° à ${PQ.ouvert}° en ${PQ.periode} s (ouvertes, leur bout arrive à ${plq.map((r) => r.boutMin.toFixed(1)).join(' et ')} m du milieu)`, { sec4, plq });
   // Plaque A seule (pilote automatique : 7 départs au hasard sur 20 passent avec ×1,5, SPEC.md §34).
-  const plA = sec4.plaques[0], plaqueBon = await piloter(page, 'plaqueA', 0.55), plaqueMal = await piloter(page, 'plaqueA', 0.2);
+  const plA = sec4.plaques[0], plaqueBon = await piloter(page, 'plaqueA', 0.7), plaqueMal = await piloter(page, 'plaqueA', 0.2);
   check(plaqueBon.res === 'passé', `un joueur seul, parti quand la plaque se referme, passe à côté de l'îlot (${plaqueBon.t.toFixed(1)} s)`, plaqueBon);
   check(plaqueMal.res === 'éclaté' && plaqueMal.cause && plaqueMal.cause.obstacle === 'plaque', 'parti quand elle s\'ouvre, ses clous le touchent : éclaté', plaqueMal);
   // Îlots : ils poussent sans tuer (radeau poussé contre le premier îlot pendant 3 s).
@@ -939,17 +994,20 @@ run(async () => {
   const jouerCas = (pg, angles, petent) => pg.evaluate(({ angles, petent }) => {
     const j = window.__radeau; for (let i = 0; i < j.nbJoueurs; i++) j.commande({ x: 0, pete: false }, i);
     for (let i = 0; i < j.nbJoueurs; i++) j.placerJoueur(Math.PI + (i * 2 * Math.PI) / j.nbJoueurs, i); // répartis pendant la chute
-    j.lacher(0); j.simuler(8); angles.forEach((a, i) => j.placerJoueur(a, i)); const e0 = j.simuler(6);
+    // En eau libre, dans la grande étendue de la section 4 (SPEC.md §35 : à ×2,35, le radeau du bassin de départ touchait
+    // les bambous) ; déplacement dans le repère du radeau (x = sa gauche, z = devant).
+    j.placerRadeau(284, 0, 0.05); j.simuler(8); angles.forEach((a, i) => j.placerJoueur(a, i)); const e0 = j.simuler(6);
     const cap = () => { const q = j.corps().rotation(); return Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y)); };
     const c0 = cap(); petent.forEach((i) => j.commande({ pete: true }, i));
     let wmax = 0, e1; for (let k = 0; k < 8; k++) { e1 = j.simuler(0.25); wmax = Math.max(wmax, Math.abs(e1.wy)); }
     petent.forEach((i) => j.commande({ pete: false }, i));
-    return { dx: e1.x - e0.x, dz: e1.z - e0.z, wmax, tourne: ((cap() - c0) * 180) / Math.PI, penche: e0.inclinaison };
+    const dx = e1.x - e0.x, dz = e1.z - e0.z;
+    return { dx: dx * Math.cos(c0) - dz * Math.sin(c0), dz: dx * Math.sin(c0) + dz * Math.cos(c0), wmax, tourne: ((cap() - c0) * 180) / Math.PI, penche: e0.inclinaison };
   }, { angles, petent });
   /** Capture du cas en temps réel, pendant que ça pète. */
   const photoCas = async (pg, angles, petent, nom) => {
     await pg.evaluate(({ angles }) => { const j = window.__radeau; for (let i = 0; i < j.nbJoueurs; i++) j.placerJoueur(Math.PI + (i * 2 * Math.PI) / j.nbJoueurs, i);
-      j.lacher(0); j.simuler(8); angles.forEach((a, i) => j.placerJoueur(a, i)); j.simuler(6); }, { angles });
+      j.placerRadeau(284, 0, 0.05); j.simuler(8); angles.forEach((a, i) => j.placerJoueur(a, i)); j.simuler(6); }, { angles });
     await W(800);
     await pg.evaluate((petent) => petent.forEach((i) => window.__radeau.commande({ pete: true }, i)), petent);
     await W(1600);
@@ -1051,13 +1109,21 @@ run(async () => {
   const nFin = await q.page.evaluate(() => window.__radeau.joueur(0).nuages);
   check(nPet - n0 > cfg.pets.nuage.parSeconde * 0.6 && nApres > nPet * 0.6 && nFin === 0,
     `nuage : ${nPet - n0} boules en 1 s de pet, encore ${nApres} sur l'eau 2,5 s après, puis plus rien (durée ${cfg.pets.nuage.duree} s)`, { n0, nPet, nApres, nFin });
-  // L'écume : des boucles de sillage derrière le radeau quand il avance, plus rien à l'arrêt (elles s'effacent).
-  await q.page.evaluate(() => { const j = window.__radeau, P = Math.PI; [P, P - 0.4, P + 0.4, P + 0.8].forEach((a, i) => j.placerJoueur(a, i)); for (let i = 0; i < 4; i++) j.commande({ pete: true }, i); });
-  await W(3000);
-  const ec1 = await q.page.evaluate(() => { for (let i = 0; i < 4; i++) window.__radeau.commande({ pete: false }, i); return window.__radeau.ecume(); });
-  await W(cfg.ecume.sillage.duree * 1000 + 2500);
-  const ec2 = await q.page.evaluate(() => window.__radeau.ecume());
-  check(ec1.boucles >= 1 && ec2.boucles <= ec1.boucles, `écume : ${ec1.boucles} boucle(s) de sillage pendant que le radeau avance, ${ec2.boucles} quand elles se sont effacées`, { ec1, ec2 });
+  // L'écume : des boucles de sillage derrière le radeau quand il avance, plus rien à l'arrêt (elles s'effacent). En eau
+  // libre (grande étendue de la section 4) et pet court : à ×2,35, 4 joueurs qui pètent 3 s depuis le bassin de départ
+  // envoyaient le radeau dans les rouleaux du couloir (SPEC.md §35).
+  await q.page.evaluate(() => { const j = window.__radeau, P = Math.PI; for (let i = 0; i < 4; i++) j.commande({ pete: false }, i);
+    j.placerRadeau(280, 0, 0.05); j.simuler(6); [P - 0.6, P - 0.2, P + 0.2, P + 0.6].forEach((a, i) => j.placerJoueur(a, i)); j.simuler(1); });
+  await W(1000);
+  await q.page.evaluate(() => { for (let i = 0; i < 4; i++) window.__radeau.commande({ pete: true }, i); });
+  await W(700);
+  await q.page.evaluate(() => { for (let i = 0; i < 4; i++) window.__radeau.commande({ pete: false }, i); });
+  await W(800);
+  const ec1 = await q.page.evaluate(() => ({ ...window.__radeau.ecume(), v: window.__radeau.etat().vh }));
+  for (let k = 0; k < 60 && await q.page.evaluate((S) => window.__radeau.etat().vh > S.vitesseMin, cfg.ecume.sillage); k++) await W(250);
+  await W(cfg.ecume.sillage.duree * 1000 + 1000);
+  const ec2 = await q.page.evaluate(() => ({ ...window.__radeau.ecume(), v: window.__radeau.etat().vh, eclatements: window.__radeau.course().eclatements }));
+  check(ec1.boucles >= 1 && ec2.boucles === 0, `écume : ${ec1.boucles} boucle(s) de sillage pendant que le radeau avance, ${ec2.boucles} quand il s'est arrêté et qu'elles se sont effacées`, { ec1, ec2 });
   // Couleurs : toutes dans config.js (un seul endroit), les captures Steam comme référence (SPEC.md §23).
   const K = cfg.couleurs;
   check(K && K.radeau.plancher === '#95b85a' && K.eau.eau === '#35a7e6' && cfg.pets.rougeFesses === K.fessesRouges && cfg.personnages.hippos[0].corps === K.hippos.vert.corps,
@@ -1110,6 +1176,18 @@ run(async () => {
   check(immobile(casD) && sansRotation(casD), 'd) 4 joueurs répartis qui pètent ensemble : les poussées s\'annulent, le radeau ne bouge pas et ne tourne pas', casD);
   const casD1 = await jouerCas(q.page, [PI, -PI / 2, 0, PI / 2], [0]);
   check(casD1.dz > 0.8 && Math.abs(casD1.dx) < 0.02 && sansRotation(casD1), '4 répartis, un seul pète : le radeau avance sans tourner (les poids sont équilibrés)', casD1);
+  // Toupie avec 4 joueurs répartis (SPEC.md §35) : le freinage de la rotation se calcule dans les axes principaux du radeau
+  // chargé (avant, avec 4 joueurs, il prenait le mauvais axe : 2 fois moins de freinage, le radeau tournait presque un tour).
+  // Il s'arrête de tourner aussi vite qu'avec un seul joueur.
+  const toupie4 = await q.page.evaluate(() => {
+    const j = window.__radeau, T = 1 / 60; for (let i = 0; i < 4; i++) j.commande({ x: 0, pete: false }, i);
+    j.placerRadeau(280, 0, 0.05); j.simuler(3); j.corps().setAngvel({ x: 0, y: 3, z: 0 }, true);
+    let t = 0, w = 3, tours = 0;
+    while (w > 0.1 && t < 20) { j.simuler(T); t += T; w = Math.abs(j.corps().angvel().y); tours += (w * T) / (2 * Math.PI); }
+    return { toupie: t, tours };
+  });
+  check(Math.abs(toupie4.toupie / toupie1.toupie - 1) < 0.15 && toupie4.tours < 0.75,
+    `4 joueurs répartis, radeau lancé en toupie : il ne tourne plus au bout de ${toupie4.toupie.toFixed(1)} s (${toupie4.tours.toFixed(2)} tour ; seul : ${toupie1.toupie.toFixed(1)} s)`, { toupie4, toupie1 });
   await photoCas(q.page, [PI, -PI / 2, 0, PI / 2], [0, 1, 2, 3], 'd');
   check(!q.errors.length, 'aucune erreur JS (4 joueurs)', q.errors);
   await q.browser.close();
@@ -1206,7 +1284,10 @@ run(async () => {
     `pet maintenu : le pet long continue tant que le bouton est tenu, de plus en plus aigu (vitesse de lecture ×${v1} puis ×${v2}), puis s'arrête au lâcher`, [tenu1, tenu2, e]);
   // Fesses entièrement rouges : le pet s'arrête et le « pfff » sonne une fois (ni en boucle, ni à chaque nouvel appui).
   const b = await so.page.evaluate(() => {
-    const j = window.__radeau, o = {}; j.jauge(0); j.commande({ pete: true }); j.simuler(3.3); o.bloque = j.joueur().bloque; o.a = j.son();
+    // En eau libre (grande étendue de la section 4) : à ×2,35, 3,3 s de pet depuis le départ envoyaient le radeau dans les
+    // rouleaux du couloir (éclaté : commandes coupées, SPEC.md §35).
+    const j = window.__radeau, o = {}; j.commande({ pete: false }); j.placerRadeau(280, 0, 0.05); j.placerJoueur(Math.PI); j.simuler(3);
+    j.jauge(0); j.commande({ pete: true }); j.simuler(3.3); o.bloque = j.joueur().bloque; o.a = j.son();
     j.simuler(0.3); o.tenu = j.son(); j.commande({ pete: false }); j.simuler(0.05); j.commande({ pete: true }); j.simuler(0.05); o.b = j.son(); o.encore = j.joueur().bloque;
     j.commande({ pete: false }); j.jauge(0); return o;
   });

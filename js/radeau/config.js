@@ -166,8 +166,14 @@ export const CONFIG = {
     // La poussée est mesurée en plusieurs points sous le radeau : 1 au centre + un anneau de points sous le boudin.
     pointsFlottaison: 12,
     amortissement: 0.5,   // freinage des secousses verticales et du roulis (0 = rebondit sans fin, 1 = s'arrête net)
-    traineeDeplacement: 0.6, // freinage du radeau qui glisse sur l'eau (par seconde) : plus = il s'arrête plus vite
-    traineeRotation: 1.2, // freinage du radeau qui tourne sur l'eau (par seconde)
+    traineeDeplacement: 0.6, // freinage de base du radeau qui glisse sur l'eau (par seconde), multiplié par `resistance`
+    traineeRotation: 1.2, // freinage de base du radeau qui tourne sur l'eau (par seconde), multiplié par `resistance`
+    // RÉSISTANCE DE L'EAU (SPEC.md §35) : UN SEUL réglage pour tout le freinage du radeau par l'eau, en glisse
+    // (traineeDeplacement) ET en rotation (traineeRotation). 1 = le freinage d'avant ; 0,65 = 35 % de freinage en moins :
+    // après un pet, le radeau glisse plus longtemps. Ne change ni la poussée des pets, ni le courant (`courant.entrainement`
+    // reste tel quel), ni le roulis (`amortissement`). À régler en direct avec le curseur « Résistance de l'eau » du
+    // panneau ?debug=1.
+    resistance: 0.65,     // PROVISOIRE : -35 % pour commencer (demande de l'utilisateur, §35)
     ploufVitesse: 2,      // vitesse de chute (m/s) au-delà de laquelle l'arrivée dans l'eau fait « plouf »
     // Toboggans (règle de l'utilisateur, SPEC.md §32) : la PENTE et le COURANT font avancer le radeau tout seul ; dans les
     // parties calmes, aucun courant. Les morceaux en pente et les toboggans sont dans js/radeau/parcours.js (`descente`,
@@ -180,7 +186,8 @@ export const CONFIG = {
     //   traînées blanches dessinées (m/s), visuel seulement.
     // - pente : part du poids qui fait glisser le radeau le long de la pente (1 = comme en vrai : g × sin(pente)) ;
     //   0 = seul le courant pousse. PROVISOIRE.
-    courant: { vitesse: 3.5, entrainement: 2, traineesVitesse: 3 },
+    // vitesse 6,6 m/s : valeur retenue par l'utilisateur avec le curseur (SPEC.md §35).
+    courant: { vitesse: 6.6, entrainement: 2, traineesVitesse: 3 },
     pente: 1,
   },
 
@@ -262,8 +269,8 @@ export const CONFIG = {
     // PUISSANCE DES PETS (SPEC.md §34, étape de calibration) : UN SEUL réglage pour toute la poussée des pets. La poussée d'un
     // pet maintenu = force × puissance. 1 = la poussée d'avant la calibration (290 N) ; à régler en direct avec le curseur
     // « Puissance des pets » du panneau ?debug=1.
-    puissance: 1.5,       // PROVISOIRE : ×1,5 pour commencer (demande de l'utilisateur, §34)
-    force: 290,           // poussée de base d'un pet maintenu (N), multipliée par `puissance`. Avec l'eau, le radeau plafonne vers force × puissance / (masse × traineeDeplacement)
+    puissance: 2.35,      // ×2,35 : valeur retenue par l'utilisateur avec le curseur (SPEC.md §35 ; ×1,5 au départ, §34)
+    force: 290,           // poussée de base d'un pet maintenu (N), multipliée par `puissance`. Avec l'eau, le radeau plafonne vers force × puissance / (masse × traineeDeplacement × eau.resistance)
     dureeVidange: 3,      // PROVISOIRE : secondes de pet pour que les fesses deviennent entièrement rouges
     dureeRecuperation: 1.5, // PROVISOIRE : secondes pour que des fesses entièrement rouges retrouvent leur couleur (plus court que la vidange)
     repartSiMaintenu: true, // PROVISOIRE : bouton resté enfoncé pendant le blocage → le pet repart tout seul (false = il faut relâcher puis réappuyer)
@@ -389,7 +396,9 @@ export const CONFIG = {
     // demi-balancement, sans durée lisible : amplitude, rythme et hauteurs PROVISOIRES.
     // `periode` = durée d'un aller-retour complet (s), réglable en direct (curseur du panneau ?debug=1). Calibration des
     // pets (SPEC.md §34) : avec `pets.puissance` ×1,5, 9 s = un joueur seul passe ≈ 1 fois sur 3 (pilote automatique, départ
-    // au hasard : 6 sur 20) ; le rythme de la vidéo (5-6 s) ne passe plus seul (0 sur 20) : il faudrait ≈ ×2,5. PROVISOIRE.
+    // au hasard : 6 sur 20) ; le rythme de la vidéo (5-6 s) ne passe plus seul (0 sur 20) : il faudrait ≈ ×2,5.
+    // 9 s gardé par l'utilisateur avec les curseurs (SPEC.md §35) ; à ×2,35 et résistance 0,65 : 14 sur 20 seul (5 à 8 s :
+    // 11 à 13 sur 20 : le rythme de la vidéo passe maintenant). PROVISOIRE.
     pendule: { bras: 5, bas: 1.6, marge: 0.45, rayon: 0.45, piques: 0.36, piqueRayon: 0.12, amplitude: 110, periode: 9 },
     // Les piques (retours de l'utilisateur après la section 1) : les obstacles à piques de la vidéo (rouleaux violets,
     // poteaux sombres, bouées rouges, rondin du pendule) font éclater le radeau quand le radeau (ou un hippo, si `hippos`)
@@ -410,7 +419,8 @@ export const CONFIG = {
     // `rayon`, `epaisseur` : le disque (m) ; `dents` : nombre de dents autour ; `haut`, `bas` : hauteur du DESSOUS du
     // disque au-dessus de l'eau, en haut et en bas de sa course (m) ; `poutre` : hauteur de la poutre (m) ; `periode` : durée
     // d'une descente + remontée (s), à régler ici. 12 s : un joueur seul passe s'il part au bon moment (mesuré, SPEC.md §31) ;
-    // avec `pets.puissance` ×1,5, il passe ≈ 1 fois sur 3 en partant au hasard (6 sur 20, SPEC.md §34) : inchangé.
+    // avec `pets.puissance` ×1,5, il passe ≈ 1 fois sur 3 en partant au hasard (6 sur 20, SPEC.md §34) : inchangé ; à ×2,35
+    // et résistance 0,65 : 8 sur 20 (SPEC.md §35) : inchangé.
     pilon: { rayon: 1.9, epaisseur: 0.7, dents: 16, dent: 0.32, haut: 3.6, bas: 0, poutre: 5.6, periode: 12 },
     // Portes en « Λ » (vidéo P1 28-31 s) : deux grosses barres roses à piques qui partent d'un moyeu vert foncé au-dessus du
     // milieu du chenal, écartées de `ouverture` degrés. Tout le « Λ » BASCULE d'un côté puis de l'autre, en travers du
@@ -419,8 +429,9 @@ export const CONFIG = {
     // est droit. `hauteur` : moyeu au-dessus de l'eau (m) ; `longueur`, `rayon` : chaque barre (m). ± 30° en 12 s : un
     // joueur seul passait les deux portes s'il partait au bon moment (SPEC.md §31). Avec `pets.puissance` ×1,5, 12 s
     // devenait trop facile (10 sur 20) : 10 s = un joueur seul passe ≈ 1 fois sur 3 en partant au hasard (7 sur 20,
-    // SPEC.md §34). PROVISOIRE.
-    porte: { hauteur: 5.5, longueur: 5.2, rayon: 0.38, piques: 0.3, piqueRayon: 0.14, ouverture: 100, amplitude: 30, periode: 10 },
+    // SPEC.md §34). Avec ×2,35 et la résistance de l'eau à 0,65 (SPEC.md §35), ± 30° redevenait trop facile (10 sur 20)
+    // et le rythme n'y changeait rien (6 à 10 s : 10 ou 11 sur 20) : ± 35° = 6 sur 20 (± 40° : 4 sur 20). PROVISOIRE.
+    porte: { hauteur: 5.5, longueur: 5.2, rayon: 0.38, piques: 0.3, piqueRayon: 0.14, ouverture: 100, amplitude: 35, periode: 10 },
     // ---- Section 3 (SPEC.md §32) : tout PROVISOIRE (tailles estimées par rapport au radeau) ----
     // Croix qui tournent (vidéo P1 47-52 s ; de près P2 25 s) : 4 bras roses à piques au ras de l'eau, tenus par des tiges
     // orange à un moyeu turquoise. `bras` : du centre au bout d'un bras (m, ≈ 1,1 radeau : la croix fait ≈ 2 radeaux de
