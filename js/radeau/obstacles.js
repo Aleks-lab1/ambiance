@@ -358,7 +358,7 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
     gr.userData.obstacle = 'anneau';
     // Dans le repère qui tourne : x = gauche, z = devant ; l'arc va de x = +rayon, par z = +rayon (son milieu), à x = -rayon.
     const pt = (f) => new THREE.Vector3(Math.cos(f) * A.rayon, 0, Math.sin(f) * A.rayon);
-    const tube = new THREE.Mesh(geo(new THREE.TorusGeometry(A.rayon, A.epaisseur, 10, 36, Math.PI)), mat(K.anneau));
+    const tube = new THREE.Mesh(geo(new THREE.TorusGeometry(A.rayon, A.epaisseur, 10, Math.max(36, Math.round(A.rayon * 10)), Math.PI)), mat(K.anneau));
     tube.rotation.x = Math.PI / 2; tourne.add(tube);                  // couché à plat
     // Collision : une capsule par morceau de l'arc (le tube ; les piques du dessus ne débordent pas sur les côtés).
     const rCol = A.epaisseur + 0.04, n = A.segments;

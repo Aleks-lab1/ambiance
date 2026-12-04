@@ -116,13 +116,15 @@ export const PARCOURS = {
     // ---- 4d. Chenal du ciel (P1 66-82, SPEC.md §37) : très étroit (≈ 1,5 radeau), presque droit avec de légères courbes,
     // traînées blanches, au moins 4 demi-anneaux couchés à plat qui tournent comme un balai autour d'un axe vertical au
     // milieu du chenal (P1 66-70, 71-74, 75-77, 78-81), puis le virage à gauche du point 4 (≈ 90°, flèches orange sur
-    // l'eau, pas de portique vu : P1 82-83). Longueurs PROVISOIRES : ≈ 20 m entre deux anneaux.
+    // l'eau, pas de portique vu : P1 82-83). Longueurs PROVISOIRES : ≈ 20 m entre deux anneaux (6 m de
+    // rayon, SPEC.md §38 : au moins 5 m d'eau libre entre deux).
     { virage: 25, rayon: 20, toboggan: 0.25, ciel: true },   // 49 : légère courbe à gauche
     { droit: 12, toboggan: 0.25, ciel: true },               // 50 : 2e demi-anneau
     { virage: -35, rayon: 18, toboggan: 0.25, ciel: true },  // 51 : légère courbe à droite
     { droit: 12, toboggan: 0.25, ciel: true },               // 52 : 3e demi-anneau
     { virage: 20, rayon: 20, toboggan: 0.25, ciel: true },   // 53 : légère courbe à gauche
-    { droit: 10, toboggan: 0.25, ciel: true },               // 54 : 4e demi-anneau
+    { droit: 14, toboggan: 0.25, ciel: true },               // 54 : 4e demi-anneau (14 m : l'anneau de 6 m de rayon
+                                                             //      s'arrête avant le virage, SPEC.md §38)
     { virage: 90, rayon: 6, toboggan: 0.25, ciel: true },    // 55 : virage à gauche du point 4
     { droit: 16, toboggan: 0.25, ciel: true },               // 56 : PROVISOIRE, la section 5 viendra ici
   ],
@@ -263,5 +265,5 @@ PARCOURS.obstacles = [
   { type: 'anneau', s: S[48] + 8 },
   { type: 'anneau', s: S[50] + 6, phase: 90 },
   { type: 'anneau', s: S[52] + 6, phase: 180 },
-  { type: 'anneau', s: S[54] + 5, phase: 270 },
+  { type: 'anneau', s: S[54] + 6, phase: 270 },
 ];

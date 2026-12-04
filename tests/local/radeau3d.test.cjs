@@ -721,52 +721,53 @@ run(async () => {
     `sans mur : poussé sur le côté, le radeau tombe dans le vide (${ciel.cote.t.toFixed(1)} s) : une mort, retour au point 3`, ciel.cote);
   check(ciel.chute.morts === 1 && ciel.chute.t < 3 && Math.abs(ciel.chute.s - ciel.chute.P3) < 1,
     `posé à côté du chenal du ciel, il tombe dans le vide (${ciel.chute.t.toFixed(1)} s) : une mort, retour au point 3`, ciel.chute);
-  // Demi-anneaux (SPEC.md §37) : 4, couchés à plat, axe au milieu du chenal, plus larges que le chenal, qui tournent à
-  // +30°/s (sens des aiguilles d'une montre vu du dessus). Sans pet, lâché 6 m avant le 1er : selon le moment, il éclate
-  // contre l'anneau ou passe. Un joueur seul à l'avant (pilote automatique) : il attend hors de l'anneau, entre quand
-  // l'arc est devant, attend au milieu qu'il passe derrière, puis sort (mesuré au §37 : 3 réglages sur 16 passent).
+  // Demi-anneaux (SPEC.md §37, §38) : 4, couchés à plat, axe au milieu du chenal, ≈ 2,7 fois plus larges que le chenal
+  // (captures de l'utilisateur), qui tournent à +30°/s (sens des aiguilles d'une montre vu du dessus). Sans pet, lâché
+  // 3 m avant le 1er : selon le moment, il éclate contre l'anneau ou passe. Un joueur seul à l'avant (pilote automatique) :
+  // il attend hors de l'anneau, entre quand l'arc est devant, attend au milieu qu'il passe derrière, puis sort (mesuré au
+  // §38 : 7 réglages sur 9 passent).
   const anneaux = await page.evaluate(() => {
     const j = window.__radeau, an = () => j.obstacles().filter((o) => o.type === 'anneau'), ch = j.chemin, out = {};
-    j.recommencer(); const a0 = an(); j.simuler(1); const a1 = an(), A = a0[0], p = ch.a(A.s);
+    j.recommencer(); const a0 = an(); j.simuler(1); const a1 = an(), A = a0[0], p = ch.a(A.s), R = A.rayon;
     out.liste = a0.map((o, k) => ({ s: o.s, tourne: (((a1[k].angle - o.angle + 540) % 360) - 180), rayon: o.rayon, hauteur: o.hauteur, largeur: ch.a(o.s).largeur }));
     const lon = () => { const e = j.etat(); return (e.x - p.x) * p.tx + (e.z - p.z) * p.tz; };
     const ecart = (a, b) => ((a - b) % 360 + 540) % 360 - 180;
     const attendre = (phi) => { for (let k = 0; k < 400; k++) { if (Math.abs(ecart(an()[0].angle, phi)) < 2) break; j.simuler(0.05); } };
     const passage = (phi) => {
       j.recommencer(); j.commande({ x: 0, pete: false }); j.placerRadeau(284, 0, 0.05); j.placerJoueur(Math.PI); j.simuler(0.2);
-      attendre(phi); j.placerRadeau(A.s - 6, 0, 0.05); let res = 'passé';
-      for (let t = 0; t < 14; t += 0.05) { j.simuler(0.05); const e = j.eclatement(); if (e) { res = e.cause && e.cause.obstacle; break; } if (lon() > 6) break; }
+      attendre(phi); j.placerRadeau(A.s - R - 3, 0, 0.05); let res = 'passé';
+      for (let t = 0; t < 20; t += 0.05) { j.simuler(0.05); const e = j.eclatement(); if (e) { res = e.cause && e.cause.obstacle; break; } if (lon() > R + 2.5) break; }
       if (j.eclatement()) j.simuler(3.5);
       return res;
     };
     out.passages = []; for (let c = 0; c < 360; c += 30) out.passages.push(passage(c));
     const pilote = (r1, r2) => {
       j.recommencer(); j.commande({ x: 0, pete: false }); j.placerRadeau(284, 0, 0.05); j.placerJoueur(0); j.simuler(0.2);
-      attendre(0); j.placerRadeau(A.s - 6, 0, 0.05); let etape = 'attente';
+      attendre(0); j.placerRadeau(A.s - R - 3, 0, 0.05); let etape = 'attente';
       for (let t = 0; t < 40; t += 1 / 60) {
         const a = an()[0].angle, l = lon();
         if (etape === 'attente' && Math.abs(ecart(a, r1)) < 4) etape = 'entre';
         if (etape === 'entre' && l > -1.7) etape = 'milieu';
         if (etape === 'milieu' && Math.abs(ecart(a, r2)) < 4) etape = 'sort';
-        const cible = etape === 'attente' ? -6 : etape === 'milieu' ? -0.5 : 99;
+        const cible = etape === 'attente' ? -(R + 3) : etape === 'milieu' ? -0.5 : 99;
         j.commande({ x: 0, pete: l > cible }); j.simuler(1 / 60);
         const e = j.eclatement(); if (e) { j.commande({ pete: false }); j.simuler(3.5); return 'éclaté (' + etape + ')'; }
-        if (l > 6.5) { j.commande({ pete: false }); return 'passé'; }
+        if (l > R + 3) { j.commande({ pete: false }); return 'passé'; }
       }
       j.commande({ pete: false });
       return 'bloqué';
     };
-    out.pilote = [pilote(260, 110), pilote(300, 110)];
+    out.pilote = [pilote(260, 90), pilote(300, 30)];
     // Après le dernier anneau, sans pilote : le courant le mène au point 4 (barre 50,3 %).
-    j.recommencer(); j.commande({ x: 0, pete: false }); j.placerJoueur(Math.PI); j.placerRadeau(a0[3].s + 6, 0, 0.05);
+    j.recommencer(); j.commande({ x: 0, pete: false }); j.placerJoueur(Math.PI); j.placerRadeau(a0[3].s + R + 2.5, 0, 0.05);
     for (let t = 0; t < 10 && !out.point4; t += 0.1) { j.simuler(0.1); const c = j.course(); if (c.passes >= 4) out.point4 = { t, barre: c.progression }; }
     j.recommencer();
     return out;
   });
-  check(anneaux.liste.length === 4 && anneaux.liste.every((o) => Math.abs(o.tourne - cfg.obstacles.anneau.vitesse) < 0.5 && 2 * o.rayon > o.largeur + 1 && o.hauteur < 1),
-    `4 demi-anneaux couchés à plat, plus larges que le chenal, qui tournent comme un balai (${anneaux.liste.map((o) => o.tourne.toFixed(0) + '°/s').join(', ')})`, anneaux.liste);
+  check(anneaux.liste.length === 4 && anneaux.liste.every((o) => Math.abs(o.tourne - cfg.obstacles.anneau.vitesse) < 0.5 && 2 * o.rayon > 2.4 * o.largeur && o.hauteur < 1),
+    `4 demi-anneaux couchés à plat, ≈ 2,7 fois plus larges que le chenal, qui tournent comme un balai (${anneaux.liste.map((o) => o.tourne.toFixed(0) + '°/s').join(', ')})`, anneaux.liste);
   check(anneaux.passages.includes('passé') && anneaux.passages.includes('anneau'),
-    `sans pet, lâché devant le 1er anneau : il éclate contre lui ou passe selon le moment (${anneaux.passages.join(', ')})`, anneaux.passages);
+    `sans pet, lâché juste avant le 1er anneau : il éclate contre lui ou passe selon le moment (${anneaux.passages.join(', ')})`, anneaux.passages);
   check(anneaux.pilote.includes('passé'), `un joueur seul qui attend au milieu de l'anneau passe (${anneaux.pilote.join(', ')})`, anneaux.pilote);
   check(anneaux.point4 && Math.abs(anneaux.point4.barre - cfg.parcours.barre[3]) < 0.01,
     `après le dernier anneau, le courant mène au point 4 (barre ${anneaux.point4 && (anneaux.point4.barre * 100).toFixed(1)} %)`, anneaux.point4);

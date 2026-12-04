@@ -2191,6 +2191,8 @@ y ramène. Seulement avec `?debug=1` (pas dans le jeu normal).
 
 ## 37. Corrections de la partie 2 de l'étape 5 (demi-anneaux, chenal du ciel plat et sans mur, caméra), PROVISOIRE, à valider
 
+> **Rayon des demi-anneaux corrigé au §38** (captures de l'utilisateur : 6 m, et non 3,2 m). Le reste du §37 tient.
+
 ### Demande de l'utilisateur (retours après avoir joué)
 - Valeurs retenues : **`eau.resistance = 0.30`** (déjà en place) et **`camera.distance = 9`**.
 - **Demi-anneaux** : ce sont de **gros demi-anneaux COUCHÉS À PLAT** qui **tournent horizontalement autour d'un axe
@@ -2291,3 +2293,64 @@ images de la vidéo (P1 64 à 77,5 s, 2 et 4 images/s, gros plans), relues avec 
 2. Rayon 3,2 m, hauteur 0,45 m, 30°/s, tous dans le même sens (le seul vu).
 3. Courant du chenal du ciel : un quart de celui des toboggans (1,65 m/s).
 4. Liseré : 0,16 m de large, 4 cm de haut.
+
+## 38. Demi-anneaux comparés aux 2 captures du vrai jeu, PROVISOIRE, à valider
+
+### Demande de l'utilisateur
+- Les 2 captures du toboggan du ciel (demi-anneaux) qui ne m'étaient pas parvenues au §37. Les comparer à notre version
+  **sans changer de mécanique** : axe, rayon, hauteur, sens de rotation, largeur par rapport au chenal. Corriger
+  seulement ce qui diffère clairement, dire ce qui est confirmé. Pas de retour de jeu cette fois (champ laissé vide).
+- Économie de quota : essais courts seulement ; pas d'étape 6.
+- Les captures restent chez l'utilisateur (pas copiées dans le projet). Capture 1 : 754 × 487 ; capture 2 : 982 × 543,
+  chrono 01:16.57, le radeau au milieu d'un demi-anneau, l'arc devant lui.
+
+### Mesures (au pixel : bordeaux de l'anneau, bords turquoise et eau du chenal, sur les mêmes rangées)
+- **Capture 2** : les deux bouts de l'arc sont à la même hauteur dans l'image (rangées 265 et 270) → arc vu bien en face.
+  Bouts à x = 202 et 878 : **676 px** de large (tube compris). Chenal sur ces rangées : **227 px** entre les liserés
+  turquoise, **211 px** d'eau. → l'anneau fait **≈ 3,0 fois** la largeur du chenal (≈ 2,7 fois de milieu du tube à milieu
+  du tube, la perspective et l'épaisseur du tube retirées).
+- **Capture 1** : l'arc est vu en biais (bout gauche près, bout droit loin) ; elle ne sert pas à mesurer le rayon, mais
+  montre la même forme et la même hauteur.
+
+### Confirmé (rien à changer)
+- **Axe** vertical **sur le milieu du chenal** : capture 2, milieu des deux bouts à x = 540, milieu du chenal à 535
+  (écart de 5 px sur 676).
+- **Couché à plat** : un demi-cercle horizontal, les deux bouts au-dessus du vide de chaque côté.
+- **Hauteur** : au ras de l'eau, à la hauteur du boudin (les bouts passent au niveau du bas des hippos) : 0,45 m garde.
+- **Le radeau attend à l'intérieur**, un peu en arrière de l'axe (capture 2 : les bouts sont à la profondeur de l'hippo
+  du fond), l'arc passant devant lui : c'est bien la façon de passer construite au §37.
+- **Piques** blanches sur le dessus, en deux rangées décalées ; tube de la même épaisseur.
+- **Sens** : une image fixe ne le montre pas. La capture 1 (arc penché, juste avant d'être en « ∩ ») va avec le sens des
+  aiguilles d'une montre vu du dessus relevé sur la vidéo ; rien ne le contredit : gardé.
+
+### Corrigé : le rayon (seule différence nette)
+- Au §37 (vidéo seulement, à l'œil) : anneau ≈ **1,4 fois** le chenal (rayon 3,2 m) : **deux fois trop petit**.
+- Maintenant **rayon 6 m** (de l'axe au milieu du tube) : anneau de 12,5 m de large pour un chenal de 4,5 m, il dépasse
+  de ≈ 4 m au-dessus du vide de chaque côté. Vérifié sur notre image, même point de vue que la capture 2 (radeau un peu
+  derrière l'axe, arc devant) : **2,9 fois** le chenal entre les liserés (capture : 3,0) et 3,1 fois l'eau (capture : 3,2).
+- Piques à l'échelle : ≈ 27 sur l'arc comme sur la capture (`ecart` 0,42 → **0,7 m**), à peu près aussi longues que le
+  tube est épais (**0,45 m**, 0,3 avant ; pointe de 0,12 m de rayon). Collision : 20 capsules (14 avant), même mécanique
+  (tout l'anneau tue, rien à l'axe, 30°/s).
+- Conséquence : l'anneau touche ce qui est à plus de 5,72 m de l'axe ; le radeau et ses hippos tiennent dans ≈ 1,8 m :
+  **au milieu, le radeau ne risque rien à moins de ≈ 3,9 m de l'axe** (0,8 m avant). Attendre dedans devient facile ; ce
+  sont l'entrée et la sortie qui demandent le bon moment.
+- Place : le 4e anneau aurait débordé dans le virage du point 4 → la ligne droite 54 passe de 10 à **14 m**, anneau à
+  402 m (401 avant), **point 4 à 412 m** (408), arrivée PROVISOIRE à 429 m. Eau libre entre deux anneaux : 8,1, 10,4 et
+  6,4 m ; 1,7 m entre le 4e anneau et le virage.
+
+### Vérifié (essais courts, ≈ 2 min de navigateur en tout)
+- 4 anneaux, rayon 6 m, +30°/s, à 0,45 m.
+- 1er anneau, un joueur : **sans pet** (lâché 3 m avant l'anneau, 12 moments de départ) : passe **1 fois sur 12** (il
+  dérive avec le courant sans pouvoir attendre) ; **pilote automatique** (joueur à l'avant qui freine : attendre dehors,
+  entrer quand l'arc est devant, attendre au milieu, sortir) : **7 réglages sur 9 passent** (3 sur 16 avec 3,2 m).
+- Lâché 2,5 m après le 4e anneau : le courant le mène au **point 4 en 2,1 s** (barre 50,3 %) ; lâché 1,5 m après, le
+  radeau touche encore l'arc (normal : il fait 1,5 m de rayon).
+- Image : le radeau au milieu du demi-anneau, à comparer à la capture 2.
+- **Pas lancé** : le test complet (demande). `tests/local/radeau3d.test.cjs` mis à jour (distances tirées du rayon,
+  anneau ≥ 2,4 fois le chenal, réglages du pilote 260/90 et 300/30 qui passent ici).
+
+### Remarque (pas changé : pas demandé)
+- Sur la capture 2, le chenal du ciel fait ≈ **1,15 à 1,25 diamètre de radeau** ; le nôtre, 1,5 (4,5 m pour un radeau
+  de 3 m). Si on le rétrécit (≈ 3,6 m), les anneaux rétrécissent avec (rayon ≈ 4,8 m, même rapport de 2,7) et tomber sur
+  les côtés devient plus facile. À décider en jouant.
+

@@ -454,16 +454,18 @@ export const CONFIG = {
     // régulier, cosinus) : de `ferme` degrés (le long de la berge, vers l'aval) à `ouvert` degrés (en travers du chenal) et
     // retour en `periode` s. Planche : `longueur`, `hauteur`, `epaisseur`, bas à `bas` m au-dessus de l'eau ; poteau : rayon
     // `poteau`, haut à `poteauHaut` m ; clous en `rangs` rangées tous les `ecart` m. Ses clous tuent, le poteau pousse.
-    // Demi-anneaux (vidéo P1 66-81 s, chenal du ciel ; SPEC.md §37, corrigé d'après les captures de l'utilisateur) : la
-    // moitié d'un grand anneau bordeaux COUCHÉ À PLAT, piques blanches sur le dessus, qui tourne comme un balai autour d'un
-    // axe VERTICAL au milieu du chenal (rien à l'axe : le radeau peut attendre au milieu pendant que l'arc tourne autour).
-    // Relevé sur la vidéo (P1 68-77 s), tout PROVISOIRE : `rayon` (de l'axe au milieu du tube, m) ≈ 2 rayons de radeau,
-    // l'anneau fait ≈ 1,4 fois la largeur du chenal (il dépasse de ≈ 1 m au-dessus du vide de chaque côté) ; `hauteur` du
-    // milieu du tube au-dessus de l'eau (à la hauteur du boudin et des jambes des hippos) ; `epaisseur` = rayon du tube ;
-    // `vitesse` ≈ 30°/s (un quart de tour en ≈ 3 s, P1 68-71 s), sens des aiguilles d'une montre vu du dessus (le seul vu).
+    // Demi-anneaux (vidéo P1 66-81 s, chenal du ciel ; SPEC.md §37, mesuré sur les 2 captures de l'utilisateur au §38) :
+    // la moitié d'un grand anneau bordeaux COUCHÉ À PLAT, piques blanches sur le dessus, qui tourne comme un balai autour
+    // d'un axe VERTICAL au milieu du chenal (rien à l'axe : le radeau peut attendre au milieu pendant que l'arc tourne autour).
+    // `rayon` (de l'axe au milieu du tube, m) : sur la capture 2, l'anneau fait ≈ 2,7 fois la largeur du chenal (bouts à
+    // la même profondeur, ≈ 3 fois bord extérieur compris) : 6 m pour notre chenal de 4,5 m (il dépasse de ≈ 4 m au-dessus
+    // du vide de chaque côté). Au §37 (vidéo seulement), 3,2 m : nettement trop petit. `hauteur` du milieu du tube au-dessus
+    // de l'eau (au ras du boudin, confirmé par les captures) ; `epaisseur` = rayon du tube ; piques ≈ aussi longues que le
+    // tube est épais, ≈ 27 sur l'arc (`ecart` m entre deux). `vitesse` ≈ 30°/s (un quart de tour en ≈ 3 s, P1 68-71 s),
+    // sens des aiguilles d'une montre vu du dessus (le seul vu ; une capture fixe ne montre pas le sens). Tout PROVISOIRE.
     // Tout l'anneau tue, radeau ou hippo (piques, config `piques.tuent`) : on passe dans la moitié ouverte, on attend au
     // milieu que l'arc soit passé derrière, puis on sort par l'avant.
-    anneau: { rayon: 3.2, epaisseur: 0.24, hauteur: 0.45, piques: 0.3, piqueRayon: 0.1, ecart: 0.42, segments: 14, vitesse: 30 },
+    anneau: { rayon: 6, epaisseur: 0.24, hauteur: 0.45, piques: 0.45, piqueRayon: 0.12, ecart: 0.7, segments: 20, vitesse: 30 },
     plaque: { longueur: 3.3, hauteur: 1.0, epaisseur: 0.22, bas: 0.25, poteau: 0.32, poteauHaut: 1.5, clou: 0.22, clouRayon: 0.1, rangs: 3, ecart: 0.38, ferme: 10, ouvert: 75, periode: 10 },
     // Les hippos sont touchés eux aussi (une capsule autour de chacun, attachée au radeau) : poussés par un obstacle sans
     // piques, ils glissent le long du bord (m/s).

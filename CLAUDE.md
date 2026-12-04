@@ -265,8 +265,9 @@ export const monJeuOnline = {
   4 **demi-anneaux**, virage du **point 4**, transition canyon → ciel adoucie : entonnoir plus long), puis §37 :
   **corrections d'après les captures de l'utilisateur** (les hypothèses du §36 sur les anneaux, la pente et le rebord
   étaient fausses) : demi-anneaux **couchés à plat** qui tournent comme un balai, chenal du ciel **plat et sans mur**
-  (liseré plat, on tombe des deux côtés), caméra à **9 m** qui **se rapproche quand un obstacle la gêne**. Prochaine :
-  l'utilisateur essaie (anneaux, chenal sans mur, caméra) et valide ; **l'étape 6 attend son feu vert**. Étape faite avant :
+  (liseré plat, on tombe des deux côtés), caméra à **9 m** qui **se rapproche quand un obstacle la gêne**, puis §38 :
+  **demi-anneaux comparés aux 2 captures du vrai jeu** (axe, à plat, hauteur, sens confirmés ; **rayon 6 m** et non
+  3,2 m : ≈ 2,7 fois le chenal). Prochaine : l'utilisateur essaie (anneaux, chenal sans mur, caméra) et valide ; **l'étape 6 attend son feu vert**. Étape faite avant :
   **l'interface** (SPEC.md §26 et §27, voir « Interface du radeau » plus bas), après **les sons** (SPEC.md §24, pets
   remplacés par les fichiers de l'utilisateur §25, voir « Sons du radeau » plus bas), le **design 2/2, radeau, eau, écume,
   décor du niveau 1** (§23 : visuel seulement, collisions inchangées ; défauts notés pour l'étape des niveaux et des
@@ -423,17 +424,19 @@ export const monJeuOnline = {
   (prismes à 7 faces, arbres) ; **l'eau ne porte que dans le chenal** (`niveau.eauPortante(x, z, indice)`, utilisée par
   la flottaison : à côté du chenal, rien ne flotte et on tombe = une mort ; `niveau.eau` reste la hauteur partout pour le
   dessin, la chute, l'écume).
-  **Section 4, partie 2** (§36, corrigée au §37, PROVISOIRE) : entonnoir allongé (10 m puis resserrement sur 9 m),
+  **Section 4, partie 2** (§36, corrigée aux §37 et §38, PROVISOIRE) : entonnoir allongé (10 m puis resserrement sur 9 m),
   chenal du ciel de 4,5 m **PLAT** (plus de `descente`), légères courbes, **courant faible** (`toboggan: 0.25` = un
   quart du courant des toboggans, ≈ 1,65 m/s : `toboggan` peut être un nombre de 0 à 1 dans `chemin.js`), **sans mur**,
   4 **demi-anneaux** (`obstacles.anneau`, `anneau(o)` : moitié d'un anneau bordeaux **couchée à plat** à 0,45 m
-  au-dessus de l'eau, piques sur le dessus, rayon 3,2 m (plus large que le chenal), qui tourne autour d'un **axe vertical
+  au-dessus de l'eau, piques sur le dessus, **rayon 6 m** (≈ 2,7 fois le chenal, mesuré sur la capture 2 de l'utilisateur, §38 ; il dépasse de ≈ 4 m
+  au-dessus du vide de chaque côté), qui tourne autour d'un **axe vertical
   au milieu du chenal** comme un balai, 30°/s, sens des aiguilles d'une montre vu du dessus (`sens: 1`), décalés d'un
-  quart de tour ; corps cinématique, 14 capsules ; tout l'anneau tue ; rien à l'axe : le radeau attend au milieu (à
-  moins de ≈ 0,8 m de l'axe) que l'arc passe derrière ; `etat().angle` = milieu de l'arc, 0 = devant, 90 = à droite),
+  quart de tour ; corps cinématique, 20 capsules ; tout l'anneau tue ; rien à l'axe : le radeau attend au milieu (à
+  moins de ≈ 3,9 m de l'axe) que l'arc passe derrière ; `etat().angle` = milieu de l'arc, 0 = devant, 90 = à droite),
   puis virage à gauche de 90° du **point 4** (`portique: false` : flèches orange seulement ; barre 50,3 % ; sans mur,
-  il faut s'y diriger). Ce qui est relevé sur la vidéo et ce qui est supposé : SPEC.md §37.
-  Arrivée PROVISOIRE `S[56] + 10` (14 m après le point 4).
+  il faut s'y diriger). Ce qui est relevé sur la vidéo et ce qui est supposé : SPEC.md §37 ; ce que
+  les captures confirment : §38. Ligne droite 54 de 14 m (4e anneau à `S[54] + 6`, 1,7 m avant le virage), point 4
+  à 412 m. Arrivée PROVISOIRE `S[56] + 10` (14 m après le point 4).
   **Caméra** (§37) : `camera.distance` 9 m ; `camera.gene` : rayons (Three `Raycaster`) du radeau vers la caméra, et de
   la caméra vers les coins de l'image, contre les **obstacles dessinés** assez hauts (groupes `userData.obstacle`,
   boule englobante pour ne tester que les proches) : touché → elle se rapproche sur la ligne, en douceur (rentre vite,
@@ -754,7 +757,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   5 curseurs (« Résistance de l'eau » réglée puis remise ; « Distance de la caméra »), freinage ×0,30 (radeau lancé à
   3 m/s dans la grande étendue : freine 0,30 fois moins vite, glisse plus loin, arrêté en moins de 20 s ; lancé en
   toupie : ne tourne plus en moins de 12 s) et toupie à 4 joueurs répartis aussi courte que seul ; du §37 : demi-anneaux
-  (4, couchés à plat, +30°/s, plus larges que le chenal ; sans pet, 12 départs : il éclate ou passe selon le moment ;
+  (4, couchés à plat, +30°/s, ≥ 2,4 fois le chenal, distances des essais tirées du rayon ; sans pet, 12 départs : il éclate ou passe selon le moment ;
   pilote automatique d'un joueur seul à l'avant qui attend au milieu : il passe ; point 4 après le dernier anneau).
   Ces tests des §36 et §37 ont été écrits sans relancer le test complet (demande de l'utilisateur, quota) : au prochain
   passage complet, revoir les essais réglés à 0,65. **Pets longs des tests** (directions, cas a-d, écume, « pfff ») : en
