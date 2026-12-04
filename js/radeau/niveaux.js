@@ -557,7 +557,8 @@ function construireParcours(THREE, scene, cfg, { chemin, PA, ep, hB, objets, mat
   const orange = mat('p-fleche', { color: C.fleche, ...decale }), blanc = mat('p-flecheBord', { color: C.flecheBord, ...decale });
   const gFond = chevron(1.22), gDessus = chevron(1);
   const fleches = (s) => {
-    const { g } = groupe(s);
+    const { g, p } = groupe(s);
+    g.rotation.order = 'YXZ'; g.rotation.x = -Math.atan(p.pente); // à plat sur l'eau, même dans une pente (point 4, au ciel)
     for (const dz of [0, F.ecart]) {
       ajoute(g, gFond, 0, 0.02, dz, -Math.PI / 2);
       ajoute(g, gDessus, 0, 0.035, dz, -Math.PI / 2);

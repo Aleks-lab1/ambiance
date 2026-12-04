@@ -102,6 +102,7 @@ const COULEURS = {
     ilotBord: '#5ce1be',    // leur bord turquoise
     plaque: '#5f696d',      // plaques grises à clous
     plaquePoteau: '#5c5044', // leur poteau sombre
+    anneau: '#8e4052',      // demi-anneaux bordeaux du toboggan du ciel (mesuré sur la vidéo P1 78-81 s, SPEC.md §36)
     plaqueHaut: '#e96132',  // le dessus orange du poteau
   },
   // L'interface (SPEC.md §26, §27) : lettres blanches épaisses et arrondies avec un contour sombre, panneaux gris foncé à
@@ -173,7 +174,7 @@ export const CONFIG = {
     // après un pet, le radeau glisse plus longtemps. Ne change ni la poussée des pets, ni le courant (`courant.entrainement`
     // reste tel quel), ni le roulis (`amortissement`). À régler en direct avec le curseur « Résistance de l'eau » du
     // panneau ?debug=1.
-    resistance: 0.65,     // PROVISOIRE : -35 % pour commencer (demande de l'utilisateur, §35)
+    resistance: 0.3,      // valeur choisie par l'utilisateur au curseur (SPEC.md §36) : 70 % de freinage en moins (0,65 au §35)
     ploufVitesse: 2,      // vitesse de chute (m/s) au-delà de laquelle l'arrivée dans l'eau fait « plouf »
     // Toboggans (règle de l'utilisateur, SPEC.md §32) : la PENTE et le COURANT font avancer le radeau tout seul ; dans les
     // parties calmes, aucun courant. Les morceaux en pente et les toboggans sont dans js/radeau/parcours.js (`descente`,
@@ -405,7 +406,7 @@ export const CONFIG = {
     // les touche à moins de `contact` m. Les autres (bambous, rochers, borne, berges) poussent seulement. PROVISOIRE : la
     // vidéo du record ne montre aucune mort. Un hippo qui touche des piques fait éclater le radeau : gardé par
     // l'utilisateur (SPEC.md §31), PROVISOIRE.
-    piques: { tuent: ['rouleau', 'poteauPiques', 'bouee', 'pendule', 'pilon', 'porte', 'croix', 'rondin', 'plaque'], hippos: true, contact: 0.01 },
+    piques: { tuent: ['rouleau', 'poteauPiques', 'bouee', 'pendule', 'pilon', 'porte', 'croix', 'rondin', 'plaque', 'anneau'], hippos: true, contact: 0.01 },
     // Éclatement (PROVISOIRE, rien de visible dans la vidéo) : le radeau disparaît en `morceaux` (bouts du tube turquoise, du
     // boudin et du plancher) lancés vers l'extérieur (`vitesse` m/s) et vers le haut (`monte` m/s), les hippos sont projetés
     // (`hippoVitesse`, `hippoMonte`), basculent sur le dos (`hippoTourne` rad/s) et tombent à l'eau où ils flottent (pieds
@@ -453,6 +454,17 @@ export const CONFIG = {
     // régulier, cosinus) : de `ferme` degrés (le long de la berge, vers l'aval) à `ouvert` degrés (en travers du chenal) et
     // retour en `periode` s. Planche : `longueur`, `hauteur`, `epaisseur`, bas à `bas` m au-dessus de l'eau ; poteau : rayon
     // `poteau`, haut à `poteauHaut` m ; clous en `rangs` rangées tous les `ecart` m. Ses clous tuent, le poteau pousse.
+    // Demi-anneaux (vidéo P1 66-81 s, toboggan du ciel ; SPEC.md §36) : la moitié d'un grand anneau bordeaux hérissé de
+    // piques blanches, AUTOUR du chenal ; il tourne comme une roue autour de la ligne du milieu du chenal (d'une image à
+    // l'autre, un bout passe de sous l'eau, à côté du chenal, au-dessus du radeau, puis de l'autre côté). Mouvement exact
+    // inconnu : version simple et régulière (réponse 8), PROVISOIRE : `vitesse` degrés/s (≈ 20°/s relevé à l'œil, P1
+    // 78-81,5 s ; sens alterné dans parcours.js). `rayon` : de la ligne du milieu au milieu du tube (m) ; `epaisseur` :
+    // rayon du tube ; `axe` : hauteur de la ligne du milieu au-dessus de l'eau. Le tube et ses piques touchent ce qui est à
+    // moins de rayon − epaisseur − 0,6 × piques (≈ 2,2 m) de la ligne du milieu : le radeau au milieu du chenal et les hippos
+    // à l'avant ou à l'arrière passent dessous ; un hippo sur le côté où passe l'anneau est touché à la tête (éclatement),
+    // le radeau aussi s'il frotte le rebord de ce côté. On l'évite en glissant vers l'avant ou l'arrière du radeau, ou en
+    // passant quand l'anneau est sous le chenal. Ses piques tuent (config `piques.tuent`).
+    anneau: { rayon: 2.65, epaisseur: 0.28, axe: 0, piques: 0.3, piqueRayon: 0.1, ecart: 0.42, segments: 12, vitesse: 20 },
     plaque: { longueur: 3.3, hauteur: 1.0, epaisseur: 0.22, bas: 0.25, poteau: 0.32, poteauHaut: 1.5, clou: 0.22, clouRayon: 0.1, rangs: 3, ecart: 0.38, ferme: 10, ouvert: 75, periode: 10 },
     // Les hippos sont touchés eux aussi (une capsule autour de chacun, attachée au radeau) : poussés par un obstacle sans
     // piques, ils glissent le long du bord (m/s).
@@ -476,11 +488,18 @@ export const CONFIG = {
   },
 
   // ---------- Caméra (derrière et au-dessus du radeau, comme dans le jeu de référence) ----------
+  // DISTANCE (SPEC.md §36) : UN SEUL réglage pour le zoom, `distance` = du radeau à la caméra, en ligne droite (m). La
+  // caméra reste sur la même pente (`angle`) et regarde toujours au même endroit de l'image (un peu devant le radeau,
+  // `visee` × distance) : changer la distance rapproche ou éloigne la vue sans la décaler. À régler en direct avec le
+  // curseur « Distance de la caméra » du panneau ?debug=1. Avant le §36 : 10,5 m (9 m derrière, 5,5 m au-dessus).
+  // Écran étroit (téléphone debout) : la caméra recule d'elle-même juste assez pour garder `garderLarge` m de chaque côté
+  // du centre du radeau dans l'image (hippos compris) : les joueurs ne sont jamais coupés aux bords.
   camera: {
-    champ: 55,            // angle de vue (degrés)
-    distance: 9,          // distance derrière le radeau (m)
-    hauteur: 5.5,         // hauteur au-dessus du radeau (m)
-    viseeDevant: 3,       // la caméra regarde un peu devant le radeau (m)
+    champ: 55,            // angle de vue (degrés, en hauteur)
+    distance: 7.5,        // PROVISOIRE : du radeau à la caméra (m) ; plus petit = zoom plus serré
+    angle: 31,            // pente de la caméra au-dessus du radeau (degrés) : celle d'avant le §36 (9 m derrière, 5,5 m au-dessus)
+    visee: 0.28,          // elle regarde devant le radeau, à visee × distance (m) : 3 m à 10,5 m, comme avant le §36
+    garderLarge: 2.6,     // PROVISOIRE : demi-largeur toujours visible autour du centre du radeau (m) : radeau 1,5 m + hippos penchés
     souplesse: 3,         // vitesse à laquelle la caméra suit (plus = plus raide)
   },
 

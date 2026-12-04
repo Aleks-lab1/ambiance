@@ -259,9 +259,11 @@ export const monJeuOnline = {
   ×1,5 ; curseurs de réglage en direct dans le panneau `?debug=1` ; croix de la section 1 au milieu de la baie ; rythmes
   rééquilibrés au pilote automatique : pendule 9 s, portes 10 s), puis §35 : **valeurs retenues aux curseurs**
   (puissance ×2,35, courant 6,6 m/s, pendule 9 s) et **résistance de l'eau** (`eau.resistance`, un seul réglage :
-  0,65 = 35 % de freinage en moins, en glisse ET en rotation ; 4e curseur ; freinage de la rotation corrigé à 4 joueurs).
-  Prochaine : l'utilisateur essaie la résistance de l'eau avec le curseur et donne sa valeur ; puis section 4, partie 2
-  (toboggan du ciel aux demi-anneaux, point 4), après validation. Étape faite avant :
+  0,65 = 35 % de freinage en moins, en glisse ET en rotation ; 4e curseur ; freinage de la rotation corrigé à 4 joueurs),
+  puis §36 : **résistance retenue 0,30**, **caméra** plus proche (un seul réglage `camera.distance`, 7,5 m, 5e curseur ;
+  elle recule seule sur un écran étroit pour ne pas couper les hippos) et **section 4, partie 2** (toboggan du ciel aux
+  4 **demi-anneaux**, virage du **point 4**, transition canyon → ciel adoucie : entonnoir plus long). Prochaine :
+  l'utilisateur essaie (demi-anneaux, caméra) et valide ; **l'étape 6 attend son feu vert**. Étape faite avant :
   **l'interface** (SPEC.md §26 et §27, voir « Interface du radeau » plus bas), après **les sons** (SPEC.md §24, pets
   remplacés par les fichiers de l'utilisateur §25, voir « Sons du radeau » plus bas), le **design 2/2, radeau, eau, écume,
   décor du niveau 1** (§23 : visuel seulement, collisions inchangées ; défauts notés pour l'étape des niveaux et des
@@ -316,7 +318,7 @@ export const monJeuOnline = {
   `berge`, `grilleEau()` (hauteur de l'eau en x, z : grille de 1 m, lecture bilinéaire, assez rapide pour le nuage),
   `grilleCiel()` (décor du ciel autour de x, z), morceaux `decale` (milieu de l'eau décalé de la ligne du chemin : baie
   d'un seul côté, `dc` des points) et `ciel` ; nombres seulement), `parcours.js` (le parcours de la démo :
-  morceaux, départ, points de passage, obstacles), `obstacles.js` (obstacles : physique + dessin, pendule, pilon, portes en « Λ », croix qui tournent, rondins à piques, îlots de sable, plaques à clous), `groupes.js`
+  morceaux, départ, points de passage, obstacles), `obstacles.js` (obstacles : physique + dessin, pendule, pilon, portes en « Λ », croix qui tournent, rondins à piques, îlots de sable, plaques à clous, demi-anneaux), `groupes.js`
   (groupes de collision : décor, obstacle, radeau, hippo), `joueurs.js` (glisse `majJoueur`, poussée `pousser` à appeler après
   la flottaison qui remet les forces à zéro, fesses `rougir` en 3 étapes (normale → teinte intermédiaire relevée → rouge) ; poids
   `peserTous` ; `placeDessin` (où se dessine un hippo) ; hippo `creerPersonnage` ; nuage `creerNuages`), `ecume.js` (sillage
@@ -416,10 +418,18 @@ export const monJeuOnline = {
   60 m, brume en bas), rebord turquoise bas (physique = boîte fine à `haut` m au-dessus de l'eau), piliers de roche
   (prismes à 7 faces, arbres) ; **l'eau ne porte que dans le chenal** (`niveau.eauPortante(x, z, indice)`, utilisée par
   la flottaison : à côté du chenal, rien ne flotte et on tombe = une mort ; `niveau.eau` reste la hauteur partout pour le
-  dessin, la chute, l'écume). Arrivée PROVISOIRE `S[48] + 10`.
+  dessin, la chute, l'écume).
+  **Section 4, partie 2** (§36, PROVISOIRE) : entonnoir allongé (10 m puis resserrement sur 9 m : transition adoucie),
+  chenal du ciel de 4,5 m, pente ≈ 5°, courant, légères courbes, 4 **demi-anneaux** (`obstacles.anneau`, `anneau(o)` :
+  moitié d'un anneau bordeaux à piques qui tourne AUTOUR du chenal comme une roue, axe = ligne du milieu, 20°/s, sens
+  alterné, décalés d'un quart de tour ; corps cinématique, 12 capsules ; tout l'anneau tue ; il touche ce qui est à plus
+  de 2,2 m de la ligne du milieu : radeau au milieu et hippos à l'avant / l'arrière passent, un hippo sur le côté éclate
+  quand l'anneau passe de son côté), puis virage à gauche de 90° du **point 4** (`portique: false` : flèches orange
+  seulement, couchées dans la pente ; barre 50,3 %). Mouvement des anneaux SUPPOSÉ (vidéo P1 66-83 s) : voir SPEC.md §36.
+  Arrivée PROVISOIRE `S[56] + 10` (14 m après le point 4).
 - Flottaison : en chaque point sous l'eau, poussée = densité × g × surface × profondeur + amortissement de la vitesse du point ;
   freinage horizontal et en rotation proportionnels à la part immergée, multipliés tous les deux par **`eau.resistance`**
-  (§35 ; pas l'entraînement par le courant des toboggans) ; la rotation est freinée dans les **axes principaux** du
+  (§35 ; 0,30 depuis le §36, choisi par l'utilisateur ; pas l'entraînement par le courant des toboggans) ; la rotation est freinée dans les **axes principaux** du
   radeau chargé (voir le piège Rapier). **Toujours des forces** (`addForceAtPoint`, remises à zéro
   à chaque pas), jamais des impulsions : Rapier découpe chaque pas en sous-pas (`iterations`) et y répartit les forces avec la
   gravité ; une impulsion donnée d'un coup laissait une fausse vitesse de −3/8 × g × pas (−0,061 m/s) sur un radeau immobile.
@@ -729,10 +739,13 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   bouge (`'croix1'`, `'pilon'`, `'portes'`, `'plaqueA'`, `'pendule'`), départ arrêté à la fraction `phi` de sa période
   (même méthode que les mesures de réussite du §34 : radeau posé 1,5 s avant le départ ; croix1 : il arrive à 3 m/s, §35)
   → `{ res: 'passé' | 'éclaté' | …, cause, t }`. Tests du §34 : puissance (×1 → ×1,5 = 1,5 fois plus vite, réglage ×2,35)
-  et curseurs du panneau `?debug=1` (valeurs affichées, réglage en direct, pendule qui ne saute pas) ; du §35 : 4 curseurs
-  (« Résistance de l'eau » réglée puis remise), freinage ×0,65 (radeau lancé à 3 m/s dans la grande étendue : freine
-  0,65 fois moins vite, glisse plus loin, arrêté en moins de 10 s ; lancé en toupie : ne tourne plus en moins de 5 s) et
-  toupie à 4 joueurs répartis aussi courte que seul. **Pets longs des tests** (directions, cas a-d, écume, « pfff ») : en
+  et curseurs du panneau `?debug=1` (valeurs affichées, réglage en direct, pendule qui ne saute pas) ; du §35 et §36 :
+  5 curseurs (« Résistance de l'eau » réglée puis remise ; « Distance de la caméra »), freinage ×0,30 (radeau lancé à
+  3 m/s dans la grande étendue : freine 0,30 fois moins vite, glisse plus loin, arrêté en moins de 20 s ; lancé en
+  toupie : ne tourne plus en moins de 12 s) et toupie à 4 joueurs répartis aussi courte que seul ; du §36 : toboggan
+  du ciel (4 demi-anneaux qui tournent, hippo sur le côté éclaté / passé selon l'anneau, hippo à l'arrière toujours
+  passé, sans pilote jusqu'au point 4 et à l'arrivée sans mort). Ces tests du §36 ont été écrits sans relancer le test
+  complet (demande de l'utilisateur, quota) : au prochain passage complet, revoir les essais réglés à 0,65. **Pets longs des tests** (directions, cas a-d, écume, « pfff ») : en
   eau libre, dans la grande étendue de la section 4 (`placerRadeau(280…286, 0, 0.05)`, déplacement lu dans le repère du
   radeau) : à ×2,35, le bassin de départ est trop petit (mur, bambous, rouleaux du couloir). API : `.placerRadeau(s, d, hauteur)` (pose le radeau sur le chemin), `.retour()`,
   `.chemin` (`a(s, d)` → x, z, y, pente, courant, tx, tz, nx, nz…), `.eauIci()` (hauteur, pente en degrés, vitesse du
@@ -741,7 +754,9 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   (nombre de formes à piques), `.niveau()`, `.obstacles()` (pendule : s, angle (> 0 = vers l'avant), x, y, z, avance,
   longueur, rayon, periode ; pilon : s, dessous (m au-dessus de l'eau), haut, bas, rayon, periode ; porte : s, angle
   (> 0 = le bas part à gauche), amplitude, ouverture, longueur, rayon, periode ; croix : s, x, y, z, angle (0-360),
-  vitesse (°/s, signe = sens), bras, rayon), `.commande({ x, pete }, i)`, `.placerJoueur(angle, i)`, `.joueur(i)`,
+  vitesse (°/s, signe = sens), bras, rayon ; anneau : s, x, y, z, angle (0-360 : début de l'arc, 0 = à gauche au ras de
+  l'eau, 90 = au-dessus, 180 = à droite, 270 = dessous), vitesse, rayon, interieur), `.camera()` (distance utilisée,
+  position), `.commande({ x, pete }, i)`, `.placerJoueur(angle, i)`, `.joueur(i)`,
   `.joueurs()`, `.nbJoueurs`, `.corps()` (corps Rapier), `.simuler(s)`, `.mesureImages(fps)` et `.leger()` (mode allégé
   automatique), `.jauge(k, i)` (règle les fesses sans péter : elles
   récupèrent ensuite toutes seules, lire la couleur tout de suite), `.vue({ position, cible, seuls })` (caméra fixe dans le

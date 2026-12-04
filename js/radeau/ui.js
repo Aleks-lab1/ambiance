@@ -46,7 +46,9 @@ export function creerInterface(conteneur, { cfg, nbJoueurs = 1, onLacher, onPaus
     curseur('Résistance de l\'eau', 0.2, 1.5, 0.05, () => cfg.eau.resistance, (v) => { cfg.eau.resistance = v; }, (v) => {
       const pc = Math.round((v - 1) * 100);
       return `× ${v.toFixed(2)}${pc ? ` (${pc > 0 ? '+' : '−'}${Math.abs(pc)} %)` : ''}`;
-    }));
+    }),
+    // Distance de la caméra (SPEC.md §36) : du radeau à la caméra ; plus petit = zoom plus serré.
+    curseur('Distance de la caméra', 4, 14, 0.1, () => cfg.camera.distance, (v) => { cfg.camera.distance = v; }, (v) => `${v.toFixed(1)} m`));
   panneau.append(curseurs);
 
   // ---------- Écran tactile (joueur 1) : joystick qui ne bouge qu'à l'horizontale, gros bouton maintenu ----------

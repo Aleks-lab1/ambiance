@@ -279,12 +279,13 @@ run(async () => {
     `puissance des pets = un seul multiplicateur (réglé à ×${puiss.reglage}) : après 1 s de pet, ${puiss[1].toFixed(2)} m/s à ×1, ${puiss[1.5].toFixed(2)} m/s à ×1,5 (rapport ${(puiss[1.5] / puiss[1]).toFixed(2)})`, puiss);
   // Curseurs de calibration du panneau ?debug=1 (SPEC.md §34 et §35) : puissance des pets, vitesse du courant, période du
   // pendule, résistance de l'eau, avec leur valeur affichée ; ils changent les réglages EN DIRECT (le pendule ne saute pas
-  // quand sa période change). Valeurs retenues par l'utilisateur (§35) : ×2,35, 6,6 m/s, 9 s ; résistance 0,65 (-35 %).
+  // quand sa période change). Valeurs retenues par l'utilisateur (§35) : ×2,35, 6,6 m/s, 9 s ; résistance 0,30 (-70 %, §36) ;
+  // distance de la caméra (§36) : 7,5 m.
   const curs = page.locator('.r3d-curseur');
   const curTextes = await curs.allInnerTexts();
-  check(curTextes.length === 4 && /Puissance des pets\s*× 2\.35/.test(curTextes[0]) && /Vitesse du courant\s*6\.6 m\/s/.test(curTextes[1]) && /Période du pendule\s*9\.0 s/.test(curTextes[2])
-    && /Résistance de l'eau\s*× 0\.65 \(−35 %\)/.test(curTextes[3]),
-    `panneau ?debug=1 : 4 curseurs avec leur valeur (${curTextes.map((t) => t.replace(/\s+/g, ' ')).join(' | ')})`, curTextes);
+  check(curTextes.length === 5 && /Puissance des pets\s*× 2\.35/.test(curTextes[0]) && /Vitesse du courant\s*6\.6 m\/s/.test(curTextes[1]) && /Période du pendule\s*9\.0 s/.test(curTextes[2])
+    && /Résistance de l'eau\s*× 0\.30 \(−70 %\)/.test(curTextes[3]) && /Distance de la caméra\s*7\.5 m/.test(curTextes[4]),
+    `panneau ?debug=1 : 5 curseurs avec leur valeur (${curTextes.map((t) => t.replace(/\s+/g, ' ')).join(' | ')})`, curTextes);
   const regle = async (nom, v) => { await page.getByRole('slider', { name: nom }).fill(String(v)); return page.evaluate(async () => { const C = (await import('/js/radeau/config.js')).CONFIG; return { puissance: C.pets.puissance, courant: C.eau.courant.vitesse, pendule: C.obstacles.pendule.periode, resistance: C.eau.resistance }; }); };
   const cr = { puissance: await regle('Puissance des pets', 2.25), courant: await regle('Vitesse du courant', 5.2), pendule: await regle('Période du pendule', 5.5), resistance: await regle('Résistance de l\'eau', 0.4) };
   cr.textes = await curs.allInnerTexts();
@@ -309,8 +310,9 @@ run(async () => {
     && cr.remis.resistance === cfg.eau.resistance, 'curseurs remis aux valeurs de config.js', cr.remis);
   // Résistance de l'eau (SPEC.md §35) : UN seul réglage multiplie le freinage du radeau, en glisse ET en rotation ; la
   // poussée des pets et le courant n'y sont pour rien. Le radeau, lancé à 3 m/s dans la grande étendue (eau calme), perd sa
-  // vitesse en exp(-k t) : avec 0,65, k est 0,65 fois celui d'avant (il glisse plus loin) ; il reste contrôlable : arrêté
-  // (< 0,2 m/s) en moins de 10 s, et lancé en toupie à 3 rad/s, il ne tourne plus (< 0,1 rad/s) en moins de 5 s.
+  // vitesse en exp(-k t) : avec 0,30 (§36), k est 0,30 fois celui d'avant (il glisse bien plus loin) ; il reste contrôlable :
+  // arrêté (< 0,2 m/s) en moins de 20 s, et lancé en toupie à 3 rad/s, il ne tourne plus (< 0,1 rad/s) en moins de 12 s
+  // (§35, à 0,65 : moins de 10 s et 5 s ; mesuré au §36 à 0,30 : 13,8 s et 8,9 s).
   const frein = await page.evaluate(async () => {
     const C = (await import('/js/radeau/config.js')).CONFIG, j = window.__radeau, garde = C.eau.resistance, out = { reglage: garde }, T = 1 / 60;
     const poser = () => { j.commande({ x: 0, pete: false }); j.placerRadeau(280, 0, 0.05); j.simuler(3); return j.chemin.a(280, 0); };
@@ -329,10 +331,11 @@ run(async () => {
   });
   const toupie1 = frein[frein.reglage];
   const kRapport = Math.log(frein[frein.reglage].v12 / 3) / Math.log(frein[1].v12 / 3);
-  check(frein.reglage === 0.65 && Math.abs(kRapport - 0.65) < 0.08 && frein[0.65].distance > frein[1].distance * 1.3,
-    `résistance de l'eau ×0,65 : le radeau lancé à 3 m/s freine ${kRapport.toFixed(2)} fois moins vite et glisse ${frein[0.65].distance.toFixed(1)} m (${frein[1].distance.toFixed(1)} m avant)`, frein);
-  check(frein[0.65].arret < 10 && frein[0.65].toupie < 5 && frein[0.65].tours < 0.75 && frein[0.65].toupie > frein[1].toupie,
-    `toujours contrôlable : arrêté en ${frein[0.65].arret.toFixed(1)} s (${frein[1].arret.toFixed(1)} s avant), lancé en toupie il ne tourne plus au bout de ${frein[0.65].toupie.toFixed(1)} s (${frein[0.65].tours.toFixed(2)} tour)`, frein);
+  const fr = frein[frein.reglage];
+  check(frein.reglage === 0.3 && Math.abs(kRapport - 0.3) < 0.08 && fr.distance > frein[1].distance * 1.3,
+    `résistance de l'eau ×0,30 : le radeau lancé à 3 m/s freine ${kRapport.toFixed(2)} fois moins vite et glisse ${fr.distance.toFixed(1)} m (${frein[1].distance.toFixed(1)} m avec 1)`, frein);
+  check(fr.arret < 20 && fr.toupie < 12 && fr.tours < 1.5 && fr.toupie > frein[1].toupie,
+    `toujours contrôlable : arrêté en ${fr.arret.toFixed(1)} s (${frein[1].arret.toFixed(1)} s avec 1), lancé en toupie il ne tourne plus au bout de ${fr.toupie.toFixed(1)} s (${fr.tours.toFixed(2)} tour)`, frein);
   // Les commandes à l'écran : joystick (souris, gauche/droite), gros bouton maintenu, clavier (Espace).
   await page.evaluate(() => { const j = window.__radeau; j.lacher(0); j.simuler(8); j.placerJoueur(Math.PI); });
   const stick = await page.locator('.r3d-stick').boundingBox();
@@ -414,7 +417,7 @@ run(async () => {
 
   // ---------- Le parcours de la démo, section 1 (SPEC.md §29, PROVISOIRE) ----------
   const parc = await page.evaluate(() => ({ n: window.__radeau.niveau(), c: window.__radeau.course() }));
-  check(parc.n.murs > 20 && parc.n.obstacles >= 20 && parc.n.longueur > parc.c.ligne && parc.c.points.length === 3 && parc.c.points[1] > parc.c.points[0] + 50 && parc.c.points[2] > parc.c.points[1] + 50,
+  check(parc.n.murs > 20 && parc.n.obstacles >= 20 && parc.n.longueur > parc.c.ligne && parc.c.points.length === 4 && parc.c.points[1] > parc.c.points[0] + 50 && parc.c.points[2] > parc.c.points[1] + 50,
     `chenal de ${parc.n.longueur.toFixed(0)} m (${parc.n.murs} formes de berge), ${parc.n.obstacles} obstacles, points de passage 1, 2 et 3 à ${parc.c.points.map((s) => s.toFixed(1)).join(', ')} m`, parc);
   // Pendule (retours après la section 1) : rondin à piques EN TRAVERS du chenal, qui balance d'AVANT en ARRIÈRE (dans le
   // sens du chenal) et monte très haut aux deux bouts ; on passe dessous au bon moment, même seul.
@@ -444,7 +447,7 @@ run(async () => {
   check(pend.max - pend.min > 10, `le pendule balance tout seul (${pend.a0.toFixed(0)}° → ${pend.a1.toFixed(0)}° en 2 s, ${(pend.max - pend.min).toFixed(0)}° parcourus)`, pend);
   check(Math.abs(pend.longueur - (pend.largeur - 2 * PE.marge)) < 0.01 && pend.lat < 0.01 && pend.avance > PE.bras * 0.95 && pend.sens,
     `rondin de ${pend.longueur.toFixed(1)} m en travers du chenal, qui balance d'avant en arrière dans le sens du chenal (jusqu'à ${pend.avance.toFixed(1)} m devant et derrière l'axe, ${pend.lat.toFixed(3)} m sur le côté)`, pend);
-  check(Math.abs(pend.amp - PE.amplitude) < 1 && pend.haut - pend.rayon > cfg.camera.hauteur && Math.abs(pend.bas - PE.bas) < 0.01,
+  check(Math.abs(pend.amp - PE.amplitude) < 1 && pend.haut - pend.rayon > cfg.camera.distance * Math.sin((cfg.camera.angle * Math.PI) / 180) && Math.abs(pend.bas - PE.bas) < 0.01,
     `il monte très haut aux deux bouts (± ${pend.amp.toFixed(0)}° : centre du rondin à ${pend.haut.toFixed(1)} m, plus haut que la caméra) et redescend à ${pend.bas.toFixed(1)} m`, pend);
   check(pend.bas - pend.rayon > pend.corps + 0.2 && pend.bas - pend.rayon < pend.hippo - 0.5,
     `tout en bas, il passe au-dessus du radeau (bas du rondin à ${(pend.bas - pend.rayon).toFixed(2)} m, radeau ${pend.corps.toFixed(2)} m) mais fauche les hippos (${pend.hippo.toFixed(2)} m)`, pend);
@@ -705,6 +708,41 @@ run(async () => {
     `chenal du ciel (${ciel.largeur.toFixed(1)} m, courant ${ciel.v.toFixed(1)} m/s) : poussé contre le rebord, le radeau reste dedans (${ciel.dMax.toFixed(2)} m du milieu au plus)`, ciel);
   check(ciel.chute.morts === 1 && ciel.chute.t < 3 && Math.abs(ciel.chute.s - ciel.chute.P3) < 1,
     `posé à côté du chenal du ciel, il tombe dans le vide (${ciel.chute.t.toFixed(1)} s) : une mort, retour au point 3`, ciel.chute);
+  // Toboggan du ciel (SPEC.md §36) : 4 demi-anneaux qui tournent autour du chenal (± 20°/s) ; un hippo sur le côté éclate
+  // quand l'anneau passe de son côté et passe quand il est dessous ; un hippo à l'arrière passe toujours. Sans pilote,
+  // joueur à l'arrière : le courant mène le radeau sous les 4 anneaux, au point 4 (barre 50,3 %) puis à l'arrivée.
+  const anneaux = await page.evaluate(() => {
+    const j = window.__radeau, an = () => j.obstacles().filter((o) => o.type === 'anneau'), out = {};
+    j.recommencer(); const a0 = an(); j.simuler(1); const a1 = an(), A = a0[0];
+    out.liste = a0.map((o, k) => ({ s: o.s, tourne: (((a1[k].angle - o.angle + 540) % 360) - 180), interieur: o.interieur }));
+    const passage = (ang, cible) => {
+      j.commande({ x: 0, pete: false }); j.placerRadeau(284, 0, 0.05); j.placerJoueur(ang); j.simuler(0.3);
+      for (let k = 0; k < 400; k++) { const d = ((cible - an()[0].angle) % 360 + 360) % 360; if (d < 2 || d > 358) break; j.simuler(0.05); }
+      j.placerRadeau(A.s - 3, 0, 0.05); let res = 'passé';
+      for (let k = 0; k < 40; k++) { j.simuler(0.075); const e = j.eclatement(); if (e) { res = e.cause && e.cause.obstacle; break; } }
+      if (j.eclatement()) j.simuler(3);
+      return res;
+    };
+    out.cote = [passage(-Math.PI / 2, 75), passage(-Math.PI / 2, 210)];
+    out.arriere = [passage(Math.PI, 75), passage(Math.PI, 300)];
+    j.recommencer(); j.commande({ x: 0, pete: false }); j.placerJoueur(Math.PI); j.placerRadeau(318, 0, 0.05);
+    const m0 = j.course().morts; let t = 0, k = 0; out.temps = [];
+    while (t < 30) {
+      j.simuler(0.1); t += 0.1; const c = j.course();
+      while (k < a0.length && c.s >= a0[k].s) { out.temps.push(t); k++; }
+      if (c.passes >= 4 && !out.point4) out.point4 = { t, barre: c.progression };
+      if (c.arrivee) { out.arrivee = t; break; }
+    }
+    out.morts = j.course().morts - m0;
+    j.recommencer();
+    return out;
+  });
+  check(anneaux.liste.length === 4 && anneaux.liste.every((o, k) => Math.abs(Math.abs(o.tourne) - cfg.obstacles.anneau.vitesse) < 0.5 && Math.sign(o.tourne) === (k % 2 ? -1 : 1)),
+    `4 demi-anneaux qui tournent autour du chenal du ciel (${anneaux.liste.map((o) => o.tourne.toFixed(0) + '°/s').join(', ')})`, anneaux.liste);
+  check(anneaux.cote[0] === 'anneau' && anneaux.cote[1] === 'passé' && anneaux.arriere.every((r) => r === 'passé'),
+    `un hippo sur le côté éclate quand l'anneau passe de son côté, passe quand il est dessous ; à l'arrière, il passe toujours (${anneaux.cote.join(', ')} / ${anneaux.arriere.join(', ')})`, anneaux);
+  check(anneaux.temps.length === 4 && anneaux.point4 && Math.abs(anneaux.point4.barre - cfg.parcours.barre[3]) < 0.01 && anneaux.arrivee && anneaux.morts === 0,
+    `sans pilote, joueur à l'arrière : sous les 4 anneaux (${anneaux.temps.map((x) => x.toFixed(1)).join(', ')} s), point 4 à ${anneaux.point4 && anneaux.point4.t.toFixed(1)} s (barre ${anneaux.point4 && (anneaux.point4.barre * 100).toFixed(1)} %), arrivée à ${anneaux.arrivee && anneaux.arrivee.toFixed(1)} s, sans mort`, anneaux);
   // Captures : la lagune (plaques), puis l'entonnoir du ciel.
   await page.evaluate((s) => window.__radeau.placerRadeau(s - 7, 1.5, 0.05), plA.s);
   await W(1500);
@@ -797,7 +835,7 @@ run(async () => {
     zone: await pu.locator('.r3d').evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.right, r.bottom]; }),
     course: await moteur(() => window.__radeau.course()),
   };
-  check(hud.coches === 7 && hud.drapeau === 1 && hud.course.barre.length === 7 && hud.course.points.length === 3
+  check(hud.coches === 7 && hud.drapeau === 1 && hud.course.barre.length === 7 && hud.course.points.length === 4
     && hud.course.points[0] > hud.course.depart && hud.course.points.every((s, i) => i === 0 || s > hud.course.points[i - 1]) && hud.course.points[2] < hud.course.ligne,
     `barre de progression en 8 parties (7 traits, drapeau à damier au bout) ; points de passage 1, 2 et 3 construits à ${hud.course.points.map((s) => s.toFixed(1)).join(', ')} m du départ du chenal, arrivée PROVISOIRE à ${hud.course.ligne.toFixed(1)} m`, hud.course);
   check(hud.chrono === '00:00.00' && !hud.course.parti, 'chrono à 00:00.00 tant que personne n\'a pété', hud);
@@ -866,7 +904,7 @@ run(async () => {
   const cleRec = `ambiance:${cfg.interface.record}:${cfg.parcours.niveau}-1`;
   const arr1 = { ...fin1, texte: await pu.locator('.r3d-ecran-victoire').innerText(), record: await pu.evaluate((k) => JSON.parse(localStorage.getItem(k)), cleRec),
     confettis: await pu.locator('canvas.confetti').count(), apres: await moteur(() => { const j = window.__radeau; j.commande({ pete: true }, 0); j.simuler(0.5); const r = { pete: j.joueur(0).pete, chrono: j.course().chrono }; j.commande({ pete: false }, 0); return r; }) };
-  check(arr1.b.arrivee && arr1.mode === 'arrivee' && arr1.b.passes === 3 && arr1.b.chrono < arr1.a.chrono + 0.5 && arr1.apres.chrono === arr1.b.chrono && !arr1.apres.pete,
+  check(arr1.b.arrivee && arr1.mode === 'arrivee' && arr1.b.passes === 4 && arr1.b.chrono < arr1.a.chrono + 0.5 && arr1.apres.chrono === arr1.b.chrono && !arr1.apres.pete,
     `arrivée : ligne passée (points 1, 2 et 3 comptés), chrono arrêté à ${arr1.b.chrono.toFixed(2)} s, commandes coupées`, arr1);
   check(/Arrivée/i.test(arr1.texte) && arr1.texte.includes(`Temps\n${fmt(arr1.b.chrono)}`) && /Nouveau record/.test(arr1.texte) && Math.abs(arr1.record - arr1.b.chrono) < 1e-9 && arr1.confettis >= 1,
     `écran d'arrivée : temps ${fmt(arr1.b.chrono)}, « Nouveau record ! » (gardé dans l'appareil), confettis`, { texte: arr1.texte, record: arr1.record, confettis: arr1.confettis });
@@ -1186,7 +1224,7 @@ run(async () => {
     while (w > 0.1 && t < 20) { j.simuler(T); t += T; w = Math.abs(j.corps().angvel().y); tours += (w * T) / (2 * Math.PI); }
     return { toupie: t, tours };
   });
-  check(Math.abs(toupie4.toupie / toupie1.toupie - 1) < 0.15 && toupie4.tours < 0.75,
+  check(Math.abs(toupie4.toupie / toupie1.toupie - 1) < 0.15 && toupie4.tours < 1.5,
     `4 joueurs répartis, radeau lancé en toupie : il ne tourne plus au bout de ${toupie4.toupie.toFixed(1)} s (${toupie4.tours.toFixed(2)} tour ; seul : ${toupie1.toupie.toFixed(1)} s)`, { toupie4, toupie1 });
   await photoCas(q.page, [PI, -PI / 2, 0, PI / 2], [0, 1, 2, 3], 'd');
   check(!q.errors.length, 'aucune erreur JS (4 joueurs)', q.errors);

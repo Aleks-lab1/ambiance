@@ -2070,3 +2070,110 @@ Aucune question bloquante. Quand tu auras essayé la résistance de l'eau avec l
 (et, si tu veux, une autre période pour le pendule : le rythme de la vidéo, 5-6 s, passe maintenant). Et dis-moi si un
 radeau laissé seul en bas du toboggan de la section 3 doit pouvoir s'arrêter avant la première croix (aujourd'hui, avec
 le courant à 6,6 m/s, il glisse jusqu'à elle : il faut piloter).
+
+## 36. Résistance de l'eau 0,30 ; caméra plus proche ; section 4, partie 2 (toboggan du ciel aux demi-anneaux, point 4), PROVISOIRE, à valider
+
+### Demande de l'utilisateur
+- **Résistance de l'eau retenue : `eau.resistance = 0.30`**, à mettre dans `config.js`. Toboggan de la section 3 : **garder
+  comme ça** (rien changé).
+- **Caméra** : la rapprocher du radeau (zoom plus serré), la distance dans **un seul paramètre** de `config.js`, avec un
+  curseur dans `?debug=1` ; bien centrée sur le radeau, sans couper les joueurs aux bords ni cacher les obstacles qui
+  arrivent.
+- **Partie 2 de l'étape 5** : le toboggan du ciel avec les demi-anneaux, jusqu'au point 4. Relever d'abord les images de la
+  vidéo (partie 1, vers 1 min 06 et la suite) ; si le mouvement exact reste inconnu, version simple et PROVISOIRE, dire ce
+  qui est supposé, **pas d'autre mécanique**. Si c'est simple, adoucir la transition canyon → ciel, trop brusque.
+- **Économie de quota** : pas de test automatique complet du parcours ; tester seulement ce qui est construit ou modifié
+  (5 min au plus) ; à 0,30, vérifier en un test court que le radeau reste contrôlable ; pas de tableau avant / après sur
+  les sections déjà faites ; dire si un obstacle est devenu injouable. Ne pas passer à l'étape 6.
+
+### 1. Résistance de l'eau : 0,30
+`config.js` : `eau.resistance: 0.3` (70 % de freinage en moins qu'avant le §35 ; 0,65 au §35). Test court (grande étendue
+de la section 4, eau calme, un joueur) :
+
+| Essai | Résultat à 0,30 |
+|---|---|
+| Radeau lancé à 3 m/s, on ne fait rien | arrêté (< 0,2 m/s) au bout de **13,8 s**, après **14 m** |
+| Radeau lancé en toupie à 3 rad/s | ne tourne plus au bout de **8,9 s** (**1 tour**) |
+| Un pet de 1,5 s depuis l'arrière, puis rien | **4,0 m/s** au plus, il glisse encore **12 s** (≈ 30 m) |
+
+**Contrôlable** : il finit toujours par s'arrêter, pas de toupie sans fin. Mais il glisse **beaucoup** plus longtemps : un
+pet de 1,5 s l'emmène à une trentaine de mètres (dans le test, jusqu'au pendule, qui l'a fait éclater). Les taux de
+réussite du §35 (mesurés à 0,65) ne sont **plus à jour** et n'ont pas été refaits (demande). Aucun obstacle n'a été
+mesuré injouable ; à surveiller quand tu joueras : ceux où l'on arrive lancé (croix de la baie de la section 1, pilon,
+portes, plaques), où il faut maintenant freiner plus tôt (pet du côté de l'avant).
+
+### 2. Caméra : un seul réglage, `camera.distance`
+- `camera.distance` = **du radeau à la caméra, en ligne droite** (m) : **7,5 m** (PROVISOIRE ; avant : 10,5 m, soit 9 m
+  derrière et 5,5 m au-dessus). La caméra garde **la même pente** (`angle`, 31°) et regarde **au même endroit de l'image**
+  (un peu devant le radeau, `visee` × distance) : changer la distance zoome sans décaler la vue. Elle reste derrière le
+  radeau, dans l'axe du chenal (centrée sur lui).
+- Curseur **« Distance de la caméra »** dans le panneau `?debug=1` (4 à 14 m, valeur affichée, effet en direct).
+- **Joueurs jamais coupés** : sur un écran étroit (téléphone debout), elle recule d'elle-même juste assez pour garder
+  2,6 m de chaque côté du centre du radeau dans l'image (`garderLarge`, PROVISOIRE) : 360 × 740 → **9,9 m**. En paysage
+  (télé, ordinateur, téléphone couché), c'est le réglage qui compte.
+- Captures (640 × 360) : radeau au centre, hippos entiers, l'anneau suivant et le virage qui arrivent bien visibles.
+- À 7,5 m, la caméra passe au-dessus des demi-anneaux (3,9 m au-dessus du radeau, haut de l'anneau à 3,2 m) ; en dessous
+  d'environ 5,5 m au curseur, elle peut traverser un anneau.
+
+### 3. Demi-anneaux : ce que montre la vidéo, ce qui est supposé
+**Relevé** (P1 66-70 s, puis P1 78-83,4 s à 2 images/s) : de grands arcs **bordeaux** (mesuré : **#8e4052**, pas de
+capture Steam de cet obstacle) hérissés de **piques blanches**, plus larges que le chenal (les bouts dépassent des deux
+rebords). Sur une même approche (P1 78 → 81,5 s), l'arc va d'abord du rebord gauche, en hauteur, par-dessus le chenal,
+jusqu'au rebord droit, au ras de l'eau ; puis son bout droit descend **sous le niveau de l'eau, à côté du chenal** et son
+autre bout monte au-dessus du chenal ; quand le radeau passe (P1 82 s), un morceau d'arc est en bas à droite, sous le
+chenal. C'est la **moitié d'un anneau qui tourne autour du chenal, comme une roue** (axe = la ligne du milieu du
+chenal), comme noté dans PARCOURS.md. Au moins 4 sur ce toboggan (P1 66-70, 71-74, 75-77, 78-81 s), un toutes les
+3-4 s. Point 4 (P1 82-83 s) : virage à gauche, **flèches orange sur l'eau**, aucun portique visible.
+
+**Supposé (PROVISOIRE, la vidéo ne permet pas de le mesurer)** :
+1. **rotation continue et régulière** autour de la ligne du milieu du chenal (réponse 8 : mouvement simple) ;
+2. **20°/s** (≈ 70° en 3,5 s, relevé à l'œil, caméra qui bouge), **sens alterné** d'un anneau à l'autre et **décalés
+   d'un quart de tour** (rien de visible là-dessus) ;
+3. **taille** : 2,65 m de la ligne du milieu au milieu du tube, tube de 0,28 m, piques de 0,3 m ; axe au ras de l'eau ;
+4. **tout l'anneau tue** (piques), comme les autres obstacles à piques.
+
+**Ce que ça donne en jeu** (mesuré) : l'anneau touche ce qui est à plus de **2,2 m** de la ligne du milieu. Le radeau au
+milieu du chenal passe toujours dessous, et un hippo **à l'arrière ou à l'avant** aussi. Un hippo **sur le côté** a la
+tête touchée quand l'anneau passe de son côté (éclatement) et passe quand l'anneau est sous le chenal ou de l'autre
+côté : en partant à 8 moments différents, il a éclaté 5 fois sur 8. On l'évite en **glissant vers l'avant ou l'arrière**
+du radeau (pas de nouvelle mécanique). Le radeau qui frotte le rebord du côté où passe l'anneau est touché aussi.
+Conséquence : **un joueur seul resté à l'arrière passe toujours** ; à plusieurs, ceux des côtés doivent bouger.
+
+**Différence visible** : dans notre décor, l'anneau traverse le rebord turquoise bas et le fond de l'auge sous l'eau
+(rien ne les fait se toucher) ; dans la vidéo, il semble passer autour d'un chenal plus fin. À revoir si ça gêne.
+
+Réglages : `config.obstacles.anneau` (`rayon`, `epaisseur`, `axe`, `piques`, `vitesse`…), couleur
+`COULEURS.obstacles.anneau`, places et sens dans `parcours.js`, dessin et physique `anneau(o)` d'`obstacles.js`
+(corps cinématique, 12 capsules le long de l'arc).
+
+### 4. Le toboggan du ciel et le point 4 (`parcours.js`, tout PROVISOIRE)
+- Après l'entonnoir : chenal étroit de **4,5 m** (≈ 1,5 radeau), courant tout du long, pente douce (≈ 5°), **légères
+  courbes** (25° à gauche, 35° à droite, 20° à gauche, rayons 18 à 20 m), **4 demi-anneaux** à ≈ 20 m l'un de l'autre,
+  puis le **virage à gauche de 90°** (rayon 6 m) du **point 4** (flèches orange couchées dans la pente, **pas de
+  portique** ; barre **50,3 %**). **Arrivée PROVISOIRE** 14 m après le point 4 (la section 5 viendra là).
+- Sans pilote, un joueur à l'arrière, lâché au début du chenal étroit : sous les anneaux à **3,8 / 6,9 / 10,4 / 13 s**
+  (un toutes les 3 s environ, comme dans la vidéo), point 4 à **14,1 s** (barre 50,3 %), arrivée à **17,1 s**, **aucune
+  mort** (dans la vidéo, cette partie dure ≈ 17 s, P1 65-82).
+
+### 5. Transition canyon → ciel adoucie
+L'entonnoir passait de 7,5 à 12 m de large puis à 4,5 m en 13 m, en descendant fort (8°) avec le courant d'un coup.
+Maintenant : entonnoir de **10 m** (au lieu de 7, pente ≈ 4° au lieu de 8°), resserrement sur **9 m** (au lieu de 6) :
+largeur, pente et courant changent moins vite ; capture : l'eau se resserre en douceur vers le chenal étroit. Le reste
+du parcours est décalé de 6 m (rien d'autre ne change).
+
+### Vérifié (essais courts, ≈ 1 min de navigateur en tout)
+- Résistance 0,30 : les 3 essais du tableau (arrêt, toupie, pet de 1,5 s).
+- Caméra : 5 curseurs avec leur valeur (« Distance de la caméra 7.5 m ») ; le curseur change la distance en direct (5 m),
+  remise à 7,5 m ; téléphone debout : 9,9 m. Captures : entonnoir, anneau qui arrive, point 4, téléphone debout.
+- Demi-anneaux : 4, à ± 20°/s en sens alternés ; 12 passages (hippo à droite : 8 moments ; à l'arrière : 4) ; cause de
+  l'éclatement = « anneau », touché par un hippo.
+- Toboggan du ciel sans pilote jusqu'au point 4 et à l'arrivée, avant et après l'allongement de l'entonnoir.
+- **Pas lancé** : le test complet `tests/local/radeau3d.test.cjs` (demande). Je l'ai mis à jour (0,30, 5 curseurs,
+  4 points de passage, hauteur de la caméra, nouveau bloc « toboggan du ciel » : 4 anneaux qui tournent, hippo sur le côté
+  / à l'arrière, point 4 et arrivée sans pilote) : il faudra sûrement retoucher, au prochain passage complet, les essais
+  réglés à 0,65 (glisse d'un appui court, moments du pilote automatique).
+
+### Questions à l'utilisateur
+Aucune question bloquante. Quand tu auras essayé : le mouvement des demi-anneaux te va-t-il (roue qui tourne sans
+arrêt, 20°/s) ? Faut-il qu'ils soient plus dangereux (aujourd'hui, un joueur seul à l'arrière passe toujours) ? Et la
+distance de la caméra au curseur.

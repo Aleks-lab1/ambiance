@@ -1,6 +1,6 @@
 // Jeu du radeau : le parcours de la DÉMO (docs/fart-together/PARCOURS.md), construit section par section.
-// Pour l'instant : SECTIONS 1 à 3 (du départ au point de passage 3) et la partie 1 de la section 4 (lagune, grande étendue,
-// pendule, entonnoir du ciel), puis une arrivée PROVISOIRE (le reste viendra section par section, après validation).
+// Pour l'instant : SECTIONS 1 à 4 (du départ au point de passage 4 : la section 4 s'arrête au virage du point 4, après le
+// toboggan du ciel aux demi-anneaux), puis une arrivée PROVISOIRE (le reste viendra section par section, après validation).
 // Ordre des obstacles : celui de la vidéo, sauf le pendule, déplacé de la section 1 à la section 4 à la demande de
 // l'utilisateur (difficulté progressive, SPEC.md §33) et remplacé en section 1 par une croix dans une baie.
 //
@@ -88,8 +88,8 @@ export const PARCOURS = {
     { droit: 28 },                           // 36 : les croix
     { droit: 12, largeur: 11 },              // 37 : les bouées, point 3 vers la fin
     // ==== SECTION 4 : du point 3 au point 4 (vidéo P1 56 → P2 0, jeu 55 → 82 s ; SPEC.md §33) ====
-    // Partie 1 (cette étape) : lagune aux îlots et plaques à clous, grande étendue, ligne droite du pendule (ordre demandé),
-    // entonnoir où commence le décor du ciel. Partie 2 (étape suivante) : toboggan du ciel, demi-anneaux, point 4.
+    // Partie 1 (§33) : lagune aux îlots et plaques à clous, grande étendue, ligne droite du pendule (ordre demandé),
+    // entonnoir où commence le décor du ciel. Partie 2 (§36) : toboggan du ciel, demi-anneaux, point 4.
     // ---- 4a. Lagune aux îlots (P1 56-60) : ≈ 4 radeaux, îlots de sable bordés de turquoise surtout à droite, rouleaux sur
     // la berge droite, bambou seul à gauche, deux plaques à clous qui pivotent sur leur poteau (P1 57-59).
     { droit: 4, largeur: 12 },               // 38 : après le point 3
@@ -106,9 +106,24 @@ export const PARCOURS = {
     // ---- 4c. Passage au décor du CIEL (P1 64-66) : les berges s'arrêtent, l'eau s'élargit en entonnoir au bord du vide
     // (piliers de roche, brume en bas, rebord turquoise bas), descend et se resserre en chenal étroit (≈ 1,5 radeau) avec
     // du courant. `ciel` : décor du ciel (pas de sol, rebord turquoise au lieu de la bande orange et du bambou).
-    { droit: 7, largeur: 12, descente: 1, toboggan: true, ciel: true },  // 46 : l'entonnoir
-    { droit: 6, largeur: 4.5, descente: 1, toboggan: true, ciel: true }, // 47 : il se resserre
-    { droit: 14, descente: 1.5, toboggan: true, ciel: true },            // 48 : PROVISOIRE, début du chenal du ciel (la partie 2 viendra ici)
+    // Transition adoucie (SPEC.md §36, l'utilisateur la trouvait trop brusque) : entonnoir de 10 m au lieu de 7 (pente
+    // ≈ 4° au lieu de 8°), resserrement sur 9 m au lieu de 6 : la largeur, la pente et le courant changent moins vite.
+    { droit: 10, largeur: 12, descente: 0.7, toboggan: true, ciel: true }, // 46 : l'entonnoir
+    { droit: 9, largeur: 4.5, descente: 1.1, toboggan: true, ciel: true }, // 47 : il se resserre
+    { droit: 14, descente: 1.5, toboggan: true, ciel: true },            // 48 : début du chenal du ciel, 1er demi-anneau
+    // ---- 4d. Toboggan du ciel (P1 66-82, SPEC.md §36) : très étroit (≈ 1,5 radeau), presque droit avec de légères
+    // courbes, courant tout du long (traînées blanches), au moins 4 demi-anneaux à piques qui tournent autour du chenal
+    // (P1 66-70, 71-74, 75-77, 78-81 : un toutes les 3-4 s), puis le virage à gauche du point 4 (≈ 90°, flèches orange sur
+    // l'eau, pas de portique vu : P1 82-83). Longueurs et pentes PROVISOIRES : ≈ 20 m entre deux anneaux (3 à 4 s à
+    // notre vitesse sur un toboggan), pente douce (≈ 5°).
+    { virage: 25, rayon: 20, descente: 1, toboggan: true, ciel: true },  // 49 : légère courbe à gauche
+    { droit: 12, descente: 1.2, toboggan: true, ciel: true },            // 50 : 2e demi-anneau
+    { virage: -35, rayon: 18, descente: 1, toboggan: true, ciel: true }, // 51 : légère courbe à droite
+    { droit: 12, descente: 1.2, toboggan: true, ciel: true },            // 52 : 3e demi-anneau
+    { virage: 20, rayon: 20, descente: 0.8, toboggan: true, ciel: true }, // 53 : légère courbe à gauche
+    { droit: 10, descente: 1, toboggan: true, ciel: true },              // 54 : 4e demi-anneau
+    { virage: 90, rayon: 6, descente: 0.6, toboggan: true, ciel: true }, // 55 : virage à gauche du point 4
+    { droit: 16, descente: 0.8, toboggan: true, ciel: true },            // 56 : PROVISOIRE, la section 5 viendra ici
   ],
   depart: 3,             // le radeau est lâché ici (s, m), au milieu du bassin
   titre: 11,             // écran titre : le radeau est posé ici, juste après le portique « DÉPART » (qu'on voit derrière lui)
@@ -116,7 +131,8 @@ export const PARCOURS = {
   // Points de passage déjà construits (s) ; portique = la vidéo en montre un (réponse 6 de l'utilisateur).
   // fleches = où sont les flèches orange par rapport au portique (m, - = avant) : vidéo P1 20-21 s et 36-37 s.
   points: [{ s: 0, nom: 'point 1', portique: true, fleches: -1.5 }, { s: 0, nom: 'point 2', portique: true, fleches: -0.5 },
-    { s: 0, nom: 'point 3', portique: true, fleches: -1 }], // s calculés plus bas
+    { s: 0, nom: 'point 3', portique: true, fleches: -1 },
+    { s: 0, nom: 'point 4', portique: false, fleches: 0 }], // s calculés plus bas ; point 4 : flèches sur l'eau, pas de portique vu (P1 82-83 s)
   fleches: [],           // flèches orange sur l'eau (s) : juste après le départ et à chaque point (calculées plus bas)
   arrivee: 0,            // PROVISOIRE : fin de la partie construite (s), calculée plus bas
   obstacles: [],         // rempli plus bas (il faut connaître les s de chaque morceau)
@@ -131,8 +147,9 @@ const milieu = (i) => (S[i] + S[i + 1]) / 2;
 PARCOURS.points[0].s = fin(15) + 2;               // juste après le long virage, dans la ligne droite du point 1
 PARCOURS.points[1].s = S[28] + 5;                 // vers le bout du petit bassin (vidéo P1 37 s)
 PARCOURS.points[2].s = S[37] + 12;                  // au bout du grand bassin, après les bouées (vidéo P1 55-56 s)
+PARCOURS.points[3].s = S[55] + 2;                   // à l'entrée du virage à gauche (vidéo P1 82-83 s)
 PARCOURS.fleches = [S[2] + 0.5, ...PARCOURS.points.map((p) => p.s + p.fleches)];
-PARCOURS.arrivee = S[48] + 10;                     // PROVISOIRE : au début du chenal du ciel (partie 2 de la section 4 ensuite)
+PARCOURS.arrivee = S[56] + 10;                     // PROVISOIRE : 14 m après le point 4 (la section 5 viendra ensuite)
 
 PARCOURS.obstacles = [
   // 1a. Poteaux de bambou plantés dans l'eau du bassin (vidéo P1 0-2 s) : 3 gros à droite, 3 plus fins à gauche.
@@ -240,4 +257,10 @@ PARCOURS.obstacles = [
   { type: 'pendule', s: S[45] + 8.5 },   // 8,5 m de ligne droite avant (on y attend le bon moment), 7,5 m après
   { type: 'rouleau', cote: 1, de: S[45], a: fin(45) },
   { type: 'rouleau', cote: -1, de: S[45], a: fin(45) },
+  // 4d. Toboggan du ciel (vidéo P1 66-81 s, SPEC.md §36) : 4 demi-anneaux à piques qui tournent autour du chenal comme
+  // une roue, sens alterné, décalés d'un quart de tour (PROVISOIRE : mouvement exact inconnu).
+  { type: 'anneau', s: S[48] + 8, sens: 1 },
+  { type: 'anneau', s: S[50] + 6, sens: -1, phase: 90 },
+  { type: 'anneau', s: S[52] + 6, sens: 1, phase: 180 },
+  { type: 'anneau', s: S[54] + 5, sens: -1, phase: 270 },
 ];

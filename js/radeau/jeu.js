@@ -34,6 +34,7 @@ import { GROUPES, groupes } from './groupes.js';
  *   retour()             : retour au dernier point de passage (comme le bouton « Retour au dernier point ») : une mort de plus
  *   placerRadeau(s, d, hauteur) : pose le radeau sur le chemin (tests) ; chemin : le chemin du parcours (a, localiser…)
  *   obstacles()          : état des obstacles qui bougent (pendule : angle, position du rondin)
+ *   camera()             : distance de la caméra au radeau utilisée (m) et sa position
  *   portraits()          : images des 4 hippos de face (écran de choix de l'animal)
  *   arreter()            : arrête tout et libère la mémoire (à appeler en quittant la page)
  *   lacher(inclinaison)  : relâche le radeau de sa hauteur de départ (inclinaison en degrés)
@@ -428,18 +429,26 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
   }
 
   // ---------- Caméra : derrière et au-dessus du radeau, dans le sens du chenal ; elle suit en douceur ----------
-  // Elle se place `distance` m en arrière LE LONG DU CHEMIN (dans un virage, elle reste au-dessus du chenal), décalée sur
-  // le côté comme le radeau, et regarde un peu devant lui dans le sens du chenal.
+  // Elle est à `distance` m du radeau (SPEC.md §36 : un seul réglage, curseur du panneau ?debug=1), sur une pente de
+  // `angle` degrés : en arrière LE LONG DU CHEMIN (dans un virage, elle reste au-dessus du chenal), décalée sur le côté
+  // comme le radeau, et regarde un peu devant lui dans le sens du chenal (visee × distance). Écran étroit : elle recule
+  // juste assez pour garder `garderLarge` m de chaque côté du radeau dans l'image.
   const cam = rendu.camera, vise = new THREE.Vector3(), voulu = new THREE.Vector3(), cible = new THREE.Vector3();
   let camNeuve = true;
+  /** Distance de la caméra au radeau (m) : le réglage, ou plus si l'image est trop étroite pour le radeau et les hippos. */
+  function distanceCamera() {
+    const c = cfg.camera, largeur = Math.tan((cam.fov * Math.PI) / 360) * cam.aspect; // demi-largeur vue à 1 m
+    return Math.max(c.distance, c.garderLarge / Math.max(0.05, largeur));
+  }
   function camera(dt, pos, premier = false) {
-    const c = cfg.camera;
+    const c = cfg.camera, D = distanceCamera(), a = (c.angle * Math.PI) / 180;
     suiviVue = chemin.localiser(pos.x, pos.z, suiviVue.indice, 6);
-    const arriere = surChemin(suiviVue.s - c.distance, suiviVue.d), ici = surChemin(suiviVue.s);
-    voulu.set(arriere.x, Math.max(pos.y, niveau.eau(pos.x, pos.z)) + c.hauteur, arriere.z);
+    const arriere = surChemin(suiviVue.s - D * Math.cos(a), suiviVue.d), ici = surChemin(suiviVue.s);
+    voulu.set(arriere.x, Math.max(pos.y, niveau.eau(pos.x, pos.z)) + D * Math.sin(a), arriere.z);
     const k = premier ? 1 : 1 - Math.exp(-c.souplesse * dt);
     cam.position.lerp(voulu, k);
-    vise.lerp(cible.set(pos.x + ici.tx * c.viseeDevant, pos.y + 0.5, pos.z + ici.tz * c.viseeDevant), k);
+    const devant = c.visee * D;
+    vise.lerp(cible.set(pos.x + ici.tx * devant, pos.y + 0.5, pos.z + ici.tz * devant), k);
     cam.lookAt(vise);
   }
   /**
@@ -696,6 +705,8 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     chemin,
     niveau: () => ({ murs: niveau.murs, longueur: chemin.longueur, obstacles: niveau.obstacles.nombre, hippos: formesHippos.length }),
     obstacles: () => niveau.obstacles.etat(tempsPas),
+    /** Tests : caméra (distance au radeau utilisée, m ; position). */
+    camera: () => ({ distance: distanceCamera(), x: cam.position.x, y: cam.position.y, z: cam.position.z }),
     /** Tests : l'éclatement en cours (null sinon) : temps écoulé, cause ({ obstacle, par : 'radeau' | 'hippo' }), morceaux (en l'air / dans l'eau), hippos (hauteur, eau). */
     eclatement: () => eclatement && {
       t: eclatement.t, cause, radeauVisible: visuel.visible, morceaux: eclatement.morceaux.length, morceauxDansLEau: eclatement.morceaux.filter((o) => o.dans).length,
