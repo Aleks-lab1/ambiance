@@ -1571,3 +1571,149 @@ Point 2 157,6 ; haut du toboggan 167,8 ; bas de la ligne droite 195,7 ; bassin 2
 
 ### Questions à l'utilisateur
 Aucune question bloquante. À ton avis en jouant : vitesse du courant (3,5 m/s), difficulté du slalom entre les croix.
+
+## 33. Échange du pendule (difficulté progressive) ; section 4, partie 1 (point 3 → début du ciel), PROVISOIRE, à valider
+
+### Retour de l'utilisateur après la section 3
+- Le courant est juste, le slalom des croix est bien, glisser à gauche marche.
+- **Un seul problème : le premier obstacle (le pendule, section 1) est le plus compliqué à passer. Il doit être plus
+  tard dans le parcours.** Le remplacer en section 1 par un obstacle plus facile qui tient dans la ligne droite de 16 m,
+  et déplacer le pendule plus loin, là où la difficulté monte déjà. Ne pas changer la position des points de passage.
+- Puis l'étape 5 (lagune, passage au décor du ciel, toboggan aux demi-anneaux jusqu'au point 4), en deux publications si
+  c'est trop gros : **cette publication = la partie 1** (lagune, grande étendue, pendule, entrée dans le décor du ciel).
+
+### L'ordre des obstacles : celui de la vidéo et celui demandé (pour pouvoir y revenir)
+**Raison du changement : difficulté progressive** (demande de l'utilisateur). Le reste de l'ordre suit la vidéo.
+
+| | Ordre d'origine (vidéo) | Ordre demandé (chez nous) |
+|---|---|---|
+| Section 1, ligne droite de 16 m après le virage à droite (vidéo P1 10-13 s) | **pendule** (rondin à piques qui balance d'avant en arrière, axe à 8,5 m du début) | **une croix qui tourne**, dans une baie creusée à droite ; on passe à gauche **sans attendre** |
+| Section 4, après la lagune et la grande étendue (vidéo P1 64 s : l'eau se resserre et entre dans le ciel) | (pas de pendule : on entre directement dans le décor du ciel) | **le pendule**, dans une ligne droite de 16 m (la même que celle de la vidéo), puis le décor du ciel |
+
+**Pour revenir à l'ordre de la vidéo** (`parcours.js`) : remettre `{ droit: 16 }` à la place des morceaux 7 à 10 de la
+section 1, remettre le pendule à `S[7] + 8.5` avec ses rouleaux, enlever la croix de la baie, et retirer de la section 4
+le morceau 45 (`{ droit: 16 }`) avec son pendule et ses rouleaux (les `S[…]` qui suivent changent alors de numéro).
+
+### Ce qui a été échangé
+- **Section 1** : la ligne droite de 16 m est maintenant 4 m droits, puis une **baie** qui s'ouvre à droite sur 3 m
+  (le chenal passe de 7,5 à 13,7 m, la berge gauche ne bouge pas : la section 2 passe à 1,7 m derrière elle), 7,3 m où
+  tourne la croix, et 1,7 m où la baie se referme. **Longueur totale inchangée (16 m)** : les points de passage n'ont pas
+  bougé (79,74 / 157,57 / 249,03 m, vérifié à 0 m près). La croix (la même que celles du bassin de la section 3 : 4 bras
+  à piques de 3,2 m, 20°/s) a son moyeu à 5,97 m à droite du milieu : ses bras laissent **toujours au moins 5 m de
+  passage** à gauche jusqu'aux rouleaux, et passent à 0,3 m de la berge de la baie. Elle tourne dans le sens qui ramène
+  ses bras vers l'aval côté passage. C'est l'obstacle le plus simple à passer seul parmi ceux déjà construits (bambou,
+  rochers et bornes mis à part, qui ne sont pas de vrais obstacles) : il ne demande pas d'attendre.
+- **Le pendule** va dans la **section 4**, dans une ligne droite de 16 m (comme dans la vidéo, rouleaux des deux côtés,
+  axe à 8,5 m du début), **après la lagune et la grande étendue, juste avant l'entrée dans le décor du ciel**. Pourquoi
+  là : la section 4 est celle où la difficulté monte déjà (plaques à clous de la lagune, puis le chenal étroit du ciel et
+  ses demi-anneaux) ; c'est après le 3e point de passage, quand on sait déjà jouer ; et la grande étendue calme juste
+  avant laisse le temps de se placer et de ralentir pour attendre le bon moment. Ses réglages ne changent pas (± 110°,
+  12 s, bras 5 m).
+
+### Section 4 : ce que montrent les images (vidéo P1 56-66 s, jeu 55 → 64 s)
+(Relevé dans `PARCOURS.md`, section 4, revu image par image sur P1 54-66.)
+- **4a. Lagune aux îlots** (P1 56-60) : eau large, **îlots de sable orange bordés de turquoise**, surtout à droite ;
+  passages de 1,5 à 3 radeaux entre eux ; rouleaux à piques sur la berge droite, bambou seul à gauche. **Plaques grises
+  couvertes de gros clous blancs** sur un poteau sombre au dessus orange, près de l'eau ; d'une image à l'autre elles
+  changent d'orientation (elles tournent comme des portes ou glissent : pas sûr).
+- **4b. Grande étendue** (P1 60-64) : très large (≥ 5 radeaux), calme, qui se resserre. Au loin, en hauteur : un portique
+  « CHECK POINT », un moulin à 4 bras roses à piques, le début des chenaux turquoise du ciel.
+- **4c. Entrée dans le ciel** (P1 64-66) : plus de berges ni de bambou ; l'eau passe entre des **piliers de roche** au
+  bord du **vide** (brume claire en bas), avec un **rebord turquoise bas**, et devient un chenal étroit (≈ 1,5 radeau)
+  avec du courant (traînées blanches).
+
+### Section 4, partie 1 : ce qui est construit (`parcours.js`, `obstacles.js`, `niveaux.js`, `chemin.js`)
+- **Lagune** (12 m de large, ≈ 4 radeaux) : 4 m droits, virage à gauche de 30° (rayon 12 m), 11 m droits, virage à droite
+  de 40° (rayon 10 m, 13 m de large). **5 îlots** de sable (dessus orange `#f5b159`, bord turquoise `#5ce1be`, forme ronde
+  un peu irrégulière, la même à chaque partie) : 4 à droite, 1 à gauche ; ils **poussent sans tuer** (pas de piques).
+  Rouleaux à piques sur la berge droite (sauf le long des deux passages des plaques), bambou seul à gauche.
+- **2 plaques à clous** (`obstacles.plaque`, couleurs relevées : plaque `#5f696d`, poteau `#5c5044`, dessus `#e96132`,
+  clous blancs) : planche de 3,3 m × 1 m sur un poteau planté au bord (0,5 m de la berge), clous blancs sur les deux
+  faces. Mouvement **simple et régulier** (réponse 8) : elle pivote sur son poteau comme une porte, de **10°** (fermée,
+  le long de la berge, vers l'aval) à **75°** (presque en travers du chenal) et retour, **en 10 s**. Chacune est face à
+  un îlot : ouverte, elle ferme le passage entre son bout et l'îlot (2,6 m, moins que le radeau avec ses hippos) ;
+  fermée, il reste ≈ 5 m. La 1re est à gauche (on passe à gauche de l'îlot A), la 2e à droite, 8 m plus loin (on passe à
+  droite de l'îlot B) : un slalom. Ses **clous tuent**, son poteau pousse seulement. La 2e a **6,7 s de retard** sur la
+  1re (`phase: -240`).
+- **Grande étendue** : 5 m qui s'élargissent à 17 m (≈ 5,7 radeaux), 8 m, puis 6 m qui se resserrent à 7,5 m ; un grand
+  îlot à droite au début (on passe à gauche) ; rouleaux sur les deux berges.
+- **Ligne droite du pendule** (ordre demandé, voir plus haut) : 16 m, 7,5 m de large, rouleaux des deux côtés.
+- **Entrée dans le décor du ciel** (`ciel: true` sur un morceau du chemin) : un **entonnoir** de 7 m (12 m de large) qui se
+  resserre sur 6 m jusqu'à **4,5 m** (≈ 1,5 radeau), puis 14 m de chenal étroit ; l'eau y descend (1 + 1 + 1,5 m) et
+  **coule** (toboggan : même courant que la section 3). Dans ce décor : **pas de sol** sous l'eau (le vide, 60 m plus
+  bas), **brume** claire `#d7f6fa` tout en bas, **rebord turquoise** bas (`#5ce1be`, 0,3 m au-dessus de l'eau, 0,35 m
+  d'épaisseur ; c'est aussi la collision du bord), **piliers de roche** dans le vide (aux couleurs des falaises, un tous
+  les 15 m environ, certains avec un arbre dessus), plus de bande orange ni de bambou.
+- **Tomber dans le vide = une mort** (réponse 3 du §29) : retour au dernier point de passage. Dans le décor du ciel,
+  **l'eau ne porte que dans le chenal** (à côté, rien ne flotte : avant ce correctif, un radeau posé à côté du chenal du
+  ciel flottait sur une eau invisible).
+- **Arrivée PROVISOIRE** 10 m après le début du chenal étroit (s = 335,3 m) : la partie 2 (toboggan du ciel aux
+  demi-anneaux, point 4) viendra là après ta validation.
+- Nouveaux réglages du chemin (`chemin.js`) : `decale` (le milieu de l'eau peut être décalé par rapport à la ligne du
+  chemin : sert à creuser la baie d'un seul côté sans bouger l'autre berge) et `ciel` (décor du ciel).
+
+### Mesuré dans le navigateur (pilote automatique, un départ au hasard dans le mouvement de l'obstacle)
+- **Croix de la section 1** : un joueur seul la passe **sans attendre**, à 4 moments différents de son tour (test).
+- **Plaque A seule**, départ arrêté 6 m avant : passe **6 fois sur 20** (1 joueur), **8 sur 20** (4 joueurs).
+  **Plaque B seule** : **6 sur 20** (1 joueur), **7 sur 20** (4 joueurs). Pour comparer, les portes en « Λ » de la
+  section 2 : 5 sur 20 seul, 9 sur 20 à 4. Avec la 1re version (7 s, ouverture 90°), la plaque A ne passait que 2 fois
+  sur 20 seul : trop dure pour la section qui suit le point 3, d'où **10 s et 75°**.
+- **Les deux à la suite sans s'arrêter** : avec 6,7 s de retard pour la 2e, un joueur seul qui passe la 1re au bon
+  moment passe aussi la 2e (3 sur 3) ; un groupe de 4, plus rapide, doit **s'arrêter ≈ 4 s entre les deux** (eau calme,
+  8 m de place) : aucun retard ne convient aux deux vitesses à la fois.
+- Un premier essai mettait le grand îlot juste après la 2e plaque : le radeau restait **coincé** entre les deux îlots ;
+  il est maintenant 9 m plus loin.
+- **Rebord du ciel** : poussé à fond contre le rebord dans le chenal étroit, le radeau reste dedans ; posé à côté du
+  chenal, il tombe dans le vide (mort en ≈ 1 s) et revient au point 3.
+
+### Temps (pilote automatique, plaques et pendule retirés, donc SANS les attentes)
+- Point 3 → arrivée provisoire (86 m) : **4 joueurs 21,5 s, 1 joueur 53 s**. Il faut y ajouter les attentes : jusqu'à une
+  période par obstacle qui bouge (plaques 10 s, pendule 12 s), soit en moyenne ≈ 10 à 15 s de plus.
+- Vidéo : P1 56 → 66 s, **≈ 10 s** pour la même partie (sans pendule). Chez nous c'est plus long : ligne droite du
+  pendule ajoutée (16 m) et nos vitesses (même écart qu'aux sections précédentes). **À vérifier en jouant.**
+
+### Ce qui diffère des images
+1. **Le pendule** est en section 4 (ordre demandé) : dans la vidéo, il n'y a pas de pendule ici, et il y en a un en
+   section 1 (voir le tableau plus haut).
+2. **La croix de la section 1** n'est pas dans la vidéo à cet endroit (la vidéo y montre le pendule) ; la **baie** à
+   droite non plus (dans la vidéo, la ligne droite a ses deux berges droites).
+3. **Plaques à clous** : leur vrai mouvement n'est pas sûr (portes qui tournent ou panneaux qui glissent) ; chez nous,
+   une porte qui pivote en va-et-vient régulier (réponse 8). Rythme et angles choisis pour la difficulté, pas mesurés.
+4. **Îlots** : 5, placés à l'œil (la vidéo en montre davantage, de formes plus variées, certains plus allongés) ; forme
+   ronde un peu irrégulière.
+5. **Grande étendue** : je n'ai pas mis ce qu'on voit au loin en hauteur (portique « CHECK POINT », moulin à bras à
+   piques) : ça appartient à la suite du parcours (partie 2 et après).
+6. **Entrée dans le ciel** : dans la vidéo, on passe progressivement des berges orange au vide ; chez nous, le décor change
+   d'un coup au début de l'entonnoir (berge orange jusqu'au bout de la ligne droite du pendule, puis rebord turquoise et
+   vide). Piliers aux couleurs des falaises du canyon, arbres posés dessus : formes simples (prismes à 7 faces) ; dans la
+   vidéo, ils sont plus irréguliers et on en voit beaucoup plus, loin en bas.
+7. **Brume** : un fond clair uni tout en bas, pas de vrais nuages.
+8. Comme avant, le décor autour de la lagune (plateaux, arbres) est celui du niveau 1.
+
+### Pas vérifiable
+- Le vrai mouvement et le vrai rythme des plaques à clous ; leur nombre exact (2 chez nous).
+- Ce qui se passe dans la vidéo si on tombe du chenal du ciel (on suit la réponse 3 : mort, retour au point).
+- Le vrai nombre et la vraie place des îlots et des piliers.
+- La difficulté ressentie en jouant (plaques, pendule à cet endroit) : à toi de me dire.
+
+### Vérifié par les tests (`tests/local/radeau3d.test.cjs`)
+- **Ordre** : une croix (et pas de pendule) dans la ligne droite de la section 1 ; un seul pendule, après le point 3 et
+  avant le décor du ciel. Les points de passage n'ont pas bougé (79,7 / 157,6 / 249,0 m).
+- **Croix de la section 1** : un joueur seul la passe sans attendre, à 4 moments différents de son tour.
+- **Pendule** (à sa nouvelle place) : mêmes tests qu'avant (balance d'avant en arrière, ± 110°, hauteurs mesurées
+  au-dessus de l'eau de l'endroit, un joueur seul passe au bon moment et éclate au mauvais).
+- **Plaques** : 2, une de chaque côté, poteau au bord, elles pivotent de 10° à 75° en 10 s, ouvertes leur bout arrive à
+  2 m du milieu ; un joueur seul passe la 1re au bon moment, éclate au mauvais (cause : plaque).
+- **Îlot** : poussé contre lui, le radeau s'arrête à son bord sans éclater.
+- **Ciel** : dans le chenal étroit (4,5 m, courant 3,5 m/s), le radeau flotte et, poussé contre le rebord, reste dedans ;
+  posé à côté du chenal, il tombe dans le vide (≈ 1 s) : une mort, retour au point 3.
+- Captures `radeau3d-lagune.png`, `radeau3d-ciel.png`.
+
+### Positions (s, m le long du chenal)
+Croix de la section 1 : 49,9 (baie de 43,3 à 53,6). Point 3 : 249,0 ; îlots 252,0, 256,5, 260,8 (A), 268,8 (B), 277,8 ;
+plaques 260,8 (gauche) et 268,8 (droite) ; grande étendue 277,3 → 296,3 ; pendule 304,8 (ligne droite 296,3 → 312,3) ;
+décor du ciel dès 312,3 (entonnoir), chenal étroit dès 325,3 ; arrivée PROVISOIRE 335,3.
+
+### Questions à l'utilisateur
+Aucune question bloquante. À ton avis en jouant : la place du pendule (juste avant le ciel), la difficulté des plaques
+à clous (rythme 10 s), le décor du ciel.

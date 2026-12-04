@@ -40,6 +40,10 @@ const COULEURS = {
     falaises: ['#bf5350', '#db6a61', '#e87465'], // couches des falaises, de la plus sombre à la plus claire
     falaiseDessus: '#d8886c', // dessus plat des plateaux (Steam, capture 1)
     rocher: '#686260', tronc: '#62432c', feuillage: ['#5cb052', '#6dbf5f'], herbe: '#5f9e2e',
+    // Décor du ciel (section 4, vidéo P1 64-70 s ; SPEC.md §33) : brume très claire sous les chenaux (#c1def0 en haut,
+    // #d7f6fa en bas), rebord turquoise bas des chenaux (comme le bord des îlots), piliers de roche rose saumon (couleurs
+    // des falaises, voilées par la brume).
+    brume: '#d7f6fa', rebord: '#5ce1be', rebordCote: '#4cc6b0',
   },
   lumiere: { ciel: '#ffffff', sol: '#c98a78', soleil: '#fff4e6' },
   // Portique du départ (vidéo 57,5 s, écran titre ; image voilée par la brume, couleurs relevées au plus net) ; le portique
@@ -93,6 +97,12 @@ const COULEURS = {
     croixDessus: '#ebb374', // son dessus orange clair
     croixTige: '#da894e',   // tiges orange entre le moyeu et les bras
     croixCorde: '#e6ac6e',  // cordes orange enroulées au bout des bras
+    // Section 4 (SPEC.md §33) : couleurs relevées sur la vidéo (P1 58,75 s, de près).
+    ilotSable: '#f5b159',   // dessus des îlots (sable orange)
+    ilotBord: '#5ce1be',    // leur bord turquoise
+    plaque: '#5f696d',      // plaques grises à clous
+    plaquePoteau: '#5c5044', // leur poteau sombre
+    plaqueHaut: '#e96132',  // le dessus orange du poteau
   },
   // L'interface (SPEC.md §26, §27) : lettres blanches épaisses et arrondies avec un contour sombre, panneaux gris foncé à
   // moitié transparents coupés en biais (vidéo et captures Steam). Le reste n'existe dans aucune référence : PROVISOIRE.
@@ -381,7 +391,7 @@ export const CONFIG = {
     // les touche à moins de `contact` m. Les autres (bambous, rochers, borne, berges) poussent seulement. PROVISOIRE : la
     // vidéo du record ne montre aucune mort. Un hippo qui touche des piques fait éclater le radeau : gardé par
     // l'utilisateur (SPEC.md §31), PROVISOIRE.
-    piques: { tuent: ['rouleau', 'poteauPiques', 'bouee', 'pendule', 'pilon', 'porte', 'croix', 'rondin'], hippos: true, contact: 0.01 },
+    piques: { tuent: ['rouleau', 'poteauPiques', 'bouee', 'pendule', 'pilon', 'porte', 'croix', 'rondin', 'plaque'], hippos: true, contact: 0.01 },
     // Éclatement (PROVISOIRE, rien de visible dans la vidéo) : le radeau disparaît en `morceaux` (bouts du tube turquoise, du
     // boudin et du plancher) lancés vers l'extérieur (`vitesse` m/s) et vers le haut (`monte` m/s), les hippos sont projetés
     // (`hippoVitesse`, `hippoMonte`), basculent sur le dos (`hippoTourne` rad/s) et tombent à l'eau où ils flottent (pieds
@@ -414,6 +424,17 @@ export const CONFIG = {
     // Rondins roses à piques posés sur l'eau, fixes (vidéo P1 48-53 s, réponse 9) : longueur (m), rayon, axe au-dessus
     // de l'eau (même bras rose que les croix).
     rondin: { longueur: 3.2, rayon: 0.3, hauteur: 0.1 },
+    // ---- Section 4 (SPEC.md §33) : tout PROVISOIRE (tailles estimées par rapport au radeau, rythme non mesurable) ----
+    // Îlots de sable bordés de turquoise (vidéo P1 56-60 s) : dessus plat à `hauteur` m au-dessus de l'eau, bord turquoise
+    // jusqu'à `dessous` m sous l'eau, forme ronde un peu irrégulière à `cotes` côtés (± `irregulier`) ; taille dans
+    // parcours.js (`long` dans le sens du chenal, `large` en travers). Ils poussent seulement (pas de piques).
+    ilot: { hauteur: 0.35, dessous: 1.5, cotes: 11, irregulier: 0.1 },
+    // Plaques à clous (vidéo P1 57-59 s) : planche grise couverte de clous blancs sur ses deux faces, accrochée à un poteau
+    // sombre au dessus orange planté au bord de l'eau. Elle pivote autour du poteau comme une porte (réponse 8 : va-et-vient
+    // régulier, cosinus) : de `ferme` degrés (le long de la berge, vers l'aval) à `ouvert` degrés (en travers du chenal) et
+    // retour en `periode` s. Planche : `longueur`, `hauteur`, `epaisseur`, bas à `bas` m au-dessus de l'eau ; poteau : rayon
+    // `poteau`, haut à `poteauHaut` m ; clous en `rangs` rangées tous les `ecart` m. Ses clous tuent, le poteau pousse.
+    plaque: { longueur: 3.3, hauteur: 1.0, epaisseur: 0.22, bas: 0.25, poteau: 0.32, poteauHaut: 1.5, clou: 0.22, clouRayon: 0.1, rangs: 3, ecart: 0.38, ferme: 10, ouvert: 75, periode: 10 },
     // Les hippos sont touchés eux aussi (une capsule autour de chacun, attachée au radeau) : poussés par un obstacle sans
     // piques, ils glissent le long du bord (m/s).
     hippo: { rayon: 0.34, hauteur: 1.45 },

@@ -251,7 +251,12 @@ export const monJeuOnline = {
   place du son d'éclatement, et **section 2** (point 1 → point 2 : pilon, virages serrés, portes en « Λ », bassin, point 2),
   puis §32 : **pente et courant** (règle de l'utilisateur : sur les toboggans, la pente et le courant font avancer le radeau
   tout seul ; dans les parties calmes, aucun courant) et **section 3** (point 2 → point 3 : toboggan, grand bassin calme,
-  croix qui tournent, rondins, bouées, point 3). Prochaine : section 4, après validation. Étape faite avant :
+  croix qui tournent, rondins, bouées, point 3), puis §33 : **échange du pendule** (ordre demandé par l'utilisateur,
+  difficulté progressive : en section 1, une croix dans une baie à droite à la place du pendule ; le pendule va en
+  section 4 ; ordre d'origine de la vidéo et retour en arrière notés dans SPEC.md §33) et **section 4, partie 1**
+  (lagune aux îlots et plaques à clous, grande étendue, ligne droite du pendule, entrée dans le décor du ciel ; arrivée
+  PROVISOIRE au début du chenal du ciel). Prochaine : section 4, partie 2 (toboggan du ciel aux demi-anneaux, point 4),
+  après validation. Étape faite avant :
   **l'interface** (SPEC.md §26 et §27, voir « Interface du radeau » plus bas), après **les sons** (SPEC.md §24, pets
   remplacés par les fichiers de l'utilisateur §25, voir « Sons du radeau » plus bas), le **design 2/2, radeau, eau, écume,
   décor du niveau 1** (§23 : visuel seulement, collisions inchangées ; défauts notés pour l'étape des niveaux et des
@@ -303,9 +308,10 @@ export const monJeuOnline = {
   à 0,25 s), `radeau.js` (corps Rapier = cylindre + tube turquoise sans poids, flottaison d'Archimède en 13 points, dessin), `niveaux.js` (niveau `demo` :
   berges et sol pour la physique + eau, sol percé, falaises, portiques, flèches), `chemin.js` (le chemin du chenal : morceaux
   droits et virages, hauteur d'eau `y`, `pente` et `courant` (0…1) de chaque point, `a(s, d)`, `localiser`, `distanceEau`,
-  `berge`, `grilleEau()` (hauteur de l'eau en x, z : grille de 1 m, lecture bilinéaire, assez rapide pour le nuage) ;
-  nombres seulement), `parcours.js` (le parcours de la démo :
-  morceaux, départ, points de passage, obstacles), `obstacles.js` (obstacles : physique + dessin, pendule, pilon, portes en « Λ », croix qui tournent, rondins à piques), `groupes.js`
+  `berge`, `grilleEau()` (hauteur de l'eau en x, z : grille de 1 m, lecture bilinéaire, assez rapide pour le nuage),
+  `grilleCiel()` (décor du ciel autour de x, z), morceaux `decale` (milieu de l'eau décalé de la ligne du chemin : baie
+  d'un seul côté, `dc` des points) et `ciel` ; nombres seulement), `parcours.js` (le parcours de la démo :
+  morceaux, départ, points de passage, obstacles), `obstacles.js` (obstacles : physique + dessin, pendule, pilon, portes en « Λ », croix qui tournent, rondins à piques, îlots de sable, plaques à clous), `groupes.js`
   (groupes de collision : décor, obstacle, radeau, hippo), `joueurs.js` (glisse `majJoueur`, poussée `pousser` à appeler après
   la flottaison qui remet les forces à zéro, fesses `rougir` en 3 étapes (normale → teinte intermédiaire relevée → rouge) ; poids
   `peserTous` ; `placeDessin` (où se dessine un hippo) ; hippo `creerPersonnage` ; nuage `creerNuages`), `ecume.js` (sillage
@@ -386,6 +392,21 @@ export const monJeuOnline = {
   qui tourne à 20°/s), 2 **rondins** fixes (`obstacles.rondin`), bouées grandes (`bouee.grande`) et petites, point 3
   (barre 40,4 %). Pilote automatique : 4 joueurs 38 s, 1 joueur 56 s (vidéo 19 s, voir §32). Portique d'un point de
   passage à 9,5 m : à 8 m, la caméra traversait son panneau.
+  **Ordre demandé** (§33, difficulté progressive) : la ligne droite de 16 m de la section 1 = morceaux 7 à 10 (4 m, baie
+  qui s'ouvre à droite, `largeur: 13.7, decale: -3.1`, 7,3 m, 1,7 m : même longueur, **points de passage inchangés**),
+  une **croix** dans la baie (moyeu à 5,97 m à droite, ≥ 5 m de passage à gauche, on passe sans attendre) ; le
+  **pendule** est en section 4 (`S[45] + 8.5`). Revenir à l'ordre de la vidéo : voir §33.
+  **Section 4, partie 1** (§33, PROVISOIRE) : lagune 12 m (5 **îlots** `obstacles.ilot` : sable orange bordé de
+  turquoise, forme fixe tirée de `o.s`, `convexHull`, ils poussent sans tuer), 2 **plaques à clous** (`obstacles.plaque`,
+  `plaque(o)` : planche sur un poteau au bord, pivote de `ferme` 10° (le long de la berge) à `ouvert` 75° (en travers) en
+  10 s ; corps cinématique, les clous tuent, le poteau pousse ; chacune face à un îlot, la 2e en retard de 6,7 s :
+  `phase: -240`), grande étendue 17 m, ligne droite du pendule, puis décor du **ciel** (morceaux `ciel: true` :
+  entonnoir 12 m → chenal de 4,5 m, toboggan). Mesures (une plaque seule, départ arrêté) : 6/20 seul, 7-8/20 à 4 ; avec
+  7 s et 90° c'était 2/20 seul. **Décor du ciel** (`niveaux.js`, réglages `NIVEAUX.demo.ciel`) : pas de sol (vide de
+  60 m, brume en bas), rebord turquoise bas (physique = boîte fine à `haut` m au-dessus de l'eau), piliers de roche
+  (prismes à 7 faces, arbres) ; **l'eau ne porte que dans le chenal** (`niveau.eauPortante(x, z, indice)`, utilisée par
+  la flottaison : à côté du chenal, rien ne flotte et on tombe = une mort ; `niveau.eau` reste la hauteur partout pour le
+  dessin, la chute, l'écume). Arrivée PROVISOIRE `S[48] + 10`.
 - Flottaison : en chaque point sous l'eau, poussée = densité × g × surface × profondeur + amortissement de la vitesse du point ;
   freinage horizontal et en rotation proportionnels à la part immergée. **Toujours des forces** (`addForceAtPoint`, remises à zéro
   à chaque pas), jamais des impulsions : Rapier découpe chaque pas en sous-pas (`iterations`) et y répartit les forces avec la
@@ -681,7 +702,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   **section 2** (pilon : place, course, hauteurs ; portes : bascule des deux côtés, moyeu fixe ; un joueur seul passe
   le pilon et les deux portes au bon moment et éclate au mauvais, cause vérifiée ; point 2 : barre, retour) ; **section 3**
   (l'eau ne descend que sur le toboggan ; sans pet, le radeau y avance tout seul, puis s'arrête dans le bassin calme ;
-  3 croix qui tournent dans les deux sens ; croix et rondin font éclater ; point 3 : barre, retour sur l'eau plus basse) ; **1 à 4 joueurs** : choix au lancement, positions et couleurs, jauges séparées,
+  3 croix qui tournent dans les deux sens ; croix et rondin font éclater ; point 3 : barre, retour sur l'eau plus basse) ; **ordre demandé et section 4** (§33 : une croix avant le point 1 et le pendule après le point 3 ; la croix de la baie se passe sans attendre à 4 moments ; plaques : place, 10° → 75°, un joueur seul passe la 1re au bon moment et éclate au mauvais ; un îlot pousse sans tuer ; chenal du ciel : le rebord retient le radeau, posé à côté il tombe = une mort, retour au point 3 ; le test du pendule mesure ses hauteurs au-dessus de l'eau de l'endroit, et `recommencer()` remet la course au départ après lui) ; **1 à 4 joueurs** : choix au lancement, positions et couleurs, jauges séparées,
   clavier J1-J4, fausses manettes (`navigator.getGamepads` remplacé, `window.__pads`), joueurs qui se traversent, 4 serrés sans
   chavirer, cas a-d face à face / même côté / côtés voisins / 4 répartis, rotation quand un seul pète) ; **interface**
   (§27 : titre, nombre, choix de l'animal au clavier / souris / doigt / manettes, hippos uniques, barre, chrono, pseudos,

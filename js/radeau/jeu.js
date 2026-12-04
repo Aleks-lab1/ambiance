@@ -258,9 +258,9 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
       const obj = o.m || o.p.groupe, y = obj.position.y, e = niveau.eau(obj.position.x, obj.position.z);
       const T = (o.v.y + Math.sqrt(o.v.y * o.v.y + 2 * g * Math.max(0, y - (e - flotte)))) / g;
       const lx = obj.position.x + o.v.x * T, lz = obj.position.z + o.v.z * T;
-      const l = chemin.localiser(lx, lz, suivi.indice, 10), lim = chemin.a(l.s).largeur / 2 - bord;
-      if (Math.abs(l.d) <= lim) return;
-      const cible = chemin.a(l.s, Math.sign(l.d) * lim);
+      const l = chemin.localiser(lx, lz, suivi.indice, 10), ici = chemin.a(l.s), lim = ici.largeur / 2 - bord;
+      if (Math.abs(l.d - ici.dc) <= lim) return;
+      const cible = chemin.a(l.s, ici.dc + Math.sign(l.d - ici.dc) * lim);
       o.v.x = (cible.x - obj.position.x) / T; o.v.z = (cible.z - obj.position.z) / T;
     };
     const g = cfg.physique.gravite;
@@ -388,6 +388,8 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     ici.courant.x = p.tx * vc; ici.courant.z = p.tz * vc; ici.pente.x = p.tx * ga; ici.pente.z = p.tz * ga;
     return ici;
   }
+  /** L'eau qui porte le radeau (dans le décor du ciel : seulement dans le chenal, à côté c'est le vide). */
+  const portante = (x, z) => niveau.eauPortante(x, z, ici.indice);
 
   /** Un pas de physique (durée fixe dt). */
   function pas(dt) {
@@ -401,7 +403,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     }
     photo(avant);
     const sec = info.immersion === 0;
-    info = flottaison(radeau, cfg, niveau.eau, eauIci());
+    info = flottaison(radeau, cfg, portante, eauIci());
     // Chaque joueur glisse le long du bord (joystick gauche/droite) ; s'il pète, la poussée part de sa place.
     joueurs.forEach((j, i) => { if (majJoueur(j, dt, cfg, lire(i), joueurs)) pousser(radeau.corps, cfg, j.angle); });
     if (!silence) sons.joueurs(joueurs, lu);

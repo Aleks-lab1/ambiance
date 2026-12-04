@@ -1,6 +1,8 @@
 // Jeu du radeau : le parcours de la DÉMO (docs/fart-together/PARCOURS.md), construit section par section.
-// Pour l'instant : SECTIONS 1 à 3 (du départ au point de passage 3), puis une ligne droite et une arrivée PROVISOIRE (le
-// reste du parcours viendra section par section, après validation de l'utilisateur).
+// Pour l'instant : SECTIONS 1 à 3 (du départ au point de passage 3) et la partie 1 de la section 4 (lagune, grande étendue,
+// pendule, entonnoir du ciel), puis une arrivée PROVISOIRE (le reste viendra section par section, après validation).
+// Ordre des obstacles : celui de la vidéo, sauf le pendule, déplacé de la section 1 à la section 4 à la demande de
+// l'utilisateur (difficulté progressive, SPEC.md §33) et remplacé en section 1 par une croix dans une baie.
 //
 // TOUT ce fichier est PROVISOIRE : la vidéo ne donne ni les mètres, ni les angles exacts. Les formes (virages, largeurs en
 // radeaux, place des obstacles) sont relevées sur la vidéo (PARCOURS.md, section 1) ; les longueurs sont réglées pour qu'un
@@ -29,55 +31,83 @@ export const PARCOURS = {
     { droit: 4.5 },
     // ---- 1c. Canyon sinueux (P1 9-20 s) : virage à droite autour d'un rocher, ligne droite du pendule, S droite puis
     // gauche (bouées), long virage à gauche (≈ 180°), ligne droite du point 1 (≈ 2 radeaux).
+    // ORDRE DEMANDÉ PAR L'UTILISATEUR (SPEC.md §33, difficulté progressive) : dans la vidéo, le pendule est dans cette
+    // ligne droite de 16 m ; chez nous, une seule croix qui tourne, dans une baie creusée à DROITE (la berge gauche ne
+    // bouge pas : la section 2 passe à 1,7 m derrière elle) ; on passe à gauche, sans attendre. Le pendule est en section 4.
+    // Pour revenir à l'ordre de la vidéo : remettre { droit: 16 } à la place des morceaux 7 à 10 et le pendule à S[7] + 8.5.
     { virage: -90, rayon: 4.2 },
-    { droit: 16 },                   // le pendule balance dans le sens du chenal : on attend devant lui, puis on passe dessous
+    { droit: 4 },                                    // 7 : ligne droite (début)
+    { droit: 3, largeur: 13.7, decale: -3.1 },       // 8 : la baie s'ouvre à droite (berge gauche à 3,75 m, sans bouger)
+    { droit: 7.3 },                                  // 9 : la croix tourne dans la baie
+    { droit: 1.7, largeur: 7.5, decale: 0 },         // 10 : fin de la baie
     { virage: -35, rayon: 5 },
     { droit: 0.5 },
     { virage: 35, rayon: 5 },
     { droit: 1 },
     { virage: 170, rayon: 5 },
-    { droit: 3, largeur: 7 },        // 13 : ≈ 2 radeaux dans la vidéo ; 7 m : avec les rouleaux à piques des deux côtés, il reste 1,6 m de jeu
+    { droit: 3, largeur: 7 },        // 16 : ≈ 2 radeaux dans la vidéo ; 7 m : avec les rouleaux à piques des deux côtés, il reste 1,6 m de jeu
     // ==== SECTION 2 : du point 1 au point 2 (vidéo P1 21-37 s, jeu 20 → 36 s ; SPEC.md §31) ====
     // ---- 2a. Ligne droite du pilon (P1 21-24) : ≈ 2 radeaux, rouleaux à piques des deux côtés. Plus longue que dans la
     // vidéo (≈ 12 m) : plus courte, les virages qui suivent passeraient dans la ligne droite du pendule (section 1).
     // 7,5 m comme les couloirs de la section 1 : à 7 m, avec des rouleaux des deux côtés, un radeau à 4 (hippos sur les
     // côtés) n'aurait que ± 0,5 m de jeu sur 22 m.
-    { droit: 3, largeur: 7.5 },      // 14 : le chenal s'élargit un peu après le point 1
-    { droit: 19 },                   // 15 : le pilon
+    { droit: 3, largeur: 7.5 },      // 17 : le chenal s'élargit un peu après le point 1
+    { droit: 19 },                   // 18 : le pilon
     // ---- 2b. Virages serrés (P1 24-28) : ≈ 1,5 à 2 radeaux, à gauche ≈ 90°, à droite ≈ 90° (80° ici, même raison),
     // courte ligne droite, puis un petit S (à droite puis à gauche) qui débouche sur la ligne droite des portes. Piques sur
     // les berges extérieures.
-    { virage: 80, rayon: 4, largeur: 7 },    // 16
-    { virage: -80, rayon: 4 },               // 17
-    { droit: 2 },                            // 18
-    { virage: -45, rayon: 4.5 },             // 19
-    { virage: 45, rayon: 4.5, largeur: 7.5 }, // 20
+    { virage: 80, rayon: 4, largeur: 7 },    // 19
+    { virage: -80, rayon: 4 },               // 20
+    { droit: 2 },                            // 21
+    { virage: -45, rayon: 4.5 },             // 22
+    { virage: 45, rayon: 4.5, largeur: 7.5 }, // 23
     // ---- 2c. Ligne droite des portes (P1 28-31) : ≈ 2 radeaux, rouleaux des deux côtés, deux portes en « Λ » à piques.
-    { droit: 15 },                           // 21
+    { droit: 15 },                           // 24
     // ---- 2d. Virages serrés puis petit bassin (P1 31-37) : à droite, à gauche autour d'une pointe de plateau, à droite,
     // puis un bassin plus large (≈ 3 radeaux) avec des rochers gris ; point 2 au bout.
-    { virage: -60, rayon: 4, largeur: 7 },   // 22
-    { virage: 110, rayon: 3.6 },             // 23
-    { virage: -50, rayon: 4, largeur: 9 },   // 24
-    { droit: 7 },                            // 25 : le bassin, point 2 vers la fin
+    { virage: -60, rayon: 4, largeur: 7 },   // 25
+    { virage: 110, rayon: 3.6 },             // 26
+    { virage: -50, rayon: 4, largeur: 9 },   // 27
+    { droit: 7 },                            // 28 : le bassin, point 2 vers la fin
     // ==== SECTION 3 : du point 2 au point 3 (vidéo P1 37-56 s, jeu 36 → 55 s ; SPEC.md §32) ====
     // ---- 3a. Virage à droite (P1 38) : un gros rocher gris à gauche, puis le haut du toboggan.
-    { virage: -60, rayon: 5, largeur: 7.5 }, // 26
-    { droit: 3 },                            // 27 : le haut du toboggan (encore plat, le courant commence)
+    { virage: -60, rayon: 5, largeur: 7.5 }, // 29
+    { droit: 3 },                            // 30 : le haut du toboggan (encore plat, le courant commence)
     // ---- 3b. Toboggan (P1 39-46) : ≈ 2,5 radeaux (≈ 2 radeaux entre les pointes des piques, P1 42),
     // rouleaux à piques des deux côtés sauf dans le petit S du bas, courant fort (traînées blanches). Il PLONGE d'abord en tournant un peu à gauche (P1 39-41), puis longue ligne droite en pente
     // plus douce (P1 42-45), puis petit S (gauche puis droite) qui débouche sur le grand bassin (P1 46).
-    { virage: 30, rayon: 15, descente: 2, toboggan: true },              // 28 : 7,9 m, pente ≈ 14°
-    { droit: 20, descente: 2, toboggan: true },                          // 29 : pente ≈ 6°
-    { virage: 40, rayon: 6, descente: 0.4, toboggan: true, largeur: 8 }, // 30 : petit S
-    { virage: -40, rayon: 6, descente: 0.4, toboggan: true },            // 31
+    { virage: 30, rayon: 15, descente: 2, toboggan: true },              // 31 : 7,9 m, pente ≈ 14°
+    { droit: 20, descente: 2, toboggan: true },                          // 32 : pente ≈ 6°
+    { virage: 40, rayon: 6, descente: 0.4, toboggan: true, largeur: 8 }, // 33 : petit S
+    { virage: -40, rayon: 6, descente: 0.4, toboggan: true },            // 34
     // ---- 3c. Grand bassin (P1 47-55) : ≈ 4,5 radeaux, eau calme (pas de toboggan : aucun courant), croix qui tournent,
     // rondins à piques sur l'eau, bornes, rochers ; puis un peu plus étroit (≈ 3,5 radeaux) avec des bouées rouges à
     // piques, petites et grandes ; point 3 au bout.
-    { droit: 5, largeur: 14 },               // 32 : le bassin s'ouvre
-    { droit: 28 },                           // 33 : les croix
-    { droit: 12, largeur: 11 },              // 34 : les bouées, point 3 vers la fin
-    { droit: 16, largeur: 8 },               // 35 : PROVISOIRE, jusqu'à l'arrivée provisoire (la section 4 viendra ici)
+    { droit: 5, largeur: 14 },               // 35 : le bassin s'ouvre
+    { droit: 28 },                           // 36 : les croix
+    { droit: 12, largeur: 11 },              // 37 : les bouées, point 3 vers la fin
+    // ==== SECTION 4 : du point 3 au point 4 (vidéo P1 56 → P2 0, jeu 55 → 82 s ; SPEC.md §33) ====
+    // Partie 1 (cette étape) : lagune aux îlots et plaques à clous, grande étendue, ligne droite du pendule (ordre demandé),
+    // entonnoir où commence le décor du ciel. Partie 2 (étape suivante) : toboggan du ciel, demi-anneaux, point 4.
+    // ---- 4a. Lagune aux îlots (P1 56-60) : ≈ 4 radeaux, îlots de sable bordés de turquoise surtout à droite, rouleaux sur
+    // la berge droite, bambou seul à gauche, deux plaques à clous qui pivotent sur leur poteau (P1 57-59).
+    { droit: 4, largeur: 12 },               // 38 : après le point 3
+    { virage: 30, rayon: 12 },               // 39 : léger virage à gauche, un îlot au milieu (on passe d'un côté ou de l'autre)
+    { droit: 11 },                           // 40 : les deux plaques à clous, chacune face à un îlot (deux passages en slalom)
+    { virage: -40, rayon: 10, largeur: 13 }, // 41 : virage à droite, grand îlot à droite (on passe à gauche)
+    // ---- 4b. Grande étendue (P1 60-64) : ≥ 5 radeaux, calme, rouleaux sur les berges, puis elle se resserre.
+    { droit: 5, largeur: 17 },               // 42
+    { droit: 8 },                            // 43
+    { droit: 6, largeur: 7.5 },              // 44 : elle se resserre
+    // ---- Ligne droite du PENDULE (ordre demandé, SPEC.md §33 ; pas dans la vidéo ici) : la même que celle de la vidéo
+    // (P1 10-13 s) : 16 m, 2,5 radeaux, rouleaux des deux côtés ; on attend devant lui (8,5 m), on passe dessous.
+    { droit: 16 },                           // 45
+    // ---- 4c. Passage au décor du CIEL (P1 64-66) : les berges s'arrêtent, l'eau s'élargit en entonnoir au bord du vide
+    // (piliers de roche, brume en bas, rebord turquoise bas), descend et se resserre en chenal étroit (≈ 1,5 radeau) avec
+    // du courant. `ciel` : décor du ciel (pas de sol, rebord turquoise au lieu de la bande orange et du bambou).
+    { droit: 7, largeur: 12, descente: 1, toboggan: true, ciel: true },  // 46 : l'entonnoir
+    { droit: 6, largeur: 4.5, descente: 1, toboggan: true, ciel: true }, // 47 : il se resserre
+    { droit: 14, descente: 1.5, toboggan: true, ciel: true },            // 48 : PROVISOIRE, début du chenal du ciel (la partie 2 viendra ici)
   ],
   depart: 3,             // le radeau est lâché ici (s, m), au milieu du bassin
   titre: 11,             // écran titre : le radeau est posé ici, juste après le portique « DÉPART » (qu'on voit derrière lui)
@@ -97,11 +127,11 @@ PARCOURS.chenal.reduce((s, m, i) => { S[i] = s; return s + (m.droit ?? (Math.abs
 const fin = (i) => S[i + 1];
 const milieu = (i) => (S[i] + S[i + 1]) / 2;
 
-PARCOURS.points[0].s = fin(12) + 2;               // juste après le long virage, dans la ligne droite du point 1
-PARCOURS.points[1].s = S[25] + 5;                 // vers le bout du petit bassin (vidéo P1 37 s)
-PARCOURS.points[2].s = S[34] + 12;                  // au bout du grand bassin, après les bouées (vidéo P1 55-56 s)
+PARCOURS.points[0].s = fin(15) + 2;               // juste après le long virage, dans la ligne droite du point 1
+PARCOURS.points[1].s = S[28] + 5;                 // vers le bout du petit bassin (vidéo P1 37 s)
+PARCOURS.points[2].s = S[37] + 12;                  // au bout du grand bassin, après les bouées (vidéo P1 55-56 s)
 PARCOURS.fleches = [S[2] + 0.5, ...PARCOURS.points.map((p) => p.s + p.fleches)];
-PARCOURS.arrivee = PARCOURS.points[2].s + 14;
+PARCOURS.arrivee = S[48] + 10;                     // PROVISOIRE : au début du chenal du ciel (partie 2 de la section 4 ensuite)
 
 PARCOURS.obstacles = [
   // 1a. Poteaux de bambou plantés dans l'eau du bassin (vidéo P1 0-2 s) : 3 gros à droite, 3 plus fins à gauche.
@@ -119,69 +149,92 @@ PARCOURS.obstacles = [
   // 1c. Virage à droite autour d'un rocher gris posé dans l'angle (vidéo P1 9-10 s), rouleaux sur la berge extérieure.
   { type: 'rocher', s: milieu(6), cote: -1, bord: 0.5, taille: 1.4 },
   { type: 'rouleau', cote: 1, de: S[6] + 0.5, a: fin(6) },
-  // Ligne droite du pendule (vidéo P1 10-13 s) : rondin à piques en travers du chenal, au bout de deux longs bras, qui
-  // balance d'avant en arrière ; on passe dessous quand il est haut.
-  { type: 'pendule', s: S[7] + 8.5 },   // 8,5 m de ligne droite avant (on y attend le bon moment), 7,5 m après
-  { type: 'rouleau', cote: 1, de: S[7], a: fin(7) },
-  { type: 'rouleau', cote: -1, de: S[7] + 2.5, a: fin(7) },
+  // Ligne droite du pendule de la vidéo (P1 10-13 s) : chez nous, une croix qui tourne dans une baie à droite (ordre
+  // demandé, SPEC.md §33). Moyeu à 5,97 m à droite du milieu : ses bras (3,67 m avec les piques) laissent toujours au moins
+  // 5 m de passage jusqu'aux rouleaux de gauche, et passent à 0,3 m de la berge de la baie. Elle tourne dans le sens qui
+  // ramène ses bras vers l'aval côté passage (sens -1).
+  { type: 'croix', s: S[9] + 3.6, d: -5.97, sens: -1 },
+  { type: 'rouleau', cote: 1, de: S[7], a: fin(10) },
+  { type: 'rouleau', cote: -1, de: S[7] + 1, a: fin(7) - 0.3 },
   // S droite puis gauche avec des bouées rouges à piques (vidéo P1 12-16 s), rouleaux à droite, un rocher dans l'angle
   // gauche. Placés en slalom : les piques font éclater le radeau, il reste donc toujours au moins 1 m de jeu pour le centre
   // du radeau, hippos compris (3,9 m de large quand deux hippos sont sur les côtés).
-  { type: 'bouee', s: fin(7) + 0.5, cote: 1, bord: 1.2, taille: 'petite' },
-  { type: 'bouee', s: milieu(8), d: 1.9, taille: 'moyenne' },           // on passe à droite
-  { type: 'rocher', s: S[10] + 0.3, cote: 1, bord: 0.1, taille: 0.9 },
-  { type: 'bouee', s: fin(11) - 0.3, d: -1.8, taille: 'moyenne' },      // puis à gauche
-  { type: 'rouleau', cote: -1, de: S[9], a: fin(10) - 0.8 },
-  { type: 'bouee', s: S[12] + 3.5, cote: 1, bord: 1.0, taille: 'petite' },
+  { type: 'bouee', s: fin(10) + 0.5, cote: 1, bord: 1.2, taille: 'petite' },
+  { type: 'bouee', s: milieu(11), d: 1.9, taille: 'moyenne' },           // on passe à droite
+  { type: 'rocher', s: S[13] + 0.3, cote: 1, bord: 0.1, taille: 0.9 },
+  { type: 'bouee', s: fin(14) - 0.3, d: -1.8, taille: 'moyenne' },      // puis à gauche
+  { type: 'rouleau', cote: -1, de: S[12], a: fin(13) - 0.8 },
+  { type: 'bouee', s: S[15] + 3.5, cote: 1, bord: 1.0, taille: 'petite' },
   // Long virage à gauche (vidéo P1 17-20 s) : piques sur la berge extérieure, un rocher à l'intérieur, une borne orange.
-  { type: 'rouleau', cote: -1, de: S[12] + 1, a: fin(12) - 1 },
-  { type: 'rocher', s: S[12] + 6, cote: 1, bord: 0.4, taille: 1.2 },
-  { type: 'borne', s: fin(12) - 4, cote: -1, bord: 1.6 },
+  { type: 'rouleau', cote: -1, de: S[15] + 1, a: fin(15) - 1 },
+  { type: 'rocher', s: S[15] + 6, cote: 1, bord: 0.4, taille: 1.2 },
+  { type: 'borne', s: fin(15) - 4, cote: -1, bord: 1.6 },
   // Ligne droite du point 1 et du pilon (vidéo P1 21-24 s) : rouleaux sur les deux berges, un peu après le portique.
-  { type: 'rouleau', cote: 1, de: PARCOURS.points[0].s + 3, a: fin(15) },
-  { type: 'rouleau', cote: -1, de: PARCOURS.points[0].s + 3, a: fin(15) },
+  { type: 'rouleau', cote: 1, de: PARCOURS.points[0].s + 3, a: fin(18) },
+  { type: 'rouleau', cote: -1, de: PARCOURS.points[0].s + 3, a: fin(18) },
   // ==== SECTION 2 ====
   // 2a. Pilon (vidéo P1 22-24 s) : il descend jusqu'à l'eau et remonte ; on passe dessous quand il est en haut.
   { type: 'pilon', s: PARCOURS.points[0].s + 9 },
   // 2b. Virages serrés : rouleaux sur les berges extérieures.
-  { type: 'rouleau', cote: -1, de: S[16] + 0.5, a: fin(16) - 0.3 },   // extérieur du virage à gauche
-  { type: 'rouleau', cote: 1, de: S[17] + 0.3, a: fin(19) - 0.5 },    // extérieur des virages à droite
-  { type: 'rouleau', cote: -1, de: S[20] + 0.5, a: fin(20) },         // extérieur du virage à gauche
+  { type: 'rouleau', cote: -1, de: S[19] + 0.5, a: fin(19) - 0.3 },   // extérieur du virage à gauche
+  { type: 'rouleau', cote: 1, de: S[20] + 0.3, a: fin(22) - 0.5 },    // extérieur des virages à droite
+  { type: 'rouleau', cote: -1, de: S[23] + 0.5, a: fin(23) },         // extérieur du virage à gauche
   // 2c. Ligne droite des portes (vidéo P1 28-31 s) : deux portes en « Λ » qui basculent, rouleaux des deux côtés.
-  { type: 'rouleau', cote: 1, de: S[21], a: fin(21) },
-  { type: 'rouleau', cote: -1, de: S[21], a: fin(21) },
-  { type: 'porte', s: S[21] + 4 },
-  { type: 'porte', s: S[21] + 11, phase: 90 },  // droite un quart de période après la première
+  { type: 'rouleau', cote: 1, de: S[24], a: fin(24) },
+  { type: 'rouleau', cote: -1, de: S[24], a: fin(24) },
+  { type: 'porte', s: S[24] + 4 },
+  { type: 'porte', s: S[24] + 11, phase: 90 },  // droite un quart de période après la première
   // 2d. Virages serrés (rouleaux à l'extérieur), petit bassin avec des rochers gris à gauche (vidéo P1 34-37 s).
-  { type: 'rouleau', cote: 1, de: S[22] + 0.5, a: fin(22) },
-  { type: 'rouleau', cote: -1, de: S[23] + 0.5, a: fin(23) - 0.5 },
-  { type: 'rouleau', cote: 1, de: S[24] + 0.5, a: fin(24) - 1 },
+  { type: 'rouleau', cote: 1, de: S[25] + 0.5, a: fin(25) },
+  { type: 'rouleau', cote: -1, de: S[26] + 0.5, a: fin(26) - 0.5 },
+  { type: 'rouleau', cote: 1, de: S[27] + 0.5, a: fin(27) - 1 },
   { type: 'rocher', s: PARCOURS.points[1].s - 2.5, cote: 1, bord: 0.6, taille: 1.3 },
   { type: 'rocher', s: PARCOURS.points[1].s + 2.5, cote: 1, bord: 0.3, taille: 1.6 },
   // ==== SECTION 3 ====
   // 3a. Virage à droite : gros rocher gris à gauche (extérieur), vidéo P1 38 s.
-  { type: 'rocher', s: milieu(26) + 0.5, cote: 1, bord: 0.4, taille: 1.6 },
+  { type: 'rocher', s: milieu(29) + 0.5, cote: 1, bord: 0.4, taille: 1.6 },
   // 3b. Toboggan : rouleaux à piques des deux côtés, du haut de la pente jusqu'au bout de la ligne droite (vidéo P1
   // 39-46 s) ; le petit S du bas n'en a pas (berges de bambou seulement, vidéo P1 46-47 s).
-  { type: 'rouleau', cote: 1, de: S[28], a: fin(29) },
-  { type: 'rouleau', cote: -1, de: S[28], a: fin(29) },
+  { type: 'rouleau', cote: 1, de: S[31], a: fin(32) },
+  { type: 'rouleau', cote: -1, de: S[31], a: fin(32) },
   // 3c. Grand bassin (vidéo P1 47-52 s) : trois croix qui tournent, en quinconce (gauche, droite, gauche : vidéo P1 48,
   // 50 et 52 s), chacune laissant un passage d'au moins 6 m de l'autre côté, espacées de 10 m pour avoir le temps de
   // changer de côté ; rochers gris au bord, bornes près des berges, rondins à piques posés en biais près des berges,
   // rouleaux sur une partie des berges.
-  { type: 'rocher', s: S[32] + 2.5, cote: 1, bord: 0.9, taille: 1.4 },
-  { type: 'borne', s: S[33] + 1, cote: -1, bord: 1.2 },
-  { type: 'croix', s: S[33] + 5, d: 3, sens: 1 },                      // on passe à droite
-  { type: 'rouleau', cote: 1, de: S[33] + 6, a: S[33] + 10 },
-  { type: 'rocher', s: S[33] + 9.5, cote: -1, bord: 0.4, taille: 1.3 },
-  { type: 'croix', s: S[33] + 15, d: -3, sens: -1, phase: 45 },        // on passe à gauche
-  { type: 'rondin', s: S[33] + 19.5, cote: -1, bord: 1.5, angle: 25 },
-  { type: 'borne', s: S[33] + 20, cote: 1, bord: 1.2 },
-  { type: 'croix', s: S[33] + 25, d: 3.2, sens: 1, phase: 20 },        // on passe à droite
+  { type: 'rocher', s: S[35] + 2.5, cote: 1, bord: 0.9, taille: 1.4 },
+  { type: 'borne', s: S[36] + 1, cote: -1, bord: 1.2 },
+  { type: 'croix', s: S[36] + 5, d: 3, sens: 1 },                      // on passe à droite
+  { type: 'rouleau', cote: 1, de: S[36] + 6, a: S[36] + 10 },
+  { type: 'rocher', s: S[36] + 9.5, cote: -1, bord: 0.4, taille: 1.3 },
+  { type: 'croix', s: S[36] + 15, d: -3, sens: -1, phase: 45 },        // on passe à gauche
+  { type: 'rondin', s: S[36] + 19.5, cote: -1, bord: 1.5, angle: 25 },
+  { type: 'borne', s: S[36] + 20, cote: 1, bord: 1.2 },
+  { type: 'croix', s: S[36] + 25, d: 3.2, sens: 1, phase: 20 },        // on passe à droite
   // Bouées rouges à piques, petites et grandes (vidéo P1 52-55 s), en slalom : on passe entre elles.
-  { type: 'bouee', s: S[34] + 2.5, d: 3.3, taille: 'grande' },          // on passe à droite
-  { type: 'rondin', s: S[34] + 1.5, cote: -1, bord: 0.7, angle: 15, longueur: 2.6 },
-  { type: 'bouee', s: S[34] + 6.5, d: -3, taille: 'grande' },          // à gauche
-  { type: 'bouee', s: S[34] + 10, d: 4.2, taille: 'petite' },          // entre les deux petites
-  { type: 'bouee', s: S[34] + 10, d: -2.6, taille: 'petite' },
+  { type: 'bouee', s: S[37] + 2.5, d: 3.3, taille: 'grande' },          // on passe à droite
+  { type: 'rondin', s: S[37] + 1.5, cote: -1, bord: 0.7, angle: 15, longueur: 2.6 },
+  { type: 'bouee', s: S[37] + 6.5, d: -3, taille: 'grande' },          // à gauche
+  { type: 'bouee', s: S[37] + 10, d: 4.2, taille: 'petite' },          // entre les deux petites
+  { type: 'bouee', s: S[37] + 10, d: -2.6, taille: 'petite' },
+  // ==== SECTION 4, partie 1 ====
+  // 4a. Lagune (vidéo P1 56-60 s) : îlots de sable bordés de turquoise, surtout à droite ; rouleaux sur la berge droite,
+  // bambou seul à gauche. long = dans le sens du chenal, large = en travers (m).
+  { type: 'ilot', s: S[38] + 3, d: -3.4, long: 3.6, large: 2.6 },                 // petit îlot à droite (P1 57 s)
+  { type: 'ilot', s: S[39] + 3.5, d: -2, long: 4.6, large: 2.6, angle: 10 },      // au milieu à droite : on passe à gauche
+  // Deux plaques à clous (P1 57-59 s), chacune au bord d'un passage resserré par un îlot : plaque ouverte = passage fermé.
+  // La première (à gauche) laisse passer à gauche de l'îlot A ; la seconde (à droite), 8 m plus loin, à droite de l'îlot B.
+  { type: 'ilot', s: S[40] + 1.5, d: -2.9, long: 4, large: 4.6 },                 // îlot A (à droite)
+  { type: 'plaque', s: S[40] + 1.5, cote: 1, bord: 0.5 },
+  { type: 'ilot', s: S[40] + 9.5, d: 2.9, long: 4, large: 4.6 },                  // îlot B (à gauche)
+  { type: 'plaque', s: S[40] + 9.5, cote: -1, bord: 0.5, phase: -240 }, // en retard de 6,7 s sur la 1re : un joueur seul enchaîne, à 4 on attend entre les deux
+  { type: 'rouleau', cote: -1, de: S[38] + 0.5, a: S[40] - 1 },
+  { type: 'rouleau', cote: -1, de: S[40] + 11.5, a: fin(43) },
+  { type: 'ilot', s: S[42] + 0.5, d: -4.3, long: 5, large: 3.4, angle: -15 },     // grand îlot à droite (P1 59-60 s) : on passe à gauche
+  // 4b. Grande étendue (P1 60-64 s) : calme, rouleaux sur les deux berges.
+  { type: 'rouleau', cote: 1, de: S[41] + 1, a: fin(44) },
+  { type: 'rouleau', cote: -1, de: S[44], a: fin(44) },
+  // Ligne droite du pendule (ordre demandé, SPEC.md §33) : comme dans la vidéo P1 10-13 s, rouleaux des deux côtés.
+  { type: 'pendule', s: S[45] + 8.5 },   // 8,5 m de ligne droite avant (on y attend le bon moment), 7,5 m après
+  { type: 'rouleau', cote: 1, de: S[45], a: fin(45) },
+  { type: 'rouleau', cote: -1, de: S[45], a: fin(45) },
 ];

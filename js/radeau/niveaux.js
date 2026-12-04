@@ -25,6 +25,12 @@ export const NIVEAUX = {
     bambou: 0.42,        // rayon du gros bambou de la berge (m)
     sol: 8,              // largeur du sol derrière la berge pour la physique (m) ; moins là où une autre partie du chenal est proche
     falaises: 5,         // les plateaux de roche restent à au moins 5 m de l'eau (m)
+    // Décor du ciel (morceaux `ciel` du parcours, section 4 ; SPEC.md §33, tout PROVISOIRE) : un rebord turquoise bas au
+    // bord de l'eau (`haut` m au-dessus de l'eau, `ep` m d'épaisseur), l'auge turquoise sous l'eau (`dessous` m), le vide
+    // (le sol tombe à `vide` m sous l'eau, brume à `brume` m sous l'eau) et des piliers de roche autour (un tous les `ecart`
+    // m environ, un sur `trous` manquant, rayon `rayon`, dessus entre `dessus` m sous / au-dessus de l'eau, jamais à moins
+    // de `loin` m de l'eau : on doit voir le vide entre eux, vidéo P1 64-70 s).
+    ciel: { haut: 0.3, mouille: 0.3, ep: 0.35, dessous: 1.6, vide: 60, brume: 28, ecart: 15, rayon: [2, 4.5], dessus: [-14, 5], loin: 7, trous: 0.45 },
   },
 };
 
@@ -38,6 +44,8 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
   const N = NIVEAUX[id], PA = N.parcours, C = cfg.couleurs.decor, E = cfg.couleurs.eau;
   const chemin = creerChemin(PA.chenal, { largeur: PA.largeurDepart, y: N.eau });
   const eau = chemin.grilleEau(); // hauteur de l'eau partout (m) : celle du morceau de chenal le plus proche
+  const grilleCiel = chemin.grilleCiel(), auCiel = (x, z) => grilleCiel(x, z) > 0.5; // décor du ciel autour de (x, z) ?
+  const CI = N.ciel;
   const L = chemin.longueur, P = N.profondeur, hB = N.hBord, ep = N.ep, rB = N.bambou, yB = hB + 0.3;
   const objets = [], mats = new Map();
   // lumineux : la roche garde sa couleur claire même à l'ombre (falaises rose saumon claires sur la vidéo).
@@ -83,6 +91,7 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
     while (i < pts.length - 1) {
       let j = i + 1;
       while (j < pts.length - 1 && Math.abs(dir(i, j + 1) - dir(i, j)) < 0.005 && Math.abs(pts[j + 1].largeur - pts[i].largeur) < 0.01
+        && Math.abs((pts[j + 1].dc || 0) - (pts[i].dc || 0)) < 0.01 && pts[j + 1].ciel === pts[i].ciel
         && Math.abs(pente(i, j + 1) - pente(i, j)) < 0.004) j++;
       const a = pts[i], b = pts[j], lx = b.x - a.x, ly = b.y - a.y, lz = b.z - a.z, l = Math.hypot(lx, ly, lz);
       if (Math.hypot(lx, lz) > 1e-3) { faire(a, b, lx / l, ly / l, lz / l, l, i, j); n++; }
@@ -96,6 +105,11 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
     murs += alignes(pts, (a, b, ux, uy, uz, l, i, j) => {
       const nx = (a.nx + b.nx) / 2, nz = (a.nz + b.nz) / 2, nl = Math.hypot(nx, nz) || 1; // vers la terre
       const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, mz = (a.z + b.z) / 2, n = { nx: nx / nl, nz: nz / nl };
+      if (a.ciel) { // décor du ciel : le rebord turquoise, mince et bas (même forme que le dessin), au-delà le vide
+        const rot = qPente(ux, uy, uz), hc = (CI.haut + bas) / 2;
+        boite(mx + n.nx * CI.ep / 2 + by.x * hc, my + by.y * hc, mz + n.nz * CI.ep / 2 + by.z * hc, CI.ep / 2, (CI.haut - bas) / 2, l / 2 + 0.02, rot);
+        return;
+      }
       let W = N.sol;
       for (let k = i; k <= j; k++) W = Math.min(W, terre(pts[k]));
       W = Math.min(W, terre({ x: mx, z: mz, ...n }));
@@ -107,9 +121,11 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
       capsule(mx + n.nx * ep / 2, my, mz + n.nz * ep / 2, ux, uy, uz, l / 2, by);
     });
   }
-  // Bouts du chenal (derrière le départ, après l'arrivée provisoire) : une berge en travers, avec son bambou.
+  // Bouts du chenal (derrière le départ, après l'arrivée provisoire) : une berge en travers, avec son bambou (au ciel : le
+  // rebord turquoise en travers).
   for (const [s, sens] of [[0, -1], [L, 1]]) {
-    const p = chemin.a(s), W = p.largeur + 2 * ep + 2;
+    const p = chemin.a(s, chemin.a(s).dc), W = p.largeur + 2 * ep + 2;
+    if (p.ciel) { boite(p.x + p.tx * sens * CI.ep / 2, p.y + (CI.haut + bas) / 2, p.z + p.tz * sens * CI.ep / 2, p.largeur / 2 + CI.ep, (CI.haut - bas) / 2, CI.ep / 2, p.cap); continue; }
     boite(p.x + p.tx * sens * (ep / 2 + 4), p.y + (hB + bas) / 2, p.z + p.tz * sens * (ep / 2 + 4), W / 2, (hB - bas) / 2, ep / 2 + 4, p.cap);
     capsule(p.x + p.tx * sens * ep / 2, p.y, p.z + p.tz * sens * ep / 2, p.nx, 0, p.nz, p.largeur / 2 + ep / 2);
   }
@@ -122,16 +138,16 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
   const bx0 = Math.min(...xs) - 20, bx1 = Math.max(...xs) + 20, bz0 = Math.min(...zs) - 20, bz1 = Math.max(...zs) + 20;
 
   // ---------- Décor : l'eau, le sol percé par le chenal, les berges (bande orange + bambou) ----------
-  // Un ruban qui suit le chemin d'une berge à l'autre (demi-largeur + marge), `colonnes` bandes en travers, `y` m
-  // au-dessus de l'eau.
-  const ruban = (y, marge, colonnes, couleur) => {
+  // Un ruban qui suit le chemin d'une berge à l'autre (demi-largeur + marge ; au ciel, `margeCiel`), `colonnes` bandes en
+  // travers, `y` m au-dessus de l'eau.
+  const ruban = (y, marge, colonnes, couleur, margeCiel = marge) => {
     const pts = chemin.points, n = pts.length, k1 = colonnes + 1, pos = new Float32Array(n * k1 * 3), cols = couleur ? new Float32Array(n * k1 * 3) : null, idx = [];
     const c = new THREE.Color();
     pts.forEach((p, i) => {
-      const nx = Math.cos(p.cap), nz = -Math.sin(p.cap), hw = p.largeur / 2 + marge;
+      const nx = Math.cos(p.cap), nz = -Math.sin(p.cap), hw = p.largeur / 2 + (p.ci ? margeCiel : marge);
       for (let k = 0; k <= colonnes; k++) {
-        const f = 1 - (2 * k) / colonnes, o = (i * k1 + k) * 3;
-        pos[o] = p.x + nx * hw * f; pos[o + 1] = p.y + y; pos[o + 2] = p.z + nz * hw * f;
+        const f = 1 - (2 * k) / colonnes, o = (i * k1 + k) * 3, d = p.dc + hw * f;
+        pos[o] = p.x + nx * d; pos[o + 1] = p.y + y; pos[o + 2] = p.z + nz * d;
         if (cols) { couleur(c, (Math.abs(f) * hw) / (p.largeur / 2)); cols[o] = c.r; cols[o + 1] = c.g; cols[o + 2] = c.b; }
       }
       if (i) for (let k = 0; k < colonnes; k++) { const a = (i - 1) * k1 + k, b = a + k1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
@@ -145,7 +161,7 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
   // L'eau : bleue et unie, un peu plus claire près des berges (au début du jeu, le blanc ne vient que de l'écume).
   const cEau = new THREE.Color(E.eau), cBord = new THREE.Color(E.bord);
   mats.set('eau', new THREE.MeshLambertMaterial({ vertexColors: true }));
-  ajoute(ruban(0, 0.6, 16, (c, k) => { const t = Math.max(0, (Math.min(1, k) - 0.6) / 0.4); c.copy(cEau).lerp(cBord, t * t); }), mats.get('eau'));
+  ajoute(ruban(0, 0.6, 16, (c, k) => { const t = Math.max(0, (Math.min(1, k) - 0.6) / 0.4); c.copy(cEau).lerp(cBord, t * t); }, 0.05), mats.get('eau'));
   // Traînées blanches du courant sur les toboggans (vidéo P1 39-53 s : longs traits blancs fins et ondulés qui filent vers
   // l'aval). Un ruban au ras de l'eau là où il y a du courant, une texture de traits qui défile (anime) ; effacé au début
   // et à la fin du courant (couleurs des sommets, mélange additif : noir = rien).
@@ -177,7 +193,7 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
       if (dedans) {
         const nx = Math.cos(p.cap), nz = -Math.sin(p.cap), hw = p.largeur / 2 - 0.2;
         for (const f of [1, -1]) {
-          pos.push(p.x + nx * hw * f, p.y + 0.03, p.z + nz * hw * f);
+          pos.push(p.x + nx * (p.dc + hw * f), p.y + 0.03, p.z + nz * (p.dc + hw * f));
           cols.push(k * 0.6, k * 0.6, k * 0.6);
           uv.push(((1 - f) / 2) * (p.largeur / 3.5), -p.s / 6);
         }
@@ -210,7 +226,8 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
   const lignes = (a0, a1) => { const o = [a0 - 200, a0 - 100, a0 - 50]; for (let x = a0 - 20; x < a1 + 20; x += 2) o.push(x); o.push(a1 + 20, a1 + 50, a1 + 100, a1 + 200); return o; };
   const solGeo = (() => {
     const lx = lignes(bx0, bx1), lz = lignes(bz0, bz1), nx = lx.length, pos = new Float32Array(nx * lz.length * 3), idx = [];
-    lz.forEach((z, j) => lx.forEach((x, i) => { pos.set([x, eau(x, z) + hB, z], (j * nx + i) * 3); }));
+    // Au ciel, le sol tombe dans le vide (la falaise du bout du canyon : vidéo P1 64 s).
+    lz.forEach((z, j) => lx.forEach((x, i) => { pos.set([x, eau(x, z) + (auCiel(x, z) ? -CI.vide : hB), z], (j * nx + i) * 3); }));
     for (let j = 0; j < lz.length - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i; idx.push(a, a + nx, a + 1, a + 1, a + nx, a + nx + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
     return g;
@@ -238,18 +255,30 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
       noeuds.push(new THREE.Matrix4().compose(courbe.getPointAt(u / longueur), q.clone(), un));
     }
   };
+  // Une suite de points de berge coupée en tronçons « canyon » et « ciel » (chaque tronçon garde le point qui suit, pour
+  // qu'il n'y ait pas de trou entre deux tronçons). → [{ ciel, pts }]
+  const troncons = (pts) => {
+    const out = [];
+    pts.forEach((p, i) => {
+      const t = out[out.length - 1];
+      if (!t || t.ciel !== !!p.ciel) { if (t) t.pts.push(p); out.push({ ciel: !!p.ciel, pts: [p] }); } else t.pts.push(p);
+    });
+    return out.filter((t) => t.pts.length > 1);
+  };
   for (const cote of [1, -1]) {
-    ajoute(bande(chemin.berge(cote, { ecart: 0.5 })), mats.get('bande'));
-    bambou(chemin.berge(cote, { ecart: 0.5, retrait: -ep / 2 }));
+    for (const t of troncons(chemin.berge(cote, { ecart: 0.5 }))) if (!t.ciel) ajoute(bande(t.pts), mats.get('bande'));
+    for (const t of troncons(chemin.berge(cote, { ecart: 0.5, retrait: -ep / 2 }))) if (!t.ciel) bambou(t.pts);
   }
   for (const [s, sens] of [[0, -1], [L, 1]]) { // berges en travers aux deux bouts
-    const p = chemin.a(s), hw = p.largeur / 2;
+    if (chemin.a(s).ciel) continue; // au ciel : le rebord (plus bas)
+    const p = chemin.a(s, chemin.a(s).dc), hw = p.largeur / 2;
     ajoute(bande([-1, 1].map((k) => ({ x: p.x + p.nx * hw * k, y: p.y, z: p.z + p.nz * hw * k }))), mats.get('bande'));
     const off = (k) => ({ x: p.x + p.nx * (hw + ep / 2) * k + p.tx * sens * ep / 2, y: p.y, z: p.z + p.nz * (hw + ep / 2) * k + p.tz * sens * ep / 2 });
     bambou([off(-1), off(0), off(1)]);
   }
   const iNoeuds = new THREE.InstancedMesh(new THREE.CylinderGeometry(rB + 0.04, rB + 0.04, 0.14, 12), mat(C.bambouNoeud), noeuds.length);
   noeuds.forEach((m, i) => iNoeuds.setMatrixAt(i, m)); iNoeuds.computeBoundingSphere(); scene.add(iNoeuds); objets.push(iNoeuds);
+
 
   // ---------- Plateaux de roche rouge saumon en couches, herbe, arbres, rochers (vidéo P1 0 à 22 s) ----------
   // Posés sur une grille autour du chenal (un peu au hasard, avec des trouées), jamais à moins de N.falaises m de l'eau.
@@ -269,7 +298,7 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
       const cx = gx + (hasard() - 0.5) * 6, cz = gz + (hasard() - 0.5) * 6, couches = 2 + Math.floor(hasard() * 3);
       if (hasard() < 0.18) continue; // des trouées : on voit le sol orange au-delà
       const cs = Math.cos(ry), sn = Math.sin(ry), sur = (a, b) => [cx + a * cs + b * sn, cz - a * sn + b * cs];
-      if (coins.some(([a, b]) => chemin.distanceEau(...sur((a * larg) / 2, (b * long) / 2)) < N.falaises)) continue;
+      if (coins.some(([a, b]) => chemin.distanceEau(...sur((a * larg) / 2, (b * long) / 2)) < N.falaises || auCiel(...sur((a * larg) / 2, (b * long) / 2)))) continue;
       // Posé sur le sol le plus bas sous lui (là où le sol descend avec le chenal, la roche descend jusqu'en bas).
       let y = hB + Math.min(...coins.map(([a, b]) => eau(...sur((a * larg) / 2, (b * long) / 2)))), retrait = 0;
       for (let k = 0; k < couches; k++) {
@@ -300,6 +329,72 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
     scene.add(inst); objets.push(inst);
   }
 
+  // ---------- Décor du ciel (section 4, vidéo P1 64-70 s) : rebord turquoise, auge sous l'eau, piliers, brume ----------
+  const cotes = [];
+  // Rebord : face côté eau (de sous l'eau jusqu'en haut), dessus, face côté vide (jusque sous l'auge) ; couleur par face.
+  const rebord = (pts) => {
+    const pos = [], col = [], idx = [], cH = new THREE.Color(C.rebord), cC = new THREE.Color(C.rebordCote);
+    const faces = [[(p) => [0, -0.4], (p) => [0, CI.haut], cC], [(p) => [0, CI.haut], (p) => [CI.ep, CI.haut], cH], [(p) => [CI.ep, CI.haut], (p) => [CI.ep, -CI.dessous], cC]];
+    faces.forEach(([f0, f1, c], k) => {
+      const base = pos.length / 3;
+      pts.forEach((p, i) => {
+        for (const f of [f0, f1]) { const [o, y] = f(p); pos.push(p.x + p.nx * o, p.y + y, p.z + p.nz * o); col.push(c.r, c.g, c.b); }
+        if (i) { const a = base + (i - 1) * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+      });
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(idx); g.computeVertexNormals();
+    return g;
+  };
+  mats.set('rebord', new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  for (const cote of [1, -1]) for (const t of troncons(chemin.berge(cote, { ecart: 0.5 }))) if (t.ciel) { ajoute(rebord(t.pts), mats.get('rebord')); cotes.push(...t.pts); }
+  if (cotes.length) {
+    // Le bout du chenal (arrivée provisoire) : le rebord en travers.
+    const pf = chemin.a(L, chemin.a(L).dc);
+    if (pf.ciel) {
+      const g = new THREE.BoxGeometry(pf.largeur + 2 * CI.ep, CI.haut + CI.dessous, CI.ep);
+      const m = ajoute(g, mat(C.rebordCote), pf.x + pf.tx * CI.ep / 2, pf.y + (CI.haut - CI.dessous) / 2, pf.z + pf.tz * CI.ep / 2); m.rotation.y = pf.cap;
+    }
+    // Le dessous de l'auge : un ruban sous l'eau, d'un rebord à l'autre.
+    const sous = chemin.points.filter((p) => p.ci), pos = new Float32Array(sous.length * 6), idx = [];
+    sous.forEach((p, i) => {
+      const nx = Math.cos(p.cap), nz = -Math.sin(p.cap), hw = p.largeur / 2 + CI.ep;
+      pos.set([p.x + nx * (p.dc + hw), p.y - CI.dessous, p.z + nz * (p.dc + hw), p.x + nx * (p.dc - hw), p.y - CI.dessous, p.z + nz * (p.dc - hw)], i * 6);
+      if (i && sous[i].s - sous[i - 1].s < chemin.pas * 1.5) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    mats.set('auge', new THREE.MeshLambertMaterial({ color: C.rebordCote, side: THREE.DoubleSide }));
+    ajoute(g, mats.get('auge'));
+    // La brume du vide : un grand plan très clair loin sous les chenaux du ciel (le brouillard le fond dans le ciel au loin).
+    const yMin = Math.min(...sous.map((p) => p.y)), brume = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshBasicMaterial({ color: C.brume }));
+    brume.rotation.x = -Math.PI / 2; brume.position.set((bx0 + bx1) / 2, yMin - CI.brume, (bz0 + bz1) / 2); scene.add(brume); objets.push(brume);
+    mats.set('brume', brume.material);
+    // Piliers de roche rose saumon qui montent de la brume (vidéo P1 64-70 s), dessus plat clair, parfois un arbre.
+    let gr = 11; const h = () => (gr = (gr * 16807) % 2147483647) / 2147483647;
+    const xs = sous.map((p) => p.x), zs = sous.map((p) => p.z), m0 = 40;
+    const prisme = new THREE.CylinderGeometry(1, 1, 1, 7), dessusGeo = new THREE.CylinderGeometry(1, 1, 1, 7), lp = new Map();
+    const poseP = (k, geo, materiau, x, y, z, sx, sy, sz, ry = 0) => { if (!lp.has(k)) lp.set(k, { geo, materiau, liste: [] }); lp.get(k).liste.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(sx, sy, sz))); };
+    for (let x = Math.min(...xs) - m0; x < Math.max(...xs) + m0; x += CI.ecart) {
+      for (let z = Math.min(...zs) - m0; z < Math.max(...zs) + m0; z += CI.ecart) {
+        const r = CI.rayon[0] + h() * (CI.rayon[1] - CI.rayon[0]), px = x + (h() - 0.5) * CI.ecart * 0.7, pz = z + (h() - 0.5) * CI.ecart * 0.7;
+        if (h() < CI.trous || !auCiel(px, pz) || chemin.distanceEau(px, pz) < r + CI.loin) continue;
+        const e = eau(px, pz), haut = e + CI.dessus[0] + h() * (CI.dessus[1] - CI.dessus[0]), bas = e - CI.vide, ry = h() * 6;
+        poseP('pilier' + (Math.floor(h() * 3) % 3), prisme, mat(C.falaises[Math.floor(h() * 3) % 3], true, 0.28), px, (haut + bas) / 2, pz, r, haut - bas, r, ry);
+        poseP('dessus', dessusGeo, mat(C.falaiseDessus, true, 0.25), px, haut + 0.06, pz, r * 0.97, 0.12, r * 0.97, ry);
+        if (h() < 0.4) { // un arbre sur le dessus
+          poseP('tronc', troncGeo, mat(C.tronc, true), px, haut + 1.6, pz, 1, 1, 1);
+          poseP('feuille', feuilleGeo, mat(C.feuillage[Math.floor(h() * 2)], true), px, haut + 3.9, pz, 1, 1, 1);
+        }
+      }
+    }
+    for (const { geo, materiau, liste } of lp.values()) {
+      const inst = new THREE.InstancedMesh(geo, materiau, liste.length);
+      liste.forEach((m, i) => inst.setMatrixAt(i, m)); inst.computeBoundingSphere(); scene.add(inst); objets.push(inst);
+    }
+    objets.push({ traverse() {}, dispose() { prisme.dispose(); dessusGeo.dispose(); } });
+  }
+
   // ---------- Parcours : départ, flèches, points de passage, arrivée (décor seulement) ----------
   construireParcours(THREE, scene, cfg, { chemin, PA, ep, hB, objets, mats });
   // ---------- Obstacles (physique + dessin) ----------
@@ -309,6 +404,16 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
   return {
     nom: N.nom,
     eau, // hauteur de l'eau en (x, z) : celle du morceau de chenal le plus proche (pentes des toboggans comprises)
+    /**
+     * Hauteur de l'eau qui PORTE en (x, z), pour la flottaison : dans le décor du ciel, il n'y a de l'eau que dans le
+     * chenal (à côté, c'est le vide : -Infinity, rien ne flotte) ; ailleurs comme `eau`. indice = point du chemin proche
+     * (celui du radeau) : la recherche reste locale.
+     */
+    eauPortante(x, z, indice = 0) {
+      if (!auCiel(x, z)) return eau(x, z);
+      const l = chemin.localiser(x, z, indice, 8);
+      return Math.abs(l.d - l.dc) <= l.largeur / 2 + CI.mouille ? eau(x, z) : -Infinity;
+    },
     chemin,
     /** Départ, place de l'écran titre, points de passage construits, arrivée (provisoire) : s (m) le long du chemin. */
     parcours: { depart: place(PA.depart), titre: place(PA.titre), points: PA.points.map((p) => ({ ...place(p.s), nom: p.nom })), arrivee: PA.arrivee, longueur: L },
@@ -394,7 +499,7 @@ function construireParcours(THREE, scene, cfg, { chemin, PA, ep, hB, objets, mat
   const cadre = mat('p-cadre', { color: C.cadre }), poteauPoint = mat('p-poteau', { color: C.poteauPoint });
   const plante = mat('p-plante', { color: C.plante, side: THREE.DoubleSide });
   /** Un groupe posé sur le chemin à s : x local = gauche, z local = sens de la course. */
-  const groupe = (s) => { const p = chemin.a(s), g = new THREE.Group(); g.position.set(p.x, p.y, p.z); g.rotation.y = p.cap; scene.add(g); objets.push(g); return { g, p }; };
+  const groupe = (s) => { const p = chemin.a(s, chemin.a(s).dc), g = new THREE.Group(); g.position.set(p.x, p.y, p.z); g.rotation.y = p.cap; scene.add(g); objets.push(g); return { g, p }; };
   const ajoute = (g, geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); g.add(o); return o; };
   // Un lien en X (deux bandes croisées) devant et derrière un bambou.
   const lienX = (g, x, y, r) => {

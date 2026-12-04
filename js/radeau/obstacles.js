@@ -44,8 +44,8 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
   const pose = (forme, g, materiau, matrice) => { const k = forme + '|' + materiau.uuid; if (!lots.has(k)) lots.set(k, { g, materiau, liste: [] }); lots.get(k).liste.push(matrice); };
   const ajoute = (g, materiau, x, y, z, ry = 0) => { const o = new THREE.Mesh(g, materiau); o.position.set(x, y, z); o.rotation.y = ry; scene.add(o); objets.push(o); return o; };
 
-  /** Position d'un obstacle : d (décalage depuis le milieu) ou cote + bord (distance de son centre à la berge). */
-  const ou = (o) => { const p = chemin.a(o.s); const d = o.d ?? (o.cote ? o.cote * (p.largeur / 2 - o.bord) : 0); return chemin.a(o.s, d); };
+  /** Position d'un obstacle : d (décalage depuis la ligne du chemin) ou cote + bord (distance de son centre à la berge). */
+  const ou = (o) => { const p = chemin.a(o.s); const d = o.d ?? (o.cote ? p.dc + o.cote * (p.largeur / 2 - o.bord) : 0); return chemin.a(o.s, d); };
 
   const geoCone = geo(new THREE.ConeGeometry(1, 1, 6)); // pique : cône de hauteur 1, rayon 1 (mis à l'échelle)
   const geoCyl = geo(new THREE.CylinderGeometry(1, 1, 1, 12));
@@ -150,6 +150,34 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
       mobiles.push(porte(o));
     } else if (o.type === 'croix') {
       mobiles.push(croix(o));
+    } else if (o.type === 'plaque') {
+      mobiles.push(plaque(o));
+    } else if (o.type === 'ilot') {
+      // Îlot de sable bordé de turquoise (vidéo P1 56-60 s) : forme ronde un peu irrégulière (la même à chaque partie), dessus
+      // plat, bord turquoise jusque sous l'eau. Il pousse le radeau et les hippos (pas de piques).
+      const I = O.ilot, p = ou(o), a = p.cap + ((o.angle || 0) * Math.PI) / 180, n = I.cotes, yH = p.y + I.hauteur, yB = p.y - I.dessous;
+      let gr = (Math.round(o.s * 97) % 2147483646) + 1; const h = () => (gr = (gr * 16807) % 2147483647) / 2147483647;
+      const tour = [];
+      for (let k = 0; k < n; k++) {
+        const t = (k / n) * Math.PI * 2, f = 1 + (h() - 0.5) * 2 * I.irregulier, lx = (Math.sin(t) * o.large * f) / 2, lz = (Math.cos(t) * o.long * f) / 2;
+        tour.push([p.x + lx * Math.cos(a) + lz * Math.sin(a), p.z - lx * Math.sin(a) + lz * Math.cos(a)]);
+      }
+      // Sens du tour : dessus tourné vers le haut, bord vers l'extérieur (sinon ces faces ne seraient pas dessinées).
+      const [ax, az] = tour[0], [bx, bz] = tour[1];
+      if ((az - p.z) * (bx - p.x) - (ax - p.x) * (bz - p.z) < 0) tour.reverse();
+      const dessus = [], bord = [];
+      tour.forEach(([x, z], k) => {
+        const [x2, z2] = tour[(k + 1) % n];
+        dessus.push(p.x, yH, p.z, x, yH, z, x2, yH, z2);
+        bord.push(x, yH, z, x, yB, z, x2, yH, z2, x2, yH, z2, x, yB, z, x2, yB, z2);
+      });
+      for (const [pos, c] of [[dessus, K.ilotSable], [bord, K.ilotBord]]) {
+        const g = geo(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+        const m = ajoute(g, mat(c, true), 0, 0, 0); m.userData.obstacle = 'ilot';
+      }
+      const pts = new Float32Array(n * 6);
+      tour.forEach(([x, z], k) => pts.set([x - p.x, yH - p.y, z - p.z, x - p.x, yB - p.y, z - p.z], k * 6));
+      coll(R.ColliderDesc.convexHull(pts).setTranslation(p.x, p.y, p.z));
     } else if (o.type === 'rondin') {
       // Rondin rose à piques posé sur l'eau, fixe (vidéo P1 48-53 s, réponse 9), en biais (`angle`, degrés, par rapport
       // au sens du chenal, + = sa tête part vers la gauche).
@@ -201,6 +229,59 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
       }
     }
     return pr;
+  }
+
+  /**
+   * Plaque à clous (vidéo P1 57-59 s) : planche grise couverte de clous blancs sur ses deux faces, accrochée à un poteau
+   * sombre (dessus orange) planté au bord de l'eau (`cote` + `bord` dans parcours.js). Elle pivote autour du poteau comme
+   * une porte, de `ferme` (le long de la berge, vers l'aval) à `ouvert` degrés (en travers du chenal) et retour : va-et-vient
+   * régulier (réponse 8), `phase` en degrés. Corps cinématique ; ses clous tuent, son poteau pousse seulement.
+   */
+  function plaque(o) {
+    const Pq = O.plaque, p = ou(o), cote = o.cote || 1, w = (2 * Math.PI) / Pq.periode, ph = ((o.phase || 0) * Math.PI) / 180;
+    const ouverture = (t) => ((Pq.ferme + (Pq.ouvert - Pq.ferme) * (1 - Math.cos(w * t + ph)) / 2) * Math.PI) / 180; // 0 = le long de la berge
+    const lacet = (th) => p.cap - cote * th; // direction de la planche (vers le milieu du chenal quand elle s'ouvre)
+    let aAvant = ouverture(0), aApres = aAvant;
+    const corps = monde.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(p.x, p.y, p.z).setRotation(qY(lacet(aAvant))));
+    const zc = Pq.poteau + Pq.longueur / 2, yc = Pq.bas + Pq.hauteur / 2;
+    coll(R.ColliderDesc.cuboid(Pq.epaisseur / 2 + Pq.clou * 0.6, Pq.hauteur / 2, Pq.longueur / 2).setTranslation(0, yc, zc), corps);
+    const gr = new THREE.Group(), tourne = new THREE.Group();
+    gr.position.set(p.x, p.y, p.z); gr.add(tourne); scene.add(gr); objets.push(gr);
+    gr.userData.obstacle = 'plaque';
+    const planche = new THREE.Mesh(geo(new THREE.BoxGeometry(Pq.epaisseur, Pq.hauteur, Pq.longueur)), mat(K.plaque, true));
+    planche.position.set(0, yc, zc); tourne.add(planche);
+    // Clous blancs sur les deux faces, en rangées décalées.
+    const pr = [], nC = Math.floor((Pq.longueur - 0.2) / Pq.ecart);
+    for (let r = 0; r < Pq.rangs; r++) {
+      const y = Pq.bas + (Pq.hauteur * (r + 0.5)) / Pq.rangs;
+      for (let k = 0; k < nC; k++) {
+        const z = Pq.poteau + 0.2 + (k + (r % 2 ? 0.75 : 0.25)) * ((Pq.longueur - 0.2) / nC);
+        for (const sx of [1, -1]) {
+          q.setFromUnitVectors(haut, v.set(sx, 0, 0));
+          pr.push(m4.clone().compose(new THREE.Vector3(sx * (Pq.epaisseur / 2 + Pq.clou / 2), y, z), q.clone(), new THREE.Vector3(Pq.clouRayon, Pq.clou, Pq.clouRayon)));
+        }
+      }
+    }
+    const pp = new THREE.InstancedMesh(geoCone, mat(K.pique), pr.length);
+    pr.forEach((mm, i) => pp.setMatrixAt(i, mm)); pp.computeBoundingSphere(); tourne.add(pp);
+    // Le poteau (fixe) : sombre, dessus orange ; il pousse sans tuer.
+    const poteau = new THREE.Mesh(geoCyl, mat(K.plaquePoteau, true)); poteau.scale.set(Pq.poteau, Pq.poteauHaut + 1, Pq.poteau); poteau.position.y = (Pq.poteauHaut - 1) / 2; gr.add(poteau);
+    const chapeau = new THREE.Mesh(geoCyl, mat(K.plaqueHaut, true)); chapeau.scale.set(Pq.poteau * 1.04, 0.22, Pq.poteau * 1.04); chapeau.position.y = Pq.poteauHaut + 0.11; gr.add(chapeau);
+    const type = typeEnCours; typeEnCours = '';
+    coll(R.ColliderDesc.cylinder((Pq.poteauHaut + 1) / 2, Pq.poteau).setTranslation(p.x, p.y + (Pq.poteauHaut - 1) / 2, p.z));
+    typeEnCours = type;
+    const dessine = (th) => { tourne.rotation.y = lacet(th); };
+    dessine(aAvant);
+    return {
+      maj(t) { aAvant = aApres; aApres = ouverture(t); corps.setNextKinematicRotation(qY(lacet(aApres))); },
+      dessin(alpha) { dessine(aAvant + (aApres - aAvant) * alpha); },
+      /** Tests : ouverture (degrés, 0 = le long de la berge, 90 = en travers), bout de la planche (x, z), côté, période. */
+      etat() {
+        const r = corps.translation(), l = lacet(aApres), L = Pq.poteau + Pq.longueur;
+        return { type: 'plaque', s: o.s, x: r.x, y: r.y, z: r.z, cote, angle: (aApres * 180) / Math.PI, bout: { x: r.x + Math.sin(l) * L, z: r.z + Math.cos(l) * L },
+          longueur: Pq.longueur, periode: Pq.periode, ferme: Pq.ferme, ouvert: Pq.ouvert };
+      },
+    };
   }
 
   /**

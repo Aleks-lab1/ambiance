@@ -282,7 +282,7 @@ run(async () => {
   const PE = cfg.obstacles.pendule, Ex = cfg.obstacles.explosion;
   const pend = await page.evaluate(() => {
     const j = window.__radeau, T = 1 / 60, P = () => j.obstacles().find((o) => o.type === 'pendule');
-    const o = P(), axe = j.chemin.a(o.s), out = { longueur: o.longueur, largeur: axe.largeur, rayon: o.rayon };
+    const o = P(), axe = j.chemin.a(o.s), out = { longueur: o.longueur, largeur: axe.largeur, rayon: o.rayon, eau: axe.y }; // hauteurs : au-dessus de l'eau
     out.a0 = o.angle; out.min = o.angle; out.max = o.angle; // sur 2 s (le sixième d'une période) : même autour d'un bout de sa course, il bouge
     for (let k = 0; k < 120; k++) { j.simuler(T); const a = P().angle; out.min = Math.min(out.min, a); out.max = Math.max(out.max, a); }
     out.a1 = P().angle;
@@ -291,7 +291,7 @@ run(async () => {
       j.simuler(T); const e = P(), dx = e.x - axe.x, dz = e.z - axe.z, av = dx * axe.tx + dz * axe.tz;
       lat = Math.max(lat, Math.abs(dx * axe.nx + dz * axe.nz)); avance = Math.max(avance, Math.abs(av));
       if (Math.abs(e.angle) > 5 && Math.sign(av) !== Math.sign(e.angle)) sens = false; // angle > 0 = parti vers l'avant
-      haut = Math.max(haut, e.y); bas = Math.min(bas, e.y); amp = Math.max(amp, Math.abs(e.angle));
+      haut = Math.max(haut, e.y - axe.y); bas = Math.min(bas, e.y - axe.y); amp = Math.max(amp, Math.abs(e.angle));
     }
     // Hauteur du radeau et des hippos posés sur l'eau (haut de leurs formes de collision ; capsule = hippo).
     j.placerRadeau(20, 0, 0.05); j.simuler(3);
@@ -351,6 +351,7 @@ run(async () => {
   // sans piques (bambous, rochers, borne, berges) poussent seulement.
   const boum = await page.evaluate((E) => {
     const j = window.__radeau, T = 1 / 60, out = { piques: j.piques() };
+    j.recommencer(); // le test du pendule (section 4) a passé les points 1 à 3 : on repart du départ
     // Couloir à piques (1b) : rouleaux sur les deux berges. Le joueur, à droite du radeau, pète → le radeau part à gauche.
     j.commande({ x: 0, pete: false }); j.placerJoueur(-Math.PI / 2);
     j.placerRadeau(13.5, 0.3, 0.05); j.simuler(0.5);
@@ -486,7 +487,7 @@ run(async () => {
     j.simuler(17); const c20 = j.course(), e20 = j.etat(); out.fin = c20.s; out.vFin = e20.vh; out.kFin = ch.a(c20.s).courant;
     j.simuler(5); out.bouge = j.course().s - c20.s; out.morts = j.course().morts - m0; out.eclatements = j.course().eclatements - e0;
     // Croix qui tournent : vitesse et sens de chacune.
-    const liste = () => j.obstacles().filter((o) => o.type === 'croix'), a0 = liste().map((o) => o.angle);
+    const liste = () => j.obstacles().filter((o) => o.type === 'croix' && o.s > P2), a0 = liste().map((o) => o.angle); // celles du bassin
     j.simuler(1); out.croix = liste().map((o, i) => { const p = ch.a(o.s); return { s: o.s, d: (o.x - p.x) * p.nx + (o.z - p.z) * p.nz, y: o.y, eau: p.y, vitesse: o.vitesse, tour: ((o.angle - a0[i] + 540) % 360) - 180 }; });
     return out;
   });
@@ -535,6 +536,112 @@ run(async () => {
   await page.evaluate((s) => window.__radeau.placerRadeau(s - 6, 0, 0.05), s3.croix[0].s);
   await W(1500);
   await page.screenshot({ path: path.join(OUT, 'radeau3d-croix.png') });
+
+  // ---------- Ordre demandé (SPEC.md §33, difficulté progressive) et section 4, partie 1 ----------
+  // Le pendule n'est plus en section 1 : une croix dans une baie à sa place ; lui est après le point 3, avant le ciel.
+  const PQ = cfg.obstacles.plaque;
+  const sec4 = await page.evaluate(() => {
+    const j = window.__radeau, ch = j.chemin, c = j.course(), ob = j.obstacles(), P = c.points;
+    let ciel = null; for (let s = P[2]; s < c.ligne; s += 0.25) if (ch.a(s).ciel) { ciel = s; break; }
+    const pend = ob.filter((o) => o.type === 'pendule'), croix1 = ob.filter((o) => o.type === 'croix' && o.s < P[0]);
+    const plaques = ob.filter((o) => o.type === 'plaque').map((o) => ({ s: o.s, cote: o.cote, poteau: ch.localiser(o.x, o.z, 0, 1e4).d }));
+    return { P, ligne: c.ligne, ciel, pend: pend.map((o) => o.s), croix1: croix1.map((o) => ({ s: o.s, d: ch.localiser(o.x, o.z, 0, 1e4).d, bras: o.bras })), plaques };
+  });
+  check(sec4.croix1.length === 1 && sec4.pend.length === 1 && sec4.pend[0] > sec4.P[2] && sec4.ciel && sec4.pend[0] < sec4.ciel,
+    `ordre demandé : une croix dans la ligne droite de la section 1 (${sec4.croix1.map((o) => o.s.toFixed(0)).join()} m), le pendule après le point 3 (${sec4.pend.map((s) => s.toFixed(0)).join()} m), avant le décor du ciel (${sec4.ciel && sec4.ciel.toFixed(0)} m)`, sec4);
+  // Rouler en suivant une ligne (d en fonction de s) avec un joueur ; part à `s0` (d0), s'arrête à sFin, à l'éclatement
+  // ou au bout de 30 s. avant() : ce qu'on fait juste avant de partir (attendre le bon moment).
+  const rouler = (args) => page.evaluate(([s0, ligne, sFin, attente, plaque]) => {
+    const j = window.__radeau, T = 1 / 60, ch = j.chemin;
+    const dv = (s) => { for (let i = 1; i < ligne.length; i++) if (s <= ligne[i][0]) { const [a0, b0] = ligne[i - 1], [a1, b1] = ligne[i]; return b0 + ((b1 - b0) * (s - a0)) / (a1 - a0 || 1); } return ligne[ligne.length - 1][1]; };
+    const ecart = (a) => ((a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+    j.commande({ x: 0, pete: false }); j.placerRadeau(s0, dv(s0), 0.05); j.simuler(1.5);
+    if (plaque !== null) { // attendre que la plaque n° plaque soit fermée (le long de la berge), puis `attente` périodes
+      const pl = () => j.obstacles().filter((o) => o.type === 'plaque')[plaque], per = pl().periode;
+      let prev = pl().angle, prevD = 0;
+      for (let n = 0; n < (per / T) * 1.2; n++) { j.simuler(T); const v = pl().angle, d = v - prev; if (prevD < 0 && d >= 0) break; prev = v; prevD = d; }
+      j.simuler(attente * per);
+    } else j.simuler(attente);
+    const e0 = j.course().eclatements, m0 = j.course().morts; let t = 0, res = 'trop lent', cause = null;
+    while (t < 30) {
+      const c = j.course();
+      if (c.eclate || c.eclatements > e0) { res = 'éclaté'; cause = j.eclatement() && j.eclatement().cause; break; }
+      if (c.morts > m0) { res = 'mort'; break; }
+      if (c.s > sFin) { res = 'passé'; break; }
+      const e = j.etat(), sv = c.s + 4, p = ch.a(sv, dv(sv)), ici = ch.a(c.s, dv(c.s)), dlat = (e.x - ici.x) * ici.nx + (e.z - ici.z) * ici.nz;
+      const l = Math.hypot(p.x - e.x, p.z - e.z) || 1;
+      const ux = ((p.x - e.x) / l) * 8 - e.vx - ici.nx * dlat * 1.5, uz = ((p.z - e.z) / l) * 8 - e.vz - ici.nz * dlat * 1.5;
+      const q = j.corps().rotation(), cap = Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.x * q.x));
+      const lx = ux * Math.cos(cap) - uz * Math.sin(cap), lz = ux * Math.sin(cap) + uz * Math.cos(cap);
+      const d = ecart(Math.atan2(-lx, -lz) - j.joueur().angle);
+      j.commande({ x: Math.max(-1, Math.min(1, d * 3)), pete: Math.hypot(ux, uz) > 0.25 && Math.abs(d) < 0.6 });
+      j.simuler(T); t += T;
+    }
+    j.commande({ x: 0, pete: false });
+    return { res, cause, t, s: j.course().s };
+  }, args);
+  // La croix de la section 1 se passe sans attendre (à gauche de la baie), quel que soit le moment où on arrive.
+  const cx1 = sec4.croix1[0], croixSansAttendre = [];
+  for (const att of [0, 4.5, 9, 13.5]) { croixSansAttendre.push(await rouler([cx1.s - 9, [[0, 0.5], [1e4, 0.5]], cx1.s + 3, att, null])); await attendre(); }
+  check(cx1.d < -4 && croixSansAttendre.every((r) => r.res === 'passé'),
+    `section 1 : la croix tourne dans une baie à droite (moyeu à ${cx1.d.toFixed(1)} m) ; un joueur seul la passe sans attendre, à 4 moments différents de son tour`, croixSansAttendre);
+  // Plaques à clous de la lagune : elles pivotent sur leur poteau, de « fermée » (le long de la berge) à « ouverte » (en travers).
+  const plq = await page.evaluate(() => {
+    const j = window.__radeau, T = 1 / 60, ch = j.chemin, pl = () => j.obstacles().filter((o) => o.type === 'plaque'), out = pl().map(() => ({ min: 999, max: -999, boutMin: 99 }));
+    for (let k = 0; k < pl()[0].periode / T; k++) {
+      j.simuler(T);
+      pl().forEach((o, i) => { const b = ch.localiser(o.bout.x, o.bout.z, 0, 1e4), r = out[i]; r.min = Math.min(r.min, o.angle); r.max = Math.max(r.max, o.angle); r.boutMin = Math.min(r.boutMin, Math.abs(b.d)); });
+    }
+    return out;
+  });
+  check(sec4.plaques.length === 2 && sec4.plaques.every((o) => o.s > sec4.P[2] && o.s < sec4.pend[0] && Math.abs(Math.abs(o.poteau) - 5.5) < 0.2) && sec4.plaques[0].cote !== sec4.plaques[1].cote
+    && plq.every((r) => Math.abs(r.min - PQ.ferme) < 1 && Math.abs(r.max - PQ.ouvert) < 1 && r.boutMin < 2.6),
+    `lagune : 2 plaques à clous au bord, une de chaque côté, qui pivotent de ${PQ.ferme}° à ${PQ.ouvert}° en ${PQ.periode} s (ouvertes, leur bout arrive à ${plq.map((r) => r.boutMin.toFixed(1)).join(' et ')} m du milieu)`, { sec4, plq });
+  const ligneA = [[0, 2], [1e4, 2]], plA = sec4.plaques[0];
+  const plaqueBon = await rouler([plA.s - 6, ligneA, plA.s + 3, 0.375, 0]); await attendre();
+  const plaqueMal = await rouler([plA.s - 6, ligneA, plA.s + 3, 0.8, 0]); await attendre();
+  check(plaqueBon.res === 'passé', `un joueur seul, parti quand la plaque se referme, passe à côté de l'îlot (${plaqueBon.t.toFixed(1)} s)`, plaqueBon);
+  check(plaqueMal.res === 'éclaté' && plaqueMal.cause && plaqueMal.cause.obstacle === 'plaque', 'parti quand elle s\'ouvre, ses clous le touchent : éclaté', plaqueMal);
+  // Îlots : ils poussent sans tuer (radeau poussé contre le premier îlot pendant 3 s).
+  const ilot = await page.evaluate(async () => {
+    const j = window.__radeau, T = 1 / 60, { PARCOURS } = await import('/js/radeau/parcours.js'), P3 = j.course().points[2];
+    const o = PARCOURS.obstacles.find((q) => q.type === 'ilot' && q.s > P3), bord = o.d + Math.sign(-o.d) * o.large / 2;
+    j.commande({ x: 0, pete: false }); j.placerJoueur(Math.PI / 2 * Math.sign(-o.d)); j.placerRadeau(o.s, bord - Math.sign(o.d) * 2.2, 0.05); j.simuler(1);
+    const e0 = j.course().eclatements; let dMin = 99;
+    for (let t = 0; t < 3; t += T) { j.commande({ x: 0, pete: true }); j.simuler(T); dMin = Math.min(dMin, Math.abs(j.course().d - o.d)); }
+    j.commande({ x: 0, pete: false });
+    return { o, bord, dMin, eclatements: j.course().eclatements - e0 };
+  });
+  check(ilot.eclatements === 0 && ilot.dMin > ilot.o.large / 2 + 0.8, `îlot de sable : le radeau poussé contre lui s'arrête à son bord (${(ilot.dMin - ilot.o.large / 2).toFixed(1)} m du bord), sans éclater`, ilot);
+  // Décor du ciel : l'eau n'est QUE dans le chenal, bordé d'un rebord ; à côté, le vide : tomber = une mort (réponse 3).
+  const ciel = await page.evaluate((sCiel) => {
+    const j = window.__radeau, T = 1 / 60, ch = j.chemin, out = {};
+    let sE = sCiel; while (ch.a(sE).largeur > 5) sE += 0.5; // début du chenal étroit
+    j.commande({ x: 0, pete: false }); j.placerRadeau(sE + 1, 0, 0.05); j.simuler(1);
+    out.largeur = ch.a(sE + 1).largeur; out.flotte = j.etat().immersion > 0; out.v = j.eauIci().courant;
+    const m0 = j.course().morts; let dMax = 0;
+    j.placerJoueur(Math.PI / 2); // à gauche : il pousse vers la droite
+    for (let t = 0; t < 2.5; t += T) { j.commande({ x: 0, pete: true }); j.simuler(T); dMax = Math.max(dMax, Math.abs(j.course().d)); }
+    j.commande({ x: 0, pete: false });
+    out.dMax = dMax; out.mortsRebord = j.course().morts - m0;
+    j.recommencer(); // le courant a pu l'emmener jusqu'à l'arrivée (partie finie : plus de mort comptée)
+    const m1 = j.course().morts; j.placerRadeau(sCiel + 6, ch.a(sCiel + 6).largeur / 2 + 4, 0.05); let t = 0;
+    while (t < 5 && j.course().morts === m1) { j.simuler(T); t += T; }
+    j.simuler(1.5);
+    out.chute = { t, morts: j.course().morts - m1, s: j.course().s, P3: j.course().points[2] };
+    return out;
+  }, sec4.ciel);
+  check(ciel.flotte && ciel.largeur < 5 && ciel.v > 1 && ciel.dMax < ciel.largeur / 2 && ciel.mortsRebord === 0,
+    `chenal du ciel (${ciel.largeur.toFixed(1)} m, courant ${ciel.v.toFixed(1)} m/s) : poussé contre le rebord, le radeau reste dedans (${ciel.dMax.toFixed(2)} m du milieu au plus)`, ciel);
+  check(ciel.chute.morts === 1 && ciel.chute.t < 3 && Math.abs(ciel.chute.s - ciel.chute.P3) < 1,
+    `posé à côté du chenal du ciel, il tombe dans le vide (${ciel.chute.t.toFixed(1)} s) : une mort, retour au point 3`, ciel.chute);
+  // Captures : la lagune (plaques), puis l'entonnoir du ciel.
+  await page.evaluate((s) => window.__radeau.placerRadeau(s - 7, 1.5, 0.05), plA.s);
+  await W(1500);
+  await page.screenshot({ path: path.join(OUT, 'radeau3d-lagune.png') });
+  await page.evaluate((s) => window.__radeau.placerRadeau(s + 1, 0, 0.05), sec4.ciel);
+  await W(1200);
+  await page.screenshot({ path: path.join(OUT, 'radeau3d-ciel.png') });
 
   // Quitter la page : tout s'arrête et la mémoire est libérée.
   await page.getByRole('button', { name: 'Retour' }).click();
