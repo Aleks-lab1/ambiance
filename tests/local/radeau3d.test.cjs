@@ -280,11 +280,11 @@ run(async () => {
   // Curseurs de calibration du panneau ?debug=1 (SPEC.md §34 et §35) : puissance des pets, vitesse du courant, période du
   // pendule, résistance de l'eau, avec leur valeur affichée ; ils changent les réglages EN DIRECT (le pendule ne saute pas
   // quand sa période change). Valeurs retenues par l'utilisateur (§35) : ×2,35, 6,6 m/s, 9 s ; résistance 0,30 (-70 %, §36) ;
-  // distance de la caméra (§36) : 7,5 m.
+  // distance de la caméra (§37) : 9 m.
   const curs = page.locator('.r3d-curseur');
   const curTextes = await curs.allInnerTexts();
   check(curTextes.length === 5 && /Puissance des pets\s*× 2\.35/.test(curTextes[0]) && /Vitesse du courant\s*6\.6 m\/s/.test(curTextes[1]) && /Période du pendule\s*9\.0 s/.test(curTextes[2])
-    && /Résistance de l'eau\s*× 0\.30 \(−70 %\)/.test(curTextes[3]) && /Distance de la caméra\s*7\.5 m/.test(curTextes[4]),
+    && /Résistance de l'eau\s*× 0\.30 \(−70 %\)/.test(curTextes[3]) && /Distance de la caméra\s*9\.0 m/.test(curTextes[4]),
     `panneau ?debug=1 : 5 curseurs avec leur valeur (${curTextes.map((t) => t.replace(/\s+/g, ' ')).join(' | ')})`, curTextes);
   // Outil de test (?debug=1, SPEC.md §36) : « Commencer au point » pose le radeau au point choisi, sans compter de mort.
   const choixPoint = page.getByRole('combobox', { name: 'Commencer au point' });
@@ -693,63 +693,83 @@ run(async () => {
     return { o, bord, dMin, eclatements: j.course().eclatements - e0 };
   });
   check(ilot.eclatements === 0 && ilot.dMin > ilot.o.large / 2 + 0.8, `îlot de sable : le radeau poussé contre lui s'arrête à son bord (${(ilot.dMin - ilot.o.large / 2).toFixed(1)} m du bord), sans éclater`, ilot);
-  // Décor du ciel : l'eau n'est QUE dans le chenal, bordé d'un rebord ; à côté, le vide : tomber = une mort (réponse 3).
+  // Décor du ciel (SPEC.md §37) : chenal PLAT, AUCUN mur (liseré plat), un peu de courant ; l'eau n'est que dans le
+  // chenal : poussé sur le côté, le radeau tombe dans le vide = une mort (retour au point 3) ; posé à côté, pareil.
   const ciel = await page.evaluate((sCiel) => {
     const j = window.__radeau, T = 1 / 60, ch = j.chemin, out = {};
     let sE = sCiel; while (ch.a(sE).largeur > 5) sE += 0.5; // début du chenal étroit
     j.commande({ x: 0, pete: false }); j.placerRadeau(sE + 1, 0, 0.05); j.simuler(1);
-    out.largeur = ch.a(sE + 1).largeur; out.flotte = j.etat().immersion > 0; out.v = j.eauIci().courant;
-    const m0 = j.course().morts; let dMax = 0;
-    j.placerJoueur(Math.PI / 2); // à gauche : il pousse vers la droite
-    for (let t = 0; t < 2.5; t += T) { j.commande({ x: 0, pete: true }); j.simuler(T); dMax = Math.max(dMax, Math.abs(j.course().d)); }
+    out.largeur = ch.a(sE + 1).largeur; out.flotte = j.etat().immersion > 0; out.v = j.eauIci().courant; out.pente = j.eauIci().pente;
+    const ys = []; for (let s = sCiel; s < ch.longueur - 1; s += 2) ys.push(ch.a(s).y);
+    out.ecartY = Math.max(...ys) - Math.min(...ys);
+    const A = j.obstacles().find((o) => o.type === 'anneau'); // 12 m avant le 1er demi-anneau (il dépasse du chenal)
+    j.placerRadeau(A.s - 12, 0, 0.05); j.placerJoueur(Math.PI / 2); j.simuler(0.3); // à gauche : il pousse vers la droite
+    const m0 = j.course().morts, e0 = j.course().eclatements; let t = 0;
+    for (; t < 8 && j.course().morts === m0; t += T) { j.commande({ x: 0, pete: true }); j.simuler(T); }
     j.commande({ x: 0, pete: false });
-    out.dMax = dMax; out.mortsRebord = j.course().morts - m0;
-    j.recommencer(); // le courant a pu l'emmener jusqu'à l'arrivée (partie finie : plus de mort comptée)
-    const m1 = j.course().morts; j.placerRadeau(sCiel + 6, ch.a(sCiel + 6).largeur / 2 + 4, 0.05); let t = 0;
+    out.cote = { t, morts: j.course().morts - m0, eclatements: j.course().eclatements - e0, s: j.course().s, P3: j.course().points[2] };
+    j.recommencer();
+    const m1 = j.course().morts; j.placerRadeau(sCiel + 6, ch.a(sCiel + 6).largeur / 2 + 4, 0.05); t = 0;
     while (t < 5 && j.course().morts === m1) { j.simuler(T); t += T; }
     j.simuler(1.5);
     out.chute = { t, morts: j.course().morts - m1, s: j.course().s, P3: j.course().points[2] };
     return out;
   }, sec4.ciel);
-  check(ciel.flotte && ciel.largeur < 5 && ciel.v > 1 && ciel.dMax < ciel.largeur / 2 && ciel.mortsRebord === 0,
-    `chenal du ciel (${ciel.largeur.toFixed(1)} m, courant ${ciel.v.toFixed(1)} m/s) : poussé contre le rebord, le radeau reste dedans (${ciel.dMax.toFixed(2)} m du milieu au plus)`, ciel);
+  check(ciel.flotte && ciel.largeur < 5 && ciel.v > 1 && ciel.v < 3 && ciel.ecartY < 0.01 && Math.abs(ciel.pente) < 0.1,
+    `chenal du ciel (${ciel.largeur.toFixed(1)} m) : à plat (${ciel.ecartY.toFixed(3)} m d'écart de hauteur), courant ${ciel.v.toFixed(2)} m/s`, ciel);
+  check(ciel.cote.morts === 1 && ciel.cote.eclatements === 0 && ciel.cote.t < 6 && Math.abs(ciel.cote.s - ciel.cote.P3) < 1,
+    `sans mur : poussé sur le côté, le radeau tombe dans le vide (${ciel.cote.t.toFixed(1)} s) : une mort, retour au point 3`, ciel.cote);
   check(ciel.chute.morts === 1 && ciel.chute.t < 3 && Math.abs(ciel.chute.s - ciel.chute.P3) < 1,
     `posé à côté du chenal du ciel, il tombe dans le vide (${ciel.chute.t.toFixed(1)} s) : une mort, retour au point 3`, ciel.chute);
-  // Toboggan du ciel (SPEC.md §36) : 4 demi-anneaux qui tournent autour du chenal (± 20°/s) ; un hippo sur le côté éclate
-  // quand l'anneau passe de son côté et passe quand il est dessous ; un hippo à l'arrière passe toujours. Sans pilote,
-  // joueur à l'arrière : le courant mène le radeau sous les 4 anneaux, au point 4 (barre 50,3 %) puis à l'arrivée.
+  // Demi-anneaux (SPEC.md §37) : 4, couchés à plat, axe au milieu du chenal, plus larges que le chenal, qui tournent à
+  // +30°/s (sens des aiguilles d'une montre vu du dessus). Sans pet, lâché 6 m avant le 1er : selon le moment, il éclate
+  // contre l'anneau ou passe. Un joueur seul à l'avant (pilote automatique) : il attend hors de l'anneau, entre quand
+  // l'arc est devant, attend au milieu qu'il passe derrière, puis sort (mesuré au §37 : 3 réglages sur 16 passent).
   const anneaux = await page.evaluate(() => {
-    const j = window.__radeau, an = () => j.obstacles().filter((o) => o.type === 'anneau'), out = {};
-    j.recommencer(); const a0 = an(); j.simuler(1); const a1 = an(), A = a0[0];
-    out.liste = a0.map((o, k) => ({ s: o.s, tourne: (((a1[k].angle - o.angle + 540) % 360) - 180), interieur: o.interieur }));
-    const passage = (ang, cible) => {
-      j.commande({ x: 0, pete: false }); j.placerRadeau(284, 0, 0.05); j.placerJoueur(ang); j.simuler(0.3);
-      for (let k = 0; k < 400; k++) { const d = ((cible - an()[0].angle) % 360 + 360) % 360; if (d < 2 || d > 358) break; j.simuler(0.05); }
-      j.placerRadeau(A.s - 3, 0, 0.05); let res = 'passé';
-      for (let k = 0; k < 40; k++) { j.simuler(0.075); const e = j.eclatement(); if (e) { res = e.cause && e.cause.obstacle; break; } }
-      if (j.eclatement()) j.simuler(3);
+    const j = window.__radeau, an = () => j.obstacles().filter((o) => o.type === 'anneau'), ch = j.chemin, out = {};
+    j.recommencer(); const a0 = an(); j.simuler(1); const a1 = an(), A = a0[0], p = ch.a(A.s);
+    out.liste = a0.map((o, k) => ({ s: o.s, tourne: (((a1[k].angle - o.angle + 540) % 360) - 180), rayon: o.rayon, hauteur: o.hauteur, largeur: ch.a(o.s).largeur }));
+    const lon = () => { const e = j.etat(); return (e.x - p.x) * p.tx + (e.z - p.z) * p.tz; };
+    const ecart = (a, b) => ((a - b) % 360 + 540) % 360 - 180;
+    const attendre = (phi) => { for (let k = 0; k < 400; k++) { if (Math.abs(ecart(an()[0].angle, phi)) < 2) break; j.simuler(0.05); } };
+    const passage = (phi) => {
+      j.recommencer(); j.commande({ x: 0, pete: false }); j.placerRadeau(284, 0, 0.05); j.placerJoueur(Math.PI); j.simuler(0.2);
+      attendre(phi); j.placerRadeau(A.s - 6, 0, 0.05); let res = 'passé';
+      for (let t = 0; t < 14; t += 0.05) { j.simuler(0.05); const e = j.eclatement(); if (e) { res = e.cause && e.cause.obstacle; break; } if (lon() > 6) break; }
+      if (j.eclatement()) j.simuler(3.5);
       return res;
     };
-    out.cote = [passage(-Math.PI / 2, 75), passage(-Math.PI / 2, 210)];
-    out.arriere = [passage(Math.PI, 75), passage(Math.PI, 300)];
-    j.recommencer(); j.commande({ x: 0, pete: false }); j.placerJoueur(Math.PI); j.placerRadeau(318, 0, 0.05);
-    const m0 = j.course().morts; let t = 0, k = 0; out.temps = [];
-    while (t < 30) {
-      j.simuler(0.1); t += 0.1; const c = j.course();
-      while (k < a0.length && c.s >= a0[k].s) { out.temps.push(t); k++; }
-      if (c.passes >= 4 && !out.point4) out.point4 = { t, barre: c.progression };
-      if (c.arrivee) { out.arrivee = t; break; }
-    }
-    out.morts = j.course().morts - m0;
+    out.passages = []; for (let c = 0; c < 360; c += 30) out.passages.push(passage(c));
+    const pilote = (r1, r2) => {
+      j.recommencer(); j.commande({ x: 0, pete: false }); j.placerRadeau(284, 0, 0.05); j.placerJoueur(0); j.simuler(0.2);
+      attendre(0); j.placerRadeau(A.s - 6, 0, 0.05); let etape = 'attente';
+      for (let t = 0; t < 40; t += 1 / 60) {
+        const a = an()[0].angle, l = lon();
+        if (etape === 'attente' && Math.abs(ecart(a, r1)) < 4) etape = 'entre';
+        if (etape === 'entre' && l > -1.7) etape = 'milieu';
+        if (etape === 'milieu' && Math.abs(ecart(a, r2)) < 4) etape = 'sort';
+        const cible = etape === 'attente' ? -6 : etape === 'milieu' ? -0.5 : 99;
+        j.commande({ x: 0, pete: l > cible }); j.simuler(1 / 60);
+        const e = j.eclatement(); if (e) { j.commande({ pete: false }); j.simuler(3.5); return 'éclaté (' + etape + ')'; }
+        if (l > 6.5) { j.commande({ pete: false }); return 'passé'; }
+      }
+      j.commande({ pete: false });
+      return 'bloqué';
+    };
+    out.pilote = [pilote(260, 110), pilote(300, 110)];
+    // Après le dernier anneau, sans pilote : le courant le mène au point 4 (barre 50,3 %).
+    j.recommencer(); j.commande({ x: 0, pete: false }); j.placerJoueur(Math.PI); j.placerRadeau(a0[3].s + 6, 0, 0.05);
+    for (let t = 0; t < 10 && !out.point4; t += 0.1) { j.simuler(0.1); const c = j.course(); if (c.passes >= 4) out.point4 = { t, barre: c.progression }; }
     j.recommencer();
     return out;
   });
-  check(anneaux.liste.length === 4 && anneaux.liste.every((o, k) => Math.abs(Math.abs(o.tourne) - cfg.obstacles.anneau.vitesse) < 0.5 && Math.sign(o.tourne) === (k % 2 ? -1 : 1)),
-    `4 demi-anneaux qui tournent autour du chenal du ciel (${anneaux.liste.map((o) => o.tourne.toFixed(0) + '°/s').join(', ')})`, anneaux.liste);
-  check(anneaux.cote[0] === 'anneau' && anneaux.cote[1] === 'passé' && anneaux.arriere.every((r) => r === 'passé'),
-    `un hippo sur le côté éclate quand l'anneau passe de son côté, passe quand il est dessous ; à l'arrière, il passe toujours (${anneaux.cote.join(', ')} / ${anneaux.arriere.join(', ')})`, anneaux);
-  check(anneaux.temps.length === 4 && anneaux.point4 && Math.abs(anneaux.point4.barre - cfg.parcours.barre[3]) < 0.01 && anneaux.arrivee && anneaux.morts === 0,
-    `sans pilote, joueur à l'arrière : sous les 4 anneaux (${anneaux.temps.map((x) => x.toFixed(1)).join(', ')} s), point 4 à ${anneaux.point4 && anneaux.point4.t.toFixed(1)} s (barre ${anneaux.point4 && (anneaux.point4.barre * 100).toFixed(1)} %), arrivée à ${anneaux.arrivee && anneaux.arrivee.toFixed(1)} s, sans mort`, anneaux);
+  check(anneaux.liste.length === 4 && anneaux.liste.every((o) => Math.abs(o.tourne - cfg.obstacles.anneau.vitesse) < 0.5 && 2 * o.rayon > o.largeur + 1 && o.hauteur < 1),
+    `4 demi-anneaux couchés à plat, plus larges que le chenal, qui tournent comme un balai (${anneaux.liste.map((o) => o.tourne.toFixed(0) + '°/s').join(', ')})`, anneaux.liste);
+  check(anneaux.passages.includes('passé') && anneaux.passages.includes('anneau'),
+    `sans pet, lâché devant le 1er anneau : il éclate contre lui ou passe selon le moment (${anneaux.passages.join(', ')})`, anneaux.passages);
+  check(anneaux.pilote.includes('passé'), `un joueur seul qui attend au milieu de l'anneau passe (${anneaux.pilote.join(', ')})`, anneaux.pilote);
+  check(anneaux.point4 && Math.abs(anneaux.point4.barre - cfg.parcours.barre[3]) < 0.01,
+    `après le dernier anneau, le courant mène au point 4 (barre ${anneaux.point4 && (anneaux.point4.barre * 100).toFixed(1)} %)`, anneaux.point4);
   // Captures : la lagune (plaques), puis l'entonnoir du ciel.
   await page.evaluate((s) => window.__radeau.placerRadeau(s - 7, 1.5, 0.05), plA.s);
   await W(1500);

@@ -2073,6 +2073,10 @@ le courant à 6,6 m/s, il glisse jusqu'à elle : il faut piloter).
 
 ## 36. Résistance de l'eau 0,30 ; caméra plus proche ; section 4, partie 2 (toboggan du ciel aux demi-anneaux, point 4), PROVISOIRE, à valider
 
+> **Corrigé au §37** (captures de l'utilisateur) : les hypothèses de ce paragraphe sur les **demi-anneaux** (roue verticale
+> autour du chenal), la **pente** du chenal du ciel et son **rebord** (mur bas) étaient **fausses**. Le §37 les remplace ;
+> le texte ci-dessous est gardé pour l'historique.
+
 ### Demande de l'utilisateur
 - **Résistance de l'eau retenue : `eau.resistance = 0.30`**, à mettre dans `config.js`. Toboggan de la section 3 : **garder
   comme ça** (rien changé).
@@ -2115,7 +2119,7 @@ portes, plaques), où il faut maintenant freiner plus tôt (pet du côté de l'a
 - À 7,5 m, la caméra passe au-dessus des demi-anneaux (3,9 m au-dessus du radeau, haut de l'anneau à 3,2 m) ; en dessous
   d'environ 5,5 m au curseur, elle peut traverser un anneau.
 
-### 3. Demi-anneaux : ce que montre la vidéo, ce qui est supposé
+### 3. Demi-anneaux : ce que montre la vidéo, ce qui est supposé (FAUX, voir §37)
 **Relevé** (P1 66-70 s, puis P1 78-83,4 s à 2 images/s) : de grands arcs **bordeaux** (mesuré : **#8e4052**, pas de
 capture Steam de cet obstacle) hérissés de **piques blanches**, plus larges que le chenal (les bouts dépassent des deux
 rebords). Sur une même approche (P1 78 → 81,5 s), l'arc va d'abord du rebord gauche, en hauteur, par-dessus le chenal,
@@ -2146,7 +2150,7 @@ Réglages : `config.obstacles.anneau` (`rayon`, `epaisseur`, `axe`, `piques`, `v
 `COULEURS.obstacles.anneau`, places et sens dans `parcours.js`, dessin et physique `anneau(o)` d'`obstacles.js`
 (corps cinématique, 12 capsules le long de l'arc).
 
-### 4. Le toboggan du ciel et le point 4 (`parcours.js`, tout PROVISOIRE)
+### 4. Le toboggan du ciel et le point 4 (`parcours.js`, tout PROVISOIRE ; pente et rebord retirés au §37)
 - Après l'entonnoir : chenal étroit de **4,5 m** (≈ 1,5 radeau), courant tout du long, pente douce (≈ 5°), **légères
   courbes** (25° à gauche, 35° à droite, 20° à gauche, rayons 18 à 20 m), **4 demi-anneaux** à ≈ 20 m l'un de l'autre,
   puis le **virage à gauche de 90°** (rayon 6 m) du **point 4** (flèches orange couchées dans la pente, **pas de
@@ -2184,3 +2188,106 @@ Demande de l'utilisateur : choisir sur quel point commencer pour faire les tests
 les points d'avant comptent comme passés, **sans compter de mort** (chrono inchangé). « Retour au dernier point » repart
 ensuite de ce point. Vérifié : point 3 → 249 m, 3 points passés ; point 4 → 408 m ; Départ ; parti du point 2, le retour
 y ramène. Seulement avec `?debug=1` (pas dans le jeu normal).
+
+## 37. Corrections de la partie 2 de l'étape 5 (demi-anneaux, chenal du ciel plat et sans mur, caméra), PROVISOIRE, à valider
+
+### Demande de l'utilisateur (retours après avoir joué)
+- Valeurs retenues : **`eau.resistance = 0.30`** (déjà en place) et **`camera.distance = 9`**.
+- **Demi-anneaux** : ce sont de **gros demi-anneaux COUCHÉS À PLAT** qui **tournent horizontalement autour d'un axe
+  vertical, comme un balai** ; bien plus larges que le chenal, ils dépassent de chaque côté ; **piques sur le dessus** ;
+  pas de roue verticale, pas de portique. Relever : l'axe (où par rapport au chenal), le rayon, la hauteur au-dessus de
+  l'eau, le sens et la vitesse, ce qui fait éclater le radeau. Version PROVISOIRE, dire ce qui est supposé.
+- **Chenal du ciel** : **pas de mur** sur les côtés, juste un **liseré turquoise très mince et plat** ; le radeau doit
+  pouvoir tomber de chaque côté (chute = mort, retour au dernier point).
+- **Sol** : le vrai chenal est **PLAT**. Le courant, s'il reste, est une **force de l'eau**, pas une pente.
+- **Caméra** : elle entre dans plusieurs obstacles. Lancer un rayon du radeau vers la caméra et la rapprocher (ou rendre
+  transparent ce qui gêne), **sans zoom brusque** ; tester avec les croix, les plaques à clous, le pilon et les anneaux.
+- Économie de quota : essais courts seulement ; corriger le §36 ; pas d'étape 6.
+
+**Les 2 captures jointes ne me sont pas parvenues** (le message ne contenait que le texte) : tout ce qui suit vient des
+images de la vidéo (P1 64 à 77,5 s, 2 et 4 images/s, gros plans), relues avec la description de l'utilisateur.
+
+### 1. Demi-anneaux : ce que montre la vidéo
+- **Forme** : un arc bordeaux couché à plat (moitié d'un anneau), piques blanches dessus ; vu de derrière, quand l'arc est
+  devant le radeau, il fait un « ∩ » dont les deux bouts reviennent vers la caméra **de chaque côté du chenal, au-dessus
+  du vide** (P1 70-72 s, 76-77 s).
+- **Axe** : vertical, **sur la ligne du milieu du chenal** : l'arc est symétrique autour du chenal quand il est devant, et
+  le radeau se retrouve **au milieu** du demi-cercle (P1 72-73 s, 76-77 s). Rien n'est visible à l'axe (pas de support).
+- **Rayon** : le diamètre de l'anneau fait environ **2 diamètres de radeau**, ≈ **1,4 fois la largeur du chenal** (mesuré
+  à l'œil sur 4 images, la perspective gêne) → **3,2 m** de l'axe au milieu du tube (chenal de 4,5 m : il dépasse
+  d'≈ 1 m de chaque côté).
+- **Hauteur** : à peu près **à la hauteur du boudin** du radeau (il passe juste derrière les hippos, P1 75 s) → milieu du
+  tube à **0,45 m** au-dessus de l'eau.
+- **Sens** : de la gauche vers l'avant puis la droite, c'est-à-dire **le sens des aiguilles d'une montre vu du dessus**
+  (deux anneaux suivis, P1 68-71,5 s et 75,5-77 s ; aucun vu dans l'autre sens).
+- **Vitesse** : un quart de tour en ≈ 3 s → **≈ 30°/s** (un tour en 12 s).
+- **Le radeau attend au milieu** : P1 70-72,75 s, il reste ≈ 3 s à l'intérieur du demi-cercle pendant que l'arc passe
+  devant lui, puis il sort.
+- **Ce qui éclate le radeau** : la vidéo ne montre aucun contact. **Supposé** : comme tous les obstacles à piques, **tout
+  l'anneau tue**, qu'il touche le radeau ou un hippo.
+
+### 2. Ce qui est construit (`anneau(o)` d'`obstacles.js`, `config.obstacles.anneau`, tout PROVISOIRE)
+- Demi-tore couché à plat, rayon **3,2 m**, tube de **0,24 m**, milieu à **0,45 m** au-dessus de l'eau ; piques blanches
+  **sur le dessus** en deux rangées décalées (penchées un peu vers l'extérieur et vers l'intérieur), une pointe à chaque
+  bout. Corps cinématique qui tourne autour de l'axe vertical au milieu du chenal, **30°/s**, sens des aiguilles d'une
+  montre (`sens: 1` ; `-1` = l'autre sens, jamais vu). Collision : 14 capsules le long de l'arc (le tube).
+- 4 anneaux (mêmes places qu'au §36 : 339, 360, 383, 401 m), tous dans le même sens, décalés d'un quart de tour.
+- En jeu : l'anneau touche ce qui est à plus de **2,92 m** de l'axe (à sa hauteur) ; le radeau et ses hippos tiennent
+  dans ≈ 2,1 m : **au milieu, le radeau ne risque rien** tant qu'il reste à moins de ≈ 0,8 m de l'axe. On entre par la
+  moitié ouverte, on attend au milieu que l'arc passe derrière, on sort par l'avant.
+- Mesures (1er anneau, un joueur) : **sans pet**, lâché 6 m avant l'axe, il passe **1 fois sur 12** moments de départ
+  (il dérive avec le courant et ne peut pas attendre au milieu) ; avec un **pilote automatique grossier** (joueur à
+  l'avant qui freine : attendre dehors, entrer quand l'arc est devant, attendre au milieu, sortir), **3 réglages sur 16
+  passent**, jamais éclaté pendant l'attente au milieu (ce sont l'entrée et la sortie qui demandent le bon moment).
+  **Serré mais jouable** ; plus facile à plusieurs (un devant pour freiner, un derrière pour avancer). Réglages pour le
+  rendre plus facile : `rayon` plus grand ou `vitesse` plus petite.
+
+### 3. Chenal du ciel : plat, sans mur, liseré plat
+- **Plat** : plus aucune `descente` sur les morceaux 46 à 56 (hauteur de l'eau mesurée : la même sur tout le chenal du
+  ciel, pente 0°).
+- **Courant = force de l'eau** : il reste (traînées blanches de la vidéo) mais **plus faible** : `toboggan: 0.25` = un
+  quart du courant des toboggans (6,6 m/s → **1,65 m/s** ; le radeau laissé seul dérive à ≈ 1,4 m/s). **Supposé**
+  (PROVISOIRE) : dans la vidéo, le radeau attend plusieurs secondes au milieu d'un anneau ; avec tout le courant, il ne
+  pourrait pas s'y arrêter. Nouveau dans `chemin.js` : `toboggan` peut être un nombre de 0 à 1 (part du courant ;
+  `true` = tout, comme avant). Les traînées blanches restent visibles avec un courant faible (racine de la part).
+- **Aucun mur** : plus aucune boîte de collision le long du chenal du ciel (ni dans l'entonnoir) ; le fond sous l'eau ne
+  dépasse plus du chenal (sinon le radeau tombé à côté aurait atterri dessus). Le **liseré** turquoise est seulement
+  dessiné : **0,16 m** de large, **4 cm** au-dessus de l'eau (`NIVEAUX.demo.ciel.haut` et `ep`). Seul le bout du chenal
+  (arrivée PROVISOIRE, fin de la partie construite) garde sa barrière.
+- Mesuré : poussé sur le côté (joueur à gauche qui pète), le radeau **tombe dans le vide en 3 s : une mort, retour au
+  point 3**, sans éclatement ; posé à côté, il tombe aussi.
+- **Attention** : après le dernier anneau, **sans personne aux commandes**, le courant mène au point 4 (1,7 s) puis le
+  radeau **tombe dans le virage de 90°** (rayon 6 m) : sans mur, **il faut se diriger** dans ce virage.
+
+### 4. Caméra : 9 m, et elle ne rentre plus dans les obstacles
+- `camera.distance = 9` (valeur de l'utilisateur ; curseur « Distance de la caméra 9.0 m »).
+- **Obstacle qui gêne** (`config.camera.gene`, tout PROVISOIRE) : à chaque image, **5 rayons** partent de 1 m au-dessus
+  du radeau vers la caméra (au milieu, et décalés de 1,4 m à droite / à gauche, 0,8 m en haut / en bas) ; s'ils touchent
+  un **obstacle dessiné** (tout ce qui se voit, poutres et poteaux compris, même sans collision), la caméra se rapproche
+  **sur cette ligne** jusqu'à 0,6 m avant lui (jamais à moins de 2,2 m du radeau). Et 5 rayons partent de la caméra vers
+  les coins et le milieu de l'image sur 2,5 m : un obstacle si près qu'il remplirait un coin la fait avancer d'autant.
+  **En douceur** : elle rentre vite (`rentre` 9/s : ≈ 0,1 s) et ressort lentement (`ressort` 1,5/s : ≈ 2 s). Les
+  obstacles bas (rouleaux, îlots, croix, anneaux) ne sont pas testés : ils ne peuvent pas la gêner.
+- Mesuré (radeau 5 m après l'obstacle, 6 s, 4 mesures/s) : **croix, plaques à clous, demi-anneaux** : rien ne gêne, la
+  caméra reste à 9 m. **Pilon** : elle se rapproche à 2,7-4,5 m (le disque, la poutre et ses poteaux sont sur la ligne)
+  et suit la montée et la descente du disque en douceur. **Pendule** : quand le rondin passe, elle rentre à ≈ 3,5 m puis
+  ressort en ≈ 3 s.
+- **Remarque** : à la croix de la section 1, un **poteau du pilon** de la section 2 (le chenal passe juste à côté de la
+  baie) se voit au premier plan à gauche, à 6 m. Il ne cache pas le radeau et la caméra n'est pas dedans : laissé tel
+  quel. On pourra le rendre transparent si ça gêne.
+
+### Vérifié (essais courts, ≈ 4 min de navigateur en tout)
+- Anneaux : 4, à +30°/s, plus larges que le chenal, à 0,45 m ; 12 départs sans pet (1 passe), pilote automatique
+  (3 réglages sur 16 passent) ; gros plan : le radeau au milieu du demi-anneau, comme dans la vidéo.
+- Chenal du ciel : à plat, courant 1,65 m/s ; chute sur le côté = une mort, retour au point 3 ; après le dernier anneau :
+  point 4, puis chute dans le virage sans pilote.
+- Caméra : croix, plaques, pilon, anneaux, pendule (mesures + captures).
+- **Pas lancé** : le test complet `tests/local/radeau3d.test.cjs` (demande). Mis à jour : curseur à 9.0 m ; chenal du
+  ciel plat, sans mur (chute sur le côté = une mort) ; nouveau bloc des demi-anneaux (rotation, départs sans pet,
+  pilote automatique qui attend au milieu, point 4).
+
+### Ce que j'ai supposé (à valider en jouant)
+1. Tout l'anneau tue (radeau et hippos) ; rien à l'axe.
+2. Rayon 3,2 m, hauteur 0,45 m, 30°/s, tous dans le même sens (le seul vu).
+3. Courant du chenal du ciel : un quart de celui des toboggans (1,65 m/s).
+4. Liseré : 0,16 m de large, 4 cm de haut.

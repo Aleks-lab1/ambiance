@@ -16,7 +16,8 @@
 
 /**
  * morceaux = [{ droit: longueur, largeur }, { virage: angle en degrés (+ = à gauche), rayon, largeur }, …] ;
- * largeur facultative (sinon celle d'avant) ; descente (m, l'eau descend d'autant sur le morceau) et toboggan (courant)
+ * largeur facultative (sinon celle d'avant) ; descente (m, l'eau descend d'autant sur le morceau) et toboggan (courant :
+ * true = tout le courant, ou un nombre de 0 à 1 = cette part du courant)
  * facultatifs ; decale (m, + = à gauche) : où est le milieu de l'eau par rapport à la ligne, à la fin du morceau (sinon
  * celui d'avant, change en douceur comme la largeur) ; ciel (décor du ciel sur ce morceau). debut = { x, z, cap, largeur, y } ; pas = un point tous les `pas` mètres ; lissage (m) : voir plus haut.
  */
@@ -24,7 +25,7 @@ export function creerChemin(morceaux, { x = 0, z = 0, cap = 0, largeur = 8, y = 
   const pts = [{ x, z, cap, s: 0, largeur, y, k: 0, dc: 0, ci: morceaux[0] && morceaux[0].ciel ? 1 : 0 }];
   let px = x, pz = z, pc = cap, ps = 0, pl = largeur, py = y, pd = 0;
   for (const m of morceaux) {
-    const l1 = m.largeur ?? pl, d1 = m.decale ?? pd, chute = m.descente || 0, k = m.toboggan ? 1 : 0, ci = m.ciel ? 1 : 0;
+    const l1 = m.largeur ?? pl, d1 = m.decale ?? pd, chute = m.descente || 0, k = m.toboggan === true ? 1 : Math.max(0, Math.min(1, +m.toboggan || 0)), ci = m.ciel ? 1 : 0;
     if (m.droit != null) {
       const n = Math.max(1, Math.ceil(m.droit / pas));
       for (let i = 1; i <= n; i++) {

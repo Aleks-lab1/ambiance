@@ -8,7 +8,8 @@
 // basculent d'un côté puis de l'autre, en travers du chenal).
 // Section 3 : croix (4 bras roses à piques au ras de l'eau, qui tournent à plat autour d'un moyeu), rondins roses à piques
 // posés sur l'eau (fixes, réponse 9), grandes bouées. Section 4 : îlots de sable, plaques à clous qui pivotent, demi-anneaux
-// à piques qui tournent autour du chenal du ciel comme une roue (SPEC.md §36). Chaque obstacle est posé à la hauteur de l'eau de son endroit (le
+// couchés à plat, piques sur le dessus, qui tournent comme un balai autour d'un axe vertical au milieu du chenal du ciel
+// (SPEC.md §37). Chaque obstacle est posé à la hauteur de l'eau de son endroit (le
 // chenal descend sur les toboggans).
 // Tailles et mouvements : config.obstacles ; couleurs : config.couleurs.obstacles ; places : js/radeau/parcours.js.
 // Les obstacles fixes sont des formes de collision sur un seul corps fixe ; ceux qui bougent sont des corps cinématiques
@@ -336,59 +337,62 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
   }
 
   /**
-   * Demi-anneau (vidéo P1 66-81 s, toboggan du ciel ; SPEC.md §36) : la moitié d'un grand anneau bordeaux hérissé de
-   * piques blanches, autour du chenal, qui tourne comme une roue autour de la ligne du milieu du chenal, à vitesse
-   * constante (`vitesse` degrés/s de config.obstacles.anneau, `sens` +1 ou -1 dans parcours.js ; mouvement exact inconnu :
-   * version simple et régulière, PROVISOIRE). Dans son repère : x = gauche, y = haut, z = sens du chenal ; l'anneau va de
-   * l'angle `a` à `a` + 180° autour de z (0 = à gauche au ras de l'eau, 90 = au-dessus, 180 = à droite, 270 = dessous).
-   * Corps cinématique ; tout l'anneau tue (piques).
+   * Demi-anneau (vidéo P1 66-81 s, chenal du ciel ; SPEC.md §37, corrigé d'après les captures de l'utilisateur) : la
+   * moitié d'un grand anneau bordeaux COUCHÉ À PLAT un peu au-dessus de l'eau, piques blanches sur le dessus. Il tourne à
+   * plat comme un balai autour d'un axe VERTICAL au milieu du chenal (`s` du parcours) ; bien plus large que le chenal,
+   * il dépasse au-dessus du vide des deux côtés. Rien n'est vu à l'axe (pas de support) : il n'y a rien au milieu, le
+   * radeau peut y attendre pendant que l'anneau tourne autour de lui. Vitesse constante (`vitesse` degrés/s de
+   * config.obstacles.anneau, PROVISOIRE), dans le sens des aiguilles d'une montre vu du dessus (`sens` 1 ; -1 = l'autre
+   * sens, jamais vu dans la vidéo). Corps cinématique ; tout l'anneau tue (piques).
+   * Angle (tests) : où est le MILIEU de l'arc, en degrés dans le sens des aiguilles d'une montre vu du dessus : 0 = devant
+   * (vers l'aval), 90 = à droite, 180 = derrière, 270 = à gauche.
    */
   function anneau(o) {
-    const A = O.anneau, p = ou(o), y0 = p.y + A.axe, vit = o.vitesse ?? A.vitesse, w = ((vit * Math.PI) / 180) * (o.sens || 1), ph = ((o.phase || 0) * Math.PI) / 180;
-    const angle = (t) => ph + w * t;
-    const qu = new THREE.Quaternion(), eu = new THREE.Euler(0, 0, 0, 'YXZ');
-    const rot = (a) => { qu.setFromEuler(eu.set(0, p.cap, a, 'YXZ')); return { x: qu.x, y: qu.y, z: qu.z, w: qu.w }; };
-    let aAvant = angle(0), aApres = aAvant;
-    const corps = monde.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(p.x, y0, p.z).setRotation(rot(aAvant)));
+    const A = O.anneau, p = ou(o), y0 = p.y + A.hauteur, vit = o.vitesse ?? A.vitesse, sens = o.sens || 1, ph = o.phase || 0;
+    const theta = (t) => ph + vit * sens * t;                          // degrés, sens des aiguilles d'une montre vu du dessus
+    const lacet = (th) => p.cap - (th * Math.PI) / 180;              // rotation autour de y (+ = sens inverse vu du dessus)
+    let aAvant = theta(0), aApres = aAvant;
+    const corps = monde.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(p.x, y0, p.z).setRotation(qY(lacet(aAvant))));
     const gr = new THREE.Group(), tourne = new THREE.Group();
-    gr.position.set(p.x, y0, p.z); gr.rotation.y = p.cap; gr.add(tourne); scene.add(gr); objets.push(gr);
+    gr.position.set(p.x, y0, p.z); gr.add(tourne); scene.add(gr); objets.push(gr);
     gr.userData.obstacle = 'anneau';
-    // Le tube : la moitié d'un tore dans le plan xy (de x = +rayon, par le haut, à x = -rayon).
-    tourne.add(new THREE.Mesh(geo(new THREE.TorusGeometry(A.rayon, A.epaisseur, 10, 30, Math.PI)), mat(K.anneau)));
-    // Collision : une capsule par morceau (cordes de l'arc), assez épaisse pour les piques.
-    const rCol = A.epaisseur + A.piques * 0.6, n = A.segments;
+    // Dans le repère qui tourne : x = gauche, z = devant ; l'arc va de x = +rayon, par z = +rayon (son milieu), à x = -rayon.
+    const pt = (f) => new THREE.Vector3(Math.cos(f) * A.rayon, 0, Math.sin(f) * A.rayon);
+    const tube = new THREE.Mesh(geo(new THREE.TorusGeometry(A.rayon, A.epaisseur, 10, 36, Math.PI)), mat(K.anneau));
+    tube.rotation.x = Math.PI / 2; tourne.add(tube);                  // couché à plat
+    // Collision : une capsule par morceau de l'arc (le tube ; les piques du dessus ne débordent pas sur les côtés).
+    const rCol = A.epaisseur + 0.04, n = A.segments;
     for (let k = 0; k < n; k++) {
       const f0 = (k * Math.PI) / n, f1 = ((k + 1) * Math.PI) / n, fm = (f0 + f1) / 2;
-      const a0 = v.set(Math.cos(f0), Math.sin(f0), 0).multiplyScalar(A.rayon).clone(), a1 = new THREE.Vector3(Math.cos(f1), Math.sin(f1), 0).multiplyScalar(A.rayon);
-      const L = a0.distanceTo(a1), c = a0.add(a1).multiplyScalar(0.5);
-      q.setFromUnitVectors(haut, new THREE.Vector3(-Math.sin(fm), Math.cos(fm), 0));
+      const a0 = pt(f0), a1 = pt(f1), L = a0.distanceTo(a1), c = a0.add(a1).multiplyScalar(0.5);
+      q.setFromUnitVectors(haut, new THREE.Vector3(-Math.sin(fm), 0, Math.cos(fm)));
       coll(R.ColliderDesc.capsule(L / 2, rCol).setTranslation(c.x, c.y, c.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }), corps);
     }
-    // Piques blanches tout autour du tube, en rangées décalées une sur deux ; une pointe à chaque bout.
-    const pr = [], z = new THREE.Vector3(0, 0, 1), rangs = Math.max(2, Math.round((Math.PI * A.rayon) / A.ecart));
+    // Piques blanches sur le dessus, en deux rangées décalées (penchées un peu vers l'extérieur, puis vers l'intérieur) ;
+    // une pointe à chaque bout, qui continue l'arc.
+    const pr = [], rangs = Math.max(2, Math.round((Math.PI * A.rayon) / A.ecart)), penche = 0.45;
     for (let k = 0; k <= rangs; k++) {
-      const f = (k * Math.PI) / rangs, u = new THREE.Vector3(Math.cos(f), Math.sin(f), 0), c = u.clone().multiplyScalar(A.rayon);
-      for (const ps of k % 2 ? [Math.PI / 4, (3 * Math.PI) / 4, -Math.PI / 4, (-3 * Math.PI) / 4] : [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
-        const d = u.clone().multiplyScalar(Math.cos(ps)).addScaledVector(z, Math.sin(ps));
-        pr.push(m4.clone().compose(c.clone().addScaledVector(d, A.epaisseur + A.piques / 2), new THREE.Quaternion().setFromUnitVectors(haut, d), new THREE.Vector3(A.piqueRayon, A.piques, A.piqueRayon)));
-      }
+      const f = (k * Math.PI) / rangs, dehors = new THREE.Vector3(Math.cos(f), 0, Math.sin(f));
+      const d = new THREE.Vector3(0, 1, 0).addScaledVector(dehors, k % 2 ? penche : -penche).normalize();
+      pr.push(m4.clone().compose(pt(f).addScaledVector(d, A.epaisseur + A.piques / 2 - 0.04), new THREE.Quaternion().setFromUnitVectors(haut, d), new THREE.Vector3(A.piqueRayon, A.piques, A.piqueRayon)));
     }
-    for (const [f, sens] of [[0, -1], [Math.PI, 1]]) { // au bout, la pointe continue l'arc
-      const d = new THREE.Vector3(-Math.sin(f) * sens, Math.cos(f) * sens, 0), c = new THREE.Vector3(Math.cos(f), Math.sin(f), 0).multiplyScalar(A.rayon);
-      pr.push(m4.clone().compose(c.addScaledVector(d, A.piques * 0.5), new THREE.Quaternion().setFromUnitVectors(haut, d), new THREE.Vector3(A.epaisseur * 0.6, A.piques * 1.3, A.epaisseur * 0.6)));
+    for (const [f, sensBout] of [[0, -1], [Math.PI, 1]]) {
+      const d = new THREE.Vector3(-Math.sin(f), 0, Math.cos(f)).multiplyScalar(sensBout);
+      pr.push(m4.clone().compose(pt(f).addScaledVector(d, A.piques * 0.5), new THREE.Quaternion().setFromUnitVectors(haut, d), new THREE.Vector3(A.epaisseur * 0.6, A.piques * 1.3, A.epaisseur * 0.6)));
     }
     const pp = new THREE.InstancedMesh(geoCone, mat(K.pique), pr.length);
     pr.forEach((mm, i) => pp.setMatrixAt(i, mm)); pp.computeBoundingSphere(); tourne.add(pp);
-    const dessine = (a) => { tourne.rotation.z = a; };
+    const dessine = (th) => { tourne.rotation.y = lacet(th); };
     dessine(aAvant);
     return {
-      maj(t) { aAvant = aApres; aApres = angle(t); corps.setNextKinematicRotation(rot(aApres)); },
+      maj(t) { aAvant = aApres; aApres = theta(t); corps.setNextKinematicRotation(qY(lacet(aApres))); },
       dessin(alpha) { dessine(aAvant + (aApres - aAvant) * alpha); },
-      /** Tests : angle (degrés, 0-360 : où commence l'anneau, voir plus haut), vitesse (degrés/s, signe = sens), rayon du
-       * tube, portée intérieure (m : ce qui est plus près de la ligne du milieu passe dessous). */
+      /** Tests : angle (degrés, 0-360 : où est le milieu de l'arc, voir plus haut), vitesse (degrés/s, + = sens des
+       * aiguilles d'une montre vu du dessus), rayon, portée intérieure (m : ce qui reste plus près de l'axe ne touche pas
+       * l'anneau), hauteur du tube au-dessus de l'eau (m). */
       etat() {
         const r = corps.translation();
-        return { type: 'anneau', s: o.s, x: r.x, y: r.y, z: r.z, angle: ((((aApres * 180) / Math.PI) % 360) + 360) % 360, vitesse: vit * (o.sens || 1), rayon: A.rayon, interieur: A.rayon - rCol };
+        return { type: 'anneau', s: o.s, x: r.x, y: r.y, z: r.z, angle: ((aApres % 360) + 360) % 360, vitesse: vit * sens, rayon: A.rayon, interieur: A.rayon - rCol, hauteur: A.hauteur };
       },
     };
   }

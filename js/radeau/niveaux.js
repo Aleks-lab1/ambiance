@@ -25,12 +25,13 @@ export const NIVEAUX = {
     bambou: 0.42,        // rayon du gros bambou de la berge (m)
     sol: 8,              // largeur du sol derrière la berge pour la physique (m) ; moins là où une autre partie du chenal est proche
     falaises: 5,         // les plateaux de roche restent à au moins 5 m de l'eau (m)
-    // Décor du ciel (morceaux `ciel` du parcours, section 4 ; SPEC.md §33, tout PROVISOIRE) : un rebord turquoise bas au
-    // bord de l'eau (`haut` m au-dessus de l'eau, `ep` m d'épaisseur), l'auge turquoise sous l'eau (`dessous` m), le vide
+    // Décor du ciel (morceaux `ciel` du parcours, section 4 ; SPEC.md §33 et §37, tout PROVISOIRE) : un liseré turquoise
+    // très mince et plat au bord de l'eau (`haut` m au-dessus de l'eau, `ep` m de large ; dessin seulement, AUCUN mur :
+    // §37), l'eau ne porte que jusqu'à `mouille` m au-delà du bord, l'auge turquoise sous l'eau (`dessous` m), le vide
     // (le sol tombe à `vide` m sous l'eau, brume à `brume` m sous l'eau) et des piliers de roche autour (un tous les `ecart`
     // m environ, un sur `trous` manquant, rayon `rayon`, dessus entre `dessus` m sous / au-dessus de l'eau, jamais à moins
     // de `loin` m de l'eau : on doit voir le vide entre eux, vidéo P1 64-70 s).
-    ciel: { haut: 0.3, mouille: 0.3, ep: 0.35, dessous: 1.6, vide: 60, brume: 28, ecart: 15, rayon: [2, 4.5], dessus: [-14, 5], loin: 7, trous: 0.45 },
+    ciel: { haut: 0.04, mouille: 0.3, ep: 0.16, dessous: 1.6, vide: 60, brume: 28, ecart: 15, rayon: [2, 4.5], dessus: [-14, 5], loin: 7, trous: 0.45 },
   },
 };
 
@@ -105,11 +106,9 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
     murs += alignes(pts, (a, b, ux, uy, uz, l, i, j) => {
       const nx = (a.nx + b.nx) / 2, nz = (a.nz + b.nz) / 2, nl = Math.hypot(nx, nz) || 1; // vers la terre
       const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, mz = (a.z + b.z) / 2, n = { nx: nx / nl, nz: nz / nl };
-      if (a.ciel) { // décor du ciel : le rebord turquoise, mince et bas (même forme que le dessin), au-delà le vide
-        const rot = qPente(ux, uy, uz), hc = (CI.haut + bas) / 2;
-        boite(mx + n.nx * CI.ep / 2 + by.x * hc, my + by.y * hc, mz + n.nz * CI.ep / 2 + by.z * hc, CI.ep / 2, (CI.haut - bas) / 2, l / 2 + 0.02, rot);
-        return;
-      }
+      // Décor du ciel (SPEC.md §37) : AUCUN mur, seulement un liseré turquoise plat (dessin) ; au-delà, le vide : le radeau
+      // qui sort de l'eau tombe (une mort).
+      if (a.ciel) return;
       let W = N.sol;
       for (let k = i; k <= j; k++) W = Math.min(W, terre(pts[k]));
       W = Math.min(W, terre({ x: mx, z: mz, ...n }));
@@ -130,9 +129,10 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
     capsule(p.x + p.tx * sens * ep / 2, p.y, p.z + p.tz * sens * ep / 2, p.nx, 0, p.nz, p.largeur / 2 + ep / 2);
   }
   // Fond du chenal : des boîtes sous le milieu du chenal, à `profondeur` m sous l'eau de leur endroit.
+  // Au ciel, il ne dépasse pas de l'eau (sinon le radeau tombé à côté atterrirait dessus au lieu de tomber dans le vide).
   alignes(chemin.berge(0, { ecart: 2 }), (a, b, ux, uy, uz, l) => {
-    const rot = qPente(ux, uy, uz);
-    boite((a.x + b.x) / 2 + by.x * bas, (a.y + b.y) / 2 + by.y * bas, (a.z + b.z) / 2 + by.z * bas, Math.max(a.largeur, b.largeur) / 2 + ep + 1, 0.5, l / 2 + 0.3, rot);
+    const rot = qPente(ux, uy, uz), demi = Math.max(a.largeur, b.largeur) / 2 + (a.ciel ? 0 : ep + 1);
+    boite((a.x + b.x) / 2 + by.x * bas, (a.y + b.y) / 2 + by.y * bas, (a.z + b.z) / 2 + by.z * bas, demi, 0.5, l / 2 + 0.3, rot);
   });
   const xs = chemin.points.map((p) => p.x), zs = chemin.points.map((p) => p.z);
   const bx0 = Math.min(...xs) - 20, bx1 = Math.max(...xs) + 20, bz0 = Math.min(...zs) - 20, bz1 = Math.max(...zs) + 20;
@@ -189,7 +189,7 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
     const pts = chemin.points, pos = [], cols = [], uv = [], idx = [];
     let n = 0, avant = false;
     pts.forEach((p) => {
-      const k = Math.min(1, p.k * 1.15), dedans = p.k > 0.02;
+      const k = Math.min(1, Math.sqrt(p.k) * 1.15), dedans = p.k > 0.02; // racine : un courant faible (chenal du ciel) reste visible
       if (dedans) {
         const nx = Math.cos(p.cap), nz = -Math.sin(p.cap), hw = p.largeur / 2 - 0.2;
         for (const f of [1, -1]) {
@@ -331,7 +331,8 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
 
   // ---------- Décor du ciel (section 4, vidéo P1 64-70 s) : rebord turquoise, auge sous l'eau, piliers, brume ----------
   const cotes = [];
-  // Rebord : face côté eau (de sous l'eau jusqu'en haut), dessus, face côté vide (jusque sous l'auge) ; couleur par face.
+  // Liseré (SPEC.md §37) : très mince et plat, `haut` m au-dessus de l'eau (dessin seulement, aucune collision) : petite
+  // face côté eau, dessus, face côté vide (jusque sous l'auge) ; couleur par face.
   const rebord = (pts) => {
     const pos = [], col = [], idx = [], cH = new THREE.Color(C.rebord), cC = new THREE.Color(C.rebordCote);
     const faces = [[(p) => [0, -0.4], (p) => [0, CI.haut], cC], [(p) => [0, CI.haut], (p) => [CI.ep, CI.haut], cH], [(p) => [CI.ep, CI.haut], (p) => [CI.ep, -CI.dessous], cC]];

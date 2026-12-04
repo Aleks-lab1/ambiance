@@ -102,7 +102,7 @@ const COULEURS = {
     ilotBord: '#5ce1be',    // leur bord turquoise
     plaque: '#5f696d',      // plaques grises à clous
     plaquePoteau: '#5c5044', // leur poteau sombre
-    anneau: '#8e4052',      // demi-anneaux bordeaux du toboggan du ciel (mesuré sur la vidéo P1 78-81 s, SPEC.md §36)
+    anneau: '#8e4052',      // demi-anneaux bordeaux du chenal du ciel (mesuré sur la vidéo P1 78-81 s, SPEC.md §36)
     plaqueHaut: '#e96132',  // le dessus orange du poteau
   },
   // L'interface (SPEC.md §26, §27) : lettres blanches épaisses et arrondies avec un contour sombre, panneaux gris foncé à
@@ -454,17 +454,16 @@ export const CONFIG = {
     // régulier, cosinus) : de `ferme` degrés (le long de la berge, vers l'aval) à `ouvert` degrés (en travers du chenal) et
     // retour en `periode` s. Planche : `longueur`, `hauteur`, `epaisseur`, bas à `bas` m au-dessus de l'eau ; poteau : rayon
     // `poteau`, haut à `poteauHaut` m ; clous en `rangs` rangées tous les `ecart` m. Ses clous tuent, le poteau pousse.
-    // Demi-anneaux (vidéo P1 66-81 s, toboggan du ciel ; SPEC.md §36) : la moitié d'un grand anneau bordeaux hérissé de
-    // piques blanches, AUTOUR du chenal ; il tourne comme une roue autour de la ligne du milieu du chenal (d'une image à
-    // l'autre, un bout passe de sous l'eau, à côté du chenal, au-dessus du radeau, puis de l'autre côté). Mouvement exact
-    // inconnu : version simple et régulière (réponse 8), PROVISOIRE : `vitesse` degrés/s (≈ 20°/s relevé à l'œil, P1
-    // 78-81,5 s ; sens alterné dans parcours.js). `rayon` : de la ligne du milieu au milieu du tube (m) ; `epaisseur` :
-    // rayon du tube ; `axe` : hauteur de la ligne du milieu au-dessus de l'eau. Le tube et ses piques touchent ce qui est à
-    // moins de rayon − epaisseur − 0,6 × piques (≈ 2,2 m) de la ligne du milieu : le radeau au milieu du chenal et les hippos
-    // à l'avant ou à l'arrière passent dessous ; un hippo sur le côté où passe l'anneau est touché à la tête (éclatement),
-    // le radeau aussi s'il frotte le rebord de ce côté. On l'évite en glissant vers l'avant ou l'arrière du radeau, ou en
-    // passant quand l'anneau est sous le chenal. Ses piques tuent (config `piques.tuent`).
-    anneau: { rayon: 2.65, epaisseur: 0.28, axe: 0, piques: 0.3, piqueRayon: 0.1, ecart: 0.42, segments: 12, vitesse: 20 },
+    // Demi-anneaux (vidéo P1 66-81 s, chenal du ciel ; SPEC.md §37, corrigé d'après les captures de l'utilisateur) : la
+    // moitié d'un grand anneau bordeaux COUCHÉ À PLAT, piques blanches sur le dessus, qui tourne comme un balai autour d'un
+    // axe VERTICAL au milieu du chenal (rien à l'axe : le radeau peut attendre au milieu pendant que l'arc tourne autour).
+    // Relevé sur la vidéo (P1 68-77 s), tout PROVISOIRE : `rayon` (de l'axe au milieu du tube, m) ≈ 2 rayons de radeau,
+    // l'anneau fait ≈ 1,4 fois la largeur du chenal (il dépasse de ≈ 1 m au-dessus du vide de chaque côté) ; `hauteur` du
+    // milieu du tube au-dessus de l'eau (à la hauteur du boudin et des jambes des hippos) ; `epaisseur` = rayon du tube ;
+    // `vitesse` ≈ 30°/s (un quart de tour en ≈ 3 s, P1 68-71 s), sens des aiguilles d'une montre vu du dessus (le seul vu).
+    // Tout l'anneau tue, radeau ou hippo (piques, config `piques.tuent`) : on passe dans la moitié ouverte, on attend au
+    // milieu que l'arc soit passé derrière, puis on sort par l'avant.
+    anneau: { rayon: 3.2, epaisseur: 0.24, hauteur: 0.45, piques: 0.3, piqueRayon: 0.1, ecart: 0.42, segments: 14, vitesse: 30 },
     plaque: { longueur: 3.3, hauteur: 1.0, epaisseur: 0.22, bas: 0.25, poteau: 0.32, poteauHaut: 1.5, clou: 0.22, clouRayon: 0.1, rangs: 3, ecart: 0.38, ferme: 10, ouvert: 75, periode: 10 },
     // Les hippos sont touchés eux aussi (une capsule autour de chacun, attachée au radeau) : poussés par un obstacle sans
     // piques, ils glissent le long du bord (m/s).
@@ -496,11 +495,19 @@ export const CONFIG = {
   // du centre du radeau dans l'image (hippos compris) : les joueurs ne sont jamais coupés aux bords.
   camera: {
     champ: 55,            // angle de vue (degrés, en hauteur)
-    distance: 7.5,        // PROVISOIRE : du radeau à la caméra (m) ; plus petit = zoom plus serré
+    distance: 9,          // du radeau à la caméra (m), valeur retenue par l'utilisateur au curseur (SPEC.md §37 ; 7,5 au §36)
     angle: 31,            // pente de la caméra au-dessus du radeau (degrés) : celle d'avant le §36 (9 m derrière, 5,5 m au-dessus)
     visee: 0.28,          // elle regarde devant le radeau, à visee × distance (m) : 3 m à 10,5 m, comme avant le §36
     garderLarge: 2.6,     // PROVISOIRE : demi-largeur toujours visible autour du centre du radeau (m) : radeau 1,5 m + hippos penchés
     souplesse: 3,         // vitesse à laquelle la caméra suit (plus = plus raide)
+    // Obstacle entre le radeau et la caméra (SPEC.md §37, tout PROVISOIRE) : à chaque image, 5 rayons partent de `pivot` m
+    // au-dessus du radeau vers la caméra (au milieu, et décalés de `ecart` m : [à droite et à gauche, en haut et en bas] :
+    // un obstacle juste à côté de la caméra remplirait le bord de l'image) ; s'ils
+    // touchent un obstacle dessiné, la caméra se rapproche sur cette ligne jusqu'à `marge` m avant lui (jamais à moins de
+    // `min` m du radeau), en douceur : elle rentre à `rentre` par seconde et ressort, une fois libre, à `ressort` par seconde.
+    // Et 5 rayons partent de la caméra vers les coins et le milieu de l'image, sur `proche` m : un obstacle si près qu'il
+    // remplirait un coin de l'image la fait avancer d'autant.
+    gene: { pivot: 1, ecart: [1.4, 0.8], marge: 0.6, min: 2.2, rentre: 9, ressort: 1.5, proche: 2.5 },
   },
 
   // ---------- Affichage (pensé pour les vieilles télés) ----------

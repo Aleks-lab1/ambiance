@@ -440,8 +440,53 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
   // `angle` degrés : en arrière LE LONG DU CHEMIN (dans un virage, elle reste au-dessus du chenal), décalée sur le côté
   // comme le radeau, et regarde un peu devant lui dans le sens du chenal (visee × distance). Écran étroit : elle recule
   // juste assez pour garder `garderLarge` m de chaque côté du radeau dans l'image.
+  // Obstacle qui gêne (SPEC.md §37) : on lance des rayons du radeau vers la caméra (config.camera.gene) ; s'ils touchent
+  // un obstacle dessiné, la caméra se rapproche en douceur sur cette ligne (`libre` = où elle serait sans obstacle).
   const cam = rendu.camera, vise = new THREE.Vector3(), voulu = new THREE.Vector3(), cible = new THREE.Vector3();
-  let camNeuve = true;
+  const libre = new THREE.Vector3(), pivot = new THREE.Vector3(), versCam = new THREE.Vector3(), bout = new THREE.Vector3();
+  const cote = new THREE.Vector3(), dessus = new THREE.Vector3(), pres = new THREE.Vector3(), rayons = new THREE.Raycaster(), boite = new THREE.Box3();
+  // Les obstacles dessinés, avec une boule qui les contient (centre c, rayon r) pour ne tester que ceux qui sont près :
+  // un obstacle qui bouge (groupe) tourne autour de sa place, la boule part de là ; un obstacle fixe garde sa boîte. Les
+  // obstacles bas (rouleaux, îlots, croix, anneaux…) ne peuvent pas gêner la caméra : ils ne sont pas testés.
+  const geneurs = [];
+  for (const o of rendu.scene.children) {
+    if (!o.userData.obstacle) continue;
+    boite.setFromObject(o);
+    const centre = boite.getCenter(new THREE.Vector3());
+    if (boite.max.y - niveau.eau(centre.x, centre.z) < 1.5) continue;
+    if (o.isGroup) {
+      const c = o.position.clone(); let r = 0;
+      for (const x of [boite.min.x, boite.max.x]) for (const y of [boite.min.y, boite.max.y]) for (const z of [boite.min.z, boite.max.z]) r = Math.max(r, Math.hypot(x - c.x, y - c.y, z - c.z));
+      geneurs.push({ o, c, r: r + 1 });
+    } else geneurs.push({ o, c: centre, r: boite.max.distanceTo(boite.min) / 2 + 1 });
+  }
+  let camNeuve = true, rapproche = 1;
+  /** Distance libre (m) du pivot vers la caméra (versCam, sur `dist` m) : jusqu'au premier obstacle touché par les rayons. */
+  function degage(dist) {
+    const G = cfg.camera.gene, proches = [];
+    for (const g of geneurs) if (g.c.distanceTo(pivot) < dist + g.r) proches.push(g.o);
+    if (!proches.length) return dist;
+    cote.crossVectors(versCam, cam.up).normalize(); dessus.crossVectors(cote, versCam).normalize();
+    let f = 1;
+    for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      bout.copy(pivot).addScaledVector(versCam, dist).addScaledVector(cote, a * G.ecart[0]).addScaledVector(dessus, b * G.ecart[1]).sub(pivot);
+      const l = bout.length(); rayons.set(pivot, bout.divideScalar(l)); rayons.far = l;
+      const t = rayons.intersectObjects(proches, true)[0];
+      if (t) f = Math.min(f, t.distance / l);
+    }
+    const libreD = f < 1 ? f * dist - G.marge : dist;
+    // Un obstacle tout près de la caméra, dans l'image mais pas sur la ligne : rayons de la caméra vers les 4 coins de
+    // l'image et le milieu, sur `proche` m ; touché à h m → elle avance de (proche − h) m.
+    const tY = Math.tan((cam.fov * Math.PI) / 360), tX = tY * cam.aspect;
+    pres.copy(pivot).addScaledVector(versCam, libreD);
+    let avance = 0;
+    for (const [a, b] of [[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      rayons.set(pres, bout.set(a * tX, b * tY, -1).normalize().applyQuaternion(cam.quaternion)); rayons.far = G.proche;
+      const t = rayons.intersectObjects(proches, true)[0];
+      if (t) avance = Math.max(avance, G.proche - t.distance);
+    }
+    return libreD - avance;
+  }
   /** Distance de la caméra au radeau (m) : le réglage, ou plus si l'image est trop étroite pour le radeau et les hippos. */
   function distanceCamera() {
     const c = cfg.camera, largeur = Math.tan((cam.fov * Math.PI) / 360) * cam.aspect; // demi-largeur vue à 1 m
@@ -453,7 +498,14 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     const arriere = surChemin(suiviVue.s - D * Math.cos(a), suiviVue.d), ici = surChemin(suiviVue.s);
     voulu.set(arriere.x, Math.max(pos.y, niveau.eau(pos.x, pos.z)) + D * Math.sin(a), arriere.z);
     const k = premier ? 1 : 1 - Math.exp(-c.souplesse * dt);
-    cam.position.lerp(voulu, k);
+    libre.lerp(voulu, k);
+    // Obstacle entre le radeau et la caméra : elle se rapproche en douceur (vite pour rentrer, lentement pour ressortir).
+    const G = c.gene;
+    pivot.set(pos.x, pos.y + G.pivot, pos.z);
+    versCam.subVectors(libre, pivot); const dist = Math.max(0.01, versCam.length()); versCam.divideScalar(dist);
+    const voulue = Math.min(1, Math.max(G.min, degage(dist)) / dist);
+    rapproche = premier ? voulue : rapproche + (voulue - rapproche) * (1 - Math.exp(-(voulue < rapproche ? G.rentre : G.ressort) * dt));
+    cam.position.copy(pivot).addScaledVector(versCam, dist * rapproche);
     const devant = c.visee * D;
     vise.lerp(cible.set(pos.x + ici.tx * devant, pos.y + 0.5, pos.z + ici.tz * devant), k);
     cam.lookAt(vise);
@@ -715,7 +767,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     obstacles: () => niveau.obstacles.etat(tempsPas),
     allerAuPoint,
     /** Tests : caméra (distance au radeau utilisée, m ; position). */
-    camera: () => ({ distance: distanceCamera(), x: cam.position.x, y: cam.position.y, z: cam.position.z }),
+    camera: () => ({ distance: distanceCamera(), x: cam.position.x, y: cam.position.y, z: cam.position.z, rapproche, reelle: cam.position.distanceTo(pivot) }),
     /** Tests : l'éclatement en cours (null sinon) : temps écoulé, cause ({ obstacle, par : 'radeau' | 'hippo' }), morceaux (en l'air / dans l'eau), hippos (hauteur, eau). */
     eclatement: () => eclatement && {
       t: eclatement.t, cause, radeauVisible: visuel.visible, morceaux: eclatement.morceaux.length, morceauxDansLEau: eclatement.morceaux.filter((o) => o.dans).length,

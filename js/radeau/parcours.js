@@ -104,26 +104,27 @@ export const PARCOURS = {
     // (P1 10-13 s) : 16 m, 2,5 radeaux, rouleaux des deux côtés ; on attend devant lui (8,5 m), on passe dessous.
     { droit: 16 },                           // 45
     // ---- 4c. Passage au décor du CIEL (P1 64-66) : les berges s'arrêtent, l'eau s'élargit en entonnoir au bord du vide
-    // (piliers de roche, brume en bas, rebord turquoise bas), descend et se resserre en chenal étroit (≈ 1,5 radeau) avec
-    // du courant. `ciel` : décor du ciel (pas de sol, rebord turquoise au lieu de la bande orange et du bambou).
-    // Transition adoucie (SPEC.md §36, l'utilisateur la trouvait trop brusque) : entonnoir de 10 m au lieu de 7 (pente
-    // ≈ 4° au lieu de 8°), resserrement sur 9 m au lieu de 6 : la largeur, la pente et le courant changent moins vite.
-    { droit: 10, largeur: 12, descente: 0.7, toboggan: true, ciel: true }, // 46 : l'entonnoir
-    { droit: 9, largeur: 4.5, descente: 1.1, toboggan: true, ciel: true }, // 47 : il se resserre
-    { droit: 14, descente: 1.5, toboggan: true, ciel: true },            // 48 : début du chenal du ciel, 1er demi-anneau
-    // ---- 4d. Toboggan du ciel (P1 66-82, SPEC.md §36) : très étroit (≈ 1,5 radeau), presque droit avec de légères
-    // courbes, courant tout du long (traînées blanches), au moins 4 demi-anneaux à piques qui tournent autour du chenal
-    // (P1 66-70, 71-74, 75-77, 78-81 : un toutes les 3-4 s), puis le virage à gauche du point 4 (≈ 90°, flèches orange sur
-    // l'eau, pas de portique vu : P1 82-83). Longueurs et pentes PROVISOIRES : ≈ 20 m entre deux anneaux (3 à 4 s à
-    // notre vitesse sur un toboggan), pente douce (≈ 5°).
-    { virage: 25, rayon: 20, descente: 1, toboggan: true, ciel: true },  // 49 : légère courbe à gauche
-    { droit: 12, descente: 1.2, toboggan: true, ciel: true },            // 50 : 2e demi-anneau
-    { virage: -35, rayon: 18, descente: 1, toboggan: true, ciel: true }, // 51 : légère courbe à droite
-    { droit: 12, descente: 1.2, toboggan: true, ciel: true },            // 52 : 3e demi-anneau
-    { virage: 20, rayon: 20, descente: 0.8, toboggan: true, ciel: true }, // 53 : légère courbe à gauche
-    { droit: 10, descente: 1, toboggan: true, ciel: true },              // 54 : 4e demi-anneau
-    { virage: 90, rayon: 6, descente: 0.6, toboggan: true, ciel: true }, // 55 : virage à gauche du point 4
-    { droit: 16, descente: 0.8, toboggan: true, ciel: true },            // 56 : PROVISOIRE, la section 5 viendra ici
+    // (piliers de roche, brume en bas) et se resserre en chenal étroit (≈ 1,5 radeau). `ciel` : décor du ciel (pas de sol,
+    // PAS DE MUR : un liseré turquoise mince et plat au bord de l'eau ; à côté, on tombe dans le vide = une mort).
+    // SPEC.md §37 (retours de l'utilisateur sur ses captures) : le chenal du ciel est PLAT (plus de `descente`) et sans mur.
+    // Le courant reste une force de l'eau : `toboggan: 0.25` = un quart du courant des toboggans (`eau.courant.vitesse`,
+    // 6,6 m/s → ≈ 1,7 m/s), PROVISOIRE : dans la vidéo, le radeau attend plusieurs secondes à l'intérieur d'un demi-anneau
+    // (P1 70-73 s) ; avec tout le courant, il ne pourrait pas s'y arrêter.
+    { droit: 10, largeur: 12, toboggan: 0.25, ciel: true },  // 46 : l'entonnoir
+    { droit: 9, largeur: 4.5, toboggan: 0.25, ciel: true },  // 47 : il se resserre
+    { droit: 14, toboggan: 0.25, ciel: true },               // 48 : début du chenal du ciel, 1er demi-anneau
+    // ---- 4d. Chenal du ciel (P1 66-82, SPEC.md §37) : très étroit (≈ 1,5 radeau), presque droit avec de légères courbes,
+    // traînées blanches, au moins 4 demi-anneaux couchés à plat qui tournent comme un balai autour d'un axe vertical au
+    // milieu du chenal (P1 66-70, 71-74, 75-77, 78-81), puis le virage à gauche du point 4 (≈ 90°, flèches orange sur
+    // l'eau, pas de portique vu : P1 82-83). Longueurs PROVISOIRES : ≈ 20 m entre deux anneaux.
+    { virage: 25, rayon: 20, toboggan: 0.25, ciel: true },   // 49 : légère courbe à gauche
+    { droit: 12, toboggan: 0.25, ciel: true },               // 50 : 2e demi-anneau
+    { virage: -35, rayon: 18, toboggan: 0.25, ciel: true },  // 51 : légère courbe à droite
+    { droit: 12, toboggan: 0.25, ciel: true },               // 52 : 3e demi-anneau
+    { virage: 20, rayon: 20, toboggan: 0.25, ciel: true },   // 53 : légère courbe à gauche
+    { droit: 10, toboggan: 0.25, ciel: true },               // 54 : 4e demi-anneau
+    { virage: 90, rayon: 6, toboggan: 0.25, ciel: true },    // 55 : virage à gauche du point 4
+    { droit: 16, toboggan: 0.25, ciel: true },               // 56 : PROVISOIRE, la section 5 viendra ici
   ],
   depart: 3,             // le radeau est lâché ici (s, m), au milieu du bassin
   titre: 11,             // écran titre : le radeau est posé ici, juste après le portique « DÉPART » (qu'on voit derrière lui)
@@ -257,10 +258,10 @@ PARCOURS.obstacles = [
   { type: 'pendule', s: S[45] + 8.5 },   // 8,5 m de ligne droite avant (on y attend le bon moment), 7,5 m après
   { type: 'rouleau', cote: 1, de: S[45], a: fin(45) },
   { type: 'rouleau', cote: -1, de: S[45], a: fin(45) },
-  // 4d. Toboggan du ciel (vidéo P1 66-81 s, SPEC.md §36) : 4 demi-anneaux à piques qui tournent autour du chenal comme
-  // une roue, sens alterné, décalés d'un quart de tour (PROVISOIRE : mouvement exact inconnu).
-  { type: 'anneau', s: S[48] + 8, sens: 1 },
-  { type: 'anneau', s: S[50] + 6, sens: -1, phase: 90 },
-  { type: 'anneau', s: S[52] + 6, sens: 1, phase: 180 },
-  { type: 'anneau', s: S[54] + 5, sens: -1, phase: 270 },
+  // 4d. Chenal du ciel (vidéo P1 66-81 s, SPEC.md §37) : 4 demi-anneaux couchés à plat, axe au milieu du chenal, qui
+  // tournent dans le sens des aiguilles d'une montre vu du dessus (le seul vu dans la vidéo), décalés d'un quart de tour.
+  { type: 'anneau', s: S[48] + 8 },
+  { type: 'anneau', s: S[50] + 6, phase: 90 },
+  { type: 'anneau', s: S[52] + 6, phase: 180 },
+  { type: 'anneau', s: S[54] + 5, phase: 270 },
 ];
