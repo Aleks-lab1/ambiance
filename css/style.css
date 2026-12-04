@@ -1831,6 +1831,12 @@ body.tv-mode #toasts { top: auto; bottom: 24px; font-size: clamp(15px, 1.2vw, 26
 .r3d-fps small { font-size: 13px; font-weight: 800; opacity: .7; }
 .r3d-fps span { font-size: 11px; font-weight: 700; opacity: .75; }
 .r3d-ligne span { opacity: .7; font-weight: 700; }
+/* Curseurs de calibration (?debug=1, SPEC.md §34) : seuls éléments du panneau qu'on touche. */
+.r3d-curseurs { display: grid; gap: 4px; margin-top: 4px; padding-top: 6px; border-top: 1px solid rgba(43, 31, 69, .15); pointer-events: auto; }
+.r3d-curseur { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 10px; cursor: pointer; }
+.r3d-curseur span { opacity: .7; font-weight: 700; }
+.r3d-curseur b { font-size: 13px; }
+.r3d-curseur input { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: #2b1f45; touch-action: pan-x; }
 .r3d-lacher { position: absolute; left: 12px; top: 12px; }
 /* Commandes du joueur : joystick en bas à gauche, gros bouton (péter, à maintenir) en bas à droite. */
 .r3d-stick { position: absolute; left: 18px; bottom: 18px; width: 132px; height: 132px; border-radius: 50%; touch-action: none; cursor: grab;

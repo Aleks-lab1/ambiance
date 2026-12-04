@@ -7,7 +7,8 @@
 //     · l'écran tactile : le joystick et le gros bouton à l'écran pilotent le joueur 1.
 // - Pause (SPEC.md §27) : touche Échap ou bouton Start d'une manette → onPause() (le bouton à l'écran est dans hud.js).
 // - Retour au dernier point de passage : touche R (config.parcours.retour.touche) → onRetour() (bouton tactile : hud.js).
-// - Outils de réglage, cachés par défaut (adresse avec ?debug=1) : panneau de mesures et bouton « Relâcher le radeau ».
+// - Outils de réglage, cachés par défaut (adresse avec ?debug=1) : panneau de mesures, curseurs de calibration (puissance
+//   des pets, vitesse du courant, période du pendule : SPEC.md §34) et bouton « Relâcher le radeau ».
 // Aucune jauge à l'écran : la jauge de gaz est sur chaque personnage (ses fesses rougissent).
 import { h, setText } from '../ui.js';
 
@@ -26,6 +27,22 @@ export function creerInterface(conteneur, { cfg, nbJoueurs = 1, onLacher, onPaus
     ligne('etat', 'Radeau'), ligne('hauteur', 'Fond / eau'), ligne('vitesse', 'Vitesse verticale'), ligne('glisse', 'Vitesse sur l\'eau'),
     ligne('tourne', 'Rotation'), ligne('penche', 'Inclinaison'), ligne('pas', 'Pas physiques/s'), ligne('resolution', 'Résolution'));
   const relacher = h('button', { class: 'btn btn-soft btn-sm r3d-lacher', onclick: () => onLacher() }, 'Relâcher le radeau');
+  // Curseurs de calibration (SPEC.md §34) : ils changent la config EN DIRECT, en pleine partie ; la valeur est affichée à
+  // côté, pour la noter puis l'écrire dans config.js. Rien n'est gardé : la page rechargée reprend les valeurs de config.js.
+  const curseur = (nom, min, max, pas, lire, ecrire, texte) => {
+    const val = h('b');
+    const montrer = () => setText(val, texte(lire()));
+    const champ = h('input', { type: 'range', min, max, step: pas, 'aria-label': nom, value: lire(),
+      oninput: (e) => { ecrire(Number(e.target.value)); montrer(); },
+      onchange: (e) => e.target.blur() }); // rendre les flèches du clavier au jeu (joueur 2)
+    montrer();
+    return h('label', { class: 'r3d-curseur' }, h('span', null, nom), val, champ);
+  };
+  const curseurs = h('div', { class: 'r3d-curseurs' },
+    curseur('Puissance des pets', 0.5, 3, 0.05, () => cfg.pets.puissance, (v) => { cfg.pets.puissance = v; }, (v) => `× ${v.toFixed(2)}`),
+    curseur('Vitesse du courant', 0, 8, 0.1, () => cfg.eau.courant.vitesse, (v) => { cfg.eau.courant.vitesse = v; }, (v) => `${v.toFixed(1)} m/s`),
+    curseur('Période du pendule', 3, 16, 0.5, () => cfg.obstacles.pendule.periode, (v) => { cfg.obstacles.pendule.periode = v; }, (v) => `${v.toFixed(1)} s`));
+  panneau.append(curseurs);
 
   // ---------- Écran tactile (joueur 1) : joystick qui ne bouge qu'à l'horizontale, gros bouton maintenu ----------
   const bouton = h('div', { class: 'r3d-knob' });

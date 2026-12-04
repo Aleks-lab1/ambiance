@@ -291,7 +291,7 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
    * (piques), son moyeu pousse seulement.
    */
   function croix(o) {
-    const C = O.croix, p = ou(o), y0 = p.y + C.hauteur, w = ((C.vitesse * Math.PI) / 180) * (o.sens || 1), ph = ((o.phase || 0) * Math.PI) / 180;
+    const C = O.croix, p = ou(o), y0 = p.y + C.hauteur, vit = o.vitesse ?? C.vitesse, w = ((vit * Math.PI) / 180) * (o.sens || 1), ph = ((o.phase || 0) * Math.PI) / 180;
     const angle = (t) => ph + w * t;
     let aAvant = angle(0), aApres = aAvant;
     const corps = monde.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(p.x, y0, p.z).setRotation(qY(aAvant)));
@@ -327,7 +327,7 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
       /** Tests : angle (degrés), vitesse (degrés/s, signe = sens), longueur d'un bras depuis le centre, rayon de collision. */
       etat() {
         const r = corps.translation();
-        return { type: 'croix', s: o.s, x: r.x, y: r.y, z: r.z, angle: ((((aApres * 180) / Math.PI) % 360) + 360) % 360, vitesse: C.vitesse * (o.sens || 1), bras: C.bras, rayon: rCol };
+        return { type: 'croix', s: o.s, x: r.x, y: r.y, z: r.z, angle: ((((aApres * 180) / Math.PI) % 360) + 360) % 360, vitesse: vit * (o.sens || 1), bras: C.bras, rayon: rCol };
       },
     };
   }
@@ -470,9 +470,17 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
   function pendule(o) {
     const P = O.pendule, p = chemin.a(o.s), H = p.y + P.bras + P.bas; // H : hauteur de l'axe (au-dessus de l'eau de P.bras + P.bas)
     const long = p.largeur - 2 * P.marge;                         // longueur du rondin : la largeur du chenal moins les marges
-    const amp = (P.amplitude * Math.PI) / 180, w = (2 * Math.PI) / P.periode, ph = ((o.phase || 0) * Math.PI) / 180;
+    const amp = (P.amplitude * Math.PI) / 180, ph = ((o.phase || 0) * Math.PI) / 180;
     const tx = Math.sin(p.cap), tz = Math.cos(p.cap);              // sens du chenal (+ = vers l'avant du parcours)
-    const angle = (t) => amp * Math.sin(w * t + ph);               // > 0 : parti vers l'avant
+    // Phase avancée pas à pas (et non 2π t / période) : la période (config) peut changer en pleine partie (curseur du
+    // panneau ?debug=1) sans que le rondin saute d'un coup ; même mouvement qu'avant tant qu'elle ne change pas.
+    let phase = null, tPhase = 0;
+    const angle = (t) => {                                         // > 0 : parti vers l'avant
+      if (phase === null || t < tPhase) phase = ((2 * Math.PI) / P.periode) * t + ph;
+      else phase += ((2 * Math.PI) / P.periode) * (t - tPhase);
+      tPhase = t;
+      return amp * Math.sin(phase);
+    };
     const centre = (th) => ({ x: p.x + tx * P.bras * Math.sin(th), y: H - P.bras * Math.cos(th), z: p.z + tz * P.bras * Math.sin(th) });
     let thAvant = angle(0), thApres = thAvant;
     const corps = monde.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(centre(thAvant).x, centre(thAvant).y, centre(thAvant).z)

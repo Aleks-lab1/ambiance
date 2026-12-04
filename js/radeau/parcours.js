@@ -33,12 +33,13 @@ export const PARCOURS = {
     // gauche (bouées), long virage à gauche (≈ 180°), ligne droite du point 1 (≈ 2 radeaux).
     // ORDRE DEMANDÉ PAR L'UTILISATEUR (SPEC.md §33, difficulté progressive) : dans la vidéo, le pendule est dans cette
     // ligne droite de 16 m ; chez nous, une seule croix qui tourne, dans une baie creusée à DROITE (la berge gauche ne
-    // bouge pas : la section 2 passe à 1,7 m derrière elle) ; on passe à gauche, sans attendre. Le pendule est en section 4.
+    // bouge pas : la section 2 passe à 1,7 m derrière elle) ; la croix est au milieu de l'eau de la baie (§34) : on passe
+    // d'un côté ou de l'autre en évitant ses bras. Le pendule est en section 4.
     // Pour revenir à l'ordre de la vidéo : remettre { droit: 16 } à la place des morceaux 7 à 10 et le pendule à S[7] + 8.5.
     { virage: -90, rayon: 4.2 },
     { droit: 4 },                                    // 7 : ligne droite (début)
     { droit: 3, largeur: 13.7, decale: -3.1 },       // 8 : la baie s'ouvre à droite (berge gauche à 3,75 m, sans bouger)
-    { droit: 7.3 },                                  // 9 : la croix tourne dans la baie
+    { droit: 7.3 },                                  // 9 : la croix tourne au milieu de la baie
     { droit: 1.7, largeur: 7.5, decale: 0 },         // 10 : fin de la baie
     { virage: -35, rayon: 5 },
     { droit: 0.5 },
@@ -149,11 +150,13 @@ PARCOURS.obstacles = [
   // 1c. Virage à droite autour d'un rocher gris posé dans l'angle (vidéo P1 9-10 s), rouleaux sur la berge extérieure.
   { type: 'rocher', s: milieu(6), cote: -1, bord: 0.5, taille: 1.4 },
   { type: 'rouleau', cote: 1, de: S[6] + 0.5, a: fin(6) },
-  // Ligne droite du pendule de la vidéo (P1 10-13 s) : chez nous, une croix qui tourne dans une baie à droite (ordre
-  // demandé, SPEC.md §33). Moyeu à 5,97 m à droite du milieu : ses bras (3,67 m avec les piques) laissent toujours au moins
-  // 5 m de passage jusqu'aux rouleaux de gauche, et passent à 0,3 m de la berge de la baie. Elle tourne dans le sens qui
-  // ramène ses bras vers l'aval côté passage (sens -1).
-  { type: 'croix', s: S[9] + 3.6, d: -5.97, sens: -1 },
+  // Ligne droite du pendule de la vidéo (P1 10-13 s) : chez nous, une croix qui tourne dans la baie (ordre demandé,
+  // SPEC.md §33). Retour de l'utilisateur (§34) : « beaucoup trop de côté, aucun challenge » → moyeu AU MILIEU de l'eau
+  // de la baie (le décalage du milieu de l'eau, -3,1 m) : on passe d'un côté ou de l'autre en évitant ses bras. À gauche,
+  // entre ses bras et les rouleaux, il faut passer entre deux bras : un joueur seul qui part au hasard réussit ≈ 1 fois
+  // sur 2 (pilote automatique : 11 sur 20). À droite, bien plus dur : la baie se referme juste après la croix, il faut
+  // tourner court derrière ses bras (pilote automatique : 0 sur 20). Vitesse et sens inchangés (20°/s, sens -1).
+  { type: 'croix', s: S[9] + 3.6, d: -3.1, sens: -1 },
   { type: 'rouleau', cote: 1, de: S[7], a: fin(10) },
   { type: 'rouleau', cote: -1, de: S[7] + 1, a: fin(7) - 0.3 },
   // S droite puis gauche avec des bouées rouges à piques (vidéo P1 12-16 s), rouleaux à droite, un rocher dans l'angle

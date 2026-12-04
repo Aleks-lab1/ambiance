@@ -1717,3 +1717,139 @@ décor du ciel dès 312,3 (entonnoir), chenal étroit dès 325,3 ; arrivée PROV
 ### Questions à l'utilisateur
 Aucune question bloquante. À ton avis en jouant : la place du pendule (juste avant le ciel), la difficulté des plaques
 à clous (rythme 10 s), le décor du ciel.
+
+## 34. Calibration des pets (avant de continuer la construction) : un seul réglage de puissance, curseurs en direct, rythmes rééquilibrés
+
+### Retour de l'utilisateur après y avoir joué
+- **Section 1 : la croix est beaucoup trop sur le côté, aucun défi.** La mettre **au milieu du chenal** : on passe d'un
+  côté ou de l'autre en évitant ses bras. Elle doit rester plus facile que les obstacles suivants : **environ une réussite
+  sur deux** pour un joueur seul qui arrive à un moment au hasard.
+- **Plaques à clous : très bien, ne pas les changer.**
+- **Pendule : impossible à passer.** Le vrai problème : **les pets sont trop faibles en général.**
+- Étape de calibration demandée :
+  1. toute la puissance des pets derrière **un seul réglage** (multiplicateur) dans `config.js`, d'abord à **≈ ×1,5** ;
+  2. dans le panneau `?debug=1`, des **curseurs pour régler en direct** : puissance des pets, vitesse du courant, période
+     du pendule, avec leurs valeurs affichées (l'utilisateur les donnera quand il aura trouvé les bonnes) ;
+  3. refaire tourner le pilote automatique sur tous les obstacles déjà construits (1 et 4 joueurs), tableau avant /
+     après ; rééquilibrer les rythmes (pendule, pilon, portes, croix, plaques) pour que chacun reste **passable seul
+     environ une fois sur trois**, sauf la croix de la section 1 (**une fois sur deux**) ; remettre le pendule à un rythme
+     proche de la vidéo (**5 à 6 s**) si ça reste passable ;
+  4. ne pas reconstruire les sections : donner seulement les **nouveaux temps estimés par section**.
+- **Ne pas passer à la partie 2 de l'étape 5** avant d'avoir essayé la nouvelle puissance avec les curseurs.
+
+### 1. Un seul réglage de puissance (`config.js`, `pets.puissance`)
+- `pets.puissance = 1.5` (PROVISOIRE, valeur de départ demandée). La poussée d'un pet maintenu est
+  `pets.force × pets.puissance` (290 N × 1,5 = 435 N par joueur) ; rien d'autre ne change (durée avant le blocage, poids,
+  frottement de l'eau, place des joueurs). La poussée est proportionnelle : à ×1,5, après 1 s de pet, le radeau va
+  **1,5 fois plus vite** (mesuré : rapport 1,50).
+- Vitesse de pointe en ligne droite (frottement de l'eau) : un joueur seul ≈ **2,3 à 2,8 m/s** (1,5 à 1,9 m/s à ×1) ; à 4,
+  la vitesse est surtout limitée par les virages (le pilote automatique doit ralentir à 2,5-3,2 m/s pour ne pas toucher
+  les piques).
+
+### 2. Curseurs de calibration (panneau `?debug=1` : `/?debug=1#/radeau` ou `#/radeau?debug=1`)
+En bas du panneau de mesures, trois curseurs avec leur valeur à côté :
+
+| Curseur | Plage | Valeur de départ (`config.js`) | Ce qu'il change |
+|---|---|---|---|
+| Puissance des pets | × 0,50 à × 3,00 (pas 0,05) | × 1,50 | `pets.puissance` |
+| Vitesse du courant | 0 à 8 m/s (pas 0,1) | 3,5 m/s | `eau.courant.vitesse` (toboggans de la section 3 et du ciel) |
+| Période du pendule | 3 à 16 s (pas 0,5) | 9,0 s | `obstacles.pendule.periode` |
+
+- Le changement agit **tout de suite**, en pleine partie. Le pendule **ne saute pas** quand on change sa période : il
+  continue depuis sa position, à sa nouvelle allure (test : moins de 2,5° d'une image à l'autre, son allure normale).
+- Les valeurs **ne sont pas enregistrées** : en rechargeant la page, on revient à celles de `config.js`. Il suffit de me
+  donner les trois valeurs affichées, je les mets dans `config.js`.
+- Sans `?debug=1`, ni le panneau ni les curseurs n'apparaissent.
+
+### 3. Croix de la section 1 : au milieu de la baie
+- Le moyeu est maintenant **au milieu de l'eau de la baie** (`d: -3.1`, le décalage de la baie ; il était à 5,97 m à
+  droite). La baie, sa longueur (16 m pour toute la ligne droite) et les points de passage ne bougent pas. Même croix
+  (4 bras à piques de 3,2 m, 20°/s, même sens).
+- **À gauche** (entre ses bras et les rouleaux à piques de la berge gauche) : il faut passer quand aucun bras n'est de ce
+  côté. Pilote automatique, un joueur seul arrivant à un moment au hasard : **11 réussites sur 20** (≈ une sur deux,
+  comme demandé) ; à 4 joueurs, 6 sur 20 (le radeau avec ses 4 hippos est plus large).
+- **À droite** : possible, mais bien plus dur : la baie se referme 1,7 m après la croix, il faut tourner court juste après
+  ses bras (pilote automatique : 0 sur 20, seul comme à 4). Je n'ai pas cherché à l'équilibrer : la gauche est le passage
+  « normal », la droite un passage risqué.
+- Essais écartés (pour la trace) : baie plus étroite, ou sans rouleaux : on passait presque toujours (trop facile) ou
+  presque jamais.
+
+### 4. Taux de réussite au pilote automatique : avant / après
+**Méthode** : le radeau est posé à l'arrêt avant l'obstacle ; il part à un moment **au hasard** dans le mouvement de
+l'obstacle (20 départs répartis sur une période) et suit une trajectoire fixe, à fond. Réussi = passé sans éclater.
+**Attention : le pilote automatique est un joueur « parfait »** (il vise juste, ne se trompe jamais de bouton, ne glisse
+pas trop loin) : ses taux sont des **plafonds**. Exemple : avant la calibration, il passait le pendule 7 fois sur 20 seul,
+alors qu'en jouant tu le trouvais impossible.
+
+| Obstacle | Avant (×1, anciens rythmes) seul / à 4 | ×1,5, anciens rythmes seul / à 4 | **Après (×1,5, nouveaux rythmes)** seul / à 4 |
+|---|---|---|---|
+| Croix de la section 1 | 20/20 / 20/20 (sur le côté : aucun défi) | 20/20 / 20/20 | **11/20 / 6/20** (au milieu, passage à gauche) |
+| Pilon (section 2) | 4/20 / 9/20 (12 s) | 6/20 / 10/20 | **6/20 / 10/20** (12 s, inchangé) |
+| Portes en « Λ » (section 2) | 5/20 / 8/20 (12 s) | 10/20 / 8/20 | **7/20 / 7/20** (10 s) |
+| Croix du bassin (section 3) | 9/20 / 3/20 | 15/20 / 5/20 | **15/20 / 5/20** (inchangées) |
+| Plaque à clous A (section 4) | 6/20 / 8/20 | 7/20 / 8/20 | **7/20 / 8/20** (inchangée) |
+| Plaque à clous B (section 4) | 5/20 / 4/20 | 5/20 / 4/20 | **5/20 / 4/20** (inchangée) |
+| Pendule (section 4) | 7/20 / 16/20 (12 s) | 9/20 / 16/20 | **6/20 / 16/20** (9 s) |
+
+Objectif : ≈ 1 sur 3 seul (≈ 7/20), sauf la croix de la section 1 (≈ 1 sur 2, ≈ 10/20).
+
+### 5. Rythmes choisis (tous PROVISOIRES, mesurés à ×1,5)
+- **Pendule : 9 s** (au lieu de 12 s). Seul, selon sa période (× 1,5) :
+
+  | Période | 5 s | 6 s | 7 s | 8 s | 9 s | 10 s | 11 s | 12 s |
+  |---|---|---|---|---|---|---|---|---|
+  | Réussites seul (sur 20) | 0 | 0 | 2 | 4 | **6** | 6 | 8 | 9 |
+
+  **Le rythme de la vidéo (5 à 6 s) n'est pas passable à ×1,5** : le radeau d'un joueur seul n'a pas le temps de passer
+  sous le rondin pendant qu'il est en haut. À 6 s, il faudrait une puissance d'environ **×2,5** : 6 s → 4/20 à ×2, **10/20
+  à ×2,5**, 12/20 à ×3. À 4 joueurs, à 9-10 s, 16/20. **À essayer avec les curseurs** (puissance ×2,5 et pendule 6 s par
+  exemple), mais ça accélère tout le reste aussi.
+- **Portes en « Λ » : 10 s** (au lieu de 12 s) : à ×1,5, 12 s devenait trop facile seul (10/20). Seul : 8 s → 5/20,
+  **10 s → 7/20**, 12 s → 10/20, 15 s → 13/20. La 2e porte reste décalée d'un quart de période (droite 2,5 s après la 1re).
+- **Pilon : 12 s, inchangé** : 6/20 seul à ×1,5, déjà ≈ 1 sur 3.
+- **Plaques à clous : inchangées** (demande de l'utilisateur) : 7/20 et 5/20 seul.
+- **Croix du bassin de la section 3 : inchangées.** Ce n'est pas un obstacle « à attendre » : il y a toujours un passage
+  libre d'environ 6 m de l'autre côté de chaque croix (slalom, que tu avais trouvé bien au §33). La plus grande puissance
+  rend le slalom plus facile seul (9/20 → 15/20) ; à 4, le radeau est plus large et lent à tourner (5/20). Le changer
+  voudrait dire reconstruire la section (croix plus grandes ou bassin plus étroit) : je ne l'ai pas fait, à toi de dire
+  si c'est nécessaire.
+
+### 6. Nouveaux temps estimés par section (pilote automatique, SANS les attentes aux obstacles qui bougent)
+Obstacles qui bougent retirés (croix, pilon, portes, plaques, pendule), le reste en place (bouées, rouleaux, courant) :
+c'est le temps de trajet à fond. Il faut y ajouter les attentes (en moyenne ≈ une demi-période par obstacle qui bouge).
+
+| Section | Vidéo (groupe de 4, record) | 1 joueur ×1 → **×1,5** | 4 joueurs ×1 → **×1,5** |
+|---|---|---|---|
+| 1 : départ → point 1 (79,7 m) | ≈ 20 s | 57,0 → **40,3 s** | 27,4 → **25,7 s** |
+| 2 : point 1 → point 2 (77,8 m) | 16 s | 57,5 → **38,6 s** | 33,4 → **27,2 s** |
+| 3 : point 2 → point 3 (91,5 m, toboggan) | 19 s | 47,7 → **35,5 s** | 25,2 → **21,0 s** |
+| 4, partie 1 : point 3 → arrivée provisoire (86,3 m) | ≈ 10 s (sans la ligne droite du pendule) | 52,1 → **37,0 s** | 24,5 → **22,4 s** |
+
+- Seul, tout va ≈ **30 % plus vite** (le temps est divisé par ≈ 1,4). À 4, le gain est plus petit (5 à 20 %) : les
+  virages limitent déjà la vitesse (le pilote automatique y ralentit pour ne pas toucher les piques ; dans les virages,
+  plus de puissance ne sert qu'à freiner et à repartir plus vite).
+- À 4, on reste **1,3 à 2 fois plus lent que la vidéo** (record d'un bon groupe, qui frôle les piques là où le pilote
+  automatique garde de la marge). Section 4 : chez nous elle contient en plus la ligne droite du pendule (16 m).
+- Remarque sur la mesure à 4 joueurs : le pilote automatique a deux réglages possibles de vitesse dans les virages (2,5 ou
+  3,2 m/s) ; en section 1, à ×1,5, le réglage prudent touchait une bouée (le radeau à 4 tourne trop tard) : le temps
+  donné est celui du réglage à 3,2 m/s (le même réglage à ×1 donne 27,4 s ; le réglage prudent 32,2 s). Ailleurs : 2,5 m/s.
+  **Les temps à 4 dépendent donc de ±15 % de la façon de piloter.**
+
+### Ce qui n'a pas changé
+- Points de passage (79,7 / 157,6 / 249,0 m), longueurs, largeurs, décor, obstacles fixes, plaques, croix de la section 3,
+  courant (3,5 m/s), durée avant le blocage des fesses, poids des joueurs, caméra, sons.
+- La partie 2 de l'étape 5 (toboggan du ciel aux demi-anneaux, point 4) **n'est pas commencée** (demande de l'utilisateur).
+
+### Vérifié par les tests (`tests/local/radeau3d.test.cjs`)
+- Puissance : un seul multiplicateur, réglé à ×1,5 ; même pet de 1 s, ×1 puis ×1,5 → 1,5 fois plus vite.
+- Curseurs (`?debug=1`) : 3 curseurs avec leur valeur (« × 1.50 », « 3.5 m/s », « 9.0 s ») ; les bouger change les
+  réglages en direct et la valeur affichée ; le pendule suit sa nouvelle période (aller-retour en 5,5 s mesuré) sans
+  sauter ; sans `?debug=1`, pas de curseurs.
+- Avec le même pilote automatique que les mesures (`piloter(page, cas, phi)`, un joueur seul, départ à un moment choisi
+  dans la période de l'obstacle) : **croix de la section 1** (au milieu de l'eau de la baie, il reste plus d'un radeau de
+  chaque côté de ses bras ; passe au bon moment, éclate sur un bras au mauvais), **pilon**, **portes**, **plaque A**,
+  **pendule** (9 s) : chacun passé au bon moment et éclaté au mauvais (cause vérifiée).
+
+### Questions à l'utilisateur
+Aucune question bloquante. Quand tu auras essayé avec les curseurs, donne-moi les trois valeurs (puissance, courant,
+période du pendule) ; je les mets dans `config.js` et je refais les mesures de réussite avec.

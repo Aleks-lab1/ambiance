@@ -83,12 +83,12 @@ export function peserTous(corps, cfg, joueurs, cache) {
 }
 
 /**
- * Le pet pousse le radeau : force continue (config.pets.force) appliquée à la place du joueur, dans la direction où il
+ * Le pet pousse le radeau : force continue (config.pets.force × config.pets.puissance) appliquée à la place du joueur, dans la direction où il
  * regarde : vers le centre, car le radeau est rond.
  * À appeler à chaque pas de physique, après la flottaison (qui remet les forces à zéro).
  */
 export function pousser(corps, cfg, angle) {
-  const p = placeSurBord(angle, cfg), q = corps.rotation(), t = corps.translation(), f = cfg.pets.force;
+  const p = placeSurBord(angle, cfg), q = corps.rotation(), t = corps.translation(), f = cfg.pets.force * cfg.pets.puissance;
   const tourne = (x, y, z) => { // vecteur du repère du radeau → monde (rotation par le quaternion q)
     const ix = q.w * x + q.y * z - q.z * y, iy = q.w * y + q.z * x - q.x * z, iz = q.w * z + q.x * y - q.y * x, iw = -q.x * x - q.y * y - q.z * z;
     return { x: ix * q.w + iw * -q.x + iy * -q.z - iz * -q.y, y: iy * q.w + iw * -q.y + iz * -q.x - ix * -q.z, z: iz * q.w + iw * -q.z + ix * -q.y - iy * -q.x };

@@ -255,8 +255,11 @@ export const monJeuOnline = {
   difficulté progressive : en section 1, une croix dans une baie à droite à la place du pendule ; le pendule va en
   section 4 ; ordre d'origine de la vidéo et retour en arrière notés dans SPEC.md §33) et **section 4, partie 1**
   (lagune aux îlots et plaques à clous, grande étendue, ligne droite du pendule, entrée dans le décor du ciel ; arrivée
-  PROVISOIRE au début du chenal du ciel). Prochaine : section 4, partie 2 (toboggan du ciel aux demi-anneaux, point 4),
-  après validation. Étape faite avant :
+  PROVISOIRE au début du chenal du ciel), puis §34 : **calibration des pets** (un seul multiplicateur `pets.puissance`,
+  ×1,5 ; curseurs de réglage en direct dans le panneau `?debug=1` ; croix de la section 1 au milieu de la baie ; rythmes
+  rééquilibrés au pilote automatique : pendule 9 s, portes 10 s). Prochaine : l'utilisateur essaie la nouvelle puissance
+  avec les curseurs et donne ses valeurs ; puis section 4, partie 2 (toboggan du ciel aux demi-anneaux, point 4), après
+  validation. Étape faite avant :
   **l'interface** (SPEC.md §26 et §27, voir « Interface du radeau » plus bas), après **les sons** (SPEC.md §24, pets
   remplacés par les fichiers de l'utilisateur §25, voir « Sons du radeau » plus bas), le **design 2/2, radeau, eau, écume,
   décor du niveau 1** (§23 : visuel seulement, collisions inchangées ; défauts notés pour l'étape des niveaux et des
@@ -275,7 +278,7 @@ export const monJeuOnline = {
   à 1,4 m, 4 joueurs serrés retournaient le radeau de 120 kg.
   Chacun **glisse le long du bord** avec le joystick (**gauche / droite seulement** : vers sa gauche / sa droite, il regarde le
   centre ; n'importe quel angle ; les joueurs **se traversent**, `joueurs.seTraversent` PROVISOIRE), **pète en maintenant** le
-  bouton (poussée continue `pets.force` appliquée **à sa place**, dans la direction où il regarde = vers le centre car le radeau
+  bouton (poussée continue `pets.force` × **`pets.puissance`** appliquée **à sa place**, dans la direction où il regarde = vers le centre car le radeau
   est rond ; un appui court fait à peine bouger le radeau), et a **sa propre jauge** : ses **fesses rougissent** (pas de jauge à
   l'écran) ; entièrement rouges = bloqué jusqu'au retour de leur couleur (`dureeVidange`, `dureeRecuperation` plus courte).
   Poids `joueurs.masse` = 60 kg PROVISOIRE, ajouté comme **masse** à sa place, jamais comme force (le radeau chavirait en
@@ -300,7 +303,7 @@ export const monJeuOnline = {
   **croix directionnelle** `manette.croix` = boutons 14/15, qui s'ajoute au joystick), clavier de
   secours J1 **A/D** + Espace (A et non Q : réponse de l'utilisateur, §31), J2 flèches + Entrée, J3 F/H + G, J4 J/L + K ; joystick (bas gauche, ne bouge qu'à l'horizontale) et
   bouton « Péter » (bas droite) à l'écran = joueur 1. **Outils de réglage cachés** (panneau, « Relâcher
-  le radeau ») sauf avec `?debug=1` (`/?debug=1#/radeau` ou `#/radeau?debug=1` : `parseHash` ignore la partie `?…` du hash et
+  le radeau », curseurs de calibration) sauf avec `?debug=1` (`/?debug=1#/radeau` ou `#/radeau?debug=1` : `parseHash` ignore la partie `?…` du hash et
   `urlFor` la garde). Le radeau tombe dans l'eau et flotte. Page ouverte par Réglages →
   « 🚢 Radeau 3D (en construction) » (ou `#/radeau`), écran `RADEAU_META` de `app.js` (comme `local`/`online` : pas un jeu du catalogue).
 - Fichiers : `config.js` (**tous les réglages** : physique, radeau, eau, joueurs, pets, caméra, rendu, commentés en français),
@@ -360,8 +363,9 @@ export const monJeuOnline = {
   (pas de toboggan dans la section 1). Obstacles fixes : poteaux de bambou, rouleaux à piques, poteaux sombres, rochers,
   bouées, borne. **Pendule** (§30) : rondin à piques EN TRAVERS du chenal qui balance d'AVANT en ARRIÈRE (± 110°, 12 s,
   bras 5 m), corps **cinématique** (`kinematicPositionBased`, il suit exactement son arc) ; tout en bas il passe au-dessus
-  du radeau (0,3 m) et fauche les hippos ; réglé pour qu'un joueur seul (1,5-1,9 m/s, bloqué par ses fesses après 3 s)
-  puisse passer au bon moment : ne pas l'accélérer sans refaire la mesure. Longueurs calculées avec nos vitesses
+  du radeau (0,3 m) et fauche les hippos ; période 9 s depuis la calibration (§34 : un joueur seul passe 6 départs au
+  hasard sur 20 ; 5-6 s comme dans la vidéo = 0 sur 20 à ×1,5, il faudrait ≈ ×2,5) : ne pas l'accélérer sans refaire la
+  mesure. Sa période peut changer en pleine partie (curseur) : l'angle avance par petits pas (`phase`), sans sauter. Longueurs calculées avec nos vitesses
   (≈ 4,5 m/s en ligne droite à 4, ≈ 3,3 m/s en virage) pour ≈ 20 s jusqu'au point 1 (sans l'attente au pendule).
   Commandes, protections (§30) : touches relâchées quand la fenêtre perd le focus ou que la page est cachée ; joystick
   d'une manette compté seulement après l'avoir vu une fois au milieu (axe bloqué d'un côté = ignoré). Bouton tactile
@@ -373,9 +377,9 @@ export const monJeuOnline = {
   **Pilon** (`obstacles.pilon`, `pilon(o)` de `obstacles.js`) : disque à dents au bout d'un piston, sous une poutre en
   « A » ; le dessous va de 0 à 3,6 m et revient en 12 s (cosinus), corps cinématique. **Portes en « Λ »**
   (`obstacles.porte`, `porte(o)`) : deux barres à piques sous un moyeu à 5,5 m, le « Λ » bascule de ± 30° en travers du
-  chenal en 12 s ; la 2e porte (`phase: 90`) est droite 3 s après la 1re. Rythmes choisis au pilote automatique : un
-  joueur seul passe au bon moment (pilon 3 départs sur 20, portes 5 sur 20), 4 joueurs plus souvent (8 et 9 sur 20) ;
-  ne pas les accélérer sans refaire la mesure. `obstacles.tue(c)` rend le **type** d'obstacle ; l'éclatement garde sa
+  chenal en 10 s (12 s avant la calibration du §34) ; la 2e porte (`phase: 90`) est droite un quart de période (2,5 s)
+  après la 1re. Rythmes choisis au pilote automatique (§34, ×1,5) : un joueur seul passe au bon moment (pilon 6 départs
+  sur 20, portes 7 sur 20), 4 joueurs 10 et 7 sur 20 ; ne pas les accélérer sans refaire la mesure. `obstacles.tue(c)` rend le **type** d'obstacle ; l'éclatement garde sa
   cause (`eclatement().cause` = `{ obstacle, par: 'radeau' | 'hippo' }`).
   **Pente et courant** (§32, PROVISOIRE) : un morceau du chenal peut descendre (`descente`, m) et être un toboggan
   (`toboggan: true`) ; hauteur et courant adoucis sur ± 2 m (`lissage`). **Tout ce qui est sur l'eau suit sa hauteur**
@@ -394,7 +398,9 @@ export const monJeuOnline = {
   passage à 9,5 m : à 8 m, la caméra traversait son panneau.
   **Ordre demandé** (§33, difficulté progressive) : la ligne droite de 16 m de la section 1 = morceaux 7 à 10 (4 m, baie
   qui s'ouvre à droite, `largeur: 13.7, decale: -3.1`, 7,3 m, 1,7 m : même longueur, **points de passage inchangés**),
-  une **croix** dans la baie (moyeu à 5,97 m à droite, ≥ 5 m de passage à gauche, on passe sans attendre) ; le
+  une **croix** au **milieu de l'eau de la baie** (§34, `d: -3.1` = `decale` de la baie ; on passe à gauche entre ses bras
+  et les rouleaux au bon moment : 11 départs au hasard sur 20 seul ; à droite, la baie se referme trop vite : bien plus
+  dur ; vitesse propre possible par croix, `o.vitesse`) ; le
   **pendule** est en section 4 (`S[45] + 8.5`). Revenir à l'ordre de la vidéo : voir §33.
   **Section 4, partie 1** (§33, PROVISOIRE) : lagune 12 m (5 **îlots** `obstacles.ilot` : sable orange bordé de
   turquoise, forme fixe tirée de `o.s`, `convexHull`, ils poussent sans tuer), 2 **plaques à clous** (`obstacles.plaque`,
@@ -702,14 +708,18 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   **section 2** (pilon : place, course, hauteurs ; portes : bascule des deux côtés, moyeu fixe ; un joueur seul passe
   le pilon et les deux portes au bon moment et éclate au mauvais, cause vérifiée ; point 2 : barre, retour) ; **section 3**
   (l'eau ne descend que sur le toboggan ; sans pet, le radeau y avance tout seul, puis s'arrête dans le bassin calme ;
-  3 croix qui tournent dans les deux sens ; croix et rondin font éclater ; point 3 : barre, retour sur l'eau plus basse) ; **ordre demandé et section 4** (§33 : une croix avant le point 1 et le pendule après le point 3 ; la croix de la baie se passe sans attendre à 4 moments ; plaques : place, 10° → 75°, un joueur seul passe la 1re au bon moment et éclate au mauvais ; un îlot pousse sans tuer ; chenal du ciel : le rebord retient le radeau, posé à côté il tombe = une mort, retour au point 3 ; le test du pendule mesure ses hauteurs au-dessus de l'eau de l'endroit, et `recommencer()` remet la course au départ après lui) ; **1 à 4 joueurs** : choix au lancement, positions et couleurs, jauges séparées,
+  3 croix qui tournent dans les deux sens ; croix et rondin font éclater ; point 3 : barre, retour sur l'eau plus basse) ; **ordre demandé et section 4** (§33 : une croix avant le point 1 et le pendule après le point 3 ; §34 : la croix au milieu de la baie, un joueur seul passe à gauche au bon moment et éclate au mauvais ; plaques : place, 10° → 75°, un joueur seul passe la 1re au bon moment et éclate au mauvais ; un îlot pousse sans tuer ; chenal du ciel : le rebord retient le radeau, posé à côté il tombe = une mort, retour au point 3 ; le test du pendule mesure ses hauteurs au-dessus de l'eau de l'endroit, et `recommencer()` remet la course au départ après lui) ; **1 à 4 joueurs** : choix au lancement, positions et couleurs, jauges séparées,
   clavier J1-J4, fausses manettes (`navigator.getGamepads` remplacé, `window.__pads`), joueurs qui se traversent, 4 serrés sans
   chavirer, cas a-d face à face / même côté / côtés voisins / 4 répartis, rotation quand un seul pète) ; **interface**
   (§27 : titre, nombre, choix de l'animal au clavier / souris / doigt / manettes, hippos uniques, barre, chrono, pseudos,
   « ESC Quitter » ou bouton pause, pause Échap / Start, Recommencer, Quitter, arrivée, meilleur temps, Rejouer, hauteur des
   pets = hippo choisi). Pour lancer une partie : `choisir(page, n)` du test (« Jouer », « n joueurs », puis chaque joueur
   appuie deux fois sur sa touche « péter » : Espace, Entrée, G, K) ou `choisirManettes` (bouton A des fausses manettes),
-  puis attendre `window.__radeau`. API : `.placerRadeau(s, d, hauteur)` (pose le radeau sur le chemin), `.retour()`,
+  puis attendre `window.__radeau`. **`piloter(page, cas, phi)`** : pilote automatique d'un joueur seul sur un obstacle qui
+  bouge (`'croix1'`, `'pilon'`, `'portes'`, `'plaqueA'`, `'pendule'`), départ arrêté à la fraction `phi` de sa période
+  (même méthode que les mesures de réussite du §34) → `{ res: 'passé' | 'éclaté' | …, cause, t }`. Tests du §34 :
+  puissance (×1 → ×1,5 = 1,5 fois plus vite) et curseurs du panneau `?debug=1` (valeurs affichées, réglage en direct,
+  pendule qui ne saute pas). API : `.placerRadeau(s, d, hauteur)` (pose le radeau sur le chemin), `.retour()`,
   `.chemin` (`a(s, d)` → x, z, y, pente, courant, tx, tz, nx, nz…), `.eauIci()` (hauteur, pente en degrés, vitesse du
   courant, s sous le radeau), `.course()` (s, d, passes, points, barre, morts, eclatements, eclate,
   progression, ligne), `.eclatement()` (null, ou t, cause, radeauVisible, morceaux, morceauxDansLEau, hippos), `.piques()`
