@@ -406,7 +406,7 @@ export const CONFIG = {
     // les touche à moins de `contact` m. Les autres (bambous, rochers, borne, berges) poussent seulement. PROVISOIRE : la
     // vidéo du record ne montre aucune mort. Un hippo qui touche des piques fait éclater le radeau : gardé par
     // l'utilisateur (SPEC.md §31), PROVISOIRE.
-    piques: { tuent: ['rouleau', 'poteauPiques', 'bouee', 'pendule', 'pilon', 'porte', 'croix', 'rondin', 'plaque', 'anneau'], hippos: true, contact: 0.01 },
+    piques: { tuent: ['rouleau', 'poteauPiques', 'bouee', 'pendule', 'pilon', 'porte', 'croix', 'rondin', 'plaque', 'anneau', 'barriere'], hippos: true, contact: 0.01 },
     // Éclatement (PROVISOIRE, rien de visible dans la vidéo) : le radeau disparaît en `morceaux` (bouts du tube turquoise, du
     // boudin et du plancher) lancés vers l'extérieur (`vitesse` m/s) et vers le haut (`monte` m/s), les hippos sont projetés
     // (`hippoVitesse`, `hippoMonte`), basculent sur le dos (`hippoTourne` rad/s) et tombent à l'eau où ils flottent (pieds
@@ -422,7 +422,13 @@ export const CONFIG = {
     // d'une descente + remontée (s), à régler ici. 12 s : un joueur seul passe s'il part au bon moment (mesuré, SPEC.md §31) ;
     // avec `pets.puissance` ×1,5, il passe ≈ 1 fois sur 3 en partant au hasard (6 sur 20, SPEC.md §34) : inchangé ; à ×2,35
     // et résistance 0,65 : 8 sur 20 (SPEC.md §35) : inchangé.
-    pilon: { rayon: 1.9, epaisseur: 0.7, dents: 16, dent: 0.32, haut: 3.6, bas: 0, poutre: 5.6, periode: 12 },
+    // `ciel` (section 5, SPEC.md §39, PROVISOIRE) : dans le décor du ciel il n'y a pas de berge où planter les poteaux ; la
+    // vidéo (P2 15-18 s) montre des poteaux orange presque droits qui finissent par un pied turquoise à faces orange JUSTE
+    // au bord de l'eau, de chaque côté (dessin seulement, comme les poteaux du canyon). `bout` : bout de la poutre, en m
+    // au-delà du bord de l'eau ; `pied` : centre du pied, en m au-delà du bord ; `hauteurPied` : au-dessus de l'eau ;
+    // `rayonPied`, `longueurPied` : le pied (cylindre couché dans le sens du chenal).
+    pilon: { rayon: 1.9, epaisseur: 0.7, dents: 16, dent: 0.32, haut: 3.6, bas: 0, poutre: 5.6, periode: 12,
+      ciel: { bout: 1.1, pied: 0.65, hauteurPied: 0.35, rayonPied: 0.42, longueurPied: 0.7 } },
     // Portes en « Λ » (vidéo P1 28-31 s) : deux grosses barres roses à piques qui partent d'un moyeu vert foncé au-dessus du
     // milieu du chenal, écartées de `ouverture` degrés. Tout le « Λ » BASCULE d'un côté puis de l'autre, en travers du
     // chenal, de ± `amplitude` degrés en `periode` s (va-et-vient régulier, réponse 8 ; la vidéo montre une porte droite
@@ -467,6 +473,15 @@ export const CONFIG = {
     // milieu que l'arc soit passé derrière, puis on sort par l'avant.
     anneau: { rayon: 6, epaisseur: 0.24, hauteur: 0.45, piques: 0.45, piqueRayon: 0.12, ecart: 0.7, segments: 20, vitesse: 30 },
     plaque: { longueur: 3.3, hauteur: 1.0, epaisseur: 0.22, bas: 0.25, poteau: 0.32, poteauHaut: 1.5, clou: 0.22, clouRayon: 0.1, rangs: 3, ecart: 0.38, ferme: 10, ouvert: 75, periode: 10 },
+    // ---- Section 5 (SPEC.md §39) : tout PROVISOIRE (tailles estimées par rapport au radeau, rythme non mesurable) ----
+    // Barrières (vidéo P2 4-14 s, « rondins suspendus » de PARCOURS.md) : un rondin rose à piques (même dessin que les
+    // bras des croix : `croix.rayon`, `croix.piques`), EN TRAVERS du chenal du ciel, à hauteur des hippos (le radeau passerait
+    // dessous, pas les hippos). Il pivote à plat autour d'un bout, posé `recul` m au-delà du bord de l'eau (aucun poteau
+    // visible) : fermé = en travers ; ouvert = rabattu le long de son bord, vers l'AVAL (le radeau qui attend derrière
+    // n'est pas balayé, vidéo P2 9,9-11,4 s), `ouvert` degrés (> 90 : un peu au-dessus du vide, pour laisser tout le
+    // chenal). Va-et-vient régulier (cosinus, réponse 8) en `periode` s. `longueur` : du pivot au bout (≈ la largeur du
+    // chenal, vidéo P2 9 s) ; `hauteur` : axe du rondin au-dessus de l'eau. Ses piques tuent (radeau ou hippo).
+    barriere: { longueur: 5, hauteur: 1.45, recul: 0.35, ouvert: 120, periode: 10 },
     // Les hippos sont touchés eux aussi (une capsule autour de chacun, attachée au radeau) : poussés par un obstacle sans
     // piques, ils glissent le long du bord (m/s).
     hippo: { rayon: 0.34, hauteur: 1.45 },

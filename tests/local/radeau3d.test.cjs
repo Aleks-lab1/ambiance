@@ -771,6 +771,40 @@ run(async () => {
   check(anneaux.pilote.includes('passé'), `un joueur seul qui attend au milieu de l'anneau passe (${anneaux.pilote.join(', ')})`, anneaux.pilote);
   check(anneaux.point4 && Math.abs(anneaux.point4.barre - cfg.parcours.barre[3]) < 0.01,
     `après le dernier anneau, le courant mène au point 4 (barre ${anneaux.point4 && (anneaux.point4.barre * 100).toFixed(1)} %)`, anneaux.point4);
+  // Section 5 (SPEC.md §39) : porte en « Λ », 3 barrières qui pivotent, 2 pilons, point 5 (flèches, pas de portique).
+  const sec5 = await page.evaluate(() => {
+    const j = window.__radeau, pts = j.course().points, out = {};
+    const ob = () => j.obstacles().filter((o) => o.s > pts[3] && o.s < pts[4]);
+    const B = () => ob().filter((o) => o.type === 'barriere');
+    out.types = ob().map((o) => o.type).join(',');
+    j.recommencer(); j.commande({ x: 0, pete: false }); j.placerJoueur(Math.PI);
+    // Barrière 1 : attendre qu'elle soit fermée (minimum de l'angle), mesurer son ouverture une demi-période plus tard.
+    let prev = B()[0].angle, prevD = 0;
+    for (let n = 0; n < 1200; n++) { j.simuler(1 / 60); const a = B()[0].angle, d = a - prev; if (prevD < 0 && d >= 0) break; prev = a; prevD = d; }
+    const b0 = B()[0]; out.ferme = b0.angle; out.hauteur = b0.y - j.chemin.a(b0.s).y;
+    j.simuler(b0.periode / 2); out.ouvert = B()[0].angle;
+    j.simuler(b0.periode / 2);   // de nouveau fermée
+    // Le radeau fonce dessus pendant qu'elle est fermée : un hippo touche les piques, le radeau éclate.
+    j.placerRadeau(b0.s - 3.2, 0, 0.05); const e0 = j.course().eclatements;
+    for (let t = 0; t < 3 && !out.eclate; t += 1 / 60) { j.commande({ x: 0, pete: true }); j.simuler(1 / 60); if (j.course().eclatements > e0) out.eclate = j.eclatement() && j.eclatement().cause; }
+    j.commande({ pete: false }); j.simuler(4);
+    // Point 5 : barre, puis retour au point 5.
+    j.recommencer(); j.commande({ x: 0, pete: false }); j.placerJoueur(Math.PI); j.placerRadeau(pts[4] - 3, 0, 0.05);
+    for (let t = 0; t < 6 && !out.p5; t += 1 / 60) { j.commande({ x: 0, pete: true }); j.simuler(1 / 60); const c = j.course(); if (c.passes >= 5) out.p5 = { barre: c.progression }; }
+    j.commande({ pete: false }); j.retour(); j.simuler(2); out.retour = j.course().s - pts[4];
+    // Posé à côté du chenal du zigzag : il tombe dans le vide = une mort, retour au point 4.
+    j.recommencer(); const m0 = j.course().morts; j.placerRadeau(pts[3] + 80, 5, 0.3);
+    for (let t = 0; t < 8 && !out.chute; t += 0.1) { j.simuler(0.1); if (j.course().morts > m0) out.chute = { s: j.course().s - pts[3] }; }
+    j.recommencer();
+    return out;
+  });
+  check(sec5.types === 'porte,barriere,barriere,barriere,pilon,pilon', `section 5 : porte en « Λ », 3 barrières, 2 pilons (${sec5.types})`, sec5.types);
+  check(Math.abs(sec5.ferme) < 3 && Math.abs(sec5.ouvert - cfg.obstacles.barriere.ouvert) < 6 && Math.abs(sec5.hauteur - cfg.obstacles.barriere.hauteur) < 0.05,
+    `barrière : en travers (${sec5.ferme.toFixed(0)}°) puis rabattue (${sec5.ouvert.toFixed(0)}°), à ${sec5.hauteur.toFixed(2)} m au-dessus de l'eau`, sec5);
+  check(sec5.eclate && sec5.eclate.obstacle === 'barriere' && sec5.eclate.par === 'hippo', 'barrière fermée : un hippo touche ses piques, le radeau éclate', sec5.eclate);
+  check(sec5.p5 && Math.abs(sec5.p5.barre - cfg.parcours.barre[4]) < 0.01 && Math.abs(sec5.retour) < 1,
+    `point 5 : barre ${sec5.p5 && (sec5.p5.barre * 100).toFixed(1)} %, retour au point 5`, sec5);
+  check(sec5.chute && Math.abs(sec5.chute.s) < 1, 'à côté du chenal du zigzag : il tombe (une mort), retour au point 4', sec5.chute);
   // Captures : la lagune (plaques), puis l'entonnoir du ciel.
   await page.evaluate((s) => window.__radeau.placerRadeau(s - 7, 1.5, 0.05), plA.s);
   await W(1500);

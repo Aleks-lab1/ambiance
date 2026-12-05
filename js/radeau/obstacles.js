@@ -156,6 +156,8 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
       mobiles.push(plaque(o));
     } else if (o.type === 'anneau') {
       mobiles.push(anneau(o));
+    } else if (o.type === 'barriere') {
+      mobiles.push(barriere(o));
     } else if (o.type === 'ilot') {
       // Îlot de sable bordé de turquoise (vidéo P1 56-60 s) : forme ronde un peu irrégulière (la même à chaque partie), dessus
       // plat, bord turquoise jusque sous l'eau. Il pousse le radeau et les hippos (pas de piques).
@@ -202,9 +204,10 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
    * Un bras rose à piques (croix qui tournent, rondins posés sur l'eau ; vidéo P2 25 s de près) : un gros cylindre rose
    * de `L` m depuis `debut` (Vector3, dans le groupe `gr`) dans la direction `dir` (horizontale), des cordes orange
    * enroulées au bout (et au début si `deuxBouts`), une pointe blanche au bout (et au début si `deuxBouts`), des piques
-   * blanches en rangées le long du dessus et des côtés. → matrices des piques (dans le groupe), à dessiner ensemble.
+   * blanches en rangées le long du dessus et des côtés (tout autour si `autour` : rondin suspendu, vu aussi par en dessous).
+   * → matrices des piques (dans le groupe), à dessiner ensemble.
    */
-  function brasRose(gr, debut, dir, L, pointe = true, deuxBouts = false) {
+  function brasRose(gr, debut, dir, L, pointe = true, deuxBouts = false, autour = false) {
     const C = O.croix, r = C.rayon, side = new THREE.Vector3(-dir.z, 0, dir.x), centre = debut.clone().addScaledVector(dir, L / 2);
     q.setFromUnitVectors(haut, dir);
     const corpsBras = new THREE.Mesh(geoCyl, mat(K.croixBras));
@@ -226,7 +229,8 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
     const n = Math.max(1, Math.floor((L - 0.5) / C.ecart));
     for (let k = 0; k <= n; k++) {
       const c = debut.clone().addScaledVector(dir, 0.25 + (k * (L - 0.5)) / n);
-      for (const ph of k % 2 ? [Math.PI / 2, 0.15, Math.PI - 0.15] : [Math.PI / 3, (2 * Math.PI) / 3]) {
+      const tour = autour ? [0, 1, 2, 3].map((j) => (j * Math.PI) / 2 + (k % 2 ? Math.PI / 4 : 0)) : null;
+      for (const ph of tour || (k % 2 ? [Math.PI / 2, 0.15, Math.PI - 0.15] : [Math.PI / 3, (2 * Math.PI) / 3])) {
         const d = side.clone().multiplyScalar(Math.cos(ph)).add(v.set(0, Math.sin(ph), 0)).normalize();
         const qq = new THREE.Quaternion().setFromUnitVectors(haut, d);
         pr.push(m4.clone().compose(c.clone().addScaledVector(d, r + C.piques / 2), qq, new THREE.Vector3(C.piqueRayon, C.piques, C.piqueRayon)));
@@ -284,6 +288,41 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
         const r = corps.translation(), l = lacet(aApres), L = Pq.poteau + Pq.longueur;
         return { type: 'plaque', s: o.s, x: r.x, y: r.y, z: r.z, cote, angle: (aApres * 180) / Math.PI, bout: { x: r.x + Math.sin(l) * L, z: r.z + Math.cos(l) * L },
           longueur: Pq.longueur, periode: Pq.periode, ferme: Pq.ferme, ouvert: Pq.ouvert };
+      },
+    };
+  }
+
+  /**
+   * Barrière (vidéo P2 4-14 s, section 5, SPEC.md §39) : un rondin rose à piques suspendu EN TRAVERS du chenal à hauteur
+   * des hippos, qui pivote à plat autour de son bout posé au bord de l'eau (`cote` dans parcours.js : +1 = pivot à gauche).
+   * Fermé (0°) = en travers ; ouvert = rabattu le long de son bord vers l'aval (`ouvert` degrés de config). Va-et-vient
+   * régulier (cosinus, réponse 8), `phase` en degrés (0 : fermé à t = 0). Corps cinématique ; ses piques tuent.
+   */
+  function barriere(o) {
+    const B = O.barriere, C = O.croix, cote = o.cote || 1, w = (2 * Math.PI) / B.periode, ph = ((o.phase || 0) * Math.PI) / 180;
+    const p0 = chemin.a(o.s), p = chemin.a(o.s, p0.dc + cote * (p0.largeur / 2 + B.recul)), y0 = p.y + B.hauteur, L = B.longueur;
+    const ouverture = (t) => ((B.ouvert * (1 - Math.cos(w * t + ph))) / 2) * (Math.PI / 180); // 0 = en travers
+    const lacet = (th) => p0.cap - cote * (Math.PI / 2 - th); // direction du rondin, du pivot vers son bout
+    let aAvant = ouverture(0), aApres = aAvant;
+    const corps = monde.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(p.x, y0, p.z).setRotation(qY(lacet(aAvant))));
+    const rCol = C.rayon + C.piques * 0.6, s45 = Math.SQRT1_2;
+    coll(R.ColliderDesc.capsule(Math.max(0.01, L / 2 - rCol), rCol).setTranslation(0, 0, L / 2).setRotation({ x: s45, y: 0, z: 0, w: s45 }), corps);
+    const gr = new THREE.Group(), tourne = new THREE.Group();
+    gr.position.set(p.x, y0, p.z); gr.add(tourne); scene.add(gr); objets.push(gr);
+    gr.userData.obstacle = 'barriere';
+    const pr = brasRose(tourne, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, 1), L, true, true, true);
+    const pp = new THREE.InstancedMesh(geoCone, mat(K.pique), pr.length);
+    pr.forEach((mm, i) => pp.setMatrixAt(i, mm)); pp.computeBoundingSphere(); tourne.add(pp);
+    const dessine = (th) => { tourne.rotation.y = lacet(th); };
+    dessine(aAvant);
+    return {
+      maj(t) { aAvant = aApres; aApres = ouverture(t); corps.setNextKinematicRotation(qY(lacet(aApres))); },
+      dessin(alpha) { dessine(aAvant + (aApres - aAvant) * alpha); },
+      /** Tests : ouverture (degrés, 0 = en travers, 90 = le long du bord vers l'aval), pivot (x, y, z), bout (x, z), côté. */
+      etat() {
+        const r = corps.translation(), l = lacet(aApres);
+        return { type: 'barriere', s: o.s, x: r.x, y: r.y, z: r.z, cote, angle: (aApres * 180) / Math.PI, bout: { x: r.x + Math.sin(l) * L, z: r.z + Math.cos(l) * L },
+          longueur: L, hauteur: B.hauteur, rayon: rCol, periode: B.periode, ouvert: B.ouvert };
       },
     };
   }
@@ -417,7 +456,11 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
     const gr = new THREE.Group();
     gr.position.set(p.x, p.y, p.z); gr.rotation.y = p.cap; scene.add(gr); objets.push(gr);
     gr.userData.obstacle = 'pilon';
-    const xBout = p.largeur / 2 + berge.ep + 0.5, xPied = xBout + 1.6, rP = 0.3;
+    // Canyon : poteaux plantés derrière les berges. Ciel (pas de berge, SPEC.md §39) : poteaux presque droits, pied
+    // turquoise à faces orange en l'air, juste au bord de l'eau (config `pilon.ciel`).
+    const Pc = P.ciel, auCiel = p.ciel >= 0.5;
+    const xBout = auCiel ? p.largeur / 2 + Pc.bout : p.largeur / 2 + berge.ep + 0.5, xPied = auCiel ? p.largeur / 2 + Pc.pied : xBout + 1.6, rP = 0.3;
+    const yPied = auCiel ? Pc.hauteurPied : berge.haut;
     // Poutre en travers, bagues turquoise à ses bouts.
     const poutre = new THREE.Mesh(geo(new THREE.CylinderGeometry(0.32, 0.32, 2 * xBout + 0.8, 12).rotateZ(Math.PI / 2)), mat(K.poutre));
     poutre.position.y = P.poutre; gr.add(poutre);
@@ -425,11 +468,20 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
       const bague = new THREE.Mesh(geo(new THREE.CylinderGeometry(0.4, 0.4, 0.45, 12).rotateZ(Math.PI / 2)), mat(K.pilonTurquoise));
       bague.position.set(k * xBout, P.poutre, 0); gr.add(bague);
       // Poteau incliné : du pied (derrière la berge) au bout de la poutre.
-      const a = new THREE.Vector3(k * xPied, berge.haut, 0), b = new THREE.Vector3(k * xBout, P.poutre, 0), l = a.distanceTo(b);
+      const a = new THREE.Vector3(k * xPied, yPied, 0), b = new THREE.Vector3(k * xBout, P.poutre, 0), l = a.distanceTo(b);
       const pot = new THREE.Mesh(geo(new THREE.CylinderGeometry(rP, rP, l, 10)), mat(K.poteauPilon));
       pot.position.copy(a).add(b).multiplyScalar(0.5); pot.quaternion.setFromUnitVectors(haut, v.copy(b).sub(a).normalize()); gr.add(pot);
-      const pied = new THREE.Mesh(geo(new THREE.CylinderGeometry(0.5, 0.55, 0.5, 12)), mat(K.pilonTurquoise));
-      pied.position.set(k * xPied, berge.haut + 0.2, 0); gr.add(pied);
+      if (auCiel) { // pied couché dans le sens du chenal, une face orange à chaque bout (vidéo P2 16-18 s)
+        const pied = new THREE.Mesh(geo(new THREE.CylinderGeometry(Pc.rayonPied, Pc.rayonPied, Pc.longueurPied, 14).rotateX(Math.PI / 2)), mat(K.pilonTurquoise));
+        pied.position.set(k * xPied, yPied, 0); gr.add(pied);
+        for (const f of [-1, 1]) {
+          const face = new THREE.Mesh(geo(new THREE.CylinderGeometry(Pc.rayonPied * 0.78, Pc.rayonPied * 0.78, 0.04, 14).rotateX(Math.PI / 2)), mat(K.poutre));
+          face.position.set(k * xPied, yPied, f * (Pc.longueurPied / 2 + 0.01)); gr.add(face);
+        }
+      } else {
+        const pied = new THREE.Mesh(geo(new THREE.CylinderGeometry(0.5, 0.55, 0.5, 12)), mat(K.pilonTurquoise));
+        pied.position.set(k * xPied, berge.haut + 0.2, 0); gr.add(pied);
+      }
     }
     // Le disque et ses dents (un groupe qui monte et descend), le piston (étiré de la poutre au disque).
     const disque = new THREE.Group(); gr.add(disque);

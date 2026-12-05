@@ -126,7 +126,27 @@ export const PARCOURS = {
     { droit: 14, toboggan: 0.25, ciel: true },               // 54 : 4e demi-anneau (14 m : l'anneau de 6 m de rayon
                                                              //      s'arrête avant le virage, SPEC.md §38)
     { virage: 90, rayon: 6, toboggan: 0.25, ciel: true },    // 55 : virage à gauche du point 4
-    { droit: 16, toboggan: 0.25, ciel: true },               // 56 : PROVISOIRE, la section 5 viendra ici
+    // ==== SECTION 5 : du point 4 au point 5 (vidéo P2 0-20 s, jeu 82 → 103 s ; SPEC.md §39) ====
+    // Chenal du ciel, même largeur (≈ 1,5 radeau), sans mur, PLAT et SANS COURANT : la vidéo n'y montre plus de traînées
+    // blanches (on en voit au P1 74 s, section 4). Longueurs PROVISOIRES (vidéo : 21 s dont ≈ 3 s d'attente).
+    // ---- 5a. S (P2 1-4) avec une porte en « Λ », long virage à gauche avec des barrières (P2 4-12).
+    { droit: 4, ciel: true },                                // 56 : sortie du virage du point 4
+    { virage: -50, rayon: 7, ciel: true },                   // 57 : S, à droite
+    { virage: 50, rayon: 7, ciel: true },                    // 58 : S, à gauche
+    { droit: 9, ciel: true },                                // 59 : la porte en « Λ » (P2 3,75 s : on passe entre ses barres)
+    { virage: 60, rayon: 9, ciel: true },                    // 60 : long virage à gauche (début)
+    { droit: 11, ciel: true },                               // 61 : barrières 1 et 2 (PROVISOIRE : droit, pour que la
+                                                             //      barrière ouverte longe le bord)
+    { virage: 60, rayon: 9, ciel: true },                    // 62 : long virage à gauche (fin)
+    // ---- 5b. Zigzag à angles droits (P2 13-20) : barrière 3, pilon 1 au bout d'une ligne droite, pilon 2, point 5.
+    { virage: -90, rayon: 6, ciel: true },                   // 63 : à droite (P2 13 s)
+    { droit: 8, ciel: true },                                // 64 : barrière 3 (P2 13,5 s)
+    { virage: 90, rayon: 6, ciel: true },                    // 65 : à gauche (P2 14 s)
+    { droit: 9, ciel: true },                                // 66 : pilon 1 au bout (P2 15-16 s)
+    { virage: -90, rayon: 6, ciel: true },                   // 67 : à droite (P2 17 s)
+    { droit: 8, ciel: true },                                // 68 : pilon 2 au bout (P2 18 s)
+    { virage: 90, rayon: 6, ciel: true },                    // 69 : à gauche (P2 19 s)
+    { droit: 18, ciel: true },                               // 70 : point 5 (flèches, P2 20 s), puis arrivée PROVISOIRE
   ],
   depart: 3,             // le radeau est lâché ici (s, m), au milieu du bassin
   titre: 11,             // écran titre : le radeau est posé ici, juste après le portique « DÉPART » (qu'on voit derrière lui)
@@ -135,7 +155,8 @@ export const PARCOURS = {
   // fleches = où sont les flèches orange par rapport au portique (m, - = avant) : vidéo P1 20-21 s et 36-37 s.
   points: [{ s: 0, nom: 'point 1', portique: true, fleches: -1.5 }, { s: 0, nom: 'point 2', portique: true, fleches: -0.5 },
     { s: 0, nom: 'point 3', portique: true, fleches: -1 },
-    { s: 0, nom: 'point 4', portique: false, fleches: 0 }], // s calculés plus bas ; point 4 : flèches sur l'eau, pas de portique vu (P1 82-83 s)
+    { s: 0, nom: 'point 4', portique: false, fleches: 0 }, // s calculés plus bas ; point 4 : flèches sur l'eau, pas de portique vu (P1 82-83 s)
+    { s: 0, nom: 'point 5', portique: false, fleches: 0 }], // point 5 : flèches sur l'eau, pas de portique vu (P2 19-20 s)
   fleches: [],           // flèches orange sur l'eau (s) : juste après le départ et à chaque point (calculées plus bas)
   arrivee: 0,            // PROVISOIRE : fin de la partie construite (s), calculée plus bas
   obstacles: [],         // rempli plus bas (il faut connaître les s de chaque morceau)
@@ -151,8 +172,9 @@ PARCOURS.points[0].s = fin(15) + 2;               // juste après le long virage
 PARCOURS.points[1].s = S[28] + 5;                 // vers le bout du petit bassin (vidéo P1 37 s)
 PARCOURS.points[2].s = S[37] + 12;                  // au bout du grand bassin, après les bouées (vidéo P1 55-56 s)
 PARCOURS.points[3].s = S[55] + 2;                   // à l'entrée du virage à gauche (vidéo P1 82-83 s)
+PARCOURS.points[4].s = S[70] + 3;                   // après le dernier virage à gauche du zigzag (vidéo P2 19-20 s)
 PARCOURS.fleches = [S[2] + 0.5, ...PARCOURS.points.map((p) => p.s + p.fleches)];
-PARCOURS.arrivee = S[56] + 10;                     // PROVISOIRE : 14 m après le point 4 (la section 5 viendra ensuite)
+PARCOURS.arrivee = PARCOURS.points[4].s + 14;       // PROVISOIRE : 14 m après le point 5 (la section 6 viendra ensuite)
 
 PARCOURS.obstacles = [
   // 1a. Poteaux de bambou plantés dans l'eau du bassin (vidéo P1 0-2 s) : 3 gros à droite, 3 plus fins à gauche.
@@ -266,4 +288,17 @@ PARCOURS.obstacles = [
   { type: 'anneau', s: S[50] + 6, phase: 90 },
   { type: 'anneau', s: S[52] + 6, phase: 180 },
   { type: 'anneau', s: S[54] + 6, phase: 270 },
+  // ==== SECTION 5 (vidéo P2 0-20 s, SPEC.md §39) ====
+  // 5a. Porte en « Λ » dans le S (P2 1-4 s) : la même que celles de la section 2, une seule ici.
+  { type: 'porte', s: S[59] + 4.5 },
+  // Barrières (P2 4-14 s) : rondins roses à piques suspendus en travers, à hauteur des hippos, qui pivotent autour d'un bout
+  // au bord de l'eau. Les deux premières ont leur pivot de part et d'autre (1re à gauche, 2e à droite) et s'ouvrent en même
+  // temps (P2 10,4-12,4 s) ; la 3e (P2 13,5 s) s'ouvre ≈ 6 s plus tard (temps PROVISOIRE pour aller de l'une à l'autre).
+  { type: 'barriere', s: S[61] + 3, cote: 1 },
+  { type: 'barriere', s: S[61] + 7, cote: -1 },
+  { type: 'barriere', s: S[64] + 4, cote: 1, phase: -216 },
+  // 5b. Pilons au bout des lignes droites du zigzag, juste avant le virage (P2 15-16 et 18 s) : les mêmes qu'en section 2
+  // (poteaux du ciel : pieds turquoise au bord de l'eau) ; le 2e en haut ≈ 4 s après le 1er (PROVISOIRE).
+  { type: 'pilon', s: fin(66) - 1 },
+  { type: 'pilon', s: fin(68) - 1, phase: -120 },
 ];

@@ -561,8 +561,8 @@ function construireParcours(THREE, scene, cfg, { chemin, PA, ep, hB, objets, mat
     const { g, p } = groupe(s);
     g.rotation.order = 'YXZ'; g.rotation.x = -Math.atan(p.pente); // à plat sur l'eau, même dans une pente (point 4, au ciel)
     for (const dz of [0, F.ecart]) {
-      ajoute(g, gFond, 0, 0.02, dz, -Math.PI / 2);
-      ajoute(g, gDessus, 0, 0.035, dz, -Math.PI / 2);
+      ajoute(g, gFond, blanc, 0, 0.02, dz, -Math.PI / 2);  // bord blanc (chevron un peu plus grand)
+      ajoute(g, gDessus, orange, 0, 0.035, dz, -Math.PI / 2);
     }
   };
   portique(PA.portiqueDepart, 'DÉPART', { deuxFaces: true });

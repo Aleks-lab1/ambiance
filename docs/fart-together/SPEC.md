@@ -2354,3 +2354,103 @@ images de la vidéo (P1 64 à 77,5 s, 2 et 4 images/s, gros plans), relues avec 
   de 3 m). Si on le rétrécit (≈ 3,6 m), les anneaux rétrécissent avec (rayon ≈ 4,8 m, même rapport de 2,7) et tomber sur
   les côtés devient plus facile. À décider en jouant.
 
+
+## 39. Section 5 : du point 4 au point 5 (étape 6), PROVISOIRE, à valider
+
+### Demande de l'utilisateur
+- Construire la section suivante, juste après le point 4 jusqu'au point 5, d'après PARCOURS.md et les images de la
+  vidéo ; dire avant en 5 lignes ce qui sera construit (décor, obstacles, longueur, courant). N'inventer aucune
+  mécanique ; ce qui ne se voit pas = version simple et PROVISOIRE, listée à la fin. Ordre et difficulté de la vidéo : un
+  obstacle d'une famille déjà vue reste plus facile que ceux de la fin.
+- Garder : résistance de l'eau 0,30, pets ×2,35, caméra à 9 m avec anti-collision, courant 6,6 m/s sur les toboggans ;
+  hippos face au centre ; piques = éclatement ; chute = mort ; barre et points de passage à jour (flèches orange,
+  portiques comme dans la vidéo) ; tout dans config.js.
+- Économie de quota : pas de test complet du parcours, essais courts sur la nouvelle section seulement (10 min au plus),
+  pas de tableau avant/après. Ne pas passer à l'étape 7.
+
+### Images relevées (vidéo partie 2, P2 0-21 s = jeu 82 → 103 s ; 2 images/s, 4 images/s aux obstacles)
+- **P2 0-1** : virage à gauche du point 4, flèches orange.
+- **P2 1-4** : S (droite puis gauche) avec une **porte en « Λ »** (barres roses à piques, la même famille que les portes
+  de la section 2) ; le radeau passe entre ses barres à P2 3,75 s (la caméra la traverse à 4 s).
+- **P2 4-12,5** : long virage à gauche. **Rondins roses à piques EN TRAVERS du chenal, à hauteur de la tête des hippos**
+  (P2 9,2 s : le radeau attend juste derrière le 1er, de P2 7,4 à 10,4 s). P2 9,9-12,4 : le 1er (pivot à gauche) et le
+  2e (pivot à droite) **pivotent en même temps** ; le bout libre du 1er s'éloigne du radeau qui attend (vers l'aval et
+  vers la gauche) ; P2 12,4-12,8 : les deux sont le long des bords, un peu au-dessus du vide, et le radeau passe entre
+  eux. **Aucun poteau visible** sous le pivot. Un 3e rondin à P2 13,5 s (peut-être un 4e).
+- **P2 13-20** : **zigzag à angles droits** : à droite (P2 13), à gauche (14), ligne droite avec le **pilon 1** au bout
+  (15-16 s : le radeau passe dessous vers 16,2 s), à droite (17), ligne droite avec le **pilon 2** au bout (17,5-18,5 s),
+  à gauche (19), **flèches orange du point 5** (≈ 20 s), puis un bassin rond avec une croix rose (section 6, pas construite).
+- **Eau** : plus aucune traînée blanche (on en voit nettement au P1 74 s, dans la section 4) → **eau calme, sans
+  courant** (règle de l'utilisateur, §32). Décor : celui du ciel (piliers, vide, brume) ; un plateau avec des arbres et
+  des rochers gris à droite à P2 2-5 s (décor, pas construit).
+- **Correction de PARCOURS.md** : les « maillets » (P2 16-18) sont, à 4 images/s, **les poteaux des pilons** : longs
+  poteaux orange qui descendent des bouts de la poutre orange jusqu'à un **pied turquoise à faces orange**, juste au bord
+  de l'eau, toujours un de chaque côté, symétriques, à la place du pilon (P2 16,0-16,75 : la paire reste au même endroit
+  par rapport au chenal ; P2 17,75-18,25 : les mêmes autour du pilon 2). Rien ne balance à travers le chenal : **aucun
+  maillet construit** (ce serait une mécanique inventée) ; les pilons du ciel ont ces poteaux.
+
+### Construit
+- **Chenal** (morceaux 56 à 70 de `parcours.js`, tous `ciel: true`, sans `toboggan` ni `descente` : plat, sans courant,
+  4,5 m comme le chenal du ciel de la section 4, sans mur) : sortie du virage du point 4 (4 m), S (rayon 7 m, 50° de
+  chaque côté), ligne droite de la porte (9 m), long virage à gauche de 120° coupé en deux moitiés (rayon 9 m) avec une
+  ligne droite de 11 m au milieu pour les barrières 1 et 2, zigzag : à droite 90°, ligne droite 8 m (barrière 3), à
+  gauche 90°, ligne droite 9 m (pilon 1 au bout), à droite 90°, ligne droite 8 m (pilon 2 au bout), à gauche 90°
+  (virages de rayon 6 m, comme celui du point 4), ligne droite de 18 m (point 5). Vérifié : rien ne chevauche (16 m au
+  moins avec la section 4, 7,9 m entre deux lignes droites du zigzag).
+- **Porte en « Λ »** à S[59] + 4,5 = 440 m : la même que celles de la section 2 (moyeu à 5,5 m, ± 35°, 10 s), une seule.
+- **Barrières** (`obstacles.barriere`, `barriere(o)` de `obstacles.js`, nouveau type, tuent : `piques.tuent`) : rondin
+  rose à piques (dessin des bras des croix, piques tout autour), axe à **1,45 m** au-dessus de l'eau (le radeau passerait
+  dessous, pas les hippos), **5 m** du pivot au bout, pivot 0,35 m au-delà du bord de l'eau (`cote` : +1 à gauche).
+  Va-et-vient régulier (cosinus) : **0° en travers → 120° rabattu vers l'aval** et un peu au-dessus du vide, en **10 s**.
+  Barrière 1 (pivot à gauche) à 457 m, barrière 2 (pivot à droite) à 461 m, ouvertes en même temps ; barrière 3 (pivot
+  à gauche) à 488 m, ouverte 6 s plus tard (`phase: -216`). Corps cinématique.
+- **Pilons** à 509 et 527 m, au bout des lignes droites, juste avant le virage : les mêmes qu'en section 2 (12 s), le 2e
+  en haut 4 s après le 1er (`phase: -120`). Au ciel (`pilon.ciel`) : poteaux presque droits jusqu'à un pied turquoise
+  couché, faces orange, juste au bord de l'eau (dessin seulement).
+- **Point 5** à 540,2 m (S[70] + 3) : flèches orange sur l'eau, **pas de portique** (aucun vu à P2 19-20 s), barre
+  **58,4 %** (déjà dans `parcours.barre`). Arrivée PROVISOIRE 14 m après (554 m).
+- **Flèches orange (corrigé, toutes les sections)** : depuis le §29, les chevrons étaient créés sans leur matière
+  (couleur) et n'étaient donc **jamais dessinés** (ni au départ, ni aux points 1 à 4). Corrigé dans `niveaux.js` : bord
+  blanc + chevron orange, visibles partout maintenant.
+
+### Essais courts (≈ 3 min de navigateur en tout, section 5 seulement)
+- Barrière fermée devant le radeau : un hippo touche les piques → **éclatement** (cause « barriere », par un hippo).
+  Barrière à 0° fermée, 120° une demi-période plus tard ; à 1,45 m au-dessus de l'eau.
+- **Un joueur seul, 20 moments de départ** (posé 6 m avant, pilote automatique à fond) : **porte 11 sur 20** (les deux
+  portes de la section 2 : 6 sur 20 : plus facile, comme demandé) ; **barrières 1 et 2 ensemble : 9 sur 20** ;
+  **barrière 3 : 11 sur 20** ; **pilons 1 et 2 jusqu'au point 5** (pilote à 4 m/s) : **8 sur 20** (pilon de la section 2 :
+  8 sur 20).
+- Barrière ouverte à 100° (premier essai) : le chenal n'était libre que 2,3 s sur 10 (le rondin restait en travers du
+  passage) → 120°.
+- **Virages sans mur** : fin du long virage à gauche puis virage à droite : à fond (6 m/s), le pilote tombe ; à 5 m/s il
+  passe. Après le pilon 1, le virage à droite : le pilote passe à 4 m/s, tombe à 5 m/s (avec un rayon de 5 m comme avec
+  6 m) : **il faut ralentir dans le zigzag**. Le pilote automatique freine mal (un seul hippo doit faire le tour du
+  radeau pour freiner).
+- Posé à côté du chenal du zigzag : il tombe, **une mort**, retour au point 4. Point 5 : barre 58,4 %, « retour au
+  dernier point » au point 5.
+- Temps (un joueur seul, pilote, sans attendre aux obstacles) : ≈ **35 s** du point 4 au point 5 (vidéo : 21 s, record
+  à 4, dont ≈ 3 s d'attente) ; comme les sections précédentes, notre radeau seul est plus lent que le record.
+- Captures : porte dans le S, barrières fermées puis ouvertes, pilon et ses poteaux du ciel, flèches du point 5.
+- **Pas lancé** : le test complet (demande). Bloc « section 5 » ajouté à `tests/local/radeau3d.test.cjs` (porte,
+  3 barrières, 2 pilons ; barrière 0° → 120°, éclatement par un hippo ; point 5 ; chute à côté) : exécuté seul, il passe.
+
+### Supposé (PROVISOIRE, à vérifier en jouant ou dans la vidéo)
+1. Chenal **plat et sans courant** (pas de traînées) ; PARCOURS.md disait « en descente » (virages vus en contrebas) :
+   pas construit.
+2. Longueurs, rayons, angles des virages (le long virage est coupé par une ligne droite pour que les barrières
+   ouvertes longent le bord).
+3. **Barrières** : pivot à un bout sans poteau ; ouverture **vers l'aval** (loin du radeau qui attend) jusqu'à 120° ;
+   10 s (comme les plaques à clous) ; 1,45 m ; 5 m ; piques tout autour ; la 3e s'ouvre 6 s après les deux premières ;
+   3 barrières (un 4e rondin possible à P2 13,5 s).
+4. Porte et pilons identiques à ceux de la section 2 ; écart des deux pilons (4 s).
+5. Poteaux des pilons au ciel : dessin seulement (pas de collision, comme ceux du canyon).
+6. Point 5 sans portique.
+7. Plateau aux arbres de P2 2-5 s non construit (décor).
+
+### À vérifier dans la vidéo
+- **P2 9,9-12,8 s** : les deux rondins se rabattent-ils vers l'aval (loin du radeau) ? Le 1er tourne-t-il autour de son
+  bout gauche et le 2e de son bout droit ?
+- **P2 13,5 s** : 3 ou 4 rondins ?
+- **P2 16-18 s** : les « maillets » sont-ils bien les poteaux des pilons (immobiles), et non des maillets qui balancent ?
+- **P2 0-20 s** : le chenal descend-il ?
+- **P2 19-20 s** : pas de portique au point 5 ?

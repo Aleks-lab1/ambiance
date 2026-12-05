@@ -174,6 +174,8 @@ obstacles, décor et points de passage.
   sur deux poteaux à socles turquoise. On le voit **descendre jusqu'au ras de l'eau** puis remonter.
 - **Maillets** (P2 16-18) : long manche orange, tête en cylindre turquoise à face orange, accrochés en haut ; **ils
   balancent à travers le chenal** (pendules).
+  **Corrigé au SPEC.md §39** : à 4 images/s, ce sont les **poteaux des pilons** (pied turquoise à faces orange au bord
+  de l'eau, un de chaque côté, immobiles) ; rien ne balance à travers le chenal. À vérifier par l'utilisateur.
 - **Point 5** (P2 19-20, jeu 102-103) : flèches orange, pas de portique visible.
 
 ### Section 6 : du point 5 au point 6 (jeu 103 → 128 s, P2 20 → 45 ; barre 58,4 → 65,1 %, 25 s)
