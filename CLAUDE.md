@@ -269,8 +269,10 @@ export const monJeuOnline = {
   **demi-anneaux comparés aux 2 captures du vrai jeu** (axe, à plat, hauteur, sens confirmés ; **rayon 6 m** et non
   3,2 m : ≈ 2,7 fois le chenal), puis §39 (étape 6) : **section 5** (point 4 → point 5 : S avec une porte en « Λ »,
   **barrières** qui pivotent, zigzag à angles droits avec 2 pilons, point 5 ; voir « Section 5 » plus bas) et **flèches
-  orange enfin dessinées** (créées sans matière depuis le §29). Prochaine : l'utilisateur essaie la section 5 et
-  valide ; **l'étape 7 attend son feu vert**. Étape faite avant :
+  orange enfin dessinées** (créées sans matière depuis le §29), puis §40 (étape 7) : **section 6** (point 5 → point 6 :
+  2 bassins ronds avec une croix qu'on contourne dans le creux entre deux bras, S, falaises grises, point 6 ; voir
+  « Section 6 » plus bas). Prochaine : l'utilisateur essaie la section 6 et valide ; **l'étape 8 attend son feu vert**.
+  Étape faite avant :
   **l'interface** (SPEC.md §26 et §27, voir « Interface du radeau » plus bas), après **les sons** (SPEC.md §24, pets
   remplacés par les fichiers de l'utilisateur §25, voir « Sons du radeau » plus bas), le **design 2/2, radeau, eau, écume,
   décor du niveau 1** (§23 : visuel seulement, collisions inchangées ; défauts notés pour l'étape des niveaux et des
@@ -325,7 +327,7 @@ export const monJeuOnline = {
   `berge`, `grilleEau()` (hauteur de l'eau en x, z : grille de 1 m, lecture bilinéaire, assez rapide pour le nuage),
   `grilleCiel()` (décor du ciel autour de x, z), morceaux `decale` (milieu de l'eau décalé de la ligne du chemin : baie
   d'un seul côté, `dc` des points) et `ciel` ; nombres seulement), `parcours.js` (le parcours de la démo :
-  morceaux, départ, points de passage, obstacles), `obstacles.js` (obstacles : physique + dessin, pendule, pilon, portes en « Λ », croix qui tournent, rondins à piques, îlots de sable, plaques à clous, demi-anneaux, barrières), `groupes.js`
+  morceaux, départ, points de passage, obstacles), `obstacles.js` (obstacles : physique + dessin, pendule, pilon, portes en « Λ », croix qui tournent, rondins à piques, îlots de sable, plaques à clous, demi-anneaux, barrières, falaises grises), `groupes.js`
   (groupes de collision : décor, obstacle, radeau, hippo), `joueurs.js` (glisse `majJoueur`, poussée `pousser` à appeler après
   la flottaison qui remet les forces à zéro, fesses `rougir` en 3 étapes (normale → teinte intermédiaire relevée → rouge) ; poids
   `peserTous` ; `placeDessin` (où se dessine un hippo) ; hippo `creerPersonnage` ; nuage `creerNuages`), `ecume.js` (sillage
@@ -451,6 +453,18 @@ export const monJeuOnline = {
   turquoise à faces orange au bord de l'eau, dessin seulement). Les « maillets » de PARCOURS.md sont ces poteaux :
   aucun maillet construit. Mesures (un joueur seul, 20 départs) : porte 11, barrières 1-2 : 9, barrière 3 : 11,
   pilons 8 ; dans le zigzag sans mur, il faut ralentir (≤ 4-5 m/s).
+  **Section 6** (§40, PROVISOIRE) : morceau 70 raccourci à 6 m (point 5 inchangé), puis morceaux 71 à 110, tous
+  `ciel: true`, **plats et sans courant**, sans mur : virage à droite (pour ne pas repasser sur la section 4), **bassin 1**,
+  S, **bassin 2**, deux virages, élargissement à 7,5 m, passage de 6 m entre deux **falaises** grises, **point 6** à
+  625,8 m (`portique: false`, barre 65,1 %), arrivée PROVISOIRE 14 m après. **Bassins ronds** : `bassinRond(R, centre,
+  chenal, numero)` de `parcours.js` (réglages `BASSIN` : rayon 5,8 m, centre 2 m à droite de la ligne) = 14 petites
+  lignes droites dont `largeur` et `decale` suivent le cercle ; le 1er morceau porte `bassin: n` et le dernier morceau
+  du passage `falaises: true` (indices retrouvés par `findIndex`, chemin.js ignore ces champs). Une **croix** au centre
+  de chaque bassin (`sens: -1` = aiguilles d'une montre vu du dessus, vidéo) : on la contourne par la gauche **dans le
+  creux entre deux bras** (à ≈ 4 m du moyeu, ≈ 1,4 m/s, en partant quand un bras vient de passer) ; foncer tout droit =
+  éclaté (0 sur 10), attendre puis tourner avec elle = passé (12 sur 12). **Falaise** (`obstacles.falaise`, type
+  `falaise` d'`obstacles.js`) : 3 blocs gris (`decor.rocher`) collés au bord de l'eau (`recul`), enveloppe convexe,
+  pousse sans tuer.
   **Caméra** (§37) : `camera.distance` 9 m ; `camera.gene` : rayons (Three `Raycaster`) du radeau vers la caméra, et de
   la caméra vers les coins de l'image, contre les **obstacles dessinés** assez hauts (groupes `userData.obstacle`,
   boule englobante pour ne tester que les proches) : touché → elle se rapproche sur la ligne, en douceur (rentre vite,
@@ -773,8 +787,10 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   toupie : ne tourne plus en moins de 12 s) et toupie à 4 joueurs répartis aussi courte que seul ; du §37 : demi-anneaux
   (4, couchés à plat, +30°/s, ≥ 2,4 fois le chenal, distances des essais tirées du rayon ; sans pet, 12 départs : il éclate ou passe selon le moment ;
   pilote automatique d'un joueur seul à l'avant qui attend au milieu : il passe ; point 4 après le dernier anneau) ; du §39 :
-  section 5 (porte, 3 barrières, 2 pilons ; barrière 0° → 120°, éclatement par un hippo ; point 5 ; chute à côté du zigzag).
-  Ces tests des §36, §37 et §39 ont été écrits sans relancer le test complet (demande de l'utilisateur, quota) : au prochain
+  section 5 (porte, 3 barrières, 2 pilons ; barrière 0° → 120°, éclatement par un hippo ; point 5 ; chute à côté du zigzag) ;
+  du §40 : section 6 (2 croix −20°/s, bassin de 11,6 m ; joueur qui attend puis tourne avec la croix : passe, qui fonce :
+  éclate ; point 6 ; falaise qui arrête sans tuer ; chute à côté du bassin) ; les comptes de points de passage disent 6.
+  Ces tests des §36, §37, §39 et §40 ont été écrits sans relancer le test complet (demande de l'utilisateur, quota) : au prochain
   passage complet, revoir les essais réglés à 0,65. **Pets longs des tests** (directions, cas a-d, écume, « pfff ») : en
   eau libre, dans la grande étendue de la section 4 (`placerRadeau(280…286, 0, 0.05)`, déplacement lu dans le repère du
   radeau) : à ×2,35, le bassin de départ est trop petit (mur, bambous, rouleaux du couloir). API : `.placerRadeau(s, d, hauteur)` (pose le radeau sur le chemin), `.retour()`,

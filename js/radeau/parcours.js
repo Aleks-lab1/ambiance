@@ -1,6 +1,6 @@
 // Jeu du radeau : le parcours de la DÉMO (docs/fart-together/PARCOURS.md), construit section par section.
-// Pour l'instant : SECTIONS 1 à 4 (du départ au point de passage 4 : la section 4 s'arrête au virage du point 4, après le
-// toboggan du ciel aux demi-anneaux), puis une arrivée PROVISOIRE (le reste viendra section par section, après validation).
+// Pour l'instant : SECTIONS 1 à 6 (du départ au point de passage 6, entre les deux falaises grises de la vidéo P2 46 s),
+// puis une arrivée PROVISOIRE (le reste viendra section par section, après validation).
 // Ordre des obstacles : celui de la vidéo, sauf le pendule, déplacé de la section 1 à la section 4 à la demande de
 // l'utilisateur (difficulté progressive, SPEC.md §33) et remplacé en section 1 par une croix dans une baie.
 //
@@ -15,6 +15,28 @@
 // `toboggan: true` = l'eau y coule (courant : config.eau.courant) ; sans `toboggan`, eau calme (aucun courant).
 // Obstacles : soit `d` (décalage depuis le milieu), soit `cote` (+1 gauche, -1 droite) et `bord` (distance du centre de
 // l'obstacle à la berge, m). Tailles, couleurs et mouvements de chaque sorte d'obstacle : config.js (bloc `obstacles`).
+
+// Bassins ronds de la section 6 (vidéo P2 23-41 s, SPEC.md §40) : rayon (m ; ≈ 3,5 radeaux de large), où est la croix
+// par rapport à la ligne du chemin (m, - = à droite : la ligne, que suit le chenal d'entrée et de sortie, passe à sa gauche,
+// comme le radeau de la vidéo) et largeur du chenal qui y entre et en sort (≈ 1,5 radeau). PROVISOIRES.
+const BASSIN = { rayon: 5.8, croix: -2, chenal: 4.5 };
+
+// Un bassin rond posé sur une ligne droite : de petites lignes droites dont la largeur et le décalage (`decale`) suivent un
+// cercle de rayon R dont le centre est à `centre` m de la ligne (+ = à gauche), sans jamais être plus étroites que le
+// chenal (largeur `chenal`, centré sur la ligne) qui y entre et en sort. Longueur totale : 2 R. 2 n morceaux, plus
+// serrés aux deux bouts (où le bord du cercle tourne vite).
+function bassinRond(R, centre, chenal, numero, n = 7) {
+  const h = chenal / 2, out = [];
+  let u0 = -R;
+  for (let k = 1; k <= 2 * n; k++) {
+    const u = -R * Math.cos((Math.PI * k) / (2 * n)), c = Math.sqrt(Math.max(0, R * R - u * u));
+    const gauche = Math.max(h, centre + c), droite = Math.min(-h, centre - c);
+    out.push({ droit: u - u0, largeur: gauche - droite, decale: (gauche + droite) / 2, ciel: true });
+    u0 = u;
+  }
+  out[0].bassin = numero; // pour retrouver le bassin (parcours.js, plus bas ; chemin.js ne lit pas ce champ)
+  return out;
+}
 
 export const PARCOURS = {
   nom: 'Démo : le canyon',
@@ -146,7 +168,30 @@ export const PARCOURS = {
     { virage: -90, rayon: 6, ciel: true },                   // 67 : à droite (P2 17 s)
     { droit: 8, ciel: true },                                // 68 : pilon 2 au bout (P2 18 s)
     { virage: 90, rayon: 6, ciel: true },                    // 69 : à gauche (P2 19 s)
-    { droit: 18, ciel: true },                               // 70 : point 5 (flèches, P2 20 s), puis arrivée PROVISOIRE
+    { droit: 6, ciel: true },                                // 70 : point 5 (flèches, P2 20 s), puis l'entrée du bassin 1
+    // ==== SECTION 6 : du point 5 au point 6 (vidéo P2 19-46 s, jeu 103 → 128 s ; SPEC.md §40) ====
+    // Chenal du ciel PLAT et SANS COURANT (aucune traînée blanche dans la vidéo : seulement les boucles du sillage), sans
+    // mur. Deux bassins ronds (≈ 3,5 radeaux) avec une croix au milieu, reliés par un chenal étroit qui serpente ; à la
+    // fin, un élargissement puis le passage entre deux falaises de rochers gris, où est le point 6. Longueurs et angles
+    // PROVISOIRES ; le virage à droite (71) et le sens des S sont choisis pour ne pas repasser sur la section 4.
+    { virage: -90, rayon: 6, ciel: true },                   // 71 : à droite, vers le bassin 1
+    // ---- 6a. Bassin 1 (P2 23-31 s) : on entre par le bas, on fait le tour de la croix par la gauche, on sort en haut à
+    // gauche (P2 19,5 s, vue de loin).
+    ...bassinRond(BASSIN.rayon, BASSIN.croix, BASSIN.chenal, 1), // 72 à 85
+    { virage: 80, rayon: 5, ciel: true },                    // 86 : sortie du bassin 1, vers la gauche (P2 31 s)
+    // ---- 6b. Chenal qui serpente (P2 31-35 s), puis bassin 2 (P2 35-41 s), le même que le 1er.
+    { virage: -120, rayon: 5, ciel: true },                  // 87 : S, à droite (P2 32-33 s)
+    { virage: 40, rayon: 5, ciel: true },                    // 88 : S, à gauche (P2 33-34 s)
+    { droit: 3, ciel: true },                                // 89 : entrée du bassin 2 (P2 35 s)
+    ...bassinRond(BASSIN.rayon, BASSIN.croix, BASSIN.chenal, 2), // 90 à 103
+    // ---- 6c. Sortie du bassin 2 (P2 41-43 s), élargissement et falaises grises (P2 43-46 s), point 6.
+    { virage: 60, rayon: 5, ciel: true },                    // 104 : à gauche en sortant du bassin
+    { virage: -70, rayon: 6, ciel: true },                   // 105 : à droite (P2 42 s)
+    { droit: 5, ciel: true },                                // 106 : vers les falaises (P2 42,5-43 s)
+    { droit: 2.5, largeur: 7.5, ciel: true },                // 107 : l'eau s'élargit (≈ 2,5 radeaux, P2 43,5-44 s)
+    { droit: 3, ciel: true },                                // 108 : élargissement
+    { droit: 1.5, largeur: 6, ciel: true },                  // 109 : se resserre entre les falaises (≈ 2 radeaux, P2 46 s)
+    { droit: 16, ciel: true, falaises: true },               // 110 : falaises, point 6 (flèches, P2 46,5 s), arrivée PROVISOIRE
   ],
   depart: 3,             // le radeau est lâché ici (s, m), au milieu du bassin
   titre: 11,             // écran titre : le radeau est posé ici, juste après le portique « DÉPART » (qu'on voit derrière lui)
@@ -156,7 +201,8 @@ export const PARCOURS = {
   points: [{ s: 0, nom: 'point 1', portique: true, fleches: -1.5 }, { s: 0, nom: 'point 2', portique: true, fleches: -0.5 },
     { s: 0, nom: 'point 3', portique: true, fleches: -1 },
     { s: 0, nom: 'point 4', portique: false, fleches: 0 }, // s calculés plus bas ; point 4 : flèches sur l'eau, pas de portique vu (P1 82-83 s)
-    { s: 0, nom: 'point 5', portique: false, fleches: 0 }], // point 5 : flèches sur l'eau, pas de portique vu (P2 19-20 s)
+    { s: 0, nom: 'point 5', portique: false, fleches: 0 }, // point 5 : flèches sur l'eau, pas de portique vu (P2 19-20 s)
+    { s: 0, nom: 'point 6', portique: false, fleches: 0 }], // point 6 : flèches entre les falaises grises, pas de portique (P2 46,5 s)
   fleches: [],           // flèches orange sur l'eau (s) : juste après le départ et à chaque point (calculées plus bas)
   arrivee: 0,            // PROVISOIRE : fin de la partie construite (s), calculée plus bas
   obstacles: [],         // rempli plus bas (il faut connaître les s de chaque morceau)
@@ -173,8 +219,11 @@ PARCOURS.points[1].s = S[28] + 5;                 // vers le bout du petit bassi
 PARCOURS.points[2].s = S[37] + 12;                  // au bout du grand bassin, après les bouées (vidéo P1 55-56 s)
 PARCOURS.points[3].s = S[55] + 2;                   // à l'entrée du virage à gauche (vidéo P1 82-83 s)
 PARCOURS.points[4].s = S[70] + 3;                   // après le dernier virage à gauche du zigzag (vidéo P2 19-20 s)
+const B1 = PARCOURS.chenal.findIndex((m) => m.bassin === 1), B2 = PARCOURS.chenal.findIndex((m) => m.bassin === 2);
+const FAL = PARCOURS.chenal.findIndex((m) => m.falaises);
+PARCOURS.points[5].s = S[FAL] + 1.5;                // entre les deux falaises grises (vidéo P2 46,5 s)
 PARCOURS.fleches = [S[2] + 0.5, ...PARCOURS.points.map((p) => p.s + p.fleches)];
-PARCOURS.arrivee = PARCOURS.points[4].s + 14;       // PROVISOIRE : 14 m après le point 5 (la section 6 viendra ensuite)
+PARCOURS.arrivee = PARCOURS.points[5].s + 14;       // PROVISOIRE : 14 m après le point 6 (la section 7 viendra ensuite)
 
 PARCOURS.obstacles = [
   // 1a. Poteaux de bambou plantés dans l'eau du bassin (vidéo P1 0-2 s) : 3 gros à droite, 3 plus fins à gauche.
@@ -301,4 +350,13 @@ PARCOURS.obstacles = [
   // (poteaux du ciel : pieds turquoise au bord de l'eau) ; le 2e en haut ≈ 4 s après le 1er (PROVISOIRE).
   { type: 'pilon', s: fin(66) - 1 },
   { type: 'pilon', s: fin(68) - 1, phase: -120 },
+  // ==== SECTION 6 (vidéo P2 19-46 s, SPEC.md §40) ====
+  // Une croix au milieu de chaque bassin (la même qu'en section 3). Elle tourne dans le sens des aiguilles d'une montre vu
+  // du dessus (vidéo P2 22,5-24,8 et 39,5-41,5 s : sens = -1 ici) : à gauche de la croix, ses bras avancent avec le
+  // radeau, qui fait le tour entre deux bras (P2 23-31 s). Le 2e bassin : décalée d'un huitième de tour (PROVISOIRE).
+  { type: 'croix', s: S[B1] + BASSIN.rayon, d: BASSIN.croix, sens: -1 },
+  { type: 'croix', s: S[B2] + BASSIN.rayon, d: BASSIN.croix, sens: -1, phase: 45 },
+  // Falaises de rochers gris de part et d'autre du passage du point 6 (P2 43-47 s) : elles poussent sans tuer.
+  { type: 'falaise', s: S[FAL] + 1, cote: 1 },
+  { type: 'falaise', s: S[FAL] + 1, cote: -1 },
 ];

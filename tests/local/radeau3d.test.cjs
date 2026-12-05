@@ -424,7 +424,7 @@ run(async () => {
 
   // ---------- Le parcours de la démo, section 1 (SPEC.md §29, PROVISOIRE) ----------
   const parc = await page.evaluate(() => ({ n: window.__radeau.niveau(), c: window.__radeau.course() }));
-  check(parc.n.murs > 20 && parc.n.obstacles >= 20 && parc.n.longueur > parc.c.ligne && parc.c.points.length === 4 && parc.c.points[1] > parc.c.points[0] + 50 && parc.c.points[2] > parc.c.points[1] + 50,
+  check(parc.n.murs > 20 && parc.n.obstacles >= 20 && parc.n.longueur > parc.c.ligne && parc.c.points.length === 6 && parc.c.points[1] > parc.c.points[0] + 50 && parc.c.points[2] > parc.c.points[1] + 50,
     `chenal de ${parc.n.longueur.toFixed(0)} m (${parc.n.murs} formes de berge), ${parc.n.obstacles} obstacles, points de passage 1, 2 et 3 à ${parc.c.points.map((s) => s.toFixed(1)).join(', ')} m`, parc);
   // Pendule (retours après la section 1) : rondin à piques EN TRAVERS du chenal, qui balance d'AVANT en ARRIÈRE (dans le
   // sens du chenal) et monte très haut aux deux bouts ; on passe dessous au bon moment, même seul.
@@ -805,6 +805,73 @@ run(async () => {
   check(sec5.p5 && Math.abs(sec5.p5.barre - cfg.parcours.barre[4]) < 0.01 && Math.abs(sec5.retour) < 1,
     `point 5 : barre ${sec5.p5 && (sec5.p5.barre * 100).toFixed(1)} %, retour au point 5`, sec5);
   check(sec5.chute && Math.abs(sec5.chute.s) < 1, 'à côté du chenal du zigzag : il tombe (une mort), retour au point 4', sec5.chute);
+  // Section 6 (SPEC.md §40) : 2 bassins ronds avec une croix qui tourne dans le sens des aiguilles d'une montre vu du dessus,
+  // falaises grises, point 6. Un joueur seul qui attend à l'entrée puis se glisse entre deux bras et tourne avec eux passe ;
+  // celui qui fonce tout droit éclate.
+  const sec6 = await page.evaluate(() => {
+    const j = window.__radeau, pts = j.course().points, out = {}, T = 1 / 60, ch = j.chemin;
+    const ecart = (a) => ((a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+    const croix = () => j.obstacles().filter((o) => o.s > pts[4] && o.s < pts[5]);
+    out.types = croix().map((o) => o.type + o.vitesse).join(',');
+    const c0 = croix()[0], H = { x: c0.x, z: c0.z }, w = (c0.vitesse * Math.PI) / 180, pc = ch.a(c0.s);
+    out.bassin = { largeur: pc.largeur, croix: Math.hypot(H.x - pc.x, H.z - pc.z) };
+    const vers = (vx, vz) => { // vitesse voulue (monde) → glisse et pet du joueur 1
+      const e = j.etat(), ux = vx - e.vx, uz = vz - e.vz, q = j.corps().rotation();
+      const cap = Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.x * q.x));
+      const d = ecart(Math.atan2(-(ux * Math.cos(cap) - uz * Math.sin(cap)), -(ux * Math.sin(cap) + uz * Math.cos(cap))) - j.joueur().angle);
+      j.commande({ x: Math.max(-1, Math.min(1, d * 3)), pete: Math.hypot(ux, uz) > 0.2 && Math.abs(d) < 0.6 }); j.simuler(T);
+    };
+    const pol = (x, z) => Math.atan2(-(z - H.z), x - H.x), R = out.bassin.largeur / 2;
+    const essai = (habile) => {
+      j.recommencer(); j.commande({ x: 0, pete: false }); j.placerJoueur(Math.PI);
+      const E = ch.a(c0.s - R - 1.2, 0), X = ch.a(c0.s + R, 0), phiE = pol(E.x, E.z), phiX = pol(X.x, X.z);
+      j.placerRadeau(c0.s - R - 1.2, 0, 0.05); j.simuler(0.5);
+      const e0 = j.course().eclatements; let mode = habile ? 'attente' : 'fonce', phiB = 0;
+      for (let t = 0; t < 30; t += T) {
+        const e = j.etat(), A = (croix()[0].angle * Math.PI) / 180;
+        if (mode === 'attente') { // sur place ; part quand le milieu d'un creux entre deux bras est à 0,8 rad de l'entrée
+          vers((E.x - e.x) * 1.5, (E.z - e.z) * 1.5);
+          for (let b = 0; b < 4; b++) { const pb = A + Math.PI / 4 + (b * Math.PI) / 2; if (Math.abs(ecart(pb - phiE) - 0.8) < 0.03) { mode = 'creux'; phiB = pb; } }
+        } else if (mode === 'creux') { // dans le creux, à 4 m du moyeu, un peu en avance sur son milieu : il tourne avec la croix
+          phiB += w * T; const a = phiB + Math.sign(w) * 0.15, tx = H.x + 4 * Math.cos(a), tz = H.z - 4 * Math.sin(a);
+          let cx = tx - e.x, cz = tz - e.z; const cl = Math.hypot(cx, cz); if (cl > 1.5) { cx *= 1.5 / cl; cz *= 1.5 / cl; }
+          vers(-4 * Math.sin(a) * w + cx, -4 * Math.cos(a) * w + cz);
+          const reste = ((((phiB - phiX) * -Math.sign(w)) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+          if (reste < 0.15 || reste > 6) mode = 'fonce';
+        } else { const c = j.course(), p = ch.a(c.s + 3, 0); const l = Math.hypot(p.x - e.x, p.z - e.z) || 1; vers(((p.x - e.x) / l) * 2.5, ((p.z - e.z) / l) * 2.5); }
+        const c = j.course();
+        if (c.eclatements > e0) { j.commande({ x: 0, pete: false }); return 'éclaté'; }
+        if (c.morts) return 'tombé';
+        if (c.s > c0.s + R + 2) { j.commande({ x: 0, pete: false }); return 'passé'; }
+      }
+      return 'bloqué';
+    };
+    out.habile = essai(true); out.fonce = essai(false);
+    // Point 6 : barre, puis retour au point 6.
+    j.recommencer(); j.commande({ x: 0, pete: false }); j.placerJoueur(Math.PI); j.placerRadeau(pts[5] - 3, 0, 0.05);
+    for (let t = 0; t < 6 && !out.p6; t += T) { j.commande({ x: 0, pete: true }); j.simuler(T); const c = j.course(); if (c.passes >= 6) out.p6 = { barre: c.progression }; }
+    j.commande({ pete: false }); j.retour(); j.simuler(2); out.retour = j.course().s - pts[5];
+    // Falaise : poussé de côté contre elle, il s'arrête (ni éclatement, ni chute).
+    j.recommencer(); j.commande({ x: 0, pete: false }); j.placerRadeau(pts[5] - 0.5, 0, 0.05); j.simuler(0.5); j.placerJoueur(-Math.PI / 2);
+    const e1 = j.course().eclatements, m1 = j.course().morts; let dmax = -9;
+    for (let t = 0; t < 4; t += T) { j.commande({ x: 0, pete: true }); j.simuler(T); dmax = Math.max(dmax, j.course().d); }
+    j.commande({ pete: false }); j.simuler(1);
+    out.falaise = { dmax, largeur: ch.a(pts[5]).largeur, eclatements: j.course().eclatements - e1, morts: j.course().morts - m1 };
+    // Posé à côté du bassin 1 : il tombe dans le vide = une mort, retour au point 5.
+    j.recommencer(); const m0 = j.course().morts; j.placerRadeau(c0.s, 9, 0.3);
+    for (let t = 0; t < 8 && !out.chute; t += 0.1) { j.simuler(0.1); if (j.course().morts > m0) out.chute = { s: j.course().s - pts[4] }; }
+    j.recommencer();
+    return out;
+  });
+  check(sec6.types === 'croix-20,croix-20', `section 6 : 2 croix qui tournent dans le sens des aiguilles d'une montre vu du dessus (${sec6.types})`, sec6.types);
+  check(sec6.bassin.largeur > 11 && sec6.bassin.largeur < 12.5 && sec6.bassin.croix > 1.5 && sec6.bassin.croix < 2.5,
+    `bassin rond de ${sec6.bassin.largeur.toFixed(1)} m, croix à ${sec6.bassin.croix.toFixed(1)} m de la ligne du chenal`, sec6.bassin);
+  check(sec6.habile === 'passé' && sec6.fonce === 'éclaté', `bassin 1 : entre deux bras, il passe (${sec6.habile}) ; tout droit, il éclate (${sec6.fonce})`, sec6);
+  check(sec6.p6 && Math.abs(sec6.p6.barre - cfg.parcours.barre[5]) < 0.01 && Math.abs(sec6.retour) < 1,
+    `point 6 : barre ${sec6.p6 && (sec6.p6.barre * 100).toFixed(1)} %, retour au point 6`, sec6);
+  check(sec6.falaise.eclatements === 0 && sec6.falaise.morts === 0 && sec6.falaise.dmax < sec6.falaise.largeur / 2 - 1,
+    `falaise grise : le radeau poussé contre elle s'arrête (d ≤ ${sec6.falaise.dmax.toFixed(2)} m), sans éclater ni tomber`, sec6.falaise);
+  check(sec6.chute && Math.abs(sec6.chute.s) < 1, 'à côté du bassin 1 : il tombe (une mort), retour au point 5', sec6.chute);
   // Captures : la lagune (plaques), puis l'entonnoir du ciel.
   await page.evaluate((s) => window.__radeau.placerRadeau(s - 7, 1.5, 0.05), plA.s);
   await W(1500);
@@ -897,7 +964,7 @@ run(async () => {
     zone: await pu.locator('.r3d').evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.right, r.bottom]; }),
     course: await moteur(() => window.__radeau.course()),
   };
-  check(hud.coches === 7 && hud.drapeau === 1 && hud.course.barre.length === 7 && hud.course.points.length === 4
+  check(hud.coches === 7 && hud.drapeau === 1 && hud.course.barre.length === 7 && hud.course.points.length === 6
     && hud.course.points[0] > hud.course.depart && hud.course.points.every((s, i) => i === 0 || s > hud.course.points[i - 1]) && hud.course.points[2] < hud.course.ligne,
     `barre de progression en 8 parties (7 traits, drapeau à damier au bout) ; points de passage 1, 2 et 3 construits à ${hud.course.points.map((s) => s.toFixed(1)).join(', ')} m du départ du chenal, arrivée PROVISOIRE à ${hud.course.ligne.toFixed(1)} m`, hud.course);
   check(hud.chrono === '00:00.00' && !hud.course.parti, 'chrono à 00:00.00 tant que personne n\'a pété', hud);
@@ -966,8 +1033,8 @@ run(async () => {
   const cleRec = `ambiance:${cfg.interface.record}:${cfg.parcours.niveau}-1`;
   const arr1 = { ...fin1, texte: await pu.locator('.r3d-ecran-victoire').innerText(), record: await pu.evaluate((k) => JSON.parse(localStorage.getItem(k)), cleRec),
     confettis: await pu.locator('canvas.confetti').count(), apres: await moteur(() => { const j = window.__radeau; j.commande({ pete: true }, 0); j.simuler(0.5); const r = { pete: j.joueur(0).pete, chrono: j.course().chrono }; j.commande({ pete: false }, 0); return r; }) };
-  check(arr1.b.arrivee && arr1.mode === 'arrivee' && arr1.b.passes === 4 && arr1.b.chrono < arr1.a.chrono + 0.5 && arr1.apres.chrono === arr1.b.chrono && !arr1.apres.pete,
-    `arrivée : ligne passée (points 1, 2 et 3 comptés), chrono arrêté à ${arr1.b.chrono.toFixed(2)} s, commandes coupées`, arr1);
+  check(arr1.b.arrivee && arr1.mode === 'arrivee' && arr1.b.passes === arr1.b.points.length && arr1.b.chrono < arr1.a.chrono + 0.5 && arr1.apres.chrono === arr1.b.chrono && !arr1.apres.pete,
+    `arrivée : ligne passée (les ${arr1.b.points.length} points comptés), chrono arrêté à ${arr1.b.chrono.toFixed(2)} s, commandes coupées`, arr1);
   check(/Arrivée/i.test(arr1.texte) && arr1.texte.includes(`Temps\n${fmt(arr1.b.chrono)}`) && /Nouveau record/.test(arr1.texte) && Math.abs(arr1.record - arr1.b.chrono) < 1e-9 && arr1.confettis >= 1,
     `écran d'arrivée : temps ${fmt(arr1.b.chrono)}, « Nouveau record ! » (gardé dans l'appareil), confettis`, { texte: arr1.texte, record: arr1.record, confettis: arr1.confettis });
   await W(1200);

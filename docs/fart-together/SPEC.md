@@ -2454,3 +2454,96 @@ images de la vidéo (P1 64 à 77,5 s, 2 et 4 images/s, gros plans), relues avec 
 - **P2 16-18 s** : les « maillets » sont-ils bien les poteaux des pilons (immobiles), et non des maillets qui balancent ?
 - **P2 0-20 s** : le chenal descend-il ?
 - **P2 19-20 s** : pas de portique au point 5 ?
+
+## 40. Section 6 : du point 5 au point 6 (étape 7), PROVISOIRE, à valider
+
+### Demande de l'utilisateur
+- Retour sur la section 5 : rien de signalé (modèle laissé vide) → **section 5 inchangée** (« si je n'ai rien signalé
+  sur un point, ne le touche pas »).
+- Construire la section suivante, juste après le point 5 jusqu'au point 6, d'après PARCOURS.md et les images de la
+  vidéo ; dire avant en 5 lignes ce qui sera construit. N'inventer aucune mécanique ; ce qui ne se voit pas = version
+  simple et PROVISOIRE, listée à la fin ; bien regarder les images avant de décider qu'un élément bouge ; ordre et
+  difficulté de la vidéo. Garder les règles (résistance 0,30, pets ×2,35, caméra 9 m avec anti-collision, hippos face
+  au centre, piques = éclatement, chute = mort, barre et points à jour, tout dans config.js). Essais courts sur la
+  nouvelle section seulement (10 min au plus), pas de test complet. Ne pas passer à l'étape 8.
+
+### Images relevées (vidéo partie 2, P2 17-49 s = jeu ≈ 100 → 132 s ; 2 images/s, 4 images/s aux croix)
+- **Barre de progression** mesurée image par image (repère du hippo sur la barre) : trait du point 5 (58,4 %) atteint à
+  **P2 18,5 s**, trait du point 6 (65,1 %) à **P2 44,5-45 s** ; le repère avance en continu (pas de saut aux points).
+- **P2 19,5-22 s** : chenal droit vers un bassin rond ; **flèches orange sur l'eau** juste avant l'entrée du bassin (le
+  radeau passe dessus à P2 22 s ; on les voit de loin dès P2 19,5 s). Vue de loin (P2 19,5) : la sortie du bassin est
+  **en haut à gauche**, vers la gauche ; un 2e bassin à croix plus loin.
+- **P2 23-31 s, bassin 1** : rond, ≈ 3,5 radeaux ; **croix au milieu** (la même qu'en section 3 : 4 bras roses à
+  piques, moyeu turquoise à dessus orange, au ras de l'eau). Elle **tourne** : à P2 22,5-24,8 s (caméra qui avance
+  presque droit), les bras du bas passent de 4 h 30 à 5 h 30 et de 7 h 30 à 9 h : **sens des aiguilles d'une montre vu
+  du dessus**, ≈ 20°/s (comme mesuré dans PARCOURS.md). Le radeau fait le tour **par la gauche**, **dans le creux entre
+  deux bras** (P2 25-30 : le radeau entre le bras de gauche et celui du bas, près des bouts des bras, le bord du bassin
+  juste derrière lui) : de ce côté, les bras avancent avec lui. ≈ 8 s dans le bassin.
+- **P2 31 s** : le « **poteau rose à piques** » noté dans PARCOURS.md est **un bras de la croix** vu de près (le moyeu est
+  à côté) : il n'y a pas de poteau.
+- **P2 31-35 s** : chenal étroit (≈ 1,5 radeau) **qui serpente** (S), falaises roses du décor, une plante.
+- **P2 35-41 s, bassin 2** : le même (entrée par le bas, croix au milieu, tour par la gauche ; sens des aiguilles d'une
+  montre à P2 39,5-41,5 s, caméra qui tourne aussi). **2 bassins** seulement (pas de 3e).
+- **P2 41,5-43 s** : sortie vers la gauche puis virage à droite ; **P2 43,5-45 s** : l'eau **s'élargit** (≈ 2,5 radeaux)
+  devant **deux falaises de rochers gris** (gros blocs anguleux, gris mesuré ≈ #68615f = le gris de nos rochers, posées
+  sur des piliers roses), puis se resserre (≈ 2 radeaux) entre elles ; **flèches orange du point 6 entre les falaises**
+  (P2 46,5 s), **pas de portique**.
+- **Eau** : seulement les boucles du sillage du radeau, **aucune traînée blanche** de P2 19 à 46 s → **plat, sans
+  courant**. Les traînées reviennent **après** les falaises (P2 46-48 s : toboggan de la section 7, pas construit).
+
+### Construit
+- **Chenal** (`parcours.js`, tous `ciel: true`, sans `toboggan` ni `descente`, sans mur) : le morceau 70 (point 5)
+  raccourci à 6 m (sa fin n'était que l'arrivée provisoire ; **point 5 inchangé**, 540,2 m), virage à droite de 90°
+  (rayon 6 m, pour ne pas repasser sur la section 4 : vérifié, 9 m au moins de vide avec tout ce qui est avant),
+  **bassin 1** (552,6 → 564,2 m), sortie à gauche (80°, rayon 5 m), **S** (à droite 120°, à gauche 40°, rayon 5 m),
+  3 m droits, **bassin 2** (588,2 → 599,8 m), à gauche 60° (rayon 5 m), à droite 70° (rayon 6 m), 5 m droits,
+  **élargissement à 7,5 m** (5,5 m), resserrement à **6 m** (1,5 m), puis 16 m droits entre les falaises. Chenal 4,5 m.
+- **Bassins ronds** (`bassinRond(R, centre, chenal)` de `parcours.js`, réglages `BASSIN`) : 14 petites lignes droites
+  dont la largeur et le décalage (`decale`) suivent un cercle de **rayon 5,8 m** (11,6 m de large) dont le centre est
+  **2 m à droite** de la ligne du chenal (entrée et sortie : un peu à gauche du milieu ; le radeau qui suit le chenal
+  passe à gauche de la croix). Le bassin n'est jamais plus étroit que le chenal.
+- **Croix** (la même qu'en section 3 : bras de 3,2 m, 20°/s) au centre de chaque bassin (558,4 et 594,0 m), `sens: -1`
+  = **aiguilles d'une montre vu du dessus** ; la 2e décalée d'un huitième de tour.
+- **Falaises** (`obstacles.falaise`, nouveau type `falaise` d'`obstacles.js`) : de chaque côté, au début du passage
+  étroit (625,3 m), 3 gros blocs gris anguleux empilés (couleur `decor.rocher`), du vide jusqu'à 7 m au-dessus de l'eau,
+  collés au bord de l'eau ; forme de collision = l'enveloppe des 3 blocs ; **elles poussent sans tuer** (là, on ne peut
+  pas tomber).
+- **Point 6** à **625,8 m** (`S[FAL] + 1,5`, entre les falaises) : flèches orange, **pas de portique**, barre
+  **65,1 %** (déjà dans `parcours.barre`). Arrivée PROVISOIRE 14 m après (639,8 m). Section 6 : 85,6 m.
+
+### Essais courts (≈ 6 min de navigateur en tout, section 6 seulement)
+- **Croix** : 2 dans la section, −20°/s (aiguilles d'une montre vu du dessus), au ras de l'eau (0,1 m).
+- **Un joueur seul qui fonce tout droit** dans le bassin 1 (2,5 m/s, en s'écartant à gauche) : **0 sur 10** (il éclate
+  toujours). Bassin de 5,5 m de rayon d'abord : même à 1,5 m/s, 0 sur 10.
+- **Un joueur seul qui fait comme dans la vidéo** (pilote : il attend arrêté à l'entrée, part quand un bras vient de
+  passer devant lui, se glisse dans le creux à ≈ 4 m du moyeu, tourne avec la croix à ≈ 1,4 m/s, puis sort) :
+  **bassin 1 : 8 sur 8, bassin 2 : 4 sur 4** ; ≈ 10 à 12 s dans le bassin (vidéo ≈ 8 s), plus 1 à 4 s d'attente.
+  **Parti trop tard** (le creux déjà passé) : **1 sur 4**. Le creux est étroit : ± 0,2 rad (≈ ± 0,8 m) autour de son milieu.
+  Avec un bassin de 5,5 m de rayon, le pilote se faisait toucher en restant à 3,4-3,8 m du moyeu → **5,8 m**.
+- **Falaise** : radeau poussé de côté contre elle (un joueur, 4 s de pet) : il s'arrête à 1,75 m du milieu (bord de
+  l'eau à 3 m), **ni éclatement, ni chute**.
+- Posé à côté du bassin 1 : il tombe, **une mort**, retour au point 5. **Point 6** : barre 65,1 %, « retour au dernier
+  point » au point 6. Arrivée : les 6 points comptés.
+- Captures : entrée du bassin 1, S vers le bassin 2, falaises et flèches du point 6, bassin vu de dessus.
+- **Pas lancé** : le test complet (demande). Bloc « section 6 » ajouté à `tests/local/radeau3d.test.cjs` (2 croix, sens,
+  taille du bassin ; joueur qui attend et tourne avec la croix : passe ; qui fonce : éclate ; point 6 ; falaise ; chute) :
+  exécuté seul, il passe. Les 3 vérifications qui comptaient encore 4 points de passage (section 1, affichage,
+  arrivée) comptent maintenant 6 points (arrivée vérifiée seule : 6 points comptés).
+
+### Supposé (PROVISOIRE, à vérifier en jouant ou dans la vidéo)
+1. **Taille des bassins** : 11,6 m (≈ 3,9 radeaux ; PARCOURS.md disait 3 à 3,5) : plus petit, le creux entre deux bras ne
+   laissait pas passer notre radeau ; croix 2 m à droite du milieu du chenal.
+2. **Vitesse de la croix** 20°/s (mesurée avec une caméra qui bouge) ; 2e croix décalée d'un huitième de tour.
+3. Sens du 2e bassin : le même que le 1er (vu avec une caméra qui tourne en même temps).
+4. Longueurs, angles et rayons des virages ; **virage à droite après le point 5** et sens du S choisis pour ne pas
+   repasser sur la section 4 (dans la vidéo, les flèches du point 5 sont juste avant le bassin).
+5. **Falaises** : forme (3 blocs), hauteur (7 m), largeur du passage (6 m) et de l'élargissement (7,5 m).
+6. Plat et sans courant ; point 6 sans portique.
+
+### À vérifier dans la vidéo
+- **P2 22,5-25 s** et **P2 39,5-41,5 s** : les deux croix tournent-elles bien dans le sens des aiguilles d'une montre vu
+  du dessus (bras qui avancent avec le radeau à gauche) ?
+- **P2 25-30 s** : le radeau passe-t-il bien **entre deux bras** (dans le creux) et non autour, au-delà des bouts ?
+- **P2 31 s** : est-ce bien un bras de croix, et pas un poteau à piques ?
+- **P2 21-41 s** : 2 bassins (pas de 3e) ?
+- **P2 43-47 s** : falaises grises, passage d'environ 2 radeaux, flèches du point 6 entre elles, pas de portique ?

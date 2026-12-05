@@ -186,7 +186,9 @@ obstacles, décor et points de passage.
   turquoise à dessus orange, **au ras de l'eau**. Mesurée à 15 images/s (P2 25) : elle tourne **lentement, ≈ 20°/s,
   soit un tour en ≈ 15 à 20 s** [?] (la caméra bouge aussi). Le radeau la contourne par un côté.
 - Au moins **2 bassins** (P2 21-29 et P2 34-41) [?] (un 3e possible à P2 39-41).
-- **Poteau rose à piques** dressé dans un chenal (P2 31) [?].
+- **Poteau rose à piques** dressé dans un chenal (P2 31) [?]. **Correction (SPEC.md §40)** : c'est un bras de la croix
+  du bassin 1 vu de près ; **2 bassins** seulement ; les croix tournent dans le sens des aiguilles d'une montre vu du
+  dessus et le radeau fait le tour par la gauche, dans le creux entre deux bras.
 - Sortie : passage entre **deux falaises de rochers gris** (≈ 2 radeaux, P2 44-45), flèches orange = **point 6**
   (pas de portique visible).
 

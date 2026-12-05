@@ -447,6 +447,12 @@ export const CONFIG = {
     // Elle tourne à plat à `vitesse` degrés/s (≈ 20°/s mesuré une seule fois, caméra qui bouge : à vérifier ; sens dans
     // parcours.js). Ses bras tuent, son moyeu pousse seulement.
     croix: { bras: 3.2, debut: 0.95, rayon: 0.3, hauteur: 0.1, moyeu: 0.62, piques: 0.28, piqueRayon: 0.1, ecart: 0.42, vitesse: 20 },
+    // Falaises de rochers gris (vidéo P2 43-47 s) : de chaque côté du passage du point 6, de gros blocs gris anguleux
+    // empilés (couleur : rochers du décor), collés au bord de l'eau (`recul` m). `blocs` : pour chaque bloc [le long du
+    // chenal (m), vers l'extérieur (m), bas, haut (m par rapport à l'eau), longueur le long du chenal, épaisseur (m)].
+    // PROVISOIRE : vidéo ≈ 1,5 radeau de long, ≈ 2 radeaux de haut au-dessus de l'eau, le pied dans le vide. Elles poussent
+    // sans tuer (le radeau ne peut pas tomber de ce côté-là).
+    falaise: { recul: 0.05, blocs: [[0, 1.7, -9, 4.5, 4.6, 3.4], [1.1, 2.3, 2.5, 7, 3.4, 2.8], [-1.5, 2.6, 1.5, 5.8, 2.8, 2.6]] },
     // Rondins roses à piques posés sur l'eau, fixes (vidéo P1 48-53 s, réponse 9) : longueur (m), rayon, axe au-dessus
     // de l'eau (même bras rose que les croix).
     rondin: { longueur: 3.2, rayon: 0.3, hauteur: 0.1 },

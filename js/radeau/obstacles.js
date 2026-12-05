@@ -121,6 +121,27 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
       for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(r.matrixWorld); pts[i * 3] = v.x; pts[i * 3 + 1] = v.y; pts[i * 3 + 2] = v.z; }
       const d = R.ColliderDesc.convexHull(pts);
       if (d) coll(d);
+    } else if (o.type === 'falaise') {
+      // Falaise de rochers gris (vidéo P2 43-47 s) : gros blocs gris anguleux empilés au bord de l'eau, du vide jusqu'à
+      // plusieurs mètres au-dessus (même gris que les rochers du décor). Elle pousse sans tuer.
+      const F = O.falaise, p0 = chemin.a(o.s), cote = o.cote || 1, p = chemin.a(o.s, p0.dc + cote * (p0.largeur / 2));
+      const gr = new THREE.Group(); gr.position.set(p.x, p.y, p.z); gr.rotation.y = p.cap; scene.add(gr); objets.push(gr);
+      gr.userData.obstacle = 'falaise';
+      const g = geo(new THREE.DodecahedronGeometry(1, 0)), pos = g.attributes.position, blocs = [];
+      F.blocs.forEach(([le, dehors, bas, haut, long, ep], k) => { // repère du groupe : x = à gauche, z = vers l'avant
+        const b = new THREE.Mesh(g, mat(D.rocher, true));
+        b.scale.set(ep / 2, (haut - bas) / 2, long / 2); b.position.set(cote * dehors, (haut + bas) / 2, le); b.rotation.y = 0.45 * k + 0.25;
+        gr.add(b); blocs.push(b);
+      });
+      // Collée au bord : le point du bloc le plus avancé vers l'eau est à `recul` m du bord.
+      let min = Infinity;
+      for (const b of blocs) { b.updateMatrix(); for (let i = 0; i < pos.count; i++) min = Math.min(min, cote * v.fromBufferAttribute(pos, i).applyMatrix4(b.matrix).x); }
+      for (const b of blocs) b.position.x += cote * (F.recul - min);
+      gr.updateMatrixWorld(true);
+      const pts = [];
+      for (const b of blocs) for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(b.matrixWorld); pts.push(v.x, v.y, v.z); }
+      const d = R.ColliderDesc.convexHull(new Float32Array(pts));
+      if (d) coll(d);
     } else if (o.type === 'bouee') {
       // Bouée rouge à piques blanches, anneau vert à la base et petit bout vert dessus, posée sur l'eau, fixe (réponse 9).
       const B = O.bouee, p = ou(o), r = B[o.taille] || B.moyenne, y0 = p.y + B.hauteur;
