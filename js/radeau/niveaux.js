@@ -120,7 +120,7 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
       capsule(mx + n.nx * ep / 2, my, mz + n.nz * ep / 2, ux, uy, uz, l / 2, by);
     });
   }
-  // Bouts du chenal (derrière le départ, après l'arrivée provisoire) : une berge en travers, avec son bambou (au ciel : le
+  // Bouts du chenal (derrière le départ, après la ligne d'arrivée) : une berge en travers, avec son bambou (au ciel : le
   // rebord turquoise en travers).
   for (const [s, sens] of [[0, -1], [L, 1]]) {
     const p = chemin.a(s, chemin.a(s).dc), W = p.largeur + 2 * ep + 2;
@@ -351,7 +351,7 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
   mats.set('rebord', new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   for (const cote of [1, -1]) for (const t of troncons(chemin.berge(cote, { ecart: 0.5 }))) if (t.ciel) { ajoute(rebord(t.pts), mats.get('rebord')); cotes.push(...t.pts); }
   if (cotes.length) {
-    // Le bout du chenal (arrivée provisoire) : le rebord en travers.
+    // Le bout du chenal (après la ligne d'arrivée) : le rebord en travers.
     const pf = chemin.a(L, chemin.a(L).dc);
     if (pf.ciel) {
       const g = new THREE.BoxGeometry(pf.largeur + 2 * CI.ep, CI.haut + CI.dessous, CI.ep);
@@ -416,7 +416,7 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
       return Math.abs(l.d - l.dc) <= l.largeur / 2 + CI.mouille ? eau(x, z) : -Infinity;
     },
     chemin,
-    /** Départ, place de l'écran titre, points de passage construits, arrivée (provisoire) : s (m) le long du chemin. */
+    /** Départ, place de l'écran titre, points de passage, ligne d'arrivée : s (m) le long du chemin. */
     parcours: { depart: place(PA.depart), titre: place(PA.titre), points: PA.points.map((p) => ({ ...place(p.s), nom: p.nom })), arrivee: PA.arrivee, longueur: L },
     obstacles,
     murs,

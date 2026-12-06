@@ -378,7 +378,8 @@ PARCOURS.obstacles = [
   { type: 'anneau', s: S[54] + 6, phase: 270 },
   // ==== SECTION 5 (vidéo P2 0-20 s, SPEC.md §39) ====
   // 5a. Porte en « Λ » dans le S (P2 1-4 s) : la même que celles de la section 2, une seule ici.
-  { type: 'porte', s: S[59] + 4.5 },
+  // Amplitude propre (`porte.section5` de config.js, SPEC.md §43) : plus dure que celles du début.
+  { type: 'porte', s: S[59] + 4.5, modele: 'section5' },
   // Barrières (P2 4-14 s) : rondins roses à piques suspendus en travers, à hauteur des hippos, qui pivotent autour d'un bout
   // au bord de l'eau. Les deux premières ont leur pivot de part et d'autre (1re à gauche, 2e à droite) et s'ouvrent en même
   // temps (P2 10,4-12,4 s) ; la 3e (P2 13,5 s) s'ouvre ≈ 6 s plus tard (temps PROVISOIRE pour aller de l'une à l'autre).
@@ -412,7 +413,7 @@ PARCOURS.obstacles = [
   { type: 'bouee', s: S[117] + 24, cote: -1, bord: 2.2, taille: 'grande' },
   // 7d. Barre à piques en balançoire (P2 60-64 s) : la même que le pendule (barre en travers, deux longs bras orange, elle
   // descend vers l'eau et remonte d'avant en arrière). Dans la vidéo, le radeau l'attend ≈ 2,5 s, puis passe dessous.
-  { type: 'pendule', s: S[BAL] + 13 },  // 13 m de ligne droite avant : on freine en sortant du toboggan, puis on attend
+  { type: 'pendule', s: S[BAL] + 13, modele: 'balancoire' },  // 13 m de ligne droite avant : on freine en sortant du toboggan, puis on attend
   // 7e. Rochers gris de part et d'autre du passage du point 7 (P2 64-66 s) : les mêmes falaises qu'au point 6.
   { type: 'falaise', s: S[ROC] + 1, cote: 1 },
   { type: 'falaise', s: S[ROC] + 1, cote: -1 },
@@ -429,12 +430,12 @@ PARCOURS.obstacles = [
   { type: 'rondin', s: S[125] + 4, d: -2.75, courbe: -0.4, longueur: 4.5 },
   // 8c. Balançoire 1 au goulet, juste avant la chute (P2 74-75 s : barre rose à piques en travers, bras orange) : le
   // même objet que le pendule. Le radeau de la vidéo passe dessous.
-  { type: 'pendule', s: S[127] + 3 },
+  { type: 'pendule', s: S[127] + 3, modele: 'balancoire' },
   // 8d. Deux marteaux, FIXES (aucun mouvement vu, P2 75,7-77,4 s) : sombre à piques à gauche (au-delà du bord, à hauteur
   // des hippos, manche qui monte vers le chenal), gris à droite (posé sur la falaise, au-delà de la berge, manche penché
   // vers l'extérieur). Tous deux hors d'atteinte du radeau (la berge l'arrête avant) : décor tant qu'on ne sait pas s'ils bougent.
   { type: 'marteau', s: S[129] + 4, cote: 1, modele: 'sombre' },
   { type: 'marteau', s: S[129] + 7, cote: -1, modele: 'gris' },
   // 8e. Balançoire 2 (P2 77,4-78,1 s), la même ; puis le portique d'arrivée (niveaux.js).
-  { type: 'pendule', s: S[129] + 15 },
+  { type: 'pendule', s: S[129] + 15, modele: 'balancoire' },
 ];

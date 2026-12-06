@@ -693,7 +693,8 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
    */
   function porte(o) {
     const P = O.porte, p = chemin.a(o.s), ph = ((o.phase || 0) * Math.PI) / 180, w = (2 * Math.PI) / P.periode;
-    const amp = (P.amplitude * Math.PI) / 180, beta = (P.ouverture * Math.PI) / 360; // beta : angle de chaque barre avec la verticale
+    const ampDeg = (o.modele && P[o.modele] ? P[o.modele].amplitude : null) ?? P.amplitude; // modèle à part (config.js) : sa propre amplitude
+    const amp = (ampDeg * Math.PI) / 180, beta = (P.ouverture * Math.PI) / 360; // beta : angle de chaque barre avec la verticale
     const bascule = (t) => amp * Math.sin(w * t + ph); // > 0 : le bas du « Λ » part vers la gauche du chenal
     const eul = new THREE.Euler(0, 0, 0, 'YXZ'), qq = new THREE.Quaternion();
     const rot = (phi) => { qq.setFromEuler(eul.set(0, p.cap, phi, 'YXZ')); return { x: qq.x, y: qq.y, z: qq.z, w: qq.w }; };
@@ -738,7 +739,7 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
       /** Tests : bascule (degrés, > 0 = le bas part vers la gauche), hauteur du moyeu, barres (longueur, rayon de collision). */
       etat() {
         const r = corps.translation();
-        return { type: 'porte', s: o.s, angle: (fApres * 180) / Math.PI, x: r.x, y: r.y, z: r.z, ouverture: P.ouverture, longueur: L, rayon: rCol, periode: P.periode, amplitude: P.amplitude };
+        return { type: 'porte', s: o.s, angle: (fApres * 180) / Math.PI, x: r.x, y: r.y, z: r.z, ouverture: P.ouverture, longueur: L, rayon: rCol, periode: P.periode, amplitude: ampDeg };
       },
     };
   }
@@ -753,7 +754,9 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
   function pendule(o) {
     const P = O.pendule, p = chemin.a(o.s), H = p.y + P.bras + P.bas; // H : hauteur de l'axe (au-dessus de l'eau de P.bras + P.bas)
     const long = p.largeur - 2 * P.marge;                         // longueur du rondin : la largeur du chenal moins les marges
-    const amp = (P.amplitude * Math.PI) / 180, ph = ((o.phase || 0) * Math.PI) / 180;
+    // Balançoires (sections 7 et 8) : le même objet, avec leur propre amplitude (`modele: 'balancoire'`, SPEC.md §43).
+    const ampDeg = (o.modele && P[o.modele] ? P[o.modele].amplitude : null) ?? P.amplitude;
+    const amp = (ampDeg * Math.PI) / 180, ph = ((o.phase || 0) * Math.PI) / 180;
     const tx = Math.sin(p.cap), tz = Math.cos(p.cap);              // sens du chenal (+ = vers l'avant du parcours)
     // Phase avancée pas à pas (et non 2π t / période) : la période (config) peut changer en pleine partie (curseur du
     // panneau ?debug=1) sans que le rondin saute d'un coup ; même mouvement qu'avant tant qu'elle ne change pas.
@@ -818,7 +821,7 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
       etat() {
         const r = corps.translation();
         return { type: 'pendule', s: o.s, angle: (thApres * 180) / Math.PI, x: r.x, y: r.y, z: r.z,
-          avance: P.bras * Math.sin(thApres), hauteur: r.y, longueur: long, rayon: rCol, periode: P.periode };
+          avance: P.bras * Math.sin(thApres), hauteur: r.y, longueur: long, rayon: rCol, periode: P.periode, amplitude: ampDeg };
       },
     };
   }

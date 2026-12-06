@@ -51,9 +51,9 @@ export function start(ctx) {
     })
     .catch((e) => { console.error(e); setText(msg, 'Impossible de démarrer la 3D sur cet écran.'); msg.classList.add('erreur'); return null; });
 
-  // Meilleur temps, gardé dans l'appareil (un par parcours). Le parcours de la démo n'est construit que jusqu'au point 1
-  // (arrivée PROVISOIRE) : clé « demo-1 », pour ne pas mélanger avec les temps du parcours complet plus tard.
-  const cleRecord = `${CONFIG.interface.record}:${CONFIG.parcours.niveau}-1`;
+  // Meilleur temps, gardé dans l'appareil (un par parcours). Clé « demo » : le parcours complet (SPEC.md §43) ; les temps
+  // des arrivées provisoires (clé « demo-1 », parcours plus courts) ne sont pas repris.
+  const cleRecord = `${CONFIG.interface.record}:${CONFIG.parcours.niveau}`;
   const arreterFete = () => { if (fete) { fete(); fete = null; } };
 
   function titre() { menus.titre({ onJouer }); }

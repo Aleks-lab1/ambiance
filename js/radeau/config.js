@@ -184,7 +184,7 @@ export const CONFIG = {
     // après un pet, le radeau glisse plus longtemps. Ne change ni la poussée des pets, ni le courant (`courant.entrainement`
     // reste tel quel), ni le roulis (`amortissement`). À régler en direct avec le curseur « Résistance de l'eau » du
     // panneau ?debug=1.
-    resistance: 0.3,      // valeur choisie par l'utilisateur au curseur (SPEC.md §36) : 70 % de freinage en moins (0,65 au §35)
+    resistance: 0.3,      // VALIDÉE par l'utilisateur en jouant (SPEC.md §36 et §43) : 70 % de freinage en moins (0,65 au §35)
     ploufVitesse: 2,      // vitesse de chute (m/s) au-delà de laquelle l'arrivée dans l'eau fait « plouf »
     // Toboggans (règle de l'utilisateur, SPEC.md §32) : la PENTE et le COURANT font avancer le radeau tout seul ; dans les
     // parties calmes, aucun courant. Les morceaux en pente et les toboggans sont dans js/radeau/parcours.js (`descente`,
@@ -280,7 +280,7 @@ export const CONFIG = {
     // PUISSANCE DES PETS (SPEC.md §34, étape de calibration) : UN SEUL réglage pour toute la poussée des pets. La poussée d'un
     // pet maintenu = force × puissance. 1 = la poussée d'avant la calibration (290 N) ; à régler en direct avec le curseur
     // « Puissance des pets » du panneau ?debug=1.
-    puissance: 2.35,      // ×2,35 : valeur retenue par l'utilisateur avec le curseur (SPEC.md §35 ; ×1,5 au départ, §34)
+    puissance: 2.35,      // ×2,35 : VALIDÉE par l'utilisateur en jouant (SPEC.md §35 et §43 ; ×1,5 au départ, §34)
     force: 290,           // poussée de base d'un pet maintenu (N), multipliée par `puissance`. Avec l'eau, le radeau plafonne vers force × puissance / (masse × traineeDeplacement × eau.resistance)
     dureeVidange: 3,      // PROVISOIRE : secondes de pet pour que les fesses deviennent entièrement rouges
     dureeRecuperation: 1.5, // PROVISOIRE : secondes pour que des fesses entièrement rouges retrouvent leur couleur (plus court que la vidange)
@@ -367,8 +367,8 @@ export const CONFIG = {
   parcours: {
     niveau: 'demo',
     // Les 7 traits de la barre de progression de la démo (vidéo du record, PARCOURS.md partie 1) : le marqueur passe sur
-    // le trait n au point de passage n. Entre deux points construits, il avance au prorata du chemin parcouru ; après le
-    // dernier point construit, à la même allure qu'avant.
+    // le trait n au point de passage n. Entre deux points, il avance au prorata du chemin parcouru ; du point 7 à la
+    // ligne d'arrivée, jusqu'à 100 % (SPEC.md §42).
     barre: [0.135, 0.238, 0.404, 0.503, 0.584, 0.651, 0.832],
     portique: {
       hauteur: 5.6, rayon: 0.22, panneau: [4.2, 1.25], bas: 3.4, // PROVISOIRE : portiques DÉPART / ARRIVÉE (poteaux, panneau, bas du panneau, m)
@@ -410,7 +410,11 @@ export const CONFIG = {
     // au hasard : 6 sur 20) ; le rythme de la vidéo (5-6 s) ne passe plus seul (0 sur 20) : il faudrait ≈ ×2,5.
     // 9 s gardé par l'utilisateur avec les curseurs (SPEC.md §35) ; à ×2,35 et résistance 0,65 : 14 sur 20 seul (5 à 8 s :
     // 11 à 13 sur 20 : le rythme de la vidéo passe maintenant). PROVISOIRE.
-    pendule: { bras: 5, bas: 1.6, marge: 0.45, rayon: 0.45, piques: 0.36, piqueRayon: 0.12, amplitude: 110, periode: 9 },
+    // Balançoires des sections 7 et 8 (`balancoire`, SPEC.md §43) : le même objet (même période, 9 s), mais un balancement
+    // plus court, ± 40° : un joueur seul passe 8 fois sur 20 en partant au hasard (16 sur 20 à ± 110° : la fin du parcours
+    // était plus facile que le début ; ± 70° : 13, ± 45° : 9 ; à 6 s : 11 à 14 sur 20, le rythme compte peu). PROVISOIRE.
+    pendule: { bras: 5, bas: 1.6, marge: 0.45, rayon: 0.45, piques: 0.36, piqueRayon: 0.12, amplitude: 110, periode: 9,
+      balancoire: { amplitude: 40 } },
     // Les piques (retours de l'utilisateur après la section 1) : les obstacles à piques de la vidéo (rouleaux violets,
     // poteaux sombres, bouées rouges, rondin du pendule) font éclater le radeau quand le radeau (ou un hippo, si `hippos`)
     // les touche à moins de `contact` m. Les autres (bambous, rochers, borne, berges) poussent seulement. PROVISOIRE : la
@@ -447,8 +451,12 @@ export const CONFIG = {
     // joueur seul passait les deux portes s'il partait au bon moment (SPEC.md §31). Avec `pets.puissance` ×1,5, 12 s
     // devenait trop facile (10 sur 20) : 10 s = un joueur seul passe ≈ 1 fois sur 3 en partant au hasard (7 sur 20,
     // SPEC.md §34). Avec ×2,35 et la résistance de l'eau à 0,65 (SPEC.md §35), ± 30° redevenait trop facile (10 sur 20)
-    // et le rythme n'y changeait rien (6 à 10 s : 10 ou 11 sur 20) : ± 35° = 6 sur 20 (± 40° : 4 sur 20). PROVISOIRE.
-    porte: { hauteur: 5.5, longueur: 5.2, rayon: 0.38, piques: 0.3, piqueRayon: 0.14, ouverture: 100, amplitude: 35, periode: 10 },
+    // et le rythme n'y changeait rien (6 à 10 s : 10 ou 11 sur 20) : ± 35° = 6 sur 20 (± 40° : 4 sur 20). Étape finale
+    // (SPEC.md §43, résistance 0,30) : ± 35° = 4 sur 20 pour les deux portes de la section 2, trop dur pour le début ;
+    // ± 30° = 8 sur 20. La porte de la section 5 (seule) a sa propre amplitude, `section5` : ± 40° = 8 sur 20 (± 35° : 11,
+    // ± 30° : 13 sur 20) : plus dure que celles du début, une seule porte au lieu de deux. PROVISOIRE.
+    porte: { hauteur: 5.5, longueur: 5.2, rayon: 0.38, piques: 0.3, piqueRayon: 0.14, ouverture: 100, amplitude: 30, periode: 10,
+      section5: { amplitude: 40 } },
     // ---- Section 3 (SPEC.md §32) : tout PROVISOIRE (tailles estimées par rapport au radeau) ----
     // Croix qui tournent (vidéo P1 47-52 s ; de près P2 25 s) : 4 bras roses à piques au ras de l'eau, tenus par des tiges
     // orange à un moyeu turquoise. `bras` : du centre au bout d'un bras (m, ≈ 1,1 radeau : la croix fait ≈ 2 radeaux de
@@ -547,7 +555,7 @@ export const CONFIG = {
   // du centre du radeau dans l'image (hippos compris) : les joueurs ne sont jamais coupés aux bords.
   camera: {
     champ: 55,            // angle de vue (degrés, en hauteur)
-    distance: 9,          // du radeau à la caméra (m), valeur retenue par l'utilisateur au curseur (SPEC.md §37 ; 7,5 au §36)
+    distance: 9,          // du radeau à la caméra (m), VALIDÉE par l'utilisateur en jouant (SPEC.md §37 et §43 ; 7,5 au §36)
     angle: 31,            // pente de la caméra au-dessus du radeau (degrés) : celle d'avant le §36 (9 m derrière, 5,5 m au-dessus)
     visee: 0.28,          // elle regarde devant le radeau, à visee × distance (m) : 3 m à 10,5 m, comme avant le §36
     garderLarge: 2.6,     // PROVISOIRE : demi-largeur toujours visible autour du centre du radeau (m) : radeau 1,5 m + hippos penchés

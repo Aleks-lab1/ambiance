@@ -2742,3 +2742,177 @@ Retour de l'utilisateur sur la section 7 : rien de signalé → **section 7 inch
 - **P2 71,5-73,5 s** : la porte de rondins a-t-elle la bonne largeur (≈ 1,5 radeau) ?
 - **P2 66-71 s** : 2 croix (pas 3), qui tournent dans le sens des aiguilles d'une montre ?
 - **P2 80-81 s** : le chrono s'arrête-t-il au portique ou un peu après ?
+
+## 43. Étape finale : test complet, équilibrage, valeurs validées, nettoyage
+
+Retour de l'utilisateur sur la section 8, la vidéo et le slalom de la section 7 : **rien de signalé**. Donc rien n'a été
+changé à la forme de la section 8, aux marteaux, à la chute, à la porte, aux croix, au chrono ni au slalom des bouées.
+Seules les **amplitudes** de trois obstacles qui bougent ont changé, pour l'équilibrage (point 2).
+
+### 1. Test complet du parcours (`tests/local/radeau3d.test.cjs`)
+Lancé en entier une fois. 11 vérifications échouaient. **Aucune ne venait d'une erreur du jeu** : c'étaient des essais
+écrits avant les §36 à §42 :
+- **Appui court** : réglé pour une résistance de 0,65. À 0,30, le radeau glisse plus loin après un petit pet. La
+  vérification se fait maintenant 10 s après, avec la limite « moins de 2,5 m et plus de 0,08 m/s ».
+- **Fesses qui récupèrent** : le test lâchait le radeau au départ. À ×2,35, le pet bloqué l'envoyait dans les rouleaux,
+  et l'éclatement gelait la jauge. Le test se fait maintenant dans la grande étendue de la section 4.
+- **Panneau `?debug=1`** : 6 réglages au lieu de 5 (la liste « Commencer au point » compte), et 8 choix (départ +
+  7 points).
+- **Sections 2 et 3** : les essais prenaient « toutes les portes » ou « toutes les croix » du parcours. Ils en trouvaient
+  donc aussi en sections 5, 6 et 8. Ils ne prennent maintenant que celles d'entre les bons points de passage. Même chose
+  pour le 2e rondin de la section 3.
+- **Ciel plat** : la vérification s'arrête au point 6, car la section 7 est un toboggan qui descend.
+- **4 joueurs serrés** : le choc contre le mur est plus fort à 0,30. La limite passe de 20 à 30.
+- **Meilleur temps** : la clé change (voir point 4).
+
+Résultat du 2e passage complet : voir « Tests » plus bas.
+
+### 2. Équilibrage (un joueur seul, pilote automatique, 20 départs à 20 moments de la période de l'obstacle)
+Méthode du §34 : radeau posé à l'arrêt, joueur seul, réussite = passé sans éclater ni tomber.
+
+| Section | Obstacle | Avant | Après | Changé |
+|---|---|---|---|---|
+| 1 | croix de la baie | 9 | 9 | non |
+| 2 | pilon | 9 | 9 | non |
+| 2 | 2 portes en « Λ » | **4** | **8** | amplitude ± 35° → **± 30°** |
+| 4 | plaque 1 / plaque 2 | 7 / 4 | 7 / 4 | non (réglées par l'utilisateur, §34) |
+| 4 | pendule | 16 | 16 | non (9 s : choix de l'utilisateur) |
+| 4 | demi-anneaux (au hasard) | 2-3 | 2-3 | non : en attendant au milieu, on passe toujours |
+| 5 | porte en « Λ » | **11** | **8** | sa propre amplitude **± 40°** (`porte.section5`) |
+| 5 | barrières 1-2 / barrière 3 | 9 / 10 | 9 / 10 | non |
+| 5 | pilons 1 / 2 | 9 / 8 | 9 / 8 | non |
+| 6 | croix des bassins | 0 en fonçant, toujours en attendant | idem | non (adresse) |
+| 7 | balançoire | **15** | **8** | amplitude **± 40°** (`pendule.balancoire`) |
+| 8 | balançoires 1 / 2 | **16 / 16** | **8 / 8** | amplitude **± 40°** |
+| 8 | croix | contour 4 sur 4, tout droit 0 sur 8 | idem | non (adresse) |
+
+Ce que les essais ont donné :
+- **Portes, autres amplitudes** :
+  - section 2 : ± 32° donnait 5/20 ;
+  - section 5 : ± 30° donnait 13, ± 32° 12, ± 45° 8.
+  - Le rythme ne change presque rien (déjà vu au §35).
+- **Balançoires, autres amplitudes** à 9 s :
+  - ± 70° : 13/20 ;
+  - ± 55° : 12 ;
+  - ± 45° : 9.
+- **Balançoires à 6 s** : ± 110° donnait 11 à 14, ± 70° 12 à 13, ± 45° 9 à 10. **La période reste 9 s**, comme le
+  pendule.
+- **Le pendule de la section 4 n'a pas été touché** : sa période est le choix de l'utilisateur, et la consigne était de
+  ne pas la changer sans lui demander. Les balançoires ont maintenant leur propre réglage (`modele: 'balancoire'`).
+
+**Résultat** : chaque obstacle « à attendre » est réussi 8 à 9 fois sur 20 au hasard (40 à 45 %). C'est un peu plus que
+1 sur 3, car un vrai joueur regarde l'obstacle avant de partir.
+
+**Le début reste plus facile que la fin** :
+- **Sections 1 à 3** : des murs partout (on ne tombe pas), un obstacle à la fois.
+- **Sections 4 à 8** : à partir du ciel, on peut tomber des deux côtés. Les obstacles s'enchaînent : plaques, anneaux,
+  porte + barrières + pilons, croix des bassins, slalom de la section 7, croix + porte + balançoires de la section 8.
+- La plaque 2 (4/20) reste la plus dure ; l'utilisateur l'a voulue ainsi (§34).
+
+### Temps estimé du parcours complet (sans mort)
+Méthode : pilote automatique avec les obstacles qui bougent retirés. On ajoute à chacun, en moyenne, une demi-période
+d'attente.
+- Section 1 : le pilote suit une ligne qui évite les bouées.
+- Sections 4 et 8 : limité à 5 m/s, sinon il éclate.
+
+**Temps de route, joueur seul** :
+
+| Section | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | Total |
+|---|---|---|---|---|---|---|---|---|---|
+| Route (s) | 31,3 | 22,2 | 17,0 | 53,3 | 44,3 | 29,5 | 23,9 | 23,1 | ≈ 245 s |
+
+**Temps de route, 4 joueurs** (pilote « équipe ») :
+- Mesuré : s2 30,3 ; s3 19,9 ; s4 58,3 ; s6 36,5 ; s7 23,5 ; s8 23,6.
+- Calculé à partir du temps seul, car le pilote à 4 éclate : s1 ≈ 32, s5 ≈ 51.
+- Total ≈ 275 s.
+- À 4, quand tous pètent ensemble à ×2,35, le radeau part trop vite pour le pilote automatique ; il faut doser.
+
+**Attentes** (≈ 120 s en tout) :
+
+| Section | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| Attente (s) | 2 | 11 | 0 | 38 (dont ≈ 24 aux anneaux) | 27 | 19 | 7,5 | 15 |
+
+- **Total sans mort : ≈ 6 min seul, ≈ 6 min 30 à 4.**
+- Chaque mort coûte ≈ 3 s d'éclatement, plus le retour au dernier point.
+- Pour comparer : le record de la vidéo fait 2 min 43,7.
+- À 4, ce n'est qu'un ordre de grandeur (pilote fragile).
+
+### 3. Valeurs validées par l'utilisateur en jouant (plus « PROVISOIRE »)
+- `eau.resistance` **0,30** ;
+- `pets.puissance` **×2,35** ;
+- `camera.distance` **9 m**.
+
+Elles sont marquées « VALIDÉE par l'utilisateur en jouant » dans `config.js`.
+
+**Tout le reste reste PROVISOIRE** (`config.js`, `parcours.js`) :
+- **Couleurs** non mesurées : contour des lettres du titre, panneaux, bandeau, cases du choix de l'animal.
+- **Radeau** :
+  - masse 160 kg ;
+  - 4 poignées, 8 pinces.
+- **Eau** :
+  - vitesse du courant des toboggans (6,6 m/s, choisie au curseur au §35, mais pas dans la liste validée) ;
+  - entraînement par le courant ;
+  - part de la pente.
+- **Écume** : sillage, trait au ras de l'eau, éclaboussures.
+- **Joueurs** :
+  - vitesse de glisse 2,5 m/s ;
+  - zone morte du joystick ;
+  - poids 60 kg ;
+  - « se traversent » ;
+  - largeur.
+- **Hippos** : penché du corps, mains, pas chassés, teinte du milieu des fesses.
+- **Pets** :
+  - durée de la jauge (3 s) et de la récupération (1,5 s) ;
+  - « repart si maintenu » ;
+  - tout le nuage.
+- **Sons** : tous, réglés à l'oreille. **Le son d'éclatement n'existe pas encore** (fichier à fournir).
+- **Parcours** :
+  - longueurs, largeurs, virages, pentes, place des points ;
+  - portiques, flèches ;
+  - règles de la chute et du retour au dernier point.
+- **Obstacles** :
+  - tailles, places, vitesses et amplitudes. Exception : la période de 9 s du pendule, choisie par l'utilisateur.
+  - Les 3 nouvelles amplitudes (portes ± 30°, porte de la section 5 ± 40°, balançoires ± 40°) sont **PROVISOIRES**.
+- **Interface** : délai avant le départ, place du titre.
+- **Caméra** : largeur gardée visible, rapprochement quand un obstacle gêne.
+- **Rendu** : nombre de mesures sous 30 images/s avant le mode allégé (2).
+
+### 4. Nettoyage
+- **Rien à retirer** :
+  - aucune fonction ni aucun type d'obstacle sans emploi ;
+  - aucun réglage, aucune couleur ni aucune classe CSS du radeau inutilisés ;
+  - tout le décor construit est dessiné.
+- **Commentaires corrigés** : « arrivée provisoire », « dernier point construit »…
+- **Meilleur temps** : la clé `radeau:record:demo-1` venait des arrivées provisoires (parcours plus courts). Elle devient
+  **`radeau:record:demo`**, le parcours complet. Les anciens temps ne sont pas repris, car on ne peut pas les comparer.
+- **Mode allégé** (sous 30 images/s, 2 mesures de suite) : vérifié, voir plus bas.
+
+### Mode allégé (vérifié dans Chromium sans carte graphique, 960 × 540)
+- **Bascule** :
+  - une mesure sous 30 images/s seule ne change rien ;
+  - une mesure à 45 remet le compte à zéro ;
+  - **2 mesures de suite sous 30** font passer le jeu tout seul en mode allégé (`leger: true, auto: true`), et tout le
+    site aussi (`html.lite`) ;
+  - aucune erreur, le jeu continue.
+- **Images par seconde** à 9 endroits du parcours (départ, après chaque point, avant l'arrivée), normal → allégé :
+
+  | Endroit | Normal (images/s) | Allégé (images/s) |
+  |---|---|---|
+  | Pire endroit : grande étendue de la section 4 | 13 | 25 |
+  | Ailleurs | 16 à 28 | 23 à 36 |
+
+  Soit ≈ +30 % en général.
+- **Objets dessinés par image** : de 86 (ciel, peu de décor) à 364 (section 2), les mêmes dans les deux modes. Le mode
+  allégé baisse la résolution, retire l'anticrénelage et allège le nuage, mais ne dessine pas moins d'objets.
+- Si une vieille télé reste trop lente, la prochaine piste est de dessiner moins loin en mode allégé (brouillard et
+  distance de vue plus courts). Pas fait : rien de demandé.
+
+### Tests
+- `tests/local/radeau3d.test.cjs` complet, 2e passage : **243 sur 244**. Le seul échec était la vérification du
+  meilleur temps : la clé avait changé pendant que le test tournait (page chargée avec la nouvelle clé, test avec
+  l'ancienne).
+- 3e passage après le nettoyage : **244 sur 244**.
+- `node run-all.cjs unit` : tout est vert (7 fichiers).
+- Les autres tests de l'appli (`online`, `relay`, reste de `local`) n'ont pas été relancés : rien hors du radeau n'a
+  changé.

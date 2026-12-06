@@ -313,8 +313,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
   let chrono = 0, chronoParti = false, passes = 0, arrivee = false, aSignaler = false, morts = 0;
   let suivi = { indice: 0, s: 0, d: 0 }, suiviVue = { indice: 0, s: 0, d: 0 }; // place sur le chemin (physique, dessin)
   // Barre de progression : 0 au départ, puis le trait n de la barre (config.parcours.barre, vidéo) au point de passage n ;
-  // entre deux, au prorata du chemin ; après le dernier point construit, à la même allure (l'arrivée est PROVISOIRE).
-  // Repères de la barre : départ = 0, point n = son trait, ligne d'arrivée = 100 % (SPEC.md §42).
+  // entre deux, au prorata du chemin ; du point 7 à la ligne d'arrivée, jusqu'à 100 % (SPEC.md §42).
   const reperes = [[parcours.depart.s, 0], ...parcours.points.map((p, i) => [p.s, cfg.parcours.barre[i]]), [parcours.arrivee, 1]];
   function progression(s) {
     let k = 0;
