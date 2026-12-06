@@ -131,6 +131,16 @@ const COULEURS = {
     pret: '#7ad63a',                // PROVISOIRE : case d'un joueur prêt
     etiquette: '#5fb8f0',           // PROVISOIRE : étiquette « Joueur 1 » au-dessus d'une case (bleu clair, image « SALON »)
   },
+  // Page manette du téléphone (SPEC.md §45) : aucune image de référence (manette à nous), couleurs de l'interface. PROVISOIRE.
+  // Le bouton « Péter » n'a pas de couleur ici : il prend celle de la jauge (fesses du hippo choisi, couleurJauge).
+  manette: {
+    fond: '#162036',                // fond de la page (bleu nuit, comme le bandeau des menus)
+    texte: '#ffffff',
+    panneau: 'rgba(255, 255, 255, .1)', // cadres (champs, choix de l'animal)
+    zone: 'rgba(255, 255, 255, .06)',   // moitié gauche : zone du joystick
+    stick: 'rgba(255, 255, 255, .85)',  // boule du joystick
+    accent: '#5fb8f0',              // bouton principal, animal choisi (bleu clair de l'étiquette « Joueur 1 »)
+  },
 };
 
 export const CONFIG = {
@@ -231,13 +241,13 @@ export const CONFIG = {
   // rouge, relevée sur les images de partie pendant un pet (plus claire ; jaunâtre pour le vert et l'orange).
   personnages: {
     hippos: [
-      { nom: 'vert', ...COULEURS.hippos.vert,
+      { nom: 'vert', libelle: 'Vert', ...COULEURS.hippos.vert,
         museau: 'carre', yeux: 'petits', sourcils: true, oreilles: 'rondes', dents: 'petites', bouche: 'fine' },
-      { nom: 'bleu', ...COULEURS.hippos.bleu,
+      { nom: 'bleu', libelle: 'Bleu', ...COULEURS.hippos.bleu,
         museau: 'rond', yeux: 'enormes', sourcils: false, oreilles: 'pointues', dents: 'grandes', bouche: 'fine' },
-      { nom: 'gris', ...COULEURS.hippos.gris,
+      { nom: 'gris', libelle: 'Gris foncé', ...COULEURS.hippos.gris,
         museau: 'carre', yeux: 'cote', sourcils: false, oreilles: 'petites', dents: 'grandes', bouche: 'ouverte', large: 1.08 },
-      { nom: 'orange', ...COULEURS.hippos.orange,
+      { nom: 'orange', libelle: 'Orange', ...COULEURS.hippos.orange,
         museau: 'long', yeux: 'petits', sourcils: true, oreilles: 'pointues', dents: 'petites', bouche: 'fine' },
     ],
     // Pose en jeu (SPEC.md §20, clip du vrai jeu) : sur le rebord extérieur, le corps à la place du joueur (joueurs.place),
@@ -534,7 +544,7 @@ export const CONFIG = {
   // ---------- L'interface (SPEC.md §27) ----------
   interface: {
     nom: 'Pétaradeau',    // notre nom du jeu (titre de l'écran titre) : choisi par Claude, à changer ici si besoin
-    pseudos: ['Joueur 1', 'Joueur 2', 'Joueur 3', 'Joueur 4'], // au-dessus de tous les hippos (pas de saisie libre pour l'instant)
+    pseudos: ['Joueur 1', 'Joueur 2', 'Joueur 3', 'Joueur 4'], // au-dessus de tous les hippos (manettes-téléphones : le nom choisi, §45)
     record: 'radeau:record', // clé du meilleur temps gardé dans l'appareil (une par parcours)
     pretAvant: 0.45,      // PROVISOIRE : tout le monde est prêt → la partie démarre après ce délai (s)
     // Écran titre : la scène 3D du départ (figée), les 4 hippos en pose de jeu (face au centre, mains sur le boudin), sur la
@@ -603,5 +613,39 @@ export const CONFIG = {
     // Android TV : 48 × 27 points sur 960 × 540). Le décor 3D, lui, remplit tout l'écran.
     marge: 5,             // % de la largeur et de la hauteur, de chaque côté
     texte: 2.6,           // PROVISOIRE : taille minimale des textes (% de la hauteur de l'écran ; 2,6 % ≈ 28 px sur 1080 : lisible à 3 m)
+  },
+
+  // ---------- Manettes-téléphones (TV Mode, SPEC.md §45) ----------
+  // Adaptation pour jouer sur la télé : la télé fait tourner TOUT le jeu (physique, 3D, sons) ; chaque téléphone n'est qu'une
+  // manette (joystick + bouton « Péter ») qui envoie ses commandes. Aucune valeur de jeu ici : le réseau et la page manette.
+  manettes: {
+    // Transport (js/radeau/transport.js) : 'peerjs' = WebRTC avec PeerJS (vendor/peerjs.min.js : le serveur public et
+    // gratuit de PeerJS sert à se trouver, puis les messages vont directement du téléphone à la télé sur le même Wi-Fi, ou
+    // par le relais public de PeerJS sinon). Les tests utilisent 'canal' (même navigateur, sans réseau).
+    transport: 'peerjs',
+    prefixe: 'ambiance-radeau-v1-', // adresse PeerJS de la télé = préfixe + code de la salle
+    lettres: 'BCDFGHJKMNPRSTVWXZ', // code de salle : sans voyelles ni lettres qu'on confond (I, L, O, Q, U)
+    longueurCode: 4,      // demande de l'utilisateur : 4 lettres
+    max: 4,               // joueurs au plus (demande de l'utilisateur)
+    attente: 12,          // PROVISOIRE : s pour ouvrir la salle ou la rejoindre, avant de dire que la connexion a échoué
+    // Envois des téléphones (demande de l'utilisateur) : à chaque changement, environ 30 fois/s tant que le joystick ou le
+    // bouton est touché, et un signal de présence toutes les secondes.
+    envois: 30,
+    envoiMax: 60,         // PROVISOIRE : envois par seconde au plus quand le joystick bouge vite (sous le débit accepté par la télé)
+    presence: 1,          // s
+    // Ce que la télé accepte (tout le reste est ignoré) :
+    tailleMax: 200,       // PROVISOIRE : caractères par message
+    debitMax: 80,         // PROVISOIRE : messages par seconde et par téléphone
+    nomMax: 12,           // PROVISOIRE : lettres du nom (facultatif ; lettres, chiffres, espace, ' - . seulement)
+    silence: 3,           // PROVISOIRE : s sans aucune nouvelle → compté déconnecté (son hippo arrête de péter) ; pareil côté téléphone
+    perimees: 0.5,        // PROVISOIRE : s sans nouvelles commandes pendant un appui → relâché (jamais de pet bloqué)
+    retour: 30,           // s pour revenir à la même place après une déconnexion, avec la même identité (demande de l'utilisateur)
+    ping: 1,              // s entre deux mesures du délai aller-retour (affiché avec ?debug=1)
+    jauge: 15,            // PROVISOIRE : envois par seconde de la jauge vers chaque téléphone (seulement quand elle change)
+    jaugePas: 0.02,       // PROVISOIRE : précision de la jauge envoyée (0…1)
+    vibration: { duree: 20, tous: 140 }, // PROVISOIRE : vibration courte (ms) pendant un pet, répétée toutes les … ms
+    course: 0.16,         // PROVISOIRE : course du joystick du téléphone, en part de la largeur de l'écran
+    message: 6,           // PROVISOIRE : s d'affichage d'un message sur la télé (déconnexion, retour…)
+    reessai: { tous: 2, pendant: 60 }, // PROVISOIRE : liaison perdue → le téléphone réessaie toutes les 2 s, pendant 60 s
   },
 };

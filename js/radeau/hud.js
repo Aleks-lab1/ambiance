@@ -66,6 +66,8 @@ export function creerHud(conteneur, { cfg, noms, points, onPause = () => {}, onR
         if (x !== v.x || y !== v.y) { v.x = x; v.y = y; el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`; }
       });
     },
+    /** Change les pseudos (manettes-téléphones : un nom choisi, une place reprise) ; seulement ceux qui changent. */
+    noms(liste) { pseudos.forEach((el, i) => { const n = liste[i]; if (n && n !== noms[i]) { noms[i] = n; setText(el, n); } }); },
     /** Pendant la pause, les boutons sont cachés (la fenêtre de pause est par-dessus). */
     pause(oui) { if (bouton) bouton.hidden = !!oui; if (retour) retour.hidden = !!oui; },
     liberer() { hud.remove(); if (bouton) bouton.remove(); if (retour) retour.remove(); conteneur.classList.remove('r3d-pc', 'r3d-tactile'); },

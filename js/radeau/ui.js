@@ -13,7 +13,7 @@
 import { h, setText } from '../ui.js';
 import { touchesJoueurs, cle } from './menus.js';
 
-export function creerInterface(conteneur, { cfg, nbJoueurs = 1, onLacher, points = [], onAllerAuPoint = () => {}, onPause = () => {}, onRetour = () => {}, debug = false }) {
+export function creerInterface(conteneur, { cfg, nbJoueurs = 1, onLacher, points = [], onAllerAuPoint = () => {}, onPause = () => {}, onRetour = () => {}, debug = false, externe = null }) {
   const vide = () => ({ x: 0, pete: false });
   const toucher = vide(), manettes = Array.from({ length: nbJoueurs }, vide), clavier = Array.from({ length: nbJoueurs }, vide);
   const lu = Array.from({ length: nbJoueurs }, vide);
@@ -159,11 +159,14 @@ export function creerInterface(conteneur, { cfg, nbJoueurs = 1, onLacher, points
   if (debug) conteneur.append(panneau, relacher);
   const vu = {};
   return {
-    /** Commandes du joueur i (0 = joueur 1), toutes sources additionnées : { x (-1…1), pete }. */
+    /**
+     * Commandes du joueur i (0 = joueur 1), toutes sources additionnées : { x (-1…1), pete }. externe(i) = son
+     * téléphone-manette (SPEC.md §45), qui s'ajoute au clavier et aux manettes branchées.
+     */
     lire(i) {
-      const o = lu[i], t = i === 0 ? toucher : null;
-      o.x = Math.max(-1, Math.min(1, (manettes[i] ? manettes[i].x : 0) + (clavier[i] ? clavier[i].x : 0) + (t ? t.x : 0)));
-      o.pete = !!((manettes[i] && manettes[i].pete) || (clavier[i] && clavier[i].pete) || (t && t.pete));
+      const o = lu[i], t = i === 0 ? toucher : null, e = externe ? externe(i) : null;
+      o.x = Math.max(-1, Math.min(1, (manettes[i] ? manettes[i].x : 0) + (clavier[i] ? clavier[i].x : 0) + (t ? t.x : 0) + (e ? e.x : 0)));
+      o.pete = !!((manettes[i] && manettes[i].pete) || (clavier[i] && clavier[i].pete) || (t && t.pete) || (e && e.pete));
       return o;
     },
     lireManettes,

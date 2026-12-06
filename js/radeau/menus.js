@@ -6,6 +6,7 @@
 // Start). Sur l'écran de choix de l'animal, chaque joueur utilise SES commandes (config.commandes : J1 A/D + Espace…,
 // manette n° k = joueur k) ; le doigt et la souris sont au joueur 1, comme en jeu.
 import { h, setText } from '../ui.js';
+import { chargerScript } from './transport.js';
 
 /** 83.5 s → « 01:23.50 » (minutes:secondes.centièmes, comme le chrono de la vidéo). */
 export function formatChrono(s) {
@@ -137,13 +138,88 @@ export function creerMenus(zone, { cfg }) {
 
   return {
     appareil: app,
-    /** Écran titre : notre titre (police Fredoka, pas le logo du vrai jeu) et un seul bouton « Jouer ». */
-    titre({ onJouer }) {
+    /**
+     * Écran titre : notre titre (police Fredoka, pas le logo du vrai jeu) et un seul bouton « Jouer ». Profil télé
+     * (SPEC.md §45) : en plus, « Jouer avec des téléphones » (les téléphones servent de manettes).
+     */
+    titre({ onJouer, onTelephones = null }) {
       const nom = cfg.interface.nom;
       const el = h('div', { class: 'r3d-menu r3d-ecran-titre' },
         h('h1', { class: 'r3d-titre', 'aria-label': nom }, ...lettres(nom)),
-        bouton('Jouer', () => onJouer(), { class: 'r3d-bouton r3d-jouer', 'data-premier': '' }));
+        h('div', { class: 'r3d-titre-boutons' },
+          bouton('Jouer', () => onJouer(), { class: 'r3d-bouton r3d-jouer', 'data-premier': '' }),
+          onTelephones ? bouton('Jouer avec des téléphones', () => onTelephones(), { class: 'r3d-bouton r3d-telephones' }) : null));
       ouvrir(el, navigation(el));
+    },
+    /**
+     * Salle d'attente des manettes-téléphones (profil télé, SPEC.md §45) : code de la salle en grand, QR code qui ouvre la
+     * page manette, adresse à taper, les 4 places (hippo, nom, état ; délai aller-retour avec ?debug=1), « Lancer la
+     * partie » (OK de la télécommande, dès qu'il y a un joueur) et « Retour ». En cas d'échec de connexion : « Réessayer »
+     * et « Jouer au clavier ou à la manette ».
+     * → { maj({ code, lien, adresse, places, debug }), erreur(texte) } (l'écran reste le même : le focus ne saute pas)
+     */
+    salle({ portraits, onLancer, onRetour, onReessayer, onClavier }) {
+      const H = cfg.personnages.hippos, M = cfg.manettes;
+      const code = h('b', { class: 'r3d-salle-code' }, '····'), qr = h('div', { class: 'r3d-qr', 'aria-hidden': 'true' });
+      const adresse = h('b'), info = h('p', { class: 'r3d-salle-info' }, 'Ouverture de la salle…');
+      const images = H.map(() => h('span', { class: 'r3d-portrait' }));
+      const cases = Array.from({ length: M.max }, () => {
+        const img = h('span', { class: 'r3d-case-fond' }), nom = h('b', { class: 'r3d-place-nom' }), etat = h('span', { class: 'r3d-place-etat' });
+        return { el: h('div', { class: 'r3d-place vide' }, h('div', { class: 'r3d-place-carte' }, img, nom), etat), img, nom, etat, a: -2 };
+      });
+      Promise.resolve(portraits).then((urls) => {
+        if (urls) urls.forEach((u, c) => { if (images[c]) images[c].append(h('img', { src: u, alt: '', draggable: 'false' })); });
+        cases.forEach((c) => { c.a = -2; }); // les cases se redessinent avec les portraits à la prochaine mise à jour
+      }).catch(() => {});
+      const lancer = bouton('Lancer la partie', () => { if (lancer.getAttribute('aria-disabled') !== 'true') onLancer(); else refuse(); },
+        { class: 'r3d-bouton r3d-lancer', 'data-premier': '', 'aria-disabled': 'true' });
+      const reessayer = bouton('Réessayer', () => onReessayer(), { hidden: '' });
+      const clavier = bouton('Jouer au clavier ou à la manette', () => onClavier(), { hidden: '' });
+      const refuse = () => { lancer.classList.remove('non'); void lancer.offsetWidth; lancer.classList.add('non'); };
+      const el = h('div', { class: 'r3d-menu r3d-voile r3d-ecran-salle' }, bandeau('Jouer avec des téléphones'),
+        h('div', { class: 'r3d-salle' },
+          h('div', { class: 'r3d-salle-qr' }, qr),
+          h('div', { class: 'r3d-salle-txt' },
+            h('span', null, 'Scannez le QR code avec le téléphone, ou ouvrez'), adresse, h('span', null, 'et tapez le code :'), code,
+            h('div', { class: 'r3d-places' }, ...cases.map((c) => c.el)))),
+        info,
+        h('div', { class: 'r3d-pile r3d-pile-ligne r3d-salle-boutons' }, lancer, reessayer, clavier),
+        h('button', { class: 'r3d-retour', onclick: () => onRetour() }, 'Retour'));
+      const nav = navigation(el, { retour: onRetour });
+      ouvrir(el, nav);
+      let qrPour = '';
+      return {
+        maj({ code: c, lien, adresse: a, places = [], debug = false }) {
+          if (ecranActuel !== el) return;
+          setText(code, c || '····'); setText(adresse, a || '');
+          if (lien && lien !== qrPour) {
+            qrPour = lien;
+            chargerScript('vendor/qrcode.js', 'qrcode').then((qrcode) => { // générateur local (MIT), aucun service externe
+              const q = qrcode(0, 'M'); q.addData(lien); q.make();
+              qr.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+            }).catch(() => {});
+          }
+          const presents = places.filter((p) => !p.libre).length;
+          cases.forEach((c, i) => {
+            const p = places[i];
+            c.el.classList.toggle('vide', !p);
+            c.el.classList.toggle('absent', !!(p && !p.connecte));
+            if ((p ? p.a : -1) !== c.a) { c.a = p ? p.a : -1; c.img.replaceChildren(...(p ? [images[p.a].cloneNode(true)] : [])); c.el.style.setProperty('--r3d-hippo', p ? H[p.a].corps : ''); }
+            setText(c.nom, p ? p.qui : 'Libre');
+            const rtt = debug && p && p.connecte && p.rtt != null ? `\n${p.rtt} ms` : ''; // délai aller-retour (?debug=1)
+            setText(c.etat, !p ? '' : p.connecte ? `Connecté${rtt}` : `Reconnexion…\n${p.restant} s`);
+          });
+          lancer.setAttribute('aria-disabled', presents ? 'false' : 'true');
+          setText(info, presents ? `${presents} joueur${presents > 1 ? 's' : ''} : OK pour lancer la partie (4 au plus).` : 'En attente des téléphones (1 à 4 joueurs)…');
+        },
+        erreur(texte) {
+          if (ecranActuel !== el) return;
+          el.classList.add('echec');
+          setText(info, `Connexion impossible : ${texte} Vous pouvez réessayer, ou jouer au clavier ou à la manette.`);
+          lancer.hidden = true; reessayer.hidden = false; clavier.hidden = false;
+          reessayer.focus({ preventScroll: true });
+        },
+      };
     },
     /** Nombre de joueurs (1 à 4), au style du jeu. Touches 1 à 4 = choix direct ; Échap / B = retour au titre. */
     nombre({ onChoix, onRetour }) {

@@ -32,11 +32,12 @@ export function webgl2() {
 
 /**
  * Le panneau, en bas à gauche (dans la zone de sécurité). lire() → réglages actuels du rendu (qualite() du moteur) ou null
- * (moteur pas encore prêt) ; relu deux fois par seconde.
+ * (moteur pas encore prêt) ; relu deux fois par seconde. autres() → une ligne de plus (délai aller-retour de chaque
+ * téléphone-manette, SPEC.md §45), ou ''.
  */
-export function creerDiagnostic(zone, lire = () => null) {
+export function creerDiagnostic(zone, lire = () => null, autres = () => '') {
   const gl = webgl2();
-  const fps = h('b', null, '…'), resolution = h('span'), mode = h('span'), regl = h('span'), dessin = h('span'), ecran = h('span'), memoire = h('span');
+  const fps = h('b', null, '…'), resolution = h('span'), mode = h('span'), regl = h('span'), dessin = h('span'), ecran = h('span'), memoire = h('span'), plus = h('div');
   const el = h('div', { class: 'r3d-diag', 'aria-hidden': 'true' },
     h('div', null, fps, h('span', null, ' images/s')),
     h('div', null, 'Résolution de rendu : ', resolution),
@@ -46,6 +47,7 @@ export function creerDiagnostic(zone, lire = () => null) {
     h('div', null, 'Navigateur : ', navigateur()),
     h('div', null, `WebGL 2 : ${gl.ok ? 'oui' : 'non'}${gl.carte ? ` (${gl.carte})` : ''} · WebAssembly : ${typeof WebAssembly === 'object' ? 'oui' : 'non'}`),
     h('div', null, ecran, memoire),
+    plus,
     h('small', null, navigator.userAgent || ''));
   zone.append(el);
   function maj() {
@@ -58,6 +60,8 @@ export function creerDiagnostic(zone, lire = () => null) {
     setText(ecran, `Écran : ${innerWidth} × ${innerHeight} (× ${(window.devicePixelRatio || 1).toFixed(2).replace(/\.?0+$/, '')})`);
     const m = performance.memory; // Chrome seulement
     setText(memoire, m ? ` · Mémoire JavaScript : ${Math.round(m.usedJSHeapSize / 1048576)} Mo` : '');
+    const p = autres() || '';
+    setText(plus, p); plus.hidden = !p;
   }
   maj();
   const minuteur = setInterval(maj, 500);

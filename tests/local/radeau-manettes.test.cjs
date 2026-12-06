@@ -1,0 +1,279 @@
+// Jeu du radeau : manettes-téléphones (TV Mode, SPEC.md §45). Essai court, SANS réseau : transport « canal »
+// (BroadcastChannel entre les onglets du même navigateur, window.__radeauTransport) à la place de PeerJS.
+// Une télé (?tv=1&debug=1, 1280 × 720), un vrai téléphone (page #/manette, en paysage) et 3 manettes virtuelles (le
+// protocole joué à la main dans un autre onglet), puis d'autres pour les cas limites :
+// - salle d'attente : code de 4 lettres permises, QR code, adresse, « Lancer » refusé sans joueur, places et noms nettoyés,
+//   animaux uniques, salle pleine (5e refusé), mauvaise version refusée ;
+// - partie lancée à l'OK de la télécommande : hippos et noms des téléphones ; bouton « Péter » maintenu (souris, puis
+//   doigt avec le joystick en même temps) = le hippo pète, vibration, couleur du bouton = jauge (calcul des fesses) ;
+//   joystick = glisse ; le clavier de la télé marche toujours ;
+// - la télé borne tout : valeurs ramenées dans -1…1, messages mal formés, trop longs ou trop nombreux ignorés, commandes
+//   périmées relâchées ;
+// - déconnexions : hippo qui reste et arrête de péter, message sur la télé, retour à la même place avec la même identité,
+//   silence = déconnecté, place libérée après le délai puis reprise par un nouveau téléphone ; délai aller-retour ;
+// - quitter la partie → salle d'attente ; Retour → titre, les téléphones sont prévenus ; échec de connexion → clavier.
+const { chromium } = require('playwright');
+const { serveRepo, collectErrors } = require('../lib/pw-helper.cjs');
+const { check, run } = require('../lib/check.cjs');
+
+const W = (ms) => new Promise((r) => setTimeout(r, ms));
+async function attendre(f, ms = 5000, pas = 100) { const t = Date.now(); let v; while (Date.now() - t < ms) { v = await f(); if (v) return v; await W(pas); } return v; }
+
+run(async () => {
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 720 } });
+  await serveRepo(ctx);
+  await ctx.addInitScript(() => {
+    window.__radeauTransport = 'canal';
+    try { localStorage.setItem('ambiance:settings', JSON.stringify({ drink: true, sound: false, vibrate: true, adult: false })); } catch { /* */ }
+    try { Object.defineProperty(navigator, 'vibrate', { configurable: true, value: () => { window.__vibre = (window.__vibre || 0) + 1; return true; } }); } catch { /* */ }
+    Element.prototype.requestFullscreen = function () { window.__pleinEcran = (window.__pleinEcran || 0) + 1; return Promise.resolve(); };
+  });
+
+  // ---------- La télé ----------
+  const tele = await ctx.newPage();
+  const errTele = collectErrors(tele);
+  await tele.goto('http://app.test/?tv=1&debug=1#/radeau');
+  await tele.locator('.r3d-ecran-titre').waitFor();
+  await attendre(() => tele.evaluate(() => !!window.__radeauMoteur), 20000, 250);
+  const focus = (p) => p.evaluate(() => (document.activeElement ? document.activeElement.textContent.trim() : ''));
+  check(await focus(tele) === 'Jouer', 'Titre : focus sur « Jouer » ; « Jouer avec des téléphones » dessous', await focus(tele));
+  await tele.keyboard.press('ArrowDown');
+  check(await focus(tele) === 'Jouer avec des téléphones', 'Flèche bas : « Jouer avec des téléphones »');
+  await tele.keyboard.press('Enter');
+  await tele.locator('.r3d-ecran-salle').waitFor();
+  const code = await attendre(() => tele.evaluate(() => window.__radeauSalle && window.__radeauSalle.code), 5000);
+  const C = await tele.evaluate(async () => { const { CONFIG } = await import('/js/radeau/config.js'); return CONFIG.manettes; });
+  check(typeof code === 'string' && code.length === 4 && [...code].every((x) => C.lettres.includes(x)) && !/[AEIOULQ01]/.test(code), 'Code de salle : 4 lettres sans caractère ambigu', code);
+  await attendre(() => tele.evaluate(() => !!document.querySelector('.r3d-qr svg')), 4000);
+  const salle = await tele.evaluate(() => ({ svg: !!document.querySelector('.r3d-qr svg path, .r3d-qr svg rect'), txt: document.querySelector('.r3d-ecran-salle').innerText,
+    lancer: document.querySelector('.r3d-lancer').getAttribute('aria-disabled'), focus: document.activeElement.textContent.trim() }));
+  check(salle.svg && salle.txt.includes(code) && /app\.test\/#\/manette/.test(salle.txt), 'Salle : QR code (fait sur place), adresse de la page manette et code affichés', salle.txt.slice(0, 200));
+  check(salle.lancer === 'true' && salle.focus === 'Lancer la partie', 'Sans téléphone : « Lancer la partie » grisé (focus dessus)', salle);
+  await tele.keyboard.press('Enter'); await W(200);
+  check(await tele.evaluate(() => !!document.querySelector('.r3d-ecran-salle') && !window.__radeau), 'OK sans joueur : la partie ne part pas');
+
+  // ---------- Le vrai téléphone ----------
+  const tel = await ctx.newPage();
+  const errTel = collectErrors(tel);
+  await tel.setViewportSize({ width: 844, height: 390 });
+  await tel.goto(`http://app.test/#/manette?salle=${code}&debug=1`);
+  await tel.locator('.mnt[data-ecran="choix"]').waitFor({ timeout: 6000 });
+  await tel.locator('.mnt-nom').fill('Zoé');
+  await tel.locator('.mnt-nom').press('Enter');
+  await tel.locator('.mnt-animal').nth(2).click();
+  await attendre(() => tele.evaluate(() => { const p = window.__radeauSalle.places()[0]; return p && p.a === 2 && p.nom === 'Zoé'; }), 3000);
+  const p0 = await tele.evaluate(() => window.__radeauSalle.places());
+  check(p0.length === 1 && p0[0].a === 2 && p0[0].nom === 'Zoé' && p0[0].connecte, 'Téléphone : il rejoint, choisit le hippo gris foncé et son nom', p0);
+
+  // ---------- Manettes virtuelles (le protocole à la main, dans un autre onglet) ----------
+  const v = await ctx.newPage();
+  await v.goto('http://app.test/vide');
+  await v.evaluate((code) => {
+    window.code = code; window.vm = {};
+    window.creer = async (cle, salut, opts = {}) => {
+      const T = await import('/js/radeau/transport.js'), { CONFIG } = await import('/js/radeau/config.js'), X = await import('/js/radeau/manettes.js');
+      const m = { recus: [], ferme: false, muet: false, id: opts.id || X.nouvelleIdentite() };
+      m.lien = await T.rejoindre(CONFIG, code, {
+        surMessage: (t) => { const x = JSON.parse(t); m.recus.push(x); if (x.t === 'ping' && !m.muet) m.lien.envoyer(JSON.stringify({ t: 'pong', n: x.n })); },
+        surFermeture: () => { m.ferme = true; },
+      });
+      m.envoyer = (o) => m.lien.envoyer(typeof o === 'string' ? o : JSON.stringify(o));
+      m.presence = setInterval(() => { if (!m.muet && !m.ferme) m.envoyer({ t: 'la' }); }, 1000);
+      m.dernier = (t) => [...m.recus].reverse().find((x) => x.t === t);
+      m.envoyer({ t: 'salut', v: 1, nom: '', a: 0, ...salut, id: m.id });
+      window.vm[cle] = m;
+      return m.id;
+    };
+  }, code);
+  const vm = (f, ...a) => v.evaluate(f, ...a);
+  await vm(() => window.creer('bob', { nom: 'Bob<script>', a: 2 }));
+  await vm(() => window.creer('al', { nom: '  Al   ice 😀 de la plage ', a: 1 }));
+  await vm(() => window.creer('chloe', { nom: 'Chloé', a: 3 }));
+  await attendre(() => tele.evaluate(() => window.__radeauSalle.places().length === 4), 3000);
+  const p4 = await tele.evaluate(() => window.__radeauSalle.places());
+  check(p4.map((p) => p.nom).join('|') === 'Zoé|Bobscript|Al ice de la|Chloé', 'Noms nettoyés et coupés à 12 lettres (rien d\'autre que lettres, chiffres, espaces)', p4.map((p) => p.nom));
+  check(p4.map((p) => p.a).join() === '2,0,1,3', 'Animaux uniques : celui déjà pris est remplacé par un libre', p4.map((p) => p.a));
+  await vm(() => window.vm.bob.envoyer({ t: 'choix', a: 3 })); await W(300);
+  check(await tele.evaluate(() => window.__radeauSalle.places()[1].a) === 0 && await vm(() => window.vm.bob.dernier('choix').a) === 0, 'Choix d\'un animal déjà pris : refusé (le téléphone garde le sien)');
+  const libresTel = await tel.evaluate(() => [...document.querySelectorAll('.mnt-animal')].map((b) => (b.classList.contains('mien') ? 'moi' : b.disabled ? 'pris' : 'libre')));
+  check(libresTel.join() === 'pris,pris,moi,pris', 'Téléphone : les animaux pris sont grisés', libresTel);
+  await vm(() => window.creer('cinq', { nom: 'Cinq' }));
+  await vm(() => window.creer('vieux', { v: 0 }).catch(() => null));
+  await W(500);
+  const refus = await vm(() => [window.vm.cinq.dernier('refus'), window.vm.vieux.dernier('refus')]);
+  check(refus[0] && refus[0].raison === 'plein' && refus[1] && refus[1].raison === 'version' && await tele.evaluate(() => window.__radeauSalle.places().length) === 4,
+    '5e téléphone refusé (salle pleine) ; ancienne version refusée', refus);
+  const cases = await tele.evaluate(() => [...document.querySelectorAll('.r3d-place')].map((c) => c.innerText.replace(/\s+/g, ' ').trim()));
+  check(cases.length === 4 && /Zoé/.test(cases[0]) && /Chloé/.test(cases[3]) && cases.every((c) => /Connecté/.test(c)), 'Télé : les 4 joueurs avec leur nom et « Connecté »', cases);
+  await W(1300);
+  const rttSalle = await tele.evaluate(() => document.querySelector('.r3d-place-etat').textContent);
+  check(/\d+ ms/.test(rttSalle), 'Avec ?debug=1 : délai aller-retour dans la salle', rttSalle);
+
+  // ---------- La partie ----------
+  check(await tele.evaluate(() => document.querySelector('.r3d-lancer').getAttribute('aria-disabled')) === 'false', '« Lancer la partie » actif dès un joueur');
+  await tele.keyboard.press('Enter');
+  await attendre(() => tele.evaluate(() => !!window.__radeau), 5000);
+  const partie = await tele.evaluate(() => ({ n: window.__radeau.nbJoueurs, hippos: window.__radeau.joueurs().map((j) => j.hippo), noms: [...document.querySelectorAll('.r3d-nom')].map((e) => e.textContent) }));
+  check(partie.n === 4 && partie.hippos.join() === '2,0,1,3' && partie.noms.join('|') === 'Zoé|Bobscript|Al ice de la|Chloé', 'OK : partie lancée avec les 4 téléphones (leurs hippos et leurs noms)', partie);
+  await tel.locator('.mnt[data-ecran="jeu"]').waitFor({ timeout: 3000 });
+  check(await vm(() => window.vm.bob.dernier('etat').e) === 'jeu', 'Les téléphones passent en manette');
+  // Essais en eau libre (grande étendue de la section 4) : au départ, les pets à ×2,35 envoient le radeau dans les piques du couloir.
+  const eauLibre = () => tele.evaluate(() => window.__radeau.placerRadeau(282, 0, 0.05));
+  await eauLibre();
+
+  // Bouton « Péter » maintenu (souris) : le hippo pète, la jauge monte, le bouton prend sa couleur, le téléphone vibre.
+  const bp = await tel.locator('.mnt-pet').boundingBox();
+  const couleur0 = await tel.evaluate(() => getComputedStyle(document.querySelector('.mnt-pet')).getPropertyValue('--mnt-jauge').trim());
+  await tel.mouse.move(bp.x + bp.width / 2, bp.y + bp.height / 2);
+  await tel.mouse.down();
+  await W(250);
+  const pendant = await tele.evaluate(() => window.__radeau.joueur(0));
+  await W(900);
+  const apres = await tele.evaluate(async () => {
+    const { CONFIG } = await import('/js/radeau/config.js'), { couleurJauge } = await import('/js/radeau/manettes.js');
+    const j = window.__radeau.joueur(0);
+    return { pete: j.pete, rouge: j.rouge, fesses: j.fesses, calcul: couleurJauge(CONFIG, CONFIG.personnages.hippos[j.hippo], j.rouge) };
+  });
+  const telEtat = await tel.evaluate(() => ({ c: getComputedStyle(document.querySelector('.mnt-pet')).getPropertyValue('--mnt-jauge').trim(), vibre: window.__vibre || 0, plein: window.__pleinEcran || 0 }));
+  await tel.mouse.up();
+  await W(250);
+  const lache = await tele.evaluate(() => window.__radeau.joueur(0).pete);
+  check(pendant.pete === true && apres.rouge > 0.05 && lache === false, 'Bouton maintenu : le hippo du téléphone pète (et s\'arrête au lâcher)', { pendant: pendant.pete, rouge: apres.rouge, lache });
+  const ecartCouleur = (a, b) => [1, 3, 5].reduce((s, i) => s + Math.abs(parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)), 0);
+  check(apres.calcul === apres.fesses, 'Couleur de la jauge = exactement le calcul des fesses', apres);
+  check(telEtat.c !== couleur0 && ecartCouleur(telEtat.c, apres.fesses) <= 24, 'Le bouton du téléphone prend la couleur des fesses', { avant: couleur0, tel: telEtat.c, fesses: apres.fesses });
+  check(telEtat.vibre >= 3 && telEtat.plein === 1, 'Vibration courte et répétée pendant le pet ; plein écran demandé au premier appui', telEtat);
+
+  // Joystick (souris) : il se place sous le doigt ; vers la droite = glisse.
+  const zs = await tel.locator('.mnt-stick').boundingBox();
+  const a0 = await tele.evaluate(() => window.__radeau.joueur(0).angle);
+  await tel.mouse.move(zs.x + zs.width * 0.4, zs.y + zs.height / 2);
+  await tel.mouse.down();
+  await tel.mouse.move(zs.x + zs.width * 0.4 + 300, zs.y + zs.height / 2, { steps: 5 });
+  await W(150);
+  const x1 = await tele.evaluate(() => window.__radeauSalle.commandes(0).x);
+  await W(500);
+  const a1 = await tele.evaluate(() => window.__radeau.joueur(0).angle);
+  await tel.mouse.up(); await W(200);
+  const x2 = await tele.evaluate(() => window.__radeauSalle.commandes(0).x);
+  check(x1 === 1 && Math.abs(a1 - a0) > 0.1 && x2 === 0, 'Joystick : à fond à droite (x = 1), le hippo glisse ; relâché = 0', { x1, a0, a1, x2 });
+
+  // Au doigt : joystick et « Péter » en même temps (deux doigts).
+  const cdp = await ctx.newCDPSession(tel);
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  const gx = zs.x + zs.width * 0.5, gy = zs.y + zs.height * 0.5, px = bp.x + bp.width / 2, py = bp.y + bp.height / 2;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: gx, y: gy, id: 1 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: gx - 100, y: gy, id: 1 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: gx - 100, y: gy, id: 1 }, { x: px, y: py, id: 2 }] });
+  await W(250);
+  const deux = await tele.evaluate(() => ({ ...window.__radeauSalle.commandes(0) }));
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await W(250);
+  const zero = await tele.evaluate(() => ({ ...window.__radeauSalle.commandes(0) }));
+  check(deux.x < -0.5 && deux.pete === true && zero.x === 0 && zero.pete === false, 'Deux doigts : glisser à gauche ET péter en même temps ; tout relâché ensuite', { deux, zero });
+
+  // Le clavier de la télé marche toujours (joueur 1 : Espace).
+  await tele.keyboard.down('Space'); await W(250);
+  const clavier = await tele.evaluate(() => window.__radeau.joueur(0).pete);
+  await tele.keyboard.up('Space');
+  check(clavier === true, 'Clavier de la télé : toujours actif avec les téléphones');
+
+  // ---------- La télé borne tout ----------
+  await vm(() => window.vm.bob.envoyer({ t: 'c', x: 5, p: 1 })); await W(100);
+  const borne = await tele.evaluate(() => ({ ...window.__radeauSalle.commandes(1), pete1: window.__radeau.joueur(1).pete }));
+  await W(700);
+  const perime = await tele.evaluate(() => ({ ...window.__radeauSalle.commandes(1) }));
+  check(borne.x === 1 && borne.pete === true && perime.pete === false && perime.x === 0, 'x = 5 ramené à 1 ; sans nouvelles commandes pendant un appui : relâché (0,5 s)', { borne, perime });
+  const s0 = await tele.evaluate(() => window.__radeauSalle.stats());
+  await vm(() => { const b = window.vm.bob; b.envoyer('pas du json'); b.envoyer({ t: 'c', x: 'a', p: 1 }); b.envoyer({ t: 'c', x: 0.5, p: 7 }); b.envoyer({ t: 'c', x: 0.2, p: 1, z: 'x'.repeat(300) }); b.envoyer([1, 2]); });
+  await W(200);
+  const s1 = await tele.evaluate(() => ({ ...window.__radeauSalle.stats(), c: { ...window.__radeauSalle.commandes(1) } }));
+  check(s1.ignores - s0.ignores === 5 && s1.c.pete === false, 'Messages mal formés ou trop longs : ignorés', { s0, s1 });
+  await vm(() => { for (let i = 0; i < 300; i++) window.vm.al.envoyer({ t: 'la' }); });
+  await W(300);
+  const s2 = await tele.evaluate(() => window.__radeauSalle.stats());
+  check(s2.trop >= 150 && await tele.evaluate(() => window.__radeauSalle.places()[2].connecte), 'Trop de messages d\'un coup : le surplus est ignoré (le téléphone reste connecté)', s2);
+
+  // ---------- Déconnexions ----------
+  await eauLibre();
+  const annonces = () => tele.evaluate(() => [...document.querySelectorAll('.r3d-annonce')].map((e) => e.textContent).join(' / '));
+  await vm(() => { const c = window.vm.chloe; c.tenir = setInterval(() => c.envoyer({ t: 'c', x: 0, p: 1 }), 33); });
+  await W(300);
+  const avantCoupure = await tele.evaluate(() => window.__radeau.joueur(3).pete);
+  const idChloe = await vm(() => { const c = window.vm.chloe; clearInterval(c.tenir); clearInterval(c.presence); c.lien.fermer(); return c.id; });
+  await W(250);
+  const coupe = await tele.evaluate(() => ({ pete: window.__radeau.joueur(3).pete, n: window.__radeau.nbJoueurs, p: window.__radeauSalle.places()[3] }));
+  const msg1 = await annonces();
+  check(avantCoupure === true && coupe.pete === false && coupe.n === 4 && !coupe.p.connecte, 'Téléphone parti : son hippo reste sur le radeau et arrête de péter', { avantCoupure, coupe });
+  check(/Chloé : téléphone déconnecté\. 30 s pour revenir à sa place\./.test(msg1), 'Message clair sur la télé', msg1);
+  await vm((id) => window.creer('chloe', { nom: 'Chloé', a: 0 }, { id }), idChloe);
+  await W(300);
+  const retour = await vm(() => window.vm.chloe.dernier('bienvenue'));
+  check(retour && retour.a === 3 && retour.etat === 'jeu' && /Chloé est de retour/.test(await annonces()), 'Même identité dans les 30 s : il retrouve sa place (même hippo) et la partie', retour);
+  await vm(() => window.vm.chloe.envoyer({ t: 'c', x: -1, p: 0 })); await W(100);
+  check(await tele.evaluate(() => window.__radeauSalle.commandes(3).x) === -1, 'Après le retour, ses commandes arrivent de nouveau');
+
+  // Silence (plus rien du tout) → déconnecté ; délai réduit pour l'essai → place libérée, puis reprise par un nouveau.
+  await tele.evaluate(async () => { const { CONFIG } = await import('/js/radeau/config.js'); CONFIG.manettes.retour = 2; });
+  await vm(() => { window.vm.al.muet = true; });
+  const deco = await attendre(() => tele.evaluate(() => !window.__radeauSalle.places()[2].connecte), 6000);
+  check(deco && /Al ice de la : téléphone déconnecté/.test(await annonces()), 'Plus aucune nouvelle pendant 3 s : compté déconnecté');
+  const libre = await attendre(() => tele.evaluate(() => window.__radeauSalle.places()[2].libre), 5000);
+  const nomLibre = await tele.evaluate(() => document.querySelectorAll('.r3d-nom')[2].textContent);
+  check(libre && /La place de Al ice de la est libérée/.test(await annonces()) && nomLibre === 'Joueur 3', 'Délai passé : place libérée (le hippo reste, sans pilote)', { libre, nomLibre });
+  await vm(() => window.creer('nouveau', { nom: 'Nina', a: 0 }));
+  await W(400);
+  const nouveau = await vm(() => window.vm.nouveau.dernier('bienvenue'));
+  const nomNina = await tele.evaluate(() => document.querySelectorAll('.r3d-nom')[2].textContent);
+  check(nouveau && nouveau.a === 1 && nouveau.etat === 'jeu' && nomNina === 'Nina' && /Nina prend la place libre/.test(await annonces()), 'Un nouveau téléphone prend la place libre (son hippo)', { nouveau, nomNina });
+
+  // Délai aller-retour (?debug=1) : sur la télé et sur le téléphone.
+  await W(1200);
+  const diag = await tele.evaluate(() => document.querySelector('.r3d-diag').innerText);
+  const rttTel = await tel.evaluate(() => document.querySelector('.mnt-rtt').textContent);
+  check(/Téléphones \(aller-retour\) : Zoé \d+ ms/.test(diag) && /\d+ ms/.test(rttTel), 'Diagnostic : délai aller-retour de chaque téléphone (télé et téléphone)', { diag: diag.split('\n').filter((l) => /Téléphones/.test(l)), rttTel });
+
+  // ---------- Quitter la partie → salle d'attente ; Retour → titre ----------
+  await tele.keyboard.press('Escape');
+  await tele.locator('.r3d-ecran-pause').waitFor();
+  await tele.keyboard.press('ArrowDown'); await tele.keyboard.press('ArrowDown');
+  check(await focus(tele) === 'Quitter', 'Pause : Quitter');
+  await tele.keyboard.press('Enter');
+  await tele.locator('.r3d-ecran-salle').waitFor();
+  await tel.locator('.mnt[data-ecran="choix"]').waitFor({ timeout: 3000 });
+  const apresPartie = await tele.evaluate(() => ({ etat: window.__radeauSalle.etat, places: window.__radeauSalle.places().length, code: window.__radeauSalle.code }));
+  check(apresPartie.etat === 'attente' && apresPartie.places === 4 && apresPartie.code === code, 'Quitter : retour à la salle d\'attente (même code, mêmes joueurs) ; le téléphone revient au choix', apresPartie);
+  await vm(() => window.vm.bob.envoyer({ t: 'quitte' })); await W(300);
+  check(await tele.evaluate(() => window.__radeauSalle.places().length) === 3 && /Bobscript a quitté la partie/.test(await annonces()), 'Un téléphone qui quitte libère sa place');
+  await tele.keyboard.press('Escape'); // Retour
+  await tele.locator('.r3d-ecran-titre').waitFor();
+  await tel.locator('.mnt[data-ecran="ferme"]').waitFor({ timeout: 3000 });
+  check(await vm(() => !!window.vm.chloe.dernier('adieu')) && await tele.evaluate(() => !window.__radeauSalle), 'Retour : salle fermée, les téléphones sont prévenus');
+
+  // ---------- Échec de connexion → clavier ou manette, comme avant ----------
+  await tele.evaluate(() => { window.__radeauTransport = 'panne'; });
+  await tele.keyboard.press('ArrowDown'); await tele.keyboard.press('Enter');
+  await tele.locator('.r3d-ecran-salle.echec').waitFor({ timeout: 3000 });
+  const echec = await tele.evaluate(() => ({ info: document.querySelector('.r3d-salle-info').textContent, focus: document.activeElement.textContent.trim(),
+    clavier: [...document.querySelectorAll('.r3d-salle-boutons .r3d-bouton')].filter((b) => !b.hidden).map((b) => b.textContent.trim()) }));
+  check(/Connexion impossible/.test(echec.info) && echec.focus === 'Réessayer' && echec.clavier.includes('Jouer au clavier ou à la manette'), 'Échec de connexion : Réessayer ou jouer au clavier / à la manette', echec);
+  await tele.keyboard.press('ArrowRight'); await tele.keyboard.press('Enter');
+  await tele.locator('.r3d-ecran-nombre').waitFor({ timeout: 3000 });
+  check(true, '« Jouer au clavier ou à la manette » → choix du nombre de joueurs');
+
+  // ---------- Page manette : code tapé, code inconnu ----------
+  const tel2 = await ctx.newPage();
+  errTel.push(...collectErrors(tel2));
+  await tel2.setViewportSize({ width: 844, height: 390 });
+  await tel2.goto('http://app.test/#/manette');
+  await tel2.locator('.mnt-code').waitFor();
+  await tel2.locator('.mnt-code').fill('zzzz');
+  await tel2.locator('.mnt-code').press('Enter');
+  const inconnu = await attendre(() => tel2.evaluate(() => { const e = document.querySelector('.mnt-erreur'); return e && e.textContent; }), 6000);
+  check(/Aucune télé n'a ouvert la salle ZZZZ/.test(inconnu || ''), 'Téléphone : code inconnu → message et retour à la saisie', inconnu);
+
+  const erreurs = [...errTele, ...errTel].filter((e) => !/favicon|404|Failed to load resource/.test(e));
+  check(!erreurs.length, 'Aucune erreur dans les pages', erreurs);
+  await browser.close();
+});

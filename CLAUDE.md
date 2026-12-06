@@ -281,7 +281,8 @@ export const monJeuOnline = {
   obstacle à attendre), temps estimé ≈ 6 min seul et ≈ 6 min 30 à 4 sans mort, **résistance 0,30, pets ×2,35 et
   caméra 9 m validés** (plus PROVISOIRE), liste des autres valeurs PROVISOIRES dans SPEC.md §43, nettoyage, mode
   allégé vérifié, puis §44 (**étape TV 1**) : **profil télé `?tv=1`** pour la TCL 55T69C de l'utilisateur (voir « Profil
-  télé du radeau » plus bas). Prochaine : ce que choisira l'utilisateur (manettes-téléphones, en ligne…).
+  télé du radeau » plus bas), puis §45 (**étape TV 2**) : **manettes-téléphones** (voir « Manettes-téléphones du
+  radeau » plus bas). Prochaine : ce que choisira l'utilisateur.
   Étape faite avant :
   **l'interface** (SPEC.md §26 et §27, voir « Interface du radeau » plus bas), après **les sons** (SPEC.md §24, pets
   remplacés par les fichiers de l'utilisateur §25, voir « Sons du radeau » plus bas), le **design 2/2, radeau, eau, écume,
@@ -346,11 +347,14 @@ export const monJeuOnline = {
   à l'écran pour le joueur 1 ; panneau de mesures et « Relâcher le
   radeau » = outils de réglage), `audio.js` (tous les sons : voir « Sons du radeau »), `jeu.js` (boucle : physique à pas fixe, dessin **interpolé** entre deux pas, caméra derrière le radeau),
   `menus.js` (écrans par-dessus la 3D : titre, nombre de joueurs, choix de l'animal, pause, victoire ; `profilTv`,
-  `touchesJoueurs`, `cle`), `diagnostic.js` (diagnostic télé `?tv=1&debug=1`), `hud.js`
+  `touchesJoueurs`, `cle` ; salle d'attente des téléphones `salle()`), `diagnostic.js` (diagnostic télé `?tv=1&debug=1`),
+  `transport.js` (TOUT le réseau des manettes-téléphones : PeerJS, ou `canal` / `panne` pour les tests), `manettes.js`
+  (protocole, salle côté télé `creerSalleTele`, `couleurJauge`, `nettoyerNom`), `manette.js` (page `#/manette` du
+  téléphone), `hud.js`
   (affichage pendant la partie), `page.js` (écran du site, enchaînement des écrans, charge `jeu.js` à la demande dès
   l'écran titre : `window.__radeauMoteur` dès le titre, `window.__radeau` pendant une partie, pour les tests et pour
   régler depuis la console).
-- **Interface du radeau** (SPEC.md §27, un seul écran, pas d'Online ni de TV Mode pour l'instant ; profil télé `?tv=1` : §44) : **un seul moteur 3D du
+- **Interface du radeau** (SPEC.md §27, un seul écran, pas d'Online pour l'instant ; profil télé `?tv=1` : §44 ; manettes-téléphones : §45) : **un seul moteur 3D du
   titre à la fin** (la scène sert de fond à tous les écrans), modes `titre` (décor figé, pas de physique : les 4 hippos
   posés après 6 s de chute silencieuse, `config.interface.titre`), `jeu`, `pause` (tout figé, on redessine seulement),
   `arrivee` (commandes coupées). Écran titre « Pétaradeau » (`config.interface.nom`, notre nom : ne pas reprendre le logo
@@ -536,6 +540,28 @@ export const monJeuOnline = {
   décor est fait de grands blocs (sol ≈ 96 k triangles d'un seul tenant, herbe 37 k…) ; ni la distance ni le mode allégé
   ne réduisent les ≈ 280 appels et ≈ 350 k triangles par image : piste notée au §44 (découper par morceaux du parcours),
   pas faite sans l'accord de l'utilisateur.
+- **Manettes-téléphones du radeau** (§45, réglages `config.manettes`, couleurs `config.couleurs.manette`) : TV Mode à
+  nous, **sans aucune mécanique ajoutée** (seules les commandes changent). Seulement avec `?tv=1` : l'écran titre a
+  « Jouer avec des téléphones » → **salle d'attente** (`menus.salle`, `page.js`) : code de 4 lettres de
+  `manettes.lettres` (pas de voyelle ni I L O Q U), QR code de `vendor/qrcode.js` (local) vers
+  `…/#/manette?salle=CODE`, 4 places (portrait, nom, état, aller-retour avec `?debug=1`), « Lancer la partie »
+  (`aria-disabled` sans joueur : il garde le focus), Retour = salle fermée (`adieu`). La télé fait autorité
+  (`creerSalleTele` de `manettes.js`, `window.__radeauSalle` pour les tests) : places, animaux uniques, noms nettoyés,
+  messages ≤ 200 caractères, débit ≤ 80/s, valeurs bornées, commandes périmées relâchées (0,5 s), silence de 3 s =
+  déconnecté (hippo qui reste et arrête de péter), retour avec la même identité dans les 30 s (`retour`), puis place
+  libérée (pendant la partie : hippo sans pilote, repris par le téléphone suivant). Partie : `jeu.partie(hippos,
+  { noms, externe: (i) => salle.commandes(i) })` : `externe(i)` de `creerInterface` (`ui.js`) s'**ajoute** au
+  clavier et aux manettes (même objet à chaque appel, rien n'est créé) ; `jeu.lireJauge(i, o)` → jauge envoyée au
+  téléphone (`j`, 15/s au plus, si elle change) ; `jeu.nomsJoueurs(liste)` → `hud.noms`. Quitter la partie ramène à la
+  salle (`finPartie`). Messages de la salle : `.r3d-annonces` en haut au centre. Transport (`transport.js`) :
+  `creerSalle` / `rejoindre`, mode = `window.__radeauTransport` sinon `config.manettes.transport` (`peerjs` : adresse
+  `ambiance-radeau-v1-<CODE>` sur le serveur public, données en direct ou par le relais de PeerJS). Page manette
+  (`manette.js`, route `#/manette` de `app.js`, `MANETTE_META`, `?salle=` lu dans le hash ou avant) : code, choix de
+  l'animal (les pris grisés) et nom facultatif (gardé dans `radeau:nom`), puis joystick flottant (moitié gauche,
+  horizontal seulement) et gros bouton « Péter » (moitié droite, couleur `couleurJauge` = calcul exact de `rougir`),
+  vibration via `buzz` (réglage de l'appli), Wake Lock, plein écran + paysage au premier appui, ni zoom ni défilement,
+  aucun son ; identité dans `sessionStorage` (garde la place après un rechargement) ; reconnexion toute seule toutes les
+  2 s pendant 60 s ; envois `c` à chaque changement (≤ 60/s) puis ≈ 30/s pendant un appui, `la` chaque seconde.
 - **Aucune allocation par image** dans la boucle du radeau (§44) : fonctions qui remplissent un objet donné
   (`chemin.a(s, d, o)`, `chemin.localiser(x, z, indice, fenetre, o)`, `placeSurBord(angle, cfg, o)`, `placeDessin(…, o)`,
   `qMul(a, b, o)`, `versMonde(p, q, t, o)`), objets de travail en tête de module (`PT`, `FORCE`, `COUPLE`… de
@@ -818,6 +844,10 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   utiliser ses propres `cqh` (il prend celui du parent) : positions des dégradés en `%`. Un repère `container-type: size`
   qui prend sa hauteur par `flex: 1` (base 0 %) a une hauteur « inconnue » : tous ses `cqh` valent 0. Écrire `flex: 1 1 0px`
   (bug de l'écran du radeau `.r3d`).
+- **Radeau éclaté = commandes ignorées** : un essai de pet au départ (×2,35) peut envoyer le radeau dans les piques du
+  couloir, et le pet suivant ne compte plus. Faire ces essais en eau libre (`placerRadeau(282, 0, 0.05)`).
+- **Délai aller-retour des téléphones** : il compte le temps d'une image de la télé (messages lus entre deux images) ;
+  dans le bac à sable (3D dessinée par le processeur, 10-16 images/s), 60 à 100 ms même sans réseau.
 - Écran télé : `tv()` est appelé comme méthode (`this.mod.tv(...)`), `this.view` y désigne bien le module. Le mot masqué de
   Je dessine (« _ _ _ ») est public (tous les devineurs le voient) : le test des secrets l'ignore.
 
@@ -833,6 +863,12 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   720 lignes internes, pas d'anticrénelage, diagnostic, menus à la télécommande (flèches, OK, focus visible), Retour par
   touche et par l'historique, zone de sécurité, tailles des textes, OK = pet et flèches = glisse, temps réel à 20
   images/s, pause et quitter, régulateur (descente cran par cran avec `.essaiTv`, remontée annulée), rien sans `tv=1`.
+- `tests/local/radeau-manettes.test.cjs` : manettes-téléphones (§45), **sans réseau** (`window.__radeauTransport =
+  'canal'` : BroadcastChannel entre les onglets d'un MÊME contexte Playwright) : une télé, un vrai téléphone (`#/manette`
+  en paysage, souris puis deux doigts par `Input.dispatchTouchEvent`), 3 manettes virtuelles (protocole joué à la main
+  dans un onglet `http://app.test/vide`, `import('/js/radeau/transport.js')`), puis les cas limites (5e, version,
+  messages mal formés, débit, déconnexion, silence, place libérée après `CONFIG.manettes.retour` réduit depuis la
+  page, panne). Essais de pets en eau libre (`placerRadeau(282, 0, 0.05)`) : un radeau éclaté ignore les commandes.
 - `tests/local/radeau3d.test.cjs` : jeu du radeau en 3D (chargement de Three.js + Rapier, chute libre, « plouf », flottaison
   d'Archimède, radeau penché qui se redresse, 60 pas de physique/s, image dessinée ; joueur : appui court ≈ immobile, pet maintenu =
   accélération progressive à l'opposé du joueur, fesses qui rougissent / blocage / récupération, glisse au joystick, commandes à

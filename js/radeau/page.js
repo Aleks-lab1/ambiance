@@ -3,6 +3,8 @@
 // Enchaînement des écrans (SPEC.md §27) : écran titre (« Jouer ») → nombre de joueurs → choix de l'animal → partie
 // (pause : Reprendre / Recommencer / Quitter) → arrivée (temps, meilleur temps, Rejouer / Quitter). Le moteur 3D tourne dès
 // l'écran titre (la scène sert de fond à tous les écrans) : on ne recharge jamais la 3D d'un écran à l'autre.
+// Profil télé (?tv=1) : en plus, « Jouer avec des téléphones » (SPEC.md §45) → salle d'attente (code, QR code, joueurs) →
+// partie où chaque téléphone est une manette (manettes.js, transport.js) ; quitter la partie ramène à la salle d'attente.
 import { h, setText, topbar } from '../ui.js';
 import { get, set } from '../store.js';
 import { celebrate } from '../podium.js';
@@ -10,6 +12,7 @@ import { peutAfficher3d } from './rendu.js';
 import { debloquerSon, sonCoupe, couperSon, prechargerSons } from './audio.js';
 import { creerMenus, profilTv } from './menus.js';
 import { creerDiagnostic } from './diagnostic.js';
+import { creerSalleTele } from './manettes.js';
 import { CONFIG } from './config.js';
 
 /**
@@ -67,7 +70,7 @@ export function start(ctx) {
   const cleRecord = `${CONFIG.interface.record}:${CONFIG.parcours.niveau}`;
   const arreterFete = () => { if (fete) { fete(); fete = null; } };
 
-  function titre() { menus.titre({ onJouer }); }
+  function titre() { menus.titre({ onJouer, onTelephones: tv ? onTelephones : null }); }
   function onJouer() {
     debloquerSon(); // pendant l'appui : le son peut démarrer (règle des navigateurs mobiles)
     menus.nombre({ onChoix, onRetour: titre });
@@ -90,13 +93,86 @@ export function start(ctx) {
   }
   function onReprendre() { menus.fermer(); jeu.pause(false); }
   function onRecommencer() { arreterFete(); menus.fermer(); jeu.recommencer(); }
-  function onQuitter() { arreterFete(); delete window.__radeau; jeu.titre(); titre(); }
+  function onQuitter() {
+    arreterFete(); delete window.__radeau; jeu.titre();
+    if (salleTel) { salleTel.finPartie(); onTelephones(); } else titre(); // avec des téléphones : retour à la salle d'attente
+  }
   function onArrivee({ temps, morts }) {
     const avant = get(cleRecord, null), nouveau = !(avant > 0) || temps < avant;
     if (nouveau) set(cleRecord, temps);
     fete = celebrate(); // confettis, fanfare et applaudissements d'Ambiance
     menus.victoire({ temps, morts, meilleur: nouveau ? temps : avant, nouveau, onRejouer: onRecommencer, onQuitter });
   }
+  // ---------- Manettes-téléphones (profil télé, SPEC.md §45) ----------
+  // La télé ouvre une salle (code de 4 lettres + QR code) ; chaque téléphone qui la rejoint devient une manette (page
+  // #/manette). La salle reste ouverte d'une partie à l'autre, jusqu'au « Retour » de la salle d'attente.
+  const M = CONFIG.manettes;
+  let salleTel = null, ecranSalle = null, minuteurSalle = 0;
+  // Messages sur la télé (déconnexion, retour, place libérée…), en haut au centre, dans la zone de sécurité.
+  const annonces = h('div', { class: 'r3d-annonces', role: 'status', 'aria-live': 'polite' });
+  zone.append(annonces);
+  function annoncer(texte) {
+    const el = h('div', { class: 'r3d-annonce' }, texte);
+    annonces.append(el);
+    while (annonces.children.length > 3) annonces.firstChild.remove();
+    setTimeout(() => el.remove(), M.message * 1000);
+  }
+  // Lien du QR code (page manette avec le code) et adresse à taper (sans le code, la page le demande).
+  const lienManette = (code) => `${location.origin}${location.pathname}#/manette?salle=${code}`;
+  const adresseManette = () => `${location.host}${location.pathname.replace(/index\.html$/, '').replace(/\/$/, '')}/#/manette`;
+  const texteErreur = (e) => (e && e.type === 'delai' ? 'le serveur de connexion ne répond pas.'
+    : e && /network|server|socket|browser/.test(String(e.type)) ? 'pas de liaison avec le serveur de connexion.' : 'la salle n\'a pas pu s\'ouvrir.');
+  function onTelephones() {
+    debloquerSon(); // pendant l'appui (règle des navigateurs)
+    ecranSalle = menus.salle({
+      portraits: moteur.then((j) => (j ? j.portraits() : null)),
+      onLancer: lancerTelephones,
+      onRetour: quitterSalle,
+      onReessayer: () => { fermerSalle(); onTelephones(); },
+      onClavier: () => { fermerSalle(); ecranSalle = null; onJouer(); }, // comme avant : clavier, télécommande, manettes
+    });
+    if (!salleTel) ouvrirSalle();
+    majSalle();
+    clearInterval(minuteurSalle);
+    minuteurSalle = setInterval(majSalle, 500); // compte à rebours des déconnectés, délais aller-retour
+  }
+  function ouvrirSalle() {
+    const s = creerSalleTele(CONFIG, { surChange: majSalle, surAnnonce: annoncer, lireJauge: (i, o) => (jeu ? jeu.lireJauge(i, o) : o) });
+    salleTel = s;
+    window.__radeauSalle = s; // tests
+    s.ouvrir().then(() => { if (salleTel === s) majSalle(); }).catch((e) => {
+      if (salleTel !== s) return;
+      console.warn('Salle des manettes :', e);
+      fermerSalle();
+      if (ecranSalle) ecranSalle.erreur(texteErreur(e));
+    });
+  }
+  function majSalle() {
+    if (!salleTel) return;
+    if (ecranSalle && menus.ouvert() === 'salle') {
+      ecranSalle.maj({ code: salleTel.code, lien: salleTel.code ? lienManette(salleTel.code) : '', adresse: adresseManette(), places: salleTel.places(), debug });
+    }
+    if (salleTel.etat === 'jeu' && jeu) jeu.nomsJoueurs(salleTel.noms());
+  }
+  function fermerSalle() { clearInterval(minuteurSalle); if (salleTel) { salleTel.fermer(); salleTel = null; } delete window.__radeauSalle; }
+  function quitterSalle() { fermerSalle(); ecranSalle = null; titre(); }
+  function lancerTelephones() {
+    const s = salleTel;
+    if (!s || !jeu || fini) return;
+    const r = s.lancer();
+    if (!r) return;
+    clearInterval(minuteurSalle); ecranSalle = null;
+    menus.fermer();
+    jeu.partie(r.hippos, { noms: r.noms, externe: (i) => s.commandes(i) }); // les téléphones s'ajoutent au clavier et aux manettes
+    window.__radeau = jeu;
+  }
+  /** Délai aller-retour de chaque téléphone (diagnostic ?tv=1&debug=1). */
+  const latences = () => {
+    if (!salleTel) return '';
+    const l = salleTel.places().filter((p) => !p.libre);
+    return l.length ? 'Téléphones (aller-retour) : ' + l.map((p) => `${p.qui} ${p.connecte ? (p.rtt != null ? p.rtt + ' ms' : '…') : 'déconnecté'}`).join(' · ') : '';
+  };
+
   // ---------- Télécommande (profil télé) : la touche Retour ----------
   // Elle ferme l'écran ouvert (nombre → titre, choix → nombre, pause → reprendre, arrivée → quitter) ou met la partie en
   // pause ; sur l'écran titre, elle quitte la page. Selon le navigateur de la télé, elle arrive comme une touche
@@ -110,6 +186,7 @@ export function start(ctx) {
     else if (ecran === 'choix') onJouer();
     else if (ecran === 'pause') onReprendre();
     else if (ecran === 'victoire') onQuitter();
+    else if (ecran === 'salle') quitterSalle();
     else if (!ecran && jeu && jeu.mode === 'jeu') onPause();
     else return false; // écran titre : on quitte la page
     retourA = t;
@@ -123,11 +200,11 @@ export function start(ctx) {
     if (!retourTele()) setTimeout(() => { if (!fini) ctx.exit(); }, 350); // sauf si le navigateur a déjà quitté la page
   };
   if (tv) { window.addEventListener('keydown', surToucheTv, true); if (ctx.setBack) ctx.setBack(retourTele); }
-  const diag = tv && debug ? creerDiagnostic(zone, () => (jeu ? jeu.qualite() : null)) : null;
+  const diag = tv && debug ? creerDiagnostic(zone, () => (jeu ? jeu.qualite() : null), latences) : null;
 
   titre();
   return () => {
-    fini = true; arreterFete(); menus.liberer();
+    fini = true; arreterFete(); fermerSalle(); menus.liberer();
     if (tv) window.removeEventListener('keydown', surToucheTv, true);
     if (diag) diag.liberer();
     if (jeu) jeu.arreter();

@@ -13,6 +13,8 @@ import { modeScene, pressable, calm } from './modes-art.js';
 
 // Jeu du radeau en 3D (en construction) : page #/radeau, moteur 3D chargé seulement à l'ouverture.
 const RADEAU_META = { id: 'radeau', name: 'Radeau 3D', emoji: '🚢', colors: ['#36a6e5', '#97ce2d'], load: () => import('./radeau/page.js') };
+// Manette-téléphone du radeau (SPEC.md §45) : page #/manette?salle=CODE ouverte par le QR code de la télé.
+const MANETTE_META = { id: 'manette', name: 'Manette', emoji: '🎮', colors: ['#36a6e5', '#97ce2d'], load: () => import('./radeau/manette.js') };
 
 const ONLINE_META = {
   id: 'online', name: 'Online', emoji: '🌐', colors: ['#2a7bff', '#ff4d8d'],
@@ -73,13 +75,14 @@ function urlFor(id, opts) {
     const q = [opts?.debug ? 'debug=1' : '', opts?.tv ? 'tv=1' : ''].filter(Boolean).join('&');
     return '#/radeau' + (q ? '?' + q : '');
   }
+  if (id === 'manette') return '#/manette' + (opts?.salle ? '?salle=' + opts.salle : '') + (opts?.debug ? (opts?.salle ? '&' : '?') + 'debug=1' : '');
   if (id === 'online') return opts?.join ? '#/join/' + opts.join : opts?.tv ? '#/tv' + (typeof opts.tv === 'string' ? '/' + opts.tv : '') : '#/online';
   return '#/' + id + (opts?.online ? '/online' : '');
 }
 
 async function openScreen(id, opts = {}, push = true) {
-  const menu = id === 'online' || id === 'local' || id === 'radeau'; // écrans de mode (et la page 3D), pas des jeux
-  const meta = id === 'online' ? ONLINE_META : id === 'local' ? LOCAL_META : id === 'radeau' ? RADEAU_META : gameById(id);
+  const menu = id === 'online' || id === 'local' || id === 'radeau' || id === 'manette'; // écrans de mode (et les pages du radeau), pas des jeux
+  const meta = id === 'online' ? ONLINE_META : id === 'local' ? LOCAL_META : id === 'radeau' ? RADEAU_META : id === 'manette' ? MANETTE_META : gameById(id);
   if (!meta) { renderHome(); return; }
   if (!menu) pushRecent(id);
   teardown();
@@ -156,6 +159,12 @@ function parseHash() {
     if (/[?&]debug=1\b/.test(location.hash)) o.debug = true;
     if (/[?&]tv=1\b/.test(location.hash)) o.tv = true;
     return { id: 'radeau', opts: o };
+  }
+  if (a === 'manette') { // « #/manette?salle=BCDF » (QR code de la télé) ; le code peut aussi être dans « ?salle=… » avant le #
+    const m = /[?&]salle=([A-Za-z]{1,8})/.exec(location.hash) || /[?&]salle=([A-Za-z]{1,8})/.exec(location.search);
+    const o = m ? { salle: m[1].toUpperCase() } : {};
+    if (/[?&]debug=1\b/.test(location.hash) || /[?&]debug=1\b/.test(location.search)) o.debug = true;
+    return { id: 'manette', opts: o };
   }
   if (a === 'tv') return { id: 'online', opts: { tv: (b || '').toUpperCase().slice(0, 4) || true } };
   if (gameById(a)) return { id: a, opts: b === 'online' ? { online: true } : {} };

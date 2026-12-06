@@ -25,7 +25,8 @@ import { GROUPES, groupes } from './groupes.js';
  * Démarre le moteur dans `conteneur` (un élément qui a une taille). ecran = 'titre' (écran titre) ou 'jeu' (une partie tout
  * de suite, hippos = numéros des hippos des joueurs). onArrivee({ temps, morts }) : le radeau a passé la ligne d'arrivée ;
  * onPause() : un joueur demande la pause (Échap, Start, bouton à l'écran). → API :
- *   partie(hippos)       : nouvelle partie (hippos[i] = hippo du joueur i) : le radeau est lâché au départ, chrono à zéro
+ *   partie(hippos, opts) : nouvelle partie (hippos[i] = hippo du joueur i) : le radeau est lâché au départ, chrono à zéro ;
+ *                          opts = { noms, externe(i) } (manettes-téléphones) ; lireJauge(i, o), nomsJoueurs(liste)
  *   recommencer()        : même partie, depuis le départ
  *   titre()              : retour à l'écran titre (les 4 hippos, radeau posé sur l'eau, caméra fixe)
  *   pause(oui)           : met en pause / reprend (physique, chrono, nuages et écume figés)
@@ -594,16 +595,22 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
   const surPause = () => { if (mode === 'jeu') onPause(); };
   const surRetour = () => { if (mode === 'jeu' && !eclatement) mourir(); };
   function libererCommandes() { if (ui) { ui.liberer(); ui = null; } if (hud) { hud.liberer(); hud = null; } }
-  /** Nouvelle partie : les joueurs (hippos choisis) sur le radeau, lâché au départ ; chrono à zéro. */
-  function partie(liste) {
+  /**
+   * Nouvelle partie : les joueurs (hippos choisis) sur le radeau, lâché au départ ; chrono à zéro.
+   * opts.noms = pseudos affichés (sinon « Joueur n ») ; opts.externe(i) = commandes du joueur i venues d'ailleurs
+   * (manettes-téléphones, SPEC.md §45 : { x, pete }, ajoutées au clavier et aux manettes).
+   */
+  let optsPartie = {};
+  function partie(liste, opts = {}) {
+    optsPartie = opts;
     libererCommandes();
     mode = 'jeu';
     installer(liste);
     nouvelleCourse();
-    ui = creerInterface(conteneur, { cfg, nbJoueurs: liste.length, debug, onPause: surPause, onRetour: surRetour,
+    ui = creerInterface(conteneur, { cfg, nbJoueurs: liste.length, debug, onPause: surPause, onRetour: surRetour, externe: opts.externe || null,
       points: parcours.points.map((p) => p.nom), onAllerAuPoint: allerAuPoint,
       onLacher: () => lacher(cfg.radeau.relacherInclinaison * (Math.random() * 2 - 1), { ...surChemin(suivi.s, suivi.d), s: suivi.s }) }); // relâché là où il est
-    hud = creerHud(conteneur, { cfg, noms: liste.map((_, i) => cfg.interface.pseudos[i]), points: cfg.parcours.barre, onPause: surPause, onRetour: surRetour });
+    hud = creerHud(conteneur, { cfg, noms: liste.map((_, i) => (opts.noms && opts.noms[i]) || cfg.interface.pseudos[i]), points: cfg.parcours.barre, onPause: surPause, onRetour: surRetour });
     sons.pause(false);
     lacher();
     camNeuve = true; dernier = null; horloge.reprendre();
@@ -772,7 +779,11 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
 
   return {
     partie, titre, pause, portraits, lacher, etat,
-    recommencer() { partie(choix); },
+    recommencer() { partie(choix, optsPartie); },
+    /** Jauge du joueur i (manettes-téléphones : couleur du bouton) : o.k = 0…1 (fesses rouges), o.b = bloqué. Sans allocation. */
+    lireJauge(i, o) { const j = joueurs[i]; o.k = (j && j.rouge) || 0; o.b = !!(j && j.bloque); return o; },
+    /** Pseudos au-dessus des hippos (un téléphone qui change de nom ou une place reprise). */
+    nomsJoueurs(liste) { if (hud && mode !== 'titre') hud.noms(liste.map((n, i) => n || cfg.interface.pseudos[i])); },
     get mode() { return mode; },
     /** La course : progression (0…1), points de passage passés, chrono (s), chrono parti, arrivée, positions (z). */
     course: () => ({ progression: progression(suivi.s), passes, chrono, parti: chronoParti, arrivee, morts, eclatements, eclate: !!eclatement, s: suivi.s, d: suivi.d,

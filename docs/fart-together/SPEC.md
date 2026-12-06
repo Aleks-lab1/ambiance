@@ -3066,3 +3066,171 @@ bords, textes lisibles à 3 m. **Aucune valeur de gameplay changée.** Aucune bi
 - `tests/local/radeau3d.test.cjs` complet : **pas relancé** (consigne : essais courts seulement).
 - **Pas testé sur la vraie télé.** Les images/s mesurées ici (Chromium sans carte graphique) ne disent rien de la
   TCL : la photo du diagnostic le dira.
+
+## 45. Étape TV 2 : manettes-téléphones (TV Mode)
+
+Demande de l'utilisateur : une **adaptation** pour jouer sur la télé. La télé fait tourner tout le jeu (physique, 3D,
+sons) ; chaque téléphone n'est qu'une manette (joystick + bouton « Péter ») qui envoie ses commandes. **Seules les
+commandes changent : aucune mécanique de jeu ajoutée, aucune valeur de gameplay changée.**
+
+**Aucune bibliothèque ajoutée** : PeerJS (`vendor/peerjs.min.js`, 1.5.4, MIT) et le générateur de QR code
+(`vendor/qrcode.js`, Kazuhiko Arase, MIT) étaient déjà dans le projet (mode en ligne de l'appli). Le QR code est
+dessiné dans la page, sans service externe.
+
+### Adresses
+- **Télé** : `https://ambiance.cheff.ch/?tv=1#/radeau`, puis « Jouer avec des téléphones » (flèche bas, OK).
+- **Téléphones** : scanner le QR code de la télé, ou ouvrir `ambiance.cheff.ch/#/manette` et taper le code.
+  Le QR code ouvre directement `https://ambiance.cheff.ch/#/manette?salle=CODE`.
+- **Délais aller-retour** : `https://ambiance.cheff.ch/?tv=1&debug=1#/radeau` (télé) et
+  `…/#/manette?salle=CODE&debug=1` (téléphone, en haut à droite).
+
+### Télé : écran titre et salle d'attente (`menus.js`, `page.js`)
+- Écran titre (seulement avec `?tv=1`) : « Jouer » (comme avant : clavier, télécommande, manettes) et, dessous,
+  **« Jouer avec des téléphones »**.
+- **Salle d'attente** :
+  - QR code à gauche ; à droite, l'adresse à taper et le **code de 4 lettres** en grand ;
+  - code tiré au hasard parmi `BCDFGHJKMNPRSTVWXZ` : ni voyelles, ni I, L, O, Q, U (rien qu'on confonde, pas de mot) ;
+  - **4 places** : portrait du hippo choisi (bord de sa couleur), nom (« Hippo vert » s'il n'en a pas), état
+    (« Connecté », « Reconnexion… 25 s ») ; avec `?debug=1`, le délai aller-retour sous chaque place ;
+  - **« Lancer la partie »** : OK de la télécommande. Grisé (et refusé en tremblant) tant qu'il n'y a personne ; la
+    partie part dès 1 joueur ;
+  - Retour (télécommande ou bouton) : la salle se ferme, les téléphones sont prévenus, retour au titre.
+- **Pendant la partie** : le nom choisi au-dessus de chaque hippo (« Joueur n » sans nom).
+- **Fin de partie** : Quitter (pause ou victoire) ramène à la **salle d'attente**, même code, mêmes téléphones ;
+  « Recommencer » et « Rejouer » relancent avec les mêmes joueurs.
+- **Messages de la salle** (déconnexion, retour, place libérée…) : en haut au centre, dans la zone de sécurité, 6 s.
+
+### Page manette (`#/manette`, `manette.js`)
+- Écrans :
+  1. code de la salle (seulement s'il n'est pas dans l'adresse) ;
+  2. connexion ;
+  3. **choix de l'animal** : les 4 hippos (vert, bleu, gris foncé, orange), ceux déjà pris grisés ; **nom
+     facultatif** (12 lettres au plus ; lettres, chiffres, espace, `' - .` seulement), proposé la fois suivante ;
+  4. **manette**, pendant la partie.
+- **Manette, en paysage** :
+  - moitié gauche : **joystick** qui se place sous le doigt, **gauche / droite seulement** (glisser autour du radeau,
+    comme le joystick du jeu) ; course = 16 % de la largeur de l'écran ;
+  - moitié droite : gros bouton **« Péter »** ; **maintenu = pet continu** ;
+  - deux doigts en même temps (glisser et péter) ;
+  - le bouton prend **la couleur de la jauge** : le calcul exact des fesses du hippo (couleur du corps → teinte
+    intermédiaire → rouge), à partir de la jauge envoyée par la télé. Aucune autre mécanique ;
+  - en haut : le hippo et le nom ; un « ✕ » pour quitter (confirmation pendant la partie).
+- **Sensations** :
+  - **vibration courte** (20 ms toutes les 140 ms) pendant le pet ; rien quand les fesses sont bloquées (il n'y a pas
+    de pet) ; réglage « Vibrations » de l'appli respecté ;
+  - **écran qui reste allumé** (Wake Lock, déjà utilisé par l'appli) ;
+  - au premier appui : plein écran et paysage verrouillé quand le navigateur le permet (Android) ; sinon, en portrait,
+    une bulle « Tourne le téléphone à l'horizontale » (la manette marche quand même) ;
+  - **ni zoom, ni défilement, ni menu au doigt appuyé** ;
+  - **aucun son** sur le téléphone.
+- Clavier, pour essayer sur un ordinateur : flèches ou A / D, Espace ou Entrée.
+
+### Connexion (`transport.js`)
+- **Tout le réseau est dans ce seul module**, avec une interface simple, remplaçable :
+  - `creerSalle(cfg, { surArrivee, surMessage, surDepart, surErreur })` → `{ code, envoyer(lien, texte), fermer() }` ;
+  - `rejoindre(cfg, code, { surMessage, surFermeture, surErreur })` → `{ envoyer(texte), fermer() }`.
+- **PeerJS (WebRTC)** :
+  - la télé s'inscrit sur le serveur public et gratuit de PeerJS sous le nom `ambiance-radeau-v1-<CODE>` ; code déjà
+    pris → un autre ;
+  - le serveur ne sert qu'à se trouver : ensuite les messages vont **directement** du téléphone à la télé sur le même
+    Wi-Fi, ou par le relais public de PeerJS si le direct est impossible ;
+  - liaison au serveur perdue en cours de route : les téléphones déjà là continuent, la télé se réinscrit.
+- Pour les tests : `canal` (BroadcastChannel, onglets du même navigateur, sans réseau) et `panne` (échec immédiat),
+  choisis par `window.__radeauTransport`.
+
+### Protocole (`manettes.js`) : textes JSON, **rien de personnel**
+- Une identité tirée au hasard dans l'onglet du téléphone (pour retrouver sa place) et le nom facultatif tapé par le
+  joueur. Rien d'autre.
+
+  | Sens | Message | Contenu |
+  |---|---|---|
+  | téléphone → télé | `salut` | version, identité, nom, animal voulu |
+  | | `choix` | animal, nom (salle d'attente) |
+  | | `c` | joystick (−1…1), bouton (0/1) |
+  | | `la` | présence |
+  | | `pong` | réponse à un `ping` |
+  | | `quitte` | le joueur s'en va |
+  | télé → téléphone | `bienvenue` | animal, nom, animaux libres, état (attente / jeu / spectateur) |
+  | | `libres`, `choix` | animaux libres, choix accepté |
+  | | `etat` | la partie commence ou se termine |
+  | | `j` | jauge (0…1, 15 fois/s au plus, seulement quand elle change) et blocage |
+  | | `ping` | mesure du délai, avec le délai moyen |
+  | | `refus` | salle pleine / autre version |
+  | | `adieu` | la télé ferme la salle |
+
+- **Envois du téléphone** (demande de l'utilisateur) : à chaque changement, ≈ 30 fois/s tant que le joystick ou le
+  bouton est touché, et un signal de présence chaque seconde. Un joystick qui bouge très vite est limité à 60 envois/s.
+
+### Ce que la télé vérifie (elle fait autorité)
+- **4 joueurs au plus** : le 5e téléphone reçoit « salle pleine ». Autre version du protocole : refusée.
+- **Messages** : 200 caractères au plus ; JSON mal formé, type inconnu, valeurs absurdes → **ignorés**.
+- **Valeurs bornées** : joystick ramené dans −1…1, bouton 0 ou 1 seulement ; nom nettoyé et coupé ; animal déjà pris
+  ou hors liste → refusé (le téléphone garde le sien).
+- **Débit** : 80 messages/s par téléphone au plus, le surplus est ignoré.
+- **Commandes périmées** : plus de nouvelles pendant un appui depuis 0,5 s → relâché (jamais de pet coincé).
+- Le téléphone ne commande **que son hippo**, par les mêmes commandes qu'une manette (il s'ajoute au clavier et aux
+  manettes branchées du même numéro de joueur, comme ceux-ci s'ajoutent entre eux).
+
+### Déconnexions
+- Téléphone parti (liaison coupée, ou **plus aucune nouvelle pendant 3 s**) : **son hippo reste sur le radeau et
+  arrête de péter**. Message sur la télé : « Zoé : téléphone déconnecté. 30 s pour revenir à sa place. »
+- **Retour dans les 30 s avec la même identité** (le téléphone réessaie tout seul toutes les 2 s ; un rechargement de
+  la page garde l'identité) : même place, même hippo, en pleine partie. « Zoé est de retour. »
+- **Après 30 s** : « La place de Zoé est libérée. » Pendant la partie, le hippo reste sur le radeau, sans pilote (nom
+  « Joueur n ») ; un nouveau téléphone qui arrive **prend cette place** (« Nina prend la place libre. »). Sans place
+  libre, un nouveau téléphone attend la partie suivante (« jouera à la prochaine partie »). En salle d'attente, la
+  place disparaît.
+- Un joueur qui quitte avec « ✕ » : « Zoé a quitté la partie. »
+- **Échec de connexion de la télé** (serveur de PeerJS injoignable…) : message clair, **« Réessayer »** et **« Jouer
+  au clavier ou à la manette »** (le choix du nombre de joueurs, comme avant).
+- Téléphone : code inconnu → « Aucune télé n'a ouvert la salle ABCD. Vérifie le code. » ; liaison perdue plus de
+  60 s → « Pas de liaison avec la télé » avec « Réessayer ».
+
+### Latence
+- Mesurée par la télé chaque seconde (`ping` → `pong`), moyenne glissante ; affichée avec `?debug=1` dans le
+  diagnostic (« Téléphones (aller-retour) : Zoé 23 ms · … »), sous chaque place de la salle, et sur le téléphone.
+- **Ce délai compte aussi le temps d'une image de la télé** : les messages sont lus entre deux images (≈ 17 ms à
+  60 images/s).
+- Mesuré ici, dans le bac à sable (télé dessinée par le processeur à 10-16 images/s, donc 60 à 100 ms par image) :
+  - vrai PeerJS entre deux onglets : salle ouverte en ≈ 1 s, téléphone connecté en ≈ 2,4 s, **aller-retour 63 ms** ;
+  - canal de test : 65 à 100 ms.
+- **Pas mesuré sur un vrai Wi-Fi** avec la TCL et de vrais téléphones : l'objectif de moins de 100 ms reste à
+  vérifier avec `?debug=1`.
+
+### Valeurs (`config.manettes`, couleurs `config.couleurs.manette`)
+- **Données par l'utilisateur** : code de 4 lettres sans caractère ambigu, 4 joueurs au plus, ≈ 30 envois/s pendant
+  un appui, présence chaque seconde, 30 s pour revenir.
+- **PROVISOIRES** :
+  - 12 s pour ouvrir la salle ou la rejoindre ;
+  - 60 envois/s au plus (joystick rapide) ;
+  - 200 caractères et 80 messages/s par téléphone ;
+  - 12 lettres pour le nom ;
+  - 3 s de silence = déconnecté ; commandes périmées après 0,5 s ;
+  - jauge envoyée 15 fois/s au plus, au 50e près ;
+  - vibration 20 ms toutes les 140 ms ;
+  - course du joystick 16 % de la largeur ;
+  - messages de la télé 6 s ; reconnexion toutes les 2 s pendant 60 s ;
+  - couleurs de la page manette (bleu nuit, comme le bandeau des menus).
+
+### Tests (essais courts, pas de test complet du parcours)
+- `tests/local/radeau-manettes.test.cjs` (nouveau, ≈ 30 s, **sans réseau**) : **43 vérifications OK**. Une télé, un
+  vrai téléphone (page `#/manette` en paysage) et 3 manettes virtuelles, puis d'autres pour les cas limites :
+  - salle d'attente : code, QR code, adresse, « Lancer » refusé sans joueur, noms nettoyés, animaux uniques, 5e
+    refusé, ancienne version refusée, délais aller-retour ;
+  - partie lancée à l'OK : hippos et noms des téléphones ; bouton maintenu = pet, arrêt au lâcher ; couleur du bouton
+    = couleur des fesses ; vibration ; joystick = glisse ; **deux doigts** (glisser et péter) ; clavier de la télé
+    toujours actif ;
+  - la télé borne tout : 5 ramené à 1, messages mal formés ou trop longs ignorés, 300 messages d'un coup (le surplus
+    ignoré), commandes périmées relâchées ;
+  - déconnexions : hippo qui reste et s'arrête, message, retour à la même place, silence = déconnecté, place libérée,
+    puis reprise par un nouveau ;
+  - quitter → salle d'attente ; un téléphone qui quitte ; Retour → titre et téléphones prévenus ; échec de connexion
+    → clavier ou manette ; code inconnu sur le téléphone.
+- **Essai court avec le vrai PeerJS** (serveur public, deux onglets) : connexion, pet transmis, aller-retour 63 ms.
+- `tests/local/radeau-tv.test.cjs` relancé : 31 sur 31. `node run-all.cjs unit` : tout vert.
+- **Pas testé** :
+  - sur la vraie télé et de vrais téléphones (Wi-Fi de la maison, plusieurs marques) ;
+  - **vibration** : l'iPhone ne sait pas faire vibrer depuis une page web (Android oui) ;
+  - **paysage verrouillé** : seulement sur Android (plein écran) ; l'iPhone affiche la bulle « Tourne le téléphone » ;
+  - **écran allumé** : sur iPhone, il faut iOS 16.4 ou plus récent ;
+  - le relais public de PeerJS (quand le direct est impossible) : il peut être lent ou saturé.
