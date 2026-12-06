@@ -230,11 +230,15 @@ export function creerMenus(zone, { cfg }) {
           bouton('Quitter', () => onQuitter())));
       ouvrir(el, navigation(el, { retour: onReprendre, start: onReprendre }));
     },
-    /** Victoire : temps final, meilleur temps (gardé dans l'appareil), Rejouer / Quitter. */
-    victoire({ temps, meilleur, nouveau, onRejouer, onQuitter }) {
+    /**
+     * Victoire : temps final, nombre de morts (écran de fin de la vidéo : « Deaths: 0 · Time: … », SPEC.md §42), meilleur
+     * temps (gardé dans l'appareil), Rejouer / Quitter.
+     */
+    victoire({ temps, morts = 0, meilleur, nouveau, onRejouer, onQuitter }) {
       const el = h('div', { class: 'r3d-menu r3d-voile r3d-ecran-victoire' }, bandeau('Arrivée !'),
         h('div', { class: 'r3d-panneau-fin' },
           h('div', { class: 'r3d-temps' }, h('span', null, 'Temps'), h('b', null, formatChrono(temps))),
+          h('div', { class: 'r3d-record r3d-fin-morts' }, h('span', null, 'Morts'), h('b', null, String(morts))),
           h('div', { class: 'r3d-record' }, h('span', null, 'Meilleur temps'), h('b', null, formatChrono(meilleur))),
           nouveau ? h('div', { class: 'r3d-nouveau' }, 'Nouveau record !') : null),
         h('div', { class: 'r3d-pile r3d-pile-ligne' },

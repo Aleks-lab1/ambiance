@@ -273,8 +273,11 @@ export const monJeuOnline = {
   2 bassins ronds avec une croix qu'on contourne dans le creux entre deux bras, S, falaises grises, point 6 ; voir
   « Section 6 » plus bas), puis §41 (étape 8) : **section 7** (point 6 → point 7 : toboggan du ciel en descente au
   courant fort, rondins et grand marteau fixes au bord, grosses bouées en slalom, balançoire = le pendule au courant
-  faible, point 7 entre deux rochers avec portique ; voir « Section 7 » plus bas). Prochaine : l'utilisateur essaie la
-  section 7 et valide ; **l'étape 9 attend son feu vert**.
+  faible, point 7 entre deux rochers avec portique ; voir « Section 7 » plus bas), puis §42 (étape 9) : **section 8 et
+  vraie arrivée** (point 7 → ligne d'arrivée : 2 croix, porte de rondins courbés, 2 balançoires, chute, marteaux fixes,
+  portique « ARRIVÉE », écran de victoire avec le nombre de morts ; voir « Section 8 » plus bas) : **le parcours est
+  construit en entier**. Prochaine : l'utilisateur essaie la section 8 et valide ; **l'étape finale (test complet,
+  réglages, nettoyage) attend son feu vert**.
   Étape faite avant :
   **l'interface** (SPEC.md §26 et §27, voir « Interface du radeau » plus bas), après **les sons** (SPEC.md §24, pets
   remplacés par les fichiers de l'utilisateur §25, voir « Sons du radeau » plus bas), le **design 2/2, radeau, eau, écume,
@@ -330,7 +333,7 @@ export const monJeuOnline = {
   `berge`, `grilleEau()` (hauteur de l'eau en x, z : grille de 1 m, lecture bilinéaire, assez rapide pour le nuage),
   `grilleCiel()` (décor du ciel autour de x, z), morceaux `decale` (milieu de l'eau décalé de la ligne du chemin : baie
   d'un seul côté, `dc` des points) et `ciel` ; nombres seulement), `parcours.js` (le parcours de la démo :
-  morceaux, départ, points de passage, obstacles), `obstacles.js` (obstacles : physique + dessin, pendule, pilon, portes en « Λ », croix qui tournent, rondins à piques, îlots de sable, plaques à clous, demi-anneaux, barrières, falaises grises, grand marteau), `groupes.js`
+  morceaux, départ, points de passage, obstacles), `obstacles.js` (obstacles : physique + dessin, pendule, pilon, portes en « Λ », croix qui tournent, rondins à piques, îlots de sable, plaques à clous, demi-anneaux, barrières, falaises grises, grand marteau, rondins courbés, marteaux de la section 8), `groupes.js`
   (groupes de collision : décor, obstacle, radeau, hippo), `joueurs.js` (glisse `majJoueur`, poussée `pousser` à appeler après
   la flottaison qui remet les forces à zéro, fesses `rougir` en 3 étapes (normale → teinte intermédiaire relevée → rouge) ; poids
   `peserTous` ; `placeDessin` (où se dessine un hippo) ; hippo `creerPersonnage` ; nuage `creerNuages`), `ecume.js` (sillage
@@ -353,7 +356,7 @@ export const monJeuOnline = {
   pseudos « Joueur n » au-dessus de tous les hippos, « ESC Quitter » et « R Retour au dernier point » sur ordinateur
   seulement (`.r3d-bas`), bouton pause rond et bouton « Retour au dernier point » sur écran tactile, **compteur de morts**
   (icône 🔄, `.r3d-morts`) en haut à droite. Pause : Échap, Start (`commandes.manette.boutonPause`), bouton ; Reprendre / Recommencer / Quitter
-  (retour au titre ; la musique s'arrête aussi, `sons.pause(oui)`). Arrivée : temps, meilleur temps (`store.js`, clé
+  (retour au titre ; la musique s'arrête aussi, `sons.pause(oui)`). Arrivée : temps, nombre de morts (§42), meilleur temps (`store.js`, clé
   `radeau:record:<niveau>-1` = `radeau:record:demo-1`), `celebrate()` du podium, Rejouer / Quitter. Couleurs :
   `COULEURS.interface` (passées au CSS en `--r3d-…`), `COULEURS.parcours`, `COULEURS.obstacles`. Styles « Radeau 3D :
   écrans et affichage de la partie » de `css/style.css` (tailles en `cqh`/`cqw` de `.r3d`, mise en colonne en portrait).
@@ -361,7 +364,7 @@ export const monJeuOnline = {
   le long du milieu du chenal, d = décalage (+ = gauche), cap 0 = +z. Bassin de départ 12 m (portique « DÉPART », poteaux
   de bambou), couloirs de 7,5 m, ligne droite du pendule de 16 m (axe à 8,5 m de son début : on attend avant), ligne
   droite du point 1 de 7 m ; virages de rayon 4,2 à 5 m ; point 1 (portique « POINT DE
-  PASSAGE » + flèches orange sur l'eau, décor) ; **arrivée PROVISOIRE** 14 m après le point 1 (fin de la partie construite).
+  PASSAGE » + flèches orange sur l'eau, décor) ; la vraie arrivée est au bout de la section 8 (§42).
   Berges physiques **au bord visible** (boîtes + capsule du bambou) ; sol percé par un pochoir là où il y a de l'eau
   (`stencil: true` du rendu). Le **tube turquoise** est une forme de collision sans poids du radeau. **Hippos** : une
   capsule sans poids chacun (`obstacles.hippo`), déplacée avec le joueur ; poussé par un obstacle, il glisse le long du
@@ -388,7 +391,7 @@ export const monJeuOnline = {
   « Retour au dernier point » : classe **`r3d-retour-tactile`** (voir le piège des classes CSS).
   **Section 2** (§31, tout PROVISOIRE) : ligne droite du pilon 23 m (≈ 12 m dans la vidéo : plus courte, les virages
   suivants passeraient sur la section 1 ; 1,5 m de terre entre les deux), virages serrés (rayon 3,6 à 4,5 m), ligne
-  droite des portes 15 m, bassin de 9 m, **point 2** (barre 23,8 %), arrivée PROVISOIRE 14 m après. Largeurs 7,5 m en
+  droite des portes 15 m, bassin de 9 m, **point 2** (barre 23,8 %). Largeurs 7,5 m en
   ligne droite, 7 m en virage (à 7 m avec des rouleaux des deux côtés, un hippo sur le côté n'a que ± 0,5 m de jeu).
   **Pilon** (`obstacles.pilon`, `pilon(o)` de `obstacles.js`) : disque à dents au bout d'un piston, sous une poutre en
   « A » ; le dessous va de 0 à 3,6 m et revient en 12 s (cosinus), corps cinématique. **Portes en « Λ »**
@@ -449,7 +452,7 @@ export const monJeuOnline = {
   dans la vidéo), sans mur : S (rayon 7 m), **porte en « Λ »** (la même qu'en section 2, une seule), long virage à
   gauche coupé par une ligne droite (barrières 1 et 2), zigzag à angles droits (rayon 6 m, comme le point 4) avec
   **barrière 3**, **pilon 1** et **pilon 2** au bout des lignes droites, **point 5** à 540,2 m (`portique: false`,
-  barre 58,4 %), arrivée PROVISOIRE 14 m après. **Barrière** (`obstacles.barriere`, `barriere(o)`, tue) : rondin rose
+  barre 58,4 %). **Barrière** (`obstacles.barriere`, `barriere(o)`, tue) : rondin rose
   à piques tout autour (`brasRose(..., autour)`), axe à 1,45 m (hauteur des hippos), 5 m, pivot à un bout 0,35 m
   au-delà du bord (`cote`), 0° en travers → `ouvert` 120° rabattu vers l'aval en 10 s (à 100°, le passage n'était
   libre que 2,3 s sur 10) ; `etat().angle` (0 = en travers). Pilons au ciel : `pilon.ciel` (poteaux jusqu'à un pied
@@ -459,7 +462,7 @@ export const monJeuOnline = {
   **Section 6** (§40, PROVISOIRE) : morceau 70 raccourci à 6 m (point 5 inchangé), puis morceaux 71 à 110, tous
   `ciel: true`, **plats et sans courant**, sans mur : virage à droite (pour ne pas repasser sur la section 4), **bassin 1**,
   S, **bassin 2**, deux virages, élargissement à 7,5 m, passage de 6 m entre deux **falaises** grises, **point 6** à
-  625,8 m (`portique: false`, barre 65,1 %), arrivée PROVISOIRE 14 m après. **Bassins ronds** : `bassinRond(R, centre,
+  625,8 m (`portique: false`, barre 65,1 %). **Bassins ronds** : `bassinRond(R, centre,
   chenal, numero)` de `parcours.js` (réglages `BASSIN` : rayon 5,8 m, centre 2 m à droite de la ligne) = 14 petites
   lignes droites dont `largeur` et `decale` suivent le cercle ; le 1er morceau porte `bassin: n` et le dernier morceau
   du passage `falaises: true` (indices retrouvés par `findIndex`, chemin.js ignore ces champs). Une **croix** au centre
@@ -473,13 +476,26 @@ export const monJeuOnline = {
   avec 3 grandes courbes (droite, gauche, droite, rayon 22 m), puis ligne droite de la **balançoire** (`balancoire: true`)
   et passage de 6 m entre deux rochers (`rochers: true`) au **courant faible** (`toboggan: 0.25` : dans la vidéo, le
   radeau attend la balançoire ≈ 2,5 s ; au courant fort, un joueur seul ne pouvait pas l'attendre), **point 7** à
-  751,0 m (`portique: true`, flèches 1 m après, barre 83,2 %), arrivée PROVISOIRE 14 m après. Obstacles : 2 **rondins**
+  757,0 m (`portique: true`, flèches 1 m après, barre 83,2 % ; SPEC.md §41 disait 751,0 m par erreur). Obstacles : 2 **rondins**
   en biais au bord (± 30°, 4 m, à moitié au-dessus du vide), **marteau** (`obstacles.marteau`, type `marteau`
   d'`obstacles.js`, couleurs `marteau…`) **FIXE** (aucun mouvement vu en 2,4 s) à gauche, juste au-delà du bord, à
   hauteur des hippos : sa tête tue, son manche pousse ; 3 **bouées** `grande` (droite, gauche, droite : au milieu du
   chenal on éclate sur la 1re, il faut slalomer) ; **balançoire** = `type: 'pendule'` (mêmes réglages, 9 s), 13 m après
   le début de la ligne droite (on freine en sortant du toboggan : arrêté ≈ 8,6 m avant) ; rochers = 2 `falaise`.
   Mesures (joueur seul) : slalom à 6 m/s → devant la balançoire en 18,9 s ; balançoire départ arrêté 8 sur 10.
+  **Section 8 et arrivée** (§42, PROVISOIRE) : morceau 120 raccourci à 4 m (point 7 inchangé), puis morceaux 121 à 132,
+  **décor du canyon** (bambous, murs), eau calme sauf la **chute** (128 : 9 m, l'eau descend de 2,5 m, `toboggan: true`) :
+  élargissement à 14 m, 2 légers virages avec une **croix** chacun (à ± 2,4 m du milieu, `sens: -1` ; on passe de
+  l'autre côté, tout droit au milieu = éclaté), **porte** de deux **rondins courbés** (`courbe` du type `rondin`,
+  `rondinCourbe` d'`obstacles.js`, en « ( ) », axes à ± 2,75 m : on passe à ± 0,6 m du milieu ; à ± 2,45 m c'était
+  ± 0,25 m, trop dur), resserrement à 6 m, **balançoire 1** au goulet, chute, **marteaux FIXES** (type `marteau` avec
+  `modele: 'sombre' | 'gris'`, `marteau8`, réglages `obstacles.marteau.sombre` / `.gris`, `penche` + = vers le chenal,
+  − = vers l'extérieur) au-delà de la berge, hors d'atteinte (décor tant qu'on ne sait pas s'ils balancent), **balançoire
+  2**, élargissement à 7,5 m, **ligne d'arrivée** à 865,0 m (`PARCOURS.arrivee` = 12 m dans le dernier morceau, sous le
+  portique « ARRIVÉE » = celui du départ + pousses et feuilles roses au pied, `piedPlante` de `niveaux.js`), puis 10 m de
+  chenal. Barre : la ligne est le dernier repère (100 %) de `reperes` (`jeu.js`). Écran de victoire : temps, **morts**
+  (`onArrivee({ temps, morts })`), meilleur temps. Mesures (joueur seul) : slalom autour des croix à 3 m/s → devant la
+  balançoire 1 en 17,5-18,8 s ; balançoires 8 sur 10 ; sortie de chute à 6 m/s, freinage : arrêté 9,5 m avant la 2e.
   **Caméra** (§37) : `camera.distance` 9 m ; `camera.gene` : rayons (Three `Raycaster`) du radeau vers la caméra, et de
   la caméra vers les coins de l'image, contre les **obstacles dessinés** assez hauts (groupes `userData.obstacle`,
   boule englobante pour ne tester que les proches) : touché → elle se rapproche sur la ligne, en douceur (rentre vite,
@@ -751,6 +767,9 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   message 4 fois (une par serveur). Le code doit le supporter (même demande = même connexion).
 - Après une reprise, un module qui garde quelque chose hors de l'état (WeakMap, variable du module) plante au premier coup s'il
   n'a pas de `restore`.
+- **La grille d'eau (`grilleEau`, `grilleCiel`) part du coin du terrain** : allonger le parcours la décale, l'eau des
+  pentes est relevée à des endroits très légèrement différents et un pilote automatique qui passait de justesse peut
+  changer de résultat (slalom de la section 7 au §42). Ne pas régler un test sur un seul essai limite.
 - **Deux éléments avec la même classe CSS** : le bouton tactile « Retour au dernier point » avait la classe `r3d-retour`
   du « Retour » des menus (placé en bas à gauche) : sur téléphone, il s'étirait par-dessus la moitié gauche du joystick
   et on ne pouvait plus glisser à gauche. Donner une classe propre à chaque élément ; le test touche le joystick au doigt
@@ -793,7 +812,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   pets = hippo choisi). Pour lancer une partie : `choisir(page, n)` du test (« Jouer », « n joueurs », puis chaque joueur
   appuie deux fois sur sa touche « péter » : Espace, Entrée, G, K) ou `choisirManettes` (bouton A des fausses manettes),
   puis attendre `window.__radeau`. **`piloter(page, cas, phi)`** : pilote automatique d'un joueur seul sur un obstacle qui
-  bouge (`'croix1'`, `'pilon'`, `'portes'`, `'plaqueA'`, `'pendule'`, `'balancoire'` = le pendule de la section 7), départ arrêté à la fraction `phi` de sa période
+  bouge (`'croix1'`, `'pilon'`, `'portes'`, `'plaqueA'`, `'pendule'`, `'balancoire'` = le pendule de la section 7, `'balancoire8a'` / `'balancoire8b'` = les 2 de la section 8), départ arrêté à la fraction `phi` de sa période
   (même méthode que les mesures de réussite du §34 : radeau posé 1,5 s avant le départ ; croix1 : il arrive à 3 m/s, §35)
   → `{ res: 'passé' | 'éclaté' | …, cause, t }`. Tests du §34 : puissance (×1 → ×1,5 = 1,5 fois plus vite, réglage ×2,35)
   et curseurs du panneau `?debug=1` (valeurs affichées, réglage en direct, pendule qui ne saute pas) ; du §35 et §36 :
@@ -807,9 +826,13 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   éclate ; point 6 ; falaise qui arrête sans tuer ; chute à côté du bassin) ; du §41 : section 7 (seul obstacle qui
   bouge = la balançoire, descente, courant fort puis faible ; slalom qui arrive, tout droit qui éclate sur une bouée ;
   marteau et rondins qui font éclater au bord, pas au milieu ; freinage avant la balançoire ; balançoire au bon et au
-  mauvais moment ; point 7 ; chute à côté du toboggan) ; les comptes de points de passage disent 7 (l'ordre de la
-  section 4 ne regarde que le pendule d'avant le point 6).
-  Ces tests des §36, §37, §39, §40 et §41 ont été écrits sans relancer le test complet (demande de l'utilisateur, quota) : au prochain
+  mauvais moment ; point 7 ; chute à côté du toboggan ; le slalom du pilote passe de justesse : le test essaie 4
+  réglages et garde le premier qui arrive) ; du §42 : section 8 (2 croix et 2 balançoires, 7 points de passage, chute au
+  courant fort et eau calme ailleurs, slalom autour des croix qui arrive et tout droit qui éclate, porte au milieu / à
+  0,8 m, marteaux hors d'atteinte, sortie de chute et freinage, balançoires au bon et au mauvais moment) et l'écran
+  d'arrivée (morts, barre pleine) ; les comptes de points de passage disent 7 (l'ordre de la section 4 ne regarde que
+  le pendule d'avant le point 6).
+  Ces tests des §36, §37, §39, §40, §41 et §42 ont été écrits sans relancer le test complet (demande de l'utilisateur, quota) : au prochain
   passage complet, revoir les essais réglés à 0,65. **Pets longs des tests** (directions, cas a-d, écume, « pfff ») : en
   eau libre, dans la grande étendue de la section 4 (`placerRadeau(280…286, 0, 0.05)`, déplacement lu dans le repère du
   radeau) : à ×2,35, le bassin de départ est trop petit (mur, bambous, rouleaux du couloir). API : `.placerRadeau(s, d, hauteur)` (pose le radeau sur le chemin), `.retour()`,

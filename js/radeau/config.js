@@ -47,7 +47,7 @@ const COULEURS = {
   },
   lumiere: { ciel: '#ffffff', sol: '#c98a78', soleil: '#fff4e6' },
   // Portique du départ (vidéo 57,5 s, écran titre ; image voilée par la brume, couleurs relevées au plus net) ; le portique
-  // d'arrivée (PROVISOIRE) reprend les mêmes couleurs. Portique d'un point de passage, flèches, plantes : vidéo P1 21 s.
+  // d'arrivée (vidéo P2 78,5-81 s : même bambou, même panneau bleu à lettres jaunes) reprend les mêmes couleurs. Portique d'un point de passage, flèches, plantes : vidéo P1 21 s.
   parcours: {
     bambou: '#f6e26e',      // poteaux et barres en bambou jaune
     liens: '#ee9464',       // liens orange en X
@@ -56,11 +56,11 @@ const COULEURS = {
     fond: '#82e0f4',        // fond bleu ciel du panneau
     lettres: '#fbffaa',     // lettres jaune pâle
     contourLettres: '#c9a43c', // PROVISOIRE : contour des lettres (jaune plus foncé, pas mesuré)
-    damier: ['#1d1d1f', '#ffffff'], // PROVISOIRE : bande à damier du portique d'arrivée (comme le drapeau de la barre)
     poteauPoint: '#efbf51', // poteaux jaune orangé du portique d'un point de passage (« CHECK POINT »)
     fondPoint: '#5ca9c6',   // fond bleu de son panneau
     lettresPoint: '#fdfe95', // ses grosses lettres jaunes
-    plante: '#b54787',      // plantes roses au pied de ses poteaux
+    plante: '#b54787',      // plantes roses au pied de ses poteaux (et du portique d'arrivée, P2 80,65 s)
+    pousse: '#9cc72f',      // petites pousses de bambou vertes au pied du portique d'arrivée (P2 80,65 s)
     fleche: '#bb4c31',      // flèches orange sur l'eau
     flecheBord: '#ffffff',  // leur bord blanc
   },
@@ -109,6 +109,11 @@ const COULEURS = {
     marteauRouge: '#a02b28', // corps rouge de la tête, croix rouge de la face avant (#9f3428 : même rouge à l'écran)
     marteauManche: '#e17442', // manche orange
     marteauBout: '#78c7b0', // bout turquoise du manche
+    // Section 8 (SPEC.md §42) : marteau sombre à piques (P2 76,3 s) et marteau gris (P2 77 s), relevés de près.
+    marteauSombre: '#324047', // tête ronde gris-bleu foncé
+    marteauSangle: '#f2a46f', // sangles orange en croix sur la tête (#f9b482 en pleine lumière)
+    marteauCollier: '#d051ac', // collier rose où le manche entre dans la tête
+    marteauGris: '#645a5a',  // tête grise à pans (posée sur la falaise)
   },
   // L'interface (SPEC.md §26, §27) : lettres blanches épaisses et arrondies avec un contour sombre, panneaux gris foncé à
   // moitié transparents coupés en biais (vidéo et captures Steam). Le reste n'existe dans aucune référence : PROVISOIRE.
@@ -501,7 +506,17 @@ export const CONFIG = {
     // FIXE (rien n'est inventé ; s'il balaie le chenal dans le vrai jeu, ce sera à régler ici). Sa tête tue (piques), le
     // manche pousse. `tete` : [longueur, rayon] ; `hauteur` : axe de la tête au-dessus de l'eau ; `manche` : [longueur,
     // rayon] ; `bout` : rayon du bout turquoise.
-    marteau: { tete: [2.2, 0.8], hauteur: 1.3, ecart: 0.25, manche: [1.3, 0.11], bout: 0.24, piques: 0.32, piqueRayon: 0.11 },
+    marteau: { tete: [2.2, 0.8], hauteur: 1.3, ecart: 0.25, manche: [1.3, 0.11], bout: 0.24, piques: 0.32, piqueRayon: 0.11,
+      // Section 8 (P2 75,7-77,4 s, SPEC.md §42), FIXES eux aussi (aucun mouvement vu sur 1,7 s de près) ; tout PROVISOIRE.
+      // Leur manche monte en biais (`penche` : degrés depuis la verticale, + = vers le milieu du chenal, − = vers
+      // l'extérieur) ; son haut n'est jamais à l'image : il finit par le bout turquoise du marteau de la section 7.
+      // `ecart` : du bord de l'eau à la tête (m).
+      // Sombre (à gauche) : grosse tête ronde couchée dans le sens du chenal, au-dessus du bambou de la berge, à hauteur
+      // des hippos, piques blanches tout autour, deux sangles orange en croix, collier rose ; la tête tue, le manche pousse.
+      sombre: { tete: [1.8, 0.85], hauteur: 2.25, ecart: 0.3, manche: [5, 0.12], penche: 30, collier: [0.32, 0.42], sangle: 0.09, inclinaison: 32 },
+      // Gris (à droite) : tête grise à pans, sans piques, posée sur le sol au-delà de la berge (hors d'atteinte du radeau) ;
+      // elle pousse seulement. Son manche penche vers l'EXTÉRIEUR (P2 73,7-78,9 s : il monte vers la droite de l'image).
+      gris: { tete: [1.6, 0.6], hauteur: 1.15, ecart: 1.6, manche: [5, 0.12], penche: -35, faces: 7 } },
     // Les hippos sont touchés eux aussi (une capsule autour de chacun, attachée au radeau) : poussés par un obstacle sans
     // piques, ils glissent le long du bord (m/s).
     hippo: { rayon: 0.34, hauteur: 1.45 },

@@ -2594,9 +2594,9 @@ Retour de l'utilisateur sur la section 6 : rien de signalé → **section 6 inch
   centre à 2 m du bord (2,2 m pour la 3e).
 - **Balançoire** = le pendule (`type: 'pendule'`, mêmes réglages : bras 5 m, ± 110°, **9 s**), 13 m après le début de la
   ligne droite ; barre de 8,1 m (largeur du chenal moins les marges).
-- **Point 7** à **751,0 m** (`S[ROC] + 1,5`, entre les rochers) : **portique** « POINT DE PASSAGE » (ses poteaux sortent
-  des rochers), flèches 1 m après, barre **83,2 %** (déjà dans `parcours.barre`). Rochers = les falaises du point 6.
-  Arrivée PROVISOIRE 14 m après (765,0 m). Section 7 : 125,2 m.
+- **Point 7** à **757,0 m** (`S[ROC] + 1,5`, entre les rochers ; ce paragraphe disait 751,0 m : erreur de calcul, corrigée
+  au §42) : **portique** « POINT DE PASSAGE » (ses poteaux sortent des rochers), flèches 1 m après, barre **83,2 %** (déjà
+  dans `parcours.barre`). Rochers = les falaises du point 6. Arrivée PROVISOIRE 14 m après (771,0 m). Section 7 : 131,2 m.
 
 ### Essais courts (≈ 6 min de navigateur en tout, section 7 seulement)
 - **Sans pet** : lâché juste après le point 6, le radeau reste dans l'eau calme (4 m avant le toboggan) ; lâché un peu à
@@ -2639,3 +2639,106 @@ Retour de l'utilisateur sur la section 6 : rien de signalé → **section 6 inch
 - **P2 60-64 s** : la balançoire est-elle bien le même objet que le pendule du début (P1 10-13 s) ?
 - **P2 61-63,5 s** : le radeau attend-il vraiment (courant faible) ou les joueurs pètent-ils contre un courant fort ?
 - **P2 64-66 s** : y a-t-il un portique au point 7, et où (au niveau des rochers ou avant) ?
+
+## 42. Section 8 : du point 7 à la ligne d'arrivée (étape 9), PROVISOIRE, à valider
+
+Retour de l'utilisateur sur la section 7 : rien de signalé → **section 7 inchangée** (seul son test a changé, voir plus bas).
+
+### Relevé sur la vidéo (P2 64-83 s, jeu 148 → 163,7 s, images à 2 à 10 par seconde)
+- **Barre de progression** : 83,2 % au point 7 (P2 65,5 s), ≈ 87,5 % à la fin des croix, ≈ 92 % à la chute, ≈ 94,3 % à la
+  2e balançoire, 100 % à l'arrivée. Aucun nouveau point de passage.
+- **Décor** : retour au **canyon** juste après les rochers du point 7 (bambous verts, bande orange, plateaux roses, arbres).
+  **Aucune traînée** sur l'eau, sauf à la chute : eau calme.
+- **Croix** (P2 66-71 s) : **2** croix à 4 bras roses à piques qui tournent au ras de l'eau, **sens des aiguilles d'une
+  montre** vu du dessus (P2 66,4-70,2 s) ; la 1re à gauche, la 2e à droite, ses bras frôlent la berge (ce sont les
+  « balayeurs » de PARCOURS.md, P2 70-72 s). Le chenal fait ≈ 4 à 5 radeaux de large.
+- **Porte de rondins** (P2 71,5-73,5 s) : deux rondins roses à piques **courbés**, posés sur l'eau de part et d'autre du
+  milieu, en « ( ) » (leurs bouts plus près du milieu que leur milieu) ; ≈ 1,5 radeau entre les deux (P2 73,5 s : ≈ 60 cm
+  de chaque côté du radeau) ; aucun mouvement vu.
+- **Resserrement** (P2 73,5-74 s) à ≈ 2 radeaux, puis **balançoire 1** au goulet (P2 74-75 s : barre rose à piques en
+  travers, bras orange) : le même objet que celui de la section 7.
+- **Chute** (P2 75-76 s) : le radeau plonge, gerbe d'écume ; son ombre se sépare un instant de lui.
+- **Marteaux** (P2 75,7-77,4 s) : à gauche, un **marteau sombre** (tête ronde noire hérissée de piques blanches, deux
+  sangles orange, collier rose, manche orange qui monte vers le chenal) au-dessus du bambou de la berge ; à droite, un
+  **marteau gris** (tête grise à pans, posée sur la falaise au-delà de la berge, manche orange penché vers l'**extérieur**).
+  De près (1,7 s), **aucun mouvement sûr**. De loin (P2 73,7-74,7 s), le sombre semblait plus près du milieu : il balance
+  peut-être.
+- **Balançoire 2** (P2 77,4-78,1 s), la même, très près du radeau à P2 78 s.
+- **Arrivée** (P2 78,5-81 s) : chenal de ≈ 2,5 radeaux, léger virage, **portique** de bambou comme celui du départ, panneau
+  bleu « FINISH » à lettres jaunes, plantes au pied (pousses vertes, feuilles roses). Le chrono s'arrête ≈ 0,5 s après le
+  passage sous le portique ; le chenal continue après. Écran de fin de la démo : « Deaths: 0 · Time: 00:02:43.71 ».
+
+### Construit
+- **Chenal** (`parcours.js`, morceaux 121 à 132, décor du canyon, avec murs) : le morceau 120 (point 7) raccourci à 4 m
+  (**point 7 inchangé**, 757,0 m) ; élargissement à **14 m** (5 m), léger virage à droite (20°, rayon 30 m, croix A), 6 m,
+  léger virage à gauche (20°, rayon 30 m, croix B), 8 m à 13 m de large (porte), resserrement à **6 m** (6 m), goulet (6 m,
+  balançoire 1), **chute** (9 m, l'eau descend de **2,5 m**, `toboggan: true` : courant fort sur la pente seulement), 18 m
+  (marteaux, balançoire 2), élargissement à **7,5 m** (4 m), léger virage à droite (15°, rayon 40 m), 22 m : **ligne
+  d'arrivée** 12 m après le début du dernier morceau (**865,0 m**), puis 10 m de chenal. Section 8 : **107,9 m**. Vérifié
+  sur la carte : elle ne passe sur rien de ce qui est avant (10,9 m au moins).
+- **Croix** (type `croix`, réglages de la section 3 : bras de 4,15 m, 20°/s) : A à gauche (`S[122] + 5`, à 2,4 m du milieu),
+  B à droite (`S[124] + 5`, à 2,4 m, décalée de 45°), `sens: -1`. De l'autre côté de chacune, ≈ 5,2 m libres.
+- **Porte** : deux rondins courbés (option `courbe` du type `rondin`, nouvelle fonction `rondinCourbe` d'`obstacles.js` :
+  arc de 4,5 m, flèche de 0,4 m), axes à **± 2,75 m** du milieu (`S[125] + 4`). Ils tuent.
+- **Balançoires 1 et 2** = le pendule (`type: 'pendule'`, mêmes réglages : bras 5 m, ± 110°, 9 s) à `S[127] + 3` et
+  `S[129] + 15`.
+- **Marteaux** (`type: 'marteau'` avec `modele`, fonction `marteau8`, réglages `obstacles.marteau.sombre` et `.gris`,
+  couleurs `marteauSombre`, `marteauSangle`, `marteauCollier`, `marteauGris` de `COULEURS.obstacles`) : **fixes**,
+  sombre à gauche (`S[129] + 4`, tête de 1,8 m × 0,85 m, axe à 2,25 m au-dessus de l'eau, 0,3 m au-delà du bord, manche
+  de 5 m penché de 30° vers le chenal, piques, sangles, collier ; la tête tue, le manche pousse), gris à droite
+  (`S[129] + 7`, tête à 7 pans de 1,6 m × 0,6 m, 1,6 m au-delà du bord, manche penché de 35° vers l'extérieur ; il pousse
+  seulement). Ni l'un ni l'autre ne peut être touché depuis le chenal : la berge arrête le radeau avant.
+- **Arrivée** (`niveaux.js`) : le même portique de bambou que le départ, panneau bleu « **ARRIVÉE** » (notre texte, à la
+  place de « FINISH »), pousses vertes et feuilles roses au pied des poteaux (`piedPlante`, couleur `parcours.pousse`) ;
+  ligne d'arrivée sous le portique. La **barre** va de 83,2 % au point 7 à **100 %** à la ligne (`jeu.js` : la ligne
+  est le dernier repère). Chez nous : croix 85,1 et 87,7 %, porte 89,2 %, chute 91,7 → 93,1 %, balançoire 2 95,4 %.
+- **Écran de victoire** (`menus.js`) : « Arrivée ! », **Temps**, **Morts** (nouveau : `onArrivee({ temps, morts })` de
+  `jeu.js`, comme le « Deaths » de la vidéo), Meilleur temps, « Nouveau record ! », Rejouer / Quitter.
+
+### Essais courts (≈ 3 min de navigateur en tout, section 8 et arrivée seulement)
+- **Croix et porte** (pilote automatique, joueur seul, 3 m/s, départ au point 7) : à droite de la croix A, à gauche de la
+  croix B, au milieu de la porte : il arrive devant la balançoire 1 en **17,5 à 18,8 s** (4 départs sur 4, et 3 sur 3 dans
+  le test). **Tout droit au milieu** (3 ou 5 m/s) : la croix A le fait éclater (8 sur 8).
+- **Porte** : avec les axes à ± 2,45 m (premier essai), le radeau ne passait qu'à ± 0,25 m du milieu et le pilote
+  éclatait à chaque fois ; la vidéo montre ≈ 60 cm de marge de chaque côté → **± 2,75 m** : lancé à 2,5 m/s, il passe à
+  0, + 0,4 et − 0,4 m du milieu (hippo derrière ou sur le côté), éclate à 0,8 m.
+- **Balançoires** (pilote automatique du test, départ arrêté 6,5 m avant à 10 moments) : **8 sur 10** passent, pour
+  chacune (comme celle de la section 7) ; aux 2 mauvais moments, un hippo est fauché.
+- **Chute** : lâché en haut sans pet, le radeau sort à **6 m/s**, file sous les marteaux et arrive sur la balançoire 2
+  (éclaté si elle passe) ; le joueur de l'avant qui freine dès la sortie s'arrête **9,5 m avant** elle.
+- **Marteaux** : radeau poussé contre la berge, hippo de leur côté : rien (hors d'atteinte).
+- **Arrivée** (par l'écran, une mort avant) : chrono arrêté, barre à 100 %, les 7 points comptés, écran « Arrivée ! »
+  avec « Morts 1 », meilleur temps et « Nouveau record ! ».
+- Captures : croix, porte, goulet et balançoire 1, chute, marteaux (le manche du gris corrigé d'après la vidéo : il
+  penchait vers le chenal), balançoire 2, portique « ARRIVÉE », écran de victoire.
+- **Pas lancé** : le test complet (demande). Bloc « section 8 » ajouté à `tests/local/radeau3d.test.cjs` (obstacles qui
+  bougent, 7 points, chute au courant fort et eau calme ailleurs, slalom qui arrive et tout droit qui éclate, porte,
+  marteaux hors d'atteinte, sortie de chute et freinage, balançoires au bon et au mauvais moment), cas `balancoire8a` et
+  `balancoire8b` de `piloter`, et l'écran d'arrivée vérifie « Morts » et la barre pleine : exécutés seuls, ils passent.
+- **Test de la section 7 retouché** (pas la section) : la grille des hauteurs d'eau part du coin du terrain, qui a bougé
+  en allongeant le parcours ; sur le toboggan, l'eau est relevée à des endroits très légèrement différents, et le slalom
+  du pilote automatique (1,3 m, 6 m/s), qui passait de justesse, éclate maintenant sur une bouée. Mesuré : 3 réglages sur
+  18 passent (1 m, 1,2 m ou 1,7 m à 6 m/s). Le test essaie quelques réglages et garde le premier qui arrive. Ce slalom
+  est donc étroit pour un pilote automatique simple : à surveiller en jouant.
+- Le bloc de la section 7 et le cas `balancoire` de `piloter` prenaient « le dernier pendule » : ils prennent maintenant
+  celui d'entre les points 6 et 7.
+
+### Supposé (PROVISOIRE, à vérifier en jouant ou dans la vidéo)
+1. **Marteaux fixes** et hors d'atteinte (décor) : s'ils balancent dans le vrai jeu, ce sera à régler (sens, durée).
+2. **Balançoires = notre pendule** (bras 5 m, 9 s, verticaux) : dans la vidéo, les bras semblent s'écarter en « V ».
+3. **Chute** = une pente de 2,5 m sur 9 m au courant fort ; le radeau ne « vole » pas comme dans la vidéo (on ne force
+   pas de saut).
+4. **2 croix** de la taille et à la vitesse de celles de la section 3 ; leur place (2,4 m du milieu) estimée.
+5. **Porte** : écart (axes à ± 2,75 m), courbure (0,4 m) et longueur (4,5 m) estimés.
+6. **Largeurs** (14, 13, 6 et 7,5 m) et **longueurs** choisies pour suivre la barre de la vidéo.
+7. **Ligne d'arrivée** sous le portique (dans la vidéo, le chrono s'arrête ≈ 0,5 s après) ; 10 m de chenal ensuite.
+8. Texte « ARRIVÉE » au lieu de « FINISH » (notre nom, comme « DÉPART » au lieu de « START »).
+
+### À vérifier dans la vidéo
+- **P2 73,7-76,9 s** : le marteau sombre balance-t-il au-dessus du chenal ? Si oui : dans quel sens, en combien de temps ?
+- **P2 75,7-78 s** : le marteau gris bouge-t-il ?
+- **P2 74-78 s** : les deux balançoires sont-elles le même objet que le pendule (bras droits ou en « V ») ?
+- **P2 75-76 s** : la chute est-elle une pente, ou un vrai saut dans le vide ?
+- **P2 71,5-73,5 s** : la porte de rondins a-t-elle la bonne largeur (≈ 1,5 radeau) ?
+- **P2 66-71 s** : 2 croix (pas 3), qui tournent dans le sens des aiguilles d'une montre ?
+- **P2 80-81 s** : le chrono s'arrête-t-il au portique ou un peu après ?

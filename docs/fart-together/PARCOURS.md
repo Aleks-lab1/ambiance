@@ -217,8 +217,10 @@ obstacles, décor et points de passage.
 - **≈ 4 radeaux**, retour des **bambous verts**, presque droit. Flèches orange (P2 66).
 - **Croix flottantes** à 4 bras (au moins 3), qui tournent au ras de l'eau.
 - **Balayeurs** (P2 70-72) : rondins roses à piques sur un pivot au bord du chenal, **qui tournent à plat** [?] (peut-être
-  la même croix, vue en partie).
-- **Rondins roses à piques** sur l'eau, près des bords (P2 71-73).
+  la même croix, vue en partie). **Relevé au SPEC.md §42** : c'est la 2e croix, vue de près ; il y a **2 croix** (pas 3),
+  qui tournent dans le sens des aiguilles d'une montre vu du dessus.
+- **Rondins roses à piques** sur l'eau, près des bords (P2 71-73). **Relevé au SPEC.md §42** : deux rondins **courbés**
+  posés de part et d'autre du milieu, en « ( ) » : une **porte** d'≈ 1,5 radeau ; fixes.
 
 **8b. Resserrement et chute** (P2 73-76, jeu 156 → 159)
 - Le chenal se resserre (**≈ 2 radeaux**) et **plonge** : à P2 75-76, l'ombre du radeau est séparée du radeau, **il vole**
@@ -226,14 +228,17 @@ obstacles, décor et points de passage.
 
 **8c. Derniers obstacles** (P2 76-78, jeu 159 → 161)
 - **Marteau à piques sombre** à gauche (disque noir à piques blanches, collier magenta, bras orange) et **marteau gris** à
-  droite, qui balancent [?].
+  droite, qui balancent [?]. **Relevé au SPEC.md §42** : aucun mouvement sûr vu de près (P2 75,7-77,4) : construits
+  **fixes**, au-delà de la berge (le manche du gris penche vers l'extérieur) ; à vérifier (de loin, P2 73,7-74,7, le sombre
+  semblait plus au milieu).
 - **Barre à piques en balançoire** en travers du chenal (comme en section 7), très près du radeau à P2 78.
 
 **8d. Arrivée** (P2 79-80, jeu 162 → 163,7)
 - Chenal **≈ 2,5 radeaux**. Juste avant, le radeau **cogne la berge et penche fort** (P2 79).
 - **Portique « FINISH »** : poteaux de bambou avec cordes, panneau bleu à grosses lettres jaunes, plantes au pied.
 - Écran de fin de la démo (P2 81-82) : logo, « YOU COMPLETED THE DEMO! », boutons « MAIN MENU » / « EXIT GAME » /
-  « WISHLIST ON STEAM », « Deaths: 0 · Time: 00:02:43.71 ». (Chez nous : notre écran d'arrivée, déjà fait.)
+  « WISHLIST ON STEAM », « Deaths: 0 · Time: 00:02:43.71 ». (Chez nous : notre écran d'arrivée, déjà fait ; il montre
+  aussi le nombre de morts depuis le SPEC.md §42. Portique « ARRIVÉE », notre texte, à la place de « FINISH ».)
 
 ## 3. Les types d'obstacles
 

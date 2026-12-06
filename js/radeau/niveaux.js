@@ -397,7 +397,7 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
   }
 
   // ---------- Parcours : départ, flèches, points de passage, arrivée (décor seulement) ----------
-  construireParcours(THREE, scene, cfg, { chemin, PA, ep, hB, objets, mats });
+  construireParcours(THREE, scene, cfg, { chemin, PA, ep, hB, rB, objets, mats });
   // ---------- Obstacles (physique + dessin) ----------
   const obstacles = creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste: PA.obstacles, berge: { ep, haut: hB } });
 
@@ -444,7 +444,7 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
  * Panneau en planches (texture dessinée) : planches rouge-brun, fond bleu, lettres jaune pâle (portique « START » de la
  * vidéo, 57,5 s), en police Fredoka. damier = une bande à damier en bas (arrivée). Redessiné quand la police est chargée.
  */
-function texPanneau(THREE, texte, K, largeur, hauteur, { damier = false, fond = K.fond, lettres = K.lettres } = {}) {
+function texPanneau(THREE, texte, K, largeur, hauteur, { fond = K.fond, lettres = K.lettres } = {}) {
   const cv = document.createElement('canvas'), W = 512, H = Math.round((W * hauteur) / largeur);
   cv.width = W; cv.height = H;
   const c = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv);
@@ -458,21 +458,17 @@ function texPanneau(THREE, texte, K, largeur, hauteur, { damier = false, fond = 
     c.fillStyle = 'rgba(255, 255, 255, .08)';
     for (let k = 0; k < 3; k++) c.fillRect(0, (H * k) / 3 + 3, W, 5);
     // Fond aux coins arrondis.
-    const m = Math.round(H * 0.13), bas = damier ? Math.round(H * 0.2) : 0, r = H * 0.1;
+    const m = Math.round(H * 0.13), r = H * 0.1;
     c.fillStyle = fond;
     c.beginPath();
-    if (c.roundRect) c.roundRect(m * 1.2, m, W - m * 2.4, H - m * 2 - bas, r); else c.rect(m * 1.2, m, W - m * 2.4, H - m * 2 - bas); // vieux navigateurs
+    if (c.roundRect) c.roundRect(m * 1.2, m, W - m * 2.4, H - m * 2, r); else c.rect(m * 1.2, m, W - m * 2.4, H - m * 2); // vieux navigateurs
     c.fill();
-    if (damier) {
-      const n = 16, cw = (W - m * 2.4) / n, y = H - m - bas + 4, ch = (bas - 8) / 2;
-      for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) { c.fillStyle = K.damier[(i + j) % 2]; c.fillRect(m * 1.2 + i * cw, y + j * ch, cw + 0.5, ch + 0.5); }
-    }
     // Lettres : contour plus foncé, aussi grandes que le panneau le permet.
-    let taille = Math.round((H - m * 2 - bas) * 0.78);
+    let taille = Math.round((H - m * 2) * 0.78);
     c.font = `700 ${taille}px Fredoka, sans-serif`;
     while (c.measureText(texte).width > W - m * 4 && taille > 10) { taille -= 2; c.font = `700 ${taille}px Fredoka, sans-serif`; }
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
-    const y = m + (H - m * 2 - bas) / 2 + taille * 0.04;
+    const y = m + (H - m * 2) / 2 + taille * 0.04;
     c.lineWidth = Math.max(4, taille * 0.12); c.strokeStyle = K.contourLettres; c.strokeText(texte, W / 2, y);
     c.fillStyle = lettres; c.fillText(texte, W / 2, y);
     tex.needsUpdate = true;
@@ -491,9 +487,11 @@ function texPanneau(THREE, texte, K, largeur, hauteur, { damier = false, fond = 
  *   ronds jaune orangé posés sur le sol derrière les berges, plantes roses au pied, grand panneau bleu à lettres jaunes
  *   en haut.
  * - Flèches orange sur l'eau (deux chevrons bordés de blanc, pointe vers l'avant) juste après le départ et à chaque point.
- * - Arrivée PROVISOIRE (fin de la partie construite) : portique « ARRIVÉE » avec un damier.
+ * - Arrivée (vidéo P2 78,5-81 s, « FINISH ») : le même portique en bambou que le départ, panneau bleu « ARRIVÉE » ;
+ *   au pied de chaque poteau, des petites pousses de bambou vertes et des feuilles roses (P2 80,65 s). La ligne d'arrivée
+ *   est sous le portique (PARCOURS.arrivee) ; le chenal continue un peu après (P2 81 s).
  */
-function construireParcours(THREE, scene, cfg, { chemin, PA, ep, hB, objets, mats }) {
+function construireParcours(THREE, scene, cfg, { chemin, PA, ep, hB, rB, objets, mats }) {
   const C = cfg.couleurs.parcours, G = cfg.parcours.portique;
   const mat = (cle, opts) => { if (!mats.has(cle)) mats.set(cle, new THREE.MeshLambertMaterial(opts)); return mats.get(cle); };
   const bambou = mat('p-bambou', { color: C.bambou }), liens = mat('p-liens', { color: C.liens }), sangle = mat('p-sangle', { color: C.sangle });
@@ -516,8 +514,9 @@ function construireParcours(THREE, scene, cfg, { chemin, PA, ep, hB, objets, mat
   };
   // Portique en bambou (« DÉPART », « ARRIVÉE ») : poteaux sur les deux berges (sur le gros bambou), deux barres coupées au
   // milieu, panneau suspendu.
-  const portique = (s, texte, opts) => {
+  const portique = (s, texte, { plantes = false, ...opts } = {}) => {
     const { g, p } = groupe(s), xp = p.largeur / 2 + ep / 2, r = G.rayon, H = G.hauteur, [w, hh] = G.panneau;
+    if (plantes) for (const k of [-1, 1]) piedPlante(g, k * xp);
     for (const k of [-1, 1]) {
       ajoute(g, new THREE.CylinderGeometry(r, r * 1.1, H, 10), bambou, k * xp, H / 2, 0);
       lienX(g, k * xp, H - 0.75, r); lienX(g, k * xp, H * 0.45, r);
@@ -530,6 +529,20 @@ function construireParcours(THREE, scene, cfg, { chemin, PA, ep, hB, objets, mat
     const bas = G.bas, top = bas + hh;
     for (const k of [-1, 1]) ajoute(g, new THREE.BoxGeometry(0.12, yb - top, 0.04), sangle, k * w * 0.3, (yb + top) / 2, 0);
     panneau(g, texte, bas + hh / 2, w, hh, opts);
+  };
+  // Au pied d'un poteau du portique d'arrivée (vidéo P2 80,65 s) : quelques pousses de bambou vertes et des feuilles roses
+  // couchées en étoile, sur le gros bambou de la berge (PROVISOIRE : tailles et nombre).
+  const pousse = mat('p-pousse', { color: C.pousse });
+  const piedPlante = (g, x) => {
+    const haut = hB + 0.3 + rB; // haut du gros bambou de la berge
+    [[0.32, 0.2, 0.75], [-0.3, 0.25, 0.55], [0.18, -0.34, 0.65], [-0.22, -0.28, 0.45], [0.4, -0.05, 0.5]].forEach(([dx, dz, h]) => {
+      ajoute(g, new THREE.CylinderGeometry(0.06, 0.07, h, 6), pousse, x + dx, haut - 0.15 + h / 2, dz);
+    });
+    for (let f = 0; f < 6; f++) {
+      const a = (f / 6) * Math.PI * 2 + 0.5;
+      const feuille = ajoute(g, new THREE.PlaneGeometry(0.2, 0.9), plante, x + Math.cos(a) * 0.4, haut - 0.05, Math.sin(a) * 0.4);
+      feuille.rotation.set(0, -a + Math.PI / 2, 0); feuille.rotateX(1.2);
+    }
   };
   // Portique d'un point de passage (vidéo P1 21 s).
   const portiquePoint = (s) => {
@@ -568,5 +581,5 @@ function construireParcours(THREE, scene, cfg, { chemin, PA, ep, hB, objets, mat
   portique(PA.portiqueDepart, 'DÉPART', { deuxFaces: true });
   PA.fleches.forEach(fleches);
   PA.points.forEach((p) => { if (p.portique) portiquePoint(p.s); });
-  portique(PA.arrivee, 'ARRIVÉE', { damier: true });
+  portique(PA.arrivee, 'ARRIVÉE', { plantes: true });
 }

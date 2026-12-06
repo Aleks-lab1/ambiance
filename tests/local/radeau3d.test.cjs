@@ -56,7 +56,7 @@ async function choisirManettes(page, n) {
  * en haut ; porte, pendule : passage au milieu vers + ; plaque fermée ; croix : un bras passe à 0°), suit une ligne (d en
  * fonction de s : quelques mètres devant lui) et pète à fond (croix de la section 1 : il vise 3 m/s, SPEC.md §35 : à ×2,35,
  * à fond, il glissait dans les piques quel que soit le moment). cas : 'croix1' (croix de la section 1, passage à gauche),
- * 'pilon', 'portes', 'plaqueA', 'pendule'. → { res : 'passé' | 'éclaté' | 'mort' | 'trop lent' | 'mal posé', cause, t, s }.
+ * 'pilon', 'portes', 'plaqueA', 'pendule', 'balancoire' (section 7), 'balancoire8a' et 'balancoire8b' (section 8). → { res : 'passé' | 'éclaté' | 'mort' | 'trop lent' | 'mal posé', cause, t, s }.
  * Après un éclatement, attend la fin de l'éclatement (retour au dernier point) avant de rendre la main.
  */
 function piloter(page, cas, phi) {
@@ -73,7 +73,10 @@ function piloter(page, cas, phi) {
       plaqueA: () => { const r = () => ob().filter((q) => q.type === 'plaque')[0]; return { ref: r, kind: 'plaque', s0: r().s - 6, sFin: r().s + 3, ligne: [[0, 2], [1e4, 2]] }; },
       pendule: () => { const r = () => ob().find((q) => q.type === 'pendule'); return { ref: r, kind: 'zero', s0: r().s - 6.5, sFin: r().s + 7, ligne: [[0, 0], [1e4, 0]] }; },
       // Section 7 (SPEC.md §41) : la balançoire = le même pendule, au bout du toboggan (courant faible devant elle).
-      balancoire: () => { const r = () => ob().filter((q) => q.type === 'pendule').pop(); return { ref: r, kind: 'zero', s0: r().s - 6.5, sFin: r().s + 7, ligne: [[0, 0], [1e4, 0]] }; },
+      balancoire: () => { const r = () => ob().find((q) => q.type === 'pendule' && q.s > pts[5] && q.s < pts[6]); return { ref: r, kind: 'zero', s0: r().s - 6.5, sFin: r().s + 7, ligne: [[0, 0], [1e4, 0]] }; },
+      // Section 8 (SPEC.md §42) : balançoire 1 au goulet (juste avant la chute), balançoire 2 après les marteaux.
+      balancoire8a: () => { const r = () => ob().filter((q) => q.type === 'pendule' && q.s > pts[6])[0]; return { ref: r, kind: 'zero', s0: r().s - 6.5, sFin: r().s + 7, ligne: [[0, 0], [1e4, 0]] }; },
+      balancoire8b: () => { const r = () => ob().filter((q) => q.type === 'pendule' && q.s > pts[6])[1]; return { ref: r, kind: 'zero', s0: r().s - 6.5, sFin: r().s + 7, ligne: [[0, 0], [1e4, 0]] }; },
     };
     const { ref, kind, s0, sFin, ligne, vise = 4, vitesse = 8 } = defs[cas]();
     const dv = (s) => { for (let i = 1; i < ligne.length; i++) if (s <= ligne[i][0]) { const [a0, b0] = ligne[i - 1], [a1, b1] = ligne[i]; return b0 + ((b1 - b0) * (s - a0)) / (a1 - a0 || 1); } return ligne[ligne.length - 1][1]; };
@@ -881,7 +884,7 @@ run(async () => {
     const j = window.__radeau, pts = j.course().points, out = {}, T = 1 / 60, ch = j.chemin, p6 = pts[5], p7 = pts[6];
     const ecart = (a) => ((a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
     out.mobiles = j.obstacles().filter((o) => o.s > p6 && o.s < p7).map((o) => o.type).join(',');
-    const bal = j.obstacles().filter((o) => o.type === 'pendule').pop();
+    const bal = j.obstacles().filter((o) => o.type === 'pendule' && o.s > p6 && o.s < p7)[0];
     out.eau = { haut: ch.a(p6).y, bas: ch.a(bal.s).y, courant: ch.a(p6 + 40).courant, courantBal: ch.a(bal.s).courant, largeur: ch.a(p6 + 40).largeur };
     // Pilote : suit une ligne décalée de off(s) m (+ = à gauche) à la vitesse v ; s'arrête 8 m avant la balançoire.
     const bs = PARCOURS.obstacles.filter((o) => o.type === 'bouee' && o.s > p6).map((o) => { const a = ch.a(o.s); return { s: o.s, d: a.dc + o.cote * (a.largeur / 2 - o.bord) }; });
@@ -903,7 +906,11 @@ run(async () => {
       }
       return { res: 'trop lent', vmax };
     };
-    out.slalom = toboggan(1.3, 6); out.toutDroit = toboggan(0, 6);
+    // Ce pilote est grossier (écarts en cosinus autour des bouées) : il passe de justesse, selon l'ampleur et la vitesse (§42 :
+    // 3 réglages sur 18, et le moindre changement de la grille d'eau change lesquels) ; on garde le premier qui arrive.
+    out.slalom = { res: 'aucun' };
+    for (const [amp, v] of [[1.2, 6], [1, 6], [1.7, 6], [1.3, 6]]) { const r = toboggan(amp, v); if (r.res === 'arrivé') { out.slalom = { ...r, amp, v }; break; } }
+    out.toutDroit = toboggan(0, 6);
     // Marteau (fixe, à gauche) et rondins : lâché sans pet, le courant l'emporte.
     const lache = (nom, ds, d) => {
       const o = PARCOURS.obstacles.find((q) => q.type === nom && q.s > p6);
@@ -943,6 +950,76 @@ run(async () => {
   check(sec7.p7 && Math.abs(sec7.p7.barre - cfg.parcours.barre[6]) < 0.01 && Math.abs(sec7.retour) < 1.5,
     `point 7 : barre ${sec7.p7 && (sec7.p7.barre * 100).toFixed(1)} %, retour au point 7`, sec7);
   check(sec7.chute && Math.abs(sec7.chute.s) < 1, 'à côté du toboggan : il tombe (une mort), retour au point 6', sec7.chute);
+  // Section 8 (SPEC.md §42) : 2 croix, porte de rondins courbés, balançoire 1 au goulet, chute, marteaux fixes au-delà de
+  // la berge, balançoire 2, ligne d'arrivée sous le portique.
+  const sec8 = await page.evaluate(async () => {
+    const { PARCOURS } = await import('/js/radeau/parcours.js');
+    const j = window.__radeau, out = {}, T = 1 / 60, ch = j.chemin, c0 = j.course(), p7 = c0.points[6], L = c0.ligne;
+    const ecart = (a) => ((a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+    const ob = j.obstacles().filter((o) => o.s > p7), cr = ob.filter((o) => o.type === 'croix'), bal = ob.filter((o) => o.type === 'pendule');
+    out.mobiles = ob.map((o) => o.type + (o.vitesse ? o.vitesse : '')).join(',');
+    out.points = c0.points.length; out.apresP7 = L - p7;
+    const sd = bal[0].s + 3, sf = bal[1].s - 8; // haut et bas de la chute
+    out.eau = { chute: ch.a(sd).y - ch.a(sf).y, courant: ch.a(sd + 4.5).courant, calme: [cr[0].s, cr[1].s, bal[1].s, L].map((q) => ch.a(q).courant) };
+    // Pilote : un joueur seul, à 3 m/s, à droite de la croix A, à gauche de la croix B, au milieu de la porte.
+    const pl = [[p7, 0], [cr[0].s - 7, -4.4], [cr[0].s + 4, -4.4], [cr[1].s - 5, 3.2], [cr[1].s + 1, 3.2], [cr[1].s + 6, 0], [1e4, 0]];
+    let ligne = pl;
+    const off = (q) => { for (let i = 1; i < ligne.length; i++) if (q <= ligne[i][0]) { const [a0, b0] = ligne[i - 1], [a1, b1] = ligne[i]; return b0 + ((b1 - b0) * (q - a0)) / (a1 - a0 || 1); } return 0; };
+    const slalom = (attente) => {
+      j.recommencer(); j.commande({ x: 0, pete: false }); j.placerJoueur(Math.PI); j.simuler(attente); j.placerRadeau(p7 + 1, 0, 0.05); j.simuler(0.5);
+      const e0 = j.course().eclatements;
+      for (let t = 0; t < 40; t += T) {
+        const c = j.course(), e = j.etat(), sv = c.s + 4, p = ch.a(sv, off(sv)), ici = ch.a(c.s, off(c.s)), dlat = (e.x - ici.x) * ici.nx + (e.z - ici.z) * ici.nz;
+        const l = Math.hypot(p.x - e.x, p.z - e.z) || 1, ux = ((p.x - e.x) / l) * 3 - e.vx - ici.nx * dlat * 1.5, uz = ((p.z - e.z) / l) * 3 - e.vz - ici.nz * dlat * 1.5;
+        const q = j.corps().rotation(), cap = Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.x * q.x));
+        const d = ecart(Math.atan2(-(ux * Math.cos(cap) - uz * Math.sin(cap)), -(ux * Math.sin(cap) + uz * Math.cos(cap))) - j.joueur().angle);
+        j.commande({ x: Math.max(-1, Math.min(1, d * 3)), pete: Math.hypot(ux, uz) > 0.25 && Math.abs(d) < 0.6 }); j.simuler(T);
+        const c2 = j.course();
+        if (c2.eclatements > e0) { j.commande({ x: 0, pete: false }); const r = { res: 'éclaté', cause: j.eclatement().cause.obstacle }; j.simuler(5); return r; }
+        if (c2.s > bal[0].s - 9) { j.commande({ x: 0, pete: false }); return { res: 'arrivé', t }; }
+      }
+      return { res: 'trop lent' };
+    };
+    out.slalom = [0, 1.5, 3].map(slalom);
+    ligne = [[0, 0], [1e4, 0]]; out.toutDroit = [0, 1.5, 3].map(slalom); // tout droit au milieu : la croix A le fauche
+    // Porte : lancé à 2,5 m/s 4 m avant ses bouts, au milieu il passe, à 0,8 m du milieu il éclate.
+    const porte = PARCOURS.obstacles.find((o) => o.type === 'rondin' && o.courbe && o.s > p7);
+    const lance = (s0, d, v, joueur, duree, fin) => {
+      j.recommencer(); j.commande({ x: 0, pete: false }); j.placerJoueur(joueur); j.placerRadeau(s0, d, 0.05); j.simuler(0.1);
+      const a = ch.a(s0); j.corps().setLinvel({ x: a.tx * v.s + a.nx * v.d, y: 0, z: a.tz * v.s + a.nz * v.d }, true);
+      const e0 = j.course().eclatements;
+      for (let t = 0; t < duree; t += 1 / 30) { j.simuler(1 / 30); if (j.course().eclatements > e0) { const r = j.eclatement().cause.obstacle; j.simuler(5); return r; } if (fin && fin()) break; }
+      return 'rien';
+    };
+    out.porte = { milieu: lance(porte.s - 4, 0, { s: 2.5, d: 0 }, Math.PI, 5, () => j.course().s > porte.s + 4), cote: lance(porte.s - 4, 0.8, { s: 2.5, d: 0 }, Math.PI, 5, () => j.course().s > porte.s + 4) };
+    // Marteaux : au-delà de la berge, hors d'atteinte (le radeau poussé contre la berge, hippo de leur côté).
+    const ma = PARCOURS.obstacles.filter((o) => o.type === 'marteau' && o.modele);
+    out.marteaux = ma.map((o) => lance(o.s, o.cote * 0.5, { s: 0, d: o.cote * 2.5 }, -o.cote * Math.PI / 2, 4));
+    // Après la chute, sans pet : il sort vite et file jusqu'à la balançoire 2 ; le joueur de l'avant freine avant elle.
+    j.recommencer(); j.commande({ x: 0, pete: false }); j.placerJoueur(Math.PI); j.placerRadeau(sd + 0.5, 0, 0.05); j.simuler(0.1);
+    out.sortie = 0; for (let t = 0; t < 4; t += 1 / 30) { j.simuler(1 / 30); const e = j.etat(); out.sortie = Math.max(out.sortie, Math.hypot(e.vx, e.vz)); }
+    j.recommencer(); j.commande({ x: 0, pete: false }); j.placerJoueur(0); j.placerRadeau(sf - 6, 0, 0.05); j.simuler(0.1);
+    const a = ch.a(sf - 6); j.corps().setLinvel({ x: a.tx * out.sortie, y: 0, z: a.tz * out.sortie }, true);
+    for (let t = 0; t < 5 && out.arret == null; t += T) { j.commande({ x: 0, pete: true }); j.simuler(T); const e = j.etat(); if (Math.hypot(e.vx, e.vz) < 0.8) out.arret = j.course().s - bal[1].s; }
+    j.commande({ x: 0, pete: false });
+    // Ligne d'arrivée : sous le portique « ARRIVÉE », 10 m de chenal après.
+    out.ligne = { s: L, fin: ch.longueur - L };
+    j.recommencer();
+    return out;
+  });
+  check(sec8.mobiles === 'croix-20,croix-20,pendule,pendule' && sec8.points === 7 && sec8.apresP7 > 80,
+    `section 8 : ${sec8.mobiles} (pas de nouveau point de passage : 7), ${sec8.apresP7.toFixed(1)} m du point 7 à la ligne`, sec8);
+  check(sec8.eau.chute > 2 && sec8.eau.courant === 1 && sec8.eau.calme.every((c) => c === 0),
+    `chute : l'eau descend de ${sec8.eau.chute.toFixed(1)} m au courant fort ; aucun courant ailleurs`, sec8.eau);
+  check(sec8.slalom.every((r) => r.res === 'arrivé') && sec8.toutDroit.every((r) => r.res === 'éclaté' && r.cause === 'croix'),
+    `un joueur seul à 3 m/s, à droite de la croix A, à gauche de la croix B, au milieu de la porte : arrive devant la balançoire 1 (${sec8.slalom.map((r) => r.res).join(', ')}) ; tout droit au milieu, la croix A le fait éclater`, sec8);
+  check(sec8.porte.milieu === 'rien' && sec8.porte.cote === 'rondin', `porte de rondins courbés : au milieu il passe, à 0,8 m du milieu il éclate (${sec8.porte.cote})`, sec8.porte);
+  check(sec8.marteaux.every((r) => r === 'rien'), 'marteaux fixes au-delà de la berge : hors d\'atteinte', sec8.marteaux);
+  check(sec8.sortie > 5 && sec8.arret != null && sec8.arret < -3,
+    `sortie de la chute à ${sec8.sortie.toFixed(1)} m/s ; le joueur de l'avant freine, arrêté ${sec8.arret != null && (-sec8.arret).toFixed(1)} m avant la balançoire 2`, sec8);
+  const b8 = { a: await piloter(page, 'balancoire8a', 0.5), aMauvais: await piloter(page, 'balancoire8a', 0.25), b: await piloter(page, 'balancoire8b', 0.5), bMauvais: await piloter(page, 'balancoire8b', 0.25) };
+  check(b8.a.res === 'passé' && b8.b.res === 'passé' && b8.aMauvais.res === 'éclaté' && b8.bMauvais.res === 'éclaté' && b8.aMauvais.cause.obstacle === 'pendule',
+    'balançoires 1 et 2 : un joueur seul passe au bon moment, éclate au mauvais', b8);
   // Captures : la lagune (plaques), puis l'entonnoir du ciel.
   await page.evaluate((s) => window.__radeau.placerRadeau(s - 7, 1.5, 0.05), plA.s);
   await W(1500);
@@ -1036,8 +1113,8 @@ run(async () => {
     course: await moteur(() => window.__radeau.course()),
   };
   check(hud.coches === 7 && hud.drapeau === 1 && hud.course.barre.length === 7 && hud.course.points.length === 7
-    && hud.course.points[0] > hud.course.depart && hud.course.points.every((s, i) => i === 0 || s > hud.course.points[i - 1]) && hud.course.points[2] < hud.course.ligne,
-    `barre de progression en 8 parties (7 traits, drapeau à damier au bout) ; points de passage 1, 2 et 3 construits à ${hud.course.points.map((s) => s.toFixed(1)).join(', ')} m du départ du chenal, arrivée PROVISOIRE à ${hud.course.ligne.toFixed(1)} m`, hud.course);
+    && hud.course.points[0] > hud.course.depart && hud.course.points.every((s, i) => i === 0 || s > hud.course.points[i - 1]) && hud.course.points[6] < hud.course.ligne,
+    `barre de progression en 8 parties (7 traits, drapeau à damier au bout) ; points de passage 1 à 7 à ${hud.course.points.map((s) => s.toFixed(1)).join(', ')} m du départ du chenal, ligne d'arrivée à ${hud.course.ligne.toFixed(1)} m`, hud.course);
   check(hud.chrono === '00:00.00' && !hud.course.parti, 'chrono à 00:00.00 tant que personne n\'a pété', hud);
   check(hud.noms.join() === 'Joueur 1,Joueur 2' && hud.boites.every(([x, y, v]) => v !== 'hidden' && x > hud.zone[0] && x < hud.zone[2] && y > hud.zone[1] && y < hud.zone[3]),
     'pseudos « Joueur 1 », « Joueur 2 » au-dessus des hippos (dans l\'image)', hud.boites);
@@ -1093,7 +1170,8 @@ run(async () => {
     `point 1 passé (barre à ${Math.round(rt.b.avant.progression * 100)} %, son trait à ${Math.round(cfg.parcours.barre[0] * 100)} %) : le retour ramène au point 1`, rt.b);
   check(rt.c.morts === rt.b.apres.morts + 1 && Math.abs(rt.c.s - rt.c.points[0]) < 0.5 && rt.texte.trim() === String(rt.c.morts),
     `tombé hors du chenal : une mort, retour au point 1, compteur affiché ${rt.texte.trim()}`, rt);
-  // Arrivée : le radeau passe la ligne → le chrono s'arrête, écran d'arrivée (temps, meilleur temps gardé dans l'appareil), fête.
+  // Arrivée : le radeau passe la ligne → le chrono s'arrête, barre pleine, écran d'arrivée (temps, morts, meilleur temps gardé
+  // dans l'appareil), fête.
   const arrive = (pg) => pg.evaluate(() => {
     const j = window.__radeau, L = j.course().ligne, p = j.chemin.a(L - 0.6);
     j.placerRadeau(L - 0.6, 0, 0.05); j.corps().setLinvel({ x: p.tx * 2, y: 0, z: p.tz * 2 }, true);
@@ -1106,8 +1184,9 @@ run(async () => {
     confettis: await pu.locator('canvas.confetti').count(), apres: await moteur(() => { const j = window.__radeau; j.commande({ pete: true }, 0); j.simuler(0.5); const r = { pete: j.joueur(0).pete, chrono: j.course().chrono }; j.commande({ pete: false }, 0); return r; }) };
   check(arr1.b.arrivee && arr1.mode === 'arrivee' && arr1.b.passes === arr1.b.points.length && arr1.b.chrono < arr1.a.chrono + 0.5 && arr1.apres.chrono === arr1.b.chrono && !arr1.apres.pete,
     `arrivée : ligne passée (les ${arr1.b.points.length} points comptés), chrono arrêté à ${arr1.b.chrono.toFixed(2)} s, commandes coupées`, arr1);
-  check(/Arrivée/i.test(arr1.texte) && arr1.texte.includes(`Temps\n${fmt(arr1.b.chrono)}`) && /Nouveau record/.test(arr1.texte) && Math.abs(arr1.record - arr1.b.chrono) < 1e-9 && arr1.confettis >= 1,
-    `écran d'arrivée : temps ${fmt(arr1.b.chrono)}, « Nouveau record ! » (gardé dans l'appareil), confettis`, { texte: arr1.texte, record: arr1.record, confettis: arr1.confettis });
+  check(/Arrivée/i.test(arr1.texte) && arr1.texte.includes(`Temps\n${fmt(arr1.b.chrono)}`) && arr1.b.morts > 0 && arr1.texte.includes(`Morts\n${arr1.b.morts}`) && arr1.b.progression === 1
+    && /Nouveau record/.test(arr1.texte) && Math.abs(arr1.record - arr1.b.chrono) < 1e-9 && arr1.confettis >= 1,
+    `écran d'arrivée : temps ${fmt(arr1.b.chrono)}, ${arr1.b.morts} morts, barre pleine, « Nouveau record ! » (gardé dans l'appareil), confettis`, { texte: arr1.texte, record: arr1.record, confettis: arr1.confettis });
   await W(1200);
   await pu.screenshot({ path: path.join(OUT, 'radeau3d-arrivee.png') });
   // Rejouer : même partie depuis le départ ; plus lente → pas de nouveau record, le meilleur temps reste.

@@ -80,11 +80,11 @@ export function start(ctx) {
   function onReprendre() { menus.fermer(); jeu.pause(false); }
   function onRecommencer() { arreterFete(); menus.fermer(); jeu.recommencer(); }
   function onQuitter() { arreterFete(); delete window.__radeau; jeu.titre(); titre(); }
-  function onArrivee({ temps }) {
+  function onArrivee({ temps, morts }) {
     const avant = get(cleRecord, null), nouveau = !(avant > 0) || temps < avant;
     if (nouveau) set(cleRecord, temps);
     fete = celebrate(); // confettis, fanfare et applaudissements d'Ambiance
-    menus.victoire({ temps, meilleur: nouveau ? temps : avant, nouveau, onRejouer: onRecommencer, onQuitter });
+    menus.victoire({ temps, morts, meilleur: nouveau ? temps : avant, nouveau, onRejouer: onRecommencer, onQuitter });
   }
   titre();
   return () => {

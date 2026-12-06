@@ -1,6 +1,5 @@
 // Jeu du radeau : le parcours de la DÉMO (docs/fart-together/PARCOURS.md), construit section par section.
-// Pour l'instant : SECTIONS 1 à 7 (du départ au point de passage 7, entre les deux rochers gris de la vidéo P2 65 s),
-// puis une arrivée PROVISOIRE (le reste viendra section par section, après validation).
+// Les 8 SECTIONS, du départ à la ligne d'arrivée (portique « ARRIVÉE », vidéo P2 80,5 s : « FINISH »).
 // Ordre des obstacles : celui de la vidéo, sauf le pendule, déplacé de la section 1 à la section 4 à la demande de
 // l'utilisateur (difficulté progressive, SPEC.md §33) et remplacé en section 1 par une croix dans une baie.
 //
@@ -210,7 +209,24 @@ export const PARCOURS = {
     // PROVISOIRE.
     { droit: 20, toboggan: 0.25, ciel: true, balancoire: true },          // 118 : ligne droite de la balançoire (P2 60-64 s)
     { droit: 2, largeur: 6, toboggan: 0.25, ciel: true },                 // 119 : se resserre entre les rochers (≈ 2 radeaux)
-    { droit: 16, toboggan: 0.25, ciel: true, rochers: true },             // 120 : rochers gris, point 7 (P2 65,5 s), arrivée PROVISOIRE
+    { droit: 4, toboggan: 0.25, ciel: true, rochers: true },              // 120 : rochers gris, point 7 (P2 65,5 s)
+    // ==== SECTION 8 : du point 7 à l'arrivée (vidéo P2 65-81 s, jeu 148 → 163,7 s ; SPEC.md §42) ====
+    // Retour au canyon (bambous verts, bande orange, plateaux roses) juste après les rochers du point 7 : chenal large
+    // (≈ 4 à 5 radeaux) presque droit avec deux croix, une porte de deux rondins courbés, puis il se resserre (≈ 2 radeaux) :
+    // balançoire au goulet, chute, deux marteaux fixes, deuxième balançoire, chenal de ≈ 2,5 radeaux jusqu'au portique
+    // d'arrivée. Aucune traînée dans la vidéo : eau calme, sauf la chute (une pente : toboggan, règle du §32). PROVISOIRE.
+    { droit: 5, largeur: 14 },                         // 121 : l'eau s'élargit en entrant dans le canyon (P2 66 s)
+    { virage: -20, rayon: 30 },                        // 122 : léger virage à droite, croix à gauche (P2 66-68,5 s)
+    { droit: 6 },                                      // 123
+    { virage: 20, rayon: 30 },                         // 124 : léger virage à gauche, croix à droite près du bord (P2 69-71 s)
+    { droit: 8, largeur: 13, porte: true },            // 125 : porte de deux rondins courbés (P2 71,5-73,5 s)
+    { droit: 6, largeur: 6 },                          // 126 : le chenal se resserre (≈ 2 radeaux, P2 73,5-74 s)
+    { droit: 6, goulet: true },                        // 127 : goulet, balançoire 1 (P2 74-75 s)
+    { droit: 9, descente: 2.5, toboggan: true },       // 128 : la chute (P2 75-76 s : le radeau plonge, gerbe d'écume)
+    { droit: 18, marteaux: true },                     // 129 : marteaux, balançoire 2 (P2 76-78 s)
+    { droit: 4, largeur: 7.5 },                        // 130 : s'élargit (≈ 2,5 radeaux, P2 78,5 s)
+    { virage: -15, rayon: 40 },                        // 131 : léger virage à droite (P2 79 s)
+    { droit: 22, arrivee: true },                      // 132 : portique d'arrivée (P2 80,5 s), puis le chenal continue
   ],
   depart: 3,             // le radeau est lâché ici (s, m), au milieu du bassin
   titre: 11,             // écran titre : le radeau est posé ici, juste après le portique « DÉPART » (qu'on voit derrière lui)
@@ -224,7 +240,7 @@ export const PARCOURS = {
     { s: 0, nom: 'point 6', portique: false, fleches: 0 }, // point 6 : flèches entre les falaises grises, pas de portique (P2 46,5 s)
     { s: 0, nom: 'point 7', portique: true, fleches: 1 }], // point 7 : portique (panneau vu de loin, P2 60-64 s) et flèches après les rochers (P2 65,5 s)
   fleches: [],           // flèches orange sur l'eau (s) : juste après le départ et à chaque point (calculées plus bas)
-  arrivee: 0,            // PROVISOIRE : fin de la partie construite (s), calculée plus bas
+  arrivee: 0,            // ligne d'arrivée (s), sous le portique « ARRIVÉE », calculée plus bas
   obstacles: [],         // rempli plus bas (il faut connaître les s de chaque morceau)
 };
 
@@ -245,7 +261,8 @@ PARCOURS.points[5].s = S[FAL] + 1.5;                // entre les deux falaises g
 const BAL = PARCOURS.chenal.findIndex((m) => m.balancoire), ROC = PARCOURS.chenal.findIndex((m) => m.rochers);
 PARCOURS.points[6].s = S[ROC] + 1.5;                // entre les deux rochers gris (vidéo P2 65,5 s)
 PARCOURS.fleches = [S[2] + 0.5, ...PARCOURS.points.map((p) => p.s + p.fleches)];
-PARCOURS.arrivee = PARCOURS.points[6].s + 14;       // PROVISOIRE : 14 m après le point 7 (la section 8 viendra ensuite)
+const ARR = PARCOURS.chenal.findIndex((m) => m.arrivee);
+PARCOURS.arrivee = S[ARR] + 12;                     // PROVISOIRE : portique d'arrivée, puis 10 m de chenal (P2 81 s : il continue)
 
 PARCOURS.obstacles = [
   // 1a. Poteaux de bambou plantés dans l'eau du bassin (vidéo P1 0-2 s) : 3 gros à droite, 3 plus fins à gauche.
@@ -399,4 +416,25 @@ PARCOURS.obstacles = [
   // 7e. Rochers gris de part et d'autre du passage du point 7 (P2 64-66 s) : les mêmes falaises qu'au point 6.
   { type: 'falaise', s: S[ROC] + 1, cote: 1 },
   { type: 'falaise', s: S[ROC] + 1, cote: -1 },
+  // ==== SECTION 8 (vidéo P2 65-81 s, SPEC.md §42) ====
+  // 8a. Deux croix qui tournent au ras de l'eau (P2 66-71 s), sens des aiguilles d'une montre vu du dessus (P2 66,4-70,2 s) :
+  // la première à gauche (on passe à sa droite), la deuxième à droite, ses bras frôlent la berge (les « balayeurs » de
+  // PARCOURS.md : P2 70-72 s, la même croix vue de près). Bras de 4,15 m : à 2,4 m du milieu, ≈ 5,2 m libres de l'autre côté.
+  { type: 'croix', s: S[122] + 5, d: 2.4, sens: -1 },
+  { type: 'croix', s: S[124] + 5, d: -2.4, sens: -1, phase: 45 },
+  // 8b. Porte de deux rondins roses à piques courbés, posés sur l'eau de part et d'autre du milieu (P2 71,5-73,5 s) : leurs
+  // bouts sont plus près du milieu que leur milieu (« ( ) »), ≈ 1,5 radeau entre les deux (P2 73,5 s : ≈ 60 cm de chaque
+  // côté du radeau) ; fixes (aucun mouvement vu). Axes à ± 2,75 m : on passe à ± 0,6 m du milieu (à ± 2,45 m : ± 0,25 m).
+  { type: 'rondin', s: S[125] + 4, d: 2.75, courbe: 0.4, longueur: 4.5 },
+  { type: 'rondin', s: S[125] + 4, d: -2.75, courbe: -0.4, longueur: 4.5 },
+  // 8c. Balançoire 1 au goulet, juste avant la chute (P2 74-75 s : barre rose à piques en travers, bras orange) : le
+  // même objet que le pendule. Le radeau de la vidéo passe dessous.
+  { type: 'pendule', s: S[127] + 3 },
+  // 8d. Deux marteaux, FIXES (aucun mouvement vu, P2 75,7-77,4 s) : sombre à piques à gauche (au-delà du bord, à hauteur
+  // des hippos, manche qui monte vers le chenal), gris à droite (posé sur la falaise, au-delà de la berge, manche penché
+  // vers l'extérieur). Tous deux hors d'atteinte du radeau (la berge l'arrête avant) : décor tant qu'on ne sait pas s'ils bougent.
+  { type: 'marteau', s: S[129] + 4, cote: 1, modele: 'sombre' },
+  { type: 'marteau', s: S[129] + 7, cote: -1, modele: 'gris' },
+  // 8e. Balançoire 2 (P2 77,4-78,1 s), la même ; puis le portique d'arrivée (niveaux.js).
+  { type: 'pendule', s: S[129] + 15 },
 ];

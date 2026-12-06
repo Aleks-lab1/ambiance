@@ -142,6 +142,8 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
       for (const b of blocs) for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(b.matrixWorld); pts.push(v.x, v.y, v.z); }
       const d = R.ColliderDesc.convexHull(new Float32Array(pts));
       if (d) coll(d);
+    } else if (o.type === 'marteau' && o.modele) {
+      marteau8(o);
     } else if (o.type === 'marteau') {
       // Grand marteau (vidéo P2 49-52 s), FIXE (on ne le voit pas bouger) : tête couchée dans le sens du chenal, juste
       // au-delà du bord de l'eau (`cote`), à hauteur des hippos ; face avant gris foncé à croix rouge vers l'amont, corps
@@ -241,6 +243,8 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
       const pts = new Float32Array(n * 6);
       tour.forEach(([x, z], k) => pts.set([x - p.x, yH - p.y, z - p.z, x - p.x, yB - p.y, z - p.z], k * 6));
       coll(R.ColliderDesc.convexHull(pts).setTranslation(p.x, p.y, p.z));
+    } else if (o.type === 'rondin' && o.courbe) {
+      rondinCourbe(o);
     } else if (o.type === 'rondin') {
       // Rondin rose à piques posé sur l'eau, fixe (vidéo P1 48-53 s, réponse 9), en biais (`angle`, degrés, par rapport
       // au sens du chenal, + = sa tête part vers la gauche).
@@ -294,6 +298,111 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
       }
     }
     return pr;
+  }
+
+  /**
+   * Rondin rose à piques COURBÉ, posé sur l'eau, fixe (section 8, vidéo P2 71,5-73,5 s : les deux rondins de la porte).
+   * Sa corde (droite d'un bout à l'autre, `longueur` m) suit le sens du chenal (ou `angle`, comme un rondin droit), son
+   * milieu à `d` ; `courbe` (m) : de combien le milieu de l'arc s'écarte de la corde (+ = vers la gauche). Même dessin que
+   * les bras des croix (cordes orange et pointe blanche aux deux bouts, piques en rangées) ; collision : 4 capsules.
+   */
+  function rondinCourbe(o) {
+    const Rd = O.rondin, C = O.croix, p = ou(o), L = o.longueur || Rd.longueur, a = p.cap + ((o.angle || 0) * Math.PI) / 180, f = o.courbe;
+    const dir = new THREE.Vector3(Math.sin(a), 0, Math.cos(a)), cote = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)); // cote = gauche
+    const Ra = (L * L) / 4 / (2 * Math.abs(f)) + Math.abs(f) / 2, y0 = p.y + Rd.hauteur;
+    const au = (t) => new THREE.Vector3(p.x, y0, p.z).addScaledVector(dir, t).addScaledVector(cote, Math.sign(f) * (Math.sqrt(Ra * Ra - t * t) - (Ra - Math.abs(f))));
+    const tangente = (t) => { const e = 0.01; return au(t + e).sub(au(t - e)).normalize(); };
+    const gr = new THREE.Group(); scene.add(gr); objets.push(gr);
+    gr.userData.obstacle = 'rondin';
+    const n = 12, pts = []; for (let k = 0; k <= n; k++) pts.push(au(-L / 2 + (k * L) / n));
+    gr.add(new THREE.Mesh(geo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, C.rayon, 10, false)), mat(K.croixBras)));
+    const pr = [];
+    for (const b of [-1, 1]) {
+      const bout = au((b * L) / 2), t = tangente((b * L) / 2), qb = new THREE.Quaternion().setFromUnitVectors(haut, t);
+      for (const k of [0.12, 0.3]) { // deux tours de corde orange près de chaque bout
+        const c = new THREE.Mesh(geoCyl, mat(K.croixCorde));
+        c.position.copy(bout).addScaledVector(t, -b * k); c.quaternion.copy(qb); c.scale.set(C.rayon * 1.08, 0.09, C.rayon * 1.08); gr.add(c);
+      }
+      const qq = new THREE.Quaternion().setFromUnitVectors(haut, t.clone().multiplyScalar(b)); // pointe blanche vers l'extérieur
+      pr.push(m4.clone().compose(bout.clone().addScaledVector(t, b * C.piques * 0.6), qq, new THREE.Vector3(C.rayon * 0.45, C.piques * 1.3, C.rayon * 0.45)));
+    }
+    const nr = Math.max(1, Math.floor((L - 0.5) / C.ecart));
+    for (let k = 0; k <= nr; k++) {
+      const tt = -L / 2 + 0.25 + (k * (L - 0.5)) / nr, c = au(tt), t = tangente(tt), side = new THREE.Vector3(-t.z, 0, t.x);
+      for (const ph of k % 2 ? [Math.PI / 2, 0.15, Math.PI - 0.15] : [Math.PI / 3, (2 * Math.PI) / 3]) {
+        const dd = side.clone().multiplyScalar(Math.cos(ph)).add(v.set(0, Math.sin(ph), 0)).normalize();
+        pr.push(m4.clone().compose(c.clone().addScaledVector(dd, C.rayon + C.piques / 2), new THREE.Quaternion().setFromUnitVectors(haut, dd), new THREE.Vector3(C.piqueRayon, C.piques, C.piqueRayon)));
+      }
+    }
+    const pp = new THREE.InstancedMesh(geoCone, mat(K.pique), pr.length);
+    pr.forEach((mm, i) => pp.setMatrixAt(i, mm)); pp.computeBoundingSphere(); gr.add(pp);
+    const rCol = Rd.rayon + C.piques * 0.6;
+    for (let k = 0; k < 4; k++) {
+      const a0 = au(-L / 2 + (k * L) / 4), a1 = au(-L / 2 + ((k + 1) * L) / 4), m = a0.clone().add(a1).multiplyScalar(0.5), d = a1.clone().sub(a0);
+      q.setFromUnitVectors(haut, d.clone().normalize());
+      coll(R.ColliderDesc.capsule(Math.max(0.01, d.length() / 2), rCol).setTranslation(m.x, m.y, m.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }));
+    }
+  }
+
+  /**
+   * Marteaux de la section 8 (vidéo P2 75,7-77,4 s), FIXES : `modele` 'sombre' ou 'gris' (config.obstacles.marteau).
+   * Tête couchée dans le sens du chenal, au-delà du bord de l'eau (`cote`, `ecart`), manche qui monte en biais
+   * (`penche` : + vers le milieu du chenal, − vers l'extérieur) jusqu'au bout turquoise. Sombre : piques blanches tout autour, sangles orange en croix, collier rose ;
+   * la tête tue, le manche pousse. Gris : tête à pans, sans piques ; tout pousse seulement.
+   */
+  function marteau8(o) {
+    const M0 = O.marteau, M = M0[o.modele], sombre = o.modele === 'sombre', cote = o.cote || 1;
+    const p0 = chemin.a(o.s), p = chemin.a(o.s, p0.dc + cote * (p0.largeur / 2));
+    const [Lt, Rt] = M.tete, [Lm, Rm] = M.manche, xt = cote * (M.ecart + Rt), pn = (M.penche * Math.PI) / 180;
+    const gr = new THREE.Group(); gr.position.set(p.x, p.y + M.hauteur, p.z); gr.rotation.y = p.cap; scene.add(gr); objets.push(gr);
+    gr.userData.obstacle = 'marteau';
+    const piece = (g, couleur, x, y, z, plat = false) => { const m = new THREE.Mesh(geo(g), mat(couleur, plat)); m.position.set(x, y, z); gr.add(m); return m; };
+    // Tête : cylindre couché dans le sens du chenal (axe z du groupe).
+    piece(new THREE.CylinderGeometry(Rt, Rt, Lt, sombre ? 18 : M.faces).rotateX(Math.PI / 2), sombre ? K.marteauSombre : K.marteauGris, xt, 0, 0, !sombre);
+    // Manche : part du haut de la tête et monte en biais (`penche`) ; bout turquoise.
+    const md = new THREE.Vector3(-cote * Math.sin(pn), Math.cos(pn), 0), base = new THREE.Vector3(xt, Rt * 0.8, 0);
+    const mm = piece(new THREE.CylinderGeometry(Rm, Rm, Lm, 8), K.marteauManche, 0, 0, 0);
+    mm.position.copy(base).addScaledVector(md, Lm / 2); mm.quaternion.setFromUnitVectors(haut, md);
+    piece(new THREE.SphereGeometry(M0.bout, 12, 8), K.marteauBout, 0, 0, 0).position.copy(base).addScaledVector(md, Lm);
+    if (sombre) {
+      const [hc, rc] = M.collier, col = piece(new THREE.CylinderGeometry(rc, rc, hc, 14), K.marteauCollier, 0, 0, 0);
+      col.position.copy(base).addScaledVector(md, hc / 2 + Rt * 0.15); col.quaternion.setFromUnitVectors(haut, md);
+      // Deux sangles en croix autour de la tête : anneaux penchés de ± inclinaison, étirés pour rester collés au cylindre.
+      const inc = (M.inclinaison * Math.PI) / 180;
+      for (const sg of [-1, 1]) {
+        const g = new THREE.TorusGeometry(Rt + M.sangle * 0.4, M.sangle, 6, 40).scale(1, 1 / Math.cos(inc), 1).rotateX(sg * inc);
+        piece(g, K.marteauSangle, xt, 0, 0);
+      }
+      // Piques blanches tout autour du cylindre (3 rangées en quinconce) et sur les deux faces (une au centre, 5 autour).
+      const pr = [], pq = (x, y, z, dx, dy, dz) => {
+        const d = v.set(dx, dy, dz).normalize();
+        pr.push(m4.clone().compose(new THREE.Vector3(x + d.x * M0.piques / 2, y + d.y * M0.piques / 2, z + d.z * M0.piques / 2), new THREE.Quaternion().setFromUnitVectors(haut, d), new THREE.Vector3(M0.piqueRayon, M0.piques, M0.piqueRayon)));
+      };
+      for (const [k, z] of [[0, -Lt / 3], [1, 0], [0, Lt / 3]]) {
+        for (let j = 0; j < 8; j++) {
+          const an = (j / 8) * Math.PI * 2 + (k ? Math.PI / 8 : 0), dx = Math.cos(an), dy = Math.sin(an);
+          if (dy > 0.75 && Math.abs(dx) < 0.5) continue; // pas de pique là où entre le manche
+          pq(xt + dx * Rt, dy * Rt, z, dx, dy, 0);
+        }
+      }
+      for (const sz of [-1, 1]) {
+        pq(xt, 0, sz * Lt / 2, 0, 0, sz);
+        for (let j = 0; j < 5; j++) { const an = (j / 5) * Math.PI * 2; pq(xt + Math.cos(an) * Rt * 0.6, Math.sin(an) * Rt * 0.6, sz * Lt / 2, 0, 0, sz); }
+      }
+      const pp = new THREE.InstancedMesh(geoCone, mat(K.pique), pr.length);
+      pr.forEach((m, i) => pp.setMatrixAt(i, m)); pp.computeBoundingSphere(); gr.add(pp);
+    }
+    // Collisions, dans le repère du monde : la tête (cylindre couché, piques comptées en partie), puis le manche.
+    if (!sombre) typeEnCours = '';
+    gr.updateMatrixWorld(true);
+    const e = new THREE.Euler(), cTete = gr.localToWorld(new THREE.Vector3(xt, 0, 0));
+    q.setFromEuler(e.set(Math.PI / 2, p.cap, 0, 'YXZ'));
+    const rTete = Rt + (sombre ? M0.piques * 0.5 : 0);
+    coll(R.ColliderDesc.cylinder(Lt / 2 + (sombre ? M0.piques * 0.5 : 0), rTete).setTranslation(cTete.x, cTete.y, cTete.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }));
+    typeEnCours = '';
+    const cManche = gr.localToWorld(base.clone().addScaledVector(md, Lm / 2)), dMonde = md.clone().applyQuaternion(gr.quaternion);
+    q.setFromUnitVectors(haut, dMonde);
+    coll(R.ColliderDesc.capsule(Lm / 2, Rm).setTranslation(cManche.x, cManche.y, cManche.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }));
   }
 
   /**
