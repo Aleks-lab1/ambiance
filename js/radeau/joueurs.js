@@ -23,9 +23,10 @@ const rayonPlace = (cfg) => cfg.joueurs.place;
  * Où se tient un personnage (repère du radeau) : debout sur le dessus du boudin, à l'angle donné.
  * → { x, y, z } (ses pieds, c'est aussi là que s'applique la poussée) et { dx, dz } (vers l'extérieur : sens du nuage).
  */
-export function placeSurBord(angle, cfg) {
+export function placeSurBord(angle, cfg, o = {}) {
   const r = rayonPlace(cfg), dx = Math.sin(angle), dz = Math.cos(angle);
-  return { x: dx * r, y: cfg.radeau.rayonBoudin, z: dz * r, dx, dz };
+  o.x = dx * r; o.y = cfg.radeau.rayonBoudin; o.z = dz * r; o.dx = dx; o.dz = dz;
+  return o;
 }
 
 /**
@@ -66,7 +67,11 @@ export function majJoueur(j, dt, cfg, commande, autres = []) {
  */
 export function peserTous(corps, cfg, joueurs, cache) {
   const m = cfg.joueurs.masse || 0;
-  if (cache.m === m && cache.angles && cache.angles.length === joueurs.length && joueurs.every((j, i) => Math.abs(ecart(j.angle - cache.angles[i])) < 0.01)) return;
+  if (cache.m === m && cache.angles && cache.angles.length === joueurs.length) { // rien n'a bougé : rien à refaire (sans allocation)
+    let pareil = true;
+    for (let i = 0; i < joueurs.length && pareil; i++) pareil = Math.abs(ecart(joueurs[i].angle - cache.angles[i])) < 0.01;
+    if (pareil) return;
+  }
   cache.m = m; cache.angles = joueurs.map((j) => j.angle);
   if (!m || !joueurs.length) { corps.setAdditionalMassProperties(0, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0, w: 1 }, true); return; }
   const pts = joueurs.map((j) => placeSurBord(j.angle, cfg)), M = m * pts.length;
@@ -87,14 +92,18 @@ export function peserTous(corps, cfg, joueurs, cache) {
  * regarde : vers le centre, car le radeau est rond.
  * À appeler à chaque pas de physique, après la flottaison (qui remet les forces à zéro).
  */
+const PLACE = {}, POINT = { x: 0, y: 0, z: 0 }, FORCE = { x: 0, y: 0, z: 0 }; // réutilisés (aucune allocation, SPEC.md §44)
+/** Vecteur (x, y, z) du repère du radeau → monde (rotation par le quaternion q), écrit dans o. */
+function tourne(q, x, y, z, o) {
+  const ix = q.w * x + q.y * z - q.z * y, iy = q.w * y + q.z * x - q.x * z, iz = q.w * z + q.x * y - q.y * x, iw = -q.x * x - q.y * y - q.z * z;
+  o.x = ix * q.w + iw * -q.x + iy * -q.z - iz * -q.y; o.y = iy * q.w + iw * -q.y + iz * -q.x - ix * -q.z; o.z = iz * q.w + iw * -q.z + ix * -q.y - iy * -q.x;
+  return o;
+}
 export function pousser(corps, cfg, angle) {
-  const p = placeSurBord(angle, cfg), q = corps.rotation(), t = corps.translation(), f = cfg.pets.force * cfg.pets.puissance;
-  const tourne = (x, y, z) => { // vecteur du repère du radeau → monde (rotation par le quaternion q)
-    const ix = q.w * x + q.y * z - q.z * y, iy = q.w * y + q.z * x - q.x * z, iz = q.w * z + q.x * y - q.y * x, iw = -q.x * x - q.y * y - q.z * z;
-    return { x: ix * q.w + iw * -q.x + iy * -q.z - iz * -q.y, y: iy * q.w + iw * -q.y + iz * -q.x - ix * -q.z, z: iz * q.w + iw * -q.z + ix * -q.y - iy * -q.x };
-  };
-  const pt = tourne(p.x, p.y, p.z), dir = tourne(-p.dx, 0, -p.dz);
-  corps.addForceAtPoint({ x: dir.x * f, y: dir.y * f, z: dir.z * f }, { x: t.x + pt.x, y: t.y + pt.y, z: t.z + pt.z }, true);
+  const p = placeSurBord(angle, cfg, PLACE), q = corps.rotation(), t = corps.translation(), f = cfg.pets.force * cfg.pets.puissance;
+  tourne(q, p.x, p.y, p.z, POINT); POINT.x += t.x; POINT.y += t.y; POINT.z += t.z;
+  tourne(q, -p.dx, 0, -p.dz, FORCE); FORCE.x *= f; FORCE.y *= f; FORCE.z *= f;
+  corps.addForceAtPoint(FORCE, POINT, true);
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -106,9 +115,10 @@ export function pousser(corps, cfg, angle) {
  * et pose ses mains sur le boudin. Son poids et sa poussée restent à `joueurs.place` (physique).
  * → { x, y, z } (les pieds) et { dx, dz } (vers l'extérieur).
  */
-export function placeDessin(angle, cfg) {
+export function placeDessin(angle, cfg, o = {}) {
   const t = cfg.radeau.forme.tube, r = t.exterieur - cfg.personnages.piedsBord, dx = Math.sin(angle), dz = Math.cos(angle);
-  return { x: dx * r, y: t.haut, z: dz * r, dx, dz };
+  o.x = dx * r; o.y = t.haut; o.z = dz * r; o.dx = dx; o.dz = dz;
+  return o;
 }
 
 /** Une boule « carrée » (cube aux bords très arrondis) : sphère déformée en superellipsoïde (museaux). */

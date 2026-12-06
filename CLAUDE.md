@@ -280,7 +280,8 @@ export const monJeuOnline = {
   **équilibrage** (portes ± 30°, porte de la section 5 ± 40°, balançoires ± 40° ; ≈ 8-9 sur 20 seul pour chaque
   obstacle à attendre), temps estimé ≈ 6 min seul et ≈ 6 min 30 à 4 sans mort, **résistance 0,30, pets ×2,35 et
   caméra 9 m validés** (plus PROVISOIRE), liste des autres valeurs PROVISOIRES dans SPEC.md §43, nettoyage, mode
-  allégé vérifié. Prochaine : ce que choisira l'utilisateur (mode TV/manette, en ligne, sons…).
+  allégé vérifié, puis §44 (**étape TV 1**) : **profil télé `?tv=1`** pour la TCL 55T69C de l'utilisateur (voir « Profil
+  télé du radeau » plus bas). Prochaine : ce que choisira l'utilisateur (manettes-téléphones, en ligne…).
   Étape faite avant :
   **l'interface** (SPEC.md §26 et §27, voir « Interface du radeau » plus bas), après **les sons** (SPEC.md §24, pets
   remplacés par les fichiers de l'utilisateur §25, voir « Sons du radeau » plus bas), le **design 2/2, radeau, eau, écume,
@@ -344,11 +345,12 @@ export const monJeuOnline = {
   (Three.js, lumières, qualité automatique), `ui.js` (commandes de chaque joueur : manettes, clavier, joystick et bouton « Péter »
   à l'écran pour le joueur 1 ; panneau de mesures et « Relâcher le
   radeau » = outils de réglage), `audio.js` (tous les sons : voir « Sons du radeau »), `jeu.js` (boucle : physique à pas fixe, dessin **interpolé** entre deux pas, caméra derrière le radeau),
-  `menus.js` (écrans par-dessus la 3D : titre, nombre de joueurs, choix de l'animal, pause, victoire), `hud.js`
+  `menus.js` (écrans par-dessus la 3D : titre, nombre de joueurs, choix de l'animal, pause, victoire ; `profilTv`,
+  `touchesJoueurs`, `cle`), `diagnostic.js` (diagnostic télé `?tv=1&debug=1`), `hud.js`
   (affichage pendant la partie), `page.js` (écran du site, enchaînement des écrans, charge `jeu.js` à la demande dès
   l'écran titre : `window.__radeauMoteur` dès le titre, `window.__radeau` pendant une partie, pour les tests et pour
   régler depuis la console).
-- **Interface du radeau** (SPEC.md §27, un seul écran, pas d'Online ni de TV Mode pour l'instant) : **un seul moteur 3D du
+- **Interface du radeau** (SPEC.md §27, un seul écran, pas d'Online ni de TV Mode pour l'instant ; profil télé `?tv=1` : §44) : **un seul moteur 3D du
   titre à la fin** (la scène sert de fond à tous les écrans), modes `titre` (décor figé, pas de physique : les 4 hippos
   posés après 6 s de chute silencieuse, `config.interface.titre`), `jeu`, `pause` (tout figé, on redessine seulement),
   `arrivee` (commandes coupées). Écran titre « Pétaradeau » (`config.interface.nom`, notre nom : ne pas reprendre le logo
@@ -512,6 +514,33 @@ export const monJeuOnline = {
   radeau chargé (voir le piège Rapier). **Toujours des forces** (`addForceAtPoint`, remises à zéro
   à chaque pas), jamais des impulsions : Rapier découpe chaque pas en sous-pas (`iterations`) et y répartit les forces avec la
   gravité ; une impulsion donnée d'un coup laissait une fausse vitesse de −3/8 × g × pas (−0,061 m/s) sur un radeau immobile.
+- **Profil télé du radeau** (§44, réglages `config.tv`) : **seulement avec `?tv=1`** dans l'adresse (`profilTv()` de
+  `menus.js`, `/?tv=1#/radeau` ou `#/radeau?tv=1` ; `urlFor` garde `tv=1` et `debug=1`), jamais d'après le navigateur.
+  Plein écran (barre de l'appli cachée, classe `r3d-tv`), pixel ratio 1, pas d'anticrénelage, **résolution interne de
+  540p à 1080p** (`tv.hauteurs`, départ 720p) étirée sur l'écran. **Régulateur** (`creerRendu(…, { tv })` de `rendu.js`) :
+  une mesure par seconde ; 2 mesures trop lentes (sous 92 % de 60 images/s, ou plus de 10 % d'images en retard) →
+  **un cran** : résolution, puis distance d'affichage (brouillard et fond × 0,75 puis × 0,55), puis mode allégé
+  (`passerEnLeger`), puis **30 images/s** (`rendu.intervalle()` : une image sur deux, la physique reste à 60 pas/s) ;
+  remontée : la résolution seulement, après 8 s fluides, annulée si ça rame dans les 10 s (devient le plafond). Sur la
+  télé, l'ancien régulateur (`surveille`) ne tourne pas. **Télécommande** : flèches + **OK** (Entrée ou code 23) dans
+  tous les menus, focus très visible ; **Retour** (`GoBack`, `BrowserBack`, `Backspace`, codes 4 / 461 / 10009, ou
+  retour de l'historique via `ctx.setBack(fn)` d'`app.js` : une seule action par appui, 400 ms) : nombre → titre,
+  choix → nombre, partie → pause, pause → reprendre, victoire → quitter, titre → quitte la page. À 1 joueur : flèches
+  = glisser, OK = péter (`touchesJoueurs` met les touches du J2 devant celles du J1). **Zone de sécurité** de 5 % des
+  bords (`tv.marge`) pour la barre, le chrono, les morts, les boutons ; textes ≥ 2,6 % de la hauteur (`tv.texte`).
+  Joystick et « Péter » à l'écran cachés. **Diagnostic** `?tv=1&debug=1` (`creerDiagnostic` de `diagnostic.js`) : en
+  gros en bas à gauche, images/s, résolution de rendu, mode, crans du régulateur, appels de dessin et triangles,
+  navigateur et version, WebGL 2 (+ carte graphique), WebAssembly, écran, mémoire. Moteur : `.qualite()` (ratio, fps,
+  largeur, hauteur, leger, appels, triangles, geometries, textures, tv { hauteur, distance, cadence, plafond }),
+  `.essaiTv(liste)` (fait passer de fausses durées d'image au régulateur, tests), `.scene` (mesures). **Limite** : le
+  décor est fait de grands blocs (sol ≈ 96 k triangles d'un seul tenant, herbe 37 k…) ; ni la distance ni le mode allégé
+  ne réduisent les ≈ 280 appels et ≈ 350 k triangles par image : piste notée au §44 (découper par morceaux du parcours),
+  pas faite sans l'accord de l'utilisateur.
+- **Aucune allocation par image** dans la boucle du radeau (§44) : fonctions qui remplissent un objet donné
+  (`chemin.a(s, d, o)`, `chemin.localiser(x, z, indice, fenetre, o)`, `placeSurBord(angle, cfg, o)`, `placeDessin(…, o)`,
+  `qMul(a, b, o)`, `versMonde(p, q, t, o)`), objets de travail en tête de module (`PT`, `FORCE`, `COUPLE`… de
+  `radeau.js`), rappels de contacts Rapier sortis des boucles, `for` au lieu de `forEach`/`map`/`every`. Garder ce
+  style dans tout ce qui tourne à chaque pas ou à chaque image (voir le piège « Rapier : chaque appel crée un objet »).
 - Vieilles télés : matériaux Lambert, pas d'ombres calculées, brouillard, pas d'anticrénelage en `html.lite`, résolution qui baisse
   sous 40 images/s, et **mode allégé automatique sous 30 images/s** (2 mesures de suite, `rendu.legerSous` / `legerApres`, §21) :
   `passerEnLeger` de `jeu.js` (classe `lite` sur tout le site, `rendu.alleger()`, nuage refait en léger) ; pas sous
@@ -728,6 +757,11 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 
 ## Pièges déjà rencontrés
 - **Rapier : forces, pas impulsions**, pour tout ce qui agit en continu (flottaison, frottement de l'eau) : voir « Jeu du radeau en 3D ».
+- **Rapier : chaque appel JavaScript crée un objet** (`translation()`, `linvel()`, `velocityAtPoint`, `addForceAtPoint`… :
+  enveloppe vers le WebAssembly). Dans une boucle par point (flottaison), lire une fois position, rotation, vitesses et
+  centre de masse, puis calculer à la main : vitesse en p = v + ω × (p − centre), force en p = force + couple
+  (p − centre) × f (`flottaison` de `radeau.js`). `setRotation` / `setNextKinematicRotation` copient leurs valeurs : un
+  objet réutilisé peut leur être passé.
 - **Rapier : `principalInertia()` est donnée dans les axes de `principalInertiaLocalFrame()`**, pas dans ceux du corps : avec
   des masses ajoutées (4 joueurs répartis), Rapier range ses axes autrement (l'axe vertical devient son « z »). Un couple
   calculé avec `I.x, I.y, I.z` sur les axes du monde freinait la rotation du radeau à 4 deux fois trop peu (§35) :
@@ -795,6 +829,10 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   `mp.cjs` et `tv-sim.cjs` appellent aussi `frame()` à chaque image (jeux en temps réel).
 - `tests/local/podium.test.cjs` : podium de fin (déroulé du spectacle, podium refait par une mise à jour, sortie de l'écran,
   égalités, « toi », tableau en direct, animations réduites).
+- `tests/local/radeau-tv.test.cjs` : profil télé du radeau (`?tv=1`, écran 1280 × 720 sans tactile) : plein écran,
+  720 lignes internes, pas d'anticrénelage, diagnostic, menus à la télécommande (flèches, OK, focus visible), Retour par
+  touche et par l'historique, zone de sécurité, tailles des textes, OK = pet et flèches = glisse, temps réel à 20
+  images/s, pause et quitter, régulateur (descente cran par cran avec `.essaiTv`, remontée annulée), rien sans `tv=1`.
 - `tests/local/radeau3d.test.cjs` : jeu du radeau en 3D (chargement de Three.js + Rapier, chute libre, « plouf », flottaison
   d'Archimède, radeau penché qui se redresse, 60 pas de physique/s, image dessinée ; joueur : appui court ≈ immobile, pet maintenu =
   accélération progressive à l'opposé du joueur, fesses qui rougissent / blocage / récupération, glisse au joystick, commandes à

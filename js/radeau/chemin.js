@@ -70,14 +70,17 @@ export function creerChemin(morceaux, { x = 0, z = 0, cap = 0, largeur = 8, y = 
    * courant (0…1 : part du courant des toboggans), cap, largeur, dc (décalage du milieu de l'eau, m), ciel (0 ou 1 : décor
    * du ciel), s, nx, nz, tx, tz, i }.
    */
-  function a(s, d = 0) {
+  function a(s, d = 0, o = {}) {
+    // `o` : objet à remplir (la boucle de jeu en passe toujours le même : aucune allocation par image, SPEC.md §44).
     s = Math.max(0, Math.min(longueur, s));
     let lo = 0, hi = pts.length - 1;
     while (hi - lo > 1) { const mi = (lo + hi) >> 1; if (pts[mi].s <= s) lo = mi; else hi = mi; }
     const p = pts[lo], q = pts[hi], f = q.s > p.s ? (s - p.s) / (q.s - p.s) : 0;
     const cp = p.cap + (q.cap - p.cap) * f, tx = Math.sin(cp), tz = Math.cos(cp), nx = Math.cos(cp), nz = -Math.sin(cp);
-    return { x: p.x + (q.x - p.x) * f + nx * d, z: p.z + (q.z - p.z) * f + nz * d, y: p.y + (q.y - p.y) * f, pente: p.pente + (q.pente - p.pente) * f,
-      courant: p.k + (q.k - p.k) * f, cap: cp, largeur: p.largeur + (q.largeur - p.largeur) * f, dc: p.dc + (q.dc - p.dc) * f, ciel: (f < 0.5 ? p : q).ci, s, nx, nz, tx, tz, i: lo };
+    o.x = p.x + (q.x - p.x) * f + nx * d; o.z = p.z + (q.z - p.z) * f + nz * d; o.y = p.y + (q.y - p.y) * f; o.pente = p.pente + (q.pente - p.pente) * f;
+    o.courant = p.k + (q.k - p.k) * f; o.cap = cp; o.largeur = p.largeur + (q.largeur - p.largeur) * f; o.dc = p.dc + (q.dc - p.dc) * f; o.ciel = (f < 0.5 ? p : q).ci;
+    o.s = s; o.nx = nx; o.nz = nz; o.tx = tx; o.tz = tz; o.i = lo;
+    return o;
   }
 
   /** Projection d'un point (x, z) sur un segment du chemin → { s, d, dist, f }. */
@@ -94,11 +97,21 @@ export function creerChemin(morceaux, { x = 0, z = 0, cap = 0, largeur = 8, y = 
    * ne saute pas d'un bout du chenal à l'autre, même là où deux parties du chenal se touchent presque (virage en épingle).
    * → { indice, s, d, cap, largeur, dc }.
    */
-  function localiser(x, z, indice = 0, fenetre = 12) {
+  function localiser(x, z, indice = 0, fenetre = 12, o = {}) {
+    // Même calcul que surSegment sur chaque segment, sans créer d'objet (appelé pour chaque point de flottaison à chaque
+    // pas) ; le résultat va dans `o` (SPEC.md §44).
     const n = Math.ceil(fenetre / pas), i0 = Math.max(0, indice - n), i1 = Math.min(pts.length - 2, indice + n);
-    let best = null, bi = indice;
-    for (let i = i0; i <= i1; i++) { const r = surSegment(i, x, z); if (!best || r.dist < best.dist) { best = r; bi = i; } }
-    return { indice: bi, s: best.s, d: best.d, cap: best.cap, largeur: best.largeur, dc: best.dc };
+    let bd = Infinity, bi = indice, bf = 0, bdx = 0, bdz = 0;
+    for (let i = i0; i <= i1; i++) {
+      const p = pts[i], q = pts[i + 1], ex = q.x - p.x, ez = q.z - p.z, l2 = ex * ex + ez * ez || 1e-9;
+      const f = Math.max(0, Math.min(1, ((x - p.x) * ex + (z - p.z) * ez) / l2));
+      const dx = x - (p.x + ex * f), dz = z - (p.z + ez * f), dist = Math.hypot(dx, dz);
+      if (i === i0 || dist < bd) { bd = dist; bi = i; bf = f; bdx = dx; bdz = dz; }
+    }
+    const p = pts[bi], q = pts[bi + 1], cp = p.cap + (q.cap - p.cap) * bf;
+    o.indice = bi; o.s = p.s + (q.s - p.s) * bf; o.d = bdx * Math.cos(cp) - bdz * Math.sin(cp); o.cap = cp;
+    o.largeur = p.largeur + (q.largeur - p.largeur) * bf; o.dc = p.dc + (q.dc - p.dc) * bf;
+    return o;
   }
 
   /** Distance (m) de (x, z) au bord de l'eau la plus proche, sur tout le chenal : négative dans l'eau. */

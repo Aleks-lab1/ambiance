@@ -402,6 +402,7 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
   const obstacles = creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste: PA.obstacles, berge: { ep, haut: hB } });
 
   const place = (s) => { const p = chemin.a(s); return { s, x: p.x, z: p.z, cap: p.cap }; };
+  const lu = {}; // réutilisé à chaque appel d'eauPortante (13 fois par pas de physique : aucune allocation, SPEC.md §44)
   return {
     nom: N.nom,
     eau, // hauteur de l'eau en (x, z) : celle du morceau de chenal le plus proche (pentes des toboggans comprises)
@@ -412,7 +413,7 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
      */
     eauPortante(x, z, indice = 0) {
       if (!auCiel(x, z)) return eau(x, z);
-      const l = chemin.localiser(x, z, indice, 8);
+      const l = chemin.localiser(x, z, indice, 8, lu);
       return Math.abs(l.d - l.dc) <= l.largeur / 2 + CI.mouille ? eau(x, z) : -Infinity;
     },
     chemin,

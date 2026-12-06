@@ -69,7 +69,10 @@ function teardown() {
 
 function urlFor(id, opts) {
   if (id === 'local') return '#/local';
-  if (id === 'radeau') return '#/radeau' + (opts?.debug ? '?debug=1' : '');
+  if (id === 'radeau') { // garde ?debug=1 (outils de réglage) et ?tv=1 (profil télé, SPEC.md §44)
+    const q = [opts?.debug ? 'debug=1' : '', opts?.tv ? 'tv=1' : ''].filter(Boolean).join('&');
+    return '#/radeau' + (q ? '?' + q : '');
+  }
   if (id === 'online') return opts?.join ? '#/join/' + opts.join : opts?.tv ? '#/tv' + (typeof opts.tv === 'string' ? '/' + opts.tv : '') : '#/online';
   return '#/' + id + (opts?.online ? '/online' : '');
 }
@@ -101,6 +104,8 @@ async function openScreen(id, opts = {}, push = true) {
     root, meta, opts,
     exit: () => { bypassGuard = true; goHome(); },
     setGuard: (msg) => { if (current) current.guard = msg; },
+    // Touche Retour (télécommande, historique) : fn() → true si l'écran l'a gérée (on reste sur la page).
+    setBack: (fn) => { if (current) current.back = fn; },
     open: (gid, o) => openScreen(gid, o, true),
     favButton: menu ? null : () => starButton(meta, 'icon-btn fav-top'),
   };
@@ -126,6 +131,7 @@ window.addEventListener('popstate', async (e) => {
     st = t ? { screen: t.id, opts: t.opts } : { screen: 'home' };
     history.replaceState(st, '', location.href);
   }
+  if (current && current.back && !bypassGuard && current.back()) { history.pushState(current.state, '', current.url); return; }
   if (current && current.guard && !bypassGuard) {
     const { state, url, guard } = current;
     history.pushState(state, '', url);
@@ -145,7 +151,12 @@ function parseHash() {
   if (a === 'join') return { id: 'online', opts: { join: (b || '').toUpperCase().slice(0, 4) } };
   if (a === 'online') return { id: 'online', opts: {} };
   if (a === 'local') return { id: 'local', opts: {} };
-  if (a === 'radeau') return { id: 'radeau', opts: /[?&]debug=1\b/.test(location.hash) ? { debug: true } : {} };
+  if (a === 'radeau') {
+    const o = {};
+    if (/[?&]debug=1\b/.test(location.hash)) o.debug = true;
+    if (/[?&]tv=1\b/.test(location.hash)) o.tv = true;
+    return { id: 'radeau', opts: o };
+  }
   if (a === 'tv') return { id: 'online', opts: { tv: (b || '').toUpperCase().slice(0, 4) || true } };
   if (gameById(a)) return { id: a, opts: b === 'online' ? { online: true } : {} };
   return null;

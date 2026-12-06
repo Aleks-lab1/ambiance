@@ -8,7 +8,8 @@ import { get, set } from '../store.js';
 import { celebrate } from '../podium.js';
 import { peutAfficher3d } from './rendu.js';
 import { debloquerSon, sonCoupe, couperSon, prechargerSons } from './audio.js';
-import { creerMenus } from './menus.js';
+import { creerMenus, profilTv } from './menus.js';
+import { creerDiagnostic } from './diagnostic.js';
 import { CONFIG } from './config.js';
 
 /**
@@ -20,6 +21,15 @@ const avecDebug = (ctx) => !!(ctx.opts && ctx.opts.debug) || /[?&]debug=1\b/.tes
 export function start(ctx) {
   const zone = h('div', { class: 'r3d' });
   ctx.root.classList.add('r3d-screen');
+  // Profil télé (?tv=1, SPEC.md §44) : plein écran, zone de sécurité des bords et taille minimale des textes
+  // (config.tv, passés au CSS), télécommande, diagnostic en gros avec ?tv=1&debug=1.
+  const tv = profilTv(), debug = avecDebug(ctx);
+  if (tv) {
+    ctx.root.classList.add('r3d-tv'); zone.classList.add('r3d-tv');
+    zone.style.setProperty('--r3d-tv-mh', `${CONFIG.tv.marge}cqh`);
+    zone.style.setProperty('--r3d-tv-mw', `${CONFIG.tv.marge}cqw`);
+    zone.style.setProperty('--r3d-tv-texte', `${CONFIG.tv.texte}cqh`);
+  }
   // Bouton muet, toujours visible dans la barre du haut (= réglage « Sons » de l'appli, SPEC.md §24).
   const son = h('button', { class: 'icon-btn r3d-son', onclick: () => { debloquerSon(); couperSon(!sonCoupe()); majSon(); } });
   function majSon() {
@@ -33,7 +43,8 @@ export function start(ctx) {
   ctx.root.append(topbar(ctx, { title: 'Radeau 3D (en construction)', emoji: '🚢', right: son }), zone);
   if (!peutAfficher3d()) {
     zone.append(h('div', { class: 'r3d-msg' }, 'Cet écran ne sait pas afficher la 3D (il faut WebGL 2 et WebAssembly). Essaie avec un navigateur plus récent.'));
-    return () => {};
+    const d = tv && debug ? creerDiagnostic(zone) : null; // on voit ce qui manque
+    return () => { if (d) d.liberer(); };
   }
   // Le moteur 3D et les pets (fichiers audio, SPEC.md §25) se chargent pendant l'écran titre.
   prechargerSons(CONFIG);
@@ -42,7 +53,7 @@ export function start(ctx) {
   const msg = h('div', { class: 'r3d-charge' }, 'Chargement du moteur 3D…');
   zone.append(msg);
   const moteur = import('./jeu.js')
-    .then((m) => m.demarrer(zone, { lite: document.documentElement.classList.contains('lite'), debug: avecDebug(ctx), ecran: 'titre', onArrivee, onPause }))
+    .then((m) => m.demarrer(zone, { lite: document.documentElement.classList.contains('lite'), debug, tv, ecran: 'titre', onArrivee, onPause }))
     .then((j) => {
       if (fini) { j.arreter(); return null; }
       jeu = j; msg.remove();
@@ -86,9 +97,39 @@ export function start(ctx) {
     fete = celebrate(); // confettis, fanfare et applaudissements d'Ambiance
     menus.victoire({ temps, morts, meilleur: nouveau ? temps : avant, nouveau, onRejouer: onRecommencer, onQuitter });
   }
+  // ---------- Télécommande (profil télé) : la touche Retour ----------
+  // Elle ferme l'écran ouvert (nombre → titre, choix → nombre, pause → reprendre, arrivée → quitter) ou met la partie en
+  // pause ; sur l'écran titre, elle quitte la page. Selon le navigateur de la télé, elle arrive comme une touche
+  // (GoBack, BrowserBack, Retour arrière, codes 4 / 461 / 10009) et/ou comme un retour dans l'historique (app.js : setBack).
+  let retourA = -Infinity;
+  function retourTele() {
+    const t = performance.now();
+    if (t - retourA < 400) return true; // la même pression arrive deux fois (touche + historique) : une seule action
+    const ecran = menus.ouvert();
+    if (ecran === 'nombre') titre();
+    else if (ecran === 'choix') onJouer();
+    else if (ecran === 'pause') onReprendre();
+    else if (ecran === 'victoire') onQuitter();
+    else if (!ecran && jeu && jeu.mode === 'jeu') onPause();
+    else return false; // écran titre : on quitte la page
+    retourA = t;
+    return true;
+  }
+  const RETOUR_TV = ['GoBack', 'BrowserBack', 'Backspace'];
+  const surToucheTv = (e) => {
+    if (!(RETOUR_TV.includes(e.key) || e.keyCode === 4 || e.keyCode === 461 || e.keyCode === 10009)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (e.repeat) return;
+    if (!retourTele()) setTimeout(() => { if (!fini) ctx.exit(); }, 350); // sauf si le navigateur a déjà quitté la page
+  };
+  if (tv) { window.addEventListener('keydown', surToucheTv, true); if (ctx.setBack) ctx.setBack(retourTele); }
+  const diag = tv && debug ? creerDiagnostic(zone, () => (jeu ? jeu.qualite() : null)) : null;
+
   titre();
   return () => {
     fini = true; arreterFete(); menus.liberer();
+    if (tv) window.removeEventListener('keydown', surToucheTv, true);
+    if (diag) diag.liberer();
     if (jeu) jeu.arreter();
     delete window.__radeau; delete window.__radeauMoteur;
   };

@@ -581,4 +581,27 @@ export const CONFIG = {
     legerApres: 2,        // PROVISOIRE : nombre de mesures de suite (une par seconde) sous le seuil avant de passer en mode allégé
     brouillard: [45, 140], // le décor s'efface entre 45 et 140 m (moins de choses à dessiner, profondeur)
   },
+  // ---------- Profil télé (SPEC.md §44) ----------
+  // Seulement avec ?tv=1 dans l'adresse (aucune détection par le navigateur). Pixel ratio 1, pas d'anticrénelage, pas
+  // d'ombres ni d'effets lourds (il n'y en a pas). L'image est calculée à une résolution interne (lignes) puis étirée
+  // sur tout l'écran. Trop lent → on descend d'un cran, dans cet ordre : résolution, puis distance d'affichage, puis
+  // mode allégé, puis 30 images/s stables (une image sur deux : mieux que 60 qui sautent). La physique ne change pas
+  // (pas fixe, indépendante de l'affichage). Seule la résolution remonte toute seule.
+  tv: {
+    hauteurs: [540, 630, 720, 900, 1080], // résolutions internes possibles (lignes) : de 540p à 1080p (demande de l'utilisateur)
+    depart: 720,          // PROVISOIRE : résolution au lancement (elle monte si tout est fluide, baisse sinon)
+    images: 60,           // images/s visées (demande de l'utilisateur : télé 60 Hz)
+    secours: 30,          // dernier cran : 30 images/s stables (demande de l'utilisateur)
+    tolerance: 0.92,      // PROVISOIRE : sous 92 % des images visées sur une mesure (55 sur 60), c'est trop lent
+    saccades: 0.1,        // PROVISOIRE : ou plus de 10 % d'images en retard (plus de 1,5 fois le temps prévu)
+    mesure: 1,            // PROVISOIRE : durée d'une mesure (s)
+    lentes: 2,            // PROVISOIRE : mesures trop lentes de suite avant de descendre d'un cran
+    attente: 2,           // PROVISOIRE : après un changement (ou au lancement), les 2 s suivantes ne comptent pas
+    remonte: 8,           // PROVISOIRE : s parfaitement fluides avant d'essayer la résolution au-dessus
+    distances: [0.75, 0.55], // PROVISOIRE : crans de distance d'affichage (brouillard et fond de la vue × 0,75, puis × 0,55)
+    // Zone de sécurité des bords (overscan des télés) : rien d'important à moins de 5 % du bord (recommandation
+    // Android TV : 48 × 27 points sur 960 × 540). Le décor 3D, lui, remplit tout l'écran.
+    marge: 5,             // % de la largeur et de la hauteur, de chaque côté
+    texte: 2.6,           // PROVISOIRE : taille minimale des textes (% de la hauteur de l'écran ; 2,6 % ≈ 28 px sur 1080 : lisible à 3 m)
+  },
 };

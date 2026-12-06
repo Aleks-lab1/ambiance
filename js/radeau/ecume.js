@@ -76,7 +76,8 @@ export function creerEcume(THREE, cfg, scene, { lite = false } = {}) {
           liste.push({ x: radeau.x, z: radeau.z, y, age: 0, rot: Math.random() * Math.PI * 2 });
         }
       }
-      dernier = { x: radeau.x, z: radeau.z };
+      if (!dernier) dernier = { x: 0, z: 0 };
+      dernier.x = radeau.x; dernier.z = radeau.z; // le même objet à chaque image (SPEC.md §44)
       let w = 0;
       for (let i = 0; i < liste.length; i++) {
         const b = liste[i];

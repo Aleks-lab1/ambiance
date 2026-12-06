@@ -41,69 +41,82 @@ export function creerRadeauPhysique(R, monde, cfg, position, inclinaison = cfg.r
 }
 
 const ZERO = { x: 0, y: 0, z: 0 };
-/** Produit de deux quaternions (a puis b dans le repère de a : a × b). */
-function qMul(a, b) {
-  return { x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
-    z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z };
+/** Produit de deux quaternions (a puis b dans le repère de a : a × b), écrit dans `o`. */
+function qMul(a, b, o) {
+  const x = a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, y = a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x;
+  const z = a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
+  o.x = x; o.y = y; o.z = z; o.w = w;
+  return o;
 }
 
-/** Point du repère du radeau → monde (rotation par le quaternion q, puis translation t). */
-function versMonde(p, q, t) {
+/** Point du repère du radeau → monde (rotation par le quaternion q, puis translation t), écrit dans `o` (o peut être p). */
+function versMonde(p, q, t, o) {
   const ix = q.w * p.x + q.y * p.z - q.z * p.y, iy = q.w * p.y + q.z * p.x - q.x * p.z;
   const iz = q.w * p.z + q.x * p.y - q.y * p.x, iw = -q.x * p.x - q.y * p.y - q.z * p.z;
-  return {
-    x: ix * q.w + iw * -q.x + iy * -q.z - iz * -q.y + t.x,
-    y: iy * q.w + iw * -q.y + iz * -q.x - ix * -q.z + t.y,
-    z: iz * q.w + iw * -q.z + ix * -q.y - iy * -q.x + t.z,
-  };
+  o.x = ix * q.w + iw * -q.x + iy * -q.z - iz * -q.y + t.x;
+  o.y = iy * q.w + iw * -q.y + iz * -q.x - ix * -q.z + t.y;
+  o.z = iz * q.w + iw * -q.z + ix * -q.y - iy * -q.x + t.z;
+  return o;
 }
 
+// Objets réutilisés à chaque pas : la boucle de jeu n'alloue rien (SPEC.md §44). Chaque appel à Rapier crée, lui, un petit
+// objet (sa bibliothèque JavaScript) : on en fait le moins possible, une seule force et un seul couple par pas.
+const PT = { x: 0, y: 0, z: 0 }, FORCE = { x: 0, y: 0, z: 0 }, COUPLE = { x: 0, y: 0, z: 0 }, ROT = { x: 0, y: 0, z: 0 };
+const QP = { x: 0, y: 0, z: 0, w: 1 }, QI = { x: 0, y: 0, z: 0, w: 1 }, INFO = { immersion: 0, profondeur: 0 };
+
 /**
- * Flottaison et freinage dans l'eau, à appeler avant chaque monde.step(). Ce sont des FORCES (pas des à-coups) :
- * Rapier découpe chaque pas en sous-pas et les y applique en même temps que la gravité, comme dans la réalité.
- * eau(x, z) → hauteur de la surface. ici (facultatif) = { courant: { x, z } (vitesse de l'eau, m/s), pente: { x, z }
- * (accélération le long de la pente, m/s², vers le bas de la pente), entrainement (freinage en plus vers la vitesse de
- * l'eau, par seconde) } : sur un toboggan, l'eau entraîne le radeau vers
- * sa vitesse et la pente le fait glisser (SPEC.md §32) ; ailleurs, l'eau est immobile et plate.
- * Renvoie { immersion (0…1 : part des points sous l'eau), profondeur (m) }.
+ * Flottaison et freinage par l'eau, à appeler à chaque pas de physique AVANT monde.step(). Forces seulement, jamais
+ * d'impulsions (voir CLAUDE.md : Rapier répartit les forces dans ses sous-pas). eau(x, z) = hauteur de l'eau qui porte.
+ * ici (facultatif) = l'eau sous le radeau ({ courant, pente, entrainement }, jeu.js) : courant et pente des toboggans.
+ * Les poussées des points sont additionnées ici (force + couple autour du centre de masse) : c'est exactement ce que
+ * font velocityAtPoint et addForceAtPoint de Rapier, sans leurs allocations (SPEC.md §44).
+ * → { immersion (0…1), profondeur (m) } : toujours le même objet, à lire tout de suite.
  */
 export function flottaison(radeau, cfg, eau, ici = null) {
   const { corps, points } = radeau;
   corps.resetForces(true); corps.resetTorques(true); // les forces du pas précédent ne comptent plus
-  const t = corps.translation(), q = corps.rotation(), m = corps.mass();
+  const t = corps.translation(), q = corps.rotation(), m = corps.mass(), v = corps.linvel(), w = corps.angvel(), c = corps.worldCom();
   const { rayon, rayonBoudin } = cfg.radeau, e = cfg.eau, g = cfg.physique.gravite;
   const surface = Math.PI * rayon * rayon, part = surface / points.length; // chaque point porte une part égale du fond
   const raideur = e.densite * g * surface;                                  // poussée en plus par mètre enfoncé (N/m)
   const frein = e.amortissement * 2 * Math.sqrt(raideur * m) / points.length; // amortissement (part de l'amortissement « critique »)
-  let mouilles = 0, profondeur = 0;
-  for (const p of points) {
-    const w = versMonde(p, q, t);
-    const d = Math.min(eau(w.x, w.z) - w.y, rayonBoudin * 2);
+  let mouilles = 0, profondeur = 0, fy = 0, cx = 0, cz = 0;
+  for (let i = 0; i < points.length; i++) {
+    const p = versMonde(points[i], q, t, PT);
+    const d = Math.min(eau(p.x, p.z) - p.y, rayonBoudin * 2);
     if (d <= 0) continue;
     mouilles++; profondeur = Math.max(profondeur, d);
-    const v = corps.velocityAtPoint(w);
-    const fy = e.densite * g * part * d - frein * v.y;
-    corps.addForceAtPoint({ x: 0, y: fy, z: 0 }, w, true);
+    const rx = p.x - c.x, rz = p.z - c.z;
+    const vy = v.y + w.z * rx - w.x * rz;           // vitesse verticale du point (linvel + angvel × (p − centre de masse))
+    const f = e.densite * g * part * d - frein * vy; // poussée d'Archimède + amortissement
+    fy += f; cx -= rz * f; cz += rx * f;             // force (0, f, 0) en p : couple (p − centre) × force
   }
+  FORCE.x = 0; FORCE.y = fy; FORCE.z = 0;
+  COUPLE.x = cx; COUPLE.y = 0; COUPLE.z = cz;
   const immersion = mouilles / points.length;
   if (immersion > 0) {
     // Freinage par l'eau : le radeau glisse et tourne de moins en moins vite PAR RAPPORT À L'EAU : sur un toboggan, l'eau
     // qui coule l'entraîne vers sa vitesse (courant). La pente le fait glisser vers le bas (poids le long de la pente).
-    const v = corps.linvel(), w = corps.angvel(), cx = ici ? ici.courant.x : 0, cz = ici ? ici.courant.z : 0;
+    const kx = ici ? ici.courant.x : 0, kz = ici ? ici.courant.z : 0;
     // Résistance de l'eau (SPEC.md §35) : un seul réglage multiplie le freinage en glisse et en rotation ; l'entraînement
     // par le courant des toboggans n'en dépend pas.
     const r = e.resistance ?? 1;
     const k = (e.traineeDeplacement * r + (ici ? ici.entrainement : 0)) * immersion * m, gx = ici ? ici.pente.x * immersion * m : 0, gz = ici ? ici.pente.z * immersion * m : 0;
-    corps.addForce({ x: -(v.x - cx) * k + gx, y: 0, z: -(v.z - cz) * k + gz }, true);
+    FORCE.x = -(v.x - kx) * k + gx; FORCE.z = -(v.z - kz) * k + gz;
     // Freinage de la rotation = -kr × (inertie × vitesse de rotation), calculé dans les AXES PRINCIPAUX du radeau chargé :
     // avec les joueurs, Rapier peut ranger ces axes autrement (à 4 joueurs répartis, l'axe vertical est son « z ») ;
     // prendre I.x, I.y, I.z sur les axes du monde freinait alors la rotation sur l'eau deux fois trop peu (SPEC.md §35).
     const I = corps.principalInertia(), kr = e.traineeRotation * r * immersion;
-    const qp = qMul(q, corps.principalInertiaLocalFrame()), qi = { x: -qp.x, y: -qp.y, z: -qp.z, w: qp.w };
-    const wl = versMonde(w, qi, ZERO);                                       // vitesse de rotation dans les axes principaux
-    corps.addTorque(versMonde({ x: -wl.x * I.x * kr, y: -wl.y * I.y * kr, z: -wl.z * I.z * kr }, qp, ZERO), true);
+    qMul(q, corps.principalInertiaLocalFrame(), QP);
+    QI.x = -QP.x; QI.y = -QP.y; QI.z = -QP.z; QI.w = QP.w;
+    const wl = versMonde(w, QI, ZERO, ROT);                                  // vitesse de rotation dans les axes principaux
+    wl.x *= -I.x * kr; wl.y *= -I.y * kr; wl.z *= -I.z * kr;
+    const fr = versMonde(wl, QP, ZERO, ROT);
+    COUPLE.x += fr.x; COUPLE.y += fr.y; COUPLE.z += fr.z;
   }
-  return { immersion, profondeur };
+  if (mouilles) { corps.addForce(FORCE, true); corps.addTorque(COUPLE, true); }
+  INFO.immersion = immersion; INFO.profondeur = profondeur;
+  return INFO;
 }
 
 // ---------------------------------------------------------------------------------------------------

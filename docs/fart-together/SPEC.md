@@ -2916,3 +2916,153 @@ Elles sont marquées « VALIDÉE par l'utilisateur en jouant » dans `config.js`
 - `node run-all.cjs unit` : tout est vert (7 fichiers).
 - Les autres tests de l'appli (`online`, `relay`, reste de `local`) n'ont pas été relancés : rien hors du radeau n'a
   changé.
+
+## 44. Étape TV 1 : jouer sans lag sur la télé (TCL 55T69C, Google TV 12, 60 Hz)
+
+Demande de l'utilisateur : profil télé activé seulement par `?tv=1` dans l'adresse, rendu de 540p à 1080p mis à
+l'échelle sur l'écran 4K, 60 images/s stables (sinon 30 stables), physique indépendante de l'affichage, aucune
+allocation par image, télécommande dans tous les menus, diagnostic en gros avec `?tv=1&debug=1`, zone de sécurité des
+bords, textes lisibles à 3 m. **Aucune valeur de gameplay changée.** Aucune bibliothèque ajoutée.
+
+### Adresse
+- `https://ambiance.cheff.ch/?tv=1#/radeau`. L'ordre ne compte pas : `#/radeau?tv=1` marche aussi.
+- Diagnostic : `https://ambiance.cheff.ch/?tv=1&debug=1#/radeau`. Le panneau des réglages `?debug=1` est là aussi.
+- Pas de détection par le navigateur (User-Agent) : sans `?tv=1`, rien ne change.
+
+### Profil télé (`config.tv`, `rendu.js`)
+- **Rendu** :
+  - pixel ratio 1, pas d'anticrénelage, pas d'ombres calculées, pas de reflets ni de post-traitement (il n'y en avait
+    déjà pas) ;
+  - l'image est calculée à une **résolution interne de 540p à 1080p** (`tv.hauteurs` : 540, 630, 720, 900, 1080),
+    puis étirée par le navigateur sur tout l'écran ;
+  - la largeur suit la forme de l'écran (16:9 → 1280 × 720 en 720p) ;
+  - départ en 720p (`tv.depart`, PROVISOIRE).
+- **Plein écran** : la barre de l'appli (retour, titre) est cachée, la 3D remplit l'écran.
+- **Régulateur** : une mesure par seconde. Une mesure est trop lente si :
+  - moins de 92 % des images visées (55 sur 60) ;
+  - ou plus de 10 % d'images en retard (plus de 1,5 fois le temps prévu).
+
+  Après **2 mesures trop lentes de suite**, il descend d'**un** cran, dans cet ordre :
+  1. **résolution**, un cran à la fois, jusqu'à 540p ;
+  2. **distance d'affichage** : brouillard et fond de la vue × 0,75, puis × 0,55 ;
+  3. **mode allégé** existant (`passerEnLeger` : nuage allégé, `html.lite`) ;
+  4. **30 images/s stables** : une image sur deux est dessinée, la physique continue à 60 pas/s.
+
+  Après un changement, les 2 secondes suivantes ne comptent pas.
+- **Remontée** : après 8 s parfaitement fluides, il essaie la **résolution** au-dessus, et rien d'autre (la distance,
+  le mode allégé et les 30 images/s restent).
+  - Si ça rame dans les 10 s, il revient en arrière.
+  - Cette résolution devient alors le plafond (« mieux vaut 30 stables que 60 qui sautent ») : il ne réessaie plus.
+- Valeurs PROVISOIRES : départ 720p, seuils 92 % et 10 %, 2 mesures, 2 s d'attente, 8 s avant de remonter, crans de
+  distance 0,75 et 0,55, taille minimale des textes. Données par l'utilisateur : 540 à 1080, 60, 30.
+
+### Physique indépendante de l'affichage
+- Inchangée :
+  - pas fixe de 1/60 s, au plus 5 pas par image ;
+  - le jeu garde sa vitesse jusqu'à ≈ 12 images/s, alors que le régulateur ne descend jamais sous 30.
+- Testé : image ralentie à 20 images/s → le temps du jeu avance comme l'horloge.
+
+### Aucune allocation par image
+- Retiré de la boucle (objets réutilisés) :
+  - points du chemin (`chemin.a(s, d, o)`, `localiser(…, o)`) ;
+  - flottaison, calculée sans appel à Rapier par point ;
+  - places des joueurs ;
+  - obstacles qui bougent ;
+  - lecture des manettes et des contacts ;
+  - caméra et ses rayons ;
+  - affichage.
+- Les appels JavaScript de Rapier créent eux-mêmes un petit objet à chaque appel : ils ont été remplacés par le même
+  calcul fait à la main là où il y en avait beaucoup (vitesse en un point, force en un point).
+- **Physique identique** sur un essai court de 8 s : même trajectoire à 0,001 mm près (arrondi des calculs).
+- Mesuré au profileur mémoire (6 s de partie, un joueur qui pète et glisse) : **≈ 210 Ko alloués par image avant,
+  ≈ 140 Ko après**.
+- **Ce qui reste**, qu'on ne peut pas retirer sans toucher aux bibliothèques : l'intérieur de Three.js (rendu) et les
+  petits objets de Rapier (une poignée d'appels par pas). Le navigateur les ramasse sans à-coup visible dans les mesures.
+
+### Chargement et mémoire (mesurés dans Chromium, ordinateur de test)
+- **Téléchargé à la première ouverture** : 3,96 Mo, mis en cache ensuite (`LIB_CACHE`) :
+  - Rapier 2,19 Mo ;
+  - Three.js 0,73 Mo ;
+  - sons 0,55 Mo, dont `longfart.wav` 0,41 Mo (fichier de l'utilisateur, non modifié) ;
+  - le reste est le code du jeu.
+- **Textures** : 7, toutes dessinées par le code, aucun fichier image.
+- **Moteur prêt** ≈ 3,9 s après l'ouverture.
+- **Mémoire JavaScript** ≈ 15 Mo après nettoyage. 311 formes (géométries).
+
+### Limite constatée : ce qui coûte à chaque image
+- ≈ 280 appels de dessin et ≈ 350 000 triangles par image en partie (440 000 sur l'écran titre, vue large).
+- **Les crans « distance d'affichage » et « mode allégé » ne les réduisent pas**. Le décor est fait de grands blocs qui
+  couvrent tout le parcours : un bloc à moitié visible est dessiné en entier.
+- Les plus gros, d'après leur taille :
+  - le sol du canyon, un seul bloc d'≈ 96 000 triangles ;
+  - l'eau ou les berges, ≈ 57 000 ;
+  - les brins d'herbe, 4 644 × 8 = 37 000 ;
+  - d'autres cônes (≈ 19 000) ;
+  - les tubes du bambou, ≈ 43 000.
+- Si la télé n'atteint pas 30 images/s stables, la prochaine piste est de **découper ces blocs par morceaux du
+  parcours** (on ne dessinerait que ceux qui sont devant la caméra). Pas fait sans l'accord de l'utilisateur.
+- La résolution reste le levier le plus efficace pour une carte graphique faible.
+
+### Télécommande
+- **Menus** (titre, nombre de joueurs, choix de l'animal, pause, victoire) :
+  - flèches pour aller d'un bouton à l'autre ;
+  - **OK** pour valider. OK = Entrée, ou le code 23 du pavé directionnel d'Android ;
+  - les touches s'affichent « OK » à la place d'« Entrée ».
+- **Focus bien visible** : anneau blanc épais avec un liseré sombre, bouton agrandi de 12 %.
+- **Retour** de la télécommande :
+
+  | Écran | Effet de Retour |
+  |---|---|
+  | Nombre de joueurs | Titre |
+  | Choix de l'animal | Nombre de joueurs |
+  | En partie | Pause |
+  | Pause | Reprendre |
+  | Victoire | Quitter |
+  | Titre | Quitte la page du radeau |
+
+  La télé envoie Retour comme une touche (`GoBack`, `BrowserBack`, `Backspace`, codes 4, 461, 10009) et/ou comme un
+  retour dans l'historique : les deux sont acceptés, une seule action par appui (400 ms).
+- **Partie à 1 joueur sans téléphone** :
+  - flèches gauche / droite pour glisser, **OK** pour péter ;
+  - les touches A/D + Espace marchent aussi ;
+  - une manette branchée (Bluetooth ou USB) marche comme avant ;
+  - les manettes-téléphones ne sont pas commencées.
+
+### Diagnostic (`?tv=1&debug=1`, `diagnostic.js`)
+- **Où** : grand panneau en bas à gauche, dans la zone de sécurité, mis à jour 2 fois par seconde.
+- **Ce qu'il affiche** :
+  - images/s en très gros ;
+  - résolution de rendu (largeur × hauteur) ;
+  - mode (normal ou allégé) ;
+  - crans du régulateur (résolution visée, distance, images/s visées) ;
+  - appels de dessin, triangles, formes et textures ;
+  - navigateur et version (et Android, WebView) ;
+  - WebGL 2 oui/non et la carte graphique si le navigateur la donne ;
+  - WebAssembly ;
+  - taille de l'écran ;
+  - mémoire (Chrome) ;
+  - identifiant complet du navigateur, en petit.
+- Il s'affiche aussi quand l'écran ne sait pas afficher la 3D, pour voir pourquoi.
+
+### Affichage télé
+- **Zone de sécurité** : rien d'important à moins de 5 % des bords (recommandation Android TV) : barre de progression,
+  drapeau, chrono, compteur de morts, pseudos, boutons. Le décor 3D, lui, remplit tout l'écran.
+- **Textes** :
+  - au moins 2,6 % de la hauteur de l'écran (≈ 28 px sur 1080 lignes), pour être lisibles à 3 m ;
+  - les plus petits textes (« ESC Quitter », pseudos, touches) sont agrandis.
+- Joystick et bouton « Péter » à l'écran cachés (pas d'écran tactile).
+
+### Tests (essais courts, pas de test complet du parcours)
+- `tests/local/radeau-tv.test.cjs` (nouveau) : **31 vérifications OK**.
+  - **Écran** : plein écran, 720 lignes internes, pas d'anticrénelage, diagnostic ;
+  - **Menus** : à la télécommande, focus visible, Retour par touche et par l'historique ;
+  - **Affichage** : zone de sécurité, tailles des textes ;
+  - **Partie** : OK = pet, flèches = glisse, temps réel à 20 images/s, pause et quitter ;
+  - **Régulateur** : descente cran par cran, remontée puis annulation ;
+  - **Sans les options** : sans `debug=1`, pas de diagnostic ; sans `?tv=1`, rien ne change.
+- `node run-all.cjs unit` : tout vert.
+- `tests/local/sw.test.cjs` : 10 sur 10.
+- Essai de trajectoire courte : identique avant/après à 0,001 mm près.
+- `tests/local/radeau3d.test.cjs` complet : **pas relancé** (consigne : essais courts seulement).
+- **Pas testé sur la vraie télé.** Les images/s mesurées ici (Chromium sans carte graphique) ne disent rien de la
+  TCL : la photo du diagnostic le dira.

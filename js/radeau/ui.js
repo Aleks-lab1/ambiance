@@ -11,6 +11,7 @@
 //   des pets, vitesse du courant, période du pendule, résistance de l'eau : SPEC.md §34 et §35) et bouton « Relâcher le radeau ».
 // Aucune jauge à l'écran : la jauge de gaz est sur chaque personnage (ses fesses rougissent).
 import { h, setText } from '../ui.js';
+import { touchesJoueurs, cle } from './menus.js';
 
 export function creerInterface(conteneur, { cfg, nbJoueurs = 1, onLacher, points = [], onAllerAuPoint = () => {}, onPause = () => {}, onRetour = () => {}, debug = false }) {
   const vide = () => ({ x: 0, pete: false });
@@ -93,9 +94,9 @@ export function creerInterface(conteneur, { cfg, nbJoueurs = 1, onLacher, points
   pet.addEventListener('contextmenu', (e) => e.preventDefault());
 
   // ---------- Clavier de secours : des touches par joueur (config.commandes.clavier) ----------
-  const touches = cfg.commandes.clavier.slice(0, nbJoueurs);
+  const touches = touchesJoueurs(cfg, nbJoueurs).slice(0, nbJoueurs); // télé à un joueur : flèches + OK aussi (SPEC.md §44)
   const enfoncees = new Set();
-  const nom = (e) => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
+  const nom = cle;
   const correspond = (liste, e) => liste.some((t) => t === nom(e) || t === e.code);
   const clavierTouche = (e) => {
     if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
@@ -127,25 +128,31 @@ export function creerInterface(conteneur, { cfg, nbJoueurs = 1, onLacher, points
   // Joystick d'une manette compté seulement après l'avoir vu une fois au repos (au milieu) : un appareil reconnu comme
   // manette dont l'axe reste bloqué d'un côté (souris, volant, manette mal reconnue) pousserait sinon le joueur en
   // permanence, et l'autre sens ne marcherait plus (le clavier et le joystick à l'écran s'additionnent à la manette).
-  const auRepos = new Map(); // manette (index + nom) → axe déjà vu au repos
+  const auRepos = new Map(); // manette (nom → index) → axe déjà vu au repos
+  // Lues à chaque image sans rien créer (SPEC.md §44) : liste et fonctions réutilisées.
+  const pads = [];
+  const enfonce = (p, n) => { const b = p.buttons[n]; return !!(b && (b.pressed || b.value > 0.5)); };
   function lireManettes() {
-    const pads = typeof navigator.getGamepads === 'function' ? [...navigator.getGamepads()].filter((p) => p && p.connected !== false) : [];
+    pads.length = 0;
+    const liste = typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : null;
+    if (liste) for (let k = 0; k < liste.length; k++) { const p = liste[k]; if (p && p.connected !== false) pads.push(p); }
     const m = cfg.commandes.manette;
-    pads.forEach((p, k) => {
-      const b = p.buttons[m.boutonPause], appui = !!(b && (b.pressed || b.value > 0.5));
+    for (let k = 0; k < pads.length; k++) {
+      const appui = enfonce(pads[k], m.boutonPause);
       if (appui && start[k] === false) onPause();
       start[k] = appui;
-    });
-    manettes.forEach((c, i) => {
-      const p = pads[i];
-      if (!p) { c.x = 0; c.pete = false; return; }
-      const x = p.axes[m.axe] || 0, cle = p.index + '|' + p.id;
-      const enfonce = (n) => { const b = p.buttons[n]; return !!(b && (b.pressed || b.value > 0.5)); };
-      if (Math.abs(x) <= m.zoneMorte) auRepos.set(cle, true);
-      const croix = (enfonce(m.croix.droite) ? 1 : 0) - (enfonce(m.croix.gauche) ? 1 : 0); // croix directionnelle, en plus
-      c.x = Math.max(-1, Math.min(1, (Math.abs(x) > m.zoneMorte && auRepos.get(cle) ? x : 0) + croix));
-      c.pete = enfonce(m.boutonPet);
-    });
+    }
+    for (let i = 0; i < manettes.length; i++) {
+      const c = manettes[i], p = pads[i];
+      if (!p) { c.x = 0; c.pete = false; continue; }
+      const x = p.axes[m.axe] || 0;
+      let repos = auRepos.get(p.id); // manette (nom, puis index) → axe déjà vu au repos
+      if (!repos) auRepos.set(p.id, (repos = []));
+      if (Math.abs(x) <= m.zoneMorte) repos[p.index] = true;
+      const croix = (enfonce(p, m.croix.droite) ? 1 : 0) - (enfonce(p, m.croix.gauche) ? 1 : 0); // croix directionnelle, en plus
+      c.x = Math.max(-1, Math.min(1, (Math.abs(x) > m.zoneMorte && repos[p.index] ? x : 0) + croix));
+      c.pete = enfonce(p, m.boutonPet);
+    }
   }
 
   conteneur.append(joystick, pet);

@@ -1992,3 +1992,46 @@ html.lite .r3d-lettre { animation: none; }
 .r3d-pause[hidden] { display: none; }
 .r3d-panneau { z-index: 3; }
 .r3d-panneau ~ .r3d-pause { top: auto; bottom: 170px; }
+
+/* ---------- Radeau 3D : profil télé (?tv=1, SPEC.md §44) ----------
+   Plein écran (la barre du haut de l'appli disparaît : la télécommande ne l'atteint pas), rien d'important dans les 5 %
+   du bord (overscan : --r3d-tv-mh / --r3d-tv-mw, config.tv.marge), textes d'au moins --r3d-tv-texte (config.tv.texte)
+   pour être lus à 3 m, focus de la télécommande très visible. Le décor 3D, lui, remplit tout l'écran. */
+.screen.r3d-screen.r3d-tv { padding: 0; gap: 0; }
+.r3d-screen.r3d-tv > .topbar { display: none; }
+.r3d.r3d-tv { position: fixed; inset: 0; z-index: 5; min-height: 0; border-radius: 0; box-shadow: none; }
+.r3d-tv .r3d-hud { inset: var(--r3d-tv-mh) var(--r3d-tv-mw); }
+.r3d-tv .r3d-noms { inset: calc(-1 * var(--r3d-tv-mh)) calc(-1 * var(--r3d-tv-mw)); } /* les pseudos suivent l'image 3D entière */
+.r3d-tv .r3d-barre { top: 2.2cqh; left: 0; right: 2.5cqw; height: 1.3cqh; } /* le drapeau dépasse au-dessus de la barre */
+.r3d-tv .r3d-repere { width: 2.6cqh; height: 2.6cqh; }
+.r3d-tv .r3d-drapeau { width: 2.8cqh; }
+.r3d-tv .r3d-chrono, .r3d-tv .r3d-morts { top: 4.8cqh; font-size: max(var(--r3d-tv-texte), 3.6cqh); }
+.r3d-tv .r3d-morts { right: 0; }
+.r3d-tv .r3d-nom { font-size: max(var(--r3d-tv-texte), 2.8cqh); }
+.r3d-tv .r3d-menu { padding: var(--r3d-tv-mh) var(--r3d-tv-mw); }
+.r3d-tv .r3d-ecran-titre { padding: max(6cqh, var(--r3d-tv-mh)) max(6cqw, var(--r3d-tv-mw)); }
+.r3d-tv .r3d-titre { font-size: min(9.5cqw, 17cqh); }
+.r3d-tv .r3d-bandeau { font-size: 6cqh; }
+.r3d-tv .r3d-bouton { font-size: max(var(--r3d-tv-texte), 5cqh); }
+.r3d-tv .r3d-jouer { font-size: 7cqh; }
+.r3d-tv .r3d-retour { left: var(--r3d-tv-mw); bottom: var(--r3d-tv-mh); font-size: max(var(--r3d-tv-texte), 3.4cqh); }
+.r3d-tv .r3d-aide { font-size: max(var(--r3d-tv-texte), 3cqh); }
+.r3d-tv .r3d-etiquette, .r3d-tv .r3d-case-pret { font-size: max(var(--r3d-tv-texte), 3.2cqh); }
+.r3d-tv .r3d-temps span, .r3d-tv .r3d-record span, .r3d-tv .r3d-nouveau { font-size: max(var(--r3d-tv-texte), 3.2cqh); }
+.r3d-tv .r3d-temps b { font-size: 12cqh; }
+.r3d-tv .r3d-record b { font-size: 6cqh; }
+/* Focus de la télécommande : contour blanc épais + bord sombre, bouton agrandi (aussi quand le focus vient du code). */
+.r3d-tv .r3d-bouton:focus { outline: none; transform: skewX(-12deg) scale(1.12); background: var(--r3d-bandeau);
+  box-shadow: 0 0 0 .7cqh var(--r3d-texte), 0 0 0 1.3cqh var(--r3d-contour), 0 1cqh 2.4cqh rgba(0, 0, 0, .35); }
+.r3d-tv .r3d-retour:focus { outline: .6cqh solid var(--r3d-texte); outline-offset: .4cqh; background: var(--r3d-panneau-menu); }
+/* Pas de doigt ni de souris à la télé : ni joystick ni bouton « Péter » à l'écran (télécommande, clavier, manettes).
+   Outils de réglage (?debug=1) dans la zone de sécurité, sous le compteur de morts. */
+.r3d-tv .r3d-stick, .r3d-tv .r3d-pet { display: none; }
+.r3d-tv .r3d-lacher { left: var(--r3d-tv-mw); top: calc(var(--r3d-tv-mh) + 11cqh); }
+.r3d-tv .r3d-panneau { top: calc(var(--r3d-tv-mh) + 11cqh); right: var(--r3d-tv-mw); max-height: calc(100cqh - 2 * var(--r3d-tv-mh) - 11cqh); overflow: auto; }
+/* Diagnostic (?tv=1&debug=1) : en gros, en bas à gauche, dans la zone de sécurité. */
+.r3d-diag { position: absolute; left: var(--r3d-tv-mw, 12px); bottom: var(--r3d-tv-mh, 12px); z-index: 8; max-width: 50cqw; display: grid; gap: .2em;
+  padding: 1.2cqh 1.8cqw; border-radius: 1cqh; background: var(--r3d-panneau-menu, rgba(30, 32, 38, .78)); color: var(--r3d-texte, #fff);
+  font: 700 max(13px, 2.6cqh)/1.25 var(--r3d-f, system-ui, sans-serif); pointer-events: none; }
+.r3d-diag b { font-size: 2.4em; line-height: 1; font-variant-numeric: tabular-nums; }
+.r3d-diag small { font-size: .62em; font-weight: 500; opacity: .85; overflow-wrap: anywhere; }

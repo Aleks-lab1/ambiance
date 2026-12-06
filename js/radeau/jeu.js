@@ -56,16 +56,20 @@ const FILTRE_RADEAU = groupes(GROUPES.radeau, GROUPES.decor | GROUPES.obstacle);
 const FILTRE_HIPPO = groupes(GROUPES.hippo, GROUPES.decor | GROUPES.obstacle);
 
 
-export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = false, nbJoueurs = 1, hippos = null, ecran = 'jeu', onArrivee = () => {}, onPause = () => {} } = {}) {
+export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = false, tv = false, nbJoueurs = 1, hippos = null, ecran = 'jeu', onArrivee = () => {}, onPause = () => {} } = {}) {
   const R = await chargerPhysique();
-  const rendu = creerRendu(THREE, conteneur, cfg, { lite });
+  // Profil télé (?tv=1, SPEC.md §44) : le régulateur du rendu baisse résolution, distance, puis passe en mode allégé.
+  // Pas dans les tests automatiques (navigateur piloté, toujours lent) : ils passent par essaiTv().
+  const rendu = creerRendu(THREE, conteneur, cfg, { lite, tv, auto: !navigator.webdriver, onLeger: () => passerEnLeger() });
   const monde = creerMonde(R, cfg);
   const niveau = construireNiveau(cfg.parcours.niveau, { THREE, R, monde, scene: rendu.scene, cfg });
   const parcours = niveau.parcours, chemin = niveau.chemin; // départ, points de passage, arrivée : s (m) le long du chemin
   /** Point du chemin à s, décalé de d sur le côté ; prolongé en ligne droite avant le début et après la fin. */
-  const surChemin = (s, d = 0) => {
-    const p = chemin.a(s, d), hors = s < 0 ? s : s > chemin.longueur ? s - chemin.longueur : 0;
-    return { x: p.x + p.tx * hors, z: p.z + p.tz * hors, cap: p.cap, tx: p.tx, tz: p.tz };
+  const pointLu = {}; // objets réutilisés : aucune allocation par image (SPEC.md §44)
+  const surChemin = (s, d = 0, o = {}) => {
+    const p = chemin.a(s, d, pointLu), hors = s < 0 ? s : s > chemin.longueur ? s - chemin.longueur : 0;
+    o.x = p.x + p.tx * hors; o.z = p.z + p.tz * hors; o.cap = p.cap; o.tx = p.tx; o.tz = p.tz;
+    return o;
   };
   const visuel = creerRadeauVisuel(THREE, cfg);
   rendu.scene.add(visuel);
@@ -145,58 +149,63 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
   }
   function placerFormesHippos() {
     const H = cfg.obstacles.hippo;
-    joueurs.forEach((j, i) => {
-      if (vuAngles[i] === j.angle || !formesHippos[i]) return;
+    for (let i = 0; i < joueurs.length; i++) {
+      const j = joueurs[i];
+      if (vuAngles[i] === j.angle || !formesHippos[i]) continue;
       vuAngles[i] = j.angle;
-      const p = placeDessin(j.angle, cfg);
-      formesHippos[i].setTranslationWrtParent({ x: p.x, y: p.y + H.hauteur / 2, z: p.z });
-    });
+      const p = placeDessin(j.angle, cfg, placeH);
+      p.y += H.hauteur / 2;
+      formesHippos[i].setTranslationWrtParent(p);
+    }
   }
-  const qRadeau = new THREE.Quaternion(), centre = new THREE.Vector3(), tangente = new THREE.Vector3();
+  const qRadeau = new THREE.Quaternion(), centre = new THREE.Vector3(), tangente = new THREE.Vector3(), placeH = {};
+  // Lecture des contacts sans rien créer à chaque pas (SPEC.md §44) : fonctions faites une fois, état dans ces variables.
+  let pousse = 0, colH = null;
+  const pointH = (man) => {
+    for (let k = 0; k < man.numSolverContacts(); k++) {
+      const c = man.solverContactPoint(k);
+      pousse += (centre.x - c.x) * tangente.x + (centre.z - c.z) * tangente.z; // l'obstacle pousse le hippo de ce côté
+    }
+  };
+  const paireH = (autre) => { if (estObstacle(autre)) monde.contactPair(colH, autre, pointH); };
   const estObstacle = (c) => ((c.collisionGroups() >>> 16) & GROUPES.obstacle) !== 0;
   function pousseHippos(dt) {
     if (!formesHippos.length) return;
     const r = radeau.corps.rotation(), t = radeau.corps.translation(), H = cfg.obstacles.hippo;
     qRadeau.set(r.x, r.y, r.z, r.w);
-    joueurs.forEach((j, i) => {
-      const col = formesHippos[i];
-      if (!col) return;
-      const p = placeDessin(j.angle, cfg);
+    for (let i = 0; i < joueurs.length; i++) {
+      const j = joueurs[i], col = formesHippos[i];
+      if (!col) continue;
+      const p = placeDessin(j.angle, cfg, placeH);
       centre.set(p.x, p.y + H.hauteur / 2, p.z).applyQuaternion(qRadeau).add(t);
       tangente.set(Math.cos(j.angle), 0, -Math.sin(j.angle)).applyQuaternion(qRadeau); // sens où l'angle augmente
-      let pousse = 0;
-      monde.contactPairsWith(col, (autre) => {
-        if (!estObstacle(autre)) return;
-        monde.contactPair(col, autre, (man) => {
-          for (let k = 0; k < man.numSolverContacts(); k++) {
-            const c = man.solverContactPoint(k);
-            pousse += (centre.x - c.x) * tangente.x + (centre.z - c.z) * tangente.z; // l'obstacle pousse le hippo de ce côté
-          }
-        });
-      });
+      pousse = 0; colH = col;
+      monde.contactPairsWith(col, paireH);
       if (Math.abs(pousse) > 1e-3) j.angle = ecart(j.angle + (Math.sign(pousse) * cfg.obstacles.pousseHippo * dt) / Math.hypot(p.x, p.z));
-    });
+    }
   }
 
   // ---------- Les piques et l'éclatement (retours de l'utilisateur après la section 1, PROVISOIRE) ----------
   // Le radeau (ou un hippo : config.obstacles.piques.hippos) touche un obstacle à piques → il éclate : il disparaît en
   // morceaux lancés en l'air, les hippos sont projetés et tombent à l'eau ; au bout de config.obstacles.explosion.duree s,
   // retour au dernier point de passage (une mort de plus, le chrono continue). Rien de cela n'est visible dans la vidéo.
+  // Fonctions faites une fois (aucune allocation par pas, SPEC.md §44) ; l'état est dans ces variables.
+  let pique = false, colP = null, parP = '', typeP = '';
+  const contactP = (man) => {
+    if (pique) return;
+    for (let k = 0; k < man.numContacts(); k++) if (man.contactDist(k) <= cfg.obstacles.piques.contact) { pique = true; cause = { obstacle: typeP, par: parP }; return; }
+  };
+  const paireP = (autre) => {
+    if (pique) return;
+    const type = niveau.obstacles.tue(autre);
+    if (!type) return;
+    typeP = type; monde.contactPair(colP, autre, contactP);
+  };
+  const regarde = (col, par) => { if (pique || !col) return; colP = col; parP = par; monde.contactPairsWith(col, paireP); };
   function surLesPiques() {
-    const Pq = cfg.obstacles.piques, obs = niveau.obstacles;
-    let pique = false;
-    const regarde = (par) => (col) => {
-      if (pique || !col) return;
-      monde.contactPairsWith(col, (autre) => {
-        const type = obs.tue(autre);
-        if (pique || !type) return;
-        monde.contactPair(col, autre, (man) => {
-          for (let k = 0; k < man.numContacts(); k++) if (man.contactDist(k) <= Pq.contact) { pique = true; cause = { obstacle: type, par }; return; }
-        });
-      });
-    };
-    radeau.formes.forEach(regarde('radeau'));
-    if (Pq.hippos) formesHippos.forEach(regarde('hippo'));
+    pique = false;
+    for (let i = 0; i < radeau.formes.length; i++) regarde(radeau.formes[i], 'radeau');
+    if (cfg.obstacles.piques.hippos) for (let i = 0; i < formesHippos.length; i++) regarde(formesHippos[i], 'hippo');
     return pique;
   }
   let eclatement = null, eclatements = 0, cause = null; // cause : le dernier obstacle à piques touché, et par qui
@@ -332,7 +341,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     if (!chronoParti && joueurs.some((j) => j.pete)) chronoParti = true;
     if (chronoParti) chrono += dt;
     const t = radeau.corps.translation();
-    suivi = chemin.localiser(t.x, t.z, suivi.indice, 6);
+    suivi = chemin.localiser(t.x, t.z, suivi.indice, 6, suivi); // le même objet (suiviVue en est une copie à part)
     while (passes < parcours.points.length && suivi.s >= parcours.points[passes].s) passes++;
     if (t.y < niveau.eau(t.x, t.z) - cfg.parcours.chute) { mourir(); return; } // tombé hors du chenal
     if (suivi.s >= parcours.arrivee) { arrivee = true; mode = 'arrivee'; aSignaler = true; }
@@ -364,21 +373,21 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
 
   // Choc léger contre un mur (son seulement) : on lit les contacts calculés par Rapier, la physique ne change pas.
   // Un choc = un nouveau contact avec un mur, en arrivant assez vite vers lui (config.sons.choc).
-  function chocMur() {
-    const t = radeau.corps.translation();
-    let touche = false, approche = 0;
-    for (const col of radeau.formes) { // le radeau et son tube (les hippos ne comptent pas)
-      monde.contactPairsWith(col, (autre) => {
-        monde.contactPair(col, autre, (man) => {
-          for (let k = 0; k < man.numSolverContacts(); k++) {
-            const p = man.solverContactPoint(k), dx = p.x - t.x, dz = p.z - t.z, d = Math.hypot(dx, dz);
-            if (d < 0.5) continue; // contact par-dessous (sol) : pas un mur
-            touche = true;
-            approche = Math.max(approche, (vAvant.x * dx + vAvant.z * dz) / d); // vitesse vers le mur (ou l'obstacle), juste avant
-          }
-        });
-      });
+  // Fonctions faites une fois (aucune allocation par pas, SPEC.md §44) ; l'état est dans ces variables.
+  let touche = false, approche = 0, colC = null, tC = null;
+  const pointC = (man) => {
+    for (let k = 0; k < man.numSolverContacts(); k++) {
+      const p = man.solverContactPoint(k), dx = p.x - tC.x, dz = p.z - tC.z, d = Math.hypot(dx, dz);
+      if (d < 0.5) continue; // contact par-dessous (sol) : pas un mur
+      touche = true;
+      approche = Math.max(approche, (vAvant.x * dx + vAvant.z * dz) / d); // vitesse vers le mur (ou l'obstacle), juste avant
     }
+  };
+  const paireC = (autre) => monde.contactPair(colC, autre, pointC);
+  function chocMur() {
+    tC = radeau.corps.translation();
+    touche = false; approche = 0;
+    for (let i = 0; i < radeau.formes.length; i++) { colC = radeau.formes[i]; monde.contactPairsWith(colC, paireC); } // le radeau et son tube (les hippos ne comptent pas)
     const K = cfg.sons.choc;
     if (touche && !contre && approche >= K.vitesseMin && tempsPas - dernierChoc >= K.pause) {
       chocs++; dernierChoc = tempsPas;
@@ -389,8 +398,9 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
 
   // L'eau là où est le radeau (SPEC.md §32) : sur un toboggan, elle coule dans le sens du chenal (config.eau.courant) et
   // la pente fait glisser le radeau ; ailleurs, eau calme (rien). Objets réutilisés à chaque pas.
+  const lIci = {}, pIci = {};
   function eauIci() {
-    const t = radeau.corps.translation(), l = chemin.localiser(t.x, t.z, ici.indice, 6), p = chemin.a(l.s);
+    const t = radeau.corps.translation(), l = chemin.localiser(t.x, t.z, ici.indice, 6, lIci), p = chemin.a(l.s, 0, pIci);
     const vc = cfg.eau.courant.vitesse * p.courant, ga = (cfg.eau.pente * cfg.physique.gravite * -p.pente) / (1 + p.pente * p.pente);
     ici.indice = l.indice; ici.s = l.s; ici.vitesse = vc; ici.entrainement = cfg.eau.courant.entrainement * p.courant; ici.angle = (Math.atan(-p.pente) * 180) / Math.PI;
     ici.courant.x = p.tx * vc; ici.courant.z = p.tz * vc; ici.pente.x = p.tx * ga; ici.pente.z = p.tz * ga;
@@ -413,7 +423,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     const sec = info.immersion === 0;
     info = flottaison(radeau, cfg, portante, eauIci());
     // Chaque joueur glisse le long du bord (joystick gauche/droite) ; s'il pète, la poussée part de sa place.
-    joueurs.forEach((j, i) => { if (majJoueur(j, dt, cfg, lire(i), joueurs)) pousser(radeau.corps, cfg, j.angle); });
+    for (let i = 0; i < joueurs.length; i++) { const j = joueurs[i]; if (majJoueur(j, dt, cfg, lire(i), joueurs)) pousser(radeau.corps, cfg, j.angle); }
     if (!silence) sons.joueurs(joueurs, lu);
     peserTous(radeau.corps, cfg, joueurs, poids);
     placerFormesHippos();
@@ -462,17 +472,22 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
   }
   let camNeuve = true, rapproche = 1;
   /** Distance libre (m) du pivot vers la caméra (versCam, sur `dist` m) : jusqu'au premier obstacle touché par les rayons. */
+  const proches = [], touches = [], LIGNE = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]], COINS = [[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+  /** Premier obstacle touché par le rayon (distance), sans liste neuve à chaque image. */
+  const premierTouche = () => { touches.length = 0; rayons.intersectObjects(proches, true, touches); return touches.length ? touches[0].distance : -1; };
   function degage(dist) {
-    const G = cfg.camera.gene, proches = [];
-    for (const g of geneurs) if (g.c.distanceTo(pivot) < dist + g.r) proches.push(g.o);
+    const G = cfg.camera.gene;
+    proches.length = 0;
+    for (let i = 0; i < geneurs.length; i++) { const g = geneurs[i]; if (g.c.distanceTo(pivot) < dist + g.r) proches.push(g.o); }
     if (!proches.length) return dist;
     cote.crossVectors(versCam, cam.up).normalize(); dessus.crossVectors(cote, versCam).normalize();
     let f = 1;
-    for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    for (let n = 0; n < LIGNE.length; n++) {
+      const a = LIGNE[n][0], b = LIGNE[n][1];
       bout.copy(pivot).addScaledVector(versCam, dist).addScaledVector(cote, a * G.ecart[0]).addScaledVector(dessus, b * G.ecart[1]).sub(pivot);
       const l = bout.length(); rayons.set(pivot, bout.divideScalar(l)); rayons.far = l;
-      const t = rayons.intersectObjects(proches, true)[0];
-      if (t) f = Math.min(f, t.distance / l);
+      const t = premierTouche();
+      if (t >= 0) f = Math.min(f, t / l);
     }
     const libreD = f < 1 ? f * dist - G.marge : dist;
     // Un obstacle tout près de la caméra, dans l'image mais pas sur la ligne : rayons de la caméra vers les 4 coins de
@@ -480,10 +495,11 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     const tY = Math.tan((cam.fov * Math.PI) / 360), tX = tY * cam.aspect;
     pres.copy(pivot).addScaledVector(versCam, libreD);
     let avance = 0;
-    for (const [a, b] of [[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+    for (let n = 0; n < COINS.length; n++) {
+      const a = COINS[n][0], b = COINS[n][1];
       rayons.set(pres, bout.set(a * tX, b * tY, -1).normalize().applyQuaternion(cam.quaternion)); rayons.far = G.proche;
-      const t = rayons.intersectObjects(proches, true)[0];
-      if (t) avance = Math.max(avance, G.proche - t.distance);
+      const t = premierTouche();
+      if (t >= 0) avance = Math.max(avance, G.proche - t);
     }
     return libreD - avance;
   }
@@ -492,10 +508,11 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     const c = cfg.camera, largeur = Math.tan((cam.fov * Math.PI) / 360) * cam.aspect; // demi-largeur vue à 1 m
     return Math.max(c.distance, c.garderLarge / Math.max(0.05, largeur));
   }
+  const camArriere = {}, camIci = {};
   function camera(dt, pos, premier = false) {
     const c = cfg.camera, D = distanceCamera(), a = (c.angle * Math.PI) / 180;
-    suiviVue = chemin.localiser(pos.x, pos.z, suiviVue.indice, 6);
-    const arriere = surChemin(suiviVue.s - D * Math.cos(a), suiviVue.d), ici = surChemin(suiviVue.s);
+    suiviVue = chemin.localiser(pos.x, pos.z, suiviVue.indice, 6, suiviVue);
+    const arriere = surChemin(suiviVue.s - D * Math.cos(a), suiviVue.d, camArriere), ici = surChemin(suiviVue.s, 0, camIci);
     voulu.set(arriere.x, Math.max(pos.y, niveau.eau(pos.x, pos.z)) + D * Math.sin(a), arriere.z);
     const k = premier ? 1 : 1 - Math.exp(-c.souplesse * dt);
     libre.lerp(voulu, k);
@@ -666,10 +683,11 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
   // ---------- La boucle ----------
   let raf = 0, dernier = null, fini = false, vueFixe = null;
   const pos = new THREE.Vector3(), fessesMonde = new THREE.Vector3(), dehors = new THREE.Vector3(), vRadeau = new THREE.Vector3();
-  const tete = new THREE.Vector3(), tetes = [];
+  const tete = new THREE.Vector3(), tetes = [], placeI = {}, infoHud = { progression: 0, chrono: 0, tetes, morts: 0 };
   function image(ts) {
     if (fini) return;
     raf = requestAnimationFrame(image);
+    if (dernier != null && ts - dernier < rendu.intervalle()) return; // télé à 30 images/s stables : une image sur deux
     const dt = dernier == null ? 0 : (ts - dernier) / 1000;
     dernier = ts;
     if (mode === 'pause') { rendu.dessiner(); return; } // tout est figé : on redessine seulement (taille de l'écran qui change)
@@ -684,8 +702,8 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     // pas chassés, les mains sur le boudin. Ses fesses rougissent avec le gaz utilisé.
     let maj = false;
     const P = cfg.personnages, kPas = 1 - Math.exp(-10 * dt);
-    if (!eclatement) joueurs.forEach((j, i) => {
-      const place = placeDessin(j.angle, cfg), perso = persos[i], m = marche[i];
+    if (!eclatement) for (let i = 0; i < joueurs.length; i++) {
+      const j = joueurs[i], place = placeDessin(j.angle, cfg, placeI), perso = persos[i], m = marche[i];
       const glisse = ecart(j.angle - m.angle); m.angle = j.angle;
       const bouge = Math.abs(glisse) > 1e-5;
       if (bouge) {
@@ -711,7 +729,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
         const v = radeau.corps.linvel();
         nuages.lacher(point, dehors, vRadeau.set(v.x, 0, v.z), dt, i);
       }
-    });
+    }
     nuages.maj(dt, niveau.eau);
     ecume.maj(dt, pos, piedsMonde, niveau.eau);
     if (vueFixe) { cam.position.copy(visuel.localToWorld(cible.copy(vueFixe.position))); cam.lookAt(visuel.localToWorld(vise.copy(vueFixe.cible))); }
@@ -725,7 +743,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
       anneau.material.opacity = 0.8 * (1 - eclat);
     }
     if (hud) majHud(alpha);
-    if (rendu.mesure(dt) && surveilleAuto) surveille(rendu.qualite().fps);
+    if (rendu.mesure(dt) && surveilleAuto && !tv) surveille(rendu.qualite().fps); // à la télé : le régulateur du rendu s'en charge
     rendu.dessiner();
     majPanneau(dt);
   }
@@ -734,14 +752,16 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     visuel.updateMatrixWorld();
     cam.updateMatrixWorld();
     const w = rendu.canvas.clientWidth, hh = rendu.canvas.clientHeight, dessus = cfg.personnages.taille + 0.3;
-    persos.forEach((p, i) => {
+    for (let i = 0; i < persos.length; i++) {
+      const p = persos[i];
       p.groupe.getWorldPosition(tete); tete.y += dessus; tete.project(cam);
       const o = tetes[i] || (tetes[i] = {});
       o.x = ((tete.x + 1) / 2) * w; o.y = ((1 - tete.y) / 2) * hh; o.vu = tete.z > -1 && tete.z < 1 && p.groupe.visible;
-    });
+    }
     tetes.length = persos.length;
     const enCours = mode === 'jeu' && chronoParti && !arrivee ? alpha * cfg.physique.pasFixe : 0; // centièmes fluides entre deux pas
-    hud.maj({ progression: progression(suiviVue.s), chrono: chrono + enCours, tetes, morts });
+    infoHud.progression = progression(suiviVue.s); infoHud.chrono = chrono + enCours; infoHud.morts = morts;
+    hud.maj(infoHud); // le même objet à chaque image
   }
   const auRetour = () => { if (!document.hidden) { dernier = null; horloge.reprendre(); } };
   document.addEventListener('visibilitychange', auRetour);
@@ -802,6 +822,11 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     corps: () => radeau.corps,
     /** Tests : une mesure d'images/s, comme celles faites chaque seconde (mode allégé automatique). */
     mesureImages(fps) { surveille(fps); },
+    /** Réglages d'affichage (images/s, résolution, mode allégé ; à la télé : cran du régulateur). */
+    qualite: () => rendu.qualite(),
+    scene: rendu.scene, // outils de mesure (tests)
+    /** Tests du profil télé : passe des temps d'image (s) dans le régulateur → nombre de mesures faites. */
+    essaiTv: (liste) => rendu.essaiTv(liste),
     leger: () => ({ leger, auto: legerAuto }),
     /** Tests : état du son (contexte audio, muet, pets en cours, nombre de sons joués) et chocs contre un mur. */
     son: () => ({ ...sons.etat(), chocs }),

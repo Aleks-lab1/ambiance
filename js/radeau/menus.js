@@ -14,11 +14,18 @@ export function formatChrono(s) {
   return `${deux(m)}:${deux(sec)}.${deux(cc)}`;
 }
 
+/**
+ * Profil télé (SPEC.md §44) : seulement avec ?tv=1 dans l'adresse (ambiance.cheff.ch/?tv=1#/radeau ou #/radeau?tv=1),
+ * jamais deviné d'après le navigateur.
+ */
+export const profilTv = () => /[?&]tv=1\b/.test(location.search + location.hash);
+
 // Télés : même liste que index.html (mode allégé). Sur une télé, pas de « ESC Quitter » (pas de clavier).
 const TELE = /SmartTV|SMART-TV|Tizen|Web0S|WebOS|NetCast|HbbTV|BRAVIA|VIDAA|PhilipsTV|Viera|AFT[A-Z]|CrKey|GoogleTV|Android TV|AndroidTV|Roku|; TV\b/i;
 const media = (q) => typeof matchMedia === 'function' && matchMedia(q).matches;
 /** Type d'appareil : tactile (téléphone, tablette), ordinateur (souris), télé. */
 export function appareil() {
+  if (profilTv()) return { tele: true, tactile: false, ordinateur: false }; // télécommande : ni doigt, ni souris
   const tele = TELE.test(navigator.userAgent || '');
   const tactile = media('(pointer: coarse)') || (navigator.maxTouchPoints || 0) > 0;
   const ordinateur = !tele && media('(hover: hover) and (pointer: fine)');
@@ -26,8 +33,20 @@ export function appareil() {
 }
 
 const NOMS_TOUCHES = { ' ': 'Espace', Enter: 'Entrée', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓' };
-const nomTouche = (t) => NOMS_TOUCHES[t] || (t.length === 1 ? t.toUpperCase() : t);
-const cle = (e) => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
+const nomTouche = (t) => (t === 'Enter' && profilTv() ? 'OK' : NOMS_TOUCHES[t] || (t.length === 1 ? t.toUpperCase() : t));
+/** Nom de la touche (minuscule pour une lettre). OK d'une télécommande Android (code 23) = Entrée. */
+export const cle = (e) => (e.keyCode === 23 ? 'Enter' : e.key.length === 1 ? e.key.toLowerCase() : e.key);
+
+/**
+ * Touches de chaque joueur (config.commandes.clavier). Profil télé, un seul joueur : les flèches gauche / droite et OK
+ * de la télécommande (touches du joueur 2, inutilisées à un joueur) commandent aussi le joueur 1 (SPEC.md §44).
+ */
+export function touchesJoueurs(cfg, n) {
+  const C = cfg.commandes.clavier;
+  if (!(profilTv() && n === 1)) return C;
+  const a = C[0], b = C[1];
+  return [{ gauche: [...b.gauche, ...a.gauche], droite: [...b.droite, ...a.droite], pet: [...b.pet, ...a.pet] }, ...C.slice(1)];
+}
 
 /** Lettres du titre, une par une (elles ondulent comme sur l'eau). */
 function lettres(texte) {
@@ -102,7 +121,7 @@ export function creerMenus(zone, { cfg }) {
         if (touches && touches(e)) return true;
         if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { bouge(-1); return true; }
         if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { bouge(1); return true; }
-        if (e.key === 'Enter' || e.key === ' ') { if (!e.repeat) appuie(); return true; }
+        if (cle(e) === 'Enter' || e.key === ' ') { if (!e.repeat) appuie(); return true; }
         if (e.key === 'Escape') { if (!e.repeat && retour) retour(); return !!retour; }
         return false;
       },
@@ -141,7 +160,7 @@ export function creerMenus(zone, { cfg }) {
      * Tout le monde prêt → onFini(hippos) (hippos[i] = numéro du hippo du joueur i).
      */
     choix(n, { portraits, onFini, onRetour }) {
-      const H = cfg.personnages.hippos, L = H.length, C = cfg.commandes.clavier;
+      const H = cfg.personnages.hippos, L = H.length, C = touchesJoueurs(cfg, n);
       const joueurs = Array.from({ length: n }, () => ({ rejoint: false, hippo: -1, pret: false }));
       let fini = false;
       const pris = (c, sauf) => joueurs.some((j, k) => k !== sauf && j.rejoint && j.hippo === c);

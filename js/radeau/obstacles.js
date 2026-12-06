@@ -32,7 +32,9 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
     if (tuent.has(typeEnCours)) tueurs.set(c.handle, typeEnCours);
     return c;
   };
-  const qY = (a) => ({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) });
+  // Objets réutilisés à chaque pas (Rapier recopie la valeur tout de suite) : aucune allocation par image (SPEC.md §44).
+  const QY = { x: 0, y: 0, z: 0, w: 1 }, PLACE = { x: 0, y: 0, z: 0 };
+  const qY = (a) => { QY.y = Math.sin(a / 2); QY.w = Math.cos(a / 2); return QY; };
   const v = new THREE.Vector3(), q = new THREE.Quaternion(), m4 = new THREE.Matrix4(), un = new THREE.Vector3(1, 1, 1), haut = new THREE.Vector3(0, 1, 0);
 
   // Piques blanches : toutes dans un seul dessin (InstancedMesh), remplies à la fin.
@@ -675,7 +677,7 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
     };
     dessine(yAvant);
     return {
-      maj(t) { yAvant = yApres; yApres = dessous(t); corps.setNextKinematicTranslation({ x: p.x, y: centreY(yApres), z: p.z }); },
+      maj(t) { yAvant = yApres; yApres = dessous(t); PLACE.x = p.x; PLACE.y = centreY(yApres); PLACE.z = p.z; corps.setNextKinematicTranslation(PLACE); },
       dessin(alpha) { dessine(yAvant + (yApres - yAvant) * alpha); },
       /** Tests : hauteur du dessous du disque (m au-dessus de l'eau), rayon de la forme de collision, période. */
       etat() {
@@ -697,7 +699,7 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
     const amp = (ampDeg * Math.PI) / 180, beta = (P.ouverture * Math.PI) / 360; // beta : angle de chaque barre avec la verticale
     const bascule = (t) => amp * Math.sin(w * t + ph); // > 0 : le bas du « Λ » part vers la gauche du chenal
     const eul = new THREE.Euler(0, 0, 0, 'YXZ'), qq = new THREE.Quaternion();
-    const rot = (phi) => { qq.setFromEuler(eul.set(0, p.cap, phi, 'YXZ')); return { x: qq.x, y: qq.y, z: qq.z, w: qq.w }; };
+    const rot = (phi) => qq.setFromEuler(eul.set(0, p.cap, phi, 'YXZ')); // un Quaternion de Three (x, y, z, w) : Rapier le lit tel quel
     let fAvant = bascule(0), fApres = fAvant;
     const corps = monde.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(p.x, p.y + P.hauteur, p.z).setRotation(rot(fAvant)));
     const rCol = P.rayon + P.piques * 0.6, L = P.longueur;
@@ -767,7 +769,7 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
       tPhase = t;
       return amp * Math.sin(phase);
     };
-    const centre = (th) => ({ x: p.x + tx * P.bras * Math.sin(th), y: H - P.bras * Math.cos(th), z: p.z + tz * P.bras * Math.sin(th) });
+    const centre = (th, o = {}) => { o.x = p.x + tx * P.bras * Math.sin(th); o.y = H - P.bras * Math.cos(th); o.z = p.z + tz * P.bras * Math.sin(th); return o; };
     let thAvant = angle(0), thApres = thAvant;
     const corps = monde.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(centre(thAvant).x, centre(thAvant).y, centre(thAvant).z)
       .setRotation(qY(p.cap)));
@@ -812,8 +814,7 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
       /** Avant un pas (t = temps du monde à la fin du pas) : sa place à la fin de ce pas. */
       maj(t) {
         thAvant = thApres; thApres = angle(t);
-        const c = centre(thApres);
-        corps.setNextKinematicTranslation(c);
+        corps.setNextKinematicTranslation(centre(thApres, PLACE));
       },
       /** À chaque image : dessiné entre sa place d'avant et d'après le dernier pas (alpha : 0…1). */
       dessin(alpha) { dessine(thAvant + (thApres - thAvant) * alpha); },
