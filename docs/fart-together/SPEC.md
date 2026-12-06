@@ -2547,3 +2547,95 @@ images de la vidéo (P1 64 à 77,5 s, 2 et 4 images/s, gros plans), relues avec 
 - **P2 31 s** : est-ce bien un bras de croix, et pas un poteau à piques ?
 - **P2 21-41 s** : 2 bassins (pas de 3e) ?
 - **P2 43-47 s** : falaises grises, passage d'environ 2 radeaux, flèches du point 6 entre elles, pas de portique ?
+
+## 41. Section 7 : du point 6 au point 7 (étape 8), PROVISOIRE, à valider
+
+Retour de l'utilisateur sur la section 6 : rien de signalé → **section 6 inchangée**.
+
+### Relevé sur la vidéo (P2 44-67 s, images à 2 à 10 par seconde)
+- **Barre de progression** : 65,1 % à P2 45,5 s (point 6), **83,2 % à P2 65,5 s** (point 7). Elle avance d'environ 1 %
+  par seconde (trois fois plus vite qu'en section 6), sauf de **P2 61 à 63,5 s où elle ne bouge pas** (81,0 %) : le
+  radeau attend devant la balançoire.
+- **Décor** : celui du ciel (vide et nuages en dessous, piliers de roche roses avec des arbres de chaque côté), bord
+  turquoise, pas de mur vu. **Traînées blanches partout** de P2 47 à 66 s (courant), le chenal descend.
+- **Courbes** : à droite (P2 49-51 s), à gauche (P2 51-55 s), à droite (P2 56-60 s), puis ligne droite jusqu'au point 7.
+- **Rondins roses à piques** (P2 47,5-49,5 s) : un de chaque côté, couchés **en biais au bord**, à moitié au-dessus du
+  vide, leur bout dans l'eau vers l'aval ; vus de près pendant 1,6 s (10 images/s) : **aucun mouvement** (la rangée de
+  piques reste au même endroit).
+- **Grand marteau** (P2 49,6-52,4 s) : tête cylindrique (face avant gris foncé #515156 avec une croix rouge, tournée vers
+  l'amont ; corps rouge #a02b28 ; face arrière rouge hérissée de piques blanches, vue en passant à P2 52,4 s), long
+  manche orange #e17442 terminé par un bout turquoise #78c7b0. Il est **à gauche, juste au-delà du bord**, à l'extérieur
+  du virage à droite. Sur les 2,4 s où on le voit (de loin puis en passant à côté), **il ne bouge pas** : même place à
+  côté du chenal, manche toujours tourné vers le chenal.
+- **Grosses bouées rouges à piques** (anneau turquoise au ras de l'eau) : à droite (passée à P2 54,2 s), à gauche (P2
+  57,2 s), à droite (P2 60,5 s). Elles ne bougent pas par rapport au chenal.
+- **Barre à piques en balançoire** (P2 60-64 s) : barre rose à piques en travers, deux longs bras orange accrochés en
+  haut des piliers de chaque côté ; elle **descend vers l'eau puis remonte vers le radeau** et passe au-dessus de lui
+  (P2 63,8-64,2 s). C'est **le même objet que notre pendule** (vidéo P1 10-13 s). Panneau « … POINT » vu en haut,
+  derrière elle (P2 60,4-64 s).
+- **Point 7** (P2 64-66 s) : resserrement entre **deux blocs de rochers gris** (≈ 2 radeaux), flèches orange juste après.
+
+### Construit
+- **Chenal** (`parcours.js`, tous `ciel: true`, sans mur) : le morceau 110 (point 6) raccourci à 4,5 m (**point 6
+  inchangé**, 625,8 m), élargissement à **9 m** (≈ 3 radeaux, 5 m), 12 m droits (rondins), courbe à droite de 60°
+  (rayon 22 m, marteau), 5 m, courbe à gauche de 75° (rayon 22 m, bouée 1), 4 m, courbe à droite de 70° (rayon 22 m,
+  bouées 2 et 3), ligne droite de la balançoire (20 m), resserrement à **6 m** (2 m), 16 m entre les rochers. Vérifié
+  sur la carte : la section ne passe sur rien de ce qui est avant (15 m au moins).
+- **Toboggan** (morceaux 111 à 117, `toboggan: true`) : courant des toboggans (6,6 m/s) ; l'eau descend de **8 m**
+  (pentes de 3 à 5°). **Ligne droite de la balançoire et point 7** (morceaux 118 à 120) : traînées, mais **courant
+  faible** (`toboggan: 0.25`, ≈ 1,65 m/s, comme le chenal du ciel de la section 4), pour pouvoir l'attendre.
+- **Rondins** (type `rondin` de la section 3, longueur 4 m) : à gauche (`S[112] + 5`, en biais de −30°) et à droite
+  (`S[112] + 8`, +30°), centre à 0,5 m du bord : leur bout entre à 1,5 m dans l'eau, l'autre dépasse au-dessus du vide.
+- **Marteau** (nouveau type `marteau` d'`obstacles.js`, réglages `obstacles.marteau`, couleurs `marteau…` de
+  `COULEURS.obstacles`) : **fixe**, à gauche (`S[113] + 14`) ; tête de 2,2 m × 0,8 m de rayon, axe à 1,3 m au-dessus de
+  l'eau, 0,25 m au-delà du bord ; manche de 1,3 m vers le chenal ; 8 piques sur la face arrière. **La tête tue** (ajouté
+  à `piques.tuent`), le manche pousse.
+- **Bouées** (`grande`, 1,1 m de rayon) : à droite (`S[115] + 18`), à gauche (`S[117] + 10`), à droite (`S[117] + 24`),
+  centre à 2 m du bord (2,2 m pour la 3e).
+- **Balançoire** = le pendule (`type: 'pendule'`, mêmes réglages : bras 5 m, ± 110°, **9 s**), 13 m après le début de la
+  ligne droite ; barre de 8,1 m (largeur du chenal moins les marges).
+- **Point 7** à **751,0 m** (`S[ROC] + 1,5`, entre les rochers) : **portique** « POINT DE PASSAGE » (ses poteaux sortent
+  des rochers), flèches 1 m après, barre **83,2 %** (déjà dans `parcours.barre`). Rochers = les falaises du point 6.
+  Arrivée PROVISOIRE 14 m après (765,0 m). Section 7 : 125,2 m.
+
+### Essais courts (≈ 6 min de navigateur en tout, section 7 seulement)
+- **Sans pet** : lâché juste après le point 6, le radeau reste dans l'eau calme (4 m avant le toboggan) ; lâché un peu à
+  droite, il entre dans le toboggan et file à **6,7 m/s**, dérive vers l'extérieur des courbes et éclate sur la bouée 2.
+- **Pilote automatique, joueur seul** : en slalom entre les bouées (1,3 m de côté) à 6 m/s, il arrive devant la balançoire
+  en **18,9 s** (3 essais sur 3 ; vidéo : ≈ 15 s du point 6 à l'attente). **Tout droit au milieu** : il éclate sur la
+  bouée 1. À 8 m/s en slalom : il éclate aussi (il faut se retenir un peu).
+- **Marteau** : lâché 8 m avant, sans pet, à 3 m du milieu (le radeau frôle le bord gauche) : éclaté par le marteau ; à
+  1,5 m : rien. **Rondins** : à 1,2 m du milieu, éclaté ; au milieu, rien.
+- **Courant fort et balançoire** : avec le courant des toboggans jusqu'à la balançoire, un joueur seul qui pète contre le
+  courant avançait encore à 5 m/s (impossible d'attendre) → courant faible sur la ligne droite. Avec lui : un joueur
+  seul lancé à 6,7 m/s au début de la ligne droite **s'arrête 8,6 m avant la balançoire** en freinant, puis peut
+  attendre (il recule même un peu).
+- **Balançoire** (pilote automatique du test, joueur seul, départ arrêté 6,5 m avant à un moment au hasard) : **8 sur
+  10** passent (pendule de la section 4 : 14 sur 20) ; au mauvais moment, un hippo est fauché, le radeau éclate.
+- **Point 7** : barre 83,2 %, « retour au dernier point » au point 7. Posé à côté du toboggan : il tombe, une mort,
+  retour au point 6. Arrivée : les 7 points comptés.
+- Captures : départ du toboggan (rondins), marteau, bouées, balançoire au loin, rochers et portique du point 7.
+- **Pas lancé** : le test complet (demande). Bloc « section 7 » ajouté à `tests/local/radeau3d.test.cjs` (seul obstacle
+  qui bouge = la balançoire, descente, courant fort puis faible ; slalom qui arrive, tout droit qui éclate sur une
+  bouée ; marteau et rondins ; freinage avant la balançoire ; balançoire au bon et au mauvais moment ; point 7 ; chute) :
+  exécuté seul, il passe. Cas `balancoire` ajouté à `piloter`. Les vérifications qui comptaient 6 points de passage
+  comptent maintenant 7 ; celle de l'ordre de la section 4 ne regarde plus que le pendule d'avant le point 6.
+
+### Supposé (PROVISOIRE, à vérifier en jouant ou dans la vidéo)
+1. **Marteau fixe** : aucun mouvement vu en 2,4 s. Dans le vrai jeu, il balaie peut-être le chenal (le radeau serait
+   passé pendant qu'il était dehors). Taille, hauteur et place (juste au-delà du bord) estimées.
+2. **Courant faible devant la balançoire** (un quart du toboggan) : déduit de l'attente de 2,5 s de la vidéo.
+3. **Balançoire = notre pendule**, avec ses réglages (bras 5 m, 9 s) : dans la vidéo, les bras semblent plus longs
+   (accrochés en haut des piliers) ; rythme non mesurable (on n'en voit qu'un demi-balancement).
+4. Largeur 9 m (≈ 3 radeaux ; PARCOURS.md disait ≈ 4), longueurs, rayons (22 m), descente (8 m en tout).
+5. Rondins fixes, en biais à ± 30°, 4 m ; bouées fixes, 3 (et non plus), taille « grande ».
+6. Portique du point 7 au niveau des rochers (le panneau est vu de loin, sans ses poteaux) ; texte « POINT DE PASSAGE »
+   comme aux points 1 à 3 (et non « CHECK POINT »).
+
+### À vérifier dans la vidéo
+- **P2 49,6-52,4 s** : le marteau bouge-t-il (balaie-t-il le chenal) ? Si oui : dans quel sens, et en combien de temps ?
+- **P2 47,5-49,5 s** : les rondins sont-ils bien fixes, posés en biais au bord ?
+- **P2 52-61 s** : 3 grosses bouées (droite, gauche, droite) ?
+- **P2 60-64 s** : la balançoire est-elle bien le même objet que le pendule du début (P1 10-13 s) ?
+- **P2 61-63,5 s** : le radeau attend-il vraiment (courant faible) ou les joueurs pètent-ils contre un courant fort ?
+- **P2 64-66 s** : y a-t-il un portique au point 7, et où (au niveau des rochers ou avant) ?

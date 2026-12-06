@@ -206,6 +206,10 @@ obstacles, décor et points de passage.
     **long bras orange** accroché en haut des berges ; elle **descend vers l'eau et remonte** devant le radeau.
 - **Point 7** (P2 64-65) : resserrement entre **deux rochers gris** (≈ 2 radeaux), flèches orange, portique « CHECK POINT »
   (lettres vues derrière la balançoire à P2 60-61).
+- **Relevé de près (SPEC.md §41)** : le marteau **ne bouge pas** pendant les 2,4 s où on le voit (P2 49,6-52,4 : tête
+  juste au-delà du bord gauche, face à croix vers l'amont, face arrière à piques), « balaie le chenal » ci-dessus n'est
+  donc pas vu [?] ; rondins et 3 bouées (droite, gauche, droite) fixes ; la balançoire est le même objet que le pendule
+  (P1 10-13) ; le radeau l'attend ≈ 2,5 s (P2 61-63,5 : barre arrêtée à 81,0 %) ; point 7 atteint à P2 65,5 (83,2 %).
 
 ### Section 8 : du point 7 à l'arrivée (jeu 148 → 163,7 s, P2 65 → 80 ; barre 83,2 → 100 %, 16 s)
 

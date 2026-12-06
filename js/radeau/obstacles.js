@@ -142,6 +142,42 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
       for (const b of blocs) for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(b.matrixWorld); pts.push(v.x, v.y, v.z); }
       const d = R.ColliderDesc.convexHull(new Float32Array(pts));
       if (d) coll(d);
+    } else if (o.type === 'marteau') {
+      // Grand marteau (vidéo P2 49-52 s), FIXE (on ne le voit pas bouger) : tête couchée dans le sens du chenal, juste
+      // au-delà du bord de l'eau (`cote`), à hauteur des hippos ; face avant gris foncé à croix rouge vers l'amont, corps
+      // rouge, face arrière à piques ; manche orange vers le chenal, bout turquoise. La tête tue, le manche pousse.
+      const M = O.marteau, cote = o.cote || 1, p0 = chemin.a(o.s), p = chemin.a(o.s, p0.dc + cote * (p0.largeur / 2));
+      const [Lt, Rt] = M.tete, [Lm, Rm] = M.manche, xt = cote * (M.ecart + Rt); // repère du groupe : x = à gauche, z = vers l'avant
+      const gr = new THREE.Group(); gr.position.set(p.x, p.y + M.hauteur, p.z); gr.rotation.y = p.cap; scene.add(gr); objets.push(gr);
+      gr.userData.obstacle = 'marteau';
+      const piece = (g, couleur, x, y, z) => { const m = new THREE.Mesh(geo(g), mat(couleur)); m.position.set(x, y, z); gr.add(m); return m; };
+      const avant = Lt * 0.38; // épaisseur de la face avant gris foncé
+      piece(new THREE.CylinderGeometry(Rt, Rt, Lt - avant, 16).rotateX(Math.PI / 2), K.marteauRouge, xt, 0, avant / 2);
+      piece(new THREE.CylinderGeometry(Rt * 1.02, Rt * 1.02, avant, 16).rotateX(Math.PI / 2), K.marteauTete, xt, 0, -(Lt - avant) / 2);
+      for (const [w, h] of [[Rt * 1.15, Rt * 0.42], [Rt * 0.42, Rt * 1.15]]) piece(new THREE.BoxGeometry(w, h, 0.06), K.marteauRouge, xt, 0, -Lt / 2 - 0.02);
+      const xm = xt - cote * (Rt + Lm / 2); // milieu du manche (il part de la tête vers le chenal)
+      piece(new THREE.CylinderGeometry(Rm, Rm, Lm + Rt, 8).rotateZ(Math.PI / 2), K.marteauManche, xm + cote * Rt / 2, 0, 0);
+      piece(new THREE.SphereGeometry(M.bout, 12, 8), K.marteauBout, xt - cote * (Rt + Lm), 0, 0).scale.set(1.25, 0.8, 1);
+      // Piques de la face arrière (vidéo P2 52,4 s) : une au centre, un anneau autour.
+      const pr = [], arr = new THREE.Vector3(0, 0, 1);
+      q.setFromUnitVectors(haut, arr);
+      for (const [r, n] of [[0, 1], [Rt * 0.6, 7]]) {
+        for (let k = 0; k < n; k++) {
+          const a = (k / n) * Math.PI * 2;
+          pr.push(m4.clone().compose(new THREE.Vector3(xt + r * Math.cos(a), r * Math.sin(a), Lt / 2 + M.piques / 2), q.clone(), new THREE.Vector3(M.piqueRayon, M.piques, M.piqueRayon)));
+        }
+      }
+      const pp = new THREE.InstancedMesh(geoCone, mat(K.pique), pr.length);
+      pr.forEach((mm, i) => pp.setMatrixAt(i, mm)); pp.computeBoundingSphere(); gr.add(pp);
+      // Collisions, dans le repère du monde : la tête (cylindre couché dans le sens du chenal), puis le manche (sans piques).
+      gr.updateMatrixWorld(true);
+      const e = new THREE.Euler(), cTete = gr.localToWorld(new THREE.Vector3(xt, 0, M.piques * 0.2));
+      q.setFromEuler(e.set(Math.PI / 2, p.cap, 0, 'YXZ'));
+      coll(R.ColliderDesc.cylinder(Lt / 2 + M.piques * 0.2, Rt).setTranslation(cTete.x, cTete.y, cTete.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }));
+      typeEnCours = '';
+      const cManche = gr.localToWorld(new THREE.Vector3(xt - cote * (Rt + Lm / 2), 0, 0));
+      q.setFromEuler(e.set(0, p.cap, Math.PI / 2, 'YXZ'));
+      coll(R.ColliderDesc.capsule(Lm / 2, Math.max(Rm, M.bout)).setTranslation(cManche.x, cManche.y, cManche.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }));
     } else if (o.type === 'bouee') {
       // Bouée rouge à piques blanches, anneau vert à la base et petit bout vert dessus, posée sur l'eau, fixe (réponse 9).
       const B = O.bouee, p = ou(o), r = B[o.taille] || B.moyenne, y0 = p.y + B.hauteur;

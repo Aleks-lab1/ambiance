@@ -72,6 +72,8 @@ function piloter(page, cas, phi) {
       portes: () => { const l = ob().filter((q) => q.type === 'porte'); return { ref: () => ob().filter((q) => q.type === 'porte')[0], kind: 'zero', s0: l[0].s - 6, sFin: l[l.length - 1].s + 5, ligne: [[0, 0], [1e4, 0]] }; },
       plaqueA: () => { const r = () => ob().filter((q) => q.type === 'plaque')[0]; return { ref: r, kind: 'plaque', s0: r().s - 6, sFin: r().s + 3, ligne: [[0, 2], [1e4, 2]] }; },
       pendule: () => { const r = () => ob().find((q) => q.type === 'pendule'); return { ref: r, kind: 'zero', s0: r().s - 6.5, sFin: r().s + 7, ligne: [[0, 0], [1e4, 0]] }; },
+      // Section 7 (SPEC.md §41) : la balançoire = le même pendule, au bout du toboggan (courant faible devant elle).
+      balancoire: () => { const r = () => ob().filter((q) => q.type === 'pendule').pop(); return { ref: r, kind: 'zero', s0: r().s - 6.5, sFin: r().s + 7, ligne: [[0, 0], [1e4, 0]] }; },
     };
     const { ref, kind, s0, sFin, ligne, vise = 4, vitesse = 8 } = defs[cas]();
     const dv = (s) => { for (let i = 1; i < ligne.length; i++) if (s <= ligne[i][0]) { const [a0, b0] = ligne[i - 1], [a1, b1] = ligne[i]; return b0 + ((b1 - b0) * (s - a0)) / (a1 - a0 || 1); } return ligne[ligne.length - 1][1]; };
@@ -424,7 +426,7 @@ run(async () => {
 
   // ---------- Le parcours de la démo, section 1 (SPEC.md §29, PROVISOIRE) ----------
   const parc = await page.evaluate(() => ({ n: window.__radeau.niveau(), c: window.__radeau.course() }));
-  check(parc.n.murs > 20 && parc.n.obstacles >= 20 && parc.n.longueur > parc.c.ligne && parc.c.points.length === 6 && parc.c.points[1] > parc.c.points[0] + 50 && parc.c.points[2] > parc.c.points[1] + 50,
+  check(parc.n.murs > 20 && parc.n.obstacles >= 20 && parc.n.longueur > parc.c.ligne && parc.c.points.length === 7 && parc.c.points[1] > parc.c.points[0] + 50 && parc.c.points[2] > parc.c.points[1] + 50,
     `chenal de ${parc.n.longueur.toFixed(0)} m (${parc.n.murs} formes de berge), ${parc.n.obstacles} obstacles, points de passage 1, 2 et 3 à ${parc.c.points.map((s) => s.toFixed(1)).join(', ')} m`, parc);
   // Pendule (retours après la section 1) : rondin à piques EN TRAVERS du chenal, qui balance d'AVANT en ARRIÈRE (dans le
   // sens du chenal) et monte très haut aux deux bouts ; on passe dessous au bon moment, même seul.
@@ -651,7 +653,7 @@ run(async () => {
   const sec4 = await page.evaluate(() => {
     const j = window.__radeau, ch = j.chemin, c = j.course(), ob = j.obstacles(), P = c.points;
     let ciel = null; for (let s = P[2]; s < c.ligne; s += 0.25) if (ch.a(s).ciel) { ciel = s; break; }
-    const pend = ob.filter((o) => o.type === 'pendule'), croix1 = ob.filter((o) => o.type === 'croix' && o.s < P[0]);
+    const pend = ob.filter((o) => o.type === 'pendule' && o.s < P[5]), croix1 = ob.filter((o) => o.type === 'croix' && o.s < P[0]);
     const plaques = ob.filter((o) => o.type === 'plaque').map((o) => ({ s: o.s, cote: o.cote, poteau: ch.localiser(o.x, o.z, 0, 1e4).d }));
     return { P, ligne: c.ligne, ciel, pend: pend.map((o) => o.s), croix1: croix1.map((o) => { const l = ch.localiser(o.x, o.z, 0, 1e4); return { s: o.s, d: l.d, dc: l.dc, largeur: l.largeur, bras: o.bras }; }), plaques };
   });
@@ -872,6 +874,75 @@ run(async () => {
   check(sec6.falaise.eclatements === 0 && sec6.falaise.morts === 0 && sec6.falaise.dmax < sec6.falaise.largeur / 2 - 1,
     `falaise grise : le radeau poussé contre elle s'arrête (d ≤ ${sec6.falaise.dmax.toFixed(2)} m), sans éclater ni tomber`, sec6.falaise);
   check(sec6.chute && Math.abs(sec6.chute.s) < 1, 'à côté du bassin 1 : il tombe (une mort), retour au point 5', sec6.chute);
+  // Section 7 (SPEC.md §41) : toboggan du ciel en descente au courant fort, rondins et marteau fixes au bord, grosses
+  // bouées en slalom, balançoire (le pendule) au courant faible, point 7 entre deux rochers.
+  const sec7 = await page.evaluate(async () => {
+    const { PARCOURS } = await import('/js/radeau/parcours.js');
+    const j = window.__radeau, pts = j.course().points, out = {}, T = 1 / 60, ch = j.chemin, p6 = pts[5], p7 = pts[6];
+    const ecart = (a) => ((a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+    out.mobiles = j.obstacles().filter((o) => o.s > p6 && o.s < p7).map((o) => o.type).join(',');
+    const bal = j.obstacles().filter((o) => o.type === 'pendule').pop();
+    out.eau = { haut: ch.a(p6).y, bas: ch.a(bal.s).y, courant: ch.a(p6 + 40).courant, courantBal: ch.a(bal.s).courant, largeur: ch.a(p6 + 40).largeur };
+    // Pilote : suit une ligne décalée de off(s) m (+ = à gauche) à la vitesse v ; s'arrête 8 m avant la balançoire.
+    const bs = PARCOURS.obstacles.filter((o) => o.type === 'bouee' && o.s > p6).map((o) => { const a = ch.a(o.s); return { s: o.s, d: a.dc + o.cote * (a.largeur / 2 - o.bord) }; });
+    const toboggan = (amp, v) => {
+      const off = (s) => bs.reduce((acc, b) => { const u = (s - b.s) / 9; return acc + (Math.abs(u) < 1 ? -Math.sign(b.d) * amp * Math.cos(u * Math.PI / 2) ** 2 : 0); }, 0);
+      j.recommencer(); j.commande({ x: 0, pete: false }); j.placerJoueur(Math.PI); j.placerRadeau(p6 + 1, 0, 0.05); j.simuler(0.5);
+      let vmax = 0; const e0 = j.course().eclatements, m0 = j.course().morts;
+      for (let t = 0; t < 40; t += T) {
+        const c = j.course(), e = j.etat(), sv = c.s + 5, p = ch.a(sv, off(sv)), ici = ch.a(c.s, off(c.s)), dlat = (e.x - ici.x) * ici.nx + (e.z - ici.z) * ici.nz;
+        const l = Math.hypot(p.x - e.x, p.z - e.z) || 1, ux = ((p.x - e.x) / l) * v - e.vx - ici.nx * dlat * 1.5, uz = ((p.z - e.z) / l) * v - e.vz - ici.nz * dlat * 1.5;
+        const q = j.corps().rotation(), cap = Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.x * q.x));
+        const d = ecart(Math.atan2(-(ux * Math.cos(cap) - uz * Math.sin(cap)), -(ux * Math.sin(cap) + uz * Math.cos(cap))) - j.joueur().angle);
+        j.commande({ x: Math.max(-1, Math.min(1, d * 3)), pete: Math.hypot(ux, uz) > 0.25 && Math.abs(d) < 0.6 }); j.simuler(T);
+        vmax = Math.max(vmax, Math.hypot(e.vx, e.vz));
+        const c2 = j.course();
+        if (c2.eclatements > e0) { j.commande({ x: 0, pete: false }); return { res: 'éclaté', cause: j.eclatement().cause.obstacle, vmax }; }
+        if (c2.morts > m0) return { res: 'tombé', vmax };
+        if (c2.s > bal.s - 8) { j.commande({ x: 0, pete: false }); return { res: 'arrivé', t, vmax }; }
+      }
+      return { res: 'trop lent', vmax };
+    };
+    out.slalom = toboggan(1.3, 6); out.toutDroit = toboggan(0, 6);
+    // Marteau (fixe, à gauche) et rondins : lâché sans pet, le courant l'emporte.
+    const lache = (nom, ds, d) => {
+      const o = PARCOURS.obstacles.find((q) => q.type === nom && q.s > p6);
+      j.recommencer(); j.commande({ x: 0, pete: false }); j.placerJoueur(-Math.PI / 2); j.placerRadeau(o.s + ds, d, 0.05);
+      const e0 = j.course().eclatements, m0 = j.course().morts;
+      for (let t = 0; t < 4; t += 1 / 30) { j.simuler(1 / 30); const c = j.course(); if (c.eclatements > e0) return j.eclatement().cause.obstacle; if (c.morts > m0) return 'tombé'; }
+      return 'rien';
+    };
+    out.marteau = { bord: lache('marteau', -8, 3), milieu: lache('marteau', -8, 1.5) };
+    out.rondin = { bord: lache('rondin', -6, 1.2), milieu: lache('rondin', -6, 0) };
+    // Sortie du toboggan : lancé à 6,7 m/s au début de la ligne droite, le joueur de l'avant freine et s'arrête avant la balançoire.
+    const S0 = ch.a(bal.s - 13);
+    j.recommencer(); j.commande({ x: 0, pete: false }); j.placerJoueur(0); j.placerRadeau(bal.s - 13.5, 0, 0.05); j.simuler(0.3);
+    j.corps().setLinvel({ x: S0.tx * 6.7, y: 0, z: S0.tz * 6.7 }, true);
+    for (let t = 0; t < 4 && out.arret == null; t += T) { j.commande({ x: 0, pete: true }); j.simuler(T); const e = j.etat(); if (Math.hypot(e.vx, e.vz) < 0.8) out.arret = j.course().s - bal.s; }
+    j.commande({ x: 0, pete: false });
+    // Point 7 : barre, puis retour au point 7.
+    j.recommencer(); j.placerJoueur(Math.PI); j.placerRadeau(p7 - 3, 0, 0.05);
+    for (let t = 0; t < 6 && !out.p7; t += T) { j.commande({ x: 0, pete: true }); j.simuler(T); const c = j.course(); if (c.passes >= 7) out.p7 = { barre: c.progression }; }
+    j.commande({ pete: false }); j.retour(); j.simuler(0.5); out.retour = j.course().s - p7;
+    // Posé à côté du toboggan : il tombe dans le vide = une mort, retour au point 6.
+    j.recommencer(); const m0 = j.course().morts; j.placerRadeau(p6 + 40, 9, 0.3);
+    for (let t = 0; t < 8 && !out.chute; t += 0.1) { j.simuler(0.1); if (j.course().morts > m0) out.chute = { s: j.course().s - p6 }; }
+    j.recommencer();
+    return out;
+  });
+  check(sec7.mobiles === 'pendule' && sec7.eau.haut - sec7.eau.bas > 5 && sec7.eau.courant === 1 && sec7.eau.courantBal === 0.25 && sec7.eau.largeur === 9,
+    `section 7 : toboggan de ${sec7.eau.largeur} m qui descend de ${(sec7.eau.haut - sec7.eau.bas).toFixed(1)} m au courant fort, balançoire au courant faible, seul obstacle qui bouge : ${sec7.mobiles}`, sec7.eau);
+  check(sec7.slalom.res === 'arrivé' && sec7.slalom.vmax > 5.5 && sec7.toutDroit.res === 'éclaté' && sec7.toutDroit.cause === 'bouee',
+    `toboggan à ${sec7.slalom.vmax.toFixed(1)} m/s : en slalom entre les bouées, il arrive devant la balançoire (${sec7.slalom.t && sec7.slalom.t.toFixed(1)} s) ; tout droit, il éclate sur une bouée`, sec7);
+  check(sec7.marteau.bord === 'marteau' && sec7.marteau.milieu === 'rien' && sec7.rondin.bord === 'rondin' && sec7.rondin.milieu === 'rien',
+    'marteau fixe à gauche et rondins au bord : on éclate en les frôlant, pas au milieu', sec7);
+  check(sec7.arret != null && sec7.arret < -3, `sortie du toboggan : le joueur de l'avant freine, arrêté ${sec7.arret != null && (-sec7.arret).toFixed(1)} m avant la balançoire`, sec7.arret);
+  const balBon = await piloter(page, 'balancoire', 0.5), balMauvais = await piloter(page, 'balancoire', 0.25);
+  check(balBon.res === 'passé' && balMauvais.res === 'éclaté' && balMauvais.cause && balMauvais.cause.obstacle === 'pendule',
+    `balançoire : un joueur seul passe au bon moment (${balBon.res}), éclate au mauvais (${balMauvais.res})`, { balBon, balMauvais });
+  check(sec7.p7 && Math.abs(sec7.p7.barre - cfg.parcours.barre[6]) < 0.01 && Math.abs(sec7.retour) < 1.5,
+    `point 7 : barre ${sec7.p7 && (sec7.p7.barre * 100).toFixed(1)} %, retour au point 7`, sec7);
+  check(sec7.chute && Math.abs(sec7.chute.s) < 1, 'à côté du toboggan : il tombe (une mort), retour au point 6', sec7.chute);
   // Captures : la lagune (plaques), puis l'entonnoir du ciel.
   await page.evaluate((s) => window.__radeau.placerRadeau(s - 7, 1.5, 0.05), plA.s);
   await W(1500);
@@ -964,7 +1035,7 @@ run(async () => {
     zone: await pu.locator('.r3d').evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.right, r.bottom]; }),
     course: await moteur(() => window.__radeau.course()),
   };
-  check(hud.coches === 7 && hud.drapeau === 1 && hud.course.barre.length === 7 && hud.course.points.length === 6
+  check(hud.coches === 7 && hud.drapeau === 1 && hud.course.barre.length === 7 && hud.course.points.length === 7
     && hud.course.points[0] > hud.course.depart && hud.course.points.every((s, i) => i === 0 || s > hud.course.points[i - 1]) && hud.course.points[2] < hud.course.ligne,
     `barre de progression en 8 parties (7 traits, drapeau à damier au bout) ; points de passage 1, 2 et 3 construits à ${hud.course.points.map((s) => s.toFixed(1)).join(', ')} m du départ du chenal, arrivée PROVISOIRE à ${hud.course.ligne.toFixed(1)} m`, hud.course);
   check(hud.chrono === '00:00.00' && !hud.course.parti, 'chrono à 00:00.00 tant que personne n\'a pété', hud);

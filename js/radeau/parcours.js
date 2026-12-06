@@ -1,5 +1,5 @@
 // Jeu du radeau : le parcours de la DÉMO (docs/fart-together/PARCOURS.md), construit section par section.
-// Pour l'instant : SECTIONS 1 à 6 (du départ au point de passage 6, entre les deux falaises grises de la vidéo P2 46 s),
+// Pour l'instant : SECTIONS 1 à 7 (du départ au point de passage 7, entre les deux rochers gris de la vidéo P2 65 s),
 // puis une arrivée PROVISOIRE (le reste viendra section par section, après validation).
 // Ordre des obstacles : celui de la vidéo, sauf le pendule, déplacé de la section 1 à la section 4 à la demande de
 // l'utilisateur (difficulté progressive, SPEC.md §33) et remplacé en section 1 par une croix dans une baie.
@@ -191,7 +191,26 @@ export const PARCOURS = {
     { droit: 2.5, largeur: 7.5, ciel: true },                // 107 : l'eau s'élargit (≈ 2,5 radeaux, P2 43,5-44 s)
     { droit: 3, ciel: true },                                // 108 : élargissement
     { droit: 1.5, largeur: 6, ciel: true },                  // 109 : se resserre entre les falaises (≈ 2 radeaux, P2 46 s)
-    { droit: 16, ciel: true, falaises: true },               // 110 : falaises, point 6 (flèches, P2 46,5 s), arrivée PROVISOIRE
+    { droit: 4.5, ciel: true, falaises: true },              // 110 : falaises, point 6 (flèches, P2 46,5 s)
+    // ==== SECTION 7 : du point 6 au point 7 (vidéo P2 46-66 s, jeu 128 → 148 s ; SPEC.md §41) ====
+    // Grand toboggan du ciel (≈ 3 radeaux, sans mur, vide de chaque côté, piliers de roche avec des arbres) : traînées
+    // blanches partout (courant des toboggans) et descente, trois grandes courbes (droite P2 49-51, gauche P2 51-55,
+    // droite P2 56-60), puis la ligne droite de la balançoire et le resserrement entre deux rochers gris du point 7.
+    // Longueurs, rayons, descentes et largeurs PROVISOIRES (vidéo : 21,5 s dont ≈ 2,5 s d'attente devant la balançoire).
+    { droit: 5, largeur: 9, toboggan: true, descente: 0.5, ciel: true },  // 111 : l'eau s'élargit, le courant commence (P2 47 s)
+    { droit: 12, toboggan: true, descente: 1, ciel: true },               // 112 : rondins roses au bord (P2 47,5-49,5 s)
+    { virage: -60, rayon: 22, toboggan: true, descente: 2, ciel: true },  // 113 : à droite, marteau à gauche (P2 49-52 s)
+    { droit: 5, toboggan: true, descente: 0.5, ciel: true },              // 114
+    { virage: 75, rayon: 22, toboggan: true, descente: 2, ciel: true },   // 115 : à gauche, bouée à droite (P2 52-55 s)
+    { droit: 4, toboggan: true, ciel: true },                             // 116
+    { virage: -70, rayon: 22, toboggan: true, descente: 2, ciel: true },  // 117 : à droite, bouées (P2 56-60 s)
+    // Ligne droite de la balançoire : encore des traînées, mais le radeau de la vidéo l'attend ≈ 2,5 s sans avancer
+    // (P2 61-63,5 s : la barre de progression ne bouge pas) ; avec le courant fort des toboggans, un joueur seul qui pète
+    // contre le courant avance encore à 5 m/s. Courant faible (un quart, comme le chenal du ciel de la section 4) :
+    // PROVISOIRE.
+    { droit: 20, toboggan: 0.25, ciel: true, balancoire: true },          // 118 : ligne droite de la balançoire (P2 60-64 s)
+    { droit: 2, largeur: 6, toboggan: 0.25, ciel: true },                 // 119 : se resserre entre les rochers (≈ 2 radeaux)
+    { droit: 16, toboggan: 0.25, ciel: true, rochers: true },             // 120 : rochers gris, point 7 (P2 65,5 s), arrivée PROVISOIRE
   ],
   depart: 3,             // le radeau est lâché ici (s, m), au milieu du bassin
   titre: 11,             // écran titre : le radeau est posé ici, juste après le portique « DÉPART » (qu'on voit derrière lui)
@@ -202,7 +221,8 @@ export const PARCOURS = {
     { s: 0, nom: 'point 3', portique: true, fleches: -1 },
     { s: 0, nom: 'point 4', portique: false, fleches: 0 }, // s calculés plus bas ; point 4 : flèches sur l'eau, pas de portique vu (P1 82-83 s)
     { s: 0, nom: 'point 5', portique: false, fleches: 0 }, // point 5 : flèches sur l'eau, pas de portique vu (P2 19-20 s)
-    { s: 0, nom: 'point 6', portique: false, fleches: 0 }], // point 6 : flèches entre les falaises grises, pas de portique (P2 46,5 s)
+    { s: 0, nom: 'point 6', portique: false, fleches: 0 }, // point 6 : flèches entre les falaises grises, pas de portique (P2 46,5 s)
+    { s: 0, nom: 'point 7', portique: true, fleches: 1 }], // point 7 : portique (panneau vu de loin, P2 60-64 s) et flèches après les rochers (P2 65,5 s)
   fleches: [],           // flèches orange sur l'eau (s) : juste après le départ et à chaque point (calculées plus bas)
   arrivee: 0,            // PROVISOIRE : fin de la partie construite (s), calculée plus bas
   obstacles: [],         // rempli plus bas (il faut connaître les s de chaque morceau)
@@ -222,8 +242,10 @@ PARCOURS.points[4].s = S[70] + 3;                   // après le dernier virage 
 const B1 = PARCOURS.chenal.findIndex((m) => m.bassin === 1), B2 = PARCOURS.chenal.findIndex((m) => m.bassin === 2);
 const FAL = PARCOURS.chenal.findIndex((m) => m.falaises);
 PARCOURS.points[5].s = S[FAL] + 1.5;                // entre les deux falaises grises (vidéo P2 46,5 s)
+const BAL = PARCOURS.chenal.findIndex((m) => m.balancoire), ROC = PARCOURS.chenal.findIndex((m) => m.rochers);
+PARCOURS.points[6].s = S[ROC] + 1.5;                // entre les deux rochers gris (vidéo P2 65,5 s)
 PARCOURS.fleches = [S[2] + 0.5, ...PARCOURS.points.map((p) => p.s + p.fleches)];
-PARCOURS.arrivee = PARCOURS.points[5].s + 14;       // PROVISOIRE : 14 m après le point 6 (la section 7 viendra ensuite)
+PARCOURS.arrivee = PARCOURS.points[6].s + 14;       // PROVISOIRE : 14 m après le point 7 (la section 8 viendra ensuite)
 
 PARCOURS.obstacles = [
   // 1a. Poteaux de bambou plantés dans l'eau du bassin (vidéo P1 0-2 s) : 3 gros à droite, 3 plus fins à gauche.
@@ -359,4 +381,22 @@ PARCOURS.obstacles = [
   // Falaises de rochers gris de part et d'autre du passage du point 6 (P2 43-47 s) : elles poussent sans tuer.
   { type: 'falaise', s: S[FAL] + 1, cote: 1 },
   { type: 'falaise', s: S[FAL] + 1, cote: -1 },
+  // ==== SECTION 7 (vidéo P2 46-66 s, SPEC.md §41) ====
+  // 7a. Deux rondins roses à piques couchés en biais au bord (P2 47,5-49,5 s), à moitié au-dessus du vide, leur bout dans
+  // l'eau vers l'aval (ils resserrent le chenal), le gauche un peu avant le droit ; fixes (aucun mouvement vu).
+  { type: 'rondin', s: S[112] + 5, cote: 1, bord: 0.5, angle: -30, longueur: 4 },
+  { type: 'rondin', s: S[112] + 8, cote: -1, bord: 0.5, angle: 30, longueur: 4 },
+  // 7b. Grand marteau à gauche, à l'extérieur du virage à droite (P2 49,6-52 s) : fixe (voir config.obstacles.marteau).
+  { type: 'marteau', s: S[113] + 14, cote: 1 },
+  // 7c. Grosses bouées rouges à piques (P2 52-60 s) : à droite (extérieur du virage à gauche), à gauche (extérieur du
+  // virage à droite), puis à droite au bout du toboggan ; fixes (aucun mouvement vu).
+  { type: 'bouee', s: S[115] + 18, cote: -1, bord: 2, taille: 'grande' },
+  { type: 'bouee', s: S[117] + 10, cote: 1, bord: 2, taille: 'grande' },
+  { type: 'bouee', s: S[117] + 24, cote: -1, bord: 2.2, taille: 'grande' },
+  // 7d. Barre à piques en balançoire (P2 60-64 s) : la même que le pendule (barre en travers, deux longs bras orange, elle
+  // descend vers l'eau et remonte d'avant en arrière). Dans la vidéo, le radeau l'attend ≈ 2,5 s, puis passe dessous.
+  { type: 'pendule', s: S[BAL] + 13 },  // 13 m de ligne droite avant : on freine en sortant du toboggan, puis on attend
+  // 7e. Rochers gris de part et d'autre du passage du point 7 (P2 64-66 s) : les mêmes falaises qu'au point 6.
+  { type: 'falaise', s: S[ROC] + 1, cote: 1 },
+  { type: 'falaise', s: S[ROC] + 1, cote: -1 },
 ];

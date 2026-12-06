@@ -104,6 +104,11 @@ const COULEURS = {
     plaquePoteau: '#5c5044', // leur poteau sombre
     anneau: '#8e4052',      // demi-anneaux bordeaux du chenal du ciel (mesuré sur la vidéo P1 78-81 s, SPEC.md §36)
     plaqueHaut: '#e96132',  // le dessus orange du poteau
+    // Section 7 (SPEC.md §41) : grand marteau, relevé de près sur la vidéo (P2 52 et 52,4 s).
+    marteauTete: '#515156', // tête gris foncé (la face avant, celle de la croix)
+    marteauRouge: '#a02b28', // corps rouge de la tête, croix rouge de la face avant (#9f3428 : même rouge à l'écran)
+    marteauManche: '#e17442', // manche orange
+    marteauBout: '#78c7b0', // bout turquoise du manche
   },
   // L'interface (SPEC.md §26, §27) : lettres blanches épaisses et arrondies avec un contour sombre, panneaux gris foncé à
   // moitié transparents coupés en biais (vidéo et captures Steam). Le reste n'existe dans aucune référence : PROVISOIRE.
@@ -406,7 +411,7 @@ export const CONFIG = {
     // les touche à moins de `contact` m. Les autres (bambous, rochers, borne, berges) poussent seulement. PROVISOIRE : la
     // vidéo du record ne montre aucune mort. Un hippo qui touche des piques fait éclater le radeau : gardé par
     // l'utilisateur (SPEC.md §31), PROVISOIRE.
-    piques: { tuent: ['rouleau', 'poteauPiques', 'bouee', 'pendule', 'pilon', 'porte', 'croix', 'rondin', 'plaque', 'anneau', 'barriere'], hippos: true, contact: 0.01 },
+    piques: { tuent: ['rouleau', 'poteauPiques', 'bouee', 'pendule', 'pilon', 'porte', 'croix', 'rondin', 'plaque', 'anneau', 'barriere', 'marteau'], hippos: true, contact: 0.01 },
     // Éclatement (PROVISOIRE, rien de visible dans la vidéo) : le radeau disparaît en `morceaux` (bouts du tube turquoise, du
     // boudin et du plancher) lancés vers l'extérieur (`vitesse` m/s) et vers le haut (`monte` m/s), les hippos sont projetés
     // (`hippoVitesse`, `hippoMonte`), basculent sur le dos (`hippoTourne` rad/s) et tombent à l'eau où ils flottent (pieds
@@ -488,6 +493,15 @@ export const CONFIG = {
     // chenal). Va-et-vient régulier (cosinus, réponse 8) en `periode` s. `longueur` : du pivot au bout (≈ la largeur du
     // chenal, vidéo P2 9 s) ; `hauteur` : axe du rondin au-dessus de l'eau. Ses piques tuent (radeau ou hippo).
     barriere: { longueur: 5, hauteur: 1.45, recul: 0.35, ouvert: 120, periode: 10 },
+    // ---- Section 7 (SPEC.md §41) : tout PROVISOIRE (tailles estimées par rapport au radeau) ----
+    // Grand marteau (vidéo P2 49-52 s) : tête cylindrique couchée dans le sens du chenal (face avant gris foncé à croix
+    // rouge tournée vers l'amont, corps rouge, face arrière hérissée de piques blanches), au-dessus du vide JUSTE AU-DELÀ
+    // du bord de l'eau (`ecart` m entre le bord et la tête), à hauteur des hippos ; long manche orange vers le chenal,
+    // terminé par un bout turquoise au-dessus du bord. Il NE BOUGE PAS sur les 2,4 s où on le voit (P2 49,6-52 s) : posé
+    // FIXE (rien n'est inventé ; s'il balaie le chenal dans le vrai jeu, ce sera à régler ici). Sa tête tue (piques), le
+    // manche pousse. `tete` : [longueur, rayon] ; `hauteur` : axe de la tête au-dessus de l'eau ; `manche` : [longueur,
+    // rayon] ; `bout` : rayon du bout turquoise.
+    marteau: { tete: [2.2, 0.8], hauteur: 1.3, ecart: 0.25, manche: [1.3, 0.11], bout: 0.24, piques: 0.32, piqueRayon: 0.11 },
     // Les hippos sont touchés eux aussi (une capsule autour de chacun, attachée au radeau) : poussés par un obstacle sans
     // piques, ils glissent le long du bord (m/s).
     hippo: { rayon: 0.34, hauteur: 1.45 },
