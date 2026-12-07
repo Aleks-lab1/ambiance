@@ -86,9 +86,13 @@ run(async () => {
         surFermeture: () => { m.ferme = true; },
       });
       m.envoyer = (o) => m.lien.envoyer(typeof o === 'string' ? o : JSON.stringify(o));
+      // État complet de la manette (SPEC.md §50) : numéro croissant, x, bouton, nombre d'appuis, heure du téléphone.
+      m.seq = 0; m.appuis = 0; m.p = 0;
+      m.texte = (x, p, seq) => { if (p && !m.p) m.appuis++; m.p = p; return X.texteEtat(seq == null ? ++m.seq : seq, x, p, m.appuis, performance.now(), 1); };
+      m.etat = (x, p, seq) => m.lien.envoyer(m.texte(x, p, seq));
       m.presence = setInterval(() => { if (!m.muet && !m.ferme) m.envoyer({ t: 'la' }); }, 1000);
       m.dernier = (t) => [...m.recus].reverse().find((x) => x.t === t);
-      m.envoyer({ t: 'salut', v: 1, nom: '', a: 0, ...salut, id: m.id });
+      m.envoyer({ t: 'salut', v: X.VERSION, nom: '', a: 0, ...salut, id: m.id });
       window.vm[cle] = m;
       return m.id;
     };
@@ -160,11 +164,14 @@ run(async () => {
   await tel.mouse.move(zs.x + zs.width * 0.4 + 300, zs.y + zs.height / 2, { steps: 5 });
   await W(150);
   const x1 = await tele.evaluate(() => window.__radeauSalle.commandes(0).x);
-  await W(500);
+  const e0 = await tele.evaluate(() => window.__radeauSalle.stats().etats);
+  await W(1000);
+  const e1 = await tele.evaluate(() => window.__radeauSalle.stats().etats);
   const a1 = await tele.evaluate(() => window.__radeau.joueur(0).angle);
   await tel.mouse.up(); await W(200);
   const x2 = await tele.evaluate(() => window.__radeauSalle.commandes(0).x);
   check(x1 === 1 && Math.abs(a1 - a0) > 0.1 && x2 === 0, 'Joystick : à fond à droite (x = 1), le hippo glisse ; relâché = 0', { x1, a0, a1, x2 });
+  check(e1 - e0 >= 50, 'Pendant un geste (joystick tenu immobile) : l\'état complet est renvoyé ≈ 60 fois par seconde', e1 - e0);
 
   // Au doigt : joystick et « Péter » en même temps (deux doigts).
   const cdp = await ctx.newCDPSession(tel);
@@ -179,6 +186,12 @@ run(async () => {
   await W(250);
   const zero = await tele.evaluate(() => ({ ...window.__radeauSalle.commandes(0) }));
   check(deux.x < -0.5 && deux.pete === true && zero.x === 0 && zero.pete === false, 'Deux doigts : glisser à gauche ET péter en même temps ; tout relâché ensuite', { deux, zero });
+  // SPEC.md §50 : mesures de chaque manette en ?debug=1 (aller-retour, âge des commandes au pas de physique, écarts, image de la télé, chemin).
+  const panneau = await attendre(() => tele.evaluate(() => { const e = document.querySelector('.r3d-mesures'); return e && /Âge au pas de physique \d/.test(e.innerText) && e.innerText; }), 3000);
+  check(panneau && /Manettes : mesures des 10 dernières secondes/.test(panneau) && /Télé : image \d+ ms · moy \d+ · pire \d+ · \d+ images\/s/.test(panneau)
+    && /Zoé : essai \(même navigateur\) · canal essai/.test(panneau) && /Aller-retour \d+ ms · moy \d+ · pire \d+ · variation ± \d+ ms/.test(panneau)
+    && /Plus grand écart entre messages \d+ ms/.test(panneau), 'Télé en ?debug=1 : mesures de chaque manette (aller-retour et variation, âge au pas de physique, plus grand écart, image, chemin)', panneau);
+  if (process.env.SHOTS) await tele.screenshot({ path: require('path').join(__dirname, '../out/radeau-mesures.png') });
 
   // SPEC.md §48 : joystick flottant (sous le pouce, zone morte, le cercle suit le pouce, boule dans le cercle, retour en douceur).
   const geo = () => tel.evaluate(() => { const b = document.querySelector('.mnt-base').getBoundingClientRect(), k = document.querySelector('.mnt-boule').getBoundingClientRect();
@@ -225,25 +238,39 @@ run(async () => {
   check(clavier === true, 'Clavier de la télé : toujours actif avec les téléphones');
 
   // ---------- La télé borne tout ----------
-  await vm(() => window.vm.bob.envoyer({ t: 'c', x: 5, p: 1 })); await W(100);
+  await vm(() => window.vm.bob.etat(5, 1)); await W(100);
   const borne = await tele.evaluate(() => ({ ...window.__radeauSalle.commandes(1), pete1: window.__radeau.joueur(1).pete }));
   await W(700);
   const perime = await tele.evaluate(() => ({ ...window.__radeauSalle.commandes(1) }));
   check(borne.x === 1 && borne.pete === true && perime.pete === false && perime.x === 0, 'x = 5 ramené à 1 ; sans nouvelles commandes pendant un appui : relâché (0,5 s)', { borne, perime });
   const s0 = await tele.evaluate(() => window.__radeauSalle.stats());
-  await vm(() => { const b = window.vm.bob; b.envoyer('pas du json'); b.envoyer({ t: 'c', x: 'a', p: 1 }); b.envoyer({ t: 'c', x: 0.5, p: 7 }); b.envoyer({ t: 'c', x: 0.2, p: 1, z: 'x'.repeat(300) }); b.envoyer([1, 2]); });
+  await vm(() => { const b = window.vm.bob; b.envoyer('pas du json'); b.envoyer('cx,1,1,1,1.0,1'); b.envoyer('c' + (b.seq + 1) + ',0.5,7,0,1.0,1'); b.envoyer(b.texte(0.2, 1) + 'x'.repeat(300)); b.envoyer([1, 2]); });
   await W(200);
   const s1 = await tele.evaluate(() => ({ ...window.__radeauSalle.stats(), c: { ...window.__radeauSalle.commandes(1) } }));
   check(s1.ignores - s0.ignores === 5 && s1.c.pete === false, 'Messages mal formés ou trop longs : ignorés', { s0, s1 });
+  // SPEC.md §50 : chaque message porte l'état complet et un numéro croissant ; un message plus ancien que le dernier reçu
+  // (arrivé en retard par le canal non ordonné, ou le même par l'autre canal) est ignoré.
+  await vm(() => { const b = window.vm.bob; b.etat(0.4, 0); const n = b.seq; b.etat(-0.9, 0, n - 1); b.etat(-0.9, 0, n); });
+  await W(150);
+  const sv = await tele.evaluate(() => ({ x: window.__radeauSalle.commandes(1).x, anciens: window.__radeauSalle.stats().anciens }));
+  check(sv.x === 0.4 && sv.anciens - s1.anciens === 2, 'Message plus ancien (ou en double) que le dernier reçu : ignoré, le plus récent reste appliqué', { sv, avant: s1.anciens });
+  // Coup de pouce : appui ET relâchement arrivés entre deux pas de physique → au moins un pas de pet.
+  await eauLibre();
+  await tele.evaluate(() => { const s = window.__radeauSalle, orig = s.commandes; let vu = 0;
+    s.commandes = function (i) { const c = orig.call(this, i); if (i === 1 && c.pete) vu++; return c; }; window.__coup = () => { s.commandes = orig; return vu; }; });
+  await vm(() => { const b = window.vm.bob; b.etat(0, 1); b.etat(0, 0); });
+  await W(300);
+  const pasCoup = await tele.evaluate(() => window.__coup());
+  check(pasCoup >= 1 && pasCoup <= 3, 'Coup de pouce très court (appui et relâchement dans le même instant) : la physique fait au moins un pas de pet', pasCoup);
   await vm(() => { for (let i = 0; i < 300; i++) window.vm.al.envoyer({ t: 'la' }); });
   await W(300);
   const s2 = await tele.evaluate(() => window.__radeauSalle.stats());
-  check(s2.trop >= 150 && await tele.evaluate(() => window.__radeauSalle.places()[2].connecte), 'Trop de messages d\'un coup : le surplus est ignoré (le téléphone reste connecté)', s2);
+  check(s2.trop >= 300 - C.debitMax - 10 && await tele.evaluate(() => window.__radeauSalle.places()[2].connecte), 'Trop de messages d\'un coup : le surplus est ignoré (le téléphone reste connecté)', s2);
 
   // ---------- Déconnexions ----------
   await eauLibre();
   const annonces = () => tele.evaluate(() => [...document.querySelectorAll('.r3d-annonce')].map((e) => e.textContent).join(' / '));
-  await vm(() => { const c = window.vm.chloe; c.tenir = setInterval(() => c.envoyer({ t: 'c', x: 0, p: 1 }), 33); });
+  await vm(() => { const c = window.vm.chloe; c.tenir = setInterval(() => c.etat(0, 1), 16); });
   await W(300);
   const avantCoupure = await tele.evaluate(() => window.__radeau.joueur(3).pete);
   const idChloe = await vm(() => { const c = window.vm.chloe; clearInterval(c.tenir); clearInterval(c.presence); c.lien.fermer(); return c.id; });
@@ -256,7 +283,7 @@ run(async () => {
   await W(300);
   const retour = await vm(() => window.vm.chloe.dernier('bienvenue'));
   check(retour && retour.a === 3 && retour.etat === 'jeu' && /Chloé est de retour/.test(await annonces()), 'Même identité dans les 30 s : il retrouve sa place (même hippo) et la partie', retour);
-  await vm(() => window.vm.chloe.envoyer({ t: 'c', x: -1, p: 0 })); await W(100);
+  await vm(() => window.vm.chloe.etat(-1, 0)); await W(100);
   check(await tele.evaluate(() => window.__radeauSalle.commandes(3).x) === -1, 'Après le retour, ses commandes arrivent de nouveau');
 
   // Silence (plus rien du tout) → déconnecté ; délai réduit pour l'essai → place libérée, puis reprise par un nouveau.

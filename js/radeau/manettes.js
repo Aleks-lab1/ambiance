@@ -9,7 +9,14 @@
 // retrouver sa place après une coupure) et un nom facultatif choisi par le joueur.
 //   téléphone → télé : salut { v, id, nom, a }  arrivée (v = version du protocole, a = animal voulu)
 //                      choix { a, nom }         animal (0-3) et nom, dans la salle d'attente
-//                      c { x, p }               joystick (-1…1) et bouton (0/1) : à chaque changement, ~30/s pendant un appui
+//                      c<n>,<x>,<p>,<appuis>,<temps>,<geste>   ÉTAT COMPLET de la manette (SPEC.md §50), texte court
+//                               (pas du JSON : lu sans rien créer) : n = numéro croissant, x = joystick (-1…1),
+//                               p = bouton (0/1), appuis = nombre d'appuis sur « Péter » depuis l'ouverture de la page,
+//                               temps = horloge du téléphone (ms, sert à mesurer l'âge des commandes), geste = 1
+//                               pendant un geste. Par le canal rapide
+//                               (non ordonné, sans réexpédition) au moins config.manettes.envois fois/s pendant un geste ;
+//                               chaque appui, relâchement, début et fin de glisse partent AUSSI par le canal fiable.
+//                               La télé ignore tout état plus ancien que le dernier reçu.
 //                      la {}                    présence, chaque seconde
 //                      pong { n }               réponse à un ping (délai aller-retour)
 //                      quitte {}                le joueur s'en va
@@ -22,8 +29,37 @@
 //                      refus { raison }         'plein' | 'version'
 //                      adieu {}                 la télé ferme la salle
 import { creerSalle } from './transport.js';
+import { Fenetre } from './fenetre.js';
 
-export const VERSION = 1;
+export const VERSION = 2; // 2 : état complet numéroté, canal rapide (SPEC.md §50)
+
+/** État de la manette → texte « c<n>,<x>,<p>,<appuis>,<temps>,<geste> » (côté téléphone). */
+export const texteEtat = (n, x, p, appuis, temps, geste) => 'c' + n + ',' + x + ',' + p + ',' + appuis + ',' + temps.toFixed(1) + ',' + geste;
+/**
+ * Texte « c<n>,<x>,<p>,<appuis>,<temps>,<geste> » → ses 6 nombres dans `sortie` (Float64Array), SANS rien créer (côté
+ * télé, à chaque message). false s'il est mal formé (le sens des nombres est vérifié ensuite).
+ */
+export function lireEtat(s, sortie) {
+  const L = s.length;
+  if (L < 12 || L > 80 || s.charCodeAt(0) !== 99) return false;
+  let i = 1, n = 0;
+  while (n < 6) {
+    let neg = false, ent = 0, frac = 0, div = 1, chiffres = 0, point = false;
+    if (i < L && s.charCodeAt(i) === 45) { neg = true; i++; }
+    for (; i < L; i++) {
+      const c = s.charCodeAt(i);
+      if (c === 44) break; // virgule
+      if (c === 46 && !point) { point = true; continue; }
+      if (c < 48 || c > 57 || ++chiffres > 16) return false;
+      if (point) { frac = frac * 10 + (c - 48); div *= 10; } else ent = ent * 10 + (c - 48);
+    }
+    if (!chiffres) return false;
+    sortie[n++] = (neg ? -(ent + frac / div) : ent + frac / div);
+    if (i >= L) break;
+    i++;
+  }
+  return n === 6 && i >= L;
+}
 
 /** Nom choisi par le joueur → nom propre : lettres, chiffres, espaces, ' - . seulement, `max` caractères au plus. */
 export function nettoyerNom(texte, max) {
@@ -61,10 +97,10 @@ export function couleurJauge(cfg, hippo, k) {
 }
 
 // Diagnostic du transport en mots (SPEC.md §46) : petit bloc toujours visible sur le téléphone et sur la télé.
-const MOTS = {
+export const MOTS = {
   serveur: { connexion: 'connexion…', 'connecté': 'connecté', 'coupé': 'coupé (reconnexion…)', injoignable: 'injoignable' },
   salle: { recherche: 'recherche…', 'trouvée': 'trouvée', introuvable: 'introuvable' },
-  chemin: { direct: 'direct (même réseau)', internet: 'direct (par internet)', relais: 'relais TURN', websocket: 'relais WebSocket' },
+  chemin: { direct: 'direct (même réseau)', internet: 'direct (par internet)', relais: 'relais TURN (plus lent)', websocket: 'relais WebSocket (plus lent)', canal: 'essai (même navigateur)' },
   relais: { connexion: 'connexion…', 'connecté': 'prêt', recherche: 'recherche de la télé…', 'trouvée': 'télé trouvée', injoignable: 'injoignable', 'coupé': 'coupé (reconnexion…)' },
 };
 /** d = diagnostic de transport.js → lignes de texte. tele : version de la télé ; code : code de la salle. */
@@ -93,33 +129,65 @@ export function lignesDiag(d, { tele = false, code = '' } = {}) {
   return l;
 }
 
+// Mesures du retard (?tv=1&debug=1, SPEC.md §50) en mots : un bloc par téléphone.
+const CANAUX = { rapide: 'rapide (non ordonné)', fiable: 'fiable seulement (retard si le Wi-Fi perd des paquets)', websocket: 'relais WebSocket (fiable)', essai: 'essai' };
+const enMs = (v) => (v == null ? '…' : `${Math.round(v)} ms`);
+const enPc = (v) => `${Math.round(v * 1000) / 10} %`.replace('.', ',');
+const nb = (v) => (v == null ? '…' : String(Math.round(v)));
+/** liste = mesures() de la salle ; images = jeu.images() (temps entre deux images) ; fps = images/s. → lignes de texte. */
+export function lignesMesures(liste, images, fps, secondes = 10) {
+  const l = [`Manettes : mesures des ${secondes} dernières secondes`];
+  if (images && images.n) l.push(`Télé : image ${enMs(images.dernier)} · moy ${nb(images.moy)} · pire ${nb(images.max)}${fps ? ` · ${Math.round(fps)} images/s` : ''}`);
+  for (const m of liste) {
+    if (!m.connecte) { l.push(`${m.qui} : déconnecté`); continue; }
+    l.push(`${m.qui} : ${MOTS.chemin[m.chemin] || m.chemin || 'chemin …'}${m.ice ? ` · ICE ${m.ice}` : ''} · canal ${CANAUX[m.canal] || m.canal || '…'}`);
+    const r = m.rtt, a = m.age, w = m.attente, e = m.ecart;
+    l.push(`   Aller-retour ${r ? `${enMs(r.dernier)} · moy ${nb(r.moy)} · pire ${nb(r.max)} · variation ± ${enMs(r.ecart)}` : '…'}${m.pingsPerdus != null ? ` · pings perdus ${enPc(m.pingsPerdus)}` : ''}`);
+    l.push(`   Âge au pas de physique ${a ? `${enMs(a.dernier)} · moy ${nb(a.moy)} · pire ${nb(a.max)}` : '…'}${w ? ` (dans la télé : moy ${nb(w.moy)}, pire ${nb(w.max)})` : ''}`);
+    l.push(`   Plus grand écart entre messages ${e ? enMs(e.max) : '… (aucun geste)'}${m.pertes != null ? ` · perdus ${enPc(m.pertes)}` : ''}`);
+  }
+  return l;
+}
+
 /**
  * La salle côté télé. Rappels : surChange() (liste des joueurs changée), surAnnonce(texte) (message à afficher sur la
  * télé), surDiag(d) (diagnostic du transport, SPEC.md §46), lireJauge(i, o) (remplit o.k, o.b pour le joueur i pendant
  * la partie).
  * → { ouvrir() → Promise<code>, code, etat, places(), lancer() → { hippos, noms } | null, finPartie(), commandes(i),
- *     noms(), fermer(), stats(), diag() }
+ *     noms(), fermer(), stats(), diag(), mesures() }
+ * commandes(i) est lu par la physique au début de CHAQUE pas : l'état le plus récent reçu, et un appui court (appui et
+ * relâchement arrivés entre deux pas) y compte pour un pas de pet.
  */
 export function creerSalleTele(cfg, { surChange = () => {}, surAnnonce = () => {}, surDiag = () => {}, lireJauge = null, maintenant = () => performance.now() } = {}) {
   const M = cfg.manettes, H = cfg.personnages.hippos, MAX = Math.min(M.max, H.length, cfg.joueurs.max);
-  // Une place : { id, a, nom, lien, vu, parti, cmd: { x, pete }, tcmd, rttMoy, pingN, pingT, joueur, k, b }
+  // Une place : { id, a, nom, lien, vu, parti, cmd: { x, pete }, tcmd, rttMoy, pingN, pingT, joueur, k, b, … } ; état de la
+  // manette (§50) : seq (dernier numéro appliqué), appuis (reçus) / appuisLus (comptés par la physique), tEmis (horloge du
+  // téléphone), tRecu, geste, sortie (ce que lit la physique) ; mesures : mes (fenêtres glissantes).
   // id = null : place libérée pendant une partie (son hippo reste sur le radeau ; un nouveau téléphone peut la prendre).
   const places = [];
+  const F = (M.mesures && M.mesures.fenetre ? M.mesures.fenetre : 10) * 1000; // fenêtre des mesures (ms)
+  const NB = new Float64Array(6); // nombres d'un message d'état (lus sans rien créer)
   const liens = new Map(); // lien → { place, seau, t, t0 }
   const parJoueur = [];    // numéro du joueur dans la partie → place
   const ZERO = Object.freeze({ x: 0, pete: false });
   const J = { k: 0, b: false };
-  const stats = { recus: 0, ignores: 0, trop: 0, refus: 0 };
+  const stats = { recus: 0, ignores: 0, trop: 0, refus: 0, anciens: 0, etats: 0 };
   let salle = null, etat = 'attente', minuteur = 0, nPing = 0, dernierPing = -Infinity, ferme = false, erreurDite = false, dernierDiag = null;
 
   const qui = (p) => p.nom || `Hippo ${H[p.a].libelle.toLowerCase()}`;
   const envoyerA = (lien, m) => { if (salle && lien && !ferme) salle.envoyer(lien, JSON.stringify(m)); };
+  const envoyerVite = (lien, m) => { if (salle && lien && !ferme) (salle.envoyerVite ? salle.envoyerVite(lien, JSON.stringify(m)) : salle.envoyer(lien, JSON.stringify(m))); };
   const libres = () => H.map((_, a) => a).filter((a) => !places.some((p) => p.a === a));
   const annoncerLibres = () => { const l = libres(); for (const p of places) if (p.lien) envoyerA(p.lien, { t: 'libres', libres: l }); };
   const etatDe = (p) => (etat === 'jeu' ? (p.joueur >= 0 ? 'jeu' : 'spectateur') : 'attente');
   const lacher = (p) => { p.cmd.x = 0; p.cmd.pete = false; };
 
-  function attacher(p, lien, L, t) { L.place = p; p.lien = lien; p.vu = t; p.parti = null; lacher(p); p.k = -1; p.pingN = -1; }
+  function attacher(p, lien, L, t) {
+    L.place = p; p.lien = lien; p.vu = t; p.parti = null; lacher(p); p.k = -1; p.pingN = -1;
+    // Nouvelle liaison : les numéros repartent ; ses mesures aussi.
+    p.seq = -1; p.seqVu = -1; p.appuis = -1; p.appuisLus = -1; p.geste = 0; p.tEtat = 0;
+    for (const k in p.mes) p.mes[k].vider();
+  }
   function detacher(lien) { const L = liens.get(lien); liens.delete(lien); return L && L.place && L.place.lien === lien ? L.place : null; }
 
   function nouvellePlace(m, nom) {
@@ -131,7 +199,11 @@ export function creerSalleTele(cfg, { surChange = () => {}, surAnnonce = () => {
     if (places.length >= MAX || !l.length) return null;
     const veut = Number(m.a);
     const p = { id: m.id, a: l.includes(veut) ? veut : l[0], nom, lien: null, vu: 0, parti: null, cmd: { x: 0, pete: false }, tcmd: 0,
-      rttMoy: null, pingN: -1, pingT: 0, joueur: -1, k: -1, b: false };
+      rttMoy: null, pingN: -1, pingT: 0, joueur: -1, k: -1, b: false,
+      seq: -1, seqVu: -1, appuis: -1, appuisLus: -1, tEmis: 0, tRecu: 0, tEtat: 0, geste: 0, sortie: { x: 0, pete: false },
+      // brut : -(arrivée − heure du téléphone) de chaque état ; court : -(aller-retour) : leur « pire » = le plus petit.
+      mes: { rtt: new Fenetre(F), pings: new Fenetre(F), age: new Fenetre(F), attente: new Fenetre(F), ecart: new Fenetre(F), manques: new Fenetre(F),
+        brut: new Fenetre(F), court: new Fenetre(F) } };
     places.push(p);
     return p;
   }
@@ -190,22 +262,47 @@ export function creerSalleTele(cfg, { surChange = () => {}, surAnnonce = () => {
     L.seau = Math.min(M.debitMax, L.seau + ((t - L.t) / 1000) * M.debitMax); L.t = t;
     if (L.seau < 1) { stats.trop++; return; }
     L.seau -= 1;
+    // État de la manette (le plus fréquent) : lu à la main, sans JSON ni objet créé.
+    if (typeof texte === 'string' && texte.charCodeAt(0) === 99) {
+      const p = L.place;
+      if (!p || !lireEtat(texte, NB)) { stats.ignores++; return; }
+      stats.recus++; p.vu = t;
+      etatManette(p, t);
+      return;
+    }
     const m = lireMessage(texte, M.tailleMax);
     if (!m) { stats.ignores++; return; }
     stats.recus++;
     const p = L.place;
     if (!p) { if (m.t === 'salut') salut(lien, L, m, t); else stats.ignores++; return; }
     p.vu = t;
-    if (m.t === 'c') {
-      const x = Number(m.x);
-      if (!Number.isFinite(x) || !(m.p === 0 || m.p === 1)) { stats.ignores++; return; }
-      p.cmd.x = Math.max(-1, Math.min(1, x)); p.cmd.pete = m.p === 1; p.tcmd = t;
-    } else if (m.t === 'choix') choix(p, m);
+    if (m.t === 'choix') choix(p, m);
     else if (m.t === 'pong') {
-      if (m.n === p.pingN && p.pingN > 0) { const r = t - p.pingT; p.rttMoy = p.rttMoy == null ? r : p.rttMoy * 0.7 + r * 0.3; p.pingN = -1; }
+      if (m.n === p.pingN && p.pingN > 0) {
+        const r = t - p.pingT;
+        p.mes.rtt.ajouter(r, t); p.mes.pings.ajouter(0, t); p.mes.court.ajouter(-r, t);
+        p.rttMoy = p.mes.rtt.resume(t, R).moy; p.pingN = -1;
+      }
     } else if (m.t === 'quitte') { detacher(lien); liberer(p, `${qui(p)} a quitté la partie.`); lien.fermer(); }
     else if (m.t !== 'la') stats.ignores++;
   }
+  /** Message d'état (nombres dans NB) : appliqué s'il est plus récent que le dernier reçu, sinon ignoré. */
+  function etatManette(p, t) {
+    const seq = NB[0], x = NB[1], b = NB[2], appuis = NB[3], temps = NB[4], geste = NB[5];
+    if (!Number.isInteger(seq) || seq < 0 || !Number.isInteger(appuis) || appuis < 0 || !(b === 0 || b === 1) || !(geste === 0 || geste === 1) || !Number.isFinite(x)) { stats.ignores++; return; }
+    if (seq <= p.seq) { stats.anciens++; return; } // plus ancien (arrivé en retard), ou le même par l'autre canal
+    stats.etats++;
+    if (p.seq >= 0) {
+      p.mes.manques.ajouter(Math.min(1000, seq - p.seq - 1), t); // numéros sautés : perdus en route (ou encore en route)
+      if (geste && p.geste) p.mes.ecart.ajouter(t - p.tEtat, t);  // écart entre deux messages pendant un geste
+    }
+    p.seq = seq; p.geste = geste; p.tEtat = t;
+    p.cmd.x = Math.max(-1, Math.min(1, x)); p.cmd.pete = b === 1; p.tcmd = t; p.tRecu = t; p.tEmis = temps;
+    if (Number.isFinite(temps)) p.mes.brut.ajouter(temps - t, t);
+    if (p.appuis < 0) { p.appuis = appuis; p.appuisLus = appuis - b; } // premier état de cette liaison
+    else if (appuis > p.appuis) p.appuis = appuis;
+  }
+  const R = {}; // résumé de travail (pas d'objet créé à chaque pong)
 
   function tic() {
     const t = maintenant();
@@ -216,9 +313,14 @@ export function creerSalleTele(cfg, { surChange = () => {}, surAnnonce = () => {
       // Plus de commandes pendant un appui (téléphone figé) : relâché, jamais de pet bloqué.
       if (p.lien && (p.cmd.pete || p.cmd.x) && t - p.tcmd > M.perimees * 1000) lacher(p);
     }
-    if (t - dernierPing >= M.ping * 1000) { // délai aller-retour (affiché avec ?debug=1)
+    if (t - dernierPing >= M.ping * 1000) { // délai aller-retour, par le canal rapide (celui des commandes)
       dernierPing = t;
-      for (const p of places) if (p.lien) { p.pingN = ++nPing; p.pingT = t; envoyerA(p.lien, { t: 'ping', n: p.pingN, r: p.rttMoy == null ? null : Math.round(p.rttMoy) }); }
+      for (const p of places) {
+        if (!p.lien) continue;
+        if (p.pingN > 0) p.mes.pings.ajouter(1, t); // le précédent n'a jamais eu de réponse : perdu
+        p.pingN = ++nPing; p.pingT = t;
+        envoyerVite(p.lien, { t: 'ping', n: p.pingN, r: p.rttMoy == null ? null : Math.round(p.rttMoy) });
+      }
     }
     if (etat === 'jeu' && lireJauge) { // la jauge de chaque joueur (couleur du bouton), seulement quand elle change
       for (const p of places) {
@@ -261,7 +363,7 @@ export function creerSalleTele(cfg, { surChange = () => {}, surAnnonce = () => {
       const jouent = places.filter((p) => p.id);
       if (!jouent.length) return null;
       etat = 'jeu'; parJoueur.length = 0;
-      jouent.forEach((p, i) => { p.joueur = i; parJoueur[i] = p; p.k = -1; });
+      jouent.forEach((p, i) => { p.joueur = i; parJoueur[i] = p; p.k = -1; p.appuisLus = p.appuis; });
       for (const p of places) if (p.lien) envoyerA(p.lien, { t: 'etat', e: etatDe(p), a: p.a });
       surChange();
       return { hippos: jouent.map((p) => p.a), noms: this.noms() };
@@ -274,8 +376,39 @@ export function creerSalleTele(cfg, { surChange = () => {}, surAnnonce = () => {
       annoncerLibres();
       surChange();
     },
-    /** Commandes du téléphone du joueur i : le même objet à chaque appel (rien n'est créé), relâché s'il est parti. */
-    commandes(i) { const p = parJoueur[i]; return p && p.lien ? p.cmd : ZERO; },
+    /**
+     * Commandes du téléphone du joueur i, lues par la physique au début de CHAQUE pas : le même objet à chaque appel (rien
+     * n'est créé), relâché s'il est parti. Un appui que la physique n'a pas encore vu (appui et relâchement arrivés entre
+     * deux pas : « coup de pouce ») compte pour ce pas. Mesure l'âge de chaque nouvel état au moment où il est pris.
+     */
+    commandes(i) {
+      const p = parJoueur[i];
+      if (!p || !p.lien) return ZERO;
+      const o = p.sortie;
+      o.x = p.cmd.x; o.pete = p.cmd.pete;
+      if (p.appuis > p.appuisLus) { p.appuisLus = p.appuis; o.pete = true; }
+      if (p.seq !== p.seqVu) {
+        p.seqVu = p.seq;
+        const t = maintenant();
+        p.mes.attente.ajouter(t - p.tRecu, t);                       // arrivé dans la télé → pris par la physique
+        // Parti du téléphone → pris par la physique, sans horloge commune : le retard de cet état sur le plus rapide des 10
+        // dernières s (arrivée − heure du téléphone, le plus petit), plus le trajet du plus rapide (moitié du plus court
+        // aller-retour). Jamais négatif ; il manque seulement la part du trajet que même le plus rapide fait plus lentement.
+        const vite = -p.mes.brut.pire(t), court = -p.mes.court.pire(t);
+        if (vite < Infinity) p.mes.age.ajouter(t - p.tEmis - vite + (court < Infinity ? court / 2 : 0), t);
+      }
+      return o;
+    },
+    /** Mesures de chaque téléphone (?tv=1&debug=1, SPEC.md §50) : relues deux fois par seconde, hors de la boucle de jeu. */
+    mesures() {
+      const t = maintenant(), r = (f) => { const o = f.resume(t); return o.n ? o : null; };
+      return places.filter((p) => p.id).map((p) => {
+        const man = p.mes.manques.resume(t), pi = p.mes.pings.resume(t);
+        return { qui: qui(p), connecte: !!p.lien, joueur: p.joueur, ...(p.lien && salle && salle.info ? salle.info(p.lien) : { chemin: '', ice: '', canal: '' }),
+          rtt: r(p.mes.rtt), age: r(p.mes.age), attente: r(p.mes.attente), ecart: r(p.mes.ecart),
+          pertes: man.n ? man.somme / (man.n + man.somme) : null, pingsPerdus: pi.n ? pi.moy : null };
+      });
+    },
     /** Noms au-dessus des hippos pendant la partie (« Joueur n » sans nom). */
     noms: () => parJoueur.map((p, i) => (p && p.nom) || cfg.interface.pseudos[i]),
     stats: () => ({ ...stats }),

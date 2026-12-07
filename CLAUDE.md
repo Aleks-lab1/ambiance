@@ -286,7 +286,8 @@ export const monJeuOnline = {
   WebRTC + mauvais message), diagnostic visible, serveurs TURN, délai 15 s, puis §47 : **relais WebSocket de secours
   des manettes** (accord de l'utilisateur : le relais MQTT chiffré des jeux en ligne, sans compte ni clé ; voir
   « Connexion (§46) » plus bas), puis §48 : **page manette refaite** au style du jeu sur téléphone (voir « Page manette
-  (§48) » plus bas), puis §49 : **décor découpé en morceaux** (voir « Décor découpé (§49) » plus bas). Prochaine : ce
+  (§48) » plus bas), puis §49 : **décor découpé en morceaux** (voir « Décor découpé (§49) » plus bas), puis §50 :
+  **retard des manettes mesuré et corrigé** (voir « Commandes des téléphones (§50) » plus bas). Prochaine : ce
   que choisira l'utilisateur.
   Étape faite avant :
   **l'interface** (SPEC.md §26 et §27, voir « Interface du radeau » plus bas), après **les sons** (SPEC.md §24, pets
@@ -352,7 +353,9 @@ export const monJeuOnline = {
   à l'écran pour le joueur 1 ; panneau de mesures et « Relâcher le
   radeau » = outils de réglage), `audio.js` (tous les sons : voir « Sons du radeau »), `jeu.js` (boucle : physique à pas fixe, dessin **interpolé** entre deux pas, caméra derrière le radeau),
   `menus.js` (écrans par-dessus la 3D : titre, nombre de joueurs, choix de l'animal, pause, victoire ; `profilTv`,
-  `touchesJoueurs`, `cle` ; salle d'attente des téléphones `salle()`), `diagnostic.js` (diagnostic télé `?tv=1&debug=1`),
+  `touchesJoueurs`, `cle` ; salle d'attente des téléphones `salle()`), `diagnostic.js` (diagnostic télé `?tv=1&debug=1`,
+  et panneau des mesures des manettes `.r3d-mesures`), `fenetre.js` (`Fenetre` : mesures sur une fenêtre glissante de
+  deux moitiés, sans rien créer : dernier, moyenne, pire, écart type),
   `transport.js` (TOUT le réseau des manettes-téléphones : PeerJS + relais WebSocket de secours, ou `canal` / `panne` pour les tests), `manettes.js`
   (protocole, salle côté télé `creerSalleTele`, `couleurJauge`, `nettoyerNom`), `manette.js` (page `#/manette` du
   téléphone), `hud.js`
@@ -565,7 +568,22 @@ export const monJeuOnline = {
   exact de `rougir`, §48),
   vibration via `buzz` (réglage de l'appli), Wake Lock, plein écran + paysage au premier appui, ni zoom ni défilement,
   aucun son ; identité dans `sessionStorage` (garde la place après un rechargement) ; reconnexion toute seule toutes les
-  2 s pendant 60 s ; envois `c` à chaque changement (≤ 60/s) puis ≈ 30/s pendant un appui, `la` chaque seconde.
+  2 s pendant 60 s ; `la` chaque seconde.
+  **Commandes des téléphones (§50, protocole version 2, `VERSION` de `manettes.js`)** : cause du retard irrégulier
+  vu en vrai = canal PeerJS **fiable et ordonné** (un paquet perdu bloquait les suivants jusqu'à 449 ms) + appui court
+  perdu entre deux pas. Maintenant : 2e canal WebRTC **négocié d'avance** sur la même connexion (`canalRapide` de
+  `transport.js`, `config.manettes.canal` : `etat`, id 100, non ordonné, sans réexpédition ; état sauté si plus de
+  `tampon` octets attendent) ; les liens ont `envoyerVite` (canal rapide, sinon le fiable) et la salle `info(lien)`
+  (chemin, ICE, canal). État = texte `c<n>,<x>,<p>,<appuis>,<temps>,<geste>` (`texteEtat` / `lireEtat`, lu sans JSON
+  ni objet créé) : la télé ignore un numéro ≤ au dernier (`stats().anciens`), les numéros repartent à chaque liaison.
+  Téléphone : un envoi tout de suite à chaque appui / relâchement / début ou fin de glisse (par le rapide ET le
+  fiable), puis `manettes.envois` (60/s) pendant un geste même immobile, jusqu'à `envoiMax` (120/s) si le joystick
+  bouge vite, encore `traine` ms après ; relais WebSocket : `relais.envois` (30/s). Télé : `commandes(i)` lu au début
+  de chaque pas de physique ; un appui pas encore vu (`appuis` > `appuisLus`) fait péter ce pas (« coup de pouce »).
+  Pings par le canal rapide. Mesures (`mesures()` de la salle, `lignesMesures`, `jeu.images()`), panneau en haut à
+  gauche en `?tv=1&debug=1` (2 colonnes au-delà de 2 téléphones) : image de la télé, chemin + ICE + canal, aller-retour
+  (variation, pings perdus), âge au pas de physique (sans horloge commune : retard sur l'état le plus rapide des 10 s +
+  moitié du plus court aller-retour), plus grand écart entre messages pendant un geste, messages perdus.
   **Connexion (§46)** : première connexion = « Connexion à la télé… » pendant `manettes.connexion` (15 s) AU PLUS, tout
   compris (serveur, télé, chemin, « bienvenue »), puis écran d'échec (`data-ecran="echec"`, `data-cause`) avec la
   cause (`introuvable`, `injoignable`, `reseau`, `serveur` : types d'erreur de `rejoindre`), un conseil, « Réessayer »,
@@ -914,6 +932,10 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   couloir, et le pet suivant ne compte plus. Faire ces essais en eau libre (`placerRadeau(282, 0, 0.05)`).
 - **Délai aller-retour des téléphones** : il compte le temps d'une image de la télé (messages lus entre deux images) ;
   dans le bac à sable (3D dessinée par le processeur, 10-16 images/s), 60 à 100 ms même sans réseau.
+- **Manettes : canal fiable = retard** (§50) : ne jamais faire passer l'état continu par le canal fiable et ordonné
+  de PeerJS (un paquet perdu bloque tout ce qui suit). Un test ou un outil qui joue une manette doit envoyer
+  `texteEtat(...)` (l'ancien `{ t: 'c', x, p }` en JSON est ignoré) et saluer avec `VERSION`. Lire `commandes(i)` de
+  la salle « consomme » un appui court pas encore vu : un test qui le lit à côté de la physique peut lui voler un pas.
 - Écran télé : `tv()` est appelé comme méthode (`this.mod.tv(...)`), `this.view` y désigne bien le module. Le mot masqué de
   Je dessine (« _ _ _ ») est public (tous les devineurs le voient) : le test des secrets l'ignore.
 
@@ -944,9 +966,11 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   flottant au doigt, zone morte, moitié droite = « Péter », « Tourne le téléphone »), **sans réseau** (`window.__radeauTransport =
   'canal'` : BroadcastChannel entre les onglets d'un MÊME contexte Playwright) : une télé, un vrai téléphone (`#/manette`
   en paysage, souris puis deux doigts par `Input.dispatchTouchEvent`), 3 manettes virtuelles (protocole joué à la main
-  dans un onglet `http://app.test/vide`, `import('/js/radeau/transport.js')`), puis les cas limites (5e, version,
-  messages mal formés, débit, déconnexion, silence, place libérée après `CONFIG.manettes.retour` réduit depuis la
-  page, panne). Essais de pets en eau libre (`placerRadeau(282, 0, 0.05)`) : un radeau éclaté ignore les commandes.
+  dans un onglet `http://app.test/vide`, `import('/js/radeau/transport.js')` ; états envoyés par `m.etat(x, p, seq)` =
+  `texteEtat`, salut avec `X.VERSION`), puis les cas limites (5e, version, messages mal formés, débit, message plus
+  ancien ignoré, coup de pouce = au moins un pas de pet (`commandes` enveloppée), ≈ 60 états/s pendant un geste,
+  panneau de mesures, déconnexion, silence, place libérée après `CONFIG.manettes.retour` réduit depuis la
+  page, panne). `SHOTS=1` : capture de la télé avec le panneau de mesures dans `tests/out/radeau-mesures.png`. Essais de pets en eau libre (`placerRadeau(282, 0, 0.05)`) : un radeau éclaté ignore les commandes.
 - `tests/local/radeau3d.test.cjs` : jeu du radeau en 3D (chargement de Three.js + Rapier, chute libre, « plouf », flottaison
   d'Archimède, radeau penché qui se redresse, 60 pas de physique/s, image dessinée ; joueur : appui court ≈ immobile, pet maintenu =
   accélération progressive à l'opposé du joueur, fesses qui rougissent / blocage / récupération, glisse au joystick, commandes à

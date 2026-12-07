@@ -12,7 +12,7 @@ import { peutAfficher3d } from './rendu.js';
 import { debloquerSon, sonCoupe, couperSon, prechargerSons } from './audio.js';
 import { creerMenus, profilTv } from './menus.js';
 import { creerDiagnostic } from './diagnostic.js';
-import { creerSalleTele, lignesDiag } from './manettes.js';
+import { creerSalleTele, lignesDiag, lignesMesures } from './manettes.js';
 import { CONFIG } from './config.js';
 
 /**
@@ -206,7 +206,9 @@ export function start(ctx) {
     if (!retourTele()) setTimeout(() => { if (!fini) ctx.exit(); }, 350); // sauf si le navigateur a déjà quitté la page
   };
   if (tv) { window.addEventListener('keydown', surToucheTv, true); if (ctx.setBack) ctx.setBack(retourTele); }
-  const diag = tv && debug ? creerDiagnostic(zone, () => (jeu ? jeu.qualite() : null), latences) : null;
+  // Mesures du retard de chaque manette (SPEC.md §50), à droite : chemin, aller-retour, âge des commandes, écarts, images.
+  const mesuresManettes = () => (salleTel ? lignesMesures(salleTel.mesures(), jeu ? jeu.images() : null, jeu ? jeu.qualite().fps : 0, CONFIG.manettes.mesures.fenetre) : []);
+  const diag = tv && debug ? creerDiagnostic(zone, () => (jeu ? jeu.qualite() : null), latences, mesuresManettes) : null;
 
   titre();
   return () => {

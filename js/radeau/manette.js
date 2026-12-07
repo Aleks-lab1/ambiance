@@ -16,7 +16,7 @@ import { buzz } from '../sfx.js';
 import { get, set } from '../store.js';
 import { CONFIG } from './config.js';
 import { rejoindre, lireCode } from './transport.js';
-import { VERSION, nettoyerNom, couleurJauge, lireMessage, nouvelleIdentite, identiteValide, lignesDiag } from './manettes.js';
+import { VERSION, nettoyerNom, couleurJauge, lireMessage, nouvelleIdentite, identiteValide, lignesDiag, texteEtat } from './manettes.js';
 
 const M = CONFIG.manettes, H = CONFIG.personnages.hippos, C = CONFIG.couleurs.manette;
 const CLE_ID = 'radeau:manette:id';
@@ -239,7 +239,10 @@ export function start(ctx) {
     else if (m.t === 'choix') { a = m.a; if (typeof m.nom === 'string') nom = m.nom; majChoix(); majManette(); }
     else if (m.t === 'etat') { if (Number.isInteger(m.a)) a = m.a; montrerEtat(m.e); }
     else if (m.t === 'j') { k = Math.max(0, Math.min(1, Number(m.k) || 0)); bloque = m.b === 1; majBouton(); }
-    else if (m.t === 'ping') { envoyer({ t: 'pong', n: m.n }); rtt = m.r; if (debug) setText(rttEl, rtt == null ? '… ms' : `${rtt} ms`); }
+    else if (m.t === 'ping') { // réponse par le canal rapide, avec notre horloge (la télé en tire l'âge des commandes)
+      if (lien) lien.envoyerVite(JSON.stringify({ t: 'pong', n: m.n }));
+      rtt = m.r; if (debug) setText(rttEl, rtt == null ? '… ms' : `${rtt} ms`);
+    }
     else if (m.t === 'refus') {
       partir(false); clearTimeout(minuteurAccueil);
       if (m.raison === 'version') montrer('refus', pastille('🔄', 'mnt-alerte'), titre('Page à mettre à jour'), texte('La télé a une autre version du jeu. Recharge cette page.'), bouton('Recharger', () => location.reload(), 'mnt-principal'));
@@ -298,7 +301,9 @@ export function start(ctx) {
   // Joystick (moitié gauche) : il apparaît là où le pouce se pose et le suit quand il sort du cercle ; la boule reste dans
   // le cercle ; seule la part horizontale compte (gauche / droite = glisser), avec une petite zone morte au milieu.
   // Bouton « Péter » (toute la moitié droite) : maintenu = pet continu ; vert au repos, il rougit avec la jauge (fesses).
+  // État complet envoyé à la télé (SPEC.md §50) : joystick, bouton, numéro croissant (seq), nombre d'appuis (appuis).
   const cmd = { x: 0, p: 0 };
+  let seq = 0, appuis = 0, finTraine = 0;
   let doigtStick = null, doigtPet = null, clavierX = 0, clavierP = false, dernierEnvoi = -Infinity, envoiPrevu = 0, vu = '';
   let zoneStick = null, base = null, bouleStick = null, zonePet = null, pet = null, nomEl = null, repete = 0, vibre = 0;
   // Joystick, en px dans sa zone : centre du cercle (cx, cy), boule par rapport au centre (bx, by), diamètre D, course R.
@@ -416,10 +421,11 @@ export function start(ctx) {
   function arreterRetour() { if (js.retour) cancelAnimationFrame(js.retour); js.retour = 0; }
   function petDown(e) {
     if (doigtPet != null) return;
-    e.preventDefault(); premierAppui();
+    e.preventDefault();
     doigtPet = e.pointerId;
+    changer(null, 1); // la commande part d'abord
     try { zonePet.setPointerCapture(e.pointerId); } catch { /* */ }
-    changer(null, 1);
+    premierAppui();
   }
   function petUp(e) { if (e.pointerId !== doigtPet) return; doigtPet = null; changer(null, clavierP ? 1 : 0); }
   // Clavier (essais sur ordinateur) : flèches ou A / D, Espace ou Entrée.
@@ -429,23 +435,50 @@ export function start(ctx) {
     if (g || d) { e.preventDefault(); clavierX = bas ? (g ? -1 : 1) : 0; changer(doigtStick != null ? null : clavierX, null); }
     else if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); clavierP = bas; changer(null, bas || doigtPet != null ? 1 : 0); }
   }
-  /** Nouvelle commande : envoyée tout de suite (au plus M.envoiMax fois par seconde), puis ~M.envois fois par seconde tant qu'elle est active. */
+  // Envois (SPEC.md §50) : chaque message porte l'état complet. Pendant un geste (doigt sur le joystick ou sur « Péter »,
+  // touche tenue, commande active) et M.traine ms après, au moins M.envois fois/s par le canal rapide, plus à chaque
+  // changement (au plus M.envoiMax fois/s). Appui, relâchement, début et fin de glisse : TOUT DE SUITE, par le canal
+  // rapide ET par le canal fiable (ils arrivent toujours ; la télé garde le plus récent). Par le relais WebSocket (déjà
+  // fiable, serveurs publics) : M.relais.envois fois/s.
+  const geste = () => doigtStick != null || doigtPet != null || !!clavierX || clavierP || !!cmd.x || !!cmd.p;
+  const cadence = () => (lien && lien.relais ? M.relais.envois : M.envois);
+  /** Nouvelle commande : l'état part tout de suite. */
   function changer(x, p) {
     const nx = x == null ? cmd.x : x, np = p == null ? cmd.p : p;
-    if (nx === cmd.x && np === cmd.p) return;
+    if (nx === cmd.x && np === cmd.p) { majRepete(); return; }
+    const bord = np !== cmd.p || (nx === 0) !== (cmd.x === 0); // appui, relâchement, début ou fin de glisse
+    if (np && !cmd.p) appuis++;
     cmd.x = nx; cmd.p = np;
+    if (bord) envoyerEtat(true);
+    else {
+      const t = performance.now(), mini = 1000 / (lien && lien.relais ? M.relais.envois : M.envoiMax);
+      if (t - dernierEnvoi >= mini) envoyerEtat(false);
+      else if (!envoiPrevu) envoiPrevu = setTimeout(() => envoyerEtat(false), mini - (t - dernierEnvoi));
+    }
+    majRepete();
+    // L'affichage et la vibration après l'envoi (rien ne passe avant la commande).
     if (pet) pet.classList.toggle('appui', np === 1);
     if (np !== (vibre ? 1 : 0)) vibrer(np === 1);
-    const t = performance.now(), mini = 1000 / M.envoiMax;
-    if (t - dernierEnvoi >= mini) envoyerCommande();
-    else if (!envoiPrevu) envoiPrevu = setTimeout(envoyerCommande, mini - (t - dernierEnvoi));
-    clearInterval(repete);
-    repete = cmd.x || cmd.p ? setInterval(() => { if (performance.now() - dernierEnvoi >= 1000 / M.envois - 4) envoyerCommande(); }, 1000 / M.envois) : 0;
   }
-  function envoyerCommande() {
+  /** Envoie l'état complet (fiable = aussi par le canal fiable). */
+  function envoyerEtat(fiable) {
     clearTimeout(envoiPrevu); envoiPrevu = 0;
+    if (!lien) return;
     dernierEnvoi = performance.now();
-    envoyer({ t: 'c', x: cmd.x, p: cmd.p });
+    const t = texteEtat(++seq, cmd.x, cmd.p, appuis, dernierEnvoi, geste() ? 1 : 0);
+    if (lien.envoyerVite(t) && fiable) lien.envoyer(t); // sans canal rapide, envoyerVite est déjà passé par le fiable
+  }
+  /** Envois réguliers pendant un geste, et M.traine ms après. */
+  function majRepete() {
+    const t = performance.now();
+    if (geste()) finTraine = Infinity; else if (finTraine === Infinity) finTraine = t + M.traine;
+    if (!repete && t < finTraine) repete = setInterval(tictac, 1000 / cadence());
+  }
+  function tictac() {
+    const t = performance.now();
+    if (!geste() && finTraine === Infinity) finTraine = t + M.traine;
+    if (!geste() && t >= finTraine) { clearInterval(repete); repete = 0; return; }
+    if (t - dernierEnvoi >= 1000 / cadence() - 2) envoyerEtat(false);
   }
   /** Vibration courte et répétée pendant le pet (pas quand les fesses sont bloquées : il n'y a pas de pet). */
   function vibrer(oui) {
@@ -457,11 +490,11 @@ export function start(ctx) {
   function relacherTout() {
     const doigt = doigtStick != null;
     doigtStick = null; doigtPet = null; clavierX = 0; clavierP = false;
-    vibrer(false); clearInterval(repete); repete = 0;
+    vibrer(false); clearInterval(repete); repete = 0; finTraine = 0;
     if (pet) pet.classList.remove('appui');
     if (zoneStick) zoneStick.classList.remove('actif');
     if (doigt) lancerRetour();
-    if (cmd.x || cmd.p) { cmd.x = 0; cmd.p = 0; envoyerCommande(); }
+    if (cmd.x || cmd.p) { cmd.x = 0; cmd.p = 0; envoyerEtat(true); }
   }
   // L'écran tourne ou change de taille (plein écran, barres du navigateur) : à la verticale, tout est relâché (« Tourne le
   // téléphone » couvre la manette) ; sinon le joystick est remesuré (remis au repos s'il n'est pas tenu), rien n'est relâché.

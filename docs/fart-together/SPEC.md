@@ -3576,3 +3576,94 @@ des formes est écrite à la main : Three.js livré n'a pas `BufferGeometryUtils
 - Tests unitaires : OK.
 - **Pas lancé** (économie de quota) : le test complet du parcours (`local/radeau3d`). **Pas testé** : la vraie télé.
 - Aucune valeur de jeu changée (physique, collisions, obstacles, temps) : seul le dessin est regroupé.
+
+## 50. Manettes-téléphones : retard des commandes, mesuré puis corrigé
+
+Bug vu en test réel par l'utilisateur (télé TCL 55T69C, téléphone Android) : un appui sur « Péter » ou un mouvement du
+joystick met **parfois** du temps à agir, et ce retard est **irrégulier**. Demande : mesurer d'abord, dire la cause,
+corriger, sans changer aucune valeur de jeu.
+
+### Mesure (avant la correction)
+Banc d'essai (hors du dépôt) : **vrai WebRTC (PeerJS)** entre deux Chromium séparés (télé `?tv=1` + téléphone en
+paysage), à travers un relais UDP qui **perd des paquets comme un Wi-Fi chargé** (pertes par rafales de 2 en moyenne,
+3 à 7 ms de délai). Le téléphone fait des appuis au doigt (la moitié très courts, 20 à 60 ms ; l'autre moitié tenus,
+150 à 400 ms) ; on note l'heure de l'appui, de l'arrivée du message dans la page de la télé, et du **premier pas de
+physique qui voit le pet**. La télé du bac à sable dessine à ≈ 20 images/s (image de 50 ms, jusqu'à 83 ms).
+
+| Essai | Appui → pas de physique (médiane / 9 sur 10 / pire) | Appuis courts vus par la physique |
+|---|---|---|
+| Avant, 0 % de pertes | 33 / 49 / 67 ms | 10 sur 10 |
+| Avant, 5 % de pertes | 28 / 50 / **317 ms** (message : pire **449 ms**) | **17 sur 20** |
+| Après, 0 % de pertes | 36 / 61 / 63 ms | 15 sur 15 |
+| Après, 5 % de pertes | 27 / 55 / **136 ms** | **20 sur 20** |
+
+**Cause** (en une phrase) : le canal de données WebRTC était « fiable et dans l'ordre » (PeerJS crée
+`createDataChannel(…, { ordered: true })` avec `reliable: true`), donc **un seul paquet perdu par le Wi-Fi bloquait
+toutes les commandes suivantes** jusqu'à ce qu'il soit renvoyé (jusqu'à 449 ms à 5 % de pertes, au hasard des pertes :
+d'où le retard irrégulier) ; et un appui très court dont l'appui et le relâchement arrivaient entre deux pas de
+physique **était perdu** (3 sur 20).
+Ce qui n'était PAS en cause : la lecture des commandes (déjà au début de chaque pas de physique), le temps entre
+l'arrivée du message et le pas qui le lit (0 à 2 ms), le chemin (direct dans le bac à sable, pas de relais TURN).
+
+### Correction
+- **Deux canaux** : à l'ouverture de la liaison PeerJS, la télé et le téléphone créent chacun un 2e canal
+  **négocié d'avance** sur la même connexion (`createDataChannel('etat', { negotiated: true, id: 100, ordered: false,
+  maxRetransmits: 0 })` : pas de renégociation, PeerJS ne le voit pas). **Canal rapide** = non ordonné, sans
+  réexpédition : un paquet perdu ne bloque jamais les suivants. Il porte l'état continu de la manette, les pings et
+  leurs réponses. S'il a déjà plus de `canal.tampon` (1 024) octets en attente, l'état est sauté (il serait périmé).
+  **Canal fiable** (celui de PeerJS) : tout le reste (salut, choix, jauge…) ET une **copie de chaque appui, relâchement,
+  début et fin de glisse** (« les appuis et relâchements restent fiables »).
+- **Messages auto-suffisants** (protocole version 2) : texte court `c<n>,<x>,<p>,<appuis>,<temps>,<geste>` = numéro
+  croissant, joystick (−1…1), bouton (0/1), **nombre d'appuis** depuis l'ouverture de la page, heure du téléphone (ms),
+  geste en cours (0/1). Lu à la main par la télé, **sans JSON ni objet créé** (`lireEtat`). La télé **ignore tout message
+  dont le numéro n'est pas plus grand que le dernier reçu** (arrivé en retard, ou la copie fiable d'un état déjà reçu)
+  et applique toujours le plus récent. Les numéros repartent à chaque nouvelle liaison.
+- **Envoi** : un message **tout de suite** à chaque appui, relâchement, début ou fin de glisse ; pendant un geste,
+  **60 fois par seconde** même si rien ne change (`manettes.envois`), jusqu'à 120/s quand le joystick bouge vite
+  (`envoiMax`) ; encore 150 ms après la fin du geste (`traine`) pour couvrir une perte. Par le relais WebSocket
+  (fiable, plus lent) : 30/s (`relais.envois`). Le débit accepté par la télé passe à 160 messages/s par téléphone
+  (`debitMax`, était 80).
+- **Appui très court** : la télé compte les appuis reçus ; à chaque pas de physique, si un appui n'a pas encore été vu,
+  ce pas pète (« coup de pouce » : au moins **un pas de physique de pet**, même si l'appui et le relâchement arrivent
+  entre deux images). Même si le message de l'appui se perd, le suivant porte le nombre d'appuis.
+- **Télé** : `commandes(i)` est lu **au début de chaque pas de physique** (inchangé, vérifié), rend toujours le même
+  objet ; le traitement d'un message ne crée rien et ne bloque rien (pas de JSON pour les états). Les pings partent
+  par le canal rapide (le délai mesuré est celui des commandes).
+- **Aucune valeur de jeu changée** (puissance, glisse, jauge, physique). `perimees` (0,5 s sans nouvelles pendant un
+  appui → relâché) inchangé.
+
+### Mesures à l'écran (`?tv=1&debug=1`, panneau `.r3d-mesures`, en haut à gauche)
+Sur les 10 dernières secondes (`manettes.mesures.fenetre`, fenêtre glissante sans rien créer, `js/radeau/fenetre.js`) :
+- **Télé** : temps de la dernière image, moyenne, pire, images/s.
+- Pour **chaque manette** :
+  - **chemin** (« direct (même Wi-Fi) », « direct (par internet) », « relais TURN (plus lent) », « relais WebSocket
+    (plus lent) »), **état ICE**, canal (« rapide (non ordonné) », ou « fiable seulement » si le canal rapide n'a pas
+    pu s'ouvrir) ;
+  - **aller-retour** : instantané, moyenne, pire, variation (écart type), pings perdus ;
+  - **âge de la commande au pas de physique** (instantané, moyenne, pire) et, entre parenthèses, la part passée dans
+    la télé (arrivée → pas de physique) ;
+  - **plus grand écart entre deux messages** pendant un geste, et messages perdus (numéros sautés).
+- Âge sans horloge commune : retard de l'état sur l'état le plus rapide des 10 dernières secondes (arrivée − heure du
+  téléphone, le plus petit), plus la moitié du plus court aller-retour. Jamais négatif. (Une première version recalait
+  l'heure du téléphone sur un seul ping : la télé lente la faussait, l'âge sortait à −3 ms.) Vérifié avec le banc
+  d'essai : l'écran donne moyenne 36 ms / pire 78 ms quand la mesure indépendante donne médiane 36 ms / pire 63 ms.
+- Avec 3 ou 4 téléphones, le panneau passe sur 2 colonnes (il ne recouvre ni le diagnostic ni les réglages).
+
+### Ce qui reste hors de notre contrôle
+- **Wi-Fi** : un réseau chargé ou en 2,4 GHz perd des paquets ; depuis la correction, ils ne bloquent plus les
+  suivants, mais un appui peut encore arriver jusqu'à ≈ 100-150 ms plus tard dans le pire cas. Conseils : télé et
+  téléphones sur le **5 GHz** du même Wi-Fi, télé **branchée par câble Ethernet** si possible, box pas trop loin.
+- **Chemin** : si l'écran dit « relais TURN » ou « relais WebSocket », les messages font un détour par un serveur sur
+  internet (téléphone en 4G, ou Wi-Fi qui isole les appareils) : retard plus grand. Mettre le téléphone sur le même
+  Wi-Fi que la télé (pas le Wi-Fi invité).
+- **Télé** : son processeur (temps par image : à lire sur le panneau) ; et son traitement de l'image, qui retarde
+  l'affichage de tout ce qui bouge : activer le **mode Jeu** (ALLM) de la TCL.
+- **Téléphone** : économie de batterie Android (peut ralentir la page) : la couper pendant la partie.
+
+### Tests
+- `local/radeau-manettes` : **57 OK** (nouveau : message plus ancien ou en double ignoré, coup de pouce = au moins un
+  pas de pet, ≈ 60 états/s pendant un geste immobile, panneau de mesures ; les manettes virtuelles parlent le
+  protocole version 2).
+- `relay/manettes-relais` : 15 OK. `local/radeau-tv` : 35 OK. Tests unitaires : OK.
+- Banc d'essai WebRTC avec pertes : voir le tableau. **Pas testé** : la vraie télé TCL et un vrai téléphone Android ;
+  le test complet du parcours (économie de quota).

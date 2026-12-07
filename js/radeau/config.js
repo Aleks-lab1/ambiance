@@ -689,20 +689,33 @@ export const CONFIG = {
       introuvable: 5,      // PROVISOIRE : s laissées à la télé pour répondre sur le relais quand le serveur PeerJS dit « aucune télé avec ce code »
       peerTele: 4,         // PROVISOIRE : s laissées au serveur PeerJS (télé) avant d'ouvrir la salle par le relais seul (PeerJS se branche ensuite)
       frappe: 1,           // PROVISOIRE : s entre deux demandes d'ouverture du téléphone sur chaque serveur du relais
+      // PROVISOIRE : états envoyés par seconde pendant un geste PAR CE RELAIS (SPEC.md §50). Il est déjà fiable (un message
+      // perdu est renvoyé, les suivants attendent : plus d'envois ne raccourcit pas le retard) et ses serveurs sont publics
+      // (trop de messages : risque d'être coupé).
+      envois: 30,
     },
-    // Envois des téléphones (demande de l'utilisateur) : à chaque changement, environ 30 fois/s tant que le joystick ou le
-    // bouton est touché, et un signal de présence toutes les secondes.
-    envois: 30,
-    envoiMax: 60,         // PROVISOIRE : envois par seconde au plus quand le joystick bouge vite (sous le débit accepté par la télé)
+    // Canal RAPIDE de l'état de la manette (SPEC.md §50, demande de l'utilisateur) : un second canal de données WebRTC, NON
+    // ordonné et SANS réexpédition (reessais: 0) : un message perdu par le Wi-Fi ne bloque pas les suivants (le suivant,
+    // 1/60 s plus tard, le remplace). Le canal de PeerJS reste FIABLE et ORDONNÉ pour le reste (appuis et relâchements
+    // aussi, en double). Canal « négocié » : même numéro (id) des deux côtés, choisi loin de celui de PeerJS (0 ou 1).
+    canal: { actif: true, nom: 'etat', id: 100, reessais: 0,
+      tampon: 1024 },     // octets en attente au plus : au-delà (réseau saturé), un état est jeté plutôt que d'arriver périmé
+    // Envois des téléphones (demande de l'utilisateur, SPEC.md §50) : l'état complet AU MOINS 60 fois/s pendant un geste
+    // (doigt posé), et tout de suite à chaque appui et relâchement ; un signal de présence toutes les secondes.
+    envois: 60,
+    envoiMax: 120,        // PROVISOIRE : envois par seconde au plus quand le joystick bouge vite (sous le débit accepté par la télé)
+    traine: 150,          // PROVISOIRE : ms d'envois réguliers après la fin d'un geste (le relâchement arrive même si un message se perd)
     presence: 1,          // s
     // Ce que la télé accepte (tout le reste est ignoré) :
     tailleMax: 200,       // PROVISOIRE : caractères par message
-    debitMax: 80,         // PROVISOIRE : messages par seconde et par téléphone
+    debitMax: 160,        // PROVISOIRE : messages par seconde et par téléphone (60 à 120 états/s pendant un geste, en double aux appuis)
     nomMax: 12,           // PROVISOIRE : lettres du nom (facultatif ; lettres, chiffres, espace, ' - . seulement)
     silence: 3,           // PROVISOIRE : s sans aucune nouvelle → compté déconnecté (son hippo arrête de péter) ; pareil côté téléphone
     perimees: 0.5,        // PROVISOIRE : s sans nouvelles commandes pendant un appui → relâché (jamais de pet bloqué)
     retour: 30,           // s pour revenir à la même place après une déconnexion, avec la même identité (demande de l'utilisateur)
-    ping: 1,              // s entre deux mesures du délai aller-retour (affiché avec ?debug=1)
+    ping: 0.25,           // s entre deux mesures du délai aller-retour, par le canal rapide (affiché avec ?debug=1)
+    // Mesures du retard (?tv=1&debug=1, SPEC.md §50) : moyenne et pire cas sur les `fenetre` dernières secondes.
+    mesures: { fenetre: 10 },
     jauge: 15,            // PROVISOIRE : envois par seconde de la jauge vers chaque téléphone (seulement quand elle change)
     jaugePas: 0.02,       // PROVISOIRE : précision de la jauge envoyée (0…1)
     // Joystick du téléphone (SPEC.md §48) : il apparaît sous le pouce (moitié gauche) et le suit ; la boule reste dans le

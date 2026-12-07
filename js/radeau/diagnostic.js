@@ -33,9 +33,11 @@ export function webgl2() {
 /**
  * Le panneau, en bas à gauche (dans la zone de sécurité). lire() → réglages actuels du rendu (qualite() du moteur) ou null
  * (moteur pas encore prêt) ; relu deux fois par seconde. autres() → une ligne de plus (délai aller-retour de chaque
- * téléphone-manette, SPEC.md §45), ou ''.
+ * téléphone-manette, SPEC.md §45), ou ''. mesures() → lignes du panneau des manettes (en haut à gauche, SPEC.md §50),
+ * ou [] : une ligne qui commence par des espaces continue le groupe d'avant (un téléphone = un groupe ; 2 colonnes au-delà
+ * de 2 téléphones).
  */
-export function creerDiagnostic(zone, lire = () => null, autres = () => '') {
+export function creerDiagnostic(zone, lire = () => null, autres = () => '', mesures = null) {
   const gl = webgl2();
   const fps = h('b', null, '…'), resolution = h('span'), mode = h('span'), regl = h('span'), dessin = h('span'), ecran = h('span'), memoire = h('span'), plus = h('div');
   const el = h('div', { class: 'r3d-diag', 'aria-hidden': 'true' },
@@ -50,7 +52,38 @@ export function creerDiagnostic(zone, lire = () => null, autres = () => '') {
     plus,
     h('small', null, navigator.userAgent || ''));
   zone.append(el);
+  const panneauM = mesures ? h('div', { class: 'r3d-mesures', 'aria-hidden': 'true', hidden: true }) : null, blocs = [];
+  if (panneauM) zone.append(panneauM);
+  // Groupes de lignes gardés d'une mise à jour à l'autre ; un texte n'est réécrit que s'il a changé.
+  function bloc(b) {
+    while (blocs.length <= b) { const el = h('div'); panneauM.append(el); blocs.push({ el, lignes: [], vus: [] }); }
+    return blocs[b];
+  }
+  function finir(B, k) { // cache les lignes en trop ; un groupe de plusieurs lignes = un téléphone
+    for (let j = k; j < B.lignes.length; j++) B.lignes[j].hidden = true;
+    B.el.classList.toggle('r3d-mesures-tel', k > 1);
+    return k > 1 ? 1 : 0;
+  }
+  function majMesures() {
+    const l = mesures() || [];
+    let b = -1, k = 0, tels = 0;
+    for (const t of l) {
+      if (b < 0 || t[0] !== ' ') { if (b >= 0) tels += finir(blocs[b], k); b++; k = 0; }
+      const B = bloc(b);
+      B.el.hidden = false;
+      while (B.lignes.length <= k) { const d = h('div'); B.el.append(d); B.lignes.push(d); }
+      const d = B.lignes[k];
+      d.hidden = false;
+      if (B.vus[k] !== t) { B.vus[k] = t; setText(d, t.trimStart()); }
+      k++;
+    }
+    if (b >= 0) tels += finir(blocs[b], k);
+    for (let j = b + 1; j < blocs.length; j++) blocs[j].el.hidden = true;
+    panneauM.classList.toggle('deux', tels > 2);
+    panneauM.hidden = !l.length;
+  }
   function maj() {
+    if (panneauM) majMesures();
     const q = lire();
     setText(fps, q && q.fps ? String(Math.round(q.fps)) : '…');
     setText(resolution, q ? `${q.largeur} × ${q.hauteur}` : '…');
@@ -65,5 +98,5 @@ export function creerDiagnostic(zone, lire = () => null, autres = () => '') {
   }
   maj();
   const minuteur = setInterval(maj, 500);
-  return { el, maj, liberer() { clearInterval(minuteur); el.remove(); } };
+  return { el, maj, liberer() { clearInterval(minuteur); el.remove(); if (panneauM) panneauM.remove(); } };
 }

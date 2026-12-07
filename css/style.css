@@ -2035,6 +2035,18 @@ html.lite .r3d-lettre { animation: none; }
   font: 700 max(13px, 2.6cqh)/1.25 var(--r3d-f, system-ui, sans-serif); pointer-events: none; }
 .r3d-diag b { font-size: 2.4em; line-height: 1; font-variant-numeric: tabular-nums; }
 .r3d-diag small { font-size: .62em; font-weight: 500; opacity: .85; overflow-wrap: anywhere; }
+/* Mesures du retard des manettes (?tv=1&debug=1, SPEC.md §50) : en haut à gauche, sous la barre et « Relâcher le radeau »,
+   entre le diagnostic (en bas à gauche) et le panneau des réglages (à droite) ; un groupe par téléphone, 2 colonnes au-delà
+   de 2 téléphones. */
+.r3d-mesures { position: absolute; left: var(--r3d-tv-mw, 12px); top: calc(var(--r3d-tv-mh, 12px) + 16cqh); z-index: 8; max-width: 68cqw;
+  padding: 1cqh 1.4cqw; border-radius: 1cqh; background: var(--r3d-panneau-menu, rgba(30, 32, 38, .78)); color: var(--r3d-texte, #fff);
+  font: 600 max(11px, 1.8cqh)/1.2 var(--r3d-f, system-ui, sans-serif); font-variant-numeric: tabular-nums; pointer-events: none; column-gap: 2.4cqw; }
+.r3d-mesures.deux { column-count: 2; font-size: max(10px, 1.55cqh); }
+.r3d-mesures > div { break-inside: avoid; }
+.r3d-mesures > div:not(.r3d-mesures-tel) { column-span: all; }
+.r3d-mesures-tel { padding-top: .35em; }
+.r3d-mesures-tel > div + div { padding-left: .9em; }
+.r3d-mesures[hidden], .r3d-mesures [hidden] { display: none; }
 
 /* ---------- Radeau 3D : manettes-téléphones, côté télé (?tv=1, SPEC.md §45) ----------
    Écran titre : « Jouer » et « Jouer avec des téléphones » l'un sous l'autre. Salle d'attente : QR code à gauche, adresse

@@ -2,10 +2,21 @@
 // derrière une interface simple, pour pouvoir le remplacer plus tard sans toucher au reste :
 //
 //   creerSalle(cfg, { surArrivee(lien), surMessage(lien, texte), surDepart(lien), surErreur(e), surDiag(d) }) → Promise<salle>
-//       salle = { code, envoyer(lien, texte), fermer() }      (côté télé ; lien = un téléphone : { id, fermer() })
-//   rejoindre(cfg, code, { surMessage(texte), surFermeture(), surDiag(d) }) → Promise<{ envoyer(texte), fermer() }>
+//       salle = { code, envoyer(lien, texte), envoyerVite(lien, texte), info(lien), fermer() }
+//                                                            (côté télé ; lien = un téléphone : { id, fermer() })
+//   rejoindre(cfg, code, { surMessage(texte), surFermeture(), surDiag(d) }) → Promise<{ envoyer(texte), envoyerVite(texte), canal(), fermer() }>
 //                                                            (côté téléphone ; échec : Error avec un type, voir rejoindrePeerjs)
 //   surDiag(d) : petit diagnostic à afficher (voir « Diagnostic » plus bas).
+//
+// Deux façons d'envoyer (SPEC.md §50) :
+//   · envoyer : canal FIABLE et ORDONNÉ (tout arrive, dans l'ordre ; un message perdu par le Wi-Fi est réexpédié, et les
+//     suivants l'attendent) : arrivée, choix, appuis et relâchements du bouton, jauge…
+//   · envoyerVite : canal RAPIDE (config.manettes.canal) : NON ordonné et SANS réexpédition, pour l'état continu de la
+//     manette (un message perdu ne bloque pas les suivants : le prochain, 1/60 s plus tard, le remplace). Un second canal
+//     de données WebRTC « négocié » (même numéro des deux côtés), ouvert à côté de celui de PeerJS. Sans lui (relais
+//     WebSocket, navigateur qui ne sait pas), envoyerVite passe par le canal fiable. Côté téléphone, envoyerVite rend
+//     true quand le message est parti par le canal rapide.
+//   info(lien) (télé) → { chemin, ice, canal } : chemin réseau de CE téléphone, état ICE, canal rapide ouvert ou non.
 //
 // Les messages sont des textes (le JSON est fait par l'appelant) : la télé vérifie leur taille avant de les lire.
 // Façons de faire (cfg.manettes.transport) :
@@ -91,9 +102,16 @@ const texteErreurPeer = (e) => String((e && (e.type ? `${e.type} : ${e.message |
 /** Suit une connexion WebRTC (RTCPeerConnection de PeerJS) : état ICE, adresses trouvées, chemin choisi, réponse de la télé. */
 function suivre(pc, maj, d) {
   if (!pc || !pc.addEventListener) return;
+  let paire = false;
+  const chemin = () => cheminDe(pc).then((c) => { if (c) maj({ chemin: c }); });
   const ice = () => {
     maj({ ice: pc.iceConnectionState });
-    if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') cheminDe(pc).then((c) => { if (c) maj({ chemin: c }); });
+    if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
+      chemin();
+      // WebRTC peut changer de chemin en cours de route (direct → relais TURN…) : on le suit.
+      const it = !paire && pc.sctp && pc.sctp.transport && pc.sctp.transport.iceTransport;
+      if (it && it.addEventListener) { paire = true; it.addEventListener('selectedcandidatepairchange', chemin); }
+    }
   };
   pc.addEventListener('iceconnectionstatechange', ice);
   pc.addEventListener('icecandidate', (e) => {
@@ -116,6 +134,25 @@ async function cheminDe(pc) {
     return l && l.candidateType === 'host' ? 'direct' : 'internet';
   } catch { return ''; }
 }
+
+// ---------- Canal rapide (SPEC.md §50) ----------
+/**
+ * Second canal de données sur la connexion WebRTC de PeerJS : NON ordonné, sans réexpédition (config.manettes.canal).
+ * « Négocié » : les deux côtés le créent avec le même numéro (id), sans échange de plus ; PeerJS ne le voit pas. null si
+ * le navigateur ne sait pas (le canal fiable sert alors pour tout).
+ */
+function canalRapide(pc, cfg) {
+  const C = cfg.manettes.canal;
+  if (!C || !C.actif || !pc || typeof pc.createDataChannel !== 'function') return null;
+  try { return pc.createDataChannel(C.nom, { negotiated: true, id: C.id, ordered: false, maxRetransmits: C.reessais }); } catch { return null; }
+}
+/** Envoi par le canal rapide : true s'il est parti par lui (ou s'il est jeté parce que le canal déborde : il serait périmé). */
+function envoiRapide(dc, cfg, texte) {
+  if (!dc || dc.readyState !== 'open') return false;
+  if (dc.bufferedAmount <= cfg.manettes.canal.tampon) try { dc.send(texte); } catch { return false; }
+  return true;
+}
+const typeCanal = (dc) => (dc && dc.readyState === 'open' ? 'rapide' : 'fiable');
 
 // ---------- PeerJS ----------
 async function peerjs() { return chargerScript('vendor/peerjs.min.js', 'Peer'); }
@@ -145,7 +182,8 @@ async function sallePeerjs(cfg, cb) {
 
   // Un téléphone qui se connecte, par WebRTC (relais = false) ou par le relais WebSocket (relais = true).
   function brancher(conn, relais) {
-    const lien = { id: (relais ? 'w' : 'p') + (++n), fermer: () => { try { conn.close(); } catch { /* */ } } };
+    const lien = { id: (relais ? 'w' : 'p') + (++n), fermer: () => { try { conn.close(); } catch { /* */ } try { lien.vite && lien.vite.close(); } catch { /* */ } },
+      vite: null, chemin: relais ? 'websocket' : '', ice: '', relais };
     let ouvert = false, enCours = !relais;
     const finEssai = () => { if (enCours) { enCours = false; maj({ essais: Math.max(0, d.essais - 1) }); } clearTimeout(abandon); };
     const arrive = () => {
@@ -153,11 +191,15 @@ async function sallePeerjs(cfg, cb) {
       if (ferme) { lien.fermer(); return; }
       ouvert = true; liens.set(lien, conn);
       if (relais) maj({ chemin: 'websocket' });
+      else { // canal rapide : le téléphone crée le même de son côté
+        lien.vite = canalRapide(conn.peerConnection, cfg);
+        if (lien.vite) lien.vite.onmessage = (e) => { if (ouvert && typeof e.data === 'string') cb.surMessage(lien, e.data); };
+      }
       cb.surArrivee(lien);
     };
     if (!relais) {
       maj({ essais: d.essais + 1, ice: 'new', chemin: '' });
-      suivre(conn.peerConnection, (o) => maj(o && { ice: o.ice || d.ice, chemin: o.chemin || d.chemin }), d);
+      suivre(conn.peerConnection, (o) => { if (o && o.ice) lien.ice = o.ice; if (o && o.chemin) lien.chemin = o.chemin; maj(o && { ice: o.ice || d.ice, chemin: o.chemin || d.chemin }); }, d);
       conn.on('open', arrive);
     }
     // Tentative restée sans liaison : fermée, pour ne pas en garder des dizaines. Par le relais, le téléphone frappe sur
@@ -170,7 +212,7 @@ async function sallePeerjs(cfg, cb) {
     }, (M.connexion + 5) * 1000);
     // Par le relais, le téléphone n'est compté arrivé qu'à son premier message (« salut », envoyé dès l'ouverture).
     conn.on('data', (x) => { if (relais && (typeof x !== 'string' || ferme)) return; if (relais && !ouvert) arrive(); if (ouvert) cb.surMessage(lien, x); });
-    const part = () => { finEssai(); if (!ouvert) return; ouvert = false; liens.delete(lien); cb.surDepart(lien); };
+    const part = () => { finEssai(); try { lien.vite && lien.vite.close(); } catch { /* */ } if (!ouvert) return; ouvert = false; liens.delete(lien); cb.surDepart(lien); };
     conn.on('close', part);
     conn.on('error', (e) => { if (!relais) maj({ erreur: texteErreurPeer(e) }); try { conn.close(); } catch { /* */ } part(); });
   }
@@ -246,6 +288,8 @@ async function sallePeerjs(cfg, cb) {
   return {
     code,
     envoyer(lien, texte) { const c = liens.get(lien); if (c && c.open) try { c.send(texte); } catch { /* */ } },
+    envoyerVite(lien, texte) { if (!envoiRapide(lien.vite, cfg, texte)) this.envoyer(lien, texte); },
+    info: (lien) => ({ chemin: lien.chemin, ice: lien.relais ? '' : lien.ice, canal: lien.relais ? 'websocket' : typeCanal(lien.vite) }),
     fermer() {
       ferme = true; clearInterval(suiviRelais);
       for (const c of liens.values()) try { c.close(); } catch { /* */ }
@@ -385,7 +429,8 @@ function rejoindrePeerjs(cfg, code, cb) {
           liaison.surMessage = (x) => cb.surMessage(x);
           let ferme = false;
           liaison.surFermeture = () => { if (ferme) return; ferme = true; cb.surFermeture(); };
-          ok({ relais: true, envoyer: (t) => { if (!ferme) liaison.envoyer(t); }, fermer: () => { ferme = true; liaison.fermer(); } });
+          const envoyer = (t) => { if (!ferme) liaison.envoyer(t); };
+          ok({ relais: true, envoyer, envoyerVite: (t) => { envoyer(t); return false; }, canal: () => 'websocket', fermer: () => { ferme = true; liaison.fermer(); } });
         },
         surInjoignable: verifier,
       });
@@ -424,13 +469,18 @@ function rejoindrePeerjs(cfg, code, cb) {
         relaisRetenu.delete(code);
         maj({ salle: 'trouvée' });
         let ferme = false;
-        const fin = () => { if (ferme) return; ferme = true; try { p.destroy(); } catch { /* */ } cb.surFermeture(); };
+        const vite = canalRapide(c.peerConnection, cfg); // canal rapide : la télé crée le même de son côté
+        const fin = () => { if (ferme) return; ferme = true; try { vite && vite.close(); } catch { /* */ } try { p.destroy(); } catch { /* */ } cb.surFermeture(); };
         c.on('data', (x) => { if (!ferme) cb.surMessage(x); });
+        if (vite) vite.onmessage = (e) => { if (!ferme && typeof e.data === 'string') cb.surMessage(e.data); };
         c.on('close', fin);
         c.on('error', fin);
+        const envoyer = (texte) => { if (!ferme && c.open) try { c.send(texte); } catch { /* */ } };
         ok({
-          envoyer(texte) { if (!ferme && c.open) try { c.send(texte); } catch { /* */ } },
-          fermer() { ferme = true; try { c.close(); } catch { /* */ } try { p.destroy(); } catch { /* */ } },
+          envoyer,
+          envoyerVite(texte) { if (ferme) return false; if (envoiRapide(vite, cfg, texte)) return true; envoyer(texte); return false; },
+          canal: () => typeCanal(vite),
+          fermer() { ferme = true; try { vite && vite.close(); } catch { /* */ } try { c.close(); } catch { /* */ } try { p.destroy(); } catch { /* */ } },
         });
       });
       c.on('error', (e) => { if (fini) return; maj({ erreur: texteErreurPeer(e) }); echecDirect('reseau'); });
@@ -464,6 +514,8 @@ async function salleCanal(cfg, cb) {
   return {
     code,
     envoyer(lien, texte) { if (liens.get(lien.id) === lien) bc.postMessage({ vers: lien.id, type: 'msg', t: texte }); },
+    envoyerVite(lien, texte) { this.envoyer(lien, texte); },
+    info: () => ({ chemin: 'canal', ice: '', canal: 'essai' }),
     fermer() { for (const id of liens.keys()) bc.postMessage({ vers: id, type: 'ferme' }); liens.clear(); bc.close(); },
   };
 }
@@ -485,8 +537,11 @@ async function rejoindreCanal(cfg, code, cb) {
     // Pas de serveur ici : sans réponse, aucune télé n'a ce code (comme « peer-unavailable » de PeerJS).
     new Promise((_, ko) => setTimeout(() => ko(echec('Aucune télé avec ce code.', 'introuvable')), Math.min(cfg.manettes.connexion * 1000, 3000))),
   ]).catch((e) => { bc.close(); maj({ salle: 'introuvable', erreur: e.message }); throw e; });
+  const envoyer = (texte) => { if (!fini) bc.postMessage({ vers: 'tele', de: moi, type: 'msg', t: texte }); };
   return {
-    envoyer(texte) { if (!fini) bc.postMessage({ vers: 'tele', de: moi, type: 'msg', t: texte }); },
+    envoyer,
+    envoyerVite(texte) { envoyer(texte); return false; },
+    canal: () => 'essai',
     fermer() { if (fini) return; fini = true; bc.postMessage({ vers: 'tele', de: moi, type: 'ferme' }); bc.close(); },
   };
 }

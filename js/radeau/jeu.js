@@ -17,6 +17,7 @@ import { creerEcume } from './ecume.js';
 import { creerJoueurs, majJoueur, pousser, peserTous, placeSurBord, placeDessin, creerPersonnage, creerNuages } from './joueurs.js';
 import { creerRendu } from './rendu.js';
 import { creerInterface } from './ui.js';
+import { Fenetre } from './fenetre.js';
 import { creerHud } from './hud.js';
 import { creerSons } from './audio.js';
 import { GROUPES, groupes } from './groupes.js';
@@ -690,6 +691,8 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
 
   // ---------- La boucle ----------
   let raf = 0, dernier = null, fini = false, vueFixe = null;
+  // Temps entre deux images dessinées (ms), sur les dernières secondes (?tv=1&debug=1, SPEC.md §50).
+  const tempsImages = new Fenetre(((cfg.manettes.mesures && cfg.manettes.mesures.fenetre) || 10) * 1000), resumeImages = {};
   const pos = new THREE.Vector3(), fessesMonde = new THREE.Vector3(), dehors = new THREE.Vector3(), vRadeau = new THREE.Vector3();
   const tete = new THREE.Vector3(), tetes = [], placeI = {}, infoHud = { progression: 0, chrono: 0, tetes, morts: 0 };
   function image(ts) {
@@ -698,6 +701,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     if (dernier != null && ts - dernier < rendu.intervalle()) return; // télé à 30 images/s stables : une image sur deux
     const dt = dernier == null ? 0 : (ts - dernier) / 1000;
     dernier = ts;
+    if (dt > 0) tempsImages.ajouter(dt * 1000, ts);
     if (mode === 'pause') { niveau.voir(cam); rendu.dessiner(); return; } // tout est figé : on redessine seulement (taille de l'écran qui change)
     if (ui) ui.lireManettes(); // manettes (Gamepad API) : lues une fois par image, avant les pas de physique
     const alpha = mode === 'titre' ? 1 : horloge.avancer(dt, pas); // écran titre : décor figé
@@ -783,6 +787,8 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
   return {
     partie, titre, pause, portraits, lacher, etat,
     recommencer() { partie(choix, optsPartie); },
+    /** Temps entre deux images dessinées (ms) sur les dernières secondes : { n, dernier, moy, max, ecart }. Même objet à chaque appel. */
+    images: () => tempsImages.resume(performance.now(), resumeImages),
     /** Jauge du joueur i (manettes-téléphones : couleur du bouton) : o.k = 0…1 (fesses rouges), o.b = bloqué. Sans allocation. */
     lireJauge(i, o) { const j = joueurs[i]; o.k = (j && j.rouge) || 0; o.b = !!(j && j.bloque); return o; },
     /** Pseudos au-dessus des hippos (un téléphone qui change de nom ou une place reprise). */

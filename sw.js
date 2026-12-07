@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = 'db9cfeb5ae';
+const VERSION = '1e0f9ac784';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-c5e9c3581a';
@@ -144,6 +144,7 @@ const ASSETS = [
   "./js/radeau/config.js",
   "./js/radeau/diagnostic.js",
   "./js/radeau/ecume.js",
+  "./js/radeau/fenetre.js",
   "./js/radeau/groupes.js",
   "./js/radeau/hud.js",
   "./js/radeau/jeu.js",
