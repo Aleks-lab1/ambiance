@@ -1,8 +1,8 @@
 // Couleurs pièges : touche la couleur de l'ENCRE, pas celle du mot écrit.
-import { h, topbar, seg, countdown, timerView } from '../ui.js';
+import { h, topbar, seg, countdown, timerView, setText } from '../ui.js';
 import { get, set, getPlayers, sip } from '../store.js';
 import { playersPanel } from '../players.js';
-import { podium, onlineBanner } from '../common.js';
+import { podium, onlineBanner, rulesInfo } from '../common.js';
 import { sfx, buzz } from '../sfx.js';
 
 export const COLORS = [
@@ -27,7 +27,7 @@ export function start(ctx) {
     clear();
     root.replaceChildren(topbar(ctx),
       onlineBanner(ctx, 'couleurs', { text: 'Tout le monde joue la même manche en même temps, chacun sur son téléphone.' }),
-      h('div', { class: 'panel rules' }, meta.rules.map((r) => h('p', { html: r }))),
+      rulesInfo(meta),
       playersPanel(0),
       h('label', { class: 'field' }, 'Difficulté', seg([
         { value: 'normal', label: '🙂 Normal' }, { value: 'piege', label: '😈 Piège' },
@@ -117,7 +117,7 @@ export function start(ctx) {
         frozen = true; // petite pénalité de temps
         timers.push(setTimeout(() => { frozen = false; next(); }, 600));
       }
-      scoreEl.textContent = `⭐ ${score}${streak >= 5 ? ' 🔥' : ''}`;
+      setText(scoreEl, `⭐ ${score}${streak >= 5 ? ' 🔥' : ''}`);
     }
 
     next();
@@ -140,7 +140,7 @@ export function start(ctx) {
 
   function results(list, scores) {
     clear();
-    sfx.fanfare();
+    if (list.length < 2) sfx.fanfare(); // sinon : la fête du podium
     const rows = list.map((p) => ({ name: p, score: scores[p] || 0 }));
     const last = rows.slice().sort((a, b) => a.score - b.score)[0];
     root.replaceChildren(topbar(ctx, { onBack: setup }),

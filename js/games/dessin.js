@@ -1,11 +1,11 @@
 // Je dessine, tu devines : version un seul écran (+ accès au mode en ligne).
-import { h, topbar, seg, confirmBox, shuffle, countdown, timerView } from '../ui.js';
+import { h, topbar, seg, confirmBox, shuffle, countdown, timerView, setText } from '../ui.js';
 import { gameColors } from '../themes.js';
 import { get, set } from '../store.js';
 import { requirePlayers, playersPanel } from '../players.js';
 import { createBoard, createTools } from '../canvas.js';
 import { readyScreen } from '../turn.js';
-import { podium } from '../common.js';
+import { podium, rulesInfo } from '../common.js';
 import { sfx, buzz } from '../sfx.js';
 
 export function start(ctx) {
@@ -26,8 +26,7 @@ export function start(ctx) {
         h('h2', null, '🌐 En ligne (recommandé)'),
         h('p', null, 'Chacun devine sur son propre téléphone, avec points et indices.'),
         h('button', { class: 'btn btn-block', onclick: () => ctx.open('online', { create: true, game: 'dessin' }) }, 'Créer une partie en ligne')),
-      h('div', { class: 'section-title' }, 'Ou sur un seul écran'),
-      h('div', { class: 'panel rules' }, h('p', { html: meta.rules[2] })),
+      rulesInfo(meta, 'Ou sur un seul écran'),
       playersPanel(2),
       h('label', { class: 'field' }, 'Difficulté', seg([{ value: 'facile', label: 'Facile' }, { value: 'moyen', label: 'Moyen' }, { value: 'difficile', label: 'Difficile' }, { value: 'mix', label: 'Mélange' }], opts.diff, (v) => { opts.diff = v; save(); })),
       h('label', { class: 'field' }, 'Temps par dessin', seg([60, 90, 120].map((v) => ({ value: v, label: v + ' s' })), opts.time, (v) => { opts.time = v; save(); })),
@@ -67,7 +66,6 @@ export function start(ctx) {
       }
     }
     ctx.setGuard(null);
-    sfx.fanfare();
     root.replaceChildren(topbar(ctx),
       h('div', { class: 'center' }, h('div', { class: 'hero-emo' }, '🏆'), h('h2', null, 'Fin de la partie !')),
       podium(Object.entries(scores).map(([name, score]) => ({ name, score }))),
@@ -80,7 +78,7 @@ export function start(ctx) {
       const tools = createTools(board);
       const tv = timerView(opts.time);
       const wordBtn = h('button', { class: 'btn btn-soft btn-sm' }, '👁 Maintenir pour voir le mot');
-      const showWord = (on) => { wordBtn.textContent = on ? word : '👁 Maintenir pour voir le mot'; };
+      const showWord = (on) => { setText(wordBtn, on ? word : '👁 Maintenir pour voir le mot'); };
       wordBtn.addEventListener('pointerdown', () => showWord(true));
       ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => wordBtn.addEventListener(ev, () => showWord(false)));
       const found = h('button', { class: 'btn btn-ok btn-big grow', onclick: pickFinder }, '✅ Trouvé !');

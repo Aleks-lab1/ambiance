@@ -1,8 +1,9 @@
 // Le Roi : jeu de cartes de soirée, une règle par valeur.
 import { h, topbar, shuffle } from '../ui.js';
-import { onlineBanner } from '../common.js';
+import { onlineBanner, rulesInfo } from '../common.js';
 import { settings, getPlayers, sip } from '../store.js';
 import { playersPanel } from '../players.js';
+import { flip3 } from './paquet.js';
 import { sfx, buzz } from '../sfx.js';
 
 export const SUITS = [['♠', false], ['♥', true], ['♦', true], ['♣', false]];
@@ -35,8 +36,7 @@ export function start(ctx) {
     root.replaceChildren(
       topbar(ctx),
       onlineBanner(ctx, 'roi', { text: 'Chacun pioche sa carte sur son téléphone, et tout le monde voit la règle.' }),
-      h('div', { class: 'section-title' }, 'Ou sur un seul téléphone'),
-      h('div', { class: 'panel rules' }, meta.rules.map((r) => h('p', { html: r }))),
+      rulesInfo(meta, 'Ou sur un seul téléphone'),
       playersPanel(0),
       h('details', { class: 'panel' }, h('summary', null, '📜 Voir toutes les règles des cartes'),
         h('div', { class: 'col small' }, RANKS.map((r) => { const x = rule(r); return h('div', null, h('b', null, `${r} · ${x.emoji} ${x.t} : `), h('span', { class: 'muted' }, x.d)); }))),
@@ -61,12 +61,12 @@ export function start(ctx) {
         h('div', { class: 'spread' }, h('span', { class: 'pill' }, `🃏 ${deck.length} cartes`), kingsLine),
         p ? h('p', { class: 'center' }, card ? 'Carte de ' : 'À ', h('b', null, card ? players[(turn - 1 + players.length) % players.length] : p), card ? '' : ' de piocher !') : null,
         card
-          ? h('div', { class: 'playing-card flip' + (card.red ? ' red' : '') },
+          ? flip3(h('div', { class: 'playing-card' + (card.red ? ' red' : '') },
             h('div', { class: 'corner tl' }, card.r, h('br'), card.s),
             h('div', { class: 'mid' }, x.emoji),
-            h('div', { class: 'corner br' }, card.r, h('br'), card.s))
+            h('div', { class: 'corner br' }, card.r, h('br'), card.s)), back())
           : back(),
-        card ? h('div', { class: 'panel center col' }, h('h3', null, `${x.emoji} ${x.t}`), h('p', null, x.d)) : null,
+        card ? h('div', { class: 'panel center col anim-late' }, h('h3', null, `${x.emoji} ${x.t}`), h('p', null, x.d)) : null,
         h('div', { class: 'grow' }),
         deck.length && kings < 4
           ? h('button', { class: 'btn btn-primary btn-big btn-block', onclick: draw }, card && p ? `Au tour de ${p} → piocher` : 'Piocher une carte')
@@ -76,7 +76,7 @@ export function start(ctx) {
     function draw() {
       const card = deck.pop();
       turn++;
-      sfx.swoosh();
+      sfx.card();
       if (card.r === 'R') {
         kings++;
         buzz(kings === 4 ? [300, 100, 300, 100, 500] : 60);

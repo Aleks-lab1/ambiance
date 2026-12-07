@@ -1,6 +1,6 @@
 // Sur le front : téléphone sur le front, on incline pour valider ou passer.
-import { h, topbar, seg, shuffle, countdown } from '../ui.js';
-import { onlineBanner } from '../common.js';
+import { h, topbar, seg, shuffle, countdown, setText } from '../ui.js';
+import { onlineBanner, rulesInfo } from '../common.js';
 import { get, set, makeDeck } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
 
@@ -18,8 +18,7 @@ export function start(ctx) {
     root.replaceChildren(
       topbar(ctx),
       onlineBanner(ctx, 'front', { text: 'Ton mot s\'affiche sur le téléphone des autres, pas sur le tien : plus besoin de le poser sur ton front !' }),
-      h('div', { class: 'section-title' }, 'Ou sur un seul téléphone'),
-      h('div', { class: 'panel rules' }, meta.rules.map((r) => h('p', { html: r }))),
+      rulesInfo(meta, 'Ou sur un seul téléphone'),
       h('label', { class: 'field' }, 'Durée', seg([45, 60, 90].map((v) => ({ value: v, label: v + ' s' })), opts.time, (v) => { opts.time = v; set('front', opts); })),
       h('div', { class: 'section-title' }, 'Choisis une catégorie'),
       h('div', { class: 'game-pick' }, cats.map((c) => h('button', { onclick: () => play(c) },
@@ -107,7 +106,7 @@ export function start(ctx) {
       results.push({ w: word, r });
       state = 'cooldown';
       el.classList.add(r === 'ok' ? 'flash-ok' : 'flash-pass');
-      wordEl.textContent = r === 'ok' ? '✅ Trouvé !' : '⏭ Passé';
+      setText(wordEl, r === 'ok' ? '✅ Trouvé !' : '⏭ Passé');
       r === 'ok' ? sfx.ok() : sfx.swoosh();
       buzz(r === 'ok' ? 40 : [20, 30, 20]);
       setTimeout(() => { if (state === 'cooldown') { state = 'play'; nextWord(); } }, 700);

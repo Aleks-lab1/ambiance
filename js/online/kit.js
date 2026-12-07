@@ -1,7 +1,22 @@
 // Petits outils partagés par les jeux en ligne.
-import { h, norm } from '../ui.js';
+import { h, norm, setText } from '../ui.js';
 import { podium } from '../common.js';
 import { sfx } from '../sfx.js';
+import { makeDeck } from '../store.js';
+
+const DECKS = new WeakMap();
+/**
+ * Pioche sans répétition, même d'une partie à l'autre : comme en local, les cartes déjà tirées sont
+ * mémorisées dans le téléphone de l'hôte (makeDeck de store.js). `key` identifie le paquet (y mettre les
+ * niveaux choisis) ; `items` = tableau, ou fonction qui le construit (appelée une fois par partie).
+ * Même clé et même forme d'éléments que la version locale = mémoire partagée entre local et en ligne.
+ */
+export function drawNew(s, key, items) {
+  let decks = DECKS.get(s);
+  if (!decks) DECKS.set(s, (decks = {}));
+  if (!decks[key]) decks[key] = makeDeck(key, typeof items === 'function' ? items() : items);
+  return decks[key].next();
+}
 
 export const activePids = (room) => room.players.filter((p) => p.on).map((p) => p.pid);
 export const playerOf = (room, pid) => room.players.find((p) => p.pid === pid);
@@ -26,11 +41,16 @@ export function card(colors, kicker, big, ...extra) {
     ...extra);
 }
 
-/** Écran de fin standard : podium des scores + boutons de l'hôte. */
+/** Scores pour le podium ; me = le joueur de ce téléphone (pas quand on se passe un seul téléphone). */
+export function ranking(r, g = null) {
+  return r.players.map((p) => ({ name: p.name, score: p.score, me: !!g && !g.hotseat && p.pid === g.me }));
+}
+
+/** Écran de fin standard : podium des scores (spectacle, sons, confettis : js/podium.js) + boutons de l'hôte. */
 export function endScreen(r, g, title = 'Fin de la partie !', extra = null) {
   return [
     h('div', { class: 'center' }, h('div', { class: 'hero-emo' }, '🏆'), h('h2', null, title)),
-    podium(r.players.map((p) => ({ name: p.name, score: p.score }))),
+    podium(ranking(r, g)),
     extra,
     g.hostBar(),
   ];
@@ -43,7 +63,7 @@ export function timerPill(g) {
   const iv = setInterval(() => {
     if (!dl) { el.textContent = ''; return; }
     const sec = Math.ceil(Math.max(0, dl - g.now()) / 1000);
-    el.textContent = '⏱ ' + sec;
+    setText(el, '⏱ ' + sec);
     el.classList.toggle('low', sec <= 5);
     if (sec <= 3 && sec > 0 && sec !== last) { last = sec; sfx.tick(); }
   }, 200);
@@ -56,6 +76,108 @@ export function actBtn(g, label, a, cls = 'btn-soft') {
 }
 
 export const waitHost = () => h('p', { class: 'status-line' }, '⏳ En attente de l\'hôte…');
+
+// ---------- Écran télé (js/online/tv.js) ----------
+/** Identifiant « personne » : view(room, s, TV_PID) = ce que voit un spectateur, sans aucun secret. */
+export const TV_PID = '__tv';
+
+/** Fin de partie à la télé : le podium en grand, centré (son spectacle, ses sons et ses confettis : js/podium.js). */
+export function tvEnd(room) {
+  return [h('div', { class: 'tv-end' }, h('h1', null, '🏆 Fin de la partie !'), h('div', { class: 'tv-podium' }, podium(ranking(room))))];
+}
+
+/** Compte à rebours de la télé : { el, set(deadline) } (tic-tac les 5 dernières secondes). */
+export function tvTimer(g) {
+  const el = h('div', { class: 'tv-timer hidden' });
+  let deadline = 0, last = null;
+  const iv = setInterval(() => {
+    if (!deadline) return;
+    const sec = Math.ceil(Math.max(0, deadline - g.now()) / 1000);
+    el.textContent = String(sec);
+    el.classList.toggle('low', sec <= 5);
+    if (sec <= 5 && sec > 0 && sec !== last) { last = sec; sfx.tick(); }
+  }, 200);
+  return {
+    el,
+    set(d) { deadline = d || 0; el.classList.toggle('hidden', !deadline); if (!deadline) el.textContent = ''; },
+    stop() { clearInterval(iv); },
+  };
+}
+
+/**
+ * Pastilles des joueurs, allumées pour ceux qui ont déjà répondu : { el, set(room, faits, exclus) }.
+ * Les pastilles restent les mêmes d'une mise à jour à l'autre : seule celle qui s'allume s'anime.
+ */
+export function tvWho() {
+  const el = h('div', { class: 'tv-who' });
+  const chips = new Map();
+  return {
+    el,
+    set(room, done, skip = []) {
+      const d = new Set(done);
+      const list = room.players.filter((p) => p.on && !skip.includes(p.pid));
+      const keep = new Set(list.map((p) => p.pid));
+      for (const [pid, c] of chips) if (!keep.has(pid)) { c.remove(); chips.delete(pid); }
+      for (const p of list) {
+        let c = chips.get(p.pid);
+        if (!c) { c = h('span', { class: 'tv-chip' }); chips.set(p.pid, c); el.append(c); }
+        c.classList.toggle('done', d.has(p.pid));
+        const t = (d.has(p.pid) ? '✓ ' : '') + p.name;
+        if (c.textContent !== t) c.textContent = t;
+      }
+    },
+  };
+}
+
+/** Bandeau « à qui le tour » de la télé : grand emoji, prénom en gros et petite phrase dessous. */
+export function tvTurn(emoji, who, sub = '') {
+  return h('div', { class: 'tv-turn' }, h('span', { class: 'e' }, emoji), h('div', null, h('b', null, who), sub ? h('span', { class: 'sub' }, sub) : null));
+}
+
+/** Deux colonnes à la télé : le jeu à gauche, les explications à droite (l'une sous l'autre sur petit écran). */
+export const tvSplit = (left, right, cls = '') => h('div', { class: 'tv-split ' + cls }, left, right);
+
+/**
+ * Barres de résultats qui grandissent : rows = [{ label, n, names, win }], total = nombre de votants.
+ * Les barres partent de zéro et s'allongent à l'affichage.
+ */
+export function tvBars(rows, total) {
+  const t = Math.max(1, total);
+  const bars = rows.map((r) => {
+    const fill = h('i');
+    requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = (r.n / t) * 100 + '%'; }));
+    return h('div', { class: 'tv-barrow' + (r.win ? ' win' : '') },
+      h('span', { class: 'lb' }, r.label), h('span', { class: 'nb' }, r.pct ? Math.round((r.n / t) * 100) + ' %' : String(r.n)),
+      h('span', { class: 'bar' }, fill),
+      r.names && r.names.length ? h('span', { class: 'names' }, r.names.join(', ')) : null);
+  });
+  return h('div', { class: 'tv-bars' }, bars);
+}
+
+/** Grande phrase d'état de la télé (« Bob réfléchit… »), qui saute quand elle change. */
+export function tvSay() {
+  const el = h('div', { class: 'tv-say' });
+  let cur = null;
+  return { el, set(t) { if (cur === t) return; cur = t; setText(el, t); el.classList.remove('pop-in'); void el.offsetWidth; el.classList.add('pop-in'); } };
+}
+
+/**
+ * Écran télé d'un jeu qui a une fin : les éléments `parts` dans une colonne, remplacés par le podium à la fin.
+ * end(room, fini) → true si la partie est finie ; si une nouvelle partie recommence, les éléments reviennent.
+ */
+export function tvStage(root, ...parts) {
+  const main = h('div', { class: 'tv-fill' }, ...parts);
+  root.append(main);
+  let ended = false;
+  return {
+    main,
+    end(room, isEnd) {
+      if (isEnd) { if (!ended) { ended = true; main.replaceChildren(...tvEnd(room)); } return true; }
+      if (ended) { ended = false; main.replaceChildren(...parts); }
+      return false;
+    },
+  };
+}
 
 // ---------- Mode « Sans parler » (versions écrites) ----------
 
@@ -82,6 +204,7 @@ export function textForm({ placeholder = 'Écris ici…', max = 60, button = 'En
     ...(area ? { rows: 2, style: { minHeight: '64px' } } : {}),
   });
   const btn = h('button', { class: 'btn btn-primary', type: 'submit' }, button);
+  let label = button; // texte affiché du bouton (textContent ne le dit plus quand un emoji est devenu une icône)
   const form = h('form', {
     class: 'chat-form', onsubmit: (e) => {
       e.preventDefault();
@@ -94,7 +217,7 @@ export function textForm({ placeholder = 'Écris ici…', max = 60, button = 'En
   return {
     form, input,
     setPlaceholder(p) { if (input.placeholder !== p) input.placeholder = p; },
-    setButton(b) { if (btn.textContent !== b) btn.textContent = b; },
+    setButton(b) { if (label !== b) { label = b; setText(btn, b); } },
     clear() { input.value = ''; },
   };
 }

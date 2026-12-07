@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <title>Le Bon Mot · test</title>
+  <meta name="claude:search" content="Page de test du nouveau Bon Mot, jeu de mots de soirée : un téléphone qui joue en ligne contre de faux joueurs qui écrivent lettre par lettre, avec l'écran télé à côté. On peut aussi essayer le jeu sur un seul téléphone.">
+  <!-- Page d'accueil du lien de test (artifact) : à la racine du lien, les pages de test dans tests/demo/ et seulement
+       les fichiers de l'appli dont le Bon Mot a besoin. Voir tests/demo/README.md. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@700&display=swap">
+  <style>
+    /* VOICE  : un atelier de test, simple et joyeux, rien de plus que ce qu'il faut pour essayer le jeu.
+       IDEA   : une table de jeu : le téléphone posé à gauche, la télé au mur à droite.
+       PICTURE: les deux écrans eux-mêmes, en grand, dans leurs coques.
+       COLOUR/TYPE : nuit violette de l'appli, bois des tuiles en accent ; Fredoka (police de l'appli) pour les titres.
+       LAYOUT : titre court, onglets, puis téléphone + télé ; en colonne sur un écran étroit. */
+    :root { color-scheme: dark; --bg: #1b1238; --panel: #261a4d; --ink: #f4efff; --muted: #b9acdf; --wood: #f0cf8e; --wood2: #d7a35c; --edge: #a86f2f; }
+    :root[data-theme=light] { color-scheme: light; --bg: #efeaff; --panel: #ffffff; --ink: #20163f; --muted: #5d5385; }
+    * { box-sizing: border-box; min-width: 0; }
+    html, body { height: 100%; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; overflow-x: clip; }
+    header { padding: 18px max(4vw, 14px) 10px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 22px; }
+    h1 { margin: 0; font: 700 clamp(26px, 4vw, 38px)/1.05 'Fredoka', system-ui, sans-serif; display: flex; align-items: center; gap: 10px; }
+    .tile { display: inline-grid; place-items: center; width: 1.05em; height: 1.2em; border-radius: .18em; color: #5a3412;
+      background: repeating-linear-gradient(97deg, transparent 0 .12em, rgba(120, 70, 20, .09) .12em .15em), linear-gradient(160deg, #f6dfae, #e2b46f);
+      box-shadow: 0 .09em 0 var(--edge), 0 .16em .2em rgba(0, 0, 0, .3); font-size: .9em; }
+    .note { margin: 0; color: var(--muted); font-size: 15px; max-width: 60ch; }
+    nav { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px max(4vw, 14px) 14px; }
+    nav button { font: 700 15px/1 system-ui, sans-serif; color: var(--ink); background: var(--panel); border: 2px solid transparent; border-radius: 999px; padding: 12px 16px; min-height: 44px; cursor: pointer; }
+    nav button[aria-selected=true] { background: var(--wood); color: #4a2a0c; border-color: var(--edge); }
+    nav button:focus-visible, .row button:focus-visible { outline: 3px solid var(--wood); outline-offset: 2px; }
+    main { padding: 0 max(4vw, 14px) 28px; display: flex; gap: 22px; align-items: flex-start; }
+    .phone { flex: none; width: 390px; height: min(820px, calc(100dvh - 150px)); min-height: 560px; border-radius: 34px; padding: 10px; background: #0d0920;
+      box-shadow: 0 0 0 2px #3b2d6e, 0 18px 40px rgba(0, 0, 0, .45); }
+    .phone iframe, .tv iframe { border: 0; display: block; }
+    .phone iframe { width: 100%; height: 100%; border-radius: 26px; background: #2a1d5a; }
+    .side { flex: 1; display: flex; flex-direction: column; gap: 12px; }
+    .tv { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: #000; box-shadow: 0 0 0 8px #0d0920, 0 18px 40px rgba(0, 0, 0, .45); }
+    .tv iframe { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; }
+    .stand { width: 26%; height: 14px; margin: 2px auto 0; border-radius: 0 0 10px 10px; background: #0d0920; }
+    .help { background: var(--panel); border-radius: 16px; padding: 14px 16px; font-size: 15px; }
+    .help p { margin: 0 0 6px; } .help p:last-child { margin: 0; }
+    .help b { color: var(--wood); }
+    :root[data-theme=light] .help b { color: #8a5518; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .row button { font: 600 14px system-ui, sans-serif; color: var(--ink); background: transparent; border: 1.5px solid var(--muted); border-radius: 999px; padding: 8px 14px; min-height: 40px; cursor: pointer; }
+    [hidden] { display: none !important; }
+    @media (max-width: 860px) {
+      main { flex-direction: column; align-items: stretch; }
+      .phone { width: 100%; max-width: 480px; margin: 0 auto; height: calc(100dvh - 40px); padding: 6px; border-radius: 26px; }
+      .phone iframe { border-radius: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1><span class="tile">B</span>on Mot · version de test</h1>
+    <p class="note">Le vrai site ne change pas tant que tu ne dis pas OK. Les parties ici se jouent dans cette page, sans Internet.</p>
+  </header>
+  <nav role="tablist" aria-label="Que tester ?">
+    <button role="tab" id="t-online" aria-selected="true">En ligne + télé (faux joueurs)</button>
+    <button role="tab" id="t-local" aria-selected="false">Sur un seul téléphone</button>
+  </nav>
+  <main>
+    <div class="phone"><iframe id="phone" title="Téléphone" allow="autoplay; fullscreen; screen-wake-lock"></iframe></div>
+    <div class="side" id="side">
+      <div id="tvbox">
+        <div class="tv" id="tv"><iframe id="tele" title="Écran télé" src="tests/demo/tele.html" tabindex="-1"></iframe></div>
+        <div class="stand"></div>
+      </div>
+      <div class="help" id="help"></div>
+      <div class="row" id="tools"></div>
+    </div>
+  </main>
+  <script>
+  {
+    const phone = document.getElementById('phone'), tele = document.getElementById('tele'), tv = document.getElementById('tv');
+    const help = document.getElementById('help'), tools = document.getElementById('tools'), tvbox = document.getElementById('tvbox');
+    const TABS = {
+      online: { src: 'tests/demo/bonmot.html', tv: true,
+        help: ['<b>Tu es le chef</b> : choisis les réglages et le nombre de faux joueurs, puis lance la partie.',
+          'À ton tour, <b>touche le grand cadre</b> et écris la suite du mot directement après les tuiles en bois. Entrée pour valider.',
+          'Les faux joueurs écrivent <b>lettre par lettre</b>, se trompent parfois, et la télé montre tout en grand.'] },
+      local: { src: 'tests/demo/local.html', tv: false,
+        help: ['Le jeu <b>sur un seul téléphone</b> : ajoute des joueurs, règle la partie, et on se passe le téléphone.',
+          'Seul, tu joues contre la bombe : la partie s\'arrête quand tu n\'as plus de vies.'] },
+    };
+    let last = null;
+    function show(id) {
+      const t = TABS[id];
+      for (const b of document.querySelectorAll('nav button')) b.setAttribute('aria-selected', String(b.id === 't-' + id));
+      phone.src = t.src;
+      tvbox.hidden = !t.tv;
+      help.innerHTML = t.help.map((p) => '<p>' + p + '</p>').join('');
+      tools.innerHTML = '';
+      const reload = document.createElement('button');
+      reload.textContent = 'Recharger le téléphone';
+      reload.addEventListener('click', () => { phone.src = 'about:blank'; setTimeout(() => { phone.src = t.src; }, 50); });
+      tools.append(reload);
+      if (!t.tv) last = null;
+      try { localStorage.setItem('bonmot-test:tab', id); } catch (e) { /* */ }
+    }
+    for (const id of Object.keys(TABS)) document.getElementById('t-' + id).addEventListener('click', () => show(id));
+    // La télé suit le téléphone : la vue télé arrive du téléphone (chef) et repart vers l'écran télé.
+    window.addEventListener('message', (e) => {
+      const m = e.data;
+      if (!m || !m.demo) return;
+      if (m.demo === 'tv') { last = m; tele.contentWindow && tele.contentWindow.postMessage(m, '*'); }
+      if (m.demo === 'tv-ready' && last) tele.contentWindow.postMessage(last, '*');
+      if (m.demo === 'tab' && TABS[m.id]) show(m.id);
+    });
+    const fit = () => { tele.style.transform = 'scale(' + (tv.clientWidth / 1280) + ')'; };
+    const ro = new ResizeObserver(fit);
+    ro.observe(tv);
+    let start = 'online';
+    try { start = localStorage.getItem('bonmot-test:tab') || 'online'; } catch (e) { /* */ }
+    show(TABS[start] ? start : 'online');
+  }
+  </script>
+</body>
+</html>

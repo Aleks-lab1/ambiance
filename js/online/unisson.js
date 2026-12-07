@@ -1,6 +1,7 @@
 // À l'unisson (en ligne) : un thème s'affiche, chacun écrit UNE réponse en secret.
 // On marque autant de points que de joueurs qui ont écrit la même chose. Les « moutons noirs » sont seuls.
-import { h, uid, shuffle, seg, levenshtein } from '../ui.js';
+import { h, uid, seg, levenshtein, setText } from '../ui.js';
+import { drawNew, TV_PID, tvWho, tvTimer, tvStage, tvSay, ranking } from './kit.js';
 import { gameColors } from '../themes.js';
 import { podium, levelPicker } from '../common.js';
 import { sfx, buzz } from '../sfx.js';
@@ -49,8 +50,8 @@ const unisson = {
 
   init(room, st) {
     const lv = (st.levels || ['fun']).filter((l) => DATA[l]);
-    const deck = shuffle((lv.length ? lv : ['fun']).flatMap((l) => DATA[l]));
-    const s = { gid: uid(), st, deck, round: 0, phase: 'write' };
+    const lvs = (lv.length ? lv : ['fun']).slice().sort();
+    const s = { gid: uid(), st, all: lvs.flatMap((l) => DATA[l]), key: 'on:unisson:' + lvs, round: 0, phase: 'write' };
     next(room, s);
     return s;
   },
@@ -91,6 +92,48 @@ const unisson = {
     };
   },
 
+  // Écran télé : le thème en grand, qui a déjà répondu, puis les réponses regroupées (les plus nombreuses en haut).
+  tv(room, s) { return this.view(room, s, TV_PID); },
+  tvMount(root, g) {
+    const colors = gameColors('unisson', ['#00b09b', '#96c93d']);
+    const bar = h('div', { class: 'tv-bar' });
+    const cardSlot = h('div');
+    const who = tvWho();
+    const say = tvSay();
+    const groups = h('div', { class: 'tv-groups' });
+    const tm = tvTimer(g);
+    const st = tvStage(root, bar, cardSlot, who.el, say.el, groups);
+    let lastKey = null;
+    return {
+      update(r, v) {
+        if (st.end(r, v.phase === 'end')) { tm.set(0); lastKey = null; return; }
+        const k = `${v.gid}:${v.round}:${v.phase}`;
+        tm.set(v.phase === 'write' ? v.deadline : 0);
+        bar.replaceChildren(h('span', { class: 'pill' }, `🤝 Manche ${v.round}/${v.rounds}`), h('div', { class: 'grow' }), tm.el);
+        if (cardSlot.dataset.k !== `${v.gid}:${v.round}`) {
+          cardSlot.dataset.k = `${v.gid}:${v.round}`;
+          cardSlot.replaceChildren(h('div', { class: 'tv-card tv-bigcard', style: { '--g1': colors[0], '--g2': colors[1] } }, h('div', { class: 'kicker' }, 'Pensez tous pareil…'), h('div', { class: 'q' }, v.prompt)));
+        }
+        who.el.classList.toggle('hidden', v.phase !== 'write');
+        if (v.phase === 'write') who.set(r, v.answered);
+        if (k === lastKey) return;
+        if (v.phase === 'write') {
+          say.set('📱 Écrivez UNE réponse en secret : comme la majorité !');
+          groups.replaceChildren();
+          sfx.go();
+        } else {
+          const lone = v.groups.length > 1 && v.groups[0].pids.length > 1;
+          say.set(v.groups.length && v.groups[0].pids.length > 1 ? `🤝 ${v.groups[0].pids.length} esprits à l'unisson !` : '🐑 Que des moutons noirs !');
+          groups.replaceChildren(...v.groups.map((gr) => h('div', { class: 'tv-group' + (gr.pids.length > 1 ? ' many' : '') },
+            h('b', null, gr.text), h('span', { class: 'n' }, gr.pids.length > 1 ? `× ${gr.pids.length} · +${gr.pids.length - 1} chacun` : (lone ? '🐑 Mouton noir' : '0')),
+            h('span', { class: 'who' }, gr.pids.map((p) => g.nameOf(p)).join(', ')))));
+          sfx.end();
+        }
+        lastKey = k;
+      },
+      destroy() { tm.stop(); },
+    };
+  },
   mount(root, g) {
     const head = h('div', { class: 'row' });
     const cardSlot = h('div');
@@ -105,7 +148,7 @@ const unisson = {
     const iv = setInterval(() => {
       if (!v || v.phase === 'end') { timer.textContent = ''; return; }
       const sec = Math.ceil(Math.max(0, v.deadline - g.now()) / 1000);
-      timer.textContent = (v.phase === 'write' ? '⏱ ' : '⏭ ') + sec;
+      setText(timer, (v.phase === 'write' ? '⏱ ' : '⏭ ') + sec);
       timer.classList.toggle('low', v.phase === 'write' && sec <= 5);
       if (v.phase === 'write' && sec <= 3 && sec > 0 && sec !== lastTick) { lastTick = sec; sfx.tick(); }
     }, 200);
@@ -118,8 +161,7 @@ const unisson = {
         if (v.phase === 'end') {
           head.replaceChildren(); cardSlot.replaceChildren(); status.textContent = ''; hostSlot.replaceChildren();
           body.replaceChildren(h('div', { class: 'center' }, h('div', { class: 'hero-emo' }, '🏆'), h('h2', null, 'Fin de la partie !')),
-            podium(r.players.map((p) => ({ name: p.name, score: p.score }))), g.hostBar());
-          if (lastKey !== k) sfx.fanfare();
+            podium(ranking(r, g)), g.hostBar());
           lastKey = k;
           return;
         }
@@ -143,7 +185,7 @@ const unisson = {
             body.dataset.k = k + ':form';
           }
           const total = r.players.filter((p) => p.on).length;
-          status.textContent = `✍️ ${v.answered.length}/${total} ont répondu`;
+          setText(status, `✍️ ${v.answered.length}/${total} ont répondu`);
         } else {
           body.dataset.k = k;
           const lone = v.groups.length > 1 && v.groups[0].pids.length > 1;
@@ -171,8 +213,7 @@ const unisson = {
 function next(room, s) {
   s.round++;
   if (s.round > s.st.rounds) { s.phase = 'end'; return; }
-  if (!s.deck.length) s.deck = shuffle(DATA.fun.slice());
-  s.prompt = s.deck.pop();
+  s.prompt = drawNew(s, s.key, s.all);
   s.answers = {};
   s.phase = 'write';
   s.deadline = Date.now() + s.st.time * 1000;

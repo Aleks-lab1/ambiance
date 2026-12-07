@@ -38,20 +38,35 @@ et sort avec le code 1 en cas d'échec.
 |---|---|
 | `unit/dico.test.mjs` | Dictionnaire du Bon Mot (sans navigateur) : mots courants, accents, prénoms, argot/verlan, tirage de lettres, enchaînement. |
 | `unit/plateau-core.test.mjs` | Bataille navale (flottes, tirs, IA), Memory, scores du Yam's. |
+| `unit/contenu.test.mjs` | Contenu de tous les autres jeux (cartes, mots, défis… plus de 7 700 éléments) : format, rien de vide, pas de doublon. |
 | `unit/race-core.test.mjs` | Jeux de rapidité : contenu (600+ questions de Quiz, 200+ estimations, Vrai ou faux, Émojis, Anagrammes : formats, pas de doublon), pas de question répétée d'une partie à l'autre, mode sans limite. |
-| `online/soiree.test.cjs` | Qui a écrit ça ?, Le Curseur, Dans sa tête, Dans l'ordre !, Qui suis-je ?, Chifoumi, à 3 joueurs simulés. |
-| `online/plateau.test.cjs` | Bataille navale (le gagnant reste), Memory, Yam's en ligne. |
+| `online/soiree.test.cjs` | Qui a écrit ça ?, Le Curseur, Dans sa tête, Dans l'ordre !, Qui suis-je ?, Chifoumi, à 3 joueurs simulés. Classements faits par de **vrais glisser-déposer**, envoi automatique à la fin du temps, cartes qui glissent à leur place à la correction. |
+| `online/plateau.test.cjs` | Bataille navale (le gagnant reste), Memory (cartes 3D : la paire reste retournée, les cartes ratées se recachent), Yam's en ligne. |
 | `online/tour.test.cjs` | Paranoïa, Pour ou contre, Deux vérités un mensonge. |
-| `online/mots.test.cjs` | Petit bac, Mot mystère, Morpion. |
+| `online/mots.test.cjs` | Petit bac, Mot mystère, Morpion (traits au feutre, ligne gagnante), 4 en ligne (main, jeton tombé en bas de la colonne chez les autres, jetons qui tombent du plateau à la manche suivante). |
+| `online/bonmot.test.cjs` | Le Bon Mot à 3 joueurs simulés : saisie dans le grand cadre vue en direct, au début / à la fin / n'importe où / mélangé, mot refusé (−3 s), tampon, BOUM et cœur brisé, temps qui raccourcit, thèmes, chaîne, seul, podium. |
+| `online/memoire.test.cjs` | En ligne : 30 parties de suite sans retrouver la même première carte (Je n'ai jamais, Tu préfères, Et si, 3 en 5 s, Débats, Paranoïa, Unisson, Punchlines, Curseur), Chapeau et Qui suis-je sans doublon, mémoire partagée avec la version locale. |
 | `online/race.test.cjs` | Quiz en mode ∞ (13 questions sans répétition, « Terminer » réservé à l'hôte), À vue de nez en 5 questions. |
 | `online/cartes.test.cjs` | Et si, Confidences, Cap ou pas cap, Action ou vérité, Le Roi, Plus ou moins, Le Bus. |
 | `online/hasard.test.cjs` | La Bouteille, La roue des gages, Qui commence ?, Boîte à outils. |
 | `online/oral.test.cjs` | Sur le front, Ni oui ni non, Histoire folle, Le Pendu, La Séquence, Le Chapeau (4 joueurs). |
-| `local/jeux-locaux.test.cjs` | Jeux sur un seul téléphone (iPhone simulé) : Quiz (réponse en touchant, mode ∞), bandeau « en ligne » sur **les 61 jeux**, plus de badge ni de filtre « En ligne », filtre « Nouveaux », accueil (image de chaque jeu affichée, cases rectangulaires sans description, nom en bas à gauche, favoris illustrés). |
+| `local/jeux-locaux.test.cjs` | Jeux sur un seul téléphone (iPhone simulé) : Quiz (réponse en touchant, mode ∞), Dans l'ordre (glisser), 4 en ligne contre le téléphone, Morpion, Chifoumi (« Chi… Fou… Mi ! »), dés qui roulent, carte qui se retourne, bandeau « en ligne » et bouton « Info » (règles repliées) sur **les 62 jeux**, plus de badge ni de filtre « En ligne », filtre « Nouveaux », accueil à 3 modes (Local, Online, TV Mode de haut en bas), écran Local (54 jeux, image de chaque jeu affichée, cases rectangulaires sans description, nom en bas à gauche, favoris illustrés, joués récemment, recherche, « On est 2 », 🎲 au hasard qui ouvre le jeu tiré). |
+| `online/silent.test.cjs` | Mode « Sans parler » : les 7 jeux en version écrite (L'Imposteur, Qui suis-je, Et si, Confidences, Mots interdits, Histoire folle, Loup-garou sans meneur), champ gardé pendant les mises à jour, mot interdit refusé (`usesWord`). |
+| `online/silent-tele.test.cjs` | Mode « Sans parler » sur la télé simulée : réponses écrites, indices, phrase de l'histoire, Loup-garou mené par l'appli ; tout tient dans l'écran, aucun secret (mot, réponses pas encore dévoilées, rôles des vivants). |
+| `local/silent.test.cjs` | Mode « Sans parler » : réglage, case Local (54 → 39 jeux), écran Local (jeux cachés, recherche), bandeau « Désactiver ». |
 | `local/sequence.test.cjs` | La Séquence : un seul « Je suis prêt », puis compte à rebours. |
-| `local/sw.test.cjs` | Service worker, avec un **vrai petit serveur web sur localhost** (le service worker exige https ou localhost) : tout est en cache à l'installation, les images des jeux dans un cache à part **non retéléchargé** lors d'une mise à jour, accueil complet **hors ligne**. |
-| `unit/images.test.mjs` | Images des jeux : une composition (`scripts/images/scenes.mjs`) et une image `img/jeux/<id>.webp` (WebP transparent 540 × 360) par jeu, emojis sources présents, poids total raisonnable. |
-| `relay/lobby-relay.test.cjs` | 3 téléphones, PeerJS bloqué, **faux relais MQTT** : vrai salon, lancement de 2 jeux (le 2e par double appui sur le jeu). `DOWN=shiftr` simule la panne du 1er serveur. |
+| `local/sw.test.cjs` | Service worker (cases illustrées de l'accueil, police Fredoka et écran Local hors ligne), avec un **vrai petit serveur web sur localhost** (le service worker exige https ou localhost) : tout est en cache à l'installation, les images des jeux dans un cache à part **non retéléchargé** lors d'une mise à jour, accueil complet **hors ligne**. |
+| `unit/images.test.mjs` | Images des jeux : une composition (`scripts/images/scenes.mjs`) et une image `img/jeux/<id>.webp` (WebP transparent 540 × 360) par jeu, silhouettes sources (game-icons.net) et leurs crédits présents, chaque emoji de la table des icônes de l'interface a son dessin, poids total raisonnable ; police Fredoka (titres des 3 cases de l'accueil) et sa licence. |
+| `relay/lobby-relay.test.cjs` | 3 téléphones, PeerJS bloqué, **faux relais MQTT** : vrai salon (Créer / Rejoindre le salon, vote d'un joueur vu par l'hôte), lancement de 2 jeux (le 2e par double appui sur le jeu). `DOWN=shiftr` simule la panne du 1er serveur. |
+| `relay/reprise.test.cjs` | 3 téléphones par le faux relais en **https** : messages chiffrés (aucun prénom lisible sur le relais), l'hôte sort de l'appli (« Alice a quitté l'appli un instant… »), puis la ferme en plein Quiz : les joueurs attendent, il rouvre l'appli → « Reprendre » : même code, mêmes scores, même question, minuteur en pause, joueurs revenus seuls. Chloé revient par le bandeau, Bob par un autre navigateur avec le même prénom : pas de doublon. |
+| `relay/tele.test.cjs` | Écran télé de bout en bout (3 téléphones + télé 1280 × 720, relais en https) : la télé n'est pas un joueur, Quiz (même question, qui a répondu, bonne réponse), Punchlines (rien de lisible pendant l'écriture, réponses au vote, auteurs à la fin), Je dessine (dessin reçu, mot caché), L'Imposteur (écran commun, aucun mot secret). |
+| `relay/tvmode.test.cjs` | TV Mode (télé 1280 × 720 + 3 téléphones, relais en https) : la télé crée le salon depuis l'accueil, les téléphones rejoignent par le lien du QR code, le premier est le chef 👑, les autres votent (badges chez le chef, barres à la télé, vote retiré), le chef lance par double appui, seul le chef a les boutons de l'hôte, la télé est rechargée en plein Quiz et reprend, le chef part et le suivant prend la relève, la télé ferme le salon. |
+| `online/tele-jeux.test.cjs` | Les 44 écrans télé ajoutés en novembre 2026 (votes, cartes, bouteille, roue, plateaux, Pendu, Petit bac, équipes…), sur une **télé simulée 1280 × 720** (`lib/tv-sim.cjs`) : quelques coups par jeu, ce qu'affiche la télé, rien ne dépasse de l'écran, le mot reste caché (Mots interdits, Sur le front), aucune erreur. `SHOTS=1` : captures dans `tests/out/tv-*.png`. |
+| `online/tele-secrets.test.cjs` | Pour les 61 jeux (et plusieurs étapes des 55 écrans spéciaux) : la télé ne reçoit aucun texte visible seulement par certains joueurs ; les jeux sans écran spécial n'envoient que « partie finie ou non ». |
+| `online/reprise-jeux.test.cjs` | Chacun des 61 jeux en ligne est enregistré puis rechargé comme chez l'hôte : chaque joueur voit la même chose ; le Quiz repris enchaîne les questions. |
+| `unit/sauvegarde.test.mjs` | `js/online/save.js` : Set/Map conservés, fonctions refusées, minuteurs décalés, texte du bandeau « Reprendre ». |
+| `unit/accueil.test.mjs` | `js/finder.js` : nombre de joueurs de chaque jeu, filtre « On est combien ? », recherche (accents, « dés »), tirage au hasard. |
+| `relay/absence.test.cjs` | L'hôte quitte l'appli 25 s en plein Quiz (page qui dort + connexions au relais coupées, `broker.kill`) : « Alice a quitté l'appli un instant… », puis retour sans aucun « s'est déconnecté », 3 joueurs toujours là, même question, minuteur en pause ; les joueurs perdent leur serveur relais et reviennent seuls ; page de l'hôte rechargée → la partie reprend sans « Reprendre ». |
 | `relay/relay-real.manual.cjs` | **Manuel**, avec Internet : les vrais serveurs relais publics. Pas lancé par `run-all`. |
 
 ## Outils réutilisables (`lib/`)
@@ -62,8 +77,14 @@ et sort avec le code 1 en cas d'échec.
   n joueurs (A = hôte, B, C…) côte à côte, branchés directement sur `init / action / tick / view / mount`
   du module, sans réseau. `t.at('B')` = zone du joueur B, `t.txt('A')` = son texte,
   `t.get(() => window.__h.s)` = état de l'hôte, `t.state().log` = erreurs levées par le module.
+- `tv-sim.cjs` : **écran télé simulé** (1280 × 720) branché sur la logique de l'hôte, sans réseau :
+  `const t = await tvSim(); await t.load('/js/online/vote.js', 'voteTP', réglages, n)`, puis `t.act('B', action)`,
+  `t.txt()` (texte de la télé), `t.fits()` (rien ne dépasse), `t.shot(nom)` (capture si `SHOTS=1`).
 - `mock-relay.cjs` : faux serveur MQTT 3.1.1 (via `routeWebSocket`) qui intercepte toutes les adresses de
-  `CONFIG.relayBrokers` + blocage de PeerJS. `relayWorld()` → `{ browser, phone(), broker, errors }`.
+  `CONFIG.relayBrokers` + blocage de PeerJS. `relayWorld()` → `{ browser, phone(), broker, errors }` ;
+  `broker.kill(/\/h$/)` coupe les connexions abonnées à un sujet (ici celles de l'hôte).
 - `check.cjs` : `check(condition, message, détail)`, `wait(ms)`, `run(async () => …)`.
+- `sort.cjs` : listes à classer en glissant (`js/sortable.js`) : `sortByDrag(page, zone, ordreVoulu)`, `dragTo(page, zone, de, vers)`,
+  `shownOrder(zone)`, avec de vrais glisser-déposer à la souris.
 
 Pour tester un nouveau jeu en ligne, copier un bloc de `online/soiree.test.cjs` et l'adapter.

@@ -1,71 +1,97 @@
-// Le Bon Mot en ligne : chacun sur son téléphone, à tour de rôle. L'hôte vérifie les mots.
-import { h, uid, seg, timerView } from '../ui.js';
+// Le Bon Mot : un seul module pour le jeu en ligne, l'écran télé et le jeu sur un seul téléphone (js/games/bonmot.js).
+// Le joueur écrit directement dans le gros cadre, à la suite (ou devant) des lettres imposées en tuiles de bois ;
+// les autres voient chaque lettre arriver. Le temps est une bombe dont la mèche brûle.
+import { h, uid, seg, setText, toggleRow, shuffle } from '../ui.js';
 import { sfx, buzz } from '../sfx.js';
-import { loadDico, normWord, fits, minLength } from '../bonmot-core.js';
+import { sip } from '../store.js';
+import { themeGrid } from '../common.js';
+import { podium } from '../podium.js';
+import { TV_PID } from './kit.js';
+import { loadDico, normWord, fits, minLength, composeWord, LEVELS, levelOf, makeThemes } from '../bonmot-core.js';
+import THEMES from '../data/bonmot-themes.js';
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 const RARE_START = new Set(['K', 'W', 'X', 'Y', 'Z']);
-const GAP_MS = 3000;     // compte à rebours entre deux joueurs
 const MALUS_MS = 3000;   // mauvais mot : 3 secondes de moins
 const PICK_MS = 20000;   // temps pour choisir la première lettre (mode chaîne)
+const LONG_WORD = 8;     // mot validé de 8 lettres ou plus : sa longueur est tamponnée
 const up = (s) => String(s || '').toUpperCase();
-const hearts = (n, max) => '❤️'.repeat(Math.max(0, n)) + '🤍'.repeat(Math.max(0, max - n));
+const keep = (e) => e.preventDefault(); // un bouton ne vole pas le focus du champ (le clavier reste ouvert)
 
 // Le dictionnaire n'est chargé que par l'hôte (c'est lui qui vérifie les mots).
 let dico = null;
 const ensureDico = () => loadDico().then((d) => { dico = d; return d; }).catch(() => null);
+let TH = null;
+const themes = () => (TH ||= makeThemes(THEMES));
+const themeInfo = (id) => { const t = THEMES.find((x) => x.id === id); return t ? { id: t.id, name: t.name, un: t.un, emoji: t.emoji } : null; };
+
+/** Joueur dont c'est le tour (côté hôte). */
+export const curPid = (s) => (s.phase === 'end' || s.phase === 'loading' ? null : s.order[s.turn % s.order.length]);
 
 const bonmot = {
   id: 'bonmot',
   name: 'Le Bon Mot',
-  short: 'Lettres imposées ou mots en chaîne, 3 vies',
+  short: 'Lettres imposées, thèmes ou mots en chaîne, 3 vies',
   emoji: '🔠',
   minPlayers: 2,
-  defaults: { mode: 'lettres', len: 'prog', pos: 'start', chain: 1, time: 15, lives: 3 },
+  defaults: { mode: 'lettres', len: 'prog', pos: 'start', chain: 1, time: 15, lives: 3, shrink: true, theme: '' },
 
   settingsForm(st, set) {
     ensureDico(); // l'hôte commence à charger le dictionnaire pendant qu'il règle la partie
     const box = h('div', { class: 'col' });
+    const field = (label, el) => h('label', { class: 'field' }, label, el);
     const render = () => box.replaceChildren(
-      h('label', { class: 'field' }, 'Mode de jeu', seg([
+      field('Mode de jeu', seg([
         { value: 'lettres', label: '🔤 Lettres imposées' }, { value: 'chaine', label: '🔗 Mots en chaîne' },
       ], st.mode, (v) => { set({ mode: v }); render(); })),
       st.mode === 'chaine'
-        ? h('label', { class: 'field' }, 'Lettres à reprendre à la fin du mot précédent', seg([
+        ? field('Lettres à reprendre à la fin du mot précédent', seg([
           { value: 1, label: 'La dernière' }, { value: 2, label: 'Les 2 dernières' }, { value: 3, label: 'Les 3 dernières' },
         ], st.chain, (v) => set({ chain: v })))
         : [
-          h('label', { class: 'field' }, 'Nombre de lettres imposées', seg([
+          field('Les lettres doivent être…', seg([
+            { value: 'start', label: 'Au début' }, { value: 'end', label: 'À la fin' }, { value: 'in', label: 'N\'importe où' },
+            { value: 'mix', label: '🔀 Mélangé' },
+          ], st.pos, (v) => { set({ pos: v }); render(); })),
+          st.pos === 'mix' ? h('p', { class: 'muted small' }, '« Mélangé » : au début, à la fin ou n\'importe où, ça change à chaque tour.') : null,
+          field('Nombre de lettres imposées', seg([
             { value: 1, label: '1' }, { value: 2, label: '2' }, { value: 3, label: '3' }, { value: 'prog', label: '📈 De + en +' },
           ], st.len, (v) => set({ len: v }))),
-          h('label', { class: 'field' }, 'Les lettres doivent être…', seg([
-            { value: 'start', label: 'Au début du mot' }, { value: 'in', label: 'N\'importe où' },
-          ], st.pos, (v) => set({ pos: v }))),
+          field('Thème', seg([{ value: '', label: 'Sans thème' }, { value: 'on', label: '🎯 Avec un thème' }],
+            st.theme ? 'on' : '', (v) => { set({ theme: v ? 'all' : '' }); render(); })),
+          st.theme ? themeGrid(THEMES.map((t) => ({ id: t.id, emoji: t.emoji, name: t.name })), st.theme, (id) => set({ theme: id })) : null,
+          st.theme ? h('p', { class: 'muted small' }, '« Tout mélanger » : un thème différent à chaque tour. Avec un thème, 1 ou 2 lettres seulement.') : null,
         ],
-      h('label', { class: 'field' }, 'Temps par joueur', seg([10, 15, 20, 30].map((v) => ({ value: v, label: v + ' s' })), st.time, (v) => set({ time: v }))),
-      h('label', { class: 'field' }, 'Vies par joueur', seg([1, 2, 3, 5].map((v) => ({ value: v, label: '❤️ ' + v })), st.lives, (v) => set({ lives: v }))));
+      field('Temps par joueur', seg([10, 15, 20, 30].map((v) => ({ value: v, label: v + ' s' })), st.time, (v) => set({ time: v }))),
+      toggleRow('Le temps raccourcit', 'Une seconde de moins à chaque tour de table (jusqu\'à la moitié)', st.shrink !== false, (v) => set({ shrink: v })),
+      field('Vies par joueur', seg([1, 2, 3, 5].map((v) => ({ value: v, label: '❤️ ' + v })), st.lives, (v) => set({ lives: v }))));
     render();
     return box;
   },
 
+  restore() { ensureDico(); }, // partie reprise par l'hôte : on recharge le dictionnaire
+
   init(room, st) {
     ensureDico();
     const order = room.players.filter((p) => p.on).map((p) => p.pid);
-    const s = {
-      gid: uid(), st, order, chainMode: st.mode === 'chaine', pos: st.mode === 'chaine' ? 'start' : st.pos,
+    const chainMode = st.mode === 'chaine';
+    return {
+      gid: uid(), st, order, solo: order.length === 1, chainMode, pos: chainMode ? 'start' : (POS.includes(st.pos) ? st.pos : 'start'), posBag: [],
       lives: Object.fromEntries(order.map((p) => [p, st.lives])), words: Object.fromEntries(order.map((p) => [p, 0])), best: {},
-      out: [], turn: 0, phase: 'loading', letters: '', deadline: 0, until: 0, typing: '', used: new Set(), played: [], chain: [],
-      recent: [], turnsDone: 0, last: null, msg: null, refused: null, levelup: 0, bestChain: 0, winner: null, n: 0,
+      out: [], turn: 0, phase: 'loading', letters: '', deadline: 0, until: 0, turnMs: 0, typing: '', used: new Set(), played: [],
+      chain: [], recent: [], recentThemes: [], turnsDone: 0, maxLen: 0, last: null, msg: null, refused: null, levelup: 0,
+      bestChain: 0, winner: null, n: 0, theme: '', level: 0,
     };
-    return s;
   },
 
   action(room, s, pid, a) {
     if (!a || typeof a !== 'object') return false;
     const cur = curPid(s);
     if (a.type === 'typing') {
-      if (pid !== cur || (s.phase !== 'play' && s.phase !== 'count')) return false;
-      s.typing = String(a.v || '').slice(0, 32);
+      if (pid !== cur || s.phase !== 'play') return false;
+      const v = cleanTyping(a.v);
+      if (v === s.typing) return false;
+      s.typing = v;
       return true;
     }
     if (a.type === 'pick') {
@@ -75,8 +101,8 @@ const bonmot = {
       return true;
     }
     if (a.type === 'word') {
-      if (pid !== cur || s.phase !== 'play') return false;
-      return submit(room, s, String(a.v || '').trim().replace(/\s+/g, ' ').slice(0, 40));
+      if (pid !== cur || s.phase !== 'play' || !dico) return false; // !dico : partie reprise, dictionnaire en chargement
+      return submit(room, s, a.v);
     }
     if (a.type === 'accept') {
       if (pid !== room.host || s.phase !== 'play' || !s.refused) return false;
@@ -95,272 +121,144 @@ const bonmot = {
     }
     if (s.phase === 'count' && now >= s.until) { startPlay(room, s); return true; }
     if (s.phase === 'play' && now >= s.deadline) { fail(room, s); return true; }
-    if (s.phase === 'pick' && now >= s.until) { s.letters = dico.randomStart(); startPlay(room, s); return true; }
+    if (s.phase === 'pick' && now >= s.until && dico) { s.letters = dico.randomStart(); startPlay(room, s); return true; }
     return false;
   },
 
   onLeave(room, s, pid) {
     // Le joueur dont c'est le tour est parti : on passe au suivant sans lui retirer de vie.
     if (pid === curPid(s) && (s.phase === 'play' || s.phase === 'count' || s.phase === 'pick')) {
-      s.last = { kind: 'left', pid };
+      s.last = { id: s.n + 1, kind: 'left', pid };
       nextTurn(room, s);
-      afterTurn(room, s);
+      afterTurn(room, s, gapOk(s));
     }
   },
 
   view(room, s) {
+    // Pendant le compte à rebours, les prochaines lettres (et le thème) restent secrètes, sauf en chaîne.
+    const hide = s.phase === 'count' && !s.chainMode;
     return {
       gid: s.gid, phase: s.phase, cur: curPid(s), order: s.order, lives: s.lives, max: s.st.lives, words: s.words,
-      letters: s.letters, pos: s.pos, chainMode: s.chainMode, deadline: s.deadline, until: s.until, time: s.st.time,
-      typing: s.typing, last: s.last, msg: s.msg, refused: s.refused, levelup: s.levelup, len: s.letters ? s.letters.length : lenAt(room, s, s.turnsDone),
-      chain: s.chain.slice(-14), played: s.played.slice(-24), bestChain: s.bestChain, winner: s.winner, out: s.out, best: s.best, n: s.n,
+      letters: hide ? '' : s.letters, pos: s.pos, chainMode: s.chainMode, deadline: s.deadline, until: s.until,
+      turnMs: s.turnMs, time: s.st.time, typing: s.typing, last: s.last, msg: s.msg, refused: s.refused, levelup: s.levelup,
+      len: s.letters ? s.letters.length : lenAt(s, s.turnsDone), chain: s.chain.slice(-14), played: s.played.slice(-24),
+      bestChain: s.bestChain, winner: s.winner, out: s.out, best: s.best, n: s.n, solo: s.solo, record: s.st.record || 0,
+      theme: !hide && s.theme ? themeInfo(s.theme) : null, themed: !!s.st.theme && !s.chainMode, mix: isMix(s), minLen: minLength(s.letters, !!s.theme),
+      gapMs: s.phase === 'count' ? s.until - Date.now() : 0,
     };
   },
 
+  // Écran télé : le même cadre en très grand (lettres en bois, mot tapé en direct, bombe), les vies et le podium.
+  tv(room, s) { return this.view(room, s, TV_PID); },
+  tvMount(root, g) {
+    const ui = createUI(g, { tv: true });
+    root.append(ui.el);
+    return ui;
+  },
   mount(root, g) {
-    const head = h('div', { class: 'row' });
-    const livesBar = h('div', { class: 'bm-lives' });
-    const card = h('div', { class: 'bm-card' });
-    const tv = timerView(15);
-    const input = h('input', {
-      class: 'input bm-input', type: 'text', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'none', spellcheck: 'false',
-      enterkeyhint: 'send', maxlength: '32', placeholder: 'Tape ton mot…', 'aria-label': 'Ton mot',
-      oninput: () => { liveHint(); sendTyping(); },
-    });
-    const form = h('form', { class: 'row bm-form', onsubmit: (e) => { e.preventDefault(); submitWord(); } },
-      input, h('button', { class: 'btn btn-primary', type: 'submit', onmousedown: (e) => e.preventDefault() }, 'Valider'));
-    const msg = h('div', { class: 'bm-msg', 'aria-live': 'polite' });
-    const zone = h('div', { class: 'col' }, tv.el, form, msg);
-    const watch = h('div', { class: 'bm-watch' });
-    const usedBox = h('div', { class: 'bm-used' });
-    const hostSlot = h('div', { class: 'col' });
-    root.append(head, livesBar, card, zone, watch, usedBox, hostSlot);
-
-    let v = null, room = null, lastKey = null, lastMsgN = -1, lastTick = null, typingTimer = null, lastLevel = 0;
-    const mine = () => v && v.cur === g.me;
-
-    function sendTyping() {
-      if (!mine()) return;
-      clearTimeout(typingTimer);
-      typingTimer = setTimeout(() => g.send({ type: 'typing', v: input.value }), 120);
-    }
-    function liveHint() {
-      input.classList.toggle('ok', !!(v && v.phase === 'play' && v.letters && fits(normWord(input.value), v.letters, v.pos)));
-    }
-    function submitWord() {
-      if (!mine()) return;
-      if (v.phase === 'count') { msg.className = 'bm-msg'; msg.textContent = 'Attends le top départ !'; return; }
-      if (v.phase !== 'play') return;
-      const t = input.value.trim();
-      if (t) g.send({ type: 'word', v: t });
-    }
-
-    const iv = setInterval(updTimer, 150);
-    function updTimer() {
-      if (!v) return;
-      if (v.phase === 'play') {
-        const left = Math.max(0, v.deadline - g.now());
-        tv.set(left, v.time * 1000);
-        const sec = Math.ceil(left / 1000);
-        if (sec <= 3 && sec > 0 && sec !== lastTick) { lastTick = sec; sfx.tick(); }
-      } else if (v.phase === 'count') {
-        tv.set(v.time * 1000, v.time * 1000);
-        const n = Math.ceil(Math.max(0, v.until - g.now()) / 1000);
-        const el = card.querySelector('.bm-count');
-        if (el && el.textContent !== String(n) && n > 0) {
-          el.textContent = String(n);
-          el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
-          sfx.beep(); if (mine()) buzz(15);
-        }
-      } else if (v.phase === 'pick') {
-        const el = card.querySelector('.bm-pick-time');
-        if (el) el.textContent = `⏱ ${Math.ceil(Math.max(0, v.until - g.now()) / 1000)} s`;
-      }
-    }
-
-    const tiles = (letters) => h('div', { class: 'tiles bm-tiles' }, up(letters).split('').map((c, i) => h('span', { style: { animationDelay: i * 70 + 'ms' } }, c)));
-
-    function lastBlock() {
-      const L = v.last;
-      if (!L) return null;
-      if (L.kind === 'ok') return h('div', { class: 'res' }, `✅ « ${L.word} »`, h('span', { class: 'by' }, ` · ${g.nameOf(L.pid)} +1`));
-      if (L.kind === 'left') return h('div', { class: 'sub' }, `👋 ${g.nameOf(L.pid)} est parti(e), on passe au suivant.`);
-      return h('div', { class: 'bm-fail' },
-        h('div', { class: 'res' }, '⏰ Temps écoulé !'),
-        h('div', { class: 'sub' }, L.dead ? `💀 ${g.nameOf(L.pid)} est éliminé(e) !` : `${g.nameOf(L.pid)} perd une vie (${hearts(L.lives, v.max)}).`),
-        L.ex && L.ex.length ? h('div', { class: 'bm-ex' }, `Avec ${up(L.letters)}, il y avait : `, L.ex.map((w, i) => [i ? ', ' : '', h('b', null, w)])) : null,
-        L.chainLen ? h('div', { class: 'sub' }, `🔗 Chaîne de ${L.chainLen} mot${L.chainLen > 1 ? 's' : ''}`) : null);
-    }
-
-    function renderCard(key) {
-      const who = v.cur;
-      if (v.phase === 'loading') { card.replaceChildren(h('div', { class: 'kicker' }, '⏳ Chargement du dictionnaire chez l\'hôte…')); return; }
-      if (v.phase === 'end') return;
-      if (v.phase === 'count') {
-        if (card.dataset.k === key) return;
-        card.replaceChildren(lastBlock(),
-          h('div', { class: 'kicker' }, mine() ? 'À toi dans…' : `Au tour de ${g.nameOf(who)} !`),
-          h('div', { class: 'bm-count' }, ''),
-          v.chainMode ? h('div', { class: 'sub' }, 'Prochain mot : commence par ', h('b', null, up(v.letters))) : null,
-          v.levelup && v.levelup !== lastLevel ? h('div', { class: 'bm-levelup' }, `⬆️ Ça se corse : ${v.len} lettres maintenant !`) : null);
-        if (v.levelup && v.levelup !== lastLevel) { lastLevel = v.levelup; sfx.fanfare(); }
-      } else if (v.phase === 'pick') {
-        if (card.dataset.k === key) return;
-        card.replaceChildren(lastBlock(),
-          h('div', { class: 'kicker' }, mine() ? 'Choisis la première lettre' : `${g.nameOf(who)} choisit la première lettre…`),
-          mine() ? h('div', { class: 'bm-pick' },
-            ALPHABET.map((c) => h('button', { class: RARE_START.has(c) ? 'rare' : '', onclick: () => { input.value = ''; input.focus(); g.send({ type: 'pick', c }); } }, c)),
-            h('button', { class: 'rnd', 'aria-label': 'Lettre au hasard', onclick: () => { input.value = ''; input.focus(); g.send({ type: 'pick', c: ALPHABET[Math.floor(Math.random() * 26)] }); } }, '🎲')) : null,
-          h('div', { class: 'sub bm-pick-time' }, ''));
-      } else if (v.phase === 'play') {
-        if (card.dataset.k === key) return;
-        const lastWord = v.chain[v.chain.length - 1];
-        card.replaceChildren(
-          h('div', { class: 'kicker' }, v.pos === 'in' ? 'Un mot qui contient' : 'Un mot qui commence par'),
-          tiles(v.letters),
-          h('div', { class: 'sub' }, lastWord ? `après « ${lastWord} »` : `Au moins ${minLength(v.letters)} lettres · accents facultatifs`));
-      }
-      card.dataset.k = key;
-    }
-
-    function renderEnd(key) {
-      const rank = (pid) => (v.lives[pid] > 0 ? 1000 + v.lives[pid] * 100 + v.words[pid] : v.out.indexOf(pid) * 100 + v.words[pid]);
-      const ranked = v.order.slice().sort((a, b) => rank(b) - rank(a));
-      const longest = Object.entries(v.best).sort((a, b) => normWord(b[1]).length - normWord(a[1]).length)[0];
-      head.replaceChildren(); livesBar.replaceChildren(); zone.classList.add('hidden'); watch.replaceChildren(); usedBox.replaceChildren();
-      card.className = 'col';
-      card.replaceChildren(
-        h('div', { class: 'center' }, h('div', { class: 'hero-emo' }, '🏆'), h('h2', null, v.winner ? (v.winner === g.me ? 'Tu as gagné !' : `${g.nameOf(v.winner)} gagne !`) : 'Fin de la partie !')),
-        h('div', { class: 'scoreboard' },
-          ranked.map((pid, i) => h('div', { class: 'score-row' + (i === 0 ? ' lead' : '') },
-            h('span', null, ['🥇', '🥈', '🥉'][i] || `${i + 1}.`), h('span', { class: 'n' }, g.nameOf(pid)),
-            h('span', { class: 'small' }, v.lives[pid] > 0 ? '❤️'.repeat(v.lives[pid]) : '💀'),
-            h('span', { class: 's' }, `${v.words[pid] || 0} mot${v.words[pid] > 1 ? 's' : ''}`))),
-          longest ? h('div', { class: 'score-row' }, h('span', { class: 'n' }, '📏 Mot le plus long'), h('b', null, `${longest[1]} · ${g.nameOf(longest[0])}`)) : null,
-          v.chainMode ? h('div', { class: 'score-row' }, h('span', { class: 'n' }, '🔗 Plus longue chaîne'), h('b', null, `${v.bestChain} mot${v.bestChain > 1 ? 's' : ''}`)) : null),
-        g.hostBar());
-      if (lastKey !== key) { input.blur(); sfx.fanfare(); if (v.winner === g.me) buzz([60, 40, 60, 40, 200]); }
-    }
-
-    return {
-      update(r, view) {
-        room = r; v = view;
-        const key = `${v.gid}:${v.phase}:${v.cur}:${v.letters}:${v.n}`;
-        if (v.phase === 'end') { renderEnd(key); lastKey = key; return; }
-        card.className = 'bm-card';
-        zone.classList.remove('hidden');
-        const me = mine();
-        head.replaceChildren(
-          h('span', { class: 'pill' }, v.phase === 'loading' ? '⏳' : `✍️ ${me ? 'À toi !' : g.nameOf(v.cur)} ${v.cur ? hearts(v.lives[v.cur], v.max) : ''}`),
-          h('div', { class: 'grow' }),
-          h('span', { class: 'pill' }, v.chainMode ? `🔗 ${v.chain.length}` : `🔤 ${v.len} lettre${v.len > 1 ? 's' : ''}`),
-          h('span', { class: 'pill' }, `⭐ ${v.words[g.me] || 0}`));
-        livesBar.replaceChildren(v.order.map((pid) => {
-          const l = v.lives[pid];
-          const p = r.players.find((x) => x.pid === pid);
-          return h('span', { class: 'bm-life' + (pid === v.cur ? ' cur' : '') + (l ? '' : ' dead') + (p && !p.on ? ' off' : '') },
-            h('b', null, pid === g.me ? 'Toi' : g.nameOf(pid)), ' ', l ? '❤️'.repeat(l) : '💀');
-        }));
-        renderCard(key);
-
-        // Saisie : seul le joueur dont c'est le tour peut écrire.
-        const canType = me && (v.phase === 'play' || v.phase === 'count' || v.phase === 'pick');
-        zone.classList.toggle('hidden', !canType && v.phase !== 'play');
-        form.classList.toggle('hidden', !canType);
-        if (key !== lastKey) {
-          if (me && (v.phase === 'count' || v.phase === 'pick')) input.value = '';
-          if (me && v.phase === 'play') { if (!v.chainMode) input.value = ''; input.focus(); }
-          if (v.phase === 'play') { lastTick = null; sfx.go(); if (me) buzz([30, 30, 60]); }
-          if (v.last && v.last.kind === 'ok' && v.phase === 'count') { if (v.last.pid === g.me) { sfx.ok(); buzz(30); } else sfx.pop(); }
-          if (v.last && v.last.kind === 'fail' && (v.phase === 'count' || v.phase === 'pick')) { sfx.bad(); if (v.last.pid === g.me) buzz([200, 80, 200]); }
-        }
-        liveHint();
-
-        // Ce que tape le joueur, visible par tous les autres.
-        watch.replaceChildren(!me && v.phase === 'play'
-          ? h('div', { class: 'bm-typing' }, h('span', { class: 'muted small' }, `${g.nameOf(v.cur)} écrit :`), h('b', null, v.typing || '…'))
-          : null);
-
-        // Mot refusé : message (et −3 s), plus bouton d'acceptation pour l'hôte.
-        if (v.msg && v.msg.n !== lastMsgN) {
-          lastMsgN = v.msg.n;
-          if (v.phase === 'play') {
-            sfx.bad(); if (me) buzz([60, 40, 60]);
-            tv.el.classList.remove('bm-malus'); void tv.el.offsetWidth; tv.el.classList.add('bm-malus');
-            if (me) { form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake'); }
-          }
-        }
-        const showMsg = v.phase === 'play' && v.msg && v.msg.turn === `${v.cur}:${v.letters}:${v.n}`;
-        msg.className = 'bm-msg' + (showMsg ? ' bad' : '');
-        msg.replaceChildren(
-          showMsg ? h('span', null, (me ? '' : g.nameOf(v.cur) + ' : ') + v.msg.text) : null,
-          v.phase === 'count' && v.last && v.last.reduced ? h('span', null, v.last.reduced) : null);
-        hostSlot.replaceChildren(g.isHost && v.phase === 'play' && v.refused
-          ? h('button', { class: 'btn btn-soft btn-block', onmousedown: (e) => e.preventDefault(), onclick: () => g.send({ type: 'accept' }) }, `👍 Accepter « ${v.refused} » (hôte)`)
-          : null);
-
-        usedBox.replaceChildren(v.chainMode
-          ? (v.chain.length ? h('div', { class: 'bm-chain' }, v.chain.map((w, i) => [i ? h('span', { class: 'arr' }, '→') : null, h('span', { class: 'chip' }, w)])) : null)
-          : (v.played.length ? [h('p', { class: 'muted small' }, 'Déjà joués :'), h('div', { class: 'chips' }, v.played.slice().reverse().map((x) => h('span', { class: 'chip' }, x.w)))] : null));
-        lastKey = key;
-        updTimer();
-      },
-      destroy() { clearInterval(iv); clearTimeout(typingTimer); },
-    };
+    const ui = createUI(g, { tv: false });
+    root.append(ui.el);
+    return ui;
   },
 };
 
 // ---------------- Logique (côté hôte) ----------------
-const curPid = (s) => (s.phase === 'end' || s.phase === 'loading' ? null : s.order[s.turn % s.order.length]);
 const isOn = (room, pid) => room.players.some((p) => p.pid === pid && p.on);
 const aliveIds = (s) => s.order.filter((p) => s.lives[p] > 0);
+const cleanTyping = (v) => String(v ?? '').replace(/\s+/g, ' ').replace(/^ /, '').slice(0, 32);
+// Temps entre deux joueurs : court en ligne (chacun son téléphone), plus long quand on se passe le téléphone.
+const gapOk = (s) => s.st.gap || (s.solo ? 1200 : 1600);
+const gapFail = (s) => gapOk(s) + 1700;
 
 // Lettres imposées : 1 au début, puis une de plus tous les 2 tours de table (3 au maximum).
-function lenAt(room, s, k) {
+// « N'importe où » commence à 2 lettres (1 seule lettre, n'importe où, c'est trop facile).
+function lenAt(s, k, pos = s.pos) {
   if (s.chainMode) return s.letters.length || 1;
-  if (s.st.len !== 'prog') return s.st.len;
-  const first = s.pos === 'in' ? 2 : 1;
+  if (s.st.len !== 'prog') return Number(s.st.len) || 1;
+  const first = pos === 'in' ? 2 : 1;
   const per = Math.max(4, 2 * aliveIds(s).length);
   return Math.min(3, first + Math.floor(k / per));
 }
 
-function drawLetters(room, s) {
-  const len = lenAt(room, s, s.turnsDone);
-  if (s.turnsDone > 0 && len > lenAt(room, s, s.turnsDone - 1)) s.levelup++;
-  s.turnsDone++;
-  const l = dico.draw(s.pos, len, s.recent);
+function nextTheme(s) {
+  const t = s.st.theme;
+  if (!t || s.chainMode) return '';
+  if (t !== 'all') return themeInfo(t) ? t : '';
+  const ids = THEMES.map((x) => x.id).filter((id) => !s.recentThemes.includes(id));
+  const id = ids[Math.floor(Math.random() * ids.length)];
+  s.recentThemes.push(id);
+  if (s.recentThemes.length > 4) s.recentThemes.shift();
+  return id;
+}
+
+// Réglage « Mélangé » : la place des lettres change à chaque tour. Les 3 places reviennent à tour de rôle, dans un
+// ordre tiré au hasard (jamais deux fois la même de suite), pour qu'on les voie toutes.
+const POS = ['start', 'end', 'in'];
+const isMix = (s) => s.st.pos === 'mix' && !s.chainMode;
+function nextPos(s) {
+  if (!Array.isArray(s.posBag) || !s.posBag.length) {
+    s.posBag = shuffle(POS.slice());
+    if (s.turnsDone > 0 && s.posBag[0] === s.pos) s.posBag.push(s.posBag.shift());
+  }
+  return s.posBag.shift();
+}
+
+function drawLetters(s) {
+  const k = s.turnsDone;
+  s.theme = nextTheme(s);
+  if (isMix(s)) s.pos = nextPos(s);
+  const len = lenAt(s, k);
+  const l = s.theme ? themes().draw(s.theme, s.pos, len, s.recent).s : dico.draw(s.pos, len, s.recent);
+  // « Ça se corse » : en mélangé, d'après la progression commune (« n'importe où » a toujours une lettre de plus).
+  const grow = isMix(s) ? lenAt(s, k, 'start') : l.length;
+  if (k > 0 && grow > s.maxLen) s.levelup++;
+  s.maxLen = Math.max(s.maxLen, grow);
   s.recent.push(l);
   if (s.recent.length > 20) s.recent.shift();
   return l;
 }
 
+/** Temps de ce tour : une seconde de moins à chaque tour de table (pas sous la moitié), + bonus des tirages durs. */
+function turnTime(s) {
+  const T = s.st.time;
+  const per = Math.max(1, aliveIds(s).length);
+  const base = s.st.shrink === false ? T : Math.max(Math.ceil(T / 2), T - Math.floor(s.turnsDone / per));
+  return (base + LEVELS[s.level].bonus) * 1000;
+}
+
 function firstTurn(room, s) {
   // Le premier joueur connecté et en vie commence.
   for (let i = 0; i < s.order.length && !(s.lives[curOf(s)] > 0 && isOn(room, curOf(s))); i++) s.turn++;
-  if (s.chainMode) toPick(s); else toCount(room, s);
+  if (s.chainMode) toPick(s); else toCount(room, s, Math.max(2200, gapOk(s)));
 }
 const curOf = (s) => s.order[s.turn % s.order.length];
 
-function toCount(room, s) {
+function toCount(room, s, gap) {
   s.n++;
   s.phase = 'count';
-  s.until = Date.now() + GAP_MS;
+  s.until = Date.now() + gap;
   s.typing = '';
   s.refused = null;
-  if (!s.chainMode) s.letters = drawLetters(room, s);
+  if (!s.chainMode) s.letters = drawLetters(s);
 }
 function toPick(s) {
   s.n++;
   s.phase = 'pick';
   s.until = Date.now() + PICK_MS;
   s.letters = '';
+  s.theme = '';
   s.chain = [];
   s.typing = '';
   s.refused = null;
 }
 function startPlay(room, s) {
   s.phase = 'play';
-  s.deadline = Date.now() + s.st.time * 1000;
+  const count = s.theme ? themes().countFor(s.theme, s.letters, s.pos) : dico ? dico.countFor(s.letters, s.pos) : 999;
+  s.level = levelOf(count, !!s.theme);
+  s.turnMs = turnTime(s);
+  s.deadline = Date.now() + s.turnMs;
+  s.turnsDone++;
+  s.typing = '';
   s.refused = null;
 }
 
@@ -372,21 +270,21 @@ function nextTurn(room, s) {
   }
 }
 
-function afterTurn(room, s) {
+function afterTurn(room, s, gap) {
   const alive = aliveIds(s);
   const aliveOn = alive.filter((p) => isOn(room, p));
-  if (alive.length <= 1 || aliveOn.length === 0) {
+  if (s.solo ? alive.length === 0 : (alive.length <= 1 || aliveOn.length === 0)) {
     s.phase = 'end';
-    s.winner = alive.length === 1 ? alive[0] : null;
+    s.winner = !s.solo && alive.length === 1 ? alive[0] : null;
     return;
   }
-  if (aliveOn.length === 1) {
+  if (!s.solo && aliveOn.length === 1) {
     // Tous les autres survivants sont déconnectés : le dernier présent gagne.
     s.phase = 'end';
     s.winner = aliveOn[0];
     return;
   }
-  if (s.chainMode && !s.letters) toPick(s); else toCount(room, s);
+  if (s.chainMode && !s.letters) toPick(s); else toCount(room, s, gap);
 }
 
 function names(room) { return new Set(room.players.map((p) => normWord(p.name))); }
@@ -396,36 +294,53 @@ function known(room, raw, n) {
   const parts = raw.split(/[\s'’-]+/).map(normWord).filter(Boolean);
   return parts.length > 1 && parts.every((x) => dico.has(x) || nm.has(x));
 }
+// Mot déjà joué : avec un thème, « chat » et « chats » comptent pour le même mot.
+const usedKey = (s, n) => (s.theme && n.length > 3 ? n.replace(/[sx]$/, '') : n);
 
 function reject(s, text, word = null) {
   s.deadline -= MALUS_MS;
-  s.msg = { n: (s.msg ? s.msg.n : 0) + 1, text: `${text} −3 s ⏱️`, turn: `${curPid(s)}:${s.letters}:${s.n}` };
+  s.msg = { n: (s.msg ? s.msg.n : 0) + 1, text: `${text} −3 s`, turn: `${curPid(s)}:${s.letters}:${s.n}` };
   s.refused = word;
   return true;
 }
 
-function submit(room, s, raw) {
+/** Ce qui ne va pas avec ce mot (null = il est bon). */
+function problem(room, s, raw) {
   const n = normWord(raw);
-  if (!n) return false;
+  if (!n) return { text: 'Écris un mot !' };
   const L = up(s.letters);
-  if (!fits(n, s.letters, s.pos)) return reject(s, `« ${raw} » ${s.pos === 'in' ? 'ne contient pas' : 'ne commence pas par'} ${L}.`);
-  if (n.length < minLength(s.letters)) return reject(s, `Trop court ! Au moins ${minLength(s.letters)} lettres.`);
-  if (s.used.has(n)) return reject(s, `« ${raw} » a déjà été joué !`);
-  if (!known(room, raw, n)) return reject(s, `« ${raw} » n'est pas dans le dictionnaire.`, raw);
-  accept(room, s, raw);
+  if (!fits(n, s.letters, s.pos)) return { text: `« ${raw} » ${s.pos === 'in' ? 'ne contient pas' : s.pos === 'end' ? 'ne finit pas par' : 'ne commence pas par'} ${L}.` };
+  const min = minLength(s.letters, !!s.theme);
+  if (n.length < min) return { text: `Trop court ! Au moins ${min} lettres.` };
+  if (s.used.has(usedKey(s, n))) return { text: `« ${raw} » a déjà été joué !` };
+  if (s.theme) {
+    if (!themes().has(s.theme, raw)) return { text: `« ${raw} » n'est pas dans la liste « ${themeInfo(s.theme).name} ».`, refusable: true };
+  } else if (s.st.dico !== false && !known(room, raw, n)) return { text: `« ${raw} » n'est pas dans le dictionnaire.`, refusable: true };
+  return null;
+}
+
+function submit(room, s, typed) {
+  const t = String(typed ?? '').trim().replace(/\s+/g, ' ').slice(0, 32);
+  if (!t) return false;
+  let word = composeWord(s.letters, t, s.pos);
+  let err = problem(room, s, word);
+  // Le joueur a retapé les lettres imposées (« dernier » au lieu de « rnier ») : on prend ce qu'il a tapé.
+  if (err && s.pos !== 'in' && !problem(room, s, t)) { err = null; word = t; }
+  if (err) return reject(s, err.text, err.refusable ? word : null);
+  accept(room, s, word);
   return true;
 }
 
 function accept(room, s, raw) {
   const n = normWord(raw);
   const pid = curPid(s);
-  s.used.add(n);
+  s.used.add(usedKey(s, n));
   s.played.push({ w: raw, pid });
   s.words[pid] = (s.words[pid] || 0) + 1;
   const p = room.players.find((x) => x.pid === pid);
   if (p) p.score++;
   if (!s.best[pid] || n.length > normWord(s.best[pid]).length) s.best[pid] = raw;
-  s.last = { kind: 'ok', pid, word: raw };
+  s.last = { id: s.n + 1, kind: 'ok', pid, word: raw, letters: s.letters, pos: s.pos, nlen: n.length };
   if (s.chainMode) {
     s.chain.push(raw);
     s.bestChain = Math.max(s.bestChain, s.chain.length);
@@ -434,7 +349,7 @@ function accept(room, s, raw) {
     if (next.reduced) s.last.reduced = `Aucun mot ne commence par ${up(n.slice(-s.st.chain))} : on garde ${up(next.letters)}.`;
   }
   nextTurn(room, s);
-  afterTurn(room, s);
+  afterTurn(room, s, gapOk(s));
 }
 
 function fail(room, s) {
@@ -442,10 +357,462 @@ function fail(room, s) {
   s.lives[pid] = Math.max(0, s.lives[pid] - 1);
   const dead = s.lives[pid] === 0;
   if (dead) s.out.push(pid);
-  s.last = { kind: 'fail', pid, dead, lives: s.lives[pid], letters: s.letters, ex: dico.examples(s.letters, s.pos, s.used), chainLen: s.chainMode ? s.chain.length : 0 };
+  const ex = s.theme ? themes().examples(s.theme, s.letters, s.pos, s.used) : dico.examples(s.letters, s.pos, s.used);
+  s.last = {
+    id: s.n + 1, kind: 'fail', pid, dead, lives: s.lives[pid], letters: s.letters, pos: s.pos, typed: s.typing, ex,
+    theme: s.theme ? themeInfo(s.theme) : null, chainLen: s.chainMode ? s.chain.length : 0,
+  };
   if (s.chainMode) s.letters = ''; // la chaîne est cassée : le joueur suivant choisit une lettre
   nextTurn(room, s);
-  afterTurn(room, s);
+  afterTurn(room, s, gapFail(s));
+}
+
+// ---------------- Dessins : tuiles en bois, bombe, cœurs ----------------
+
+/** Position (dans le texte brut) des lettres imposées : [début, fin[, ou null. « Éléphant » + « le » → [1, 3]. */
+function matchRange(raw, letters, pos = 'in') {
+  if (!letters) return null;
+  let n = '';
+  const idx = [];
+  const chars = [...raw];
+  chars.forEach((ch, i) => { for (const c of normWord(ch)) { n += c; idx.push(i); } });
+  const at = pos === 'start' ? (n.startsWith(letters) ? 0 : -1) : pos === 'end' ? (n.endsWith(letters) ? n.length - letters.length : -1) : n.indexOf(letters);
+  if (at < 0) return null;
+  return [idx[at], idx[at + letters.length - 1] + 1];
+}
+const commonPrefix = (a, b) => { let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; return i; };
+
+/**
+ * Ligne du mot dans le gros cadre : tuiles en bois (lettres imposées) + lettres tapées + curseur.
+ * Les tuiles restent les mêmes pendant qu'on tape ; seules les nouvelles lettres arrivent avec un petit saut.
+ */
+function wordLine(maxPx) {
+  const el = h('div', { class: 'bm-word' });
+  let key = null, typedBox = null, caret = null, shown = '';
+  const tile = (c, i, cls = '', drop = false) => h('span', { class: 'bm-t' + cls + (drop ? ' drop' : ''), style: drop ? { animationDelay: i * 90 + 'ms' } : null }, c);
+  const ch = (c, pop) => h('span', { class: 'bm-c' + (pop ? ' pop' : '') + (c === ' ' ? ' sp' : '') }, c === ' ' ? ' ' : c);
+
+  function fit() {
+    const w = el.clientWidth;
+    if (!w) return;
+    const tiles = el.querySelectorAll('.bm-t').length, chars = el.querySelectorAll('.bm-c').length;
+    const px = Math.max(16, Math.min(maxPx, (w - 8) / (tiles * 1.18 + chars * 0.6 + 0.4)));
+    el.style.fontSize = px.toFixed(1) + 'px';
+  }
+
+  return {
+    el,
+    /** Pendant le tour : `typed` = ce que le joueur a écrit (sans les lettres imposées, sauf « n'importe où »). */
+    live(letters, typed, pos, { caret: withCaret = true } = {}) {
+      typed = String(typed || '');
+      const k = 'live|' + letters + '|' + pos;
+      const fresh = k !== key;
+      if (pos !== 'in') {
+        if (fresh) {
+          key = k;
+          shown = '';
+          typedBox = h('span', { class: 'bm-typed' });
+          caret = h('i', { class: 'bm-caret' });
+          const tiles = up(letters).split('').map((c, i) => tile(c, i, '', true));
+          el.replaceChildren(...(pos === 'start' ? [...tiles, typedBox, caret] : [typedBox, caret, ...tiles]));
+        }
+        if (typed !== shown) {
+          const a = [...shown], b = [...typed];
+          const keepN = commonPrefix(a, b);
+          while (typedBox.childNodes.length > keepN) typedBox.lastChild.remove();
+          for (let i = keepN; i < b.length; i++) typedBox.append(ch(b[i], true));
+          shown = typed;
+        }
+        caret.hidden = !withCaret;
+      } else {
+        // « N'importe où » : on tape tout le mot ; les lettres imposées deviennent des tuiles dès qu'elles y sont.
+        const prevShown = fresh ? '' : shown;
+        const prevMatch = fresh ? null : matchRange(prevShown, letters);
+        key = k;
+        shown = typed;
+        const keepN = commonPrefix([...prevShown], [...typed]);
+        const m = matchRange(typed, letters);
+        const car = withCaret ? h('i', { class: 'bm-caret' }) : null;
+        if (!typed) el.replaceChildren(car, ...up(letters).split('').map((c, i) => tile(c, i, ' ghost', fresh)));
+        else {
+          const parts = [...typed].map((c, i) => (m && i >= m[0] && i < m[1]
+            ? tile(up(c), 0, ' in' + (prevMatch && prevMatch[0] === m[0] ? '' : ' flip'))
+            : ch(c, i >= keepN)));
+          el.replaceChildren(...parts, car);
+        }
+      }
+      fit();
+    },
+    /** Mot fini (validé ou raté) : les lettres imposées en tuiles, au bon endroit. */
+    final(raw, letters, pos, cls = '') {
+      key = 'final|' + raw + '|' + letters + '|' + cls;
+      shown = '';
+      const m = matchRange(raw, letters, pos) || matchRange(raw, letters);
+      const chars = [...raw];
+      if (!raw) el.replaceChildren(...up(letters).split('').map((c, i) => tile(c, i)));
+      else el.replaceChildren(...chars.map((c, i) => (m && i >= m[0] && i < m[1] ? tile(up(c), i) : ch(c, false))));
+      el.className = 'bm-word' + (cls ? ' ' + cls : '');
+      fit();
+    },
+    clear() { key = null; shown = ''; el.className = 'bm-word'; el.replaceChildren(); },
+    reset() { el.className = 'bm-word'; },
+    fit,
+  };
+}
+
+/** Petites tuiles de bois (aperçu des prochaines lettres). */
+const miniTiles = (letters) => h('span', { class: 'bm-mini' }, up(letters).split('').map((c) => h('span', { class: 'bm-t' }, c)));
+
+const BOMB_SVG = `<svg viewBox="0 0 100 100" aria-hidden="true">
+  <path class="bm-fuse-burnt" d="M66 27 C 71 12, 84 16, 90 5"/>
+  <path class="bm-fuse" d="M66 27 C 71 12, 84 16, 90 5"/>
+  <g class="bm-body"><circle cx="43" cy="59" r="33"/><rect x="56" y="23" width="17" height="12" rx="3" transform="rotate(38 64.5 29)"/>
+  <ellipse class="bm-shine" cx="31" cy="45" rx="9" ry="6" transform="rotate(-35 31 45)"/></g>
+  <text class="bm-num" x="43" y="69">15</text>
+  <g class="bm-spark"><g class="bm-spark-in"><polygon points="0,-11 3,-3 11,-4 4,2 7,10 0,5 -7,10 -4,2 -11,-4 -3,-3"/><circle r="3"/></g></g>
+</svg>`;
+
+/** La bombe : la mèche raccourcit avec le temps qui reste, l'étincelle brûle au bout. */
+function bombView() {
+  const el = h('div', { class: 'bm-bomb', html: BOMB_SVG, 'data-state': 'idle' });
+  const fuse = el.querySelector('.bm-fuse'), spark = el.querySelector('.bm-spark'), num = el.querySelector('.bm-num');
+  let L = 0, lastF = -1, lastN = null;
+  return {
+    el,
+    set(f, sec) {
+      f = Math.max(0, Math.min(1, f));
+      if (!L) { try { L = fuse.getTotalLength(); } catch { L = 0; } }
+      if (L && Math.abs(f - lastF) > 0.002) {
+        lastF = f;
+        fuse.style.strokeDasharray = `${(f * L).toFixed(2)} ${L.toFixed(2)}`;
+        const p = fuse.getPointAtLength(f * L);
+        spark.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`);
+      }
+      if (sec !== lastN) { lastN = sec; num.textContent = String(sec); }
+      el.classList.toggle('low', typeof sec === 'number' && sec <= 3);
+    },
+    state(st) { el.dataset.state = st; if (st !== 'live') el.classList.remove('low'); },
+    malus() { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); },
+  };
+}
+
+const HEART_D = 'M12 21.2s-7.6-4.6-9.7-9.5C.8 8.2 2.9 4.4 6.6 4.4c2.2 0 3.7 1.2 4.6 2.7.9-1.5 2.4-2.7 4.6-2.7 3.7 0 5.8 3.8 4.3 7.3-2.1 4.9-8.1 9.5-8.1 9.5z';
+const heartSvg = (cls = '') => h('span', { class: 'bm-heart' + cls, html: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HEART_D}"/></svg>` });
+/** Cœur qui se brise : deux moitiés qui s'écartent et tombent, puis il reste un cœur vide. */
+const brokenHeart = () => h('span', { class: 'bm-heart broken' },
+  h('span', { class: 'half l', html: `<svg viewBox="0 0 24 24"><path d="${HEART_D}"/></svg>` }),
+  h('span', { class: 'half r', html: `<svg viewBox="0 0 24 24"><path d="${HEART_D}"/></svg>` }));
+
+/** Les vies de chaque joueur : chaque pastille reste la même d'une mise à jour à l'autre (un cœur qui se brise n'est pas coupé). */
+function livesBar(nameOf) {
+  const el = h('div', { class: 'bm-lives' });
+  const chips = new Map();
+  let gid = null;
+  return {
+    el,
+    update(v, room) {
+      if (v.gid !== gid) { gid = v.gid; chips.clear(); el.replaceChildren(); }
+      for (const pid of v.order) {
+        let c = chips.get(pid);
+        if (!c) {
+          c = { name: h('b'), hearts: h('span', { class: 'bm-hearts' }), n: null, max: null };
+          c.el = h('span', { class: 'bm-life' }, c.name, c.hearts);
+          chips.set(pid, c);
+          el.append(c.el);
+        }
+        setText(c.name, nameOf(pid));
+        const l = v.lives[pid] ?? 0;
+        const p = room && room.players ? room.players.find((x) => x.pid === pid) : null;
+        c.el.className = 'bm-life' + (pid === v.cur ? ' cur' : '') + (l ? '' : ' dead') + (p && !p.on ? ' off' : '');
+        if (c.n !== l || c.max !== v.max) {
+          const lost = c.n != null && l < c.n && c.max === v.max ? c.n - l : 0;
+          c.hearts.replaceChildren(...Array.from({ length: v.max }, (_, i) => (i < l ? heartSvg() : i < l + lost ? brokenHeart() : heartSvg(' empty'))));
+          c.n = l;
+          c.max = v.max;
+        }
+      }
+    },
+  };
+}
+
+// ---------------- Écran (téléphone et télé) ----------------
+const NEXT_POS = { start: 'les lettres au début', end: 'les lettres à la fin', in: 'les lettres n\'importe où' };
+const kickerText = (v) => `${v.theme ? v.theme.un : 'Un mot'} qui ${v.pos === 'in' ? 'contient' : v.pos === 'end' ? 'finit par' : 'commence par'}`;
+
+/** Classement : le dernier en vie d'abord, puis ceux qui ont tenu le plus longtemps. */
+function rankPids(v) {
+  const score = (pid) => (v.lives[pid] > 0 ? 1e6 + v.lives[pid] * 1e3 + (v.words[pid] || 0) : v.out.indexOf(pid) * 1e3 + (v.words[pid] || 0));
+  return v.order.slice().sort((a, b) => score(b) - score(a));
+}
+
+function createUI(g, { tv = false } = {}) {
+  let v = null, room = null, lastKey = null, lastFxId = null, lastMsgN = -1, ended = false, nextTick = Infinity, tickN = 0;
+  let raf = 0, alive = true, hideMsgAt = 0, usedShown = null;
+  const mine = () => !tv && !!v && v.cur === g.me;
+  const nm = (pid) => (!tv && !g.hotseat && pid === g.me ? 'Toi' : g.nameOf(pid));
+
+  const lives = livesBar(nm);
+  const modeChip = h('span', { class: 'bm-mode' });
+  const bomb = bombView();
+  const kicker = h('div', { class: 'kicker bm-kicker' });
+  const word = wordLine(tv ? 150 : 46);
+  const sub = h('div', { class: 'sub bm-sub' });
+  const next = h('div', { class: 'bm-next' });
+  const fx = h('div', { class: 'bm-fx' });
+  const input = tv ? null : h('input', {
+    class: 'bm-input', type: 'text', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'none', spellcheck: 'false',
+    enterkeyhint: 'send', maxlength: '32', 'aria-label': 'Ton mot',
+    oninput: onType, onkeydown: onKey, onfocus: () => { card.classList.add('focused'); toEnd(); }, onblur: () => card.classList.remove('focused'),
+    onclick: toEnd,
+  });
+  const card = h('div', { class: 'bm-card' + (tv ? ' tv-bm-card' : '') },
+    h('div', { class: 'bm-cardtop' }, modeChip, h('div', { class: 'grow' }), bomb.el), kicker,
+    h('div', { class: 'bm-wordwrap' }, word.el, fx), sub, next, input);
+  const msg = h('div', { class: 'bm-msg', 'aria-live': 'polite' });
+  const okBtn = tv ? null : h('button', { class: 'btn btn-primary bm-ok', type: 'button', onmousedown: keep, onclick: submitWord }, 'Valider');
+  const hostSlot = h('div', { class: 'bm-host' });
+  const score = tv ? null : h('span', { class: 'pill bm-score' });
+  const top = h('div', { class: 'bm-top' }, lives.el, score);
+  const used = h('div', { class: 'bm-used' });
+  const game = h('div', { class: 'bm-game' }, top, card, h('div', { class: 'bm-under' }, msg, okBtn), hostSlot, used);
+  const endBox = h('div', { class: 'bm-end' });
+  const el = h('div', { class: 'bm-root' + (tv ? ' tv-bm' : '') }, game, endBox);
+
+  // ----- Saisie dans le gros cadre (joueur dont c'est le tour) -----
+  function toEnd() { if (input) { const n = input.value.length; try { input.setSelectionRange(n, n); } catch { /* rien */ } } }
+  function onType() {
+    if (!v || !mine() || v.phase !== 'play') { if (v && v.phase !== 'play') input.value = ''; return; }
+    if (v.pos !== 'in') input.value = input.value.replace(/^\s+/, '');
+    toEnd();
+    word.live(v.letters, input.value, v.pos);
+    g.send({ type: 'typing', v: input.value });
+  }
+  function onKey(e) {
+    if (e.key === 'Enter') { e.preventDefault(); submitWord(); return; }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End') { e.preventDefault(); return; }
+    // Effacer alors qu'il ne reste que les lettres imposées : elles ne s'effacent pas (elles tremblent).
+    if (e.key === 'Backspace' && !input.value && v && v.phase === 'play') { word.el.classList.remove('nope'); void word.el.offsetWidth; word.el.classList.add('nope'); }
+  }
+  function submitWord() {
+    if (!mine()) return;
+    if (v.phase !== 'play') return;
+    if (!input.value.trim()) { input.focus(); return; }
+    g.send({ type: 'word', v: input.value });
+  }
+
+  // ----- Bombe : mèche, tic-tac qui accélère -----
+  function frame() {
+    if (!alive) return;
+    raf = requestAnimationFrame(frame);
+    if (!v || ended) return;
+    if (v.phase === 'play') {
+      const left = Math.max(0, v.deadline - g.now());
+      bomb.set(v.turnMs ? left / v.turnMs : 0, Math.ceil(left / 1000));
+      card.classList.toggle('panic', left > 0 && left <= 3000);
+      if (left <= nextTick && left > 0) {
+        (tickN++ % 2 ? sfx.tock : sfx.tick)();
+        if (mine() && left < 1600) buzz(12);
+        const step = left > 3000 ? 1000 : left > 1500 ? 500 : 250;
+        while (nextTick >= left) nextTick -= step;
+      }
+    } else if (v.phase === 'pick') {
+      const t = card.querySelector('.bm-pick-time');
+      if (t) { const sec = Math.ceil(Math.max(0, v.until - g.now()) / 1000); if (t.dataset.s !== String(sec)) { t.dataset.s = String(sec); setText(t, `⏱ ${sec} s`); } }
+    }
+    if (hideMsgAt && Date.now() > hideMsgAt) { hideMsgAt = 0; msg.replaceChildren(); msg.className = 'bm-msg'; }
+  }
+  raf = requestAnimationFrame(frame);
+
+  // ----- Effets : mot tamponné, explosion -----
+  function stamp(L) {
+    word.final(L.word, L.letters, L.pos, 'done');
+    const long = L.nlen >= LONG_WORD;
+    fx.replaceChildren(h('div', { class: 'bm-stamp' + (long ? ' long' : '') }, long ? `${L.nlen} lettres !` : 'Validé !'));
+    sfx.thud();
+    if (L.pid === g.me && !tv) { sfx.ok(); buzz(30); } else setTimeout(() => sfx.ok(), 90);
+  }
+  function boom(L) {
+    word.final(L.typed ? composeWord(L.pos === 'in' ? '' : L.letters, L.typed, L.pos) : '', L.letters, L.pos, 'burnt');
+    fx.replaceChildren(h('div', { class: 'bm-boom' }, h('div', { class: 'bm-burst' }), h('b', null, 'BOUM !')));
+    bomb.state('boom');
+    card.classList.remove('shake', 'panic'); void card.offsetWidth; card.classList.add('shake');
+    sfx.boom();
+    if (!tv && (L.pid === g.me || g.hotseat)) buzz(L.dead ? [300, 100, 300, 100, 500] : [200, 80, 200]);
+  }
+
+  function lastText(L) {
+    if (!L) return null;
+    if (L.kind === 'left') return h('div', { class: 'sub' }, `👋 ${g.nameOf(L.pid)} est parti(e), on passe au suivant.`);
+    if (L.kind !== 'fail') return null;
+    const who = L.pid === g.me && !tv && !g.hotseat ? null : g.nameOf(L.pid);
+    const drink = v.solo ? '' : L.dead ? ` et ${who ? 'prend' : 'prends'} ${sip(2)}` : ` et ${who ? 'prend' : 'prends'} ${sip(1)}`;
+    return h('div', { class: 'bm-lost' },
+      h('div', null, L.dead
+        ? (v.solo ? '💀 Plus de vies !' : `💀 ${who ? who + ' est éliminé(e)' : 'Tu es éliminé(e)'}${drink} !`)
+        : `${who ? who + ' perd' : 'Tu perds'} une vie${drink}.`),
+      L.ex && L.ex.length ? h('div', { class: 'bm-ex' }, 'Il y avait : ', L.ex.map((w, i) => [i ? ', ' : '', h('b', null, w)])) : null,
+      L.chainLen ? h('div', { class: 'small' }, `🔗 Chaîne de ${L.chainLen} mot${L.chainLen > 1 ? 's' : ''}`) : null);
+  }
+
+  function whoNext() {
+    const N = g.nameOf(v.cur);
+    const deN = /^[aeiouyhàâäéèêëîïôöûüœ]/i.test(N) ? `d'${N}` : `de ${N}`; // « Au tour d'Alice »
+    if (tv) return `Au tour ${deN} !`;
+    if (v.solo) return 'Prépare-toi…';
+    if (g.hotseat) return `Passe le téléphone à ${N} !`;
+    return mine() ? 'À toi !' : `Au tour ${deN}…`;
+  }
+
+  // ----- Entrée dans une nouvelle étape -----
+  function enter() {
+    card.dataset.phase = v.phase;
+    card.classList.remove('typing', 'panic');
+    hostSlot.replaceChildren();
+    const L = v.last;
+    const fxNew = L && L.id !== lastFxId;
+    if (v.phase === 'loading') {
+      setText(kicker, '⏳ Chargement du dictionnaire…');
+      word.clear(); sub.replaceChildren(); next.replaceChildren(); fx.replaceChildren();
+      bomb.state('idle');
+      return;
+    }
+    if (v.phase === 'play') {
+      fx.replaceChildren();
+      next.replaceChildren();
+      word.reset();
+      setText(kicker, kickerText(v));
+      // « N'importe où » : les lettres à placer restent visibles pendant qu'on écrit tout le mot.
+      if (v.pos === 'in') kicker.append(' ', miniTiles(v.letters));
+      const lastWord = v.chain[v.chain.length - 1];
+      setText(sub, lastWord ? `après « ${lastWord} »` : `Au moins ${v.minLen} lettres · accents facultatifs`);
+      bomb.state('live');
+      nextTick = 5000;
+      if (input && mine()) input.value = '';
+      word.live(v.letters, mine() ? '' : v.typing, v.pos);
+      for (let i = 0; i < v.letters.length; i++) setTimeout(() => sfx.clack(0.6), 220 + i * 90);
+      sfx.go();
+      if (mine()) {
+        card.classList.add('typing');
+        input.focus();
+        buzz([30, 30, 60]);
+      }
+      return;
+    }
+    // Compte à rebours entre deux joueurs, ou choix de la lettre (chaîne).
+    bomb.state(L && L.kind === 'fail' && fxNew ? 'boom' : 'idle');
+    if (L && fxNew && L.kind === 'ok') stamp(L);
+    else if (L && fxNew && L.kind === 'fail') boom(L);
+    else if (!L || fxNew) { word.clear(); fx.replaceChildren(); }
+    if (!(L && L.kind === 'fail' && fxNew)) bomb.set(1, '');
+    if (L) lastFxId = L.id;
+    const okLine = L && L.kind === 'ok' ? (v.solo || g.hotseat ? 'Bien joué !' : `${nm(L.pid)} · +1 mot`) : null;
+    setText(kicker, L && L.kind === 'fail' ? '⏰ Temps écoulé !' : okLine || (v.phase === 'pick' ? '🔗 Nouvelle chaîne' : 'C\'est parti !'));
+    sub.replaceChildren(lastText(L), L && L.reduced ? h('div', { class: 'small' }, L.reduced) : null);
+    if (v.phase === 'count') {
+      const lvUp = !!v.levelup && String(v.levelup) !== card.dataset.lv;
+      next.replaceChildren(
+        h('div', { class: 'bm-who' + (mine() ? ' me' : '') }, whoNext()),
+        v.chainMode && v.letters ? h('div', { class: 'bm-nextl' }, 'Prochain mot : commence par ', miniTiles(v.letters)) : null,
+        v.mix ? h('div', { class: 'bm-nextl bm-nextpos' }, '🔀 Prochain mot : ', h('b', null, NEXT_POS[v.pos] || '')) : null,
+        lvUp ? h('div', { class: 'bm-levelup' }, v.mix ? '⬆️ Ça se corse : une lettre de plus !' : `⬆️ Ça se corse : ${v.len} lettres maintenant !`) : null,
+        h('div', { class: 'bm-gapbar' }, h('i', { style: { animationDuration: Math.max(300, v.gapMs) + 'ms' } })));
+      if (lvUp) { card.dataset.lv = String(v.levelup); setTimeout(() => sfx.fanfare(), 350); }
+      if (input) { if (mine() || g.hotseat) input.value = ''; else input.blur(); }
+    } else if (v.phase === 'pick') {
+      const me = mine();
+      next.replaceChildren(
+        h('div', { class: 'bm-who' + (me ? ' me' : '') }, me ? (g.hotseat ? `${g.nameOf(v.cur)}, choisis la première lettre` : 'Choisis la première lettre') : `${g.nameOf(v.cur)} choisit la première lettre…`),
+        me ? h('div', { class: 'bm-pick' },
+          ALPHABET.map((c) => h('button', { class: 'bm-t' + (RARE_START.has(c) ? ' rare' : ''), onclick: () => pickLetter(c) }, c)),
+          h('button', { class: 'bm-t rnd', 'aria-label': 'Lettre au hasard', onclick: () => pickLetter(ALPHABET[Math.floor(Math.random() * 26)]) }, '🎲')) : null,
+        h('div', { class: 'small bm-pick-time' }, ''));
+      if (input && !me && !g.hotseat) input.blur();
+    }
+  }
+  function pickLetter(c) {
+    if (!mine() || v.phase !== 'pick') return;
+    input.value = '';
+    input.focus(); // dans le geste de l'utilisateur : ouvre le clavier
+    sfx.clack();
+    g.send({ type: 'pick', c });
+  }
+
+  function renderEnd() {
+    if (ended) return;
+    ended = true;
+    if (input) input.blur();
+    game.hidden = true;
+    const ranked = rankPids(v);
+    const longest = Object.entries(v.best).sort((a, b) => normWord(b[1]).length - normWord(a[1]).length)[0];
+    const extras = h('div', { class: 'scoreboard bm-extras' },
+      longest ? h('div', { class: 'score-row' }, h('span', { class: 'n' }, '📏 Mot le plus long'), h('b', null, `${longest[1]}${v.solo ? '' : ' · ' + g.nameOf(longest[0])}`)) : null,
+      v.chainMode ? h('div', { class: 'score-row' }, h('span', { class: 'n' }, '🔗 Plus longue chaîne'),
+        h('b', null, `${v.bestChain} mot${v.bestChain > 1 ? 's' : ''}${v.record ? ` (record : ${Math.max(v.record, v.bestChain)})` : ''}`)) : null);
+    let show;
+    if (v.solo) {
+      const n = v.words[v.order[0]] || 0;
+      show = [h('div', { class: 'center' }, h('div', { class: 'hero-emo' }, '🏁'), h(tv ? 'h1' : 'h2', null, 'Fin de la partie !'),
+        h('p', null, 'Tu as trouvé ', h('b', null, `${n} mot${n > 1 ? 's' : ''}`), '.'))];
+      sfx.end();
+    } else {
+      const list = ranked.map((pid, i) => ({ name: g.nameOf(pid), score: v.words[pid] || 0, me: !tv && !g.hotseat && pid === g.me, rank: i + 1 }));
+      const title = v.winner ? (!tv && !g.hotseat && v.winner === g.me ? 'Tu as gagné !' : `${g.nameOf(v.winner)} gagne !`) : 'Fin de la partie !';
+      show = tv
+        ? [h('div', { class: 'tv-end' }, h('h1', null, '🏆 ' + title), h('div', { class: 'tv-podium' }, podium(list)))]
+        : [h('div', { class: 'center' }, h('h2', null, title)), podium(list)];
+      show.push(h('p', { class: 'muted small center' }, 'Le dernier en vie gagne. Sous chaque nom : les mots trouvés.'));
+    }
+    endBox.replaceChildren(...show, extras, tv || !g.hostBar ? null : g.hostBar());
+  }
+
+  return {
+    el,
+    update(r, view) {
+      room = r;
+      v = view;
+      if (v.phase === 'end') { renderEnd(); lastKey = null; return; }
+      if (ended) { ended = false; game.hidden = false; endBox.replaceChildren(); lastFxId = null; card.dataset.lv = ''; }
+      const key = `${v.gid}:${v.phase}:${v.cur}:${v.n}`;
+      lives.update(v, r);
+      if (score) { score.hidden = !!g.hotseat || v.solo === false && !v.order.includes(g.me); setText(score, `⭐ ${v.words[g.me] || 0}`); }
+      setText(modeChip, v.chainMode ? `🔗 ${v.chain.length} mot${v.chain.length > 1 ? 's' : ''}` : v.theme ? `${v.theme.emoji} ${v.theme.name}`
+        : v.themed ? '🎯 Thème' : `🔤 ${v.len} lettre${v.len > 1 ? 's' : ''}`);
+      if (key !== lastKey) enter();
+      lastKey = key;
+
+      if (v.phase === 'play') {
+        // Le joueur voit ce qu'il tape tout de suite ; les autres (et la télé) le voient arriver lettre par lettre.
+        if (!mine()) {
+          const before = word.el.querySelectorAll('.bm-c, .bm-t.in').length;
+          word.live(v.letters, v.typing, v.pos);
+          const after = word.el.querySelectorAll('.bm-c, .bm-t.in').length;
+          if (after > before) sfx.clack(tv ? 0.35 : 0.2);
+        }
+        // Mot refusé : message, mèche raccourcie, le mot tremble.
+        if (v.msg && v.msg.n !== lastMsgN && v.msg.turn === `${v.cur}:${v.letters}:${v.n}`) {
+          sfx.bad();
+          if (mine()) buzz([60, 40, 60]);
+          bomb.malus();
+          word.el.classList.remove('nope'); void word.el.offsetWidth; word.el.classList.add('nope');
+          msg.className = 'bm-msg bad';
+          msg.replaceChildren(h('span', null, (mine() ? '' : g.nameOf(v.cur) + ' : ') + v.msg.text));
+          hideMsgAt = Date.now() + 4000;
+        }
+        hostSlot.replaceChildren(!tv && g.isHost && v.refused
+          ? h('button', { class: 'btn btn-soft btn-block', onmousedown: keep, onclick: () => g.send({ type: 'accept' }) },
+            g.hotseat || v.solo ? `👍 Le groupe accepte « ${v.refused} »` : `👍 Accepter « ${v.refused} » (chef)`)
+          : null);
+      } else if (v.phase !== 'loading') { msg.replaceChildren(); msg.className = 'bm-msg'; hideMsgAt = 0; }
+      if (v.msg) lastMsgN = v.msg.n;
+      if (okBtn) okBtn.hidden = !(mine() && v.phase === 'play');
+
+      const uk = (v.chainMode ? v.chain.map((w) => w) : v.played.map((x) => x.w)).join('|');
+      if (uk !== usedShown) usedShown = uk, used.replaceChildren(...(v.chainMode
+        ? (v.chain.length ? [h('div', { class: 'bm-chain' }, v.chain.map((w, i) => [i ? h('span', { class: 'arr' }, '→') : null, h('span', { class: 'chip' }, w)]))] : [])
+        : (v.played.length ? [h('p', { class: 'muted small' }, 'Déjà joués :'), h('div', { class: 'chips' }, v.played.slice(tv ? -12 : -24).reverse().map((x) => h('span', { class: 'chip' }, x.w)))] : [])));
+    },
+    destroy() { alive = false; cancelAnimationFrame(raf); },
+  };
 }
 
 export default bonmot;

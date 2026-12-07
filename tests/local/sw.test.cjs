@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
 const { check, wait: W, run } = require('../lib/check.cjs');
 const { ROOT, SETTINGS } = require('../lib/pw-helper.cjs');
 
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.wav': 'audio/wav' };
 
 run(async () => {
   const hits = [];
@@ -44,7 +44,9 @@ run(async () => {
   check(await until(async () => (await navigator.serviceWorker.getRegistration())?.active?.state === 'activated'), 'service worker installé et actif');
 
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  const nImages = JSON.parse(sw.match(/const IMAGES = (\[[\s\S]*?\]);/)[1]).length;
+  const IMAGES = JSON.parse(sw.match(/const IMAGES = (\[[\s\S]*?\]);/)[1]);
+  const nImages = IMAGES.length;
+  const nTiles = IMAGES.filter((u) => u.startsWith('./img/jeux/')).length; // images des cases (+ img/ui/ : main du 4 en ligne…)
   const nAssets = JSON.parse(sw.match(/const ASSETS = (\[[\s\S]*?\]);/)[1]).length;
   const caches1 = await page.evaluate(async () => Object.fromEntries(await Promise.all((await caches.keys()).map(async (k) => [k, (await (await caches.open(k)).keys()).length]))));
   const imgCache = Object.keys(caches1).find((k) => k.startsWith('ambiance-img-'));
@@ -61,20 +63,37 @@ run(async () => {
     return (await caches.keys()).includes('ambiance-test0update') && reg && !reg.installing && !reg.waiting && reg.active?.state === 'activated';
   });
   await W(1500); // rechargement automatique de l'accueil après la mise à jour
-  await page.waitForSelector('.tile');
+  await page.waitForSelector('.mode-card');
   const caches2 = await page.evaluate(async () => (await caches.keys()).sort());
   check(caches2.includes('ambiance-test0update') && caches2.includes(imgCache) && !caches2.includes(mainCache), 'mise à jour : nouveau cache, ancien supprimé, cache d\'images gardé', caches2);
   const imgHits = hits.filter((p) => p.startsWith('/img/'));
   check(hits.includes('/js/app.js') && imgHits.length === 0, `mise à jour : fichiers retéléchargés sauf les images (${hits.length} fichiers, ${imgHits.length} image)`, imgHits.slice(0, 5));
 
-  // Hors ligne : l'accueil s'affiche avec toutes ses images.
+  // Réglages : numéro de la version installée, et « Chercher une mise à jour » (ici, déjà la dernière).
+  await page.getByRole('button', { name: 'Réglages' }).click();
+  const verRow = page.locator('.version-row');
+  await verRow.getByRole('button', { name: 'Chercher une mise à jour' }).click();
+  await until(() => /dernière version/.test(document.querySelector('.version-row')?.textContent || ''), 10000);
+  const verTxt = await verRow.textContent();
+  check(/Version test0u/.test(verTxt) && /dernière version/.test(verTxt), 'réglages : version installée affichée, « Chercher une mise à jour » répond', verTxt);
+  await page.getByRole('button', { name: 'Fermer' }).click(); await W(300);
+
+  // Hors ligne : l'accueil (3 modes illustrés) puis la liste des jeux « Local » s'affichent avec toutes leurs images.
   online = false;
   await page.reload();
+  await page.waitForSelector('.mode-card');
+  await W(500);
+  const modes = await page.evaluate(async () => { await document.fonts.ready; const l = [...document.querySelectorAll('.mode-card .mode-scene svg')]; return { n: l.length, ok: l.filter((s) => s.getBoundingClientRect().width > 60).length, font: document.fonts.check('700 40px Fredoka') }; });
+  check(modes.n === 3 && modes.ok === 3 && modes.font, `hors ligne : les 3 cases de l'accueil avec leur scène, police Fredoka chargée (${modes.ok}/3)`, modes);
+  await page.locator('.mode-card', { hasText: 'Local' }).click();
   await page.waitForSelector('.tile');
+  const nLocal = await page.evaluate(async () => (await import('/js/games/index.js')).LOCAL_GAMES.length);
   for (let y = 0; y < 12000; y += 700) { await page.evaluate((v) => window.scrollTo(0, v), y); await W(40); }
   await W(500);
   const img = await page.evaluate(() => { const l = [...document.querySelectorAll('img.tile-art')]; return { n: l.length, ok: l.filter((i) => i.complete && i.naturalWidth > 0).length, emo: document.querySelectorAll('.tile-emo').length }; });
-  check(img.n >= nImages && img.ok === img.n && !img.emo, `hors ligne : ${img.ok}/${img.n} images affichées`, img);
+  check(img.n >= nLocal && nTiles >= img.n && img.ok === img.n && !img.emo, `hors ligne : ${img.ok}/${img.n} images des jeux « Local » affichées`, img);
+  const hand = await page.evaluate(() => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i.naturalWidth > 0); i.onerror = () => ok(false); i.src = 'img/ui/main.webp'; }));
+  check(hand, 'hors ligne : image de la main (4 en ligne) disponible');
   check(!errors.length, 'aucune erreur JS', errors);
   await browser.close();
   server.close();

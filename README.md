@@ -1,9 +1,23 @@
 # 🎉 Ambiance — jeux de soirée (PWA)
 
-Une application web installable (PWA) avec **61 jeux de soirée** en français, **tous jouables en ligne, chacun sur son téléphone** (ou sur un seul téléphone qu'on se passe).
+Une application web installable (PWA) avec **62 jeux de soirée** en français, **tous jouables en ligne, chacun sur son téléphone** (ou sur un seul téléphone qu'on se passe).
 Aucun framework, aucune étape de build : ce sont des fichiers statiques à héberger n'importe où.
 
+## L'accueil : 3 modes
+
+| | Mode | Pour quoi |
+|---|---|---|
+| 📱 | **Local** | Un seul téléphone qu'on se passe : 54 jeux (quiz, Sur le front, À vue de nez, jeux de cartes…), avec recherche, « On est combien ? », 🎲 au hasard, favoris et joués récemment. |
+| 🌐 | **Online** | Chacun sur son téléphone : **Créer le salon** ou **Rejoindre le salon** (code ou QR code). Celui qui a créé le salon lance les jeux, les autres **votent** pour ceux qu'ils veulent. |
+| 📺 | **TV Mode** | Sur un ordinateur ou une télé : **▶ Lancer la télé**, chacun scanne le QR code avec son téléphone. Le premier arrivé est le **chef 👑** (il lance les jeux, les autres votent), la télé affiche tout en grand. |
+
 ## Les jeux
+
+### 📺 Spécial TV Mode : les téléphones deviennent des manettes
+
+| | Jeu | Principe |
+|---|---|---|
+| 👥 | **Dans la foule** | La télé montre une place pleine de bonshommes en gelée, tous pareils. Chacun pilote le sien en secret (joystick + bouton « Pousser » sur le téléphone) et doit toucher ses 4 fontaines dans l'ordre sans se faire repérer. Les passants ne poussent jamais : pousser te démasque ! Faire tomber un joueur l'élimine de la manche, le dernier debout gagne. Révélation de qui était qui à la fin de chaque manche. Se joue uniquement en TV Mode (la télé fait tourner la partie en temps réel). |
 
 ### 🌐 En ligne : tous les jeux (chacun sur son téléphone)
 
@@ -13,7 +27,7 @@ Dans les jeux où un seul joueur agit à la fois (Et si…, La Bouteille, Le Roi
 |---|---|---|
 | 🎨 | **Je dessine, tu devines** | Un joueur dessine, les autres tapent leurs réponses ; points selon la vitesse, indices progressifs. Aussi jouable sur un seul écran. |
 | 🕵️ | **L'Imposteur** | Tout le monde a le même mot sauf l'imposteur ; vote pour le démasquer. Aussi en se passant le téléphone. |
-| 🧠 | **Le Quiz** | Plus de 600 questions (QCM) dans 9 thèmes ; le plus rapide marque le plus. Mode ∞ sans limite. Aussi sur un seul téléphone. |
+| 🧠 | **Le Quiz** | Plus de 1 800 questions (QCM), environ 200 dans chacun des 9 thèmes : avant de lancer, on choisit son thème ou « Tout mélanger ». Le plus rapide marque le plus. Mode ∞ sans limite. Aussi sur un seul téléphone. |
 | ✍️ | **Punchlines** | Complète la phrase de la façon la plus drôle, votes anonymes. Niveaux Fun, Trash, Hot++. |
 | 📞 | **Téléphone dessiné** | Écrire → dessiner → deviner → dessiner… puis révélation des chaînes. |
 | 📖 | **Dico bluff** | Invente une fausse définition pour un mot rare et piège les autres (100 mots). |
@@ -31,14 +45,14 @@ Dans les jeux où un seul joueur agit à la fois (Et si…, La Bouteille, Le Roi
 | ⚡ | **Réflexes** | Le plus rapide quand l'écran passe au vert (version à plusieurs du Duel). |
 | 🌈 | **Couleurs pièges** | Tout le monde joue la même manche en même temps. |
 | 🟩 | **Le Mot mystère** | Course : le premier qui trouve le mot gagne. |
-| ⭕ | **Morpion & 4 à la suite** | Le gagnant reste et affronte le suivant. |
+| ⭕ | **Morpion & 4 en ligne** | Le gagnant reste et affronte le suivant. |
 | 🤫 🎤 ⏱️ 🤥 | **Chacun son tour** | Paranoïa (question secrète), Pour ou contre (débat + vote), 3 en 5 secondes, Deux vérités un mensonge. |
 | 🐺 | **Loup-garou** | Rôles secrets sur chaque téléphone, l'hôte est le meneur. |
 | 🙊 | **Je n'ai jamais** | Vote secret « déjà fait / jamais », puis les noms s'affichent. |
 | 🕵️‍♀️ | **Qui a écrit ça ?** | Réponses anonymes à une question perso, puis on devine l'auteur de chacune. |
 | 🎚️ | **Le Curseur** | Une échelle entre deux opposés, un indice, chacun place son curseur. Aussi sur un seul téléphone. |
-| 🧠 | **Dans sa tête** | Devine comment un ami classe 5 éléments. |
-| 📅 | **Dans l'ordre !** | Remets 4 événements dans l'ordre chronologique. Aussi sur un seul téléphone. |
+| 🧠 | **Dans sa tête** | Devine comment un ami classe 5 éléments, en faisant glisser les cartes. |
+| 📅 | **Dans l'ordre !** | Remets 4 événements dans l'ordre chronologique en faisant glisser les cartes. Aussi sur un seul téléphone. |
 | 🎭 | **Qui suis-je ?** | Tout le monde voit ton identité secrète… sauf toi. |
 | ✂️ | **Chifoumi** | Pierre, feuille, ciseaux, chacun contre tous. Seul : contre le téléphone. |
 | 🚢 🧩 🎲 | **Bataille navale, Memory, Yam's** | Jeux de plateau : en ligne, ou sur un seul téléphone (contre le téléphone, ou chacun son tour). |
@@ -56,7 +70,7 @@ Dans les jeux où un seul joueur agit à la fois (Et si…, La Bouteille, Le Roi
 
 ### 🤫 Mode « Sans parler »
 
-Pour jouer à distance (sans appel) ou en silence. Il s'active dans les **Réglages** ou dans le **salon en ligne** (l'hôte le choisit pour tout le monde), et se désactive de la même façon.
+Pour jouer à distance (sans appel) ou en silence. Il s'active dans les **Réglages** ou dans le **salon en ligne** (le chef 👑 le choisit pour tout le monde, la télé l'affiche aussi), et se désactive de la même façon (ou par le bandeau de l'accueil).
 
 - **15 jeux sont cachés**, car la voix ou le fait d'être ensemble est tout le jeu : Sur le front, Ni oui ni non, Fredonne !, Dis-le comme…, Mime express, Le Chapeau, Patate chaude, 3 en 5 secondes, Pour ou contre, Le Roi, La Bouteille, La roue des gages, Cap ou pas cap ?, Action ou vérité, Bingo de soirée.
 - **7 jeux passent en version écrite** (en ligne) :
@@ -67,7 +81,7 @@ Pour jouer à distance (sans appel) ou en silence. Il s'active dans les **Régla
   - **Confidences** : réponses écrites.
   - **Histoire folle** : chacun écrit sa phrase, le mot imposé est vérifié.
   - **Loup-garou** : l'appli est le meneur, messages et votes sur le téléphone.
-- Les **39 autres** se jouent déjà sans parler.
+- Les **40 autres** se jouent déjà sans parler (47 jeux en tout, dont 39 dans « Local »).
 
 ### 🃏 Questions et cartes (on touche la carte pour passer à la suivante)
 
@@ -106,7 +120,7 @@ Pour jouer à distance (sans appel) ou en silence. Il s'active dans les **Régla
 | 🌈 | **Couleurs pièges** | « ROUGE » écrit en bleu : touche la couleur de l'encre |
 | 🪢 | **Le Pendu** | Mot au hasard ou choisi par un joueur, dessin en 7 étapes |
 | 🟩 | **Le Mot mystère** | 5, 6 ou 7 lettres en 6 essais, lettres bien ou mal placées |
-| ⭕ | **Morpion & 4 à la suite** | À deux ou contre le téléphone |
+| ⭕ | **Morpion & 4 en ligne** | À deux ou contre le téléphone. Morpion dessiné au feutre ; 4 en ligne sur un vrai plateau : une main lâche le jeton, qui tombe et rebondit |
 | 🍾 | **La Bouteille** | Cercle des joueurs, bouteille qui tourne, défi à deux (jusqu'au Hot) |
 | 🃏 | **Plus ou moins** | Carte plus haute ou plus basse, la série fait monter les gorgées |
 | 🚌 | **Le Bus** | 4 cartes, 4 questions : rouge/noir, plus/moins, entre/dehors, couleur |
@@ -122,12 +136,15 @@ Pour jouer à distance (sans appel) ou en silence. Il s'active dans les **Régla
 - 👥 Liste de joueurs partagée par tous les jeux (prénoms utilisés dans les cartes, tours, équipes).
 - 🎨 **38 thèmes** dans les réglages : classiques, couleurs, stylés (Néon, Synthwave, Terminal, Arcade…), animés (aurore, disco, arc-en-ciel…) et marrants (pluie de chats, pizza, neige, Halloween…), avec fonds animés et particules désactivables. Le thème recolore aussi les cases des jeux et les écrans de jeu.
 - ⭐ **Favoris** : touche l'étoile d'un jeu pour le retrouver en haut de l'accueil et dans le filtre « Favoris ».
+- 🔎 **Trouver vite le bon jeu** : recherche (« loup », « dés », « équipe »…), « 👥 On est combien ? » (seulement les jeux jouables à ce nombre), bouton **🎲 Au hasard** (les jeux défilent et s'arrêtent sur l'un d'eux, en évitant les derniers joués) et ligne **🕘 Joués récemment**.
 - 🍻 / 🧃 **Mode avec ou sans alcool** : les pénalités sont des gorgées ou des points de gage.
 - 🔞 Contenu 18+ verrouillé derrière une confirmation d'âge, et niveau 😈 **Hot++** (très explicite) derrière une seconde confirmation.
 - ✍️ **Cartes personnalisées** pour tous les jeux de questions et Le Chapeau.
-- 🔁 Les cartes déjà vues ne reviennent pas d'une soirée à l'autre (réinitialisable dans les réglages).
+- 📚 Plus de 9 000 cartes, questions, défis et mots au total.
+- 🔁 Les cartes déjà vues ne reviennent pas d'une soirée à l'autre, sur un seul téléphone comme en ligne (réinitialisable dans les réglages).
 - 📴 Fonctionne **hors ligne** une fois chargé (sauf le mode en ligne, évidemment).
 - 🔊 Sons synthétisés, 📳 vibrations, écran maintenu allumé pendant les parties.
+- ✨ **Animations « comme en vrai »** : cartes qu'on fait glisser pour les classer, jetons qui tombent, cartes à jouer et cartes du Memory qui se retournent en 3D, dés qui roulent, « Chi… Fou… Mi ! », gerbes d'eau et explosions à la Bataille navale, tics de la roue et de la bouteille synchronisés avec la rotation, pendu dessiné trait par trait, coup de tampon au Bingo.
 
 ## Lancer en local
 
@@ -165,13 +182,16 @@ Le script liste tous les fichiers et calcule un numéro de version. Les utilisat
 - Connexion **pair-à-pair** (WebRTC) via [PeerJS](https://peerjs.com). Le serveur public gratuit `0.peerjs.com` sert seulement à mettre les téléphones en relation, puis les données passent directement entre eux.
 - L'**hôte** (celui qui crée la partie) fait tourner le jeu : il garde l'état complet et envoie à chaque joueur uniquement ce qu'il a le droit de voir (le mot à dessiner n'est envoyé qu'au dessinateur, chaque joueur ne reçoit que son mot à L'Imposteur…).
 - Code à 4 lettres + QR code + lien de partage. Reconnexion automatique si un joueur perd le réseau ou recharge la page (le dessin en cours est restauré).
-- L'hôte doit garder l'appli ouverte. Ça marche en Wi-Fi comme en 4G/5G, même à distance (relais automatique, voir ci-dessous).
+- **Partie coupée, partie reprise** (`js/online/save.js`) : le téléphone de l'hôte enregistre la partie en continu (joueurs, scores, jeu en cours). S'il ferme l'appli, si son téléphone se verrouille ou si la page se recharge, l'accueil propose « 🔁 Reprendre la partie » : même code, mêmes scores, le jeu repart au même point (les minuteurs sont mis en pause). Les autres sont prévenus (« Alice a quitté l'appli un instant… »), patientent jusqu'à 5 minutes et reviennent tout seuls.
+- **Un joueur qui revient retrouve sa place et ses points** : bandeau « 🔌 Revenir dans la partie » sur l'accueil, et l'hôte reconnaît aussi un joueur parti qui revient avec le même prénom depuis un autre navigateur.
+- 📺 **Mode télé** (`js/online/tv.js`) : accueil → **TV Mode** → « ▶ Lancer la télé » (la télé crée le salon, les téléphones scannent le QR code, le premier arrivé est le chef 👑), ou « Afficher un salon déjà créé » (code, ou `#/tv/CODE`). La partie s'affiche en grand pour tout le monde (code et QR pour rejoindre, classement en direct, podium) et les téléphones servent de manettes. **56 jeux sur 62 ont un vrai écran télé**, pensé pour le grand écran : le Quiz et les jeux de rapidité (question et 4 grandes réponses), Je dessine (le dessin en direct, mot caché), les votes (barres qui s'allongent), les cartes à tour de rôle (Action ou vérité, Cap…), la Bouteille et la Roue qui tournent en grand, Le Roi, Plus ou moins et Le Bus (cartes qui se retournent), Memory, Yam's, Bataille navale, Morpion et 4 en ligne, le Pendu, le Petit bac, les jeux par équipes (scores, chrono), Le Bon Mot (saisie en direct), Loup-garou… Dans la foule n'existe qu'en TV Mode : la télé fait tourner la partie en temps réel et chaque téléphone devient une manette. Les autres (Réflexes, Couleurs pièges, L'Imposteur, Menteur, Téléphone dessiné, Qui suis-je) gardent l'écran commun, car tout s'y joue sur les téléphones ou en secret. La télé ne reçoit jamais de secret (mot, rôle, réponse pas encore révélée).
+- Ça marche en Wi-Fi comme en 4G/5G, même à distance (relais automatique, voir ci-dessous).
 
 ### En 4G/5G ou sur des Wi-Fi différents
 
 La connexion directe entre téléphones (WebRTC) est souvent bloquée par les opérateurs mobiles ou entre deux box. Dans ce cas, l'appli bascule toute seule sur un **relais** (`js/online/relay.js`) : les messages passent par des serveurs MQTT publics et gratuits (shiftr.io sur le port 443, qui passe même sur les réseaux filtrés, puis EMQX, HiveMQ et Mosquitto ; liste dans `js/config.js`). L'hôte écoute sur tous ; un joueur essaie la connexion directe pendant 8 secondes puis passe au relais, sur le premier serveur où l'hôte répond. Si le serveur PeerJS est injoignable, tout passe par le relais.
 
-Ces serveurs publics n'offrent aucune garantie (et les messages y transitent en clair, ce qui est sans conséquence pour un jeu de soirée). Pour une fiabilité maximale, tu peux aussi ajouter un serveur TURN dans `js/config.js` (par ex. un compte gratuit Metered, Twilio ou ton propre `coturn`), ou remplacer `relayBrokers` par ton propre serveur MQTT.
+Les messages qui passent par ces serveurs publics sont **chiffrés** : chaque connexion commence par un échange de clés (ECDH P-256, la clé secrète n'est jamais envoyée), puis tout est chiffré en AES-GCM. Un curieux qui écoute le relais ne voit ni les prénoms, ni les mots secrets, ni les rôles. (La connexion directe WebRTC est déjà chiffrée par le navigateur.) Ces serveurs n'offrent en revanche aucune garantie de disponibilité. Pour une fiabilité maximale, tu peux aussi ajouter un serveur TURN dans `js/config.js` (par ex. un compte gratuit Metered, Twilio ou ton propre `coturn`), ou remplacer `relayBrokers` par ton propre serveur MQTT.
 
 Tu peux aussi héberger ton propre serveur de mise en relation PeerJS :
 
@@ -197,26 +217,38 @@ Les niveaux d'intensité sont définis dans `js/data/levels.js`.
 ```
 index.html, manifest.webmanifest, sw.js (généré)
 css/style.css
-js/app.js            accueil, navigation, réglages, installation
+js/app.js            accueil (Local, Online, TV Mode), écran Local, navigation, réglages, installation
 js/silent.js         mode « Sans parler » (jeux cachés, jeux adaptés)
 js/games/index.js    catalogue des jeux
 js/games/*.js        un module par jeu (chargé à la demande)
 js/online/room.js    salon en ligne, hôte, clients, reconnexion
+js/online/save.js    partie enregistrée chez l'hôte (reprise) et place du joueur
+js/online/tv.js      écran télé (grand écran, vue publique)
+js/online/relay.js   relais MQTT de secours, messages chiffrés
+js/online/foule.js   Dans la foule (TV Mode seulement) : règles, manette du téléphone, écran télé
+js/foule-core.js     Dans la foule : la place, les passants, les poussées, les fontaines (sans interface)
+js/foule-art.js      Dans la foule : dessin animé des bonshommes, de la place et des fontaines
+js/finder.js         accueil : nombre de joueurs, recherche, au hasard, joués récemment
 js/online/*.js       jeux en ligne (dessin, imposteur, votes, quiz/rapidité, écriture,
                      téléphone dessiné, bingo, menteur, cartes, paquet, hasard, oral…)
 js/race-core.js      logique partagée des jeux de rapidité (local + en ligne)
+js/sortable.js       liste à remettre dans l'ordre en faisant glisser (Dans l'ordre !, Dans sa tête)
+js/morpion-vue.js    plateaux animés du Morpion et du 4 en ligne (local + en ligne)
 js/bingo-core.js     grilles et lignes du bingo
 js/bonmot-core.js    dictionnaire et tirage des lettres du Bon Mot
 js/canvas.js         planche à dessin synchronisable
 js/turn.js           moteur des jeux en équipes
 js/data/*.js         tout le contenu
+js/icons.js          icônes de l'interface à la place des emojis (dessins dans js/icons-data.js, généré)
 img/jeux/            image de chaque jeu pour l'accueil (générée par scripts/gen-images.mjs)
+img/ui/              images utilisées pendant les jeux (main du 4 en ligne, emoji Fluent 3D)
 scripts/             gen-sw.mjs (service worker), gen-mots.mjs (dictionnaire), gen-images.mjs (images des jeux,
-                     compositions dans scripts/images/scenes.mjs, emojis 3D dans scripts/images/emoji/)
+                     compositions dans scripts/images/scenes.mjs, silhouettes dans scripts/images/icons/),
+                     gen-icons.mjs (icônes de l'interface, table emoji → icône dans scripts/icons-map.mjs)
 vendor/              PeerJS 1.5.4 et qrcode-generator 1.4.4 (licences MIT)
 ```
 
-Les images des jeux sont composées à partir des emojis 3D [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) de Microsoft (licence MIT, voir `scripts/images/emoji/LICENSE`).
+Les images des jeux (style « boîte de jeu » : silhouettes blanches sur le dégradé de chaque jeu) sont composées à partir des dessins de [game-icons.net](https://game-icons.net) (Lorc, Delapouite et contributeurs, licence CC BY 3.0, voir `scripts/images/icons/CREDITS.md`). Les icônes de l'interface viennent de [Phosphor Icons](https://phosphoricons.com) (licence MIT) : l'interface n'affiche plus d'emojis, sauf quand ils font partie d'un jeu (Émojis mystères, cartes du Memory, mains du Chifoumi). La main du 4 en ligne vient de [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) de Microsoft (licence MIT, `scripts/images/emoji/LICENSE`). Le jeu du radeau en 3D (en construction, `js/radeau/`, page `#/radeau`) utilise [Three.js](https://threejs.org) (licence MIT) et [Rapier](https://rapier.rs) (licence Apache 2.0), copiés dans `vendor/3d/` avec leurs licences. Ses sons de pets sont des fichiers audio fournis par l'utilisateur (`assets/sons/`, source et licence à compléter dans `assets/sons/CREDITS.md`) ; ses autres sons (plouf, choc, musique) sont fabriqués par le jeu.
 
 ## Ajouter un jeu
 

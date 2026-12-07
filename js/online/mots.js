@@ -1,12 +1,13 @@
-// Jeux en ligne de lettres et de plateau : Petit bac, Mot mystère (course), Le Pendu, Morpion & 4 à la suite.
-import { h, uid, shuffle, seg, pick, norm, toast } from '../ui.js';
+// Jeux en ligne de lettres et de plateau : Petit bac, Mot mystère (course), Le Pendu, Morpion & 4 en ligne.
+import { h, uid, shuffle, seg, pick, norm, toast, setText } from '../ui.js';
 import { sfx, buzz } from '../sfx.js';
 import { sip } from '../store.js';
-import { activePids, addScore, playerOf, nextOn, timerPill, endScreen, actBtn } from './kit.js';
+import { activePids, addScore, playerOf, nextOn, timerPill, endScreen, actBtn, TV_PID, tvTurn, tvSplit, tvSay, tvStage, tvTimer } from './kit.js';
 import { softNorm } from '../race-core.js';
 import { loadDico, normWord } from '../bonmot-core.js';
 import { score as mmScore } from '../games/motmystere.js';
 import { win3, win4, drop, W } from '../games/morpion.js';
+import { c4View, tttView } from '../morpion-vue.js';
 import { drawing, KEYS as PENDU_KEYS, MAX as PENDU_MAX } from '../games/pendu.js';
 import PB from '../data/petitbac.js';
 
@@ -49,6 +50,43 @@ export const petitbacOnline = {
   },
   tick(room, s) { if (s.phase === 'write' && Date.now() >= s.deadline + 800) { pbReview(room, s); return true; } return false; },
   view(room, s, pid) { return { gid: s.gid, round: s.round, rounds: s.st.rounds, phase: s.phase, letter: s.letter, cats: s.cats, deadline: s.deadline, stopBy: s.stopBy, review: s.phase === 'review' ? s.review : null, nAns: Object.keys(s.answers).length }; },
+  // Écran télé : la lettre géante et les catégories pendant l'écriture, puis le tableau de toutes les réponses.
+  tv(room, s) { return this.view(room, s, TV_PID); },
+  tvMount(root, g) {
+    const bar = h('div', { class: 'tv-bar' });
+    const body = h('div', { class: 'tv-fill' });
+    const tm = tvTimer(g);
+    const st = tvStage(root, bar, body);
+    let lastKey = null;
+    return {
+      update(r, v) {
+        if (st.end(r, v.phase === 'end')) { tm.set(0); lastKey = null; return; }
+        const key = `${v.gid}:${v.round}:${v.phase}`;
+        bar.replaceChildren(h('span', { class: 'pill' }, `🔤 Manche ${v.round}/${v.rounds}`), h('div', { class: 'grow' }), tm.el);
+        tm.set(v.phase === 'write' ? v.deadline : 0);
+        if (v.phase === 'write') {
+          if (key === lastKey) return;
+          body.replaceChildren(tvSplit(h('div', { class: 'letter-big tv-letter' }, v.letter),
+            h('div', { class: 'tv-col' }, h('div', { class: 'tv-cats' }, v.cats.map((c) => h('span', null, c))),
+              h('p', { class: 'tv-status' }, '✍️ Écrivez un mot par catégorie sur vos téléphones. Le premier qui a tout rempli peut crier STOP !'))));
+          sfx.go();
+        } else {
+          const pl = r.players.filter((p) => v.review.cats.some((c) => c.some((x) => x.pid === p.pid)));
+          body.replaceChildren(h('div', { class: 'tv-say' }, `Lettre ${v.letter} : ${v.stopBy ? `STOP de ${g.nameOf(v.stopBy)} !` : 'temps écoulé !'}`),
+            h('div', { class: 'tv-pb', style: { gridTemplateColumns: `minmax(6em, auto) repeat(${pl.length}, minmax(0, 1fr))` } },
+              h('span', { class: 'hd' }), ...pl.map((p) => h('span', { class: 'hd' }, `${p.name} +${v.review.pts[p.pid] || 0}`)),
+              ...v.cats.flatMap((c, ci) => [h('span', { class: 'cat' }, c), ...pl.map((p) => {
+                const x = v.review.cats[ci].find((y) => y.pid === p.pid);
+                return h('span', { class: 'ans ' + (!x || !x.text ? 'none' : x.valid ? (x.pts === 2 ? 'uniq' : 'shared') : 'bad') }, x && x.text ? x.text : '—');
+              })])),
+            h('p', { class: 'tv-status' }, '🟢 2 pts réponse unique · 🟡 1 pt si partagée · ❌ refusée (l\'hôte peut corriger)'));
+          if (key !== lastKey) sfx.bad();
+        }
+        lastKey = key;
+      },
+      destroy() { tm.stop(); },
+    };
+  },
   mount(root, g) {
     const main = h('div', { class: 'col' });
     const tp = timerPill(g);
@@ -57,7 +95,7 @@ export const petitbacOnline = {
     const save = () => g.send({ type: 'save', list: inputs.map((x) => x.value) });
     return {
       update(r, v) {
-        if (v.phase === 'end') { tp.set(0); main.replaceChildren(...endScreen(r, g)); if (lastKey !== 'end') sfx.fanfare(); lastKey = 'end'; return; }
+        if (v.phase === 'end') { tp.set(0); main.replaceChildren(...endScreen(r, g)); lastKey = 'end'; return; }
         const key = `${v.gid}:${v.round}:${v.phase}`;
         if (key === lastKey && v.phase === 'write') return;
         if (key === lastKey && v.phase === 'review') { /* on redessine (validations de l'hôte) */ }
@@ -145,12 +183,14 @@ export const motmystereOnline = {
       roundsSeg(st, set, [1, 3, 5]));
   },
   init(room, st) { ensureDico(); return { gid: uid(), st, round: 0, phase: 'loading', recent: [] }; },
+  restore() { ensureDico(); }, // partie reprise par l'hôte
   action(room, s, pid, a) {
     if (a.type === 'guess' && s.phase === 'play' && !s.done[pid]) {
       const w = normWord(a.w || '');
       const rows = s.rows[pid] || (s.rows[pid] = []);
       s.msg[pid] = null;
       if (w.length !== s.target.length) { s.msg[pid] = `Il faut ${s.target.length} lettres`; return true; }
+      if (!dico) { s.msg[pid] = 'Dictionnaire en cours de chargement… réessaie'; return true; }
       if (!dico.has(w)) { s.msg[pid] = `« ${w.toUpperCase()} » n'est pas dans le dictionnaire`; return true; }
       rows.push({ w, res: mmScore(w, s.target) });
       if (w === s.target) {
@@ -176,6 +216,41 @@ export const motmystereOnline = {
       rows: s.rows[pid] || [], done: s.done[pid] || null, msg: s.msg[pid] || null,
       others: room.players.filter((p) => p.pid !== pid).map((p) => ({ pid: p.pid, res: (s.rows[p.pid] || []).map((r) => r.res), done: s.done[p.pid] || null })),
       target: s.phase === 'result' ? s.targetShown : null, finish: s.finish,
+    };
+  },
+  // Écran télé : la course de tous les joueurs, en couleurs seulement (aucune lettre), puis le mot.
+  tv(room, s) { return this.view(room, s, TV_PID); },
+  tvMount(root, g) {
+    const bar = h('div', { class: 'tv-bar' });
+    const boards = h('div', { class: 'tv-mm' });
+    const say = tvSay();
+    const tm = tvTimer(g);
+    const st = tvStage(root, bar, boards, say.el);
+    let lastKey = null;
+    return {
+      update(r, v) {
+        if (st.end(r, v.phase === 'end')) { tm.set(0); lastKey = null; return; }
+        if (v.phase === 'loading') { say.set('⏳ Chargement du dictionnaire…'); return; }
+        bar.replaceChildren(h('span', { class: 'pill' }, `🟩 Mot ${v.round}/${v.rounds} · ${v.len} lettres`), h('div', { class: 'grow' }), tm.el);
+        tm.set(v.phase === 'play' ? v.deadline : 0);
+        boards.replaceChildren(...v.others.map((o) => h('div', { class: 'tv-mm-p' + (o.done ? (o.done.ok ? ' won' : ' lost') : '') },
+          h('b', null, `${g.nameOf(o.pid)}${o.done ? (o.done.ok ? ` ✅ ${o.done.rank === 1 ? '1er' : o.done.rank + 'e'}` : ' ❌') : ''}`),
+          h('div', { class: 'tv-mm-g', style: { '--n': v.len } }, Array.from({ length: TRIES }, (_, k) => {
+            const res = o.res[k];
+            return Array.from({ length: v.len }, (_, c) => h('i', { class: res ? res[c] : '' }));
+          }).flat()))));
+        const key = `${v.gid}:${v.round}:${v.phase}`;
+        if (v.phase === 'result') {
+          const w = v.finish[0];
+          say.set(`Le mot était « ${v.target.toUpperCase()} » · ${w ? `🏆 ${g.nameOf(w)} a trouvé en premier !` : `Personne n'a trouvé : tout le monde prend ${sip(1)} !`}`);
+          if (key !== lastKey) sfx.end();
+        } else {
+          say.set('📱 Trouvez le mot sur vos téléphones !');
+          if (key !== lastKey) sfx.go();
+        }
+        lastKey = key;
+      },
+      destroy() { tm.stop(); },
     };
   },
   mount(root, g) {
@@ -208,7 +283,7 @@ export const motmystereOnline = {
       update(r, view) {
         const prev = v;
         v = view;
-        if (v.phase === 'end') { tp.set(0); main.replaceChildren(...endScreen(r, g)); if (lastKey !== 'end') sfx.fanfare(); lastKey = 'end'; return; }
+        if (v.phase === 'end') { tp.set(0); main.replaceChildren(...endScreen(r, g)); lastKey = 'end'; return; }
         if (v.phase === 'loading') { main.replaceChildren(h('div', { class: 'big-center' }, h('h2', null, '⏳ Chargement du dictionnaire chez l\'hôte…'))); return; }
         const key = `${v.gid}:${v.round}`;
         if (key !== lastKey) {
@@ -237,7 +312,7 @@ export const motmystereOnline = {
           const winner = v.finish[0];
           after.replaceChildren(h('div', { class: 'panel center col' },
             h('h3', null, `Le mot était « ${v.target.toUpperCase()} »`),
-            h('p', null, winner ? `🏆 ${name(g, winner)} a trouvé en premier !` : `Personne n'a trouvé : tout le monde prend ${sip(1)} !`)),
+            h('p', null, winner ? (winner === g.me ? '🏆 Tu as trouvé en premier !' : `🏆 ${g.nameOf(winner)} a trouvé en premier !`) : `Personne n'a trouvé : tout le monde prend ${sip(1)} !`)),
           g.isHost ? actBtn(g, v.round < v.rounds ? 'Mot suivant →' : '🏆 Classement final', 'next', 'btn-primary btn-big') : null);
           if (lastKey !== key + ':r') sfx.end();
           lastKey = key + ':r';
@@ -264,12 +339,12 @@ function mmRound(s) {
 }
 
 // =====================================================================
-// MORPION & 4 À LA SUITE (le gagnant reste, le suivant prend la place du perdant)
+// MORPION & 4 EN LIGNE (le gagnant reste, le suivant prend la place du perdant)
 // =====================================================================
 export const morpionOnline = {
-  id: 'morpion', name: 'Morpion & 4 à la suite', short: 'Le gagnant reste, au suivant !', emoji: '⭕', minPlayers: 2,
+  id: 'morpion', name: 'Morpion & 4 en ligne', short: 'Le gagnant reste, au suivant !', emoji: '⭕', minPlayers: 2,
   defaults: { game: 'morpion' },
-  settingsForm(st, set) { return h('label', { class: 'field' }, 'Jeu', seg([{ value: 'morpion', label: '❌⭕ Morpion' }, { value: 'quatre', label: '🔴🟡 4 à la suite' }], st.game, (v) => set({ game: v }))); },
+  settingsForm(st, set) { return h('label', { class: 'field' }, 'Jeu', seg([{ value: 'morpion', label: '❌⭕ Morpion' }, { value: 'quatre', label: '🔴🟡 4 en ligne' }], st.game, (v) => set({ game: v }))); },
   init(room, st) {
     const order = activePids(room);
     const s = { gid: uid(), st, quatre: st.game === 'quatre', duo: [order[0], order[1]], queue: order.slice(2), first: 0, n: 0 };
@@ -308,37 +383,81 @@ export const morpionOnline = {
     if (k >= 0 && s.queue.length) { s.duo[k] = s.queue.shift(); newBoard(s); }
   },
   view(room, s) { return { gid: s.gid, n: s.n, quatre: s.quatre, board: s.board, duo: s.duo, queue: s.queue, turn: s.turn, phase: s.phase, win: s.win, last: s.last }; },
+  // Écran télé : le même plateau animé que sur les téléphones (vu par un spectateur), en grand, les textes à côté.
+  tv(room, s) { return this.view(room, s, TV_PID); },
+  tvMount(root, g) {
+    const wrap = h('div', { class: 'tv-morpion' });
+    root.append(wrap);
+    return this.mount(wrap, { ...g, me: TV_PID, isHost: false, send() {}, hostBar: () => null });
+  },
   mount(root, g) {
-    const main = h('div', { class: 'col' });
-    root.append(main);
-    let lastKey = null;
+    // Plateau animé gardé d'une mise à jour à l'autre (js/morpion-vue.js) : chaque nouveau coup est joué en
+    // animation (jeton qui tombe, trait au feutre), dans l'ordre d'arrivée, puis les textes sont mis à jour.
+    const head = h('p', { class: 'center' }), status = h('h2', { class: 'center' }), slot = h('div'), foot = h('div', { class: 'col' });
+    root.append(h('div', { class: 'col' }, head, status, slot, foot));
+    let view = null, kind = null, boardKey = null, shown = [], cur = null, chain = Promise.resolve(), dead = false, lastKey = null, wonKey = null;
+    const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    function choose(x) {
+      const v = cur;
+      if (!v || v.phase !== 'play' || v.duo.indexOf(g.me) !== v.turn) return;
+      if (v.quatre ? drop(v.board, x) < 0 : v.board[x] !== null) { if (v.quatre) view.nope(); return; }
+      g.send({ type: 'play', i: x });
+    }
+    function texts(r, v) {
+      const meIdx = v.duo.indexOf(g.me);
+      const myTurn = v.phase === 'play' && meIdx === v.turn;
+      const sym = (p) => (v.quatre ? (p ? '🟡' : '🔴') : (p ? '⭕' : '❌'));
+      const pScore = (pid) => (playerOf(r, pid) || {}).score || 0;
+      head.replaceChildren(h('b', null, `${sym(0)} ${name(g, v.duo[0])} (${pScore(v.duo[0])})`), '  contre  ', h('b', null, `${sym(1)} ${name(g, v.duo[1])} (${pScore(v.duo[1])})`));
+      setText(status, v.phase === 'play' ? (myTurn ? `${sym(v.turn)} À toi de jouer !` : `${sym(v.turn)} À ${g.nameOf(v.duo[v.turn])} de jouer`)
+        : v.win.p < 0 ? '🤝 Match nul !' : v.duo[v.win.p] === g.me ? '🏆 Tu as gagné !' : `🏆 ${g.nameOf(v.duo[v.win.p])} gagne !`);
+      foot.replaceChildren(
+        v.queue.length ? h('p', { class: 'center muted small' }, `⏳ Prochains challengers : ${v.queue.map((p) => name(g, p)).join(', ')}`) : null,
+        v.phase === 'over' && v.win.p >= 0 ? h('p', { class: 'center' }, v.duo[1 - v.win.p] === g.me ? `Tu prends ${sip(1)}.` : `${g.nameOf(v.duo[1 - v.win.p])} prend ${sip(1)}.`) : null,
+        v.phase === 'over' && (g.isHost || meIdx >= 0) ? actBtn(g, v.queue.length && v.win.p >= 0 ? '🔁 Au suivant !' : '🔁 Revanche', 'again', 'btn-primary btn-big') : null);
+      const key = `${v.gid}:${v.n}:${v.phase}:${v.turn}`;
+      if (key !== lastKey) {
+        if (v.phase === 'over') { v.win.p >= 0 && v.duo[v.win.p] === g.me ? (sfx.fanfare(), buzz([40, 30, 120])) : sfx.end(); } else if (myTurn) buzz(15);
+      }
+      lastKey = key;
+      if (v.phase === 'over') {
+        if (wonKey !== boardKey) { wonKey = boardKey; view.win(v.win.cells); }
+        if (v.quatre) view.rest(); else view.setTurn(v.turn, false);
+      } else view.setTurn(v.turn, myTurn);
+    }
+    async function show(r, v) {
+      const bk = `${v.gid}:${v.n}`;
+      if (!view || kind !== v.quatre) {
+        view = v.quatre ? c4View({ onPick: choose }) : tttView({ onPick: choose });
+        kind = v.quatre; boardKey = null; shown = Array(v.board.length).fill(null);
+        slot.replaceChildren(view.el);
+      }
+      if (boardKey !== bk) {
+        // Nouvelle manche : les jetons tombent par le bas (ou les traits s'effacent).
+        if (boardKey !== null && shown.some((x) => x !== null)) await view.clear();
+        shown = Array(v.board.length).fill(null);
+        boardKey = bk;
+        if (v.quatre && view.back) view.back();
+      }
+      const adds = v.board.map((p, i) => (p !== null && shown[i] === null ? i : -1)).filter((i) => i >= 0);
+      const anim = adds.includes(v.last) ? v.last : -1;
+      // Les coups « en retard » (on rejoint une partie en cours) s'affichent directement, le dernier est animé.
+      if (v.quatre) { const pre = v.board.slice(); if (anim >= 0) pre[anim] = null; view.set(pre); } else for (const i of adds) if (i !== anim) view.set(i, v.board[i], false);
+      if (anim >= 0) {
+        if (v.quatre) await view.drop(anim, v.board[anim]);
+        else { view.set(anim, v.board[anim], true); await pause(260); }
+      }
+      shown = v.board.slice();
+      if (!dead) texts(r, v);
+    }
     return {
       update(r, v) {
-        const key = `${v.gid}:${v.n}:${v.phase}:${v.board.filter((x) => x !== null).length}`;
-        const meIdx = v.duo.indexOf(g.me);
-        const myTurn = v.phase === 'play' && meIdx === v.turn;
-        const sym = (p) => (v.quatre ? (p ? '🟡' : '🔴') : (p ? '⭕' : '❌'));
-        let status;
-        if (v.phase === 'play') status = myTurn ? `${sym(v.turn)} À toi de jouer !` : `${sym(v.turn)} À ${g.nameOf(v.duo[v.turn])} de jouer`;
-        else status = v.win.p < 0 ? '🤝 Match nul !' : `🏆 ${name(g, v.duo[v.win.p])} gagne !`;
-        const cells = v.board.map((x, i) => h('button', {
-          class: (v.quatre ? 'c4-cell' : 'ttt-cell') + (x === null ? '' : v.quatre ? (x ? ' p1' : ' p0') : ' on') + (v.win && v.win.cells.includes(i) ? ' win' : '') + (i === v.last ? ' pop' : ''),
-          disabled: !myTurn, onclick: () => g.send({ type: 'play', i: v.quatre ? i % W : i }),
-        }, !v.quatre && x !== null ? sym(x) : ''));
-        const pScore = (pid) => (playerOf(r, pid) || {}).score || 0;
-        main.replaceChildren(
-          h('p', { class: 'center' }, h('b', null, `${sym(0)} ${name(g, v.duo[0])} (${pScore(v.duo[0])})`), '  contre  ', h('b', null, `${sym(1)} ${name(g, v.duo[1])} (${pScore(v.duo[1])})`)),
-          h('h2', { class: 'center' }, status),
-          h('div', { class: v.quatre ? 'c4-board' : 'ttt-board' }, cells),
-          v.queue.length ? h('p', { class: 'center muted small' }, `⏳ Prochains challengers : ${v.queue.map((p) => name(g, p)).join(', ')}`) : null,
-          v.phase === 'over' && v.win.p >= 0 ? h('p', { class: 'center' }, v.duo[1 - v.win.p] === g.me ? `Tu prends ${sip(1)}.` : `${g.nameOf(v.duo[1 - v.win.p])} prend ${sip(1)}.`) : null,
-          v.phase === 'over' && (g.isHost || meIdx >= 0) ? actBtn(g, v.queue.length && v.win.p >= 0 ? '🔁 Au suivant !' : '🔁 Revanche', 'again', 'btn-primary btn-big') : null);
-        if (key !== lastKey) {
-          if (v.phase === 'over') { v.win.p >= 0 && v.duo[v.win.p] === g.me ? (sfx.fanfare(), buzz([40, 30, 120])) : sfx.end(); } else if (myTurn) { sfx.pop(); buzz(15); } else sfx.tick();
-        }
-        lastKey = key;
+        // Copie : chez l'hôte, la vue partage les tableaux de l'état du jeu, qui changent au coup suivant.
+        const snap = { ...v, board: v.board.slice(), duo: v.duo.slice(), queue: v.queue.slice(), win: v.win ? { p: v.win.p, cells: v.win.cells.slice() } : null };
+        cur = snap;
+        chain = chain.then(() => (dead ? null : show(r, snap))).catch((e) => console.error(e));
       },
-      destroy() {},
+      destroy() { dead = true; },
     };
   },
 };
@@ -360,6 +479,7 @@ export const penduOnline = {
       h('label', { class: 'field' }, 'Nombre de mots', seg([3, 5, 8].map((n) => ({ value: n, label: String(n) })), st.rounds, (v) => set({ rounds: v }))),
       h('p', { class: 'muted small' }, 'Bonne lettre : +1 et tu rejoues. Mot trouvé : +2. En mode « Un joueur choisit », celui qui a choisi le mot gagne 3 points si personne ne le trouve.'));
   },
+  restore() { ensureDico(); }, // partie reprise par l'hôte
   init(room, st) {
     ensureDico();
     const s = { gid: uid(), st, order: shuffle(activePids(room)), round: 0, phase: 'loading', recent: [], chooser: null, cur: null };
@@ -385,7 +505,7 @@ export const penduOnline = {
       else if (s.errors >= PENDU_MAX) { s.phase = 'over'; s.won = null; if (s.chooser) addScore(room, s.chooser, 3); }
       return true;
     }
-    if (a.type === 'next' && s.phase === 'over' && (pid === room.host || pid === s.chooser)) { penduRound(room, s); return true; }
+    if (a.type === 'next' && s.phase === 'over' && (pid === room.host || pid === s.chooser) && (dico || s.st.mode === 'secret')) { penduRound(room, s); return true; }
     return false;
   },
   tick(room, s) {
@@ -411,17 +531,68 @@ export const penduOnline = {
     return { ...base, cur: s.cur, tried: s.tried, errors: s.errors, slots, won: s.won, last: s.last,
       good: s.tried.filter((k) => s.target.includes(k.toLowerCase())) };
   },
+  // Écran télé : le dessin du pendu en grand, le mot à trous et toutes les lettres déjà proposées.
+  tv(room, s) { return this.view(room, s, TV_PID); },
+  tvMount(root, g) {
+    const bar = h('div', { class: 'tv-bar' });
+    const art = h('div', { class: 'pendu-svg tv-pendu' });
+    const word = h('div', { class: 'pendu-word tv-pword' });
+    const turn = h('div');
+    const say = tvSay();
+    const kb = h('div', { class: 'kb tv-kb' });
+    const st = tvStage(root, bar, tvSplit(art, h('div', { class: 'tv-col' }, word, turn, say.el, kb)));
+    let lastKey = null, wordKey = null, lastErr = 0, seenNow = [];
+    return {
+      update(r, v) {
+        if (st.end(r, v.phase === 'end')) { lastKey = wordKey = null; return; }
+        if (v.phase === 'loading') { say.set('⏳ Chargement des mots…'); return; }
+        const key = `${v.gid}:${v.round}:${v.phase}:${(v.tried || []).length}`;
+        if (key === lastKey) return;
+        bar.replaceChildren(h('span', { class: 'pill' }, `🪢 Mot ${v.round}/${v.rounds}`), h('div', { class: 'grow' }), v.phase !== 'choose' ? h('span', { class: 'pill' }, `❤️ ${PENDU_MAX - v.errors}`) : null);
+        if (v.phase === 'choose') {
+          art.innerHTML = drawing(0, false); word.replaceChildren(); kb.replaceChildren(); turn.replaceChildren();
+          say.set(`🤫 ${g.nameOf(v.chooser)} choisit un mot en secret…`);
+          lastKey = key;
+          return;
+        }
+        const over = v.phase === 'over';
+        const wk = `${v.gid}:${v.round}`;
+        if (wk !== wordKey) { wordKey = wk; lastErr = 0; seenNow = []; }
+        const newErr = v.errors > lastErr;
+        lastErr = v.errors;
+        const seen = seenNow;
+        seenNow = v.slots.map((x) => !!x.c);
+        art.innerHTML = drawing(v.errors, newErr);
+        art.classList.toggle('oops', newErr);
+        word.style.setProperty('--len', v.slots.length);
+        word.replaceChildren(...v.slots.map((x, i) => (x.sp != null ? h('span', { class: 'sp' }, x.sp === ' ' ? '\u00a0' : x.sp) : h('span', { class: 'ltr' + (x.miss ? ' miss' : '') + (x.c && !seen[i] ? ' pop-in' : '') }, x.c))));
+        kb.replaceChildren(...PENDU_KEYS.map((k) => h('span', { class: 'kb-key' + (v.tried.includes(k) ? (v.good.includes(k) ? ' good' : ' bad') : '') }, k)));
+        const L = v.last;
+        if (over) {
+          turn.replaceChildren();
+          say.set(v.won ? `🎉 ${g.nameOf(v.won)} a trouvé le mot ! +2` : `💀 Pendu ! ${v.chooser ? `${g.nameOf(v.chooser)} gagne 3 points.` : `Tout le monde prend ${sip(1)}.`}`);
+          v.won ? sfx.fanfare() : sfx.boom();
+        } else {
+          turn.replaceChildren(tvTurn('👉', `À ${g.nameOf(v.cur)}`, 'de proposer une lettre'));
+          say.set(L ? (L.good ? `✅ ${g.nameOf(L.by)} a trouvé le ${L.k} (+1)` : `❌ Pas de ${L.k} dans le mot`) : (v.chooser ? `🤫 Le mot de ${g.nameOf(v.chooser)}` : '🎲 Un mot au hasard'));
+          if (L) (L.good ? sfx.ok() : sfx.bad());
+        }
+        lastKey = key;
+      },
+      destroy() {},
+    };
+  },
   mount(root, g) {
     const main = h('div', { class: 'col' });
     root.append(main);
-    let v = null, lastKey = null, onKey = null, form = null;
+    let v = null, lastKey = null, onKey = null, form = null, wordKey = null, lastErr = 0, seenNow = [];
     const unbind = () => { if (onKey) document.removeEventListener('keydown', onKey); onKey = null; };
     const myTurn = () => v && v.phase === 'play' && v.cur === g.me;
     const send = (k) => { if (myTurn() && !v.tried.includes(k)) { g.send({ type: 'letter', k }); sfx.pop(); } };
     return {
       update(r, view) {
         v = view;
-        if (v.phase === 'end') { unbind(); main.replaceChildren(...endScreen(r, g)); if (lastKey !== 'end') sfx.fanfare(); lastKey = 'end'; return; }
+        if (v.phase === 'end') { unbind(); main.replaceChildren(...endScreen(r, g)); lastKey = 'end'; return; }
         if (v.phase === 'loading') { main.replaceChildren(h('div', { class: 'big-center' }, h('h2', null, '⏳ Chargement des mots chez l\'hôte…'))); return; }
         const key = `${v.gid}:${v.round}:${v.phase}:${(v.tried || []).length}`;
         const head = h('div', { class: 'row' }, h('span', { class: 'pill' }, `🪢 Mot ${v.round}/${v.rounds}`), h('div', { class: 'grow' }),
@@ -446,6 +617,13 @@ export const penduOnline = {
         }
         form = null;
         const over = v.phase === 'over';
+        // Nouvelle erreur : la partie du dessin se trace ; nouvelles lettres : elles apparaissent en sautant.
+        const wk = `${v.gid}:${v.round}`;
+        if (wk !== wordKey) { wordKey = wk; lastErr = 0; seenNow = []; }
+        const newErr = v.errors > lastErr;
+        lastErr = v.errors;
+        const seen = seenNow;
+        seenNow = v.slots.map((x) => !!x.c);
         const keys = PENDU_KEYS.map((k) => {
           const tried = v.tried.includes(k);
           return h('button', { class: 'kb-key' + (tried ? (v.good.includes(k) ? ' good' : ' bad') : ''), disabled: tried || !myTurn(), onclick: () => send(k) }, k);
@@ -456,8 +634,8 @@ export const penduOnline = {
         else status = myTurn() ? '👉 À toi : propose une lettre !' : `${g.nameOf(v.cur)} propose une lettre…`;
         const L = v.last;
         main.replaceChildren(head,
-          h('div', { class: 'pendu-svg', html: drawing(v.errors) }),
-          h('div', { class: 'pendu-word' }, v.slots.map((x) => (x.sp != null ? h('span', { class: 'sp' }, x.sp === ' ' ? '\u00a0' : x.sp) : h('span', { class: 'ltr' + (x.miss ? ' miss' : '') }, x.c)))),
+          h('div', { class: 'pendu-svg' + (newErr ? ' oops' : ''), html: drawing(v.errors, newErr) }),
+          h('div', { class: 'pendu-word' }, v.slots.map((x, i) => (x.sp != null ? h('span', { class: 'sp' }, x.sp === ' ' ? '\u00a0' : x.sp) : h('span', { class: 'ltr' + (x.miss ? ' miss' : '') + (x.c && !(seen[i]) ? ' pop-in' : '') }, x.c)))),
           L && !over ? h('p', { class: 'center small muted' }, L.good ? `✅ ${L.by === g.me ? 'Tu as' : g.nameOf(L.by) + ' a'} trouvé le ${L.k} (+1)` : `❌ Pas de ${L.k} dans le mot`) : null,
           h('p', { class: 'center' }, status),
           h('div', { class: 'kb' + (over ? ' done' : '') }, keys),

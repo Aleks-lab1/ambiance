@@ -1,6 +1,6 @@
 // Loup-garou : distribution des rôles + assistant du meneur.
-import { h, topbar, shuffle, confirmBox, stepper, toggleRow, countdown, timerView, seg } from '../ui.js';
-import { onlineBanner } from '../common.js';
+import { h, topbar, shuffle, confirmBox, stepper, toggleRow, countdown, timerView, seg, setText } from '../ui.js';
+import { onlineBanner, rulesInfo } from '../common.js';
 import { get, set } from '../store.js';
 import { requirePlayers, playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
@@ -35,7 +35,7 @@ export function start(ctx) {
     root.replaceChildren(
       topbar(ctx),
       onlineBanner(ctx, 'loup', { text: 'Chacun reçoit son rôle secret sur son téléphone. L\'hôte est le meneur : il voit tout et suit le script.' }),
-      h('div', { class: 'panel rules' }, meta.rules.map((r) => h('p', { html: r }))),
+      rulesInfo(meta),
       playersPanel(5, () => { wolves = null; renderWolves(); }),
       h('p', { class: 'muted small' }, 'Le meneur ne fait pas partie de la liste des joueurs.'),
       h('div', { class: 'panel col' },
@@ -81,7 +81,7 @@ export function start(ctx) {
       sfx.pop(); buzz(30);
       const wolvesList = p.role === 'loup' ? game.players.filter((x) => x.role === 'loup' && x !== p).map((x) => x.name) : [];
       btn.replaceWith(h('div', { class: 'col', style: { width: '100%' } },
-        h('div', { class: 'role-card', style: { '--g1': R.colors[0], '--g2': R.colors[1] } },
+        h('div', { class: 'role-card reveal-in', style: { '--g1': R.colors[0], '--g2': R.colors[1] } },
           h('div', { class: 'emo' }, R.emoji), h('h2', null, R.name), h('p', null, R.desc),
           wolvesList.length ? h('p', null, h('b', null, 'Tes complices : '), wolvesList.join(', ')) : null),
         h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => distribute(game, i + 1) }, 'Cacher et passer le téléphone')));
@@ -106,7 +106,7 @@ export function start(ctx) {
   function stepScreen(game, { num, title, say, body, top }) {
     const rolesVisible = { v: false };
     const rolesBox = h('div', { class: 'hidden' }, h('div', { class: 'scoreboard' }, game.players.map((p) => h('div', { class: 'score-row', style: { opacity: p.alive ? 1 : 0.4 } }, h('span', null, ROLES[p.role].emoji), h('span', { class: 'n' }, p.name + (p.alive ? '' : ' ✝')), h('span', { class: 'muted small' }, ROLES[p.role].name)))));
-    const toggle = h('button', { class: 'btn btn-ghost btn-sm', onclick: () => { rolesVisible.v = !rolesVisible.v; rolesBox.classList.toggle('hidden', !rolesVisible.v); toggle.textContent = rolesVisible.v ? '🙈 Cacher les rôles' : '👁 Voir les rôles (meneur)'; } }, '👁 Voir les rôles (meneur)');
+    const toggle = h('button', { class: 'btn btn-ghost btn-sm', onclick: () => { rolesVisible.v = !rolesVisible.v; rolesBox.classList.toggle('hidden', !rolesVisible.v); setText(toggle, rolesVisible.v ? '🙈 Cacher les rôles' : '👁 Voir les rôles (meneur)'); } }, '👁 Voir les rôles (meneur)');
     root.replaceChildren(top,
       h('div', { class: 'step-card' }, h('div', { class: 'step-num' }, num), h('h3', null, title), say ? h('p', { class: 'say' }, `« ${say} »`) : null),
       body,

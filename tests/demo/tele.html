@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1280">
+  <title>Le Bon Mot · écran télé</title>
+  <meta name="claude:search" content="Écran télé du Bon Mot : la partie en grand, le mot qui s'écrit en direct, la bombe, les vies et le classement. Mode télé d'un jeu de soirée.">
+  <link rel="stylesheet" href="../../css/style.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&display=swap">
+  <style>.tv-qr { display: none; } /* pas de vrais téléphones dans la page de test : pas de QR code */</style>
+  <script type="module">
+    // Écran télé de la page de test : reçoit la vue télé (celle d'un spectateur, sans secret) du téléphone chef,
+    // par le cadre parent, et l'affiche avec le vrai écran télé de l'appli (js/online/tv.js).
+    import { applyTheme } from '../../js/themes.js';
+    import { createTvUi } from '../../js/online/tv.js';
+    import { cat } from '../../js/online/catalogue.js';
+    import bonmot from '../../js/online/bonmot.js';
+    applyTheme();
+    // Seul le Bon Mot est branché (pas tout le catalogue des jeux en ligne : la page reste petite).
+    Object.assign(cat, { onlineGame: (id) => (id === 'bonmot' ? bonmot : undefined), ready: true });
+    const ui = createTvUi(document.getElementById('app'), { now: () => Date.now(), joinUrl: (c) => '#', qr: () => {}, host: false, leave: () => {} });
+    const render = (m) => {
+      const room = m && m.room;
+      ui.render({ tv: true, code: room ? room.code : 'TEST', host: room ? room.host : null, pick: null, tvs: 1, tvHost: false, votes: {},
+        players: room ? room.players.map((p) => ({ pid: p.pid, name: p.name, score: p.score, on: p.on })) : [],
+        game: m && m.v ? { type: m.id, special: true, v: m.v } : null });
+    };
+    render(null);
+    window.addEventListener('message', (e) => { if (e.data && e.data.demo === 'tv') render(e.data); });
+    window.parent.postMessage({ demo: 'tv-ready' }, '*');
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+</body>
+</html>

@@ -1,9 +1,9 @@
 // Jeux en ligne en temps réel : Patate chaude, Réflexes, Couleurs pièges, La Séquence.
-import { h, uid, shuffle, seg, pick, rand } from '../ui.js';
+import { h, uid, shuffle, seg, pick, rand, setText } from '../ui.js';
 import { gameColors } from '../themes.js';
 import { sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
-import { activePids, addScore, nextOn, card, endScreen, actBtn, timerPill } from './kit.js';
+import { activePids, addScore, nextOn, card, endScreen, actBtn, timerPill, drawNew, TV_PID, tvSay, tvStage, tvTimer, tvSplit } from './kit.js';
 import PATATE from '../data/patate.js';
 import { COLORS } from '../games/couleurs.js';
 import { PADS } from '../games/sequence.js';
@@ -15,11 +15,12 @@ const roundsSeg = (st, set, vals = [3, 5, 8]) => h('label', { class: 'field' }, 
 // PATATE CHAUDE
 // =====================================================================
 const FUSE = { court: [10, 25], normal: [20, 45], long: [35, 70] };
-function patateTheme(mode) {
+// Mêmes paquets que la version locale (patate.js) : thèmes déjà vus partagés.
+function patateTheme(s, mode) {
   const m = mode === 'mix' ? pick(['categories', 'syllabes', 'lettres']) : mode;
-  if (m === 'categories') return { kicker: 'Cite…', text: pick(PATATE.categories) };
-  if (m === 'syllabes') return { kicker: 'Un mot qui contient', text: `« ${pick(PATATE.syllabes)} »` };
-  return { kicker: 'Un mot qui commence par', text: pick(PATATE.lettres) };
+  if (m === 'categories') return { kicker: 'Cite…', text: drawNew(s, 'patate:c', PATATE.categories) };
+  if (m === 'syllabes') return { kicker: 'Un mot qui contient', text: `« ${drawNew(s, 'patate:s', PATATE.syllabes)} »` };
+  return { kicker: 'Un mot qui commence par', text: drawNew(s, 'patate:l', PATATE.lettres) };
 }
 
 export const patateOnline = {
@@ -57,6 +58,43 @@ export const patateOnline = {
   onLeave(room, s, pid) { if (pid === s.holder && s.phase === 'play') s.holder = nextOn(room, s.order, pid); },
   onJoin(room, s, pid) { if (!s.order.includes(pid)) s.order.push(pid); },
   view(room, s) { return { gid: s.gid, round: s.round, rounds: s.st.rounds, phase: s.phase, theme: s.theme, holder: s.holder, start: s.start, end: s.end, loser: s.loser, passes: s.passes, next: s.phase === 'play' ? nextOn(room, s.order, s.holder) : null }; },
+  // Écran télé : la bombe en grand qui tremble de plus en plus vite, qui l'a, et le thème.
+  tv(room, s) { return this.view(room, s, TV_PID); },
+  tvMount(root, g) {
+    const colors = gameColors('patate', ['#ee0979', '#ff6a00']);
+    const bar = h('div', { class: 'tv-bar' });
+    const cardSlot = h('div', { class: 'tv-col' });
+    const bomb = h('div', { class: 'bomb tv-bomb' });
+    const say = tvSay();
+    const chips = h('div', { class: 'tv-who' });
+    const st = tvStage(root, bar, tvSplit(cardSlot, h('div', { class: 'tv-col' }, bomb, say.el)), chips);
+    let v = null, lastKey = null, timer = null;
+    const loop = () => {
+      if (!v || v.phase !== 'play') return;
+      const f = Math.min(1, Math.max(0, (g.now() - v.start) / (v.end - v.start)));
+      if (f > 0.4) sfx.tick();
+      bomb.classList.toggle('fast', f > 0.65);
+      timer = setTimeout(loop, Math.max(110, 620 - 520 * f));
+    };
+    return {
+      update(r, view) {
+        v = view;
+        if (st.end(r, v.phase === 'end')) { clearTimeout(timer); lastKey = null; return; }
+        const who = v.phase === 'play' ? v.holder : v.loser;
+        bar.replaceChildren(h('span', { class: 'pill' }, `💣 Manche ${v.round}/${v.rounds}`), h('div', { class: 'grow' }), h('span', { class: 'pill' }, `🔁 ${v.passes} passe${v.passes > 1 ? 's' : ''}`));
+        chips.replaceChildren(...r.players.filter((p) => p.on).map((p) => h('span', { class: 'tv-chip' + (p.pid === who ? ' done' : '') }, (p.pid === who ? '💣 ' : '') + p.name)));
+        if (v.phase === 'play') say.set(`${g.nameOf(v.holder)} a la bombe ! Réponds et passe-la…`);
+        const key = `${v.gid}:${v.round}:${v.phase}`;
+        if (key === lastKey) return;
+        clearTimeout(timer);
+        cardSlot.replaceChildren(h('div', { class: 'tv-card tv-bigcard', style: { '--g1': colors[0], '--g2': colors[1] } }, h('div', { class: 'kicker' }, v.theme.kicker), h('div', { class: 'q' }, v.theme.text)));
+        if (v.phase === 'play') { setText(bomb, '💣'); bomb.classList.add('shake'); bomb.classList.remove('fast'); sfx.go(); loop(); }
+        else { setText(bomb, '💥'); bomb.classList.remove('shake', 'fast'); say.set(`BOUM ! ${g.nameOf(v.loser)} avait la bombe et prend ${sip(2)} !`); sfx.boom(); }
+        lastKey = key;
+      },
+      destroy() { clearTimeout(timer); },
+    };
+  },
   mount(root, g) {
     const colors = gameColors('patate', ['#ee0979', '#ff6a00']);
     const main = h('div', { class: 'col' });
@@ -73,7 +111,7 @@ export const patateOnline = {
     return {
       update(room, view) {
         v = view; r = room;
-        if (v.phase === 'end') { clearTimeout(timer); main.replaceChildren(...endScreen(r, g, 'Fin de la partie !', h('p', { class: 'center muted' }, 'Un point par bombe évitée.'))); if (lastKey !== 'end') sfx.fanfare(); lastKey = 'end'; return; }
+        if (v.phase === 'end') { clearTimeout(timer); main.replaceChildren(...endScreen(r, g, 'Fin de la partie !', h('p', { class: 'center muted' }, 'Un point par bombe évitée.'))); lastKey = 'end'; return; }
         const key = `${v.gid}:${v.round}:${v.phase}`;
         const me = v.holder === g.me;
         const parts = [h('div', { class: 'row' }, h('span', { class: 'pill' }, `💣 ${v.round}/${v.rounds}`), h('div', { class: 'grow' }), h('span', { class: 'pill' }, `🔁 ${v.passes} passe${v.passes > 1 ? 's' : ''}`)),
@@ -110,7 +148,7 @@ function patateRound(room, s) {
   if (s.round > s.st.rounds) { s.phase = 'end'; return; }
   const [a, b] = FUSE[s.st.dur] || FUSE.normal;
   const on = activePids(room);
-  s.theme = patateTheme(s.st.mode);
+  s.theme = patateTheme(s, s.st.mode);
   s.holder = pick(on);
   s.start = Date.now();
   s.end = s.start + rand(a, b) * 1000;
@@ -145,7 +183,7 @@ export const reflexesOnline = {
     let lastKey = null, t = null;
     return {
       update(r, v) {
-        if (v.phase === 'end') { clearTimeout(t); main.replaceChildren(...endScreen(r, g)); if (lastKey !== 'end') sfx.fanfare(); lastKey = 'end'; return; }
+        if (v.phase === 'end') { clearTimeout(t); main.replaceChildren(...endScreen(r, g)); lastKey = 'end'; return; }
         const key = `${v.gid}:${v.round}:${v.phase}`;
         const head = h('div', { class: 'row' }, h('span', { class: 'pill' }, `⚡ Manche ${v.round}/${v.rounds}`), h('div', { class: 'grow' }), h('span', { class: 'pill' }, '🏆 ' + ((r.players.find((p) => p.pid === g.me) || {}).score || 0)));
         if (v.phase === 'wait') {
@@ -154,7 +192,7 @@ export const reflexesOnline = {
           const label = h('div', { class: 'reflex-txt' });
           zone.append(label);
           const setGreen = () => { if (!zone.classList.contains('wait')) return; zone.classList.replace('wait', 'go'); label.textContent = 'TOUCHE !'; sfx.go(); buzz(30); };
-          if (v.mine) label.textContent = v.mine.fs ? '😬 Trop tôt ! (−1)' : `⚡ ${v.mine.rt} ms`;
+          if (v.mine) setText(label, v.mine.fs ? '😬 Trop tôt ! (−1)' : `⚡ ${v.mine.rt} ms`);
           else {
             label.textContent = 'Attends le vert…';
             clearTimeout(t);
@@ -255,7 +293,7 @@ export const couleursOnline = {
             e.preventDefault();
             if (frozen) return;
             if (c.id === target) { streak++; score += streak >= 5 ? 2 : 1; sfx.pop(); next(); } else { streak = 0; score = Math.max(0, score - 1); sfx.bad(); buzz([80, 40, 80]); b.classList.add('wrong'); frozen = true; timers.push(setTimeout(() => { frozen = false; next(); }, 600)); }
-            scoreEl.textContent = `⭐ ${score}${streak >= 5 ? ' 🔥' : ''}`;
+            setText(scoreEl, `⭐ ${score}${streak >= 5 ? ' 🔥' : ''}`);
           });
           return b;
         }));
@@ -264,7 +302,7 @@ export const couleursOnline = {
       sfx.go();
       iv = setInterval(() => {
         const left = v.endAt - g.now();
-        timeEl.textContent = '⏱ ' + Math.max(0, Math.ceil(left / 1000));
+        setText(timeEl, '⏱ ' + Math.max(0, Math.ceil(left / 1000)));
         if (left <= 0 && !sent) {
           sent = true; frozen = true; clearInterval(iv);
           g.send({ type: 'score', n: score });
@@ -275,7 +313,7 @@ export const couleursOnline = {
     }
     return {
       update(r, v) {
-        if (v.phase === 'end') { clear(); main.replaceChildren(...endScreen(r, g)); if (lastKey !== 'end') sfx.fanfare(); lastKey = 'end'; return; }
+        if (v.phase === 'end') { clear(); main.replaceChildren(...endScreen(r, g)); lastKey = 'end'; return; }
         const key = `${v.gid}:${v.round}:${v.phase}`;
         if (key === lastKey) return;
         lastKey = key;
@@ -344,6 +382,60 @@ export const sequenceOnline = {
     return { gid: s.gid, round: s.round, phase: s.phase, seq: s.seq, startAt: s.startAt, showEnd: s.showEnd, deadline: s.deadline, alive: s.alive,
       answered: Object.keys(s.ans), mine: s.ans[pid] || null, res: s.phase === 'result' ? s.res : null, over: s.over, solo: s.solo };
   },
+  // Écran télé : les 4 couleurs en grand, la suite s'allume pour tout le monde en même temps, puis qui a réussi.
+  tv(room, s) { return this.view(room, s, TV_PID); },
+  tvMount(root, g) {
+    const bar = h('div', { class: 'tv-bar' });
+    const count = h('div', { class: 'seq-count' });
+    const pads = PADS.map((p) => h('div', { class: 'seq-pad', style: { '--c': p.c } }));
+    const grid = h('div', { class: 'seq-grid' }, pads);
+    const say = tvSay();
+    const chips = h('div', { class: 'tv-results' });
+    const tm = tvTimer(g);
+    const st = tvStage(root, bar, tvSplit(h('div', { class: 'seq-wrap tv-seq' }, grid, count), h('div', { class: 'tv-col' }, say.el, chips)));
+    let timers = [], lastKey = null;
+    const later = (fn, ms) => timers.push(setTimeout(fn, Math.max(0, ms)));
+    const clear = () => { timers.forEach(clearTimeout); timers = []; };
+    const light = (i, ms) => { pads[i].classList.add('lit'); sfx.note(PADS[i].f, ms / 1000); later(() => pads[i].classList.remove('lit'), ms); };
+    return {
+      update(r, v) {
+        if (st.end(r, v.phase === 'end')) { clear(); tm.set(0); lastKey = null; return; }
+        const key = `${v.gid}:${v.round}:${v.phase}`;
+        tm.set(v.phase === 'input' ? v.deadline : 0);
+        const alive = v.alive.filter((p) => r.players.some((x) => x.pid === p && x.on));
+        bar.replaceChildren(h('span', { class: 'pill' }, `🔴 Manche ${v.round} · suite de ${v.seq.length}`), h('div', { class: 'grow' }), h('span', { class: 'pill' }, `${alive.length} en lice`), tm.el);
+        if (v.phase === 'input') chips.replaceChildren(...alive.map((p) => h('span', { class: 'tv-res' + (v.answered.includes(p) ? ' ok' : '') }, `${v.answered.includes(p) ? '✓ ' : ''}${g.nameOf(p)}`)));
+        if (key === lastKey) return;
+        clear();
+        pads.forEach((b) => b.classList.remove('lit'));
+        if (v.phase === 'show') {
+          grid.classList.add('dim');
+          say.set('👀 Regardez bien…');
+          chips.replaceChildren();
+          for (let n = 3; n >= 1; n--) {
+            const at = v.startAt - n * 1000 - g.now();
+            if (at < -900) continue;
+            later(() => { count.textContent = String(n); count.classList.remove('pop'); void count.offsetWidth; count.classList.add('pop'); sfx.beep(); }, at);
+          }
+          later(() => { count.textContent = ''; grid.classList.remove('dim'); }, v.startAt - g.now());
+          const step = seqStep(v.seq.length);
+          v.seq.forEach((c, k) => later(() => light(c, step * 0.7), v.startAt + 450 + k * step - g.now()));
+        } else if (v.phase === 'input') {
+          count.textContent = ''; grid.classList.add('dim');
+          say.set('📱 À vous ! Reproduisez la suite sur vos téléphones');
+          sfx.go();
+        } else if (v.phase === 'result') {
+          grid.classList.remove('dim');
+          const ok = Object.values(v.res).filter(Boolean).length;
+          say.set(ok ? `✅ ${ok} joueur${ok > 1 ? 's' : ''} ${ok > 1 ? 'ont' : 'a'} réussi !` : '❌ Tout le monde a raté : on rejoue !');
+          chips.replaceChildren(...Object.entries(v.res).map(([p, x]) => h('span', { class: 'tv-res' + (x ? ' ok' : '') }, `${x ? '✅' : '❌'} ${g.nameOf(p)}`)));
+          v.seq.forEach((c, k) => later(() => light(c, 200), 400 + k * 260));
+        }
+        lastKey = key;
+      },
+      destroy() { clear(); tm.stop(); },
+    };
+  },
   mount(root, g) {
     const status = h('h2', { class: 'center' });
     const sub = h('p', { class: 'center muted' });
@@ -374,14 +466,14 @@ export const sequenceOnline = {
       // Le texte d'abord : chez l'hôte, l'envoi met l'écran à jour tout de suite (résultat de la manche).
       if (i !== v.seq[pos]) {
         input = false;
-        status.textContent = '❌ Raté !';
+        setText(status, '❌ Raté !');
         sfx.bad(); buzz([200, 80, 200]);
         grid.classList.add('shake'); later(() => grid.classList.remove('shake'), 500);
         g.send({ type: 'answer', seq: entered });
         return;
       }
       pos++;
-      if (pos === v.seq.length) { input = false; status.textContent = '✅ Parfait !'; sub.textContent = 'On attend les autres…'; sfx.ok(); g.send({ type: 'answer', seq: entered }); }
+      if (pos === v.seq.length) { input = false; setText(status, '✅ Parfait !'); sub.textContent = 'On attend les autres…'; sfx.ok(); g.send({ type: 'answer', seq: entered }); }
     }
 
     function showRound() {
@@ -389,7 +481,7 @@ export const sequenceOnline = {
       input = false; pos = 0; entered = [];
       grid.classList.add('dim');
       pads.forEach((b) => b.classList.remove('lit'));
-      status.textContent = amAlive() ? 'Regarde bien…' : '👀 Tu regardes les autres';
+      setText(status, amAlive() ? 'Regarde bien…' : '👀 Tu regardes les autres');
       sub.textContent = `Suite de ${v.seq.length} couleur${v.seq.length > 1 ? 's' : ''}`;
       // Compte à rebours 3, 2, 1 puis la suite, calés sur l'horloge de l'hôte.
       for (let n = 3; n >= 1; n--) {
@@ -409,25 +501,24 @@ export const sequenceOnline = {
           clear(); tp.set(0); play.classList.add('hidden');
           endWrap.replaceChildren(...endScreen(r, g, v.alive.length === 1 && !v.solo ? `${v.alive[0] === g.me ? 'Tu gagnes' : g.nameOf(v.alive[0]) + ' gagne'} !` : 'Fin de la partie !',
             h('p', { class: 'center muted' }, `Dernière suite : ${v.seq.length} couleurs. +1 point par manche réussie.`)));
-          if (lastKey !== 'end') sfx.fanfare();
           lastKey = 'end';
           return;
         }
         play.classList.remove('hidden'); endWrap.replaceChildren();
         const key = `${v.gid}:${v.round}:${v.phase}`;
-        pill.textContent = `🔴 Manche ${v.round} · ${v.alive.length} en lice`;
+        setText(pill, `🔴 Manche ${v.round} · ${v.alive.length} en lice`);
         tp.set(v.phase === 'input' ? v.deadline : 0);
         if (key !== lastKey) {
           if (v.phase === 'show') showRound();
           if (v.phase === 'input') {
             count.textContent = ''; grid.classList.remove('dim');
             if (amAlive() && !v.mine) { input = true; pos = 0; entered = []; status.textContent = 'À toi !'; sub.textContent = `Reproduis la suite (${v.seq.length})`; sfx.go(); }
-            else if (!amAlive()) { status.textContent = '👀 Les autres reproduisent la suite…'; sub.textContent = ''; }
+            else if (!amAlive()) { setText(status, '👀 Les autres reproduisent la suite…'); sub.textContent = ''; }
           }
           if (v.phase === 'result') {
             clear(); input = false;
             const mine = v.res[g.me];
-            status.textContent = mine == null ? '👀 Résultats de la manche' : mine ? '✅ Manche réussie !' : amAlive() ? '❌ Tout le monde a raté : on rejoue !' : `❌ Éliminé ! ${sip(1)}`;
+            setText(status, mine == null ? '👀 Résultats de la manche' : mine ? '✅ Manche réussie !' : amAlive() ? '❌ Tout le monde a raté : on rejoue !' : `❌ Éliminé ! ${sip(1)}`);
             sub.textContent = '';
             // Montre la bonne suite à ceux qui ont raté.
             if (mine === false) v.seq.forEach((c, k) => later(() => light(c, 200), 500 + k * 260));
@@ -440,7 +531,7 @@ export const sequenceOnline = {
             h('p', { class: 'status-line' }, v.over ? 'Fin de la partie…' : 'Manche suivante, la suite s\'allonge…'));
         } else if (v.phase === 'input') {
           extra.replaceChildren(h('p', { class: 'status-line' }, `${v.answered.length}/${total} ont répondu`));
-          if (v.mine && amAlive()) { status.textContent = v.mine.ok ? '✅ Parfait !' : '❌ Raté…'; sub.textContent = 'On attend les autres…'; }
+          if (v.mine && amAlive()) { setText(status, v.mine.ok ? '✅ Parfait !' : '❌ Raté…'); sub.textContent = 'On attend les autres…'; }
         } else extra.replaceChildren(amAlive() ? null : h('p', { class: 'status-line' }, '😵 Tu es éliminé : regarde les autres jouer.'));
         lastKey = key;
       },

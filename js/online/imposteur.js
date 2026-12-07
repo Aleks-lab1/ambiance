@@ -3,12 +3,12 @@ import { h, shuffle, toggleRow, seg, toast } from '../ui.js';
 import { sfx, buzz } from '../sfx.js';
 import { isOn, patchChildren, textForm, usesWord, clueList } from './kit.js';
 import PAIRS from '../data/imposteur.js';
+import { drawNew } from './kit.js';
 
 const player = (room, pid) => room.players.find((p) => p.pid === pid);
 
 function newRound(room, s) {
-  if (!s.deck.length) s.deck = shuffle(PAIRS.slice());
-  const pair = s.deck.pop();
+  const pair = drawNew(s, 'imposteur', PAIRS); // même paquet que la version locale
   const flip = Math.random() < 0.5;
   const civ = flip ? pair[0] : pair[1];
   const imp = flip ? pair[1] : pair[0];
@@ -84,7 +84,7 @@ export default {
   },
 
   init(room, st) {
-    const s = { st, deck: shuffle(PAIRS.slice()), round: 0 };
+    const s = { st, round: 0 };
     newRound(room, s);
     return s;
   },
@@ -139,7 +139,7 @@ export default {
   mount(root, g) {
     const box = h('div', { class: 'col' });
     root.append(box);
-    let shown = false;
+    let shown = false, turned = false; // turned : on vient de toucher la carte (elle se retourne)
     let lastKey = null;
     let curV = null;
     // Mode sans parler : champ de saisie gardé d'un affichage à l'autre.
@@ -177,13 +177,14 @@ export default {
           parts.push(h('div', { class: 'panel center col' }, h('div', { class: 'hero-emo' }, '👀'), h('h3', null, 'Tu es spectateur pour cette manche'), h('p', { class: 'muted' }, 'Tu joueras à la prochaine !')));
         } else if (v.phase === 'words') {
           const secret = h('button', {
-            class: 'secret-btn',
-            onclick: () => { shown = !shown; sfx.pop(); this.update(room, v); },
+            class: 'secret-btn' + (turned ? ' reveal-in' : ''),
+            onclick: () => { shown = !shown; turned = true; sfx.card(); this.update(room, v); },
           }, shown
             ? (v.word
               ? [h('span', { class: 'muted small' }, 'Ton mot secret'), h('div', { class: 'reveal-word' }, v.word), h('span', { class: 'muted small' }, 'Touche pour cacher')]
               : [h('div', { class: 'emo' }, '🤐'), h('b', null, 'Tu n\'as pas de mot !'), h('span', { class: 'muted small' }, v.silent ? 'Tu es l\'imposteur. Lis les indices des autres et bluffe…' : 'Tu es l\'imposteur. Écoute les autres et bluffe…')])
             : [h('div', { class: 'emo' }, '🔒'), 'Touche pour voir ton mot', h('span', { class: 'muted small' }, 'Cache ton écran !')]);
+          turned = false;
           if (v.silent) {
             const mine = v.cur === g.me;
             parts.push(secret, cluesPanel(v),

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <title>Le Bon Mot · test sur un seul téléphone</title>
+  <meta name="claude:search" content="Le Bon Mot sur un seul téléphone : on se passe le téléphone pour écrire un mot qui commence, finit ou contient des lettres imposées avant que la bombe explose. Seul, on joue contre la bombe. Jeu de mots de soirée.">
+  <link rel="stylesheet" href="../../css/style.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&display=swap">
+  <script type="module">
+    // Le Bon Mot sur un seul téléphone (js/games/bonmot.js), lancé comme le fait l'appli (openScreen de js/app.js),
+    // sans le reste de l'appli. « Créer une partie » (en ligne) demande au cadre parent d'ouvrir l'onglet en ligne.
+    import { h } from '../../js/ui.js';
+    import { applyTheme, gameColors } from '../../js/themes.js';
+    import { sfx } from '../../js/sfx.js';
+    import { GAMES } from '../../js/games/index.js';
+    import { start } from '../../js/games/bonmot.js';
+    applyTheme();
+    document.addEventListener('pointerdown', () => sfx.unlock(), { once: true });
+    const meta = GAMES.find((g) => g.id === 'bonmot');
+    const app = document.getElementById('app');
+    let cleanup = null;
+    function open() {
+      if (cleanup) cleanup();
+      const gc = gameColors(meta.id, meta.colors);
+      const root = h('div', { class: 'screen game-screen', style: { '--g1': gc[0], '--g2': gc[1] } });
+      app.replaceChildren(root);
+      document.body.classList.add('in-game');
+      cleanup = start({
+        root, meta, opts: {},
+        exit: open, setGuard: () => {}, setBack: () => {}, favButton: null,
+        open: () => { if (window.parent !== window) window.parent.postMessage({ demo: 'tab', id: 'online' }, '*'); },
+      }) || null;
+    }
+    open();
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+</body>
+</html>

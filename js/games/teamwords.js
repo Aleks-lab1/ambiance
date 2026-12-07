@@ -1,7 +1,7 @@
 // Mots interdits & Mime express : jeux de mots en équipes.
 import { h, topbar, seg, confirmBox, pick } from '../ui.js';
 import { get, set, makeDeck } from '../store.js';
-import { onlineBanner } from '../common.js';
+import { onlineBanner, rulesInfo } from '../common.js';
 import { teamsSetup, readyScreen, playTurn, reviewTurn, scoresScreen, finalScreen } from '../turn.js';
 
 export function teamWordGame(cfg) {
@@ -18,8 +18,7 @@ export function teamWordGame(cfg) {
         root.replaceChildren(
           topbar(ctx),
           cfg.online ? onlineBanner(ctx, cfg.online, { text: 'Le mot s\'affiche sur le téléphone de celui qui fait deviner, et l\'équipe adverse surveille sur le sien.' }) : null,
-          h('div', { class: 'section-title' }, cfg.online ? 'Ou sur un seul téléphone' : 'Règles'),
-          h('div', { class: 'panel rules' }, meta.rules.map((r) => h('p', { html: r }))),
+          rulesInfo(meta, cfg.online ? 'Ou sur un seul téléphone' : 'Règles'),
           h('div', { class: 'section-title' }, 'Équipes'), ts.el,
           h('div', { class: 'section-title' }, 'Durée d\'un tour'),
           seg([45, 60, 90].map((v) => ({ value: v, label: v + ' s' })), opts.duration, (v) => { opts.duration = v; set('tw:' + meta.id, opts); }),

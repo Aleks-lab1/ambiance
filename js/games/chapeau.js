@@ -1,6 +1,6 @@
 // Le Chapeau : 3 manches avec les mêmes cartes (décrire, un mot, mimer).
 import { h, topbar, seg, confirmBox, shuffle, toast } from '../ui.js';
-import { onlineBanner } from '../common.js';
+import { onlineBanner, rulesInfo } from '../common.js';
 import { get, set, getCustom, setCustom } from '../store.js';
 import { teamsSetup, readyScreen, playTurn, reviewTurn, scoresScreen, finalScreen } from '../turn.js';
 
@@ -23,8 +23,7 @@ export function start(ctx) {
     root.replaceChildren(
       topbar(ctx),
       onlineBanner(ctx, 'chapeau', { text: 'Les noms s\'affichent sur le téléphone de celui qui fait deviner, et l\'équipe adverse suit sur le sien.' }),
-      h('div', { class: 'section-title' }, 'Ou sur un seul téléphone'),
-      h('div', { class: 'panel rules' }, meta.rules.map((r) => h('p', { html: r }))),
+      rulesInfo(meta, 'Ou sur un seul téléphone'),
       h('div', { class: 'section-title' }, 'Équipes'), ts.el,
       h('div', { class: 'section-title' }, 'Durée d\'un tour'),
       seg([30, 45, 60].map((v) => ({ value: v, label: v + ' s' })), opts.duration, (v) => { opts.duration = v; set('chapeau', opts); }),

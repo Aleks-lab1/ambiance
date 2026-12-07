@@ -1,11 +1,16 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '3db8d83893';
+const VERSION = '754c9529a7';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
-const IMG_CACHE = 'ambiance-img-5fbd902507';
+const IMG_CACHE = 'ambiance-img-c5e9c3581a';
+// Moteur 3D et sons du radeau : rempli seulement quand on ouvre le jeu 3D, gardé tant que ces fichiers ne changent pas.
+const LIB_CACHE = 'ambiance-3d-6f15fc42f9';
 const ASSETS = [
   "./",
   "./css/style.css",
+  "./fonts/OFL.txt",
+  "./fonts/fredoka-600.woff2",
+  "./fonts/fredoka-700.woff2",
   "./icons/apple-touch-icon.png",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
@@ -21,6 +26,7 @@ const ASSETS = [
   "./js/data/action.js",
   "./js/data/anagrammes.js",
   "./js/data/bingo.js",
+  "./js/data/bonmot-themes.js",
   "./js/data/cap.js",
   "./js/data/chansons.js",
   "./js/data/chapeau.js",
@@ -61,6 +67,9 @@ const ASSETS = [
   "./js/data/unisson.js",
   "./js/data/vraifaux.js",
   "./js/favorites.js",
+  "./js/finder.js",
+  "./js/foule-art.js",
+  "./js/foule-core.js",
   "./js/games/action.js",
   "./js/games/bingo.js",
   "./js/games/bonmot.js",
@@ -95,11 +104,17 @@ const ASSETS = [
   "./js/games/sequence.js",
   "./js/games/soiree.js",
   "./js/games/teamwords.js",
+  "./js/icons-data.js",
+  "./js/icons.js",
+  "./js/modes-art.js",
+  "./js/morpion-vue.js",
   "./js/online/bingo.js",
   "./js/online/bonmot.js",
   "./js/online/cartes.js",
+  "./js/online/catalogue.js",
   "./js/online/dessin.js",
   "./js/online/equipes.js",
+  "./js/online/foule.js",
   "./js/online/games.js",
   "./js/online/hasard.js",
   "./js/online/imposteur.js",
@@ -114,17 +129,44 @@ const ASSETS = [
   "./js/online/race.js",
   "./js/online/relay.js",
   "./js/online/room.js",
+  "./js/online/save.js",
   "./js/online/soiree.js",
   "./js/online/telephone.js",
   "./js/online/tour.js",
+  "./js/online/tv.js",
   "./js/online/unisson.js",
   "./js/online/vote.js",
   "./js/online/write.js",
   "./js/plateau-core.js",
   "./js/players.js",
+  "./js/podium.js",
   "./js/race-core.js",
+  "./js/radeau/audio.js",
+  "./js/radeau/chemin.js",
+  "./js/radeau/config.js",
+  "./js/radeau/diagnostic.js",
+  "./js/radeau/ecume.js",
+  "./js/radeau/fenetre.js",
+  "./js/radeau/groupes.js",
+  "./js/radeau/hud.js",
+  "./js/radeau/jeu.js",
+  "./js/radeau/joueurs.js",
+  "./js/radeau/manette.js",
+  "./js/radeau/manettes.js",
+  "./js/radeau/menus.js",
+  "./js/radeau/morceaux.js",
+  "./js/radeau/niveaux.js",
+  "./js/radeau/obstacles.js",
+  "./js/radeau/page.js",
+  "./js/radeau/parcours.js",
+  "./js/radeau/physique.js",
+  "./js/radeau/radeau.js",
+  "./js/radeau/rendu.js",
+  "./js/radeau/transport.js",
+  "./js/radeau/ui.js",
   "./js/sfx.js",
   "./js/silent.js",
+  "./js/sortable.js",
   "./js/store.js",
   "./js/themes.js",
   "./js/turn.js",
@@ -161,6 +203,7 @@ const IMAGES = [
   "./img/jeux/emojis.webp",
   "./img/jeux/estimations.webp",
   "./img/jeux/etsi.webp",
+  "./img/jeux/foule.webp",
   "./img/jeux/fredonne.webp",
   "./img/jeux/front.webp",
   "./img/jeux/histoire.webp",
@@ -194,7 +237,8 @@ const IMAGES = [
   "./img/jeux/tupreferes.webp",
   "./img/jeux/unisson.webp",
   "./img/jeux/vraifaux.webp",
-  "./img/jeux/yams.webp"
+  "./img/jeux/yams.webp",
+  "./img/ui/main.webp"
 ];
 
 self.addEventListener('install', (event) => {
@@ -213,7 +257,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('ambiance-') && k !== CACHE && k !== IMG_CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('ambiance-') && k !== CACHE && k !== IMG_CACHE && k !== LIB_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -228,13 +272,21 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (req.mode === 'navigate') {
-    // Page : le réseau d'abord (version à jour), le cache si hors ligne.
-    event.respondWith(fetch(req, { cache: 'no-cache' }).catch(() => caches.match('./index.html')));
+    // Page : le réseau d'abord (version à jour), le cache si hors ligne… ou si le réseau traîne plus de 3 s
+    // (Wi-Fi faible de la télé) : la page déjà enregistrée s'ouvre tout de suite, la mise à jour viendra après.
+    event.respondWith((async () => {
+      const net = fetch(req, { cache: 'no-cache' });
+      const cached = await caches.match('./index.html');
+      if (!cached) return net;
+      const slow = new Promise((ok) => setTimeout(() => ok(null), 3000));
+      return (await Promise.race([net.catch(() => null), slow])) || cached;
+    })());
     return;
   }
+  const store = url.pathname.includes('/vendor/3d/') || url.pathname.includes('/assets/sons/') ? LIB_CACHE : CACHE;
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then((cached) => cached || fetch(req).then((res) => {
-      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
+      if (res.ok) { const copy = res.clone(); caches.open(store).then((c) => c.put(req, copy)); }
       return res;
     })),
   );

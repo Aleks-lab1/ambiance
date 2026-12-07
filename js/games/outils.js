@@ -1,11 +1,10 @@
 // Boîte à outils : dés, pile ou face, équipes, chrono, compteur de points.
-import { h, topbar, seg, shuffle, randInt, countdown, timerView, stepper, toast } from '../ui.js';
+import { h, topbar, seg, shuffle, randInt, countdown, timerView, stepper, toast, setText } from '../ui.js';
 import { get, set, getPlayers } from '../store.js';
 import { editPlayers } from '../players.js';
-import { TEAM_COLORS, dieFace, onlineBanner } from '../common.js';
+import { TEAM_COLORS, dieFace, tumble, onlineBanner, rulesInfo } from '../common.js';
 import { sfx, buzz } from '../sfx.js';
 
-const die = (v) => dieFace(v, 'roll');
 
 export function start(ctx) {
   const { root } = ctx;
@@ -28,14 +27,19 @@ export function start(ctx) {
   }
 
   function des() {
-    let n = get('dice-n', 2);
+    let n = get('dice-n', 2), totalT = null;
     const row = h('div', { class: 'dice-row' });
     const total = h('h2', { class: 'center' });
     const roll = () => {
       const vals = Array.from({ length: n }, () => randInt(1, 6));
-      row.replaceChildren(...vals.map(die));
-      total.textContent = n > 1 ? `Total : ${vals.reduce((a, b) => a + b, 0)}` : '';
-      sfx.pop(); buzz(30);
+      const dice = vals.map((v) => dieFace(v));
+      row.replaceChildren(...dice);
+      dice.forEach((d) => tumble(d));
+      // Le total s'affiche quand les dés sont retombés.
+      total.textContent = '';
+      clearTimeout(totalT);
+      totalT = setTimeout(() => { total.textContent = n > 1 ? `Total : ${vals.reduce((a, b) => a + b, 0)}` : ''; }, 800);
+      sfx.rattle(); buzz(30);
     };
     body.append(
       h('div', { class: 'spread' }, h('b', null, 'Nombre de dés'), stepper(n, 1, 6, (v) => { n = v; set('dice-n', v); roll(); })),
@@ -85,16 +89,16 @@ export function start(ctx) {
     const big = h('div', { class: 'letter-big', style: { fontSize: '96px', fontVariantNumeric: 'tabular-nums' } }, fmt(secs * 1000));
     const startBtn = h('button', { class: 'btn btn-primary btn-big grow' }, '▶ Démarrer');
     function fmt(ms) { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
-    function reset() { t && t.stop(); t = null; big.textContent = fmt(secs * 1000); tv.set(secs * 1000, secs * 1000); startBtn.textContent = '▶ Démarrer'; }
+    function reset() { t && t.stop(); t = null; setText(big, fmt(secs * 1000)); tv.set(secs * 1000, secs * 1000); setText(startBtn, '▶ Démarrer'); }
     startBtn.onclick = () => {
       if (!t) {
         t = countdown({
           seconds: secs,
           onTick: (l, s, ch) => { big.textContent = fmt(l); tv.set(l, secs * 1000); if (ch && s <= 5 && s > 0) sfx.tick(); },
-          onEnd: () => { sfx.fanfare(); buzz([300, 100, 300, 100, 300]); startBtn.textContent = '▶ Démarrer'; t = null; },
+          onEnd: () => { sfx.fanfare(); buzz([300, 100, 300, 100, 300]); setText(startBtn, '▶ Démarrer'); t = null; },
         });
-        startBtn.textContent = '⏸ Pause';
-      } else if (t.paused) { t.resume(); startBtn.textContent = '⏸ Pause'; } else { t.pause(); startBtn.textContent = '▶ Reprendre'; }
+        setText(startBtn, '⏸ Pause');
+      } else if (t.paused) { t.resume(); setText(startBtn, '⏸ Pause'); } else { t.pause(); setText(startBtn, '▶ Reprendre'); }
     };
     body.append(
       seg([30, 60, 120, 180, 300, 600].map((v) => ({ value: v, label: v < 60 ? v + 's' : v / 60 + 'min' })), secs, (v) => { secs = v; set('chrono-s', v); reset(); }),
@@ -123,7 +127,7 @@ export function start(ctx) {
         h('button', { class: 'btn btn-soft grow', onclick: () => { const pl = getPlayers(); if (!pl.length) { toast('Aucun joueur dans la liste'); return; } data = pl.map((n) => ({ n, s: data.find((d) => d.n === n)?.s || 0 })); save(); render(); } }, '👥 Reprendre les joueurs')));
   }
 
-  root.replaceChildren(topbar(ctx), tabs, body,
+  root.replaceChildren(topbar(ctx), rulesInfo(ctx.meta), tabs, body,
     onlineBanner(ctx, 'outils', { title: '🌐 Outils partagés en ligne', text: 'L\'hôte choisit l\'outil : dés, pièce, équipes, chrono et points s\'affichent sur tous les téléphones.' }));
   renderTabs();
   show();

@@ -37,19 +37,35 @@ export const GAMES = [
     load: () => import('./imposteur.js'),
   },
   {
-    id: 'quiaecrit', name: 'Qui a écrit ça ?', emoji: '🕵️‍♀️', colors: ['#8e2de2', '#4a00e0'], new: true,
+    id: 'foule', name: 'Dans la foule', emoji: '👥', colors: ['#5b6cff', '#22c1c3'], new: true,
+    desc: 'Sur la télé, une foule de bonshommes tous pareils. Pilote le tien en secret avec ton téléphone… et pousse les autres !',
+    tags: ['rapide', 'bluff'], players: '2-12', badges: ['Nouveau'],
+    rules: [
+      '<b>Se joue en TV Mode :</b> la télé (ou un ordinateur) affiche une place pleine de bonshommes qui se promènent. Chaque téléphone devient une manette : un joystick pour marcher et un bouton « Pousser ».',
+      'Chaque joueur pilote <b>un</b> des bonshommes, mais personne ne sait lequel ! Au départ, bouge un peu pour te retrouver… sans te faire repérer. Les autres sont des passants pilotés par l\'ordinateur.',
+      'Ton téléphone t\'indique <b>tes 4 fontaines, dans l\'ordre</b>. Le premier qui les touche toutes gagne la manche (+3). Marche comme les passants : ils flânent, s\'arrêtent, vont eux aussi toucher les fontaines.',
+      '<b>Pousse</b> un bonhomme pour le faire tomber. Si c\'est un joueur, il est éliminé de la manche (+1 pour toi) ; le dernier debout gagne la manche (+2). Mais attention : <b>les passants ne poussent jamais</b>. Pousser te démasque… et pousser un passant aussi !',
+      'À la fin de chaque manche, la télé révèle qui était qui. Le bonhomme change de couleur à chaque manche (tout le monde a la même).',
+    ],
+    onlineOnly: true, // n'existe qu'en ligne : pas dans « Local »
+    tvOnly: true, // se joue uniquement en TV Mode (la télé fait tourner la partie)
+    load: () => import('./enligne.js').then((m) => m.launcher('foule', { tv: true })),
+  },
+  {
+    id: 'quiaecrit', name: 'Qui a écrit ça ?', emoji: '🕵️‍♀️', colors: ['#8e2de2', '#4a00e0'],
     desc: 'Chacun répond en secret à une question perso… puis devinez qui a écrit quoi !',
-    tags: ['bluff', 'hot'], players: '3-16', badges: ['Nouveau'],
+    tags: ['bluff', 'hot'], players: '3-16',
     rules: [
       'Une question perso s\'affiche (« Ton plus gros mensonge à tes parents »). Chacun écrit sa réponse en secret sur son téléphone.',
       'Les réponses sont ensuite révélées une par une, anonymement : votez pour celui ou celle qui l\'a écrite ! +1 si tu trouves, et l\'auteur gagne +1 par joueur piégé.',
     ],
+    onlineOnly: true, // n'existe qu'en ligne : pas dans « Local »
     load: () => import('./enligne.js').then((m) => m.launcher('quiaecrit')),
   },
   {
-    id: 'curseur', name: 'Le Curseur', emoji: '🎚️', colors: ['#ff6a00', '#ee0979'], new: true,
+    id: 'curseur', name: 'Le Curseur', emoji: '🎚️', colors: ['#ff6a00', '#ee0979'],
     desc: 'Froid ↔ Chaud : un indice, et tout le monde place le curseur au bon endroit.',
-    tags: ['equipes'], players: '2-16', badges: ['Nouveau'],
+    tags: ['equipes'], players: '2-16',
     rules: [
       'Une échelle entre deux opposés s\'affiche (Froid ↔ Chaud, Nul ↔ Génial…). Un joueur voit en secret une cible sur l\'échelle et donne un indice (« soupe », « Brad Pitt »…).',
       'Les autres placent le curseur là où ils pensent que se trouve la cible. Plus on est proche, plus on marque (jusqu\'à 4 points). En ligne, chacun place son propre curseur.',
@@ -57,19 +73,20 @@ export const GAMES = [
     load: () => import('./soiree.js').then((m) => m.curseur),
   },
   {
-    id: 'danssatete', name: 'Dans sa tête', emoji: '🧠', colors: ['#c94b4b', '#4b134f'], new: true,
+    id: 'danssatete', name: 'Dans sa tête', emoji: '🧠', colors: ['#c94b4b', '#4b134f'],
     desc: 'Les meilleures pizzas, les pires corvées… Devine le classement d\'un ami.',
-    tags: [], players: '3-16', badges: ['Nouveau'],
+    tags: [], players: '3-16',
     rules: [
       'Un thème et 5 éléments s\'affichent (« Les pires corvées »). Le joueur désigné les classe selon SES goûts, en secret.',
       'Les autres essaient de deviner son classement : +1 par élément à la bonne place. Le joueur désigné gagne 1 point par ami qui en a trouvé au moins 3.',
     ],
+    onlineOnly: true, // n'existe qu'en ligne : pas dans « Local »
     load: () => import('./enligne.js').then((m) => m.launcher('danssatete')),
   },
   {
-    id: 'ordre', name: 'Dans l\'ordre !', emoji: '📅', colors: ['#2193b0', '#6dd5ed'], new: true,
+    id: 'ordre', name: 'Dans l\'ordre !', emoji: '📅', colors: ['#2193b0', '#6dd5ed'],
     desc: 'Pyramides, iPhone, Titanic… Remets 4 événements dans l\'ordre chronologique.',
-    tags: ['rapide'], players: '1-16', badges: ['Nouveau'],
+    tags: ['rapide'], players: '1-16',
     rules: [
       'Quatre événements s\'affichent (« Naufrage du Titanic », « Sortie du premier iPhone »…). Classe-les du plus ancien au plus récent.',
       'En ligne : +1 par événement bien placé, +2 si tout est juste, et +1 pour le plus rapide sans faute. Sur un seul téléphone, le groupe classe ensemble puis on vérifie les dates.',
@@ -77,20 +94,21 @@ export const GAMES = [
     load: () => import('./soiree.js').then((m) => m.ordre),
   },
   {
-    id: 'quisuisje', name: 'Qui suis-je ?', emoji: '🎭', colors: ['#f7971e', '#ffd200'], new: true,
+    id: 'quisuisje', name: 'Qui suis-je ?', emoji: '🎭', colors: ['#f7971e', '#ffd200'],
     desc: 'Tout le monde voit ton personnage sur son téléphone… sauf toi !',
-    tags: ['rapide'], players: '3-16', badges: ['Nouveau'],
+    tags: ['rapide'], players: '3-16',
     rules: [
       'Chaque joueur reçoit une identité secrète (célébrité, personnage, animal…) que tous les autres voient sur leur téléphone, mais pas lui !',
       'À tour de rôle, pose une question fermée à voix haute (« Suis-je une femme ? »), les autres répondent oui ou non. Quand tu crois savoir, tape ta réponse : les premiers à trouver marquent le plus.',
       '<b>🤫 Sans parler (en ligne) :</b> tu écris ta question, les autres touchent Oui, Non ou Je ne sais pas. Majorité de oui : tu continues, sinon c\'est au suivant. Tes questions passées restent affichées.',
     ],
+    onlineOnly: true, // n'existe qu'en ligne : pas dans « Local »
     load: () => import('./enligne.js').then((m) => m.launcher('quisuisje')),
   },
   {
-    id: 'chifoumi', name: 'Chifoumi', emoji: '✂️', colors: ['#56ab2f', '#a8e063'], new: true,
+    id: 'chifoumi', name: 'Chifoumi', emoji: '✂️', colors: ['#56ab2f', '#a8e063'],
     desc: 'Pierre, feuille, ciseaux… chacun contre tous, en même temps !',
-    tags: ['rapide'], players: '1-16', badges: ['Nouveau'],
+    tags: ['rapide'], players: '1-16',
     rules: [
       'En ligne : à chaque manche, tout le monde choisit en secret pierre, feuille ou ciseaux. Tu marques 1 point par joueur que tu bats. Pas de choix à temps ? Le hasard choisit pour toi !',
       'Seul : affronte le téléphone, premier à 3 points.',
@@ -98,9 +116,9 @@ export const GAMES = [
     load: () => import('./soiree.js').then((m) => m.chifoumi),
   },
   {
-    id: 'bataille', name: 'Bataille navale', emoji: '🚢', colors: ['#0d4d8c', '#2ec5ff'], new: true,
+    id: 'bataille', name: 'Bataille navale', emoji: '🚢', colors: ['#0d4d8c', '#2ec5ff'],
     desc: 'Coule la flotte adverse ! En ligne, le gagnant reste et affronte le suivant.',
-    tags: [], players: '1-16', badges: ['Nouveau'],
+    tags: [], players: '1-16',
     rules: [
       'Chacun a 5 bateaux sur une grille de 8 × 8 (placés au hasard, tu peux les remélanger). À ton tour, tire sur une case de l\'adversaire : à l\'eau, touché ou coulé ! Touché = tu rejoues.',
       'Le premier qui coule toute la flotte adverse gagne. En ligne, les autres attendent leur tour et regardent la bataille. Seul, affronte le téléphone.',
@@ -108,16 +126,16 @@ export const GAMES = [
     load: () => import('./plateau.js').then((m) => m.bataille),
   },
   {
-    id: 'memory', name: 'Memory', emoji: '🧩', colors: ['#fc466b', '#3f5efb'], new: true,
+    id: 'memory', name: 'Memory', emoji: '🧩', colors: ['#fc466b', '#3f5efb'],
     desc: 'Retourne les cartes deux par deux et trouve les paires.',
-    tags: [], players: '1-16', badges: ['Nouveau'],
+    tags: [], players: '1-16',
     rules: ['Les cartes sont face cachée. À ton tour, retournes-en deux : si c\'est une paire, tu marques un point et tu rejoues. Sinon, elles se retournent et c\'est au suivant. Le plus de paires gagne !'],
     load: () => import('./plateau.js').then((m) => m.memory),
   },
   {
-    id: 'yams', name: 'Yam\'s', emoji: '🎲', colors: ['#7a1f3d', '#c79a2a'], new: true,
+    id: 'yams', name: 'Yam\'s', emoji: '🎲', colors: ['#7a1f3d', '#c79a2a'],
     desc: '5 dés, 3 lancers, 13 combinaisons : brelan, full, suites, Yam\'s !',
-    tags: [], players: '1-16', badges: ['Nouveau'],
+    tags: [], players: '1-16',
     rules: [
       'À ton tour, lance les 5 dés jusqu\'à 3 fois en gardant ceux que tu veux, puis inscris ton score dans une case encore libre (même 0 si rien ne va).',
       'Haut de la feuille : total des 1, des 2… des 6 (bonus de 35 si tu atteins 63). Bas : brelan, carré, full (25), petite suite (30), grande suite (40), Yam\'s (50) et chance. Le plus gros total gagne.',
@@ -126,9 +144,9 @@ export const GAMES = [
   },
   {
     id: 'quiz', name: 'Le Quiz', emoji: '🧠', colors: ['#5f2c82', '#49a09d'],
-    desc: 'Plus de 600 questions dans 9 thèmes, sans répétition d\'une partie à l\'autre. Mode sans limite !',
+    desc: 'Plus de 1 800 questions dans 9 thèmes : choisis ton thème ou mélange tout ! Sans répétition d\'une partie à l\'autre.',
     tags: ['rapide'], players: '2-16', rules: [
-      '<b>En ligne :</b> la question s\'affiche sur tous les téléphones avec 4 réponses. Plus tu réponds vite (et juste), plus tu gagnes de points. Choisis les thèmes : culture G, géo, histoire, sciences, cinéma, musique, sport, gastronomie, insolite.',
+      '<b>En ligne :</b> la question s\'affiche sur tous les téléphones avec 4 réponses. Plus tu réponds vite (et juste), plus tu gagnes de points. Au lancement, le chef choisit le thème (culture G, géo, histoire, sciences, cinéma & séries, musique, sport, gastronomie, insolite : environ 200 questions chacun) ou « Tout mélanger ».',
       '<b>Sur un seul téléphone :</b> chacun son tour, le joueur désigné touche directement sa réponse. La bonne réponse s\'affiche en vert (en rouge si c\'est raté) et le point est compté automatiquement.',
       'Nombre de questions au choix, ou <b>∞ sans limite</b> : on joue jusqu\'à toucher « Terminer ». Les questions déjà posées ne reviennent pas d\'une partie à l\'autre.',
     ],
@@ -142,6 +160,7 @@ export const GAMES = [
       'Les réponses sont affichées anonymement et tout le monde vote pour sa préférée (pas la sienne !). Chaque vote reçu rapporte 100 points.',
       'Trois niveaux : Fun, Trash (18+) et Hot++.',
     ],
+    onlineOnly: true, // n'existe qu'en ligne : pas dans « Local »
     load: () => import('./enligne.js').then((m) => m.launcher('write-punch')),
   },
   {
@@ -151,6 +170,7 @@ export const GAMES = [
       'Chacun écrit une phrase. Elle passe au joueur suivant qui doit la <b>dessiner</b>. Le suivant voit seulement le dessin et écrit ce qu\'il croit voir. Le suivant le redessine… et ainsi de suite.',
       'À la fin, on révèle chaque chaîne étape par étape : fous rires garantis quand « un chat qui fait du ski » devient « une banane au volant ».',
     ],
+    onlineOnly: true, // n'existe qu'en ligne : pas dans « Local »
     load: () => import('./enligne.js').then((m) => m.launcher('telephone')),
   },
   {
@@ -160,6 +180,7 @@ export const GAMES = [
       'Un mot rare s\'affiche (« callipyge », « billevesée »…). Chacun invente une définition crédible sur son téléphone.',
       'Toutes les définitions, plus la vraie, sont mélangées. Vote pour celle que tu crois vraie : +200 points si tu trouves, et +100 points pour chaque joueur piégé par ta fausse définition.',
     ],
+    onlineOnly: true, // n'existe qu'en ligne : pas dans « Local »
     load: () => import('./enligne.js').then((m) => m.launcher('write-dico')),
   },
   {
@@ -169,6 +190,7 @@ export const GAMES = [
       'Chacun voit ses dés en secret sur son téléphone. À tour de rôle, on annonce combien de dés d\'une valeur il y a <b>en tout sur la table</b> (ex. « cinq 4 »). Chaque annonce doit être plus haute que la précédente.',
       'Si tu penses que le joueur précédent exagère, dis « Menteur ! ». On révèle tous les dés : si l\'annonce est fausse, il perd un dé, sinon c\'est toi. Les 1 sont des jokers (désactivable). Le dernier à avoir des dés gagne.',
     ],
+    onlineOnly: true, // n'existe qu'en ligne : pas dans « Local »
     load: () => import('./enligne.js').then((m) => m.launcher('menteur')),
   },
   {
@@ -447,14 +469,16 @@ export const GAMES = [
   },
   {
     id: 'bonmot', name: 'Le Bon Mot', emoji: '🔠', colors: ['#4776e6', '#8e54e9'],
-    desc: 'Des lettres au hasard (« DE »…) : tape vite un mot qui va avec. Ou enchaîne les mots !',
+    desc: 'Des lettres au hasard (« DE »…) : écris vite la suite du mot avant que la bombe explose. Thèmes, « finit par », mots en chaîne !',
     tags: ['rapide'], players: '1+',
     rules: [
-      '<b>En ligne :</b> chacun joue sur son téléphone, à tour de rôle ; tout le monde voit en direct le mot que tape le joueur. Sinon, on se passe un seul téléphone.',
-      '<b>Lettres imposées :</b> l\'appli tire des lettres au hasard, par exemple « DE ». Par défaut, on commence avec 1 lettre, puis une de plus tous les 2 tours (jusqu\'à 3) : plus la partie avance, plus c\'est dur ! Le joueur doit vite taper un mot qui commence par ces lettres (« dernier ») — ou qui les contient, selon le réglage.',
+      '<b>En ligne :</b> chacun joue sur son téléphone, à tour de rôle ; tout le monde voit le mot s\'écrire en direct, lettre par lettre. Sinon, on se passe un seul téléphone.',
+      '<b>Lettres imposées :</b> l\'appli pose des lettres en bois dans le grand cadre, par exemple « DE ». Le joueur écrit <b>directement la suite</b> (« rnier » pour « dernier »). Réglage : lettres au début du mot, <b>à la fin</b> (on écrit devant : « ER » → « boulanger »), n\'importe où, ou <b>mélangé</b> (ça change à chaque tour). Par défaut, 1 lettre, puis une de plus tous les 2 tours de table (jusqu\'à 3).',
+      '<b>Thèmes :</b> « Un animal qui commence par B », « Un pays ou une ville qui finit par E »… Un thème choisi, ou un thème différent à chaque tour (11 thèmes).',
+      '<b>Tirage difficile</b> (peu de mots possibles) : la bombe a 2 ou 4 secondes de plus.',
       '<b>Mots en chaîne :</b> chaque mot doit commencer par la dernière lettre du mot précédent (« dernier » → « rose » → « escargot »…). Le premier joueur choisit la lettre de départ. Variante : reprendre les 2 ou 3 dernières lettres.',
-      'Les mots sont vérifiés dans un dictionnaire de plus de 500 000 mots : prénoms, argot, verlan et mots des jeunes compris (accents facultatifs, pas de mot déjà joué). Mot trouvé : +1 point, puis compte à rebours de 3 secondes pour passer le téléphone. Chaque mauvais mot (inconnu, déjà joué, mauvaises lettres) coûte 3 secondes de chrono. Temps écoulé : pénalité !',
-      '<b>Chaque joueur a 3 vies ❤️❤️❤️.</b> Quand le temps est écoulé, on perd une vie ; à zéro, on est éliminé. Le dernier joueur en vie gagne la partie.',
+      'Les mots sont vérifiés dans un dictionnaire de plus de 500 000 mots : prénoms, argot, verlan et mots des jeunes compris (accents facultatifs, pas de mot déjà joué). Mot trouvé : +1. Chaque mauvais mot raccourcit la mèche de 3 secondes. Le temps raccourcit aussi d\'une seconde à chaque tour de table (réglable).',
+      '<b>Chaque joueur a 3 vies ❤️❤️❤️.</b> Quand la bombe explose, on perd une vie ; à zéro, on est éliminé. Le dernier joueur en vie gagne la partie.',
     ],
     load: () => import('./bonmot.js'),
   },
@@ -497,11 +521,11 @@ export const GAMES = [
     load: () => import('./duel.js'),
   },
   {
-    id: 'morpion', name: 'Morpion & 4 à la suite', emoji: '⭕', colors: ['#2193b0', '#6dd5ed'],
+    id: 'morpion', name: 'Morpion & 4 en ligne', emoji: '⭕', colors: ['#2193b0', '#6dd5ed'],
     desc: 'Les grands classiques à deux, ou contre le téléphone.',
     tags: ['rapide'], players: '1-2',
     rules: [
-      '<b>Morpion :</b> aligne 3 symboles (ligne, colonne ou diagonale) avant l\'autre. <b>4 à la suite :</b> fais tomber tes jetons dans les colonnes et aligne-en 4.',
+      '<b>Morpion :</b> aligne 3 symboles (ligne, colonne ou diagonale) avant l\'autre. <b>4 en ligne :</b> fais tomber tes jetons dans les colonnes et aligne-en 4.',
       'À deux sur le même téléphone, ou contre le téléphone (facile ou coriace). Le perdant prend une pénalité, et on alterne qui commence.',
     ],
     load: () => import('./morpion.js'),
@@ -593,3 +617,6 @@ export const GAMES = [
 ];
 
 export function gameById(id) { return GAMES.find((g) => g.id === id); }
+
+/** Jeux qui se jouent sur un seul téléphone (section « Local » de l'accueil). */
+export const LOCAL_GAMES = GAMES.filter((g) => !g.onlineOnly);

@@ -1,11 +1,11 @@
 // Quiz, Émojis mystères, Anagrammes, À vue de nez : version un seul téléphone.
-import { h, topbar, seg } from '../ui.js';
+import { h, topbar, seg, setText } from '../ui.js';
 import { gameColors } from '../themes.js';
 import { get, set, getPlayers } from '../store.js';
-import { levelPicker, onlineBanner, podium } from '../common.js';
+import { themeGrid, onlineBanner, podium, rulesInfo } from '../common.js';
 import { playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
-import { RACE_MODES, questionSource, isQcm, CALC_LEVELS, COUNT_LABEL } from '../race-core.js';
+import { RACE_MODES, questionSource, isQcm, CALC_LEVELS, COUNT_LABEL, quizThemes, themeChoice, themesOf } from '../race-core.js';
 
 export function cardFor(mode, q) {
   const M = RACE_MODES[mode];
@@ -31,14 +31,13 @@ function raceLocal(mode, load, onlineId) {
         if (!alive) return;
         let themes = null;
         if (mode === 'quiz') {
-          const sel = new Set(opts.themes && opts.themes.length ? opts.themes : data.themes.map((t) => t.id));
-          themes = [h('div', { class: 'section-title' }, 'Thèmes'), levelPicker(data.themes.map((t) => ({ ...t, desc: '' })), sel, (s) => { opts.themes = [...s]; save(); })];
+          themes = [h('div', { class: 'section-title' }, 'Choisis le thème'),
+            themeGrid(quizThemes(data), themeChoice(opts.themes), (v) => { opts.themes = themesOf(v); save(); })];
         }
         root.replaceChildren(
           topbar(ctx),
           onlineBanner(ctx, onlineId),
-          h('div', { class: 'section-title' }, 'Ou sur un seul téléphone'),
-          h('div', { class: 'panel rules' }, h('p', { html: meta.rules.find((r) => r.includes('seul téléphone')) || meta.rules[0] })),
+          rulesInfo(meta, 'Ou sur un seul téléphone'),
           themes,
           mode === 'calc' ? h('label', { class: 'field' }, 'Difficulté', seg(CALC_LEVELS, opts.level, (v) => { opts.level = v; save(); })) : null,
           h('label', { class: 'field' }, 'Nombre de questions', seg([10, 15, 20, 30, 0].map((v) => ({ value: v, label: COUNT_LABEL(v) })), opts.count, (v) => { opts.count = v; save(); })),
@@ -113,7 +112,7 @@ function raceLocal(mode, load, onlineId) {
             const ok = k === Q.ans.i;
             btns.forEach((b, j) => { b.disabled = true; b.classList.add(j === Q.ans.i ? 'good' : j === k ? 'bad' : 'dim'); });
             if (who && ok) scores[who]++;
-            result.textContent = ok ? (who ? `✅ Bien joué ${who} ! +1 point` : '✅ Bonne réponse !') : (who ? `❌ Raté pour ${who}…` : '❌ Raté…');
+            setText(result, ok ? (who ? `✅ Bien joué ${who} ! +1 point` : '✅ Bonne réponse !') : (who ? `❌ Raté pour ${who}…` : '❌ Raté…'));
             result.classList.remove('hidden');
             answer.classList.remove('hidden');
             next.classList.remove('hidden');
@@ -129,7 +128,7 @@ function raceLocal(mode, load, onlineId) {
         }
 
         function end() {
-          sfx.fanfare();
+          if (!players.length) sfx.fanfare(); // sinon : la fête du podium
           root.replaceChildren(topbar(ctx, { onBack: setup }),
             h('div', { class: 'center' }, h('div', { class: 'hero-emo' }, '🏆'), h('h2', null, 'Fin de la partie !')),
             players.length ? podium(players.map((p) => ({ name: p, score: scores[p] }))) : h('p', { class: 'center muted' }, `${list.length} question${list.length > 1 ? 's' : ''} jouée${list.length > 1 ? 's' : ''}.`),

@@ -3,6 +3,7 @@ import { h, topbar, seg, shuffle, confirmBox, toggleRow, countdown, timerView } 
 import { get, set, makeDeck } from '../store.js';
 import { requirePlayers, playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
+import { rulesInfo } from '../common.js';
 import { isSilent } from '../silent.js';
 
 export function start(ctx) {
@@ -18,7 +19,7 @@ export function start(ctx) {
     timer && timer.stop();
     root.replaceChildren(
       topbar(ctx),
-      h('div', { class: 'panel rules' }, meta.rules.map((r) => h('p', { html: r }))),
+      rulesInfo(meta),
       playersPanel(3),
       h('label', { class: 'field' }, 'Nombre d\'imposteurs', seg([1, 2, 3].map((v) => ({ value: v, label: String(v) })), opts.impostors, (v) => { opts.impostors = v; save(); })),
       toggleRow('🤐 Mode « Sans mot »', 'L\'imposteur ne reçoit aucun mot et le sait : il doit bluffer.', opts.blank, (v) => { opts.blank = v; save(); }),
@@ -48,7 +49,7 @@ export function start(ctx) {
         reveal.onclick = () => {
           sfx.pop();
           reveal.replaceWith(h('div', { class: 'col' },
-            h('div', { class: 'secret-btn', style: { borderStyle: 'solid' } },
+            h('div', { class: 'secret-btn reveal-in', style: { borderStyle: 'solid' } },
               w ? [h('span', { class: 'muted small' }, 'Ton mot secret'), h('div', { class: 'reveal-word' }, w)]
                 : [h('div', { class: 'emo' }, '🤐'), h('b', null, 'Tu n\'as pas de mot !'), h('span', { class: 'muted small' }, 'Tu es l\'imposteur. Bluffe !')]),
             h('button', { class: 'btn btn-primary btn-big btn-block', onclick: res }, 'Cacher et passer le téléphone')));

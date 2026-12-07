@@ -50,14 +50,14 @@ run(async () => {
   check((await t.at(asker).locator('form.qsj-ask').count()) === 1 && !(await t.at(rest[0]).locator('form.qsj-ask').count()), 'seul celui qui interroge peut poser une question');
   await t.at(asker).locator('form.qsj-ask .input').fill('Suis-je une femme ?'); await t.at(asker).locator('form.qsj-ask button').click(); await W(150);
   check((await t.txt(rest[0])).includes('Suis-je une femme ?') && (await t.at(rest[0]).getByRole('button', { name: /Oui/ }).count()) === 1, 'les autres voient la question et les boutons Oui / Non');
-  check(!(await t.at(asker).getByRole('button', { name: /✅ Oui/ }).count()), 'pas de bouton de réponse pour celui qui demande');
+  check(!(await t.at(asker).getByRole('button', { name: /^Oui$/ }).count()), 'pas de bouton de réponse pour celui qui demande');
   await shot(t.page, 'silent-qsj');
-  await t.at(rest[0]).getByRole('button', { name: /✅ Oui/ }).click(); await t.at(rest[1]).getByRole('button', { name: /✅ Oui/ }).click(); await W(150);
+  await t.at(rest[0]).getByRole('button', { name: /^Oui$/ }).click(); await t.at(rest[1]).getByRole('button', { name: /^Oui$/ }).click(); await W(150);
   s = await S(t);
   check(!s.q && s.asker === asker && s.hist[asker].length === 1 && s.hist[asker][0].verdict === 'oui', 'majorité de oui : il continue, la question est notée', [s.asker, s.hist]);
   check((await t.txt(asker)).includes('Ce que tu sais') && (await t.txt(asker)).includes('Suis-je une femme'), 'il retrouve ses questions passées');
   await t.at(asker).locator('form.qsj-ask .input').fill('Suis-je vivant ?'); await t.at(asker).locator('form.qsj-ask button').click(); await W(120);
-  await t.at(rest[0]).getByRole('button', { name: /❌ Non/ }).click(); await t.at(rest[1]).getByRole('button', { name: /❌ Non/ }).click(); await W(150);
+  await t.at(rest[0]).getByRole('button', { name: /^Non$/ }).click(); await t.at(rest[1]).getByRole('button', { name: /^Non$/ }).click(); await W(150);
   s = await S(t);
   check(s.asker !== asker && !s.q, 'majorité de non : au suivant', s.asker);
   const who = s.who;

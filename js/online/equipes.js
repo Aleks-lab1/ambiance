@@ -1,10 +1,11 @@
 // Jeux en ligne par équipes (Mots interdits, Mime express, Fredonne !, Dis-le comme…, Le Chapeau) et Loup-garou (rôles secrets).
-import { h, uid, shuffle, seg, chip, toast } from '../ui.js';
+import { h, uid, shuffle, seg, chip, toast, setText } from '../ui.js';
 import { sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
-import { activePids, isOn, timerPill, actBtn, patchChildren, textForm, usesWord, clueList } from './kit.js';
+import { activePids, isOn, timerPill, actBtn, patchChildren, textForm, usesWord, clueList, drawNew, TV_PID, tvTimer, tvSay } from './kit.js';
+import { celebrate } from '../podium.js';
 import { matches } from '../race-core.js';
-import { silentInit, silentAction, silentTick, silentLeave, silentView, silentMount, debateSeg } from './loupmuet.js';
+import { silentInit, silentAction, silentTick, silentLeave, silentView, silentMount, silentTv, debateSeg } from './loupmuet.js';
 import { ROLES } from '../games/loup.js';
 import { ROUNDS as CH_ROUNDS } from '../games/chapeau.js';
 import CHAPEAU from '../data/chapeau.js';
@@ -16,10 +17,10 @@ import DISLE from '../data/disle.js';
 const TEAMS = [{ name: 'Équipe rouge', emo: '🔴', c: '#ff4d6d' }, { name: 'Équipe bleue', emo: '🔵', c: '#2ec5ff' }];
 
 const TYPES = {
-  mi: { name: 'Mots interdits', emoji: '🚫', short: 'Par équipes, sans les mots interdits', verb: 'fait deviner', tu: 'fais deviner', buzz: true, items: () => MI, card: (it) => ({ w: it[0], forbid: it.slice(1), hint: 'Mots interdits' }), label: (it) => it[0] },
-  mime: { name: 'Mime express', emoji: '🤸', short: 'Par équipes, mimer sans parler', verb: 'mime', tu: 'mimes', items: () => MIME, card: (it) => ({ w: it, top: '🤫 Mime' }), label: (it) => it },
-  fredonne: { name: 'Fredonne !', emoji: '🎵', short: 'Par équipes, fredonner sans les paroles', verb: 'fredonne', tu: 'fredonnes', items: () => CHANSONS, card: (it) => ({ w: it[0], sub: it[1], top: '🎵 Fredonne' }), label: (it) => `${it[0]} — ${it[1]}` },
-  disle: { name: 'Dis-le comme…', emoji: '🎭', short: 'Par équipes, deviner la manière', verb: 'joue la comédie', tu: 'joues la comédie', items: () => DISLE.manieres.map((m) => ({ m, p: DISLE.phrases[Math.floor(Math.random() * DISLE.phrases.length)] })), card: (it) => ({ top: 'Dis cette phrase…', w: `« ${it.p} »`, forbid: [it.m], hint: '…de cette manière (secret !)' }), label: (it) => it.m },
+  mi: { key: 'motsinterdits', name: 'Mots interdits', emoji: '🚫', short: 'Par équipes, sans les mots interdits', verb: 'fait deviner', tu: 'fais deviner', buzz: true, items: () => MI, card: (it) => ({ w: it[0], forbid: it.slice(1), hint: 'Mots interdits' }), label: (it) => it[0] },
+  mime: { key: 'mime', name: 'Mime express', emoji: '🤸', short: 'Par équipes, mimer sans parler', verb: 'mime', tu: 'mimes', items: () => MIME, card: (it) => ({ w: it, top: '🤫 Mime' }), label: (it) => it },
+  fredonne: { key: 'fredonne', name: 'Fredonne !', emoji: '🎵', short: 'Par équipes, fredonner sans les paroles', verb: 'fredonne', tu: 'fredonnes', items: () => CHANSONS, card: (it) => ({ w: it[0], sub: it[1], top: '🎵 Fredonne' }), label: (it) => `${it[0]} — ${it[1]}` },
+  disle: { key: 'on:disle', name: 'Dis-le comme…', emoji: '🎭', short: 'Par équipes, deviner la manière', verb: 'joue la comédie', tu: 'joues la comédie', items: () => DISLE.manieres.map((m) => ({ m, p: DISLE.phrases[Math.floor(Math.random() * DISLE.phrases.length)] })), card: (it) => ({ top: 'Dis cette phrase…', w: `« ${it.p} »`, forbid: [it.m], hint: '…de cette manière (secret !)' }), label: (it) => it.m },
 };
 
 function wordCard(c) {
@@ -49,7 +50,7 @@ function makeTeamGame(type) {
       const pids = shuffle(activePids(room));
       const teams = [[], []];
       pids.forEach((p, i) => teams[i % 2].push(p));
-      return { gid: uid(), st, teams, team: 0, giverIdx: [0, 0], score: [0, 0], turn: 0, deck: shuffle(T.items().slice()), phase: 'ready', results: [] };
+      return { gid: uid(), st, teams, team: 0, giverIdx: [0, 0], score: [0, 0], turn: 0, phase: 'ready', results: [] };
     },
     action(room, s, pid, a) {
       const giver = giverOf(room, s);
@@ -103,13 +104,17 @@ function makeTeamGame(type) {
     onLeave(room, s, pid) { if (s.phase === 'play' && pid === giverOf(room, s)) s.phase = 'recap'; },
     view(room, s, pid) {
       const giver = giverOf(room, s);
-      const role = pid === giver ? 'giver' : s.teams[s.team].includes(pid) ? 'mate' : 'opp';
-      const showWord = s.phase === 'play' && role !== 'mate';
+      // La télé (TV_PID) est vue par les deux équipes : elle n'affiche jamais le mot.
+      const role = pid === giver ? 'giver' : s.teams[s.team].includes(pid) ? 'mate' : pid === TV_PID ? 'tv' : 'opp';
+      const showWord = s.phase === 'play' && (role === 'giver' || role === 'opp');
       return { gid: s.gid, phase: s.phase, teams: s.teams, team: s.team, score: s.score, giver, role, myTeam: s.teams[0].includes(pid) ? 0 : 1,
         deadline: s.deadline, word: showWord ? T.card(s.word) : null, found: s.results.filter((x) => x.r === 'ok').length,
         results: s.phase === 'recap' ? s.results : null, turn: s.turn, turns: s.st.turns * 2,
         silent: silentOn(s), clues: silentOn(s) && s.phase === 'play' ? (s.clues || []).slice(-14) : null, lastFound: s.lastFound || null };
     },
+    // Écran télé : les deux équipes et leur score en grand, qui fait deviner, le chrono ; jamais le mot.
+    tv(room, s) { return this.view(room, s, TV_PID); },
+    tvMount(root, g) { return teamTv(root, g, { what: T.verb }); },
     mount(root, g) {
       const main = h('div', { class: 'col' });
       const tp = timerPill(g);
@@ -142,7 +147,7 @@ function makeTeamGame(type) {
             const w = v.score[0] === v.score[1] ? -1 : v.score[0] > v.score[1] ? 0 : 1;
             parts.push(h('div', { class: 'center' }, h('div', { class: 'hero-emo' }, '🏆'), h('h2', null, w < 0 ? 'Égalité !' : `${TEAMS[w].emo} ${TEAMS[w].name} gagne !`)),
               w >= 0 ? h('p', { class: 'center' }, `${v.myTeam === w ? 'Bravo ! 🎉' : `Ton équipe perd : ${sip(1)} chacun !`}`) : null, g.hostBar());
-            if (lastKey !== 'end') sfx.fanfare();
+            if (lastKey !== 'end') celebrate();
             lastKey = 'end';
             main.replaceChildren(...parts);
             return;
@@ -205,14 +210,60 @@ function teamsBar(g, v) {
     h('div', { class: 'eq-head' }, h('b', null, `${TEAMS[i].emo} ${TEAMS[i].name}`), h('span', { class: 'eq-score' }, String(v.score[i]))),
     h('div', { class: 'eq-mem' }, t.map((p) => (p === g.me ? 'Toi' : g.nameOf(p))).join(', ')))));
 }
+/** Écran télé des jeux par équipes : scores en grand, l'équipe qui joue, le chrono et le compte des mots trouvés. */
+function teamTv(root, g, { what, manche = null }) {
+  const head = h('div', { class: 'tv-eq' });
+  const bar = h('div', { class: 'tv-bar' });
+  const say = tvSay();
+  const big = h('div', { class: 'tv-count' });
+  const list = h('div', { class: 'tv-results' });
+  const tm = tvTimer(g);
+  root.append(head, bar, h('div', { class: 'tv-fill' }, say.el, big, list));
+  let lastKey = null;
+  return {
+    update(r, v) {
+      const ended = v.phase === 'end';
+      head.replaceChildren(...v.teams.map((t, i) => h('div', { class: 'tv-eqt' + (v.team === i && !ended ? ' cur' : ''), style: { '--c': TEAMS[i].c } },
+        h('b', null, `${TEAMS[i].emo} ${TEAMS[i].name}`), h('span', { class: 'sc' }, String(v.score[i])), h('span', { class: 'mem' }, t.map((p) => g.nameOf(p)).join(', ')))));
+      tm.set(v.phase === 'play' ? v.deadline : 0);
+      bar.replaceChildren(h('span', { class: 'pill' }, manche ? manche(v) : `Tour ${Math.min(v.turn + 1, v.turns)}/${v.turns}`), h('div', { class: 'grow' }), tm.el);
+      const key = `${v.gid}:${v.turn}:${v.phase}:${v.found}:${v.results ? v.results.length : 0}:${v.manche}:${v.clues ? v.clues.map((c) => c.t).join('|') : ''}`;
+      if (key === lastKey) return;
+      const T0 = TEAMS[v.team], G = g.nameOf(v.giver);
+      big.textContent = '';
+      list.replaceChildren();
+      if (ended) {
+        const w = v.score[0] === v.score[1] ? -1 : v.score[0] > v.score[1] ? 0 : 1;
+        say.set(w < 0 ? '🤝 Égalité !' : `🏆 ${TEAMS[w].emo} ${TEAMS[w].name} gagne !`);
+        setText(big, '🏆');
+        if (lastKey !== 'end') celebrate();
+        lastKey = 'end';
+        return;
+      }
+      if (v.phase === 'ready') say.set(`${T0.emo} Au tour de ${G} ! ${G} ${what} pour l'${T0.name.toLowerCase()}`);
+      else if (v.phase === 'play') {
+        say.set(v.silent ? `✍️ ${T0.name}, devinez sur vos téléphones ! ${G} écrit des indices…` : `🗣️ ${T0.name}, devinez ! ${G} ${what}…`);
+        big.textContent = String(v.found);
+        // Mode sans parler : les indices écrits (et les essais) s'affichent, jamais le mot.
+        if (v.silent && v.clues) list.replaceChildren(...v.clues.slice(-8).map((c) => h('span', { class: 'tv-res' }, `${c.pid ? g.nameOf(c.pid) + ' : ' : ''}${c.t}`)));
+        if (lastKey && !lastKey.includes(':play:')) sfx.go();
+      } else {
+        say.set(`⏰ Fin du tour : ${v.found} trouvé${v.found > 1 ? 's' : ''}`);
+        list.replaceChildren(...v.results.map((x) => h('span', { class: 'tv-res' + (x.r === 'ok' ? ' ok' : '') }, `${x.r === 'ok' ? '✅' : x.r === 'buzz' ? '🚫' : x.r === 'time' ? '⏰' : '⏭'} ${x.label}`)));
+        sfx.end();
+      }
+      lastKey = key;
+    },
+    destroy() { tm.stop(); },
+  };
+}
 function giverOf(room, s) {
   const t = s.teams[s.team].filter((p) => isOn(room, p));
   const list = t.length ? t : s.teams[s.team];
   return list[s.giverIdx[s.team] % list.length];
 }
 function drawWord(s, T) {
-  if (!s.deck.length) s.deck = shuffle(T.items().slice());
-  s.word = s.deck.pop();
+  s.word = drawNew(s, T.key, T.items);
   s.clues = [];
 }
 
@@ -232,8 +283,13 @@ export const chapeauOnline = {
     const pids = shuffle(activePids(room));
     const teams = [[], []];
     pids.forEach((p, i) => teams[i % 2].push(p));
-    const cards = shuffle(CHAPEAU.slice()).slice(0, st.cards || 30);
-    return { gid: uid(), st, teams, team: 0, giverIdx: [0, 0], score: [0, 0], turn: 0, manche: 0, cards, left: shuffle(cards.slice()), phase: 'ready', results: [], word: null };
+    const s = { gid: uid(), st, teams, team: 0, giverIdx: [0, 0], score: [0, 0], turn: 0, manche: 0, phase: 'ready', results: [], word: null };
+    // Les noms sont tirés sans répétition d'une partie à l'autre (et jamais deux fois le même dans une partie).
+    const cards = new Set();
+    for (let k = 0; cards.size < Math.min(st.cards || 30, CHAPEAU.length) && k < 500; k++) cards.add(drawNew(s, 'on:chapeau', CHAPEAU));
+    s.cards = [...cards];
+    s.left = shuffle(s.cards.slice());
+    return s;
   },
   action(room, s, pid, a) {
     const giver = giverOf(room, s);
@@ -276,11 +332,15 @@ export const chapeauOnline = {
   },
   view(room, s, pid) {
     const giver = giverOf(room, s);
-    const role = pid === giver ? 'giver' : s.teams[s.team].includes(pid) ? 'mate' : 'opp';
+    const role = pid === giver ? 'giver' : s.teams[s.team].includes(pid) ? 'mate' : pid === TV_PID ? 'tv' : 'opp';
     return { gid: s.gid, phase: s.phase, teams: s.teams, team: s.team, score: s.score, giver, role, myTeam: s.teams[0].includes(pid) ? 0 : 1,
       deadline: s.deadline, manche: s.manche, left: s.left.length + (s.word ? 1 : 0), total: s.cards.length,
-      word: s.phase === 'play' && role !== 'mate' ? s.word : null, found: s.results.filter((x) => x.r === 'ok').length,
+      word: s.phase === 'play' && (role === 'giver' || role === 'opp') ? s.word : null, found: s.results.filter((x) => x.r === 'ok').length,
       results: s.phase === 'recap' ? s.results : null, turn: s.turn };
+  },
+  tv(room, s) { return this.view(room, s, TV_PID); },
+  tvMount(root, g) {
+    return teamTv(root, g, { what: 'fait deviner', manche: (v) => { const R = CH_ROUNDS[v.manche]; return R ? `${R.emoji} Manche ${v.manche + 1}/3 · ${R.name.split(': ')[1] || R.name} · 🎩 ${v.left} carte${v.left > 1 ? 's' : ''}` : ''; } });
   },
   mount(root, g) {
     const main = h('div', { class: 'col' });
@@ -296,7 +356,7 @@ export const chapeauOnline = {
           const w = v.score[0] === v.score[1] ? -1 : v.score[0] > v.score[1] ? 0 : 1;
           parts.push(h('div', { class: 'center' }, h('div', { class: 'hero-emo' }, '🏆'), h('h2', null, w < 0 ? 'Égalité !' : `${TEAMS[w].emo} ${TEAMS[w].name} gagne !`)),
             w >= 0 ? h('p', { class: 'center' }, v.myTeam === w ? 'Bravo ! 🎉' : `Ton équipe perd : ${sip(1)} chacun !`) : null, g.hostBar());
-          if (lastKey !== 'end') sfx.fanfare();
+          if (lastKey !== 'end') celebrate();
           lastKey = 'end';
           main.replaceChildren(...parts);
           return;
@@ -392,6 +452,49 @@ export const loupOnline = {
   },
   tick(room, s) { return s.silent ? silentTick(room, s) : false; },
   onLeave(room, s) { if (s.silent) silentLeave(room, s); },
+  // Écran télé : le script du meneur en grand (nuit sombre, jour lumineux) et le village (rôles des morts révélés).
+  tv(room, s) { return this.view(room, s, TV_PID); },
+  tvMount(root, g) {
+    const wrap = h('div', { class: 'tv-loup' });
+    const dayN = h('div', { class: 'day-n' });
+    const script = h('div', { class: 'script' });
+    const banner = h('div', { class: 'tv-win hidden' });
+    const village = h('div', { class: 'tv-village' });
+    wrap.append(dayN, script, banner, village);
+    root.append(wrap);
+    let lastStep = null;
+    const els = { wrap, dayN, script, banner, village, key: null }; // mode sans parler (silentTv de loupmuet.js)
+    return {
+      update(r, v) {
+        if (v.silent) { silentTv(els, v, g); return; }
+        const day = v.step >= 4;
+        wrap.classList.toggle('day', day);
+        setText(dayN, `🎙️ Meneur : ${g.nameOf(r.host)} · ${day ? 'Jour' : 'Nuit'} ${v.day}`);
+        const stepKey = v.gid + ':' + v.day + ':' + v.step + ':' + v.over;
+        if (stepKey !== lastStep) {
+          setText(script, v.over ? '🏁 La partie est finie\u00a0: voici tous les rôles\u00a0!' : NIGHT[v.step]);
+          script.style.animation = 'none'; void script.offsetWidth; script.style.animation = '';
+          if (lastStep) (day ? sfx.go : sfx.swoosh)();
+          lastStep = stepKey;
+        }
+        let win = null;
+        if (v.over && v.wolves) {
+          const aliveW = v.wolves.filter((p) => v.alive[p]).length;
+          const aliveAll = v.players.filter((p) => v.alive[p]).length;
+          win = aliveW === 0 ? '🎉 Le village a gagné !' : aliveW >= aliveAll - aliveW ? '🐺 Les loups-garous ont gagné !' : null;
+        }
+        banner.classList.toggle('hidden', !win);
+        setText(banner, win || '');
+        village.replaceChildren(...v.players.map((p) => {
+          const R = v.roles[p] ? ROLES[v.roles[p]] : null;
+          return h('div', { class: 'tv-villager' + (v.alive[p] ? '' : ' dead') },
+            h('span', { class: 'e' }, R ? R.emoji : (v.alive[p] ? '🙂' : '💀')), h('span', null, g.nameOf(p) + (v.alive[p] ? '' : ' ✝')), R ? h('span', { class: 'r' }, R.name) : null);
+        }));
+      },
+      destroy() {},
+    };
+  },
+
   view(room, s, pid) {
     if (s.silent) return silentView(room, s, pid);
     const host = pid === room.host;
@@ -406,7 +509,7 @@ export const loupOnline = {
   mount(root, g) {
     const main = h('div', { class: 'col' });
     root.append(main);
-    let shown = false, lastGid = null, mute = null;
+    let shown = false, lastGid = null, mute = null, turned = false; // turned : la carte de rôle vient d'être touchée (elle se retourne)
     return {
       update(r, v) {
         // Mode sans parler : affichage à part (l'appli est le meneur).
@@ -433,11 +536,12 @@ export const loupOnline = {
         }
         const R = v.myRole ? ROLES[v.myRole] : null;
         const roleCard = R ? h('button', {
-          class: 'role-card loup-secret' + (shown ? '' : ' hidden-role'), style: shown ? { '--g1': R.colors[0], '--g2': R.colors[1], width: '100%' } : { width: '100%' }, // caché : couleur neutre (sinon elle trahit le rôle)
-          onclick: () => { shown = !shown; sfx.pop(); this.update(r, v); },
+          class: 'role-card loup-secret' + (shown ? '' : ' hidden-role') + (turned ? ' reveal-in' : ''), style: shown ? { '--g1': R.colors[0], '--g2': R.colors[1], width: '100%' } : { width: '100%' }, // caché : couleur neutre (sinon elle trahit le rôle)
+          onclick: () => { shown = !shown; turned = true; sfx.card(); this.update(r, v); },
         }, shown ? [h('div', { class: 'emo' }, R.emoji), h('h2', null, R.name), h('p', null, R.desc),
           v.myRole === 'loup' && v.wolves.length > 1 ? h('p', null, h('b', null, `Tes complices : ${v.wolves.filter((p) => p !== g.me).map((p) => g.nameOf(p)).join(', ')}`)) : null,
           h('p', { class: 'small' }, 'Touche pour cacher')] : [h('div', { class: 'emo' }, '🂠'), h('h2', null, 'Ton rôle secret'), h('p', null, 'Touche pour le voir… sans que les autres regardent !')]) : h('p', { class: 'center muted' }, 'Tu observes la partie.');
+        turned = false;
         main.replaceChildren(
           h('p', { class: 'center muted' }, `🎙️ Meneur : ${g.nameOf(r.host)} · Jour ${v.day}`),
           v.alive[g.me] === false ? h('div', { class: 'conn-banner' }, '✝ Tu es mort… Ne dis plus rien, mais tu peux suivre la partie !') : null,

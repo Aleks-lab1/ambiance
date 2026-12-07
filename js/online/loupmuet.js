@@ -2,7 +2,7 @@
 // Nuit : les loups choisissent une victime (et s'écrivent en secret), la voyante espionne, le docteur protège.
 // Jour : on discute par écrit puis on vote. Le chasseur emporte quelqu'un en mourant.
 // Utilisé par loupOnline (equipes.js) quand le réglage `silent` est activé.
-import { h, uid, shuffle, pick, seg } from '../ui.js';
+import { h, uid, shuffle, pick, seg, setText } from '../ui.js';
 import { sfx, buzz } from '../sfx.js';
 import { ROLES } from '../games/loup.js';
 import { activePids, addScore, isOn, timerPill, patchChildren, textForm } from './kit.js';
@@ -192,6 +192,56 @@ export function silentView(room, s, pid) {
   return v;
 }
 
+const roleName = (role) => `${ROLES[role].emoji} ${ROLES[role].name}`;
+
+/** Une nouvelle du village en phrase (« Tu » pour soi-même). */
+function newsText(ev, me, nm) {
+  const self = ev.pid === me;
+  if (ev.k === 'kill') {
+    if (ev.how === 'night') return self ? `🌅 Tu as été dévoré(e) cette nuit… Ton rôle : ${roleName(ev.role)}.` : `🌅 Cette nuit, ${nm(ev.pid)} a été dévoré(e). Son rôle : ${roleName(ev.role)}.`;
+    if (ev.how === 'day') return self ? `🗳️ Le village t'a éliminé(e). Ton rôle : ${roleName(ev.role)}.` : `🗳️ Le village a éliminé ${nm(ev.pid)}. Son rôle : ${roleName(ev.role)}.`;
+    return `🏹 Le chasseur ${ev.by === me ? '(toi)' : nm(ev.by)} emporte ${self ? 'toi' : nm(ev.pid)} dans la tombe. Rôle : ${roleName(ev.role)}.`;
+  }
+  if (ev.k === 'saved') return '🩺 Les loups ont attaqué… mais le docteur a sauvé la victime. Personne n\'est mort !';
+  if (ev.k === 'calm') return '🌅 Nuit calme : personne n\'est mort.';
+  if (ev.k === 'tie') return '🤝 Égalité au vote : personne n\'est éliminé aujourd\'hui.';
+  return '🤷 Personne n\'a voté : personne n\'est éliminé aujourd\'hui.';
+}
+
+/**
+ * Écran télé (vue d'un spectateur : aucun secret) : la phase en grand, la dernière nouvelle, les votes du jour
+ * et le village. `els` = éléments de l'écran télé du Loup-garou (equipes.js), gardés d'une mise à jour à l'autre.
+ */
+export function silentTv(els, v, g) {
+  const { wrap, dayN, script, banner, village } = els;
+  const nm = (p) => g.nameOf(p);
+  wrap.classList.toggle('day', v.phase !== 'night');
+  setText(dayN, `🤖 L'appli est le meneur · ${v.phase === 'night' ? 'Nuit' : 'Jour'} ${v.day}`);
+  const key = `${v.gid}:${v.phase}:${v.day}`;
+  if (key !== els.key) {
+    setText(script, v.phase === 'night' ? '🌙 La nuit tombe… Chacun agit en secret sur son téléphone.'
+      : v.phase === 'day' ? '☀️ Le village discute par écrit et vote sur les téléphones !'
+        : v.phase === 'hunter' ? `🏹 Le chasseur ${nm(v.hunter)} choisit qui il emporte…`
+          : '🏁 La partie est finie : voici tous les rôles !');
+    script.style.animation = 'none'; void script.offsetWidth; script.style.animation = '';
+    if (els.key) (v.phase === 'night' ? sfx.swoosh : sfx.go)();
+    els.key = key;
+  }
+  const last = v.news && v.news[v.news.length - 1];
+  const win = v.phase === 'end' ? (v.winner === 'loups' ? '🐺 Les loups-garous ont gagné !' : '🎉 Le village a gagné !') : '';
+  const txt = win || (last ? newsText(last, null, nm) : '');
+  banner.classList.toggle('hidden', !txt);
+  setText(banner, txt);
+  const votes = {};
+  if (v.votes) for (const t of Object.values(v.votes)) votes[t] = (votes[t] || 0) + 1;
+  village.replaceChildren(...v.players.map((p) => {
+    const R = v.roles[p] ? ROLES[v.roles[p]] : null;
+    return h('div', { class: 'tv-villager' + (v.alive[p] ? '' : ' dead') },
+      h('span', { class: 'e' }, R ? R.emoji : (v.alive[p] ? '🙂' : '💀')), h('span', null, nm(p) + (v.alive[p] ? '' : ' ✝')),
+      R ? h('span', { class: 'r' }, R.name) : null, votes[p] ? h('span', { class: 'r' }, `🗳️ ${votes[p]}`) : null);
+  }));
+}
+
 // ---------------- Affichage ----------------
 export function silentMount(main, g) {
   const tp = timerPill(g);
@@ -203,23 +253,12 @@ export function silentMount(main, g) {
   const nm = (p) => g.nameOf(p);
   const R = (role) => `${ROLES[role].emoji} ${ROLES[role].name}`;
 
-  function newsText(ev, me) {
-    const self = ev.pid === me;
-    if (ev.k === 'kill') {
-      if (ev.how === 'night') return self ? `🌅 Tu as été dévoré(e) cette nuit… Ton rôle : ${R(ev.role)}.` : `🌅 Cette nuit, ${nm(ev.pid)} a été dévoré(e). Son rôle : ${R(ev.role)}.`;
-      if (ev.how === 'day') return self ? `🗳️ Le village t'a éliminé(e). Ton rôle : ${R(ev.role)}.` : `🗳️ Le village a éliminé ${nm(ev.pid)}. Son rôle : ${R(ev.role)}.`;
-      return `🏹 Le chasseur ${ev.by === me ? '(toi)' : nm(ev.by)} emporte ${self ? 'toi' : nm(ev.pid)} dans la tombe. Rôle : ${R(ev.role)}.`;
-    }
-    if (ev.k === 'saved') return '🩺 Les loups ont attaqué… mais le docteur a sauvé la victime. Personne n\'est mort !';
-    if (ev.k === 'calm') return '🌅 Nuit calme : personne n\'est mort.';
-    if (ev.k === 'tie') return '🤝 Égalité au vote : personne n\'est éliminé aujourd\'hui.';
-    return '🤷 Personne n\'a voté : personne n\'est éliminé aujourd\'hui.';
-  }
+  const newsOf = (ev, me) => newsText(ev, me, nm);
 
   function fillChat(el, list, me) {
     const near = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
     el.replaceChildren(...(list.length ? list.map((m) => (m.sys
-      ? h('div', { class: 'm sys' }, newsText(m.sys, me))
+      ? h('div', { class: 'm sys' }, newsOf(m.sys, me))
       : h('div', { class: 'm' + (m.pid === me ? ' priv' : '') }, h('b', null, (m.pid === me ? 'Toi' : nm(m.pid)) + ' : '), m.t)))
       : [h('div', { class: 'm sys' }, 'Aucun message pour l\'instant.')]));
     if (near || list.length < 6) el.scrollTop = el.scrollHeight;
@@ -256,7 +295,7 @@ export function silentMount(main, g) {
     if (Ro && !alive && v.phase !== 'end') parts.push(h('div', { class: 'conn-banner' }, '✝ Tu es mort : tu peux lire, mais plus écrire ni voter.'));
 
     // Dernières nouvelles
-    if (v.news.length && v.phase !== 'night') parts.push(h('div', { class: 'panel col' }, v.news.map((ev) => h('b', null, newsText(ev, me)))));
+    if (v.news.length && v.phase !== 'night') parts.push(h('div', { class: 'panel col' }, v.news.map((ev) => h('b', null, newsOf(ev, me)))));
 
     if (v.phase === 'night') {
       if (alive && v.myRole === 'loup') {

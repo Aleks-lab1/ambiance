@@ -2,12 +2,16 @@
 // Architecture : l'hôte garde l'état complet du jeu. Les clients envoient des
 // actions ; l'hôte les applique puis diffuse à chacun SA vue de l'état
 // (filtrée : par ex. le mot à dessiner n'est envoyé qu'au dessinateur).
-import { h, toast, modal, confirmBox, uid, chip, toggleRow } from '../ui.js';
+import { h, toast, modal, confirmBox, uid, chip, setText, toggleRow } from '../ui.js';
 import { getName, setName, get, set } from '../store.js';
 import { CONFIG } from '../config.js';
-import { ONLINE_GAMES, onlineGame } from './games.js';
+import { cat, loadGames, onlineGame, localIdOf } from './catalogue.js';
+import { FILTERS, gameById } from '../games/index.js';
+import { gameColors } from '../themes.js';
 import { RelayHub, relayConnect } from './relay.js';
+import { pack, unpack, shiftTimes, saveHost, loadHost, clearHost, saveSeat, loadSeat, clearSeat, resumeText } from './save.js';
 import { sfx, buzz } from '../sfx.js';
+import { createTvUi } from './tv.js';
 import { isSilent, setSilent, hiddenOnlineWhenSilent } from '../silent.js';
 
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
@@ -38,11 +42,34 @@ function peerOptions() {
   return o;
 }
 
+// Cet onglet fait tourner une partie (code) : si la page se recharge (Safari qui la recharge au retour dans
+// l'appli, rechargement involontaire…), la partie reprend toute seule, sans passer par « Reprendre ».
+const HOSTING = 'ambiance:hosting';
+const setHosting = (code) => { try { if (code) sessionStorage.setItem(HOSTING, code); else sessionStorage.removeItem(HOSTING); } catch { /* */ } };
+const getHosting = () => { try { return sessionStorage.getItem(HOSTING); } catch { return null; } };
+
 function myPid() {
   let pid = null;
   try { pid = sessionStorage.getItem('ambiance:pid'); } catch { /* ignore */ }
   if (!pid) { pid = uid(); try { sessionStorage.setItem('ambiance:pid', pid); } catch { /* ignore */ } }
   return pid;
+}
+
+/** Identifiant de l'écran télé (distinct de celui du joueur sur le même appareil). */
+function tvPid() {
+  let pid = null;
+  try { pid = sessionStorage.getItem('ambiance:tvpid'); } catch { /* ignore */ }
+  if (!pid) { pid = 'tv-' + uid(); try { sessionStorage.setItem('ambiance:tvpid', pid); } catch { /* ignore */ } }
+  return pid;
+}
+
+const joinUrl = (code) => location.origin + location.pathname + location.search + '#/join/' + code;
+/** Dessine le QR code d'un lien dans `el` (SVG qui suit la taille de l'élément). */
+function drawQr(el, url) {
+  loadScript('vendor/qrcode.js', 'qrcode').then((qrcode) => {
+    const q = qrcode(0, 'M'); q.addData(url); q.make();
+    el.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+  }).catch(() => el.remove());
 }
 
 function openPeer(Peer, id) {
@@ -55,6 +82,24 @@ function openPeer(Peer, id) {
     peer.on('open', onOpen);
     peer.on('error', onErr);
   });
+}
+
+/**
+ * Ouvre une adresse PeerJS sans faire attendre l'écran : si le serveur public de connexion directe ne répond pas
+ * en `ms`, on continue sans lui (le relais marche toujours) et `late` donne le pair s'il finit par répondre.
+ * → { peer } | { error } | { late: Promise<peer> }
+ */
+function quickPeer(Peer, id, ms = 4000) {
+  const attempt = openPeer(Peer, id);
+  return Promise.race([
+    attempt.then((peer) => ({ peer }), (error) => ({ error })),
+    new Promise((ok) => setTimeout(() => ok({ late: attempt }), ms)),
+  ]);
+}
+
+/** Pair PeerJS arrivé en retard : branché sur l'hôte s'il n'en a toujours pas, sinon on réessaie plus tard. */
+function lateAttach(host, late, Peer) {
+  late.then((p) => { if (host.dead || host.peer) { try { p.destroy(); } catch { /* */ } } else host.attachPeer(p); }, () => host.retryPeer(Peer));
 }
 
 function errText(e) {
@@ -70,24 +115,112 @@ function errText(e) {
 // HÔTE
 // =====================================================================
 class Host {
-  constructor(peer, code, me, deliver) {
-    this.peer = peer;
+  // saved : partie enregistrée dans le téléphone (save.js) à reprendre, ou rien pour une nouvelle partie.
+  // tvHost : cet appareil est la télé du TV Mode. Il fait tourner la partie mais n'est pas un joueur : le chef
+  // (room.host, qui choisit les jeux et a les boutons « hôte » des jeux) est le premier téléphone arrivé.
+  constructor(peer, code, me, deliver, saved, { tvHost = false } = {}) {
+    this.peer = null;
     this.code = code;
     this.me = me;
+    this.tvHost = !!(tvHost || (saved && saved.room && saved.room.tvHost));
+    this.self = this.tvHost ? null : me.pid; // joueur de cet appareil (aucun pour la télé)
     this.deliver = deliver; // livre un message à l'interface locale de l'hôte
-    this.room = { code, host: me.pid, pick: null, players: [{ pid: me.pid, name: me.name, score: 0, on: true }], game: null, silent: isSilent() };
+    this.room = this.tvHost
+      ? { code, host: null, pick: null, players: [], game: null, votes: {}, tvHost: true, silent: isSilent() }
+      : { code, host: me.pid, pick: null, players: [{ pid: me.pid, name: me.name, score: 0, on: true }], game: null, votes: {}, silent: isSilent() };
     this.conns = new Map();
+    this.tvs = new Map(); // écrans télé (pid → connexion) : ni joueurs, ni secrets, juste la vue publique
     this.mod = null;
     this.gs = null;
+    this.leaving = new Map(); // pid -> minuteur : joueur dont la connexion vient de tomber, pas encore compté comme parti
+    this.wokeUntil = 0;
+    if (saved) this.restore(saved);
     this.iv = setInterval(() => this.tick(), 250);
     this.hb = setInterval(() => this.heartbeat(), 4000);
-    if (peer) {
-      peer.on('connection', (conn) => this.attach(conn));
-      peer.on('disconnected', () => { if (!this.dead) setTimeout(() => { try { if (!this.dead && peer.disconnected) peer.reconnect(); } catch { /* */ } }, 1500); });
-      peer.on('error', (e) => console.warn('peer host error', e && e.type));
-    }
+    if (peer) this.attachPeer(peer);
     // Les joueurs dont la connexion directe échoue arrivent par le relais.
-    this.hub = new RelayHub(code, (conn) => this.attach(conn));
+    this.hub = new RelayHub(code, (conn) => this.attach(conn), (back) => this.resend(back));
+    // La partie est enregistrée dans le téléphone : si l'appli est fermée (téléphone verrouillé, appli
+    // tuée, page rechargée…), l'hôte la reprend au même point. Enregistrement immédiat quand on quitte l'écran.
+    // Les joueurs sont prévenus tout de suite (« Alice a quitté l'appli un instant… »).
+    this.onHide = () => {
+      if (this.dead) return;
+      if (document.visibilityState === 'hidden') { this.saveNow(); this.away(false); } else { this.recheck(); this.broadcast(); }
+    };
+    this.onOnline = () => { if (!this.dead) this.recheck(); };
+    window.addEventListener('online', this.onOnline);
+    this.onPageHide = () => { if (this.dead) return; this.saveNow(); this.away(true); };
+    document.addEventListener('visibilitychange', this.onHide);
+    window.addEventListener('pagehide', this.onPageHide);
+    this.saveNow();
+  }
+
+  attachPeer(peer) {
+    this.peer = peer;
+    this.Peer = peer.constructor;
+    peer.on('connection', (conn) => this.attach(conn));
+    peer.on('disconnected', () => { if (!this.dead) setTimeout(() => { try { if (!this.dead && peer.disconnected) peer.reconnect(); } catch { /* */ } }, 1500); });
+    peer.on('error', (e) => console.warn('peer host error', e && e.type));
+  }
+
+  /** Reprise : l'adresse directe est encore réservée par l'ancienne session. On réessaie en fond (le relais marche déjà). */
+  // On réessaie toute la soirée (de plus en plus espacé) : le serveur public de connexion directe a des ratés.
+  retryPeer(Peer, n = 0) {
+    if (this.dead || this.peer || this.peerT) return;
+    this.Peer = Peer;
+    this.peerT = setTimeout(async () => {
+      try {
+        const peer = await openPeer(Peer, CONFIG.idPrefix + this.code);
+        this.peerT = null;
+        if (this.dead || this.peer) { try { peer.destroy(); } catch { /* */ } return; }
+        this.attachPeer(peer);
+      } catch { this.peerT = null; this.retryPeer(Peer, n + 1); }
+    }, Math.min(30000, 5000 + 2500 * n));
+  }
+
+  /** Reprend une partie enregistrée : joueurs, scores, jeu en cours (minuteurs décalés de la durée de la coupure). */
+  restore(saved) {
+    const r = unpack(saved.room);
+    r.code = this.code;
+    if (this.self) r.host = this.self; // en TV Mode, le chef reste celui d'avant
+    r.votes = r.votes || {};
+    for (const p of r.players) if (p.pid === this.self) p.on = true;
+    this.room = r;
+    // Les joueurs qui étaient là ont un moment pour revenir avant d'être comptés comme partis.
+    this.graceUntil = Date.now() + (CONFIG.rejoinGrace || 45000);
+    const mod = r.game && onlineGame(r.game.type);
+    this.resumedGame = false;
+    if (mod && saved.game && saved.game.gs) {
+      try {
+        const gs = shiftTimes(unpack(saved.game.gs), saved.at, Date.now() - saved.at);
+        if (mod.restore) mod.restore(r, gs, this.api);
+        this.mod = mod;
+        this.gs = gs;
+        this.resumedGame = true;
+      } catch (e) { console.warn('reprise du jeu impossible', e); }
+    }
+    if (!this.resumedGame) { r.game = null; this.mod = null; this.gs = null; }
+  }
+
+  /** gone : la page se ferme (rechargement, appli tuée) ; sinon l'appli passe juste en arrière-plan. */
+  away(gone) { for (const c of [...this.conns.values(), ...this.tvs.values()]) this.safeSend(c, { t: 'away', gone }); }
+
+  scheduleSave() {
+    if (this.saveT || this.dead) return;
+    this.saveT = setTimeout(() => { this.saveT = null; this.saveNow(); }, 1000);
+  }
+
+  saveNow() {
+    if (this.dead) return;
+    clearTimeout(this.saveT); this.saveT = null;
+    let game = null;
+    if (this.room.game && this.mod) {
+      let gs = null;
+      try { gs = pack(this.gs); } catch (e) { if (!this.packWarned) { this.packWarned = true; console.warn('partie non enregistrable', e.message); } }
+      game = { gs, label: `${this.mod.emoji} ${this.mod.name}` };
+    }
+    this.lastSave = Date.now();
+    saveHost({ code: this.code, room: pack(this.room), game, n: this.room.players.length });
   }
 
   get api() {
@@ -110,9 +243,18 @@ class Host {
     if (!m || typeof m !== 'object') return;
     if (m.t === 'ping') { this.safeSend(conn, { t: 'pong' }); return; }
     if (m.t === 'hello') {
-      const pid = String(m.pid || '').slice(0, 40);
-      if (!pid || pid === this.room.host) return;
+      let pid = String(m.pid || '').slice(0, 40);
+      if (!pid || pid === this.self) return;
+      if (m.tv) { this.addTv(conn, pid); return; }
       let p = this.room.players.find((x) => x.pid === pid);
+      if (!p) {
+        // Même prénom qu'un joueur parti (appli rouverte depuis un autre onglet, Safari → appli installée…) :
+        // c'est sûrement lui, il retrouve sa place et ses points. « Parti » = sans connexion, même s'il n'est
+        // pas encore compté comme parti (on lui laisse quelques secondes pour revenir, voir onClose).
+        const nm = cleanName(m.name).toLowerCase();
+        p = this.room.players.find((x) => x.pid !== this.self && x.name.toLowerCase() === nm && !this.conns.has(x.pid) && (!x.on || this.leaving.has(x.pid) || this.graceUntil)) || null;
+        if (p) pid = p.pid;
+      }
       if (!p) {
         if (this.room.players.length >= CONFIG.maxPlayers) {
           this.safeSend(conn, { t: 'bye', reason: 'La partie est complète.' });
@@ -131,38 +273,155 @@ class Host {
         if (!p.on) this.toastAll(`🔌 ${p.name} est de retour`, pid);
         p.on = true;
       }
+      if (this.leaving.has(pid)) { clearTimeout(this.leaving.get(pid)); this.leaving.delete(pid); }
       const old = this.conns.get(pid);
       if (old && old !== conn) { old._replaced = true; try { old.close(); } catch { /* */ } }
       conn._pid = pid;
       this.conns.set(pid, conn);
+      this.ensureLeader();
       this.safeSend(conn, { t: 'welcome', pid, name: p.name });
       this.broadcast();
       if (this.room.game && this.mod.onSync) this.mod.onSync(this.room, this.gs, pid, this.api);
       return;
     }
     if (m.t === 'act' && conn._pid && this.conns.get(conn._pid) === conn) this.handle(conn._pid, m.a);
+    if (m.t === 'leave') conn._left = true; // le joueur quitte exprès : compté comme parti tout de suite
+  }
+
+  /** Un écran télé se branche : il reçoit la vue publique (jamais les secrets d'un joueur). */
+  addTv(conn, pid) {
+    const old = this.tvs.get(pid);
+    if (old && old !== conn) { old._replaced = true; try { old.close(); } catch { /* */ } }
+    conn._pid = pid;
+    conn._tv = true;
+    this.tvs.set(pid, conn);
+    this.safeSend(conn, { t: 'welcome', pid, tv: true });
+    // Le dessin en cours (seulement pour les jeux qui le montrent à la télé).
+    if (this.room.game && this.mod && this.mod.tvRelay && this.mod.onSync) { try { this.mod.onSync(this.room, this.gs, pid, this.api); } catch (e) { console.error(e); } }
+    this.broadcast();
   }
 
   onClose(conn) {
     if (conn._replaced || conn._closed) return;
     conn._closed = true;
+    if (conn._tv) {
+      if (this.tvs.get(conn._pid) === conn) { this.tvs.delete(conn._pid); this.broadcast(); }
+      return;
+    }
     const pid = conn._pid;
     if (!pid || this.conns.get(pid) !== conn) return;
     this.conns.delete(pid);
+    // Une connexion qui tombe revient souvent toute seule en quelques secondes (téléphone verrouillé un instant,
+    // Wi-Fi qui change, hôte qui sort de veille) : le joueur n'est compté comme parti que s'il ne revient pas.
+    if (conn._left) this.markGone(pid);
+    else if (!this.leaving.has(pid)) this.laterGone(pid, Math.max(12000, this.wokeUntil - Date.now()));
+  }
+
+  laterGone(pid, wait) {
+    clearTimeout(this.leaving.get(pid));
+    const t = setTimeout(() => {
+      this.napCheck(); // la page sort peut-être de veille : wake() a alors repoussé ce départ
+      if (this.leaving.get(pid) !== t) return;
+      this.leaving.delete(pid);
+      if (!this.dead && !this.conns.has(pid)) this.markGone(pid);
+    }, wait);
+    this.leaving.set(pid, t);
+  }
+
+  /** Appelé par chaque minuteur : un trou de plus de 3 s = la page dormait (voir wake). */
+  napCheck() {
+    const now = Date.now();
+    const gap = this.lastAlive ? now - this.lastAlive : 0;
+    this.lastAlive = now;
+    if (gap > 3000) this.wake(gap - 250);
+  }
+
+  markGone(pid) {
     const p = this.room.players.find((x) => x.pid === pid);
-    if (p) {
-      p.on = false;
-      this.toastAll(`📴 ${p.name} s'est déconnecté`);
-      if (this.room.game && this.mod.onLeave) this.mod.onLeave(this.room, this.gs, pid, this.api);
-      this.broadcast();
+    if (!p || !p.on) return;
+    p.on = false;
+    this.toastAll(`📴 ${p.name} s'est déconnecté`);
+    if (this.room.game && this.mod && this.mod.onLeave) { try { this.mod.onLeave(this.room, this.gs, pid, this.api); } catch (e) { console.error(e); } }
+    this.ensureLeader();
+    this.broadcast();
+  }
+
+  /**
+   * La page a été mise en veille (appli en arrière-plan, écran éteint, télé en veille…) : plus aucun minuteur n'a
+   * tourné pendant `gap` ms. Personne n'est mis dehors pour ça : chacun a un délai pour se manifester, les
+   * minuteurs du jeu reprennent là où ils en étaient (comme une pause), et les connexions sont vérifiées.
+   */
+  wake(gap) {
+    const now = Date.now();
+    for (const c of [...this.conns.values(), ...this.tvs.values()]) c._seen = now;
+    this.wokeUntil = now + 45000;
+    for (const pid of [...this.leaving.keys()]) this.laterGone(pid, 45000);
+    if (this.graceUntil) this.graceUntil = Math.max(this.graceUntil, now + 45000);
+    if (this.room.game && this.gs && gap > 0) { try { shiftTimes(this.gs, now - gap, gap); } catch (e) { console.warn(e); } }
+    this.recheck();
+    this.broadcast();
+  }
+
+  /** Vérifie les liaisons vers le serveur de connexion directe et les relais (retour de veille, réseau revenu). */
+  recheck() {
+    if (this.dead) return;
+    this.hub.wake();
+    const peer = this.peer;
+    if (peer && peer.destroyed && this.Peer) { this.peer = null; this.retryPeer(this.Peer); }
+    else if (peer && peer.disconnected && Date.now() - (this.peerTry || 0) > 8000) {
+      this.peerTry = Date.now();
+      try { peer.reconnect(); } catch { /* */ }
     }
   }
 
+  /** TV Mode : il faut toujours un chef connecté (le premier arrivé ; s'il part, le suivant prend la relève). */
+  ensureLeader() {
+    if (!this.tvHost) return;
+    const cur = this.room.players.find((x) => x.pid === this.room.host);
+    if (cur && cur.on) return;
+    const next = this.room.players.find((x) => x.on);
+    if (!next || next.pid === this.room.host) return;
+    this.room.host = next.pid;
+    this.toastAll(`👑 ${next.name} est le chef : il choisit les jeux`);
+  }
+
   heartbeat() {
+    this.napCheck();
     const now = Date.now();
-    for (const conn of [...this.conns.values()]) {
+    // Liaison au serveur de connexion directe perdue (il coupe parfois) : on la rétablit, sinon les nouveaux venus
+    // et ceux qui reviennent ne pourraient plus se connecter qu'en relais.
+    if (this.peer && (this.peer.disconnected || this.peer.destroyed)) this.recheck();
+    for (const conn of [...this.conns.values(), ...this.tvs.values()]) {
       if (now - conn._seen > 16000) { try { conn.close(); } catch { /* */ } this.onClose(conn); }
     }
+    // Après une reprise : ceux qui ne sont pas revenus à temps sont comptés comme partis.
+    if (this.graceUntil && now > this.graceUntil) {
+      this.graceUntil = 0;
+      let changed = false;
+      for (const p of this.room.players) {
+        if (p.on && p.pid !== this.self && !this.conns.has(p.pid)) {
+          p.on = false; changed = true;
+          if (this.room.game && this.mod && this.mod.onLeave) { try { this.mod.onLeave(this.room, this.gs, p.pid, this.api); } catch (e) { console.error(e); } }
+        }
+      }
+      if (changed) { this.ensureLeader(); this.broadcast(); }
+    }
+    // TV Mode : un chef qui n'est plus connecté depuis 15 s (par ex. il n'est pas revenu après le rechargement
+    // de la télé) passe la main à un joueur connecté.
+    if (this.tvHost && this.room.host) {
+      if (this.conns.has(this.room.host)) this.leaderGone = 0;
+      else if (!this.leaderGone) this.leaderGone = now;
+      else if (now - this.leaderGone > 15000) {
+        const next = this.room.players.find((x) => x.on && this.conns.has(x.pid));
+        if (next) {
+          this.room.host = next.pid; this.leaderGone = 0;
+          this.toastAll(`👑 ${next.name} est le chef : il choisit les jeux`);
+          this.broadcast();
+        }
+      }
+    }
+    // Pendant un jeu, les minuteurs avancent sans forcément tout renvoyer : on enregistre régulièrement.
+    if (now - (this.lastSave || 0) > (this.room.game ? 4000 : 30000)) this.saveNow();
   }
 
   handle(pid, a) {
@@ -170,10 +429,26 @@ class Host {
     const isHost = pid === this.room.host;
     switch (a.type) {
       case 'lobby:pick':
-        if (isHost) { this.room.pick = a.game; this.broadcast(); }
+        if (isHost && !(this.room.silent && hiddenOnlineWhenSilent(a.game))) { this.room.pick = a.game; this.broadcast(); }
         return;
+      case 'lobby:vote': {
+        // Chaque joueur vote pour le jeu qu'il veut (toucher encore = retirer son vote). Le chef décide.
+        if (this.room.game || !this.room.players.some((x) => x.pid === pid)) return;
+        if (!a.game || !onlineGame(a.game) || this.room.votes[pid] === a.game || (this.room.silent && hiddenOnlineWhenSilent(a.game))) delete this.room.votes[pid];
+        else this.room.votes[pid] = a.game;
+        this.broadcast();
+        return;
+      }
       case 'lobby:silent':
-        if (isHost) { this.room.silent = !!a.v; this.broadcast(); }
+        // Mode « Sans parler » (le chef) : les jeux où il faut parler sont cachés, leurs votes retirés.
+        if (isHost && !this.room.game) {
+          this.room.silent = !!a.v;
+          if (this.room.silent) {
+            for (const [p, gid] of Object.entries(this.room.votes)) if (hiddenOnlineWhenSilent(gid)) delete this.room.votes[p];
+            if (this.room.pick && hiddenOnlineWhenSilent(this.room.pick)) this.room.pick = null;
+          }
+          this.broadcast();
+        }
         return;
       case 'lobby:start':
         if (isHost) this.startGame(a.game, a.settings);
@@ -185,11 +460,12 @@ class Host {
         if (isHost) { this.room.game = null; this.gs = null; this.mod = null; this.broadcast(); }
         return;
       case 'kick':
-        if (isHost && a.pid && a.pid !== this.room.host) {
+        if (isHost && a.pid && a.pid !== pid && a.pid !== this.self) {
           const c = this.conns.get(a.pid);
           if (c) { c._replaced = true; this.safeSend(c, { t: 'bye', reason: 'L\'hôte t\'a retiré de la partie.' }); setTimeout(() => { try { c.close(); } catch { /* */ } }, 400); }
           this.conns.delete(a.pid);
           this.room.players = this.room.players.filter((p) => p.pid !== a.pid);
+          delete this.room.votes[a.pid];
           if (this.room.game && this.mod.onLeave) this.mod.onLeave(this.room, this.gs, a.pid, this.api);
           this.broadcast();
         }
@@ -206,8 +482,13 @@ class Host {
   startGame(type, settings) {
     const mod = onlineGame(type);
     if (!mod) return;
+    // Jeux réservés au TV Mode (tvOnly) : c'est la télé qui doit faire tourner la partie.
+    if (mod.tvOnly && !this.room.tvHost) {
+      this.sendTo(this.room.host, { t: 'toast', msg: `📺 ${mod.name} se joue en TV Mode : c'est la télé qui crée le salon.` });
+      return;
+    }
     if (this.room.silent && hiddenOnlineWhenSilent(type)) {
-      this.sendTo(this.room.host, { t: 'toast', msg: 'Ce jeu se joue à voix haute : désactive le mode sans parler pour y jouer.' });
+      this.sendTo(this.room.host, { t: 'toast', msg: `🤫 ${mod.name} se joue à voix haute : désactive le mode sans parler pour y jouer.` });
       return;
     }
     const active = this.room.players.filter((p) => p.on);
@@ -218,6 +499,8 @@ class Host {
     // On retire les joueurs partis depuis longtemps.
     this.room.players = this.room.players.filter((p) => p.on);
     this.room.players.forEach((p) => { p.score = 0; });
+    this.room.votes = {};
+    this.ensureLeader();
     // Mode sans parler : le jeu reçoit `silent` dans ses réglages (version écrite).
     const s = { ...mod.defaults, ...(settings || {}), silent: !!this.room.silent };
     this.mod = mod;
@@ -228,18 +511,65 @@ class Host {
   }
 
   tick() {
+    this.napCheck();
     if (this.room.game && this.mod && this.mod.tick) {
       try { if (this.mod.tick(this.room, this.gs, this.api)) this.broadcast(); } catch (e) { console.error(e); }
     }
+    if (this.room.game && this.mod && this.mod.frame && !this.raf) this.startFrames();
+  }
+
+  /**
+   * Jeux en temps réel (mod.frame, ex. Dans la foule) : la partie avance à chaque image de l'écran, pas
+   * seulement 4 fois par seconde. frame(room, s, dt, api) renvoie true quand il faut renvoyer la vue à tous.
+   * La boucle s'arrête d'elle-même quand le jeu change (et se met en pause quand la page est cachée).
+   */
+  startFrames() {
+    let last = performance.now();
+    const loop = (ts) => {
+      if (this.dead || !this.room.game || !this.mod || !this.mod.frame) { this.raf = 0; return; }
+      this.raf = requestAnimationFrame(loop);
+      const dt = Math.min(0.05, Math.max(0, (ts - last) / 1000));
+      last = ts;
+      try { if (this.mod.frame(this.room, this.gs, dt, this.api)) this.broadcast(); } catch (e) { console.error(e); }
+    };
+    this.raf = requestAnimationFrame(loop);
   }
 
   viewFor(pid) {
     const r = this.room;
     return {
-      code: r.code, host: r.host, pick: r.pick, silent: !!r.silent,
+      code: r.code, host: r.host, pick: r.pick, tvs: this.tvs.size, tvHost: !!r.tvHost, votes: r.votes || {}, silent: !!r.silent,
       players: r.players.map((p) => ({ pid: p.pid, name: p.name, score: p.score, on: p.on })),
       game: r.game ? { type: r.game.type, settings: r.game.settings, v: this.mod.view(r, this.gs, pid) } : null,
     };
+  }
+
+  /**
+   * Vue de la télé : uniquement ce que tout le monde a le droit de voir. Un jeu qui a un écran télé fournit
+   * tv(room, s) ; sinon la télé affiche un écran commun (jeu en cours, classement, podium à la fin).
+   */
+  viewForTv() {
+    const r = this.room;
+    let v = null;
+    if (r.game && this.mod) {
+      try { v = this.mod.tv ? this.mod.tv(r, this.gs) : { ended: !!this.gs && (this.gs.phase === 'end' || this.gs.over === true) }; } catch (e) { console.error(e); v = {}; }
+    }
+    return {
+      tv: true, code: r.code, host: r.host, pick: r.pick, tvs: this.tvs.size, tvHost: !!r.tvHost, votes: r.votes || {}, silent: !!r.silent,
+      players: r.players.map((p) => ({ pid: p.pid, name: p.name, score: p.score, on: p.on })),
+      game: r.game ? { type: r.game.type, special: !!(this.mod && this.mod.tv), v } : null,
+    };
+  }
+
+  /** Connexions par le relais qui reprennent (serveur revenu) : elles ont pu rater des messages, on renvoie l'écran. */
+  resend(back) {
+    if (this.dead) return;
+    const now = Date.now();
+    for (const c of back) {
+      c._seen = now;
+      if (c._tv) this.safeSend(c, { t: 'state', now, room: this.viewForTv() });
+      else if (c._pid && this.conns.get(c._pid) === c) this.safeSend(c, { t: 'state', now, room: this.viewFor(c._pid) });
+    }
   }
 
   safeSend(conn, msg) { try { if (conn.open) conn.send(msg); } catch (e) { console.warn('send', e); } }
@@ -247,32 +577,46 @@ class Host {
   broadcast() {
     const now = Date.now();
     for (const [pid, c] of this.conns) this.safeSend(c, { t: 'state', now, room: this.viewFor(pid) });
-    this.deliver({ t: 'state', now, room: this.viewFor(this.room.host) });
+    if (this.tvs.size) { const tv = this.viewForTv(); for (const c of this.tvs.values()) this.safeSend(c, { t: 'state', now, room: tv }); }
+    // Écran de cet appareil : la vue de son joueur, ou celle de la télé (TV Mode).
+    this.deliver({ t: 'state', now, room: this.self ? this.viewFor(this.self) : this.viewForTv() });
+    this.scheduleSave();
   }
 
   relay(op, except) {
     for (const [pid, c] of this.conns) if (pid !== except) this.safeSend(c, { t: 'draw', op });
-    if (except !== this.room.host) this.deliver({ t: 'draw', op });
+    // La télé ne reçoit le dessin que des jeux où il est public (Je dessine) : pas celui du Téléphone dessiné.
+    if (this.mod && this.mod.tvRelay) for (const c of this.tvs.values()) this.safeSend(c, { t: 'draw', op });
+    if (this.self ? except !== this.self : this.mod && this.mod.tvRelay) this.deliver({ t: 'draw', op });
   }
 
   sendTo(pid, msg) {
-    if (pid === this.room.host) { this.deliver(msg); return; }
-    const c = this.conns.get(pid);
+    if (pid && pid === this.self) { this.deliver(msg); return; }
+    const c = this.conns.get(pid) || this.tvs.get(pid);
     if (c) this.safeSend(c, msg);
   }
 
   toastAll(msg, except) {
-    for (const [pid, c] of this.conns) if (pid !== except) this.safeSend(c, { t: 'toast', msg });
-    if (except !== this.room.host) this.deliver({ t: 'toast', msg });
+    for (const [pid, c] of [...this.conns, ...this.tvs]) if (pid !== except) this.safeSend(c, { t: 'toast', msg });
+    if (!this.self || except !== this.self) this.deliver({ t: 'toast', msg });
   }
 
-  send(a) { this.handle(this.room.host, a); }
+  send(a) { if (this.self) this.handle(this.self, a); }
 
-  destroy() {
+  // keep = garder la partie enregistrée (fermeture involontaire) ; sinon l'hôte a quitté : plus rien à reprendre.
+  destroy(keep) {
+    if (keep) this.saveNow(); else clearHost();
     this.dead = true;
     clearInterval(this.iv);
     clearInterval(this.hb);
-    for (const c of this.conns.values()) this.safeSend(c, { t: 'bye', reason: 'L\'hôte a fermé la partie.' });
+    if (this.raf) cancelAnimationFrame(this.raf);
+    clearTimeout(this.saveT);
+    clearTimeout(this.peerT);
+    document.removeEventListener('visibilitychange', this.onHide);
+    window.removeEventListener('pagehide', this.onPageHide);
+    window.removeEventListener('online', this.onOnline);
+    for (const t of this.leaving.values()) clearTimeout(t);
+    for (const c of [...this.conns.values(), ...this.tvs.values()]) this.safeSend(c, { t: 'bye', reason: 'L\'hôte a fermé la partie.' });
     this.hub.destroy();
     setTimeout(() => { try { this.peer && this.peer.destroy(); } catch { /* */ } }, 400);
   }
@@ -310,10 +654,40 @@ class Client {
     this.ping = setInterval(() => {
       if (this.dead) return;
       if (this.conn && this.conn.open) { try { this.conn.send({ t: 'ping' }); } catch { /* */ } }
-      if (this.welcomed && Date.now() - this.lastMsg > 15000 && !this.rt) this.lost();
+      const quiet = Date.now() - this.lastMsg;
+      // L'hôte a prévenu qu'il quittait l'appli un instant : sa page dort, elle ne répond plus. On garde la
+      // connexion ouverte (elle repart souvent telle quelle à son retour) au lieu d'en ouvrir de nouvelles.
+      const waitHost = this.hostAway && this.conn && this.conn.open && quiet < 75000;
+      if (this.welcomed && quiet > 15000 && !this.rt && !waitHost) this.lost();
+      // Liaison au serveur de connexion directe perdue : on la rétablit (utile pour se reconnecter en direct).
+      if (this.peer && !this.useRelay && this.peer.disconnected && !this.peer.destroyed) { try { this.peer.reconnect(); } catch { /* */ } }
     }, 4000);
-    this.onVis = () => { if (document.visibilityState === 'visible' && this.welcomed && !(this.conn && this.conn.open)) this.lost(); };
+    // Retour dans l'appli (téléphone déverrouillé) ou retour du réseau : on vérifie tout de suite la connexion.
+    this.onVis = () => {
+      if (document.visibilityState !== 'visible' || !this.welcomed) return;
+      if (this.lostAt) this.lostAt = Date.now();
+      this.check();
+    };
+    this.onOnline = () => { if (this.welcomed) this.check(); };
     document.addEventListener('visibilitychange', this.onVis);
+    window.addEventListener('online', this.onOnline);
+  }
+
+  /** Connexion encore vivante ? Un « ping » doit avoir une réponse en quelques secondes, sinon on se reconnecte. */
+  check() {
+    if (this.dead || this.rt) return;
+    const conn = this.conn;
+    if (!(conn && conn.open)) { this.lost(); return; }
+    if (this.hostAway) return; // l'hôte dort : il ne répondra pas, inutile de tout recommencer
+    const sent = Date.now();
+    try { conn.send({ t: 'ping' }); } catch { /* */ }
+    if (conn.probe) conn.probe();
+    clearTimeout(this.checkT);
+    this.checkT = setTimeout(() => {
+      if (this.dead || this.conn !== conn || this.lastMsg >= sent || this.hostAway) return;
+      conn._stale = true; try { conn.close(); } catch { /* */ }
+      this.lost();
+    }, 5000);
   }
 
   connect() {
@@ -352,17 +726,24 @@ class Client {
       if (conn._stale || this.conn !== conn) { try { conn.close(); } catch { /* */ } return; }
       clearTimeout(timeout);
       this.lastMsg = Date.now();
-      conn.send({ t: 'hello', pid: this.me.pid, name: this.me.name });
+      conn.send({ t: 'hello', pid: this.me.pid, name: this.me.name, ...(this.me.tv ? { tv: true } : {}) });
     });
     conn.on('data', (m) => {
       this.lastMsg = Date.now();
       if (!m || typeof m !== 'object') return;
+      this.hostAway = m.t === 'away';
       if (m.t === 'welcome') {
-        this.welcomed = true; this.attempts = 0;
+        this.welcomed = true; this.attempts = 0; this.lostAt = 0;
         this.onStatus('online');
         if (this.firstResolve) { this.firstResolve(m); this.firstResolve = null; }
       }
       if (m.t === 'bye') { this.byeReason = m.reason; }
+      if (m.t === 'away') {
+        this.onStatus('away');
+        // La page de l'hôte se ferme : la connexion va tomber, on passe tout de suite en reconnexion.
+        if (m.gone) { setTimeout(() => { if (this.conn === conn && !this.dead) { conn._stale = true; try { conn.close(); } catch { /* */ } this.lost(); } }, 300); }
+        return;
+      }
       this.deliver(m);
     });
     conn.on('close', () => {
@@ -381,21 +762,29 @@ class Client {
 
   lost() {
     if (this.dead) return;
+    if (!this.lostAt) this.lostAt = Date.now();
     this.onStatus('reconnecting');
     this.retryLater();
   }
 
+  // On attend l'hôte jusqu'à CONFIG.hostWait (5 min) : son téléphone peut être verrouillé, ou il reprend la partie.
   retryLater() {
     if (this.dead || !this.welcomed || this.rt) return;
     this.attempts++;
-    if (this.attempts > 8) { this.onStatus('closed', 'Connexion à l\'hôte perdue.'); return; }
+    if (!this.lostAt) this.lostAt = Date.now();
+    if (Date.now() - this.lostAt > (CONFIG.hostWait || 300000)) {
+      this.onStatus('closed', `L'hôte ne répond plus. S'il reprend la partie, tu pourras la rejoindre avec le code ${this.code} : tu retrouveras tes points.`, true);
+      return;
+    }
+    // La connexion directe ne revient pas : l'hôte n'est peut-être plus joignable qu'en relais (partie reprise).
+    if (!this.useRelay && this.attempts >= 2) this.useRelay = true;
     this.onStatus('reconnecting');
     this.rt = setTimeout(() => {
       this.rt = null;
       if (this.dead) return;
       try { if (this.peer && !this.useRelay && this.peer.disconnected) this.peer.reconnect(); } catch { /* */ }
       this.open();
-    }, Math.min(800 * this.attempts, 5000));
+    }, Math.min(1000 * this.attempts, 5000));
   }
 
   send(a) {
@@ -408,7 +797,11 @@ class Client {
     this.dead = true;
     clearInterval(this.ping);
     clearTimeout(this.rt);
+    clearTimeout(this.checkT);
     document.removeEventListener('visibilitychange', this.onVis);
+    window.removeEventListener('online', this.onOnline);
+    // On part exprès : l'hôte le sait tout de suite (sinon il attendrait notre retour quelques secondes).
+    try { if (this.conn && this.conn.open) this.conn.send({ t: 'leave' }); } catch { /* */ }
     try { this.conn && this.conn.close(); } catch { /* */ }
     setTimeout(() => { try { this.peer && this.peer.destroy(); } catch { /* */ } }, 200);
   }
@@ -419,7 +812,13 @@ class Client {
 // =====================================================================
 export function start(ctx) {
   const { root, opts } = ctx;
-  const me = { pid: myPid(), name: getName() };
+  // Écran télé : rejoint la partie comme un écran (pas comme un joueur), affiche la vue publique en grand.
+  const tvMode = !!opts.tv;
+  const me = tvMode ? { pid: tvPid(), name: 'Écran télé', tv: true } : { pid: myPid(), name: getName() };
+  let tvUi = null;
+  let tvHostMode = false; // cet appareil est la télé du TV Mode et fait tourner la partie
+  const asTv = () => { tvHostMode = true; Object.assign(me, { pid: tvPid(), name: 'Écran télé', tv: true }); };
+  const isLeader = () => !!room && !!me.pid && room.host === me.pid; // le chef : choisit les jeux, a les boutons « hôte »
   let net = null;
   let isHost = false;
   let room = null;
@@ -428,18 +827,14 @@ export function start(ctx) {
   let viewType = null;
   let lobby = null;      // éléments du salon
   let status = 'online';
+  let hostAway = false; // l'hôte a prévenu qu'il quittait l'appli
   const pendingDraw = [];
   const pendingMsgs = [];
 
   // ---------- Écran d'entrée ----------
   function entry(msg) {
     ctx.setGuard(null);
-    const nameIn = h('input', { class: 'input', placeholder: 'Ton prénom', maxlength: '16', value: me.name, autocomplete: 'nickname', enterkeyhint: 'next' });
-    const codeIn = h('input', {
-      class: 'input code-input', placeholder: 'CODE', maxlength: '4', value: opts.join || '', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', enterkeyhint: 'go',
-      oninput: (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); },
-      onkeydown: (e) => { if (e.key === 'Enter') doJoin(); },
-    });
+    const nameIn = h('input', { class: 'input', placeholder: 'Ton prénom', maxlength: '16', value: tvMode ? '' : me.name, autocomplete: 'nickname', enterkeyhint: 'next' });
     const getNameOk = () => {
       const n = cleanName(nameIn.value);
       if (!nameIn.value.trim()) { toast('Entre ton prénom'); nameIn.focus(); return null; }
@@ -447,29 +842,82 @@ export function start(ctx) {
       return n;
     };
     const doCreate = () => { if (getNameOk()) createRoom(); };
+    const joinFirst = !!opts.join || opts.joinPrompt;
+    const saved = loadHost();
+    // Partie enregistrée sur cet appareil : proposée dans le bon mode (télé du TV Mode, ou salon Online).
+    const resumePanel = saved && !!saved.room.tvHost === tvMode ? h('div', { class: 'panel col resume-card' },
+      h('h3', null, `🔁 Reprendre ${saved.room.tvHost ? 'la télé' : 'ta partie'} ${saved.code}`),
+      h('p', { class: 'muted small' }, resumeText(saved)),
+      h('button', { class: 'btn btn-primary btn-block', onclick: () => resumeRoom(saved) }, 'Reprendre la partie'),
+      h('button', { class: 'btn btn-ghost btn-sm', onclick: () => { clearHost(); resumePanel.remove(); } }, 'Non merci, l\'oublier')) : null;
+    const codeBox = (value, onGo, label) => {
+      const el = h('input', {
+        class: 'input code-input', placeholder: 'CODE', maxlength: '4', value: value || '', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', enterkeyhint: 'go',
+        'aria-label': label,
+        oninput: (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); },
+        onkeydown: (e) => { if (e.key === 'Enter') onGo(); },
+      });
+      return el;
+    };
+    const readCode = (el) => {
+      const code = el.value.trim().toUpperCase();
+      if (code.length !== 4) { toast('Le code fait 4 lettres'); el.focus(); return null; }
+      return code;
+    };
+    const banner = msg ? h('div', { class: 'conn-banner' }, msg) : null;
+
+    if (tvMode) {
+      // ---------- TV Mode : la télé crée le salon, les téléphones scannent le QR code ----------
+      const showIn = codeBox(opts.tv && opts.tv !== true ? opts.tv : '', () => doShow(), 'Code du salon à afficher');
+      const doShow = () => { const c = readCode(showIn); if (c) { sfx.unlock(); ctx.open('online', { tv: c }); } };
+      const playIn = codeBox('', () => doPlay(), 'Code affiché sur la télé');
+      const doPlay = () => { const c = readCode(playIn); if (c) ctx.open('online', { join: c }); };
+      const narrow = matchMedia('(max-width: 700px)').matches;
+      root.replaceChildren(header(), banner, resumePanel,
+        narrow ? h('p', { class: 'conn-banner soft' }, '📱 Tu es sur un téléphone ? Lance la télé depuis l\'ordinateur ou la télé, ou rejoins comme joueur plus bas.') : null,
+        h('div', { class: 'tvmode-hero' },
+          h('div', { class: 'tvmode-emo' }, '📺'),
+          h('h2', null, 'Cet écran est la télé'),
+          h('p', null, 'La partie s\'affiche ici en grand. Chacun rejoint avec son téléphone en scannant le QR code : rien à installer.'),
+          h('button', { class: 'btn btn-big tvmode-go', onclick: () => { sfx.unlock(); createRoom({ tvHost: true }); } }, '▶ Lancer la télé')),
+        h('ol', { class: 'panel tvmode-steps' },
+          h('li', null, h('b', null, 'Lance la télé'), ' sur l\'ordinateur ou la télé (navigateur), ou sur un téléphone envoyé sur la télé (AirPlay, Chromecast).'),
+          h('li', null, h('b', null, 'Chacun scanne le QR code'), ' affiché à l\'écran et tape son prénom.'),
+          h('li', null, 'Le premier arrivé est le ', h('b', null, 'chef 👑'), ' : il lance les jeux, les autres votent pour ceux qu\'ils veulent.')),
+        h('div', { class: 'panel col' },
+          h('h3', null, '📱 Je suis un joueur'),
+          h('p', { class: 'muted small' }, 'Scanne le QR code de la télé avec l\'appareil photo, ou tape le code affiché.'),
+          h('div', { class: 'row' }, playIn, h('button', { class: 'btn btn-soft', style: { flex: 'none' }, onclick: doPlay }, 'Rejoindre'))),
+        h('div', { class: 'panel col' },
+          h('h3', null, '🔗 Afficher un salon déjà créé'),
+          h('p', { class: 'muted small' }, 'Un téléphone a déjà créé le salon (mode Online) ? Affiche-le ici en grand avec son code.'),
+          h('div', { class: 'row' }, showIn, h('button', { class: 'btn btn-soft', style: { flex: 'none' }, onclick: doShow }, 'Afficher'))));
+      return;
+    }
+
+    // ---------- Online : créer ou rejoindre un salon ----------
+    const codeIn = codeBox(opts.join || '', () => doJoin(), 'Code du salon');
     const doJoin = () => {
       if (!getNameOk()) return;
-      const code = codeIn.value.trim().toUpperCase();
-      if (code.length !== 4) { toast('Le code fait 4 lettres'); codeIn.focus(); return; }
-      joinRoom(code);
+      const code = readCode(codeIn);
+      if (code) joinRoom(code);
     };
-    const joinFirst = !!opts.join || opts.joinPrompt;
-    const createPanel = h('div', { class: 'panel col' },
-      h('h3', null, '🎉 Créer une partie'),
-      h('p', { class: 'muted small' }, 'Tu seras l\'hôte : tu choisis les jeux et tu partages le code aux autres.'),
-      h('button', { class: 'btn btn-primary btn-block', onclick: doCreate }, 'Créer la partie'));
-    const joinPanel = h('div', { class: 'panel col' },
-      h('h3', null, '🔑 Rejoindre une partie'),
-      codeIn,
-      h('button', { class: joinFirst ? 'btn btn-primary btn-block' : 'btn btn-soft btn-block', onclick: doJoin }, 'Rejoindre'));
+    const createCard = h('div', { class: 'online-choice create' },
+      h('div', { class: 'oc-head' }, h('span', { class: 'oc-emo' }, '🎉'), h('div', null, h('h2', null, 'Créer le salon'), h('p', null, 'Tu lances les jeux, les autres votent pour ceux qu\'ils veulent.'))),
+      h('button', { class: 'btn btn-big btn-block', onclick: doCreate }, 'Créer le salon'));
+    const joinCard = h('div', { class: 'online-choice join' },
+      h('div', { class: 'oc-head' }, h('span', { class: 'oc-emo' }, '🔑'), h('div', null, h('h2', null, 'Rejoindre le salon'), h('p', null, 'Tape le code, ou scanne le QR code de celui qui a créé le salon.'))),
+      codeIn, h('button', { class: 'btn btn-big btn-block', onclick: doJoin }, 'Rejoindre le salon'));
     root.replaceChildren(
       header(),
-      msg ? h('div', { class: 'conn-banner' }, msg) : null,
+      banner,
+      resumePanel,
       h('label', { class: 'field' }, 'Ton prénom', nameIn),
-      ...(joinFirst ? [joinPanel, createPanel] : [createPanel, joinPanel]),
+      ...(joinFirst ? [joinCard, createCard] : [createCard, joinCard]),
       h('div', { class: 'panel rules' },
         h('p', null, '📱 Chacun joue sur son téléphone. Pas besoin d\'installer l\'appli : le lien ou le QR code suffit.'),
-        h('p', null, '📶 Marche en Wi-Fi comme en 4G/5G, même si vous n\'êtes pas au même endroit. L\'hôte doit garder l\'appli ouverte.')),
+        h('p', null, '📶 Marche en Wi-Fi comme en 4G/5G, même si vous n\'êtes pas au même endroit.'),
+        h('p', null, '🔁 Appli fermée ou téléphone verrouillé ? L\'hôte reprend la partie là où elle en était, et chacun retrouve sa place et ses points.')),
     );
     if (opts.join && me.name) setTimeout(() => codeIn.value.length === 4 ? null : codeIn.focus(), 50);
     else if (!me.name) setTimeout(() => nameIn.focus(), 50);
@@ -479,8 +927,8 @@ export function start(ctx) {
   function header(extra) {
     return h('div', { class: 'topbar' },
       h('button', { class: 'icon-btn', 'aria-label': 'Retour', onclick: leave }, '←'),
-      h('span', { class: 'emo' }, '🌐'),
-      h('h1', null, room ? 'Partie ' : 'Jouer en ligne', room ? h('span', { class: 'code' }, room.code) : null),
+      h('span', { class: 'emo' }, tvMode ? '📺' : '🌐'),
+      h('h1', null, room ? 'Salon ' : tvMode ? 'TV Mode' : 'Online', room ? h('span', { class: 'code' }, room.code) : null),
       extra || null);
   }
 
@@ -492,22 +940,30 @@ export function start(ctx) {
     return loadScript('vendor/peerjs.min.js', 'Peer');
   }
 
-  async function createRoom() {
-    busy('Création de la partie…');
+  // tvHost : la télé du TV Mode crée le salon (elle n'est pas un joueur, le premier téléphone arrivé est le chef).
+  async function createRoom({ tvHost = false } = {}) {
+    if (tvHost) asTv();
+    busy(tvHost ? 'Préparation de la télé…' : 'Création du salon…');
     try {
+      const games = loadGames(); // déjà en route depuis l'affichage de l'écran
+      games.catch(() => { /* attendu plus bas */ });
       const Peer = await getPeer();
-      let peer = null, code = null;
-      let direct = true;
-      for (let i = 0; i < 4 && !peer && direct; i++) {
+      await games;
+      let peer = null, code = null, late = null;
+      for (let i = 0; i < 4 && !peer && !late; i++) {
         code = makeCode();
-        try { peer = await openPeer(Peer, CONFIG.idPrefix + code); } catch (e) {
-          // Serveur de connexion directe injoignable : la partie fonctionnera uniquement par le relais.
-          if (e.type !== 'unavailable-id') { console.warn('PeerJS indisponible, relais seul', e && e.type); direct = false; }
-        }
+        const r = await quickPeer(Peer, CONFIG.idPrefix + code);
+        if (r.peer) peer = r.peer;
+        else if (r.late) late = r.late; // serveur lent : le salon s'ouvre avec le relais, le direct suivra
+        // Serveur de connexion directe injoignable : la partie passe par le relais (et on réessaie en fond).
+        else if (r.error.type !== 'unavailable-id') { console.warn('PeerJS indisponible, relais seul', r.error && r.error.type); break; }
       }
       isHost = true;
-      net = new Host(peer, code, me, (m) => queueMicrotask(() => onMessage(m)));
-      ctx.setGuard('Quitter la partie ? Elle sera fermée pour tout le monde.');
+      net = new Host(peer, code, me, hostDeliver, null, { tvHost });
+      if (late) lateAttach(net, late, Peer);
+      else if (!peer) net.retryPeer(Peer);
+      setHosting(code);
+      ctx.setGuard(tvHost ? 'Fermer la télé ? La partie sera fermée pour tout le monde.' : 'Quitter la partie ? Elle sera fermée pour tout le monde.');
       net.broadcast();
       if (opts.game) {
         lobbyPick = opts.game;
@@ -520,15 +976,60 @@ export function start(ctx) {
     }
   }
 
+  // L'hôte revient (appli rouverte, page rechargée…) : même code, mêmes joueurs, mêmes scores, jeu en cours.
+  async function resumeRoom(saved) {
+    busy(`Reprise de la partie ${saved.code}…`);
+    const code = saved.code;
+    if (saved.room.tvHost) asTv();
+    else {
+      const hostP = (saved.room.players || []).find((p) => p.pid === saved.room.host);
+      me.pid = saved.room.host;
+      if (hostP) me.name = hostP.name;
+    }
+    try { await loadGames(); } catch (e) { entry(errText(e)); return; }
+    let Peer = null, peer = null, late = null;
+    try {
+      Peer = await getPeer();
+      // L'adresse directe peut rester réservée quelques instants par l'ancienne session.
+      for (let i = 0; i < 2 && !peer && !late; i++) {
+        const r = await quickPeer(Peer, CONFIG.idPrefix + code);
+        if (r.peer) peer = r.peer;
+        else if (r.late) late = r.late;
+        else if (r.error.type !== 'unavailable-id') break;
+        else await new Promise((ok) => setTimeout(ok, 1500));
+      }
+    } catch (e) { console.warn('PeerJS indisponible, relais seul', e && e.type); }
+    isHost = true;
+    net = new Host(peer, code, me, hostDeliver, saved);
+    setHosting(code);
+    if (late) lateAttach(net, late, Peer);
+    else if (!peer && Peer) net.retryPeer(Peer);
+    ctx.setGuard(tvHostMode ? 'Fermer la télé ? La partie sera fermée pour tout le monde.' : 'Quitter la partie ? Elle sera fermée pour tout le monde.');
+    lobbyPick = net.room.pick;
+    net.broadcast();
+    toast(net.resumedGame ? '🔁 Partie reprise ! Les joueurs reviennent automatiquement.' : '🔁 Partie reprise au salon : les joueurs reviennent automatiquement.', 3500);
+  }
+
   async function joinRoom(code) {
     busy(`Connexion à la partie ${code}…`);
+    // Déjà venu dans cette partie avec ce téléphone : même identifiant, l'hôte nous rend notre place.
+    const seat = !tvMode && loadSeat(code);
+    if (seat) me.pid = seat.pid;
     try {
+      const games = loadGames();
+      games.catch(() => { /* attendu plus bas */ });
       let peer = null;
-      try { peer = await openPeer(await getPeer(), null); } catch (e) { console.warn('PeerJS indisponible, relais seul', e && e.type); }
+      // Serveur de connexion directe lent (plus de 4 s) : on passe directement par le relais.
+      try {
+        const r = await quickPeer(await getPeer(), null);
+        peer = r.peer || null;
+        if (r.late) r.late.then((p) => { try { p.destroy(); } catch { /* */ } }, () => { /* */ });
+      } catch (e) { console.warn('PeerJS indisponible, relais seul', e && e.type); }
+      await games;
       isHost = false;
       net = new Client(peer, code, me, (m) => onMessage(m), onStatus);
       await net.connect();
-      ctx.setGuard('Quitter la partie ?');
+      ctx.setGuard(tvMode ? 'Quitter l\'écran télé ?' : 'Quitter la partie ?');
     } catch (e) {
       console.warn(e);
       net = null;
@@ -536,14 +1037,23 @@ export function start(ctx) {
     }
   }
 
-  function onStatus(s, reason) {
+  // keepSeat : la partie existe peut-être encore (hôte injoignable) → on garde sa place pour revenir.
+  function onStatus(s, reason, keepSeat) {
     if (s === 'relay') { if (!room) busy('Connexion directe impossible : passage par le relais…'); return; }
     status = s;
+    if (s === 'away') hostAway = true; else if (s !== 'reconnecting') hostAway = false;
     const banner = root.querySelector('.conn-banner.live');
-    if (s === 'reconnecting') {
-      if (!banner && room) root.insertBefore(h('div', { class: 'conn-banner live' }, '📶 Connexion perdue… reconnexion en cours'), root.children[1] || null);
+    if (s === 'reconnecting' || s === 'away') {
+      const hostName = room && room.players.find((p) => p.pid === room.host)?.name;
+      const text = hostAway
+        ? `⏸️ ${hostName || 'L\'hôte'} a quitté l'appli un instant… La partie reprendra à son retour.`
+        : '📶 Connexion à l\'hôte perdue… on réessaie. La partie reprendra toute seule.';
+      if (banner) setText(banner, text);
+      else if (room && (tvMode || tvHostMode)) root.prepend(h('div', { class: 'conn-banner live' }, text));
+      else if (room) root.insertBefore(h('div', { class: 'conn-banner live' }, text), root.children[1] || null);
     } else if (banner) banner.remove();
     if (s === 'closed') {
+      if (!keepSeat) clearSeat();
       if (net) { net.destroy(); net = null; }
       room = null;
       destroyView();
@@ -560,9 +1070,12 @@ export function start(ctx) {
     switch (m.t) {
       case 'state':
         offset = m.now - Date.now();
+        if (!isHost && !tvMode && Date.now() - seatAt > 60000) { seatAt = Date.now(); saveSeat(m.room.code, me.pid); }
+        if (status === 'away') onStatus('online');
         render(m.room);
         break;
       case 'draw':
+        if (tvMode || tvHostMode) { if (tvUi) tvUi.onDraw(m.op); break; }
         if (view && view.onDraw) view.onDraw(m.op); else if (pendingDraw.length < 500) pendingDraw.push(m.op);
         break;
       case 'toast':
@@ -573,6 +1086,10 @@ export function start(ctx) {
         break;
       case 'welcome':
         if (m.name && m.name !== me.name) me.name = m.name;
+        // L'hôte peut nous rendre l'identifiant d'un joueur parti du même prénom (= nous, depuis un autre onglet).
+        if (tvMode) break;
+        if (m.pid && m.pid !== me.pid) { me.pid = m.pid; try { sessionStorage.setItem('ambiance:pid', m.pid); } catch { /* */ } }
+        if (net && net.code) { seatAt = Date.now(); saveSeat(net.code, me.pid); }
         break;
       case 'pong':
         break;
@@ -583,10 +1100,12 @@ export function start(ctx) {
     }
   }
 
+  const hostDeliver = (m) => queueMicrotask(() => onMessage(m));
+  let seatAt = 0;
   const send = (a) => { if (net) net.send(a); };
   const gctx = {
     get me() { return me.pid; },
-    get isHost() { return isHost; },
+    get isHost() { return isLeader(); }, // le chef a les boutons « hôte » des jeux (en TV Mode, ce n'est pas l'appareil hôte)
     send,
     now: () => Date.now() + offset,
     get room() { return room; },
@@ -595,7 +1114,7 @@ export function start(ctx) {
   };
 
   function hostBar() {
-    if (!isHost) return h('p', { class: 'status-line' }, '⏳ En attente de l\'hôte…');
+    if (!isLeader()) return h('p', { class: 'status-line' }, `⏳ ${room && room.tvHost ? 'En attente du chef 👑' : 'En attente de l\'hôte'}…`);
     return h('div', { class: 'row' },
       h('button', { class: 'btn btn-soft grow', onclick: () => send({ type: 'lobby:end' }) }, '🎮 Changer de jeu'),
       h('button', { class: 'btn btn-primary grow', onclick: () => send({ type: 'lobby:restart' }) }, '🔁 Rejouer'));
@@ -618,10 +1137,19 @@ export function start(ctx) {
   }
 
   function render(r) {
+    if (tvMode || tvHostMode) {
+      room = r;
+      if (!tvUi || !root.querySelector('.tv')) {
+        if (tvUi) tvUi.destroy();
+        tvUi = createTvUi(root, { now: () => Date.now() + offset, joinUrl, qr: drawQr, host: tvHostMode, leave });
+      }
+      tvUi.render(r);
+      return;
+    }
     const prevPlayers = room ? room.players.length : 0;
     room = r;
     ensureShell();
-    headCount.textContent = `👤 ${r.players.filter((p) => p.on).length}`;
+    setText(headCount, `👤 ${r.players.filter((p) => p.on).length}`);
     if (!r.game) {
       destroyView();
       renderLobby(prevPlayers);
@@ -651,101 +1179,203 @@ export function start(ctx) {
   }
 
   // ---------- Salon ----------
+  // Tout le monde voit les jeux en ligne (avec leur image) : le chef en touche un pour le choisir, une 2e fois
+  // pour le lancer ; les autres touchent celui qu'ils veulent pour voter. Les votes s'affichent chez tous.
   let lobbyPick = null;
-  let lobbyArmed = null; // jeu déjà touché une fois par l'hôte : un 2e appui le lance
+  let lobbyArmed = null; // jeu déjà touché une fois par le chef : un 2e appui le lance
+  let pickFilter = 'all';
   const lobbySettings = {};
+  const PICK_FILTERS = [{ id: 'all', label: '✨ Tous' }, { id: 'votes', label: '🗳️ Votés' }, ...FILTERS.filter((f) => !['all', 'fav', 'new'].includes(f.id))];
+  const metaOf = (g) => gameById(localIdOf(g.id)) || { id: g.id, colors: ['#7c5cff', '#ff4d8d'], tags: [] };
+  const onCount = () => room.players.filter((p) => p.on).length;
+  /** Votes des joueurs connectés : { jeu: [pid…] }. */
+  function voteMap() {
+    const out = {};
+    for (const [pid, gid] of Object.entries(room.votes || {})) {
+      if (!room.players.some((p) => p.pid === pid && p.on)) continue;
+      (out[gid] || (out[gid] = [])).push(pid);
+    }
+    return out;
+  }
+
   function renderLobby(prevCount) {
-    if (!lobby) {
+    const lead = isLeader();
+    if (!lobby || lobby.lead !== lead) {
       body.replaceChildren();
-      const shareUrl = location.origin + location.pathname + location.search + '#/join/' + room.code;
+      const shareUrl = joinUrl(room.code);
       const qr = h('div', { class: 'qr', 'aria-label': 'QR code pour rejoindre' });
-      loadScript('vendor/qrcode.js', 'qrcode').then((qrcode) => {
-        const q = qrcode(0, 'M'); q.addData(shareUrl); q.make();
-        qr.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
-      }).catch(() => qr.remove());
-      const players = h('div', { class: 'lobby-players' });
-      const pickWrap = h('div', { class: 'col' });
-      const waiting = h('div', { class: 'panel center col' });
+      drawQr(qr, shareUrl);
+      const tvLine = h('p', { class: 'muted small center tv-hint' });
       const codeCard = h('div', { class: 'panel col center' },
-        h('p', { class: 'muted small' }, 'Code de la partie'),
+        h('p', { class: 'muted small' }, 'Code du salon'),
         h('div', { class: 'room-code' }, room.code),
         qr,
         h('button', {
           class: 'btn btn-soft', onclick: async () => {
             try {
-              if (navigator.share) await navigator.share({ title: 'Ambiance', text: `Rejoins ma partie sur Ambiance ! Code : ${room.code}`, url: shareUrl });
+              if (navigator.share) await navigator.share({ title: 'Ambiance', text: `Rejoins mon salon sur Ambiance ! Code : ${room.code}`, url: shareUrl });
               else { await navigator.clipboard.writeText(shareUrl); toast('Lien copié 📋'); }
             } catch { /* annulé */ }
           },
-        }, '🔗 Partager le lien'));
+        }, '🔗 Partager le lien'),
+        tvLine);
+      const players = h('div', { class: 'lobby-players' });
+      const info = h('p', { class: 'pick-info' });
+      const top = h('div', { class: 'col', style: { gap: '8px' } });
+      const chips = h('div', { class: 'scroll-x' });
+      const grid = h('div', { class: 'game-pick' });
+      const bar = h('div', { class: 'lobby-bar' });
+      // Mode « Sans parler » : interrupteur chez le chef, simple mention chez les autres.
+      const silentSw = lead ? toggleRow('🤫 Mode sans parler', ' ', !!room.silent, (v) => { setSilent(v); send({ type: 'lobby:silent', v }); }) : null;
+      const silentBox = h('div', { class: lead ? 'panel silent-box' : 'silent-box' }, silentSw);
+      const tiles = new Map();
+      // Jeux réservés au TV Mode : seulement dans le salon créé par la télé, en premier.
+      const list = room.tvHost ? [...cat.ONLINE_GAMES.filter((g) => g.tvOnly), ...cat.ONLINE_GAMES.filter((g) => !g.tvOnly)] : cat.ONLINE_GAMES.filter((g) => !g.tvOnly);
+      for (const g of list) {
+        const m = metaOf(g);
+        const [c1, c2] = gameColors(m.id, m.colors);
+        const img = h('img', { class: 'tile-art', src: `img/jeux/${m.id}.webp`, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' });
+        img.addEventListener('error', () => img.replaceWith(h('span', { class: 'tile-emo', 'aria-hidden': 'true' }, g.emoji)), { once: true });
+        const votes = h('span', { class: 'vote-badge hidden' });
+        const lock = h('span', { class: 'badge lock hidden' });
+        const go = h('span', { class: 'go hidden' }, '▶ Touche encore pour lancer');
+        const el = h('button', { class: 'pick-tile', style: { '--g1': c1, '--g2': c2 }, onclick: () => onTile(g) },
+          img, h('span', { class: 'badges' }, g.tvOnly ? h('span', { class: 'badge tvonly' }, '📺 Spécial télé') : null, lock), votes, h('span', { class: 'nm' }, g.name), go);
+        tiles.set(g.id, { el, votes, lock, go, g, m });
+        grid.append(el);
+      }
+      const inTv = !!room.tvHost;
       body.append(...[
-        isHost ? codeCard : null,
+        isHost && !inTv ? codeCard : null,
+        inTv ? h('p', { class: 'conn-banner soft' }, '📺 Le code, les votes et les jeux s\'affichent en grand sur la télé.') : null,
         h('div', { class: 'col' }, h('div', { class: 'section-title' }, 'Joueurs'), players),
-        isHost ? pickWrap : waiting,
+        h('div', { class: 'section-title' }, lead ? '🎮 Choisis le jeu' : '🗳️ Vote pour ton jeu'),
+        silentBox, info, top, chips, grid, bar,
       ].filter(Boolean));
-      lobby = { players, pickWrap, waiting, codeCard, silent: null };
+      lobby = { lead, players, info, top, chips, grid, bar, tiles, tvLine, silentBox, silentSw };
       lobbyArmed = null;
+      renderChips();
     }
-    // Choix des jeux (refait quand le mode sans parler change).
-    if (isHost && lobby.silent !== !!room.silent) { lobby.silent = !!room.silent; renderPicker(); }
+    // Écran télé (mode Online) : comment l'afficher, et combien sont branchés.
+    lobby.tvLine.replaceChildren(...(room.tvs
+      ? [`📺 ${room.tvs} écran${room.tvs > 1 ? 's' : ''} télé branché${room.tvs > 1 ? 's' : ''}`]
+      : ['📺 Une télé ? Ambiance → ', h('b', null, 'TV Mode'), ' → Afficher un salon déjà créé → code ', h('b', null, room.code)]));
     // joueurs
     lobby.players.replaceChildren(...room.players.map((p) => h('span', { class: 'lp' + (p.on ? '' : ' off') },
       (p.pid === room.host ? '👑 ' : '') + p.name + (p.pid === me.pid ? ' (toi)' : ''),
-      isHost && p.pid !== me.pid ? h('button', {
+      lead && p.pid !== me.pid ? h('button', {
         class: 'kick', 'aria-label': 'Retirer ' + p.name,
         onclick: async () => { if (await confirmBox(`Retirer ${p.name} de la partie ?`)) send({ type: 'kick', pid: p.pid }); },
       }, '✕') : null)));
     if (room.players.length > prevCount && prevCount) { sfx.pop(); buzz(20); }
-    if (!isHost) {
-      const g = room.pick && onlineGame(room.pick);
-      lobby.waiting.replaceChildren(
-        h('div', { class: 'hero-emo' }, g ? g.emoji : '⏳'),
-        h('h3', null, g ? `Prochain jeu : ${g.name}` : 'En attente de l\'hôte'),
-        h('p', { class: 'muted small' }, `${room.players.find((p) => p.pid === room.host)?.name || 'L\'hôte'} choisit le jeu et lance la partie.`),
-        room.silent ? h('span', { class: 'pill silent-pill' }, '🤫 Mode sans parler : tout se fait par écrit') : null);
-    }
+    updatePicker();
   }
 
-  function renderPicker() {
-    const wrap = lobby.pickWrap;
-    // Mode sans parler : les jeux où il faut parler sont cachés.
-    const games = room.silent ? ONLINE_GAMES.filter((g) => !hiddenOnlineWhenSilent(g.id)) : ONLINE_GAMES;
-    if (!lobbyPick) lobbyPick = room.pick || games[0].id;
-    if (!games.some((g) => g.id === lobbyPick)) { lobbyPick = games[0].id; lobbyArmed = null; send({ type: 'lobby:pick', game: lobbyPick }); }
+  function renderChips() {
+    lobby.chips.replaceChildren(...PICK_FILTERS.map((f) => h('button', {
+      class: 'chip' + (pickFilter === f.id ? ' on' : ''),
+      onclick: () => { pickFilter = f.id; renderChips(); updatePicker(); },
+    }, f.label)));
+  }
+
+  function onTile(g) {
+    if (!isLeader()) {
+      // Vote (toucher encore = retirer son vote).
+      send({ type: 'lobby:vote', game: g.id });
+      sfx.pop(); buzz(15);
+      return;
+    }
+    const armed = lobbyPick === g.id && lobbyArmed === g.id;
+    if (armed) { sfx.go(); launch(); return; }
+    lobbyPick = g.id; lobbyArmed = g.id;
+    send({ type: 'lobby:pick', game: g.id });
+    sfx.pop();
+    updatePicker();
+  }
+
+  // skipChoose : lancé depuis la fenêtre des réglages (le choix y est déjà). Un jeu avec choose(st, set) (ex. le Quiz :
+  // choix du thème) demande d'abord au chef ; annulé = pas de lancement.
+  async function launch(skipChoose = false) {
+    const id = lobbyPick;
+    const mod = onlineGame(id);
+    if (!mod) return;
+    const st = lobbySettings[id] || (lobbySettings[id] = { ...mod.defaults });
+    if (mod.choose && !skipChoose && !(await mod.choose(st, (ns) => Object.assign(st, ns)))) return;
+    send({ type: 'lobby:start', game: id, settings: st });
+  }
+
+  async function openSettings() {
     const mod = onlineGame(lobbyPick);
+    if (!mod) return;
     const st = lobbySettings[lobbyPick] || (lobbySettings[lobbyPick] = { ...mod.defaults });
-    st.silent = !!room.silent; // pour que les réglages du jeu puissent en parler
-    const launch = () => send({ type: 'lobby:start', game: lobbyPick, settings: st });
-    // 1er appui : on choisit le jeu (et ses réglages s'affichent) ; 2e appui sur le même jeu : il se lance.
-    const grid = h('div', { class: 'game-pick' }, games.map((g) => {
-      const armed = g.id === lobbyPick && lobbyArmed === g.id;
-      return h('button', {
-        class: (g.id === lobbyPick ? 'on' : '') + (armed ? ' armed' : ''),
-        onclick: () => {
-          if (armed) { sfx.go(); launch(); return; }
-          lobbyPick = g.id; lobbyArmed = g.id;
-          send({ type: 'lobby:pick', game: g.id });
-          sfx.pop();
-          renderPicker();
-        },
-      }, h('span', { class: 'emo' }, g.emoji), h('span', { class: 'nm' }, g.name), h('span', { class: 'muted tiny' }, g.short),
-      armed ? h('span', { class: 'go' }, '▶ Touche encore pour lancer') : null);
-    }));
-    wrap.replaceChildren(
-      h('div', { class: 'panel' }, toggleRow('🤫 Mode sans parler', room.silent
-        ? `Tout se fait par écrit. Les jeux où il faut parler sont cachés (${games.length} jeux).`
-        : 'Pour jouer à distance ou en silence : cache les jeux où il faut parler.', !!room.silent, (v) => { setSilent(v); send({ type: 'lobby:silent', v }); })),
-      h('div', { class: 'section-title' }, 'Choisis le jeu'),
-      h('p', { class: 'muted small' }, '👆👆 Touche deux fois un jeu pour le lancer directement.'),
-      grid,
-      h('div', { class: 'panel col' }, h('h3', null, `${mod.emoji} Réglages`), mod.settingsForm(st, (ns) => { Object.assign(st, ns); })),
-      h('button', { class: 'btn btn-primary btn-big btn-block', onclick: launch }, `▶ Lancer ${mod.name}`),
-      h('p', { class: 'muted small center' }, `Minimum ${mod.minPlayers} joueurs connectés.`));
+    st.silent = !!room.silent; // pour que les réglages du jeu en tiennent compte (ex. tours d'indices de L'Imposteur)
+    const ok = await modal({
+      title: `${mod.emoji} ${mod.name}`,
+      content: h('div', { class: 'col' }, h('p', { class: 'muted small' }, mod.short || ''), mod.settingsForm(st, (ns) => { Object.assign(st, ns); }),
+        h('p', { class: 'muted small' }, `Minimum ${mod.minPlayers} joueurs connectés.`)),
+      actions: [{ label: 'Fermer', value: false }, { label: `▶ Lancer`, value: true, primary: true }],
+    });
+    if (ok) launch(true);
+  }
+
+  function updatePicker() {
+    if (!lobby) return;
+    const lead = lobby.lead;
+    const votes = voteMap();
+    const n = onCount();
+    const myVote = room.votes && room.votes[me.pid];
+    // Mode sans parler : les jeux où il faut parler sont cachés.
+    const hide = (id) => !!room.silent && hiddenOnlineWhenSilent(id);
+    if (lead && !lobbyPick) lobbyPick = room.pick || null;
+    if (lobbyPick && hide(lobbyPick)) { lobbyPick = null; lobbyArmed = null; }
+    let shownGames = 0;
+    for (const t of lobby.tiles.values()) {
+      const id = t.g.id;
+      const nv = (votes[id] || []).length;
+      const tooFew = t.g.minPlayers > n;
+      if (!hide(id)) shownGames++;
+      const show = !hide(id) && (pickFilter === 'all' || (pickFilter === 'votes' ? nv > 0 : (t.m.tags || []).includes(pickFilter)));
+      t.el.classList.toggle('hidden', !show);
+      t.el.classList.toggle('on', lead ? id === lobbyPick : id === myVote);
+      t.el.classList.toggle('armed', lead && id === lobbyPick && lobbyArmed === id);
+      t.el.classList.toggle('few', tooFew);
+      t.go.classList.toggle('hidden', !(lead && id === lobbyPick && lobbyArmed === id));
+      t.votes.classList.toggle('hidden', !nv);
+      if (nv) setText(t.votes, `🗳️ ${nv}`);
+      t.lock.classList.toggle('hidden', !tooFew);
+      if (tooFew) setText(t.lock, `👥 ${t.g.minPlayers}+`);
+    }
+    if (lobby.silentSw) {
+      lobby.silentSw.querySelector('input').checked = !!room.silent;
+      setText(lobby.silentSw.querySelector('.lbl > span'), room.silent
+        ? `Tout se fait par écrit. Les jeux où il faut parler sont cachés (${shownGames} jeux).`
+        : 'Pour jouer à distance ou en silence : cache les jeux où il faut parler.');
+    } else lobby.silentBox.replaceChildren(...(room.silent ? [h('span', { class: 'pill silent-pill' }, '🤫 Mode sans parler : tout se fait par écrit')] : []));
+    // Les plus demandés (touche = choisir pour le chef, voter pour les autres).
+    const ranked = Object.entries(votes).filter(([gid]) => !hide(gid)).sort((a, b) => b[1].length - a[1].length).slice(0, 4);
+    lobby.top.replaceChildren(...(ranked.length ? [h('div', { class: 'scroll-x vote-strip' },
+      h('span', { class: 'count-label' }, '🗳️ Demandés'),
+      ranked.map(([gid, pids]) => { const g = onlineGame(gid); return g ? h('button', { class: 'chip' + (lead ? (gid === lobbyPick ? ' on' : '') : (gid === myVote ? ' on' : '')), onclick: () => onTile(g) }, `${g.emoji} ${g.name} · ${pids.length}`) : null; }))] : []));
+    const chef = room.players.find((p) => p.pid === room.host);
+    const picked = room.pick && onlineGame(room.pick);
+    if (lead) {
+      setText(lobby.info, '👆 Touche un jeu pour le choisir, une 2e fois pour le lancer. 🗳️ = votes des joueurs.');
+      const mod = lobbyPick && onlineGame(lobbyPick);
+      lobby.bar.replaceChildren(...(mod
+        ? [h('span', { class: 'lb-name' }, h('span', null, mod.emoji), ' ', mod.name, mod.minPlayers > n ? h('small', null, ` · ${mod.minPlayers} joueurs min.`) : null),
+          h('button', { class: 'icon-btn', 'aria-label': 'Réglages du jeu', onclick: openSettings }, '⚙️'),
+          h('button', { class: 'btn btn-primary', onclick: () => { sfx.go(); launch(); } }, `▶ Lancer ${mod.name}`)]
+        : [h('span', { class: 'lb-name muted' }, 'Choisis un jeu pour le lancer')]));
+    } else {
+      setText(lobby.info, `👑 ${chef ? chef.name : 'Le chef'} lance le jeu.${picked ? ` Il a choisi : ${picked.emoji} ${picked.name}.` : ''} Touche un jeu pour voter !`);
+      const mine = myVote && onlineGame(myVote);
+      lobby.bar.replaceChildren(h('span', { class: 'lb-name' }, mine ? `🗳️ Ton vote : ${mine.emoji} ${mine.name}` : '🗳️ Touche le jeu que tu veux pour voter'));
+    }
   }
 
   async function roomMenu() {
     const actions = [];
-    if (isHost && room && room.game) actions.push({ label: '🎮 Retour au salon', value: 'lobby' });
+    if (isLeader() && room && room.game) actions.push({ label: '🎮 Retour au salon', value: 'lobby' });
     actions.push({ label: '🚪 Quitter', value: 'leave', cls: 'btn-bad' });
     const share = room ? location.origin + location.pathname + location.search + '#/join/' + room.code : '';
     const v = await modal({
@@ -762,19 +1392,33 @@ export function start(ctx) {
 
   async function leave() {
     if (net) {
-      const ok = await confirmBox(isHost ? 'Quitter ? La partie sera fermée pour tout le monde.' : 'Quitter la partie ?', { ok: 'Quitter', cancel: 'Rester' });
+      const ok = await confirmBox(isHost ? `${tvHostMode ? 'Fermer la télé' : 'Quitter'} ? La partie sera fermée pour tout le monde.` : tvMode ? 'Quitter l\'écran télé ?' : 'Quitter la partie ?', { ok: 'Quitter', cancel: 'Rester' });
       if (!ok) return;
     }
     ctx.exit();
   }
 
   // ---------- Démarrage ----------
-  if (opts.create && me.name) createRoom();
+  // Le catalogue des jeux se charge en fond, une fois l'écran affiché.
+  setTimeout(() => loadGames().catch(() => { /* réessayé au moment de créer ou rejoindre */ }), 200);
+  const autoResume = () => {
+    const saved = loadHost();
+    return saved && getHosting() === saved.code && !!saved.room.tvHost === tvMode && Date.now() - saved.at < 30 * 60 * 1000 ? saved : null;
+  };
+  const toResume = (opts.resume && loadHost()) || (!opts.join && !opts.create && (opts.tv === true || !tvMode) && autoResume());
+  if (tvMode && typeof opts.tv === 'string' && opts.tv.length === 4) joinRoom(opts.tv);
+  else if (toResume) resumeRoom(toResume);
+  else if (opts.create && me.name) createRoom();
   else if (opts.join && opts.join.length === 4 && me.name) joinRoom(opts.join);
   else entry();
 
   return () => {
+    if (tvUi) { tvUi.destroy(); tvUi = null; }
     destroyView();
+    // On quitte l'écran de la partie (bouton retour confirmé) : rien à reprendre.
+    if (net && !isHost) clearSeat();
+    if (net && isHost) setHosting(null);
     if (net) { net.destroy(); net = null; }
   };
 }
+
