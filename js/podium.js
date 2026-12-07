@@ -27,9 +27,11 @@ let show = null; // spectacle en cours : { sig, t0, reveal, end, els, stopSound,
  * live : tableau des scores qui bouge pendant la partie (compteur de points) → pas de spectacle.
  */
 export function podium(list, { live = false } = {}) {
-  const sorted = list.slice().sort((a, b) => b.score - a.score);
+  // Classement imposé (`rank` sur chaque joueur, ex. Le Bon Mot : le dernier en vie gagne), sinon par score.
+  const ranked = list.length > 0 && list.every((p) => Number.isInteger(p.rank));
+  const sorted = list.slice().sort(ranked ? (a, b) => a.rank - b.rank : (a, b) => b.score - a.score);
   if (!sorted.length) return h('div', { class: 'podium-show live' });
-  const rankOf = (p) => 1 + sorted.filter((q) => q.score > p.score).length;
+  const rankOf = (p) => (ranked ? p.rank : 1 + sorted.filter((q) => q.score > p.score).length);
   const top = sorted.slice(0, 3).map((p) => ({ ...p, rank: rankOf(p) }));
   const winners = top.filter((p) => p.rank === 1);
   // Ordre d'apparition : les moins bien classés d'abord, puis le roulement et tous les premiers ensemble.

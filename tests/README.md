@@ -44,6 +44,7 @@ et sort avec le code 1 en cas d'échec.
 | `online/plateau.test.cjs` | Bataille navale (le gagnant reste), Memory (cartes 3D : la paire reste retournée, les cartes ratées se recachent), Yam's en ligne. |
 | `online/tour.test.cjs` | Paranoïa, Pour ou contre, Deux vérités un mensonge. |
 | `online/mots.test.cjs` | Petit bac, Mot mystère, Morpion (traits au feutre, ligne gagnante), 4 en ligne (main, jeton tombé en bas de la colonne chez les autres, jetons qui tombent du plateau à la manche suivante). |
+| `online/bonmot.test.cjs` | Le Bon Mot à 3 joueurs simulés : saisie dans le grand cadre vue en direct, au début / à la fin / n'importe où, mot refusé (−3 s), tampon, BOUM et cœur brisé, temps qui raccourcit, thèmes, chaîne, seul, podium. |
 | `online/memoire.test.cjs` | En ligne : 30 parties de suite sans retrouver la même première carte (Je n'ai jamais, Tu préfères, Et si, 3 en 5 s, Débats, Paranoïa, Unisson, Punchlines, Curseur), Chapeau et Qui suis-je sans doublon, mémoire partagée avec la version locale. |
 | `online/race.test.cjs` | Quiz en mode ∞ (13 questions sans répétition, « Terminer » réservé à l'hôte), À vue de nez en 5 questions. |
 | `online/cartes.test.cjs` | Et si, Confidences, Cap ou pas cap, Action ou vérité, Le Roi, Plus ou moins, Le Bus. |

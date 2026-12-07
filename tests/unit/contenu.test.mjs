@@ -38,6 +38,10 @@ paquet('classement', await D('classement'), (x) => str(x[0]) && Array.isArray(x[
 paquet('ordre', await D('ordre'), (x) => str(x[0]) && Number.isInteger(x[1]), (x) => norm(x[0]));
 paquet('dico', await D('dico'), (x) => str(x[0]) && str(x[1]), (x) => norm(x[0]));
 const patate = await D('patate'); levels('patate', patate);
+// Thèmes du Bon Mot : chaque thème a un nom, une phrase (« Un animal »), et des mots sans doublon exact.
+const bmThemes = await D('bonmot-themes');
+check(bmThemes.length >= 10 && bmThemes.every((t) => str(t.id) && str(t.name) && str(t.emoji) && str(t.un)) && !dups(bmThemes.map((t) => t.id)).length, `Bon Mot : ${bmThemes.length} thèmes`);
+for (const t of bmThemes) paquet(`Bon Mot (${t.id})`, t.words, (w) => str(w) && w.length <= 30, (w) => norm(w).replace(/[^a-z]/g, ''));
 const histoire = await D('histoire'); levels('histoire', histoire);
 const disle = await D('disle'); levels('disle', disle);
 console.log(`  (${total} éléments au total)`);

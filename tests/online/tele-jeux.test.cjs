@@ -171,8 +171,19 @@ const GAMES = [
   ['/js/online/bonmot.js', 'default', {}, 3, async (t, see) => {
     await W(7000);
     const cur = await t.get(() => window.__tv.s.order[window.__tv.s.turn % window.__tv.s.order.length]);
-    await t.act(cur, { type: 'typing', v: 'bonjou' });
-    await see('saisie en direct', /écrit : bonjou/, '.tv-bm-card .tiles span');
+    // Le mot s'écrit en direct dans le grand cadre, après la tuile de bois de la lettre imposée.
+    await t.act(cur, { type: 'typing', v: 'onjou' });
+    await see('saisie en direct', /o n j o u/, '.tv-bm-card .bm-word .bm-t');
+    check(await t.get(() => document.querySelector('.tv-bm .bm-bomb').getBoundingClientRect().width > 80), 'bonmot : la bombe est bien visible à la télé');
+    await t.act(cur, { type: 'word', v: 'xqzw' });
+    await see('mot refusé', /pas dans le dictionnaire/, '.tv-bm .bm-msg');
+    const ex = await t.get(async () => { const s = window.__tv.s; const d = await (await import('/js/bonmot-core.js')).loadDico(); return d.examples(s.letters, s.pos, new Set(), 1)[0]; });
+    await t.act(cur, { type: 'word', v: ex });
+    await see('mot validé', /validé|lettres !/i, '.tv-bm .bm-stamp');
+  }],
+  ['/js/online/bonmot.js', 'default', { theme: 'animaux', pos: 'end', len: 1 }, 3, async (t, see) => {
+    await W(7000);
+    await see('thème', /UN ANIMAL QUI FINIT PAR/, '.tv-bm-card .bm-word .bm-t');
   }],
   ['/js/online/bingo.js', 'default', {}, 3, async (t, see) => {
     for (const pos of [0, 1, 2, 3, 4]) await t.act('B', { type: 'mark', pos });

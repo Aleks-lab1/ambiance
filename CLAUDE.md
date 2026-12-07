@@ -29,7 +29,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `fonts/` | Police **Fredoka** (600, 700, licence OFL dans `OFL.txt`) pour les titres des cases de l'accueil |
 | `scripts/` | `gen-sw.mjs` (service worker), `gen-mots.mjs` (dictionnaire), `argot.txt` (argot/verlan ajoutés à la main), `gen-images.mjs` (images des jeux, compositions dans `images/scenes.mjs`, silhouettes game-icons.net dans `images/icons/` + `CREDITS.md`), `gen-icons.mjs` + `icons-map.mjs` (icônes de l'interface : table emoji → icône) |
 | `css/style.css` | Toute la feuille de style |
-| `tests/` | Outils de test, hors appli (voir plus bas et `tests/README.md`) |
+| `tests/` | Outils de test, hors appli (voir plus bas et `tests/README.md`) ; `tests/demo/` : pages de test avec faux joueurs (lien de test privé) |
 
 ## Règles obligatoires après chaque modification
 1. **`node scripts/gen-sw.mjs`** : régénère `sw.js` (liste des fichiers + version). Sans ça, les téléphones gardent l'ancienne version.
@@ -711,7 +711,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   nouveau (comparer avec l'état affiché, ex. `shown` du 4 en ligne, `lastKey`). Sinon l'animation repart ou le glissement en cours est coupé.
 
 ## Podium et fête de fin de partie (`js/podium.js`)
-- `podium(liste, { live })` (réexporté par `js/common.js`) : liste `[{ name, score, me }]`. C'est un **spectacle** : la marche du 3e
+- `podium(liste, { live })` (réexporté par `js/common.js`) : liste `[{ name, score, me, rank? }]` (`rank` donné à tous = classement imposé, ex. Bon Mot : dernier en vie ; sinon par score). C'est un **spectacle** : la marche du 3e
   sort du sol (clochette + petite gerbe de confettis bronze), puis le 2e, puis **roulement de tambour** pendant que la marche du
   gagnant monte (avatar « ? » qui tremble, score « ? »), puis le gagnant est dévoilé : cymbale, couronne, rayons qui tournent,
   flash, ruban « Bravo Alice ! » (« Bravo, tu as gagné ! », « Égalité : Léa et toi ! »), canons à confettis (canvas `.confetti`
@@ -851,8 +851,30 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - Sources : an-array-of-french-words (MIT), FrequencyWords fr_50k + fr_full ≥ 3 occurrences (CC BY-SA 4.0), prénoms data.gouv.fr
   (Licence Ouverte, via @socialgouv/match-entities, Apache-2.0), `scripts/argot.txt`.
 - **Un mot manque (argot, verlan, mot récent) → l'ajouter dans `scripts/argot.txt`** puis régénérer.
-- `js/bonmot-core.js` : `makeDico()` → `{ size, has, playable, withPrefix, candidates, draw, examples, chainLetters, randomStart }`, `loadDico()`.
-  Les mots sont comparés sans accents ni majuscules (`normWord`).
+- `js/bonmot-core.js` : `makeDico()` → `{ size, has, playable, withPrefix, candidates, draw, countFor, examples, chainLetters, randomStart }`, `loadDico()`.
+  Les mots sont comparés sans accents ni majuscules (`normWord`). Lettres « au début » (`start`), « à la fin » (`end` : pas de
+  fins trop faciles, `END_SKIP` : s, x, z, nt, ai, ée… ; exemples sans formes conjuguées, `INFLECTED`), « n'importe où » (`in`).
+  `composeWord(lettres, tapé, pos)` (mot écrit dans le cadre), `LEVELS` + `levelOf(nombre, thème)` (difficulté du tirage :
+  « Trop ez », « sava », « C chaud là » +2 s, « C trop là » +4 s, d'après le nombre de mots possibles), `minLength`.
+- **Thèmes** (`js/data/bonmot-themes.js`, 11 thèmes : `{ id, name, emoji, un, words, fem? }`) : `makeThemes(liste)` →
+  `{ get, has, candidates, draw, countFor, examples }`. Pluriels (s, x, -aux → -al / -ail) et, pour les métiers (`fem: true`),
+  féminins (`FEM` : -trice, -euse, -ère…) acceptés. Un thème = 1 ou 2 lettres. Ajouter des mots : `unit/contenu.test.mjs`
+  (pas de doublon) et `unit/dico.test.mjs` (chaque thème a assez de débuts, de fins et de « contient »).
+
+## Le Bon Mot (`js/online/bonmot.js` : un seul module pour l'en ligne, la télé et le téléphone partagé)
+- **Le jeu sur un seul téléphone** (`js/games/bonmot.js`) fait tourner ce module en local (joueur dont c'est le tour = `g.me`,
+  `g.hotseat`), comme `hotseat` de `plateau.js` ; seul = contre la bombe (fin à la dernière vie, record de chaîne gardé).
+- **On écrit dans le grand cadre** : les lettres imposées sont des **tuiles en bois** (`.bm-t`), le joueur tape à la suite
+  (au début), devant (à la fin) ou tout le mot (n'importe où : les lettres deviennent des tuiles dès qu'elles y sont, et
+  restent rappelées en petites tuiles dans `.bm-kicker`). Un vrai `<input>` invisible couvre le cadre (`.bm-input`, 16 px :
+  pas de zoom sur iPhone). Chaque lettre part à l'hôte (`typing`) et les autres la voient arriver (`wordLine`, persistant :
+  seules les nouvelles lettres s'animent). Entrée = valider ; mot refusé = −3 s (`reject`), le chef peut l'accepter.
+- **Bombe** à la place du chrono (`bombView` : mèche qui raccourcit, étincelle, tic-tac qui accélère, cadre qui tremble
+  sous 3 s), **BOUM** au temps écoulé, **cœur qui se brise** dans la barre des vies (`livesBar`, pastilles gardées),
+  **tampon** « Validé ! » (« 9 lettres ! » à partir de 8). Temps qui raccourcit (réglage `shrink`) : −1 s par tour de table,
+  jamais sous la moitié, + bonus de difficulté. Écart entre deux joueurs : 1,6 s (1,2 s seul, 2,6 s en se passant le téléphone).
+- Fin : podium où **le dernier en vie gagne** (`rank` explicite, voir Podium), score = mots trouvés.
+- **Page de test avec faux joueurs** : `tests/demo/` (voir son README) ; c'est elle qui sert au lien de test privé.
 
 ## Thèmes
 - `js/themes.js` : `THEMES`, `applyTheme`, `setTheme`, `themeSwatch` (réglages), `gameColors(id, couleursOrigine)`, à utiliser pour toute
@@ -1046,6 +1068,9 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   hauteur. `debutPet(i, t, f)` : f = numéro du pet court (sinon au hasard).
 - `tests/online/foule.test.cjs` : Dans la foule (logique de la place, partie complète sur la télé simulée, manette des téléphones :
   joystick à la souris, clavier, bouton « Pousser »). `relay/tvmode.test.cjs` lance aussi Dans la foule par le réseau (joystick → télé).
+- `tests/online/bonmot.test.cjs` : Le Bon Mot en ligne (saisie dans le cadre vue en direct, au début / à la fin / n'importe où,
+  mot refusé −3 s, tampon, BOUM, cœur brisé, temps qui raccourcit, thèmes, chaîne, seul, podium).
+- `tests/demo/` : pages de test avec faux joueurs (hors tests automatiques, voir `tests/demo/README.md`).
 - `tests/lib/tv-sim.cjs` : **écran télé simulé** (1280 × 720) branché sur la logique de l'hôte (`load(module, export, réglages, n)`,
   `act(joueur, action)`, `txt()`, `fits()` = rien ne dépasse de l'écran). `online/tele-jeux.test.cjs` joue chaque écran télé
   (sauf les 11 premiers) et vérifie l'affichage ; `SHOTS=1` enregistre une capture par étape dans `tests/out/`. Pour un nouvel

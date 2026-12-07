@@ -27,7 +27,7 @@ export const MAP = {
   '👁️': 'eye', '🍻': 'beer-stein', '🍒': 'cherries', '🌴': 'tree-palm', '🦄': 'gi:unicorn', '🦆': 'bird', '🥔': 'gi:potato', '📊': 'chart-bar',
   '😌': 'smiley', '↩️': 'arrow-u-up-left', '💤': 'bed', '🤸': 'person-arms-spread', '☀️': 'sun', '☀': 'sun', '📞': 'phone', '👋': 'hand-waving',
   '🤞': 'gi:fingers-crossed', '🐑': 'cloud', '🔻': 'caret-down', '🧰': 'toolbox', '🏹': 'target', '🔠': 'text-aa', '🔎': 'magnifying-glass',
-  '🔍': 'magnifying-glass', '🤷': 'question', '👤': 'user', '🔌': 'plug', '📲': 'device-mobile', '🔞': 'warning-octagon', '🌿': 'leaf',
+  '🔍': 'magnifying-glass', '🤷': 'question', '👤': 'user', '🔌': 'plug', '📲': 'device-mobile', '🔞': 'warning-octagon', '🌿': 'leaf', '👷': 'hard-hat', '👕': 't-shirt', '🚗': 'car', '🌳': 'tree',
   '🐬': 'fish', '👾': 'alien', '🪩': 'disco-ball', '🫧': 'drop', '🪐': 'planet', '🚀': 'rocket', '🍩': 'cookie', '💖': 'heart', '🐱': 'cat',
   '💘': 'heart', '❄️': 'snowflake', '❄': 'snowflake', '🎃': 'gi:pumpkin-lantern', '👻': 'ghost', '🧮': 'calculator', '☠️': 'skull', '☠': 'skull',
   '😶': 'smiley-blank', '💰': 'coins', '📶': 'cell-signal-full', '📋': 'clipboard-text', '👂': 'ear', '💯': 'seal-check', '🙊': 'chat-slash',
