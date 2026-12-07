@@ -205,8 +205,10 @@ export const monJeuOnline = {
   (`ctx.root`, `ctx.meta`, `ctx.open(...)`).
 - **Badge « Nouveau »** (`new: true` + `'Nouveau'` dans `badges`) : **uniquement sur le dernier lot ajouté**. Il faut l'enlever du lot précédent.
   Dernier lot : Dans la foule (jeu TV Mode, absent de Local) : le filtre « Nouveaux » de Local n'est alors pas proposé (aucun jeu local nouveau).
-- **Règles repliées** : `rulesInfo(meta, titre)` (`js/common.js`) = petit bouton « ℹ️ Info » qui affiche les règles
-  seulement si on le touche (demandé pour le Bon Mot ; les autres jeux ont encore leur panneau `.panel.rules` ouvert).
+- **Règles repliées, sur tous les jeux** : `rulesInfo(meta, titre, ...enPlus)` (`js/common.js`) = petit bouton « ℹ️ Info »
+  qui affiche les règles seulement si on le touche (demande de l'utilisateur). Ne plus mettre de panneau `.panel.rules`
+  ouvert sur l'écran de réglages d'un jeu (les panneaux pendant la partie, Petit bac ou Imposteur, restent).
+  `local/jeux-locaux.test.cjs` vérifie que chacun des 62 écrans a un seul bouton « Info » et aucune règle affichée d'office.
 - Mettre `onlineBanner(ctx, 'idEnLigne')` (`js/common.js`) sur l'écran de réglages (bandeau « 🌐 En ligne (recommandé) »). Jeux de cartes
   (`cardGame` dans `js/games/cartes.js`) : `online: 'idEnLigne'` (+ `onlineLabel` pour le texte du bouton). Ajouter une règle « <b>En ligne :</b> … ».
   S'il n'existe **qu'en ligne** : `load: () => import('./enligne.js').then((m) => m.launcher('idEnLigne'))`.
@@ -877,6 +879,10 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   **tampon** « Validé ! » (« 9 lettres ! » à partir de 8). Temps qui raccourcit (réglage `shrink`) : −1 s par tour de table,
   jamais sous la moitié, + bonus de difficulté. Écart entre deux joueurs : 1,6 s (1,2 s seul, 2,6 s en se passant le téléphone).
 - Fin : podium où **le dernier en vie gagne** (`rank` explicite, voir Podium), score = mots trouvés.
+- **Place des lettres** (réglage `pos`) : `start`, `end`, `in` ou **`mix` = « Mélangé »** : la place change à chaque tour
+  (`nextPos` : les 3 places dans un ordre tiré au hasard, `s.posBag`, jamais deux fois la même de suite), `s.pos` = place
+  du tour ; pendant le compte à rebours, « 🔀 Prochain mot : les lettres à la fin » (`.bm-nextpos`, les lettres restent
+  cachées). « N'importe où » a toujours une lettre de plus en « De + en + » (`lenAt(s, k, pos)`).
 - **Page de test avec faux joueurs** : `tests/demo/` (voir son README) ; c'est elle qui sert au lien de test privé.
 
 ## Thèmes
@@ -1071,8 +1077,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   hauteur. `debutPet(i, t, f)` : f = numéro du pet court (sinon au hasard).
 - `tests/online/foule.test.cjs` : Dans la foule (logique de la place, partie complète sur la télé simulée, manette des téléphones :
   joystick à la souris, clavier, bouton « Pousser »). `relay/tvmode.test.cjs` lance aussi Dans la foule par le réseau (joystick → télé).
-- `tests/online/bonmot.test.cjs` : Le Bon Mot en ligne (saisie dans le cadre vue en direct, au début / à la fin / n'importe où,
-  mot refusé −3 s, tampon, BOUM, cœur brisé, temps qui raccourcit, thèmes, chaîne, seul, podium).
+- `tests/online/bonmot.test.cjs` : Le Bon Mot en ligne (saisie dans le cadre vue en direct, au début / à la fin / n'importe où /
+  mélangé, mot refusé −3 s, tampon, BOUM, cœur brisé, temps qui raccourcit, thèmes, chaîne, seul, podium).
 - `tests/demo/` : pages de test avec faux joueurs (hors tests automatiques, voir `tests/demo/README.md`).
 - `tests/lib/tv-sim.cjs` : **écran télé simulé** (1280 × 720) branché sur la logique de l'hôte (`load(module, export, réglages, n)`,
   `act(joueur, action)`, `txt()`, `fits()` = rien ne dépasse de l'écran). `online/tele-jeux.test.cjs` joue chaque écran télé

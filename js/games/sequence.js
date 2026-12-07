@@ -1,6 +1,6 @@
 // La Séquence : retenir une suite de couleurs qui s'allonge à chaque tour.
 import { h, topbar, randInt, setText } from '../ui.js';
-import { onlineBanner } from '../common.js';
+import { onlineBanner, rulesInfo } from '../common.js';
 import { get, set, getPlayers, sip } from '../store.js';
 import { playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
@@ -23,8 +23,7 @@ export function start(ctx) {
     root.replaceChildren(
       topbar(ctx),
       onlineBanner(ctx, 'sequence', { text: 'Tout le monde reproduit la même suite en même temps, chacun sur son téléphone. Le dernier en lice gagne !' }),
-      h('div', { class: 'section-title' }, 'Ou sur un seul téléphone'),
-      h('div', { class: 'panel rules' }, meta.rules.map((r) => h('p', { html: r }))),
+      rulesInfo(meta, 'Ou sur un seul téléphone'),
       playersPanel(0),
       h('p', { class: 'center muted' }, `🏅 Record : ${get('seq-record', 0)} couleurs`),
       h('div', { class: 'grow' }),

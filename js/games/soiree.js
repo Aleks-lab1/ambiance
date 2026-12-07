@@ -1,14 +1,12 @@
 // Versions « un seul téléphone » : Le Curseur, Dans l'ordre !, Chifoumi (contre le téléphone).
 import { h, topbar, pick, rand, setText } from '../ui.js';
 import { get, set, sip } from '../store.js';
-import { onlineBanner } from '../common.js';
+import { onlineBanner, rulesInfo } from '../common.js';
 import { sfx, buzz } from '../sfx.js';
 import { scaleEl, scaleRange, cursorPoints, ordreQuestion, ORDRE_EDGES, CHI, beats, chiArena } from '../online/soiree.js';
 import { sortList } from '../sortable.js';
 import { fmtYear } from '../data/ordre.js';
 import CURSEUR from '../data/curseur.js';
-
-const rulesPanel = (meta) => h('div', { class: 'panel rules' }, meta.rules.map((r) => h('p', { html: r })));
 
 // ---------------- Le Curseur ----------------
 export const curseur = {
@@ -16,7 +14,7 @@ export const curseur = {
     const { root, meta } = ctx;
     const setup = () => root.replaceChildren(topbar(ctx),
       onlineBanner(ctx, 'curseur', { text: 'Celui qui donne l\'indice voit la cible sur son téléphone, chacun place son propre curseur sur le sien.' }),
-      h('div', { class: 'section-title' }, 'Ou sur un seul téléphone'), rulesPanel(meta), h('div', { class: 'grow' }),
+      rulesInfo(meta, 'Ou sur un seul téléphone'), h('div', { class: 'grow' }),
       h('button', { class: 'btn btn-primary btn-big btn-block', onclick: round }, '🎚️ Jouer'));
     function round() {
       const pair = pick(CURSEUR);
@@ -53,7 +51,7 @@ export const ordre = {
     const { root, meta } = ctx;
     const setup = () => root.replaceChildren(topbar(ctx),
       onlineBanner(ctx, 'ordre', { text: 'Chacun classe les événements sur son téléphone, le plus rapide sans faute gagne un bonus.' }),
-      h('div', { class: 'section-title' }, 'Ou sur un seul téléphone'), rulesPanel(meta), h('div', { class: 'grow' }),
+      rulesInfo(meta, 'Ou sur un seul téléphone'), h('div', { class: 'grow' }),
       h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => question(0, 0) }, '📅 Jouer'));
     function question(n, total) {
       const items = ordreQuestion();
@@ -92,7 +90,7 @@ export const chifoumi = {
     const { root, meta } = ctx;
     const setup = () => root.replaceChildren(topbar(ctx),
       onlineBanner(ctx, 'chifoumi', { text: 'Tout le monde joue en même temps, chacun contre tous : 1 point par joueur battu.' }),
-      h('div', { class: 'section-title' }, 'Ou contre le téléphone'), rulesPanel(meta),
+      rulesInfo(meta, 'Ou contre le téléphone'),
       h('p', { class: 'center muted' }, `🏅 Record de victoires d'affilée : ${get('chi-record', 0)}`), h('div', { class: 'grow' }),
       h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => play(0, 0, 0) }, '✂️ Jouer'));
     function play(me, cpu, streak) {

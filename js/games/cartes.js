@@ -1,7 +1,7 @@
 // Moteur générique des jeux de cartes/questions + Tu préfères, Je n'ai jamais, C'est un 10 mais, Qui de nous.
 import { h, topbar, onSwipe, toast, setText } from '../ui.js';
 import { get, set, makeDeck, getCustom, setCustom, drinkPl, drinks, getPlayers, sip } from '../store.js';
-import { levelPicker } from '../common.js';
+import { levelPicker, rulesInfo } from '../common.js';
 import { LEVELS } from '../data/levels.js';
 import { playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
@@ -51,7 +51,7 @@ export function cardGame(cfg) {
 
         root.replaceChildren(
           topbar(ctx),
-          h('div', { class: 'panel rules' }, h('p', { html: meta.rules[0] })),
+          rulesInfo(meta),
           h('div', { class: 'col' }, h('div', { class: 'section-title' }, 'Niveaux d\'intensité'), pickerSlot),
           cfg.perPlayer ? playersPanel(0) : null,
           custom,

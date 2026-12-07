@@ -1,6 +1,6 @@
 // Le Roi : jeu de cartes de soirée, une règle par valeur.
 import { h, topbar, shuffle } from '../ui.js';
-import { onlineBanner } from '../common.js';
+import { onlineBanner, rulesInfo } from '../common.js';
 import { settings, getPlayers, sip } from '../store.js';
 import { playersPanel } from '../players.js';
 import { flip3 } from './paquet.js';
@@ -36,8 +36,7 @@ export function start(ctx) {
     root.replaceChildren(
       topbar(ctx),
       onlineBanner(ctx, 'roi', { text: 'Chacun pioche sa carte sur son téléphone, et tout le monde voit la règle.' }),
-      h('div', { class: 'section-title' }, 'Ou sur un seul téléphone'),
-      h('div', { class: 'panel rules' }, meta.rules.map((r) => h('p', { html: r }))),
+      rulesInfo(meta, 'Ou sur un seul téléphone'),
       playersPanel(0),
       h('details', { class: 'panel' }, h('summary', null, '📜 Voir toutes les règles des cartes'),
         h('div', { class: 'col small' }, RANKS.map((r) => { const x = rule(r); return h('div', null, h('b', null, `${r} · ${x.emoji} ${x.t} : `), h('span', { class: 'muted' }, x.d)); }))),

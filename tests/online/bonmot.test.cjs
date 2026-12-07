@@ -1,6 +1,6 @@
 // Le Bon Mot en ligne (js/online/bonmot.js) avec des joueurs simulés : mot écrit dans le grand cadre et vu en
 // direct par les autres, « Au début » / « À la fin » / « N'importe où », mot refusé (−3 s), tampon, bombe qui
-// explose, cœur qui se brise, temps qui raccourcit, difficulté, thèmes, mots en chaîne, podium de fin.
+// explose, cœur qui se brise, temps qui raccourcit, difficulté, « Mélangé », thèmes, mots en chaîne, podium de fin.
 const { mp } = require('../lib/mp.cjs');
 const { check, wait: W, run } = require('../lib/check.cjs');
 
@@ -103,6 +103,27 @@ run(async () => {
   await W(300);
   check((await S(t)).words[s.cur] === 1, `« ${a.word} » validé (contient ${s.letters})`);
   await clean(t, 'N\'importe où'); await t.browser.close();
+
+  console.log('Mélangé : la place des lettres change à chaque tour');
+  t = await mp('/js/online/bonmot.js', 'default', { len: 1, pos: 'mix', time: 15 }, 2);
+  const KICK = { start: 'commence par', end: 'finit par', in: 'contient' };
+  const NEXT = { start: 'au début', end: 'à la fin', in: 'n\'importe où' };
+  const places = [];
+  for (let k = 0; k < 4; k++) {
+    s = await phase(t, 'count');
+    check(new RegExp('Prochain mot : les lettres ' + NEXT[s.pos]).test(await t.txt('A')), `avant le tour : « Prochain mot : les lettres ${NEXT[s.pos]} »`);
+    s = await phase(t, 'play');
+    places.push(s.pos);
+    check((await t.at('A').locator('.bm-kicker').innerText()).toLowerCase().includes(KICK[s.pos]), `tour ${k + 1} : « Un mot qui ${KICK[s.pos]} ${s.letters.toUpperCase()} »`);
+    a = await answer(t);
+    await typeIn(t, s.cur, a.typed);
+    await t.at(s.cur).locator('.bm-input').press('Enter');
+    await W(300);
+    check((await S(t)).words[s.cur] >= 1, `« ${a.word} » validé (${KICK[s.pos]} ${s.letters})`);
+  }
+  check(new Set(places.slice(0, 3)).size === 3, 'les 3 places reviennent : au début, à la fin, n\'importe où', places);
+  check(places[3] !== places[2], 'jamais deux fois la même place de suite (même entre deux séries)', places);
+  await clean(t, 'Mélangé'); await t.browser.close();
 
   console.log('Thème : un thème différent à chaque tour');
   t = await mp('/js/online/bonmot.js', 'default', { theme: 'all', len: 1, time: 15 }, 2);

@@ -3,6 +3,7 @@ import { h, topbar, seg, shuffle, confirmBox, toggleRow, countdown, timerView } 
 import { get, set, makeDeck } from '../store.js';
 import { requirePlayers, playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
+import { rulesInfo } from '../common.js';
 
 export function start(ctx) {
   const { root, meta } = ctx;
@@ -17,7 +18,7 @@ export function start(ctx) {
     timer && timer.stop();
     root.replaceChildren(
       topbar(ctx),
-      h('div', { class: 'panel rules' }, meta.rules.map((r) => h('p', { html: r }))),
+      rulesInfo(meta),
       playersPanel(3),
       h('label', { class: 'field' }, 'Nombre d\'imposteurs', seg([1, 2, 3].map((v) => ({ value: v, label: String(v) })), opts.impostors, (v) => { opts.impostors = v; save(); })),
       toggleRow('🤐 Mode « Sans mot »', 'L\'imposteur ne reçoit aucun mot et le sait : il doit bluffer.', opts.blank, (v) => { opts.blank = v; save(); }),

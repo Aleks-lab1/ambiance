@@ -1,7 +1,7 @@
 // Le Bon Mot : un seul module pour le jeu en ligne, l'écran télé et le jeu sur un seul téléphone (js/games/bonmot.js).
 // Le joueur écrit directement dans le gros cadre, à la suite (ou devant) des lettres imposées en tuiles de bois ;
 // les autres voient chaque lettre arriver. Le temps est une bombe dont la mèche brûle.
-import { h, uid, seg, setText, toggleRow } from '../ui.js';
+import { h, uid, seg, setText, toggleRow, shuffle } from '../ui.js';
 import { sfx, buzz } from '../sfx.js';
 import { sip } from '../store.js';
 import { themeGrid } from '../common.js';
@@ -51,7 +51,9 @@ const bonmot = {
         : [
           field('Les lettres doivent être…', seg([
             { value: 'start', label: 'Au début' }, { value: 'end', label: 'À la fin' }, { value: 'in', label: 'N\'importe où' },
-          ], st.pos, (v) => set({ pos: v }))),
+            { value: 'mix', label: '🔀 Mélangé' },
+          ], st.pos, (v) => { set({ pos: v }); render(); })),
+          st.pos === 'mix' ? h('p', { class: 'muted small' }, '« Mélangé » : au début, à la fin ou n\'importe où, ça change à chaque tour.') : null,
           field('Nombre de lettres imposées', seg([
             { value: 1, label: '1' }, { value: 2, label: '2' }, { value: 3, label: '3' }, { value: 'prog', label: '📈 De + en +' },
           ], st.len, (v) => set({ len: v }))),
@@ -74,7 +76,7 @@ const bonmot = {
     const order = room.players.filter((p) => p.on).map((p) => p.pid);
     const chainMode = st.mode === 'chaine';
     return {
-      gid: uid(), st, order, solo: order.length === 1, chainMode, pos: chainMode ? 'start' : (['start', 'end', 'in'].includes(st.pos) ? st.pos : 'start'),
+      gid: uid(), st, order, solo: order.length === 1, chainMode, pos: chainMode ? 'start' : (POS.includes(st.pos) ? st.pos : 'start'), posBag: [],
       lives: Object.fromEntries(order.map((p) => [p, st.lives])), words: Object.fromEntries(order.map((p) => [p, 0])), best: {},
       out: [], turn: 0, phase: 'loading', letters: '', deadline: 0, until: 0, turnMs: 0, typing: '', used: new Set(), played: [],
       chain: [], recent: [], recentThemes: [], turnsDone: 0, maxLen: 0, last: null, msg: null, refused: null, levelup: 0,
@@ -141,7 +143,7 @@ const bonmot = {
       turnMs: s.turnMs, time: s.st.time, typing: s.typing, last: s.last, msg: s.msg, refused: s.refused, levelup: s.levelup,
       len: s.letters ? s.letters.length : lenAt(s, s.turnsDone), chain: s.chain.slice(-14), played: s.played.slice(-24),
       bestChain: s.bestChain, winner: s.winner, out: s.out, best: s.best, n: s.n, solo: s.solo, record: s.st.record || 0,
-      theme: !hide && s.theme ? themeInfo(s.theme) : null, themed: !!s.st.theme && !s.chainMode, minLen: minLength(s.letters, !!s.theme),
+      theme: !hide && s.theme ? themeInfo(s.theme) : null, themed: !!s.st.theme && !s.chainMode, mix: isMix(s), minLen: minLength(s.letters, !!s.theme),
       gapMs: s.phase === 'count' ? s.until - Date.now() : 0,
     };
   },
@@ -169,10 +171,11 @@ const gapOk = (s) => s.st.gap || (s.solo ? 1200 : 1600);
 const gapFail = (s) => gapOk(s) + 1700;
 
 // Lettres imposées : 1 au début, puis une de plus tous les 2 tours de table (3 au maximum).
-function lenAt(s, k) {
+// « N'importe où » commence à 2 lettres (1 seule lettre, n'importe où, c'est trop facile).
+function lenAt(s, k, pos = s.pos) {
   if (s.chainMode) return s.letters.length || 1;
   if (s.st.len !== 'prog') return Number(s.st.len) || 1;
-  const first = s.pos === 'in' ? 2 : 1;
+  const first = pos === 'in' ? 2 : 1;
   const per = Math.max(4, 2 * aliveIds(s).length);
   return Math.min(3, first + Math.floor(k / per));
 }
@@ -188,13 +191,28 @@ function nextTheme(s) {
   return id;
 }
 
+// Réglage « Mélangé » : la place des lettres change à chaque tour. Les 3 places reviennent à tour de rôle, dans un
+// ordre tiré au hasard (jamais deux fois la même de suite), pour qu'on les voie toutes.
+const POS = ['start', 'end', 'in'];
+const isMix = (s) => s.st.pos === 'mix' && !s.chainMode;
+function nextPos(s) {
+  if (!Array.isArray(s.posBag) || !s.posBag.length) {
+    s.posBag = shuffle(POS.slice());
+    if (s.turnsDone > 0 && s.posBag[0] === s.pos) s.posBag.push(s.posBag.shift());
+  }
+  return s.posBag.shift();
+}
+
 function drawLetters(s) {
   const k = s.turnsDone;
   s.theme = nextTheme(s);
+  if (isMix(s)) s.pos = nextPos(s);
   const len = lenAt(s, k);
   const l = s.theme ? themes().draw(s.theme, s.pos, len, s.recent).s : dico.draw(s.pos, len, s.recent);
-  if (k > 0 && l.length > s.maxLen) s.levelup++;
-  s.maxLen = Math.max(s.maxLen, l.length);
+  // « Ça se corse » : en mélangé, d'après la progression commune (« n'importe où » a toujours une lettre de plus).
+  const grow = isMix(s) ? lenAt(s, k, 'start') : l.length;
+  if (k > 0 && grow > s.maxLen) s.levelup++;
+  s.maxLen = Math.max(s.maxLen, grow);
   s.recent.push(l);
   if (s.recent.length > 20) s.recent.shift();
   return l;
@@ -518,6 +536,7 @@ function livesBar(nameOf) {
 }
 
 // ---------------- Écran (téléphone et télé) ----------------
+const NEXT_POS = { start: 'les lettres au début', end: 'les lettres à la fin', in: 'les lettres n\'importe où' };
 const kickerText = (v) => `${v.theme ? v.theme.un : 'Un mot'} qui ${v.pos === 'in' ? 'contient' : v.pos === 'end' ? 'finit par' : 'commence par'}`;
 
 /** Classement : le dernier en vie d'abord, puis ceux qui ont tenu le plus longtemps. */
@@ -694,7 +713,8 @@ function createUI(g, { tv = false } = {}) {
       next.replaceChildren(
         h('div', { class: 'bm-who' + (mine() ? ' me' : '') }, whoNext()),
         v.chainMode && v.letters ? h('div', { class: 'bm-nextl' }, 'Prochain mot : commence par ', miniTiles(v.letters)) : null,
-        lvUp ? h('div', { class: 'bm-levelup' }, `⬆️ Ça se corse : ${v.len} lettres maintenant !`) : null,
+        v.mix ? h('div', { class: 'bm-nextl bm-nextpos' }, '🔀 Prochain mot : ', h('b', null, NEXT_POS[v.pos] || '')) : null,
+        lvUp ? h('div', { class: 'bm-levelup' }, v.mix ? '⬆️ Ça se corse : une lettre de plus !' : `⬆️ Ça se corse : ${v.len} lettres maintenant !`) : null,
         h('div', { class: 'bm-gapbar' }, h('i', { style: { animationDuration: Math.max(300, v.gapMs) + 'ms' } })));
       if (lvUp) { card.dataset.lv = String(v.levelup); setTimeout(() => sfx.fanfare(), 350); }
       if (input) { if (mine() || g.hotseat) input.value = ''; else input.blur(); }

@@ -1,6 +1,6 @@
 // Jeux avec un paquet de 52 cartes : Plus ou moins, Le Bus.
 import { h, topbar, shuffle, setText } from '../ui.js';
-import { onlineBanner } from '../common.js';
+import { onlineBanner, rulesInfo } from '../common.js';
 import { get, set, getPlayers, sip, drinks } from '../store.js';
 import { playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
@@ -52,8 +52,7 @@ export const plusmoins = {
     function setup() {
       root.replaceChildren(topbar(ctx),
         onlineBanner(ctx, 'plusmoins', { text: 'Le joueur dont c\'est le tour choisit sur son téléphone, les autres suivent la partie sur le leur.' }),
-        h('div', { class: 'section-title' }, 'Ou sur un seul téléphone'),
-        h('div', { class: 'panel rules' }, meta.rules.map((r) => h('p', { html: r }))),
+        rulesInfo(meta, 'Ou sur un seul téléphone'),
         playersPanel(0),
         h('p', { class: 'center muted' }, `🏅 Record : ${get('pm-record', 0)} cartes d'affilée`),
         h('div', { class: 'grow' }),
@@ -148,8 +147,7 @@ export const bus = {
     function setup() {
       root.replaceChildren(topbar(ctx),
         onlineBanner(ctx, 'bus', { text: 'Chacun monte dans le bus à son tour et répond sur son téléphone, les autres regardent.' }),
-        h('div', { class: 'section-title' }, 'Ou sur un seul téléphone'),
-        h('div', { class: 'panel rules' }, meta.rules.map((r) => h('p', { html: r }))),
+        rulesInfo(meta, 'Ou sur un seul téléphone'),
         playersPanel(0),
         h('div', { class: 'grow' }),
         h('button', { class: 'btn btn-primary btn-big btn-block', onclick: play }, '🚌 Monter dans le bus'));

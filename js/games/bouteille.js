@@ -2,7 +2,7 @@
 import { h, topbar, seg, pick, setText } from '../ui.js';
 import { get, set, sip } from '../store.js';
 import { requirePlayers, playersPanel } from '../players.js';
-import { ensureAdult, onlineBanner, spinTicks } from '../common.js';
+import { ensureAdult, onlineBanner, spinTicks, rulesInfo } from '../common.js';
 import { sfx, buzz } from '../sfx.js';
 
 // {a} = celui qui a fait tourner la bouteille, {b} = celui qu'elle désigne.
@@ -67,8 +67,7 @@ export function start(ctx) {
     root.replaceChildren(
       topbar(ctx),
       onlineBanner(ctx, 'bouteille', { text: 'La bouteille tourne sur tous les téléphones en même temps, et c\'est la personne désignée qui la relance.' }),
-      h('div', { class: 'section-title' }, 'Ou sur un seul téléphone'),
-      h('div', { class: 'panel rules' }, meta.rules.map((r) => h('p', { html: r }))),
+      rulesInfo(meta, 'Ou sur un seul téléphone'),
       playersPanel(2),
       h('label', { class: 'field' }, 'Défis', seg(LEVELS, opts.level, async (v) => {
         if (v === 'hot' && !(await ensureAdult())) { setup(); return; }

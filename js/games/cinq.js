@@ -1,6 +1,6 @@
 // 3 en 5 secondes.
 import { h, topbar } from '../ui.js';
-import { onlineBanner } from '../common.js';
+import { onlineBanner, rulesInfo } from '../common.js';
 import { makeDeck, sip, getPlayers } from '../store.js';
 import { playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
@@ -15,7 +15,7 @@ export function start(ctx) {
     root.replaceChildren(
       topbar(ctx),
       onlineBanner(ctx, 'cinq', { text: 'Le chrono s\'affiche sur tous les téléphones et les autres jugent sur le leur.' }),
-      h('div', { class: 'panel rules' }, meta.rules.map((r) => h('p', { html: r }))),
+      rulesInfo(meta),
       playersPanel(0),
       h('p', { class: 'muted small' }, 'Avec une liste de joueurs, l\'appli désigne qui joue et compte les points.'),
       h('div', { class: 'grow' }),

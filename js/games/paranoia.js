@@ -1,7 +1,7 @@
 // Paranoïa : question secrète, réponse à voix haute, pile ou face pour révéler.
 import { h, topbar } from '../ui.js';
 import { get, set, makeDeck } from '../store.js';
-import { levelPicker, onlineBanner } from '../common.js';
+import { levelPicker, onlineBanner, rulesInfo } from '../common.js';
 import { requirePlayers, playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
 
@@ -22,7 +22,7 @@ export function start(ctx) {
     root.replaceChildren(
       topbar(ctx),
       onlineBanner(ctx, 'paranoia', { text: 'La question secrète arrive sur le téléphone du joueur, et tout le monde voit le pile ou face.' }),
-      h('div', { class: 'panel rules' }, meta.rules.map((r) => h('p', { html: r }))),
+      rulesInfo(meta),
       playersPanel(3),
       h('div', { class: 'section-title' }, 'Niveaux'),
       levelPicker(LEVELS, selected, (s) => set('lv:paranoia', [...s])),

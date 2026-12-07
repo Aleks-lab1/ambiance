@@ -155,11 +155,11 @@ export function spinTicks(el, n, { pointer = null, ms = 4500, onTick = null } = 
 /** Bandeau « Jouer en ligne » pour les jeux qui ont aussi une version multijoueur. */
 /**
  * Règles repliées derrière un petit bouton « Info » (écran de réglages d'un jeu) : elles ne s'affichent que si on le touche.
- * `title` (facultatif) : titre de section posé à gauche du bouton.
+ * `title` (facultatif) : titre de section posé à gauche du bouton ; `extra` : éléments ajoutés à la fin des règles.
  */
-export function rulesInfo(meta, title = '') {
+export function rulesInfo(meta, title = '', ...extra) {
   const panel = h('div', { class: 'panel rules rules-info-panel', id: 'regles-' + (meta.id || 'jeu') },
-    (meta.rules || [meta.desc]).map((r) => h('p', { html: r })));
+    (meta.rules || [meta.desc]).map((r) => h('p', { html: r })), extra);
   panel.hidden = true;
   const btn = h('button', { class: 'chip rules-info-btn', type: 'button', 'aria-expanded': 'false', 'aria-controls': panel.id,
     onclick: () => {

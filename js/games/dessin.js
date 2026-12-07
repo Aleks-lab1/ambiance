@@ -5,7 +5,7 @@ import { get, set } from '../store.js';
 import { requirePlayers, playersPanel } from '../players.js';
 import { createBoard, createTools } from '../canvas.js';
 import { readyScreen } from '../turn.js';
-import { podium } from '../common.js';
+import { podium, rulesInfo } from '../common.js';
 import { sfx, buzz } from '../sfx.js';
 
 export function start(ctx) {
@@ -26,8 +26,7 @@ export function start(ctx) {
         h('h2', null, '🌐 En ligne (recommandé)'),
         h('p', null, 'Chacun devine sur son propre téléphone, avec points et indices.'),
         h('button', { class: 'btn btn-block', onclick: () => ctx.open('online', { create: true, game: 'dessin' }) }, 'Créer une partie en ligne')),
-      h('div', { class: 'section-title' }, 'Ou sur un seul écran'),
-      h('div', { class: 'panel rules' }, h('p', { html: meta.rules[2] })),
+      rulesInfo(meta, 'Ou sur un seul écran'),
       playersPanel(2),
       h('label', { class: 'field' }, 'Difficulté', seg([{ value: 'facile', label: 'Facile' }, { value: 'moyen', label: 'Moyen' }, { value: 'difficile', label: 'Difficile' }, { value: 'mix', label: 'Mélange' }], opts.diff, (v) => { opts.diff = v; save(); })),
       h('label', { class: 'field' }, 'Temps par dessin', seg([60, 90, 120].map((v) => ({ value: v, label: v + ' s' })), opts.time, (v) => { opts.time = v; save(); })),

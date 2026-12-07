@@ -2,7 +2,7 @@
 import { h, topbar, seg, countdown, timerView, setText } from '../ui.js';
 import { get, set, getPlayers, sip } from '../store.js';
 import { playersPanel } from '../players.js';
-import { podium, onlineBanner } from '../common.js';
+import { podium, onlineBanner, rulesInfo } from '../common.js';
 import { sfx, buzz } from '../sfx.js';
 
 export const COLORS = [
@@ -27,7 +27,7 @@ export function start(ctx) {
     clear();
     root.replaceChildren(topbar(ctx),
       onlineBanner(ctx, 'couleurs', { text: 'Tout le monde joue la même manche en même temps, chacun sur son téléphone.' }),
-      h('div', { class: 'panel rules' }, meta.rules.map((r) => h('p', { html: r }))),
+      rulesInfo(meta),
       playersPanel(0),
       h('label', { class: 'field' }, 'Difficulté', seg([
         { value: 'normal', label: '🙂 Normal' }, { value: 'piege', label: '😈 Piège' },

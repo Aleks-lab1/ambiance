@@ -2,7 +2,7 @@
 import { h, topbar, seg, setText } from '../ui.js';
 import { gameColors } from '../themes.js';
 import { get, set, getPlayers } from '../store.js';
-import { themeGrid, onlineBanner, podium } from '../common.js';
+import { themeGrid, onlineBanner, podium, rulesInfo } from '../common.js';
 import { playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
 import { RACE_MODES, questionSource, isQcm, CALC_LEVELS, COUNT_LABEL, quizThemes, themeChoice, themesOf } from '../race-core.js';
@@ -37,9 +37,8 @@ function raceLocal(mode, load, onlineId) {
         root.replaceChildren(
           topbar(ctx),
           onlineBanner(ctx, onlineId),
-          h('div', { class: 'section-title' }, 'Ou sur un seul téléphone'),
+          rulesInfo(meta, 'Ou sur un seul téléphone'),
           themes,
-          h('div', { class: 'panel rules' }, h('p', { html: meta.rules.find((r) => r.includes('seul téléphone')) || meta.rules[0] })),
           mode === 'calc' ? h('label', { class: 'field' }, 'Difficulté', seg(CALC_LEVELS, opts.level, (v) => { opts.level = v; save(); })) : null,
           h('label', { class: 'field' }, 'Nombre de questions', seg([10, 15, 20, 30, 0].map((v) => ({ value: v, label: COUNT_LABEL(v) })), opts.count, (v) => { opts.count = v; save(); })),
           h('p', { class: 'muted small' }, '∞ = sans limite : les questions s\'enchaînent jusqu\'à ce que tu touches « Terminer ». Les questions déjà posées ne reviennent pas d\'une partie à l\'autre.'),

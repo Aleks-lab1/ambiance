@@ -1,6 +1,6 @@
 // Écran d'accueil des jeux qui se jouent uniquement en ligne (chacun sur son téléphone).
 import { h, topbar } from '../ui.js';
-import { onlineBanner } from '../common.js';
+import { onlineBanner, rulesInfo } from '../common.js';
 import { gameColors } from '../themes.js';
 
 // tv : jeu réservé au TV Mode (la télé crée le salon, les téléphones servent de manettes).
@@ -13,7 +13,7 @@ export function launcher(onlineId, { tv = false } = {}) {
         h('div', { class: 'center col', style: { gap: '6px', margin: '6px 0' } }, h('div', { class: 'hero-emo' }, meta.emoji), h('h2', null, meta.name), h('p', { class: 'muted' }, meta.desc)),
         tv ? tvBanner(ctx)
           : onlineBanner(ctx, onlineId, { title: '🌐 Se joue en ligne', text: 'Chacun sur son téléphone : un joueur crée la partie, les autres la rejoignent avec le code.' }),
-        h('div', { class: 'panel rules' }, h('h3', null, 'Comment on joue ?'), (meta.rules || []).map((r) => h('p', { html: r }))),
+        rulesInfo(meta, 'Comment on joue ?'),
       );
     },
   };

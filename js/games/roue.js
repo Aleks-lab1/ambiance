@@ -1,7 +1,7 @@
 // La roue des gages.
 import { h, topbar, pick } from '../ui.js';
 import { get, set, makeDeck, getPlayers, sip } from '../store.js';
-import { levelPicker, onlineBanner, spinTicks } from '../common.js';
+import { levelPicker, onlineBanner, spinTicks, rulesInfo } from '../common.js';
 import { playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
 
@@ -61,8 +61,7 @@ export function start(ctx) {
     root.replaceChildren(
       topbar(ctx),
       onlineBanner(ctx, 'roue', { text: 'La roue tourne sur tous les téléphones en même temps, chacun son tour.' }),
-      h('div', { class: 'section-title' }, 'Ou sur un seul téléphone'),
-      h('div', { class: 'panel rules' }, meta.rules.map((r) => h('p', { html: r }))),
+      rulesInfo(meta, 'Ou sur un seul téléphone'),
       playersPanel(0),
       h('div', { class: 'section-title' }, 'Niveaux des gages'),
       levelPicker(LEVELS, selected, (s) => set('lv:roue', [...s])),

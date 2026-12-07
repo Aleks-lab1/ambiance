@@ -1,5 +1,5 @@
 // Jeux sur un seul téléphone, dans un iPhone simulé : Quiz (réponse en touchant), Curseur, Dans l'ordre, Chifoumi,
-// Bataille, Memory, Yam's, le bandeau « en ligne » sur tous les jeux et le filtre « Nouveaux ».
+// Bataille, Memory, Yam's, le bandeau « en ligne » et le bouton « Info » sur tous les jeux, le filtre « Nouveaux ».
 const { open, shot } = require('../lib/pw-helper.cjs');
 const { check, wait: W, run } = require('../lib/check.cjs');
 const { dragTo, shownOrder } = require('../lib/sort.cjs');
@@ -118,13 +118,20 @@ run(async () => {
   const ids = await page.evaluate(async () => (await import('/js/games/index.js')).GAMES.map((g) => g.id));
   const games = await page.evaluate(async () => (await import('/js/online/games.js')).ONLINE_GAMES.length);
   check(games === ids.length, `autant de jeux en ligne que de jeux (${games}/${ids.length})`);
-  const missing = [];
+  const missing = [], noInfo = [];
   for (const id of ids) {
     await go(id);
     const ok = (await page.getByRole('button', { name: /Créer une partie|Jouer en ligne|Lancer la télé/ }).count()) > 0;
     if (!ok) missing.push(id);
+    // Règles repliées derrière un seul petit bouton « Info », aucune règle affichée d'office.
+    const info = await page.evaluate(() => {
+      const vis = (el) => el.getClientRects().length > 0;
+      return { btn: [...document.querySelectorAll('.rules-info-btn')].filter(vis).length, open: [...document.querySelectorAll('.panel.rules')].filter(vis).length };
+    });
+    if (info.btn !== 1 || info.open) noInfo.push(id);
   }
   check(!missing.length, 'chaque jeu propose le mode en ligne', missing);
+  check(!noInfo.length, 'chaque jeu a son bouton « Info » (règles cachées au départ)', noInfo);
 
   // Accueil : 3 grandes cases Local / Online / TV Mode, de haut en bas.
   await go('');

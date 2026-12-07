@@ -1,13 +1,11 @@
 // Versions « un seul téléphone » : Bataille navale (contre le téléphone), Memory et Yam's (chacun son tour).
 import { h, topbar, seg } from '../ui.js';
 import { get, set, getPlayers, sip } from '../store.js';
-import { onlineBanner } from '../common.js';
+import { onlineBanner, rulesInfo } from '../common.js';
 import { playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
 import { randomFleet, fire, aiShot } from '../plateau-core.js';
 import { bnGrid, memoryOnline, yamsOnline } from '../online/plateau.js';
-
-const rulesPanel = (meta) => h('div', { class: 'panel rules' }, meta.rules.map((r) => h('p', { html: r })));
 
 /**
  * Fait tourner un jeu « en ligne » chacun son tour sur un seul téléphone :
@@ -38,7 +36,7 @@ export const memory = {
     const st = Object.assign({ pairs: 10 }, get('memory', {}));
     const setup = () => root.replaceChildren(topbar(ctx),
       onlineBanner(ctx, 'memory', { text: 'Chacun retourne les cartes depuis son téléphone, à tour de rôle.' }),
-      h('div', { class: 'section-title' }, 'Ou sur un seul téléphone'), rulesPanel(meta), playersPanel(0),
+      rulesInfo(meta, 'Ou sur un seul téléphone'), playersPanel(0),
       h('label', { class: 'field' }, 'Nombre de paires', seg([8, 10, 12, 15].map((n) => ({ value: n, label: String(n) })), st.pairs, (v) => { st.pairs = v; set('memory', st); })),
       h('div', { class: 'grow' }), h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => hotseat(ctx, memoryOnline, st, setup) }, '🧩 Jouer'));
     setup();
@@ -51,7 +49,7 @@ export const yams = {
     const { root, meta } = ctx;
     const setup = () => root.replaceChildren(topbar(ctx),
       onlineBanner(ctx, 'yams', { text: 'Chacun lance les dés sur son téléphone, la feuille de score est partagée.' }),
-      h('div', { class: 'section-title' }, 'Ou sur un seul téléphone'), rulesPanel(meta), playersPanel(0),
+      rulesInfo(meta, 'Ou sur un seul téléphone'), playersPanel(0),
       h('p', { class: 'muted small' }, 'Avec une liste de joueurs, on se passe le téléphone à chaque tour.'),
       h('div', { class: 'grow' }), h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => hotseat(ctx, yamsOnline, {}, setup) }, '🎲 Jouer'));
     setup();
@@ -66,7 +64,7 @@ export const bataille = {
     const clear = () => { timers.forEach(clearTimeout); timers = []; };
     const setup = () => { clear(); root.replaceChildren(topbar(ctx),
       onlineBanner(ctx, 'bataille', { text: 'Chacun sa flotte sur son téléphone. Le gagnant reste et affronte le suivant !' }),
-      h('div', { class: 'section-title' }, 'Ou contre le téléphone'), rulesPanel(meta),
+      rulesInfo(meta, 'Ou contre le téléphone'),
       h('p', { class: 'center muted' }, `🏅 Victoires contre le téléphone : ${get('bn-wins', 0)}`),
       h('div', { class: 'grow' }), h('button', { class: 'btn btn-primary btn-big btn-block', onclick: place }, '🚢 Jouer')); };
     function place() {
