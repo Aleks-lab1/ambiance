@@ -12,7 +12,7 @@ import { peutAfficher3d } from './rendu.js';
 import { debloquerSon, sonCoupe, couperSon, prechargerSons } from './audio.js';
 import { creerMenus, profilTv } from './menus.js';
 import { creerDiagnostic } from './diagnostic.js';
-import { creerSalleTele } from './manettes.js';
+import { creerSalleTele, lignesDiag } from './manettes.js';
 import { CONFIG } from './config.js';
 
 /**
@@ -137,23 +137,29 @@ export function start(ctx) {
     minuteurSalle = setInterval(majSalle, 500); // compte à rebours des déconnectés, délais aller-retour
   }
   function ouvrirSalle() {
-    const s = creerSalleTele(CONFIG, { surChange: majSalle, surAnnonce: annoncer, lireJauge: (i, o) => (jeu ? jeu.lireJauge(i, o) : o) });
+    diagSalle = null;
+    const s = creerSalleTele(CONFIG, { surChange: majSalle, surAnnonce: annoncer, surDiag: (d) => { diagSalle = d; majDiag(); },
+      lireJauge: (i, o) => (jeu ? jeu.lireJauge(i, o) : o) });
     salleTel = s;
     window.__radeauSalle = s; // tests
     s.ouvrir().then(() => { if (salleTel === s) majSalle(); }).catch((e) => {
       if (salleTel !== s) return;
       console.warn('Salle des manettes :', e);
       fermerSalle();
-      if (ecranSalle) ecranSalle.erreur(texteErreur(e));
+      if (ecranSalle) { ecranSalle.erreur(texteErreur(e)); majDiag(); }
     });
   }
   function majSalle() {
     if (!salleTel) return;
     if (ecranSalle && menus.ouvert() === 'salle') {
       ecranSalle.maj({ code: salleTel.code, lien: salleTel.code ? lienManette(salleTel.code) : '', adresse: adresseManette(), places: salleTel.places(), debug });
+      majDiag();
     }
     if (salleTel.etat === 'jeu' && jeu) jeu.nomsJoueurs(salleTel.noms());
   }
+  // Diagnostic de la liaison (serveur PeerJS, téléphones en cours de connexion, état ICE, chemin, erreur) : SPEC.md §46.
+  let diagSalle = null;
+  function majDiag() { if (ecranSalle && menus.ouvert() === 'salle') ecranSalle.diag(lignesDiag(diagSalle, { tele: true, code: salleTel ? salleTel.code : '' })); }
   function fermerSalle() { clearInterval(minuteurSalle); if (salleTel) { salleTel.fermer(); salleTel = null; } delete window.__radeauSalle; }
   function quitterSalle() { fermerSalle(); ecranSalle = null; titre(); }
   function lancerTelephones() {

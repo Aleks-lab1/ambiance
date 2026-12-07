@@ -2063,6 +2063,11 @@ html.lite .r3d-lettre { animation: none; }
 .r3d-place.absent .r3d-place-etat { color: var(--r3d-choisie); }
 .r3d-salle-info { margin: 0; font-size: max(var(--r3d-tv-texte, 14px), 3cqh); text-align: center; max-width: 80cqw; }
 .r3d-salle-boutons { margin-bottom: 1cqh; }
+/* Diagnostic de la liaison (SPEC.md §46), en petit en bas à droite (le « Retour » est en bas à gauche). */
+.r3d-salle-diag { position: absolute; right: 3cqw; bottom: 3cqh; max-width: 26cqw; padding: .5em .8em; border-radius: 1cqh; background: var(--r3d-bandeau); color: var(--r3d-texte);
+  font: 500 1.9cqh/1.3 ui-monospace, Menlo, Consolas, monospace; text-align: left; opacity: .85; pointer-events: none; overflow-wrap: anywhere; }
+.r3d-salle-diag:empty { display: none; }
+.r3d-tv .r3d-salle-diag { right: var(--r3d-tv-mw); bottom: var(--r3d-tv-mh); }
 .r3d-lancer[aria-disabled="true"] { opacity: .55; }
 .r3d-lancer.non { animation: r3dNon .32s ease; }
 .r3d-annonces { position: absolute; z-index: 7; top: calc(var(--r3d-tv-mh, 1cqh) + 10cqh); left: 50%; transform: translateX(-50%); width: max-content; max-width: 80cqw;
@@ -2112,6 +2117,14 @@ html.mnt-page, html.mnt-page body { overflow: hidden; overscroll-behavior: none;
   border: 0; border-radius: 50%; background: var(--mnt-panneau); color: var(--mnt-texte); font: inherit; font-size: 18px; cursor: pointer; touch-action: manipulation; }
 .mnt-rtt { position: absolute; z-index: 2; top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); font-size: 15px; opacity: .8; pointer-events: none; }
 .mnt-rtt[hidden] { display: none; }
+.mnt-petit { min-height: 42px; padding: 0 18px; font-size: 15px; font-weight: 600; opacity: .85; }
+.mnt-conseil { font-size: clamp(14px, 3.8vmin, 18px); opacity: .8; }
+/* Diagnostic de la liaison (SPEC.md §46) : petit, toujours visible en bas, ne gêne jamais le doigt. */
+.mnt-corps { padding-bottom: 76px; }
+.mnt-diag { position: absolute; z-index: 1; left: 50%; bottom: max(6px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: 96vw;
+  font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; font-weight: 500; line-height: 1.35; text-align: center; opacity: .72; pointer-events: none;
+  overflow-wrap: anywhere; }
+.mnt[data-ecran="jeu"] .mnt-diag { font-size: 10px; opacity: .45; }
 /* La manette */
 .mnt[data-ecran="jeu"] { touch-action: none; }
 .mnt[data-ecran="jeu"] .mnt-corps { padding: 0; overflow: hidden; }

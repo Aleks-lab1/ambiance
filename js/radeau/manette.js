@@ -2,31 +2,39 @@
 // un joystick (gauche / droite = glisser autour du radeau) et un gros bouton « Péter » (maintenu = pet continu). Il
 // n'envoie que ses commandes ; la télé fait tourner tout le jeu (physique, 3D, sons). Aucun son ici.
 // Écrans : code de la salle (s'il n'est pas dans l'adresse) → connexion → choix de l'animal (parmi les libres) et nom
-// facultatif → manette pendant la partie. Coupure : reconnexion toute seule, avec la même identité (même place pendant
-// config.manettes.retour s). Le bouton « Péter » prend la couleur de la jauge (couleurJauge : le calcul des fesses).
+// facultatif → manette pendant la partie. Première connexion : « Connexion à la télé… » pendant config.manettes.connexion
+// s au plus, puis écran d'échec avec la cause (code introuvable, télé qui ne répond pas, réseau trop restrictif, pas
+// d'internet), un conseil, « Réessayer » et « Nouvelle connexion » (efface l'identité gardée). « Liaison perdue » SEULEMENT
+// après une vraie liaison (la télé nous a accueillis) : reconnexion toute seule, avec la même identité (même place pendant
+// config.manettes.retour s). Petit diagnostic toujours visible en bas (SPEC.md §46). Le bouton « Péter » prend la couleur
+// de la jauge (couleurJauge : le calcul des fesses).
 import { h, setText, keepAwake, confirmBox } from '../ui.js';
 import { buzz } from '../sfx.js';
 import { get, set } from '../store.js';
 import { CONFIG } from './config.js';
 import { rejoindre, lireCode } from './transport.js';
-import { VERSION, nettoyerNom, couleurJauge, lireMessage, nouvelleIdentite, identiteValide } from './manettes.js';
+import { VERSION, nettoyerNom, couleurJauge, lireMessage, nouvelleIdentite, identiteValide, lignesDiag } from './manettes.js';
 
 const M = CONFIG.manettes, H = CONFIG.personnages.hippos, C = CONFIG.couleurs.manette;
+const CLE_ID = 'radeau:manette:id';
 
 /** Identité du téléphone (tirée au hasard, rien de personnel) : gardée dans l'onglet, pour retrouver sa place après une coupure ou un rechargement. */
 function identite() {
   let id = null;
-  try { id = sessionStorage.getItem('radeau:manette:id'); } catch { /* */ }
-  if (!identiteValide(id)) { id = nouvelleIdentite(); try { sessionStorage.setItem('radeau:manette:id', id); } catch { /* */ } }
+  try { id = sessionStorage.getItem(CLE_ID); } catch { /* */ }
+  if (!identiteValide(id)) { id = nouvelleIdentite(); try { sessionStorage.setItem(CLE_ID, id); } catch { /* */ } }
   return id;
 }
 
 export function start(ctx) {
   const debug = !!(ctx.opts && ctx.opts.debug);
-  const moi = identite();
+  let moi = identite();
   let code = lireCode(CONFIG, ctx.opts && ctx.opts.salle), lien = null, fini = false, ecran = '', etat = 'attente';
   let a = -1, nom = nettoyerNom(get('radeau:nom', ''), M.nomMax), libres = [], k = 0, bloque = false, rtt = null;
   let derniereNouvelle = 0, essaiDepuis = 0, minuteurEssai = 0, essaiN = 0, enCours = false;
+  // etabli : une vraie liaison existe ou a existé (la télé nous a accueillis) depuis la dernière connexion demandée.
+  // Seulement alors, une coupure affiche « Liaison perdue » ; avant, un échec dit sa cause (ecranEchec).
+  let etabli = false, minuteurAccueil = 0, derniereErreur = '', diag = null;
 
   // ---------- La page : plein écran, sans zoom ni défilement ----------
   const root = h('div', { class: 'mnt', style: { '--mnt-fond': C.fond, '--mnt-texte': C.texte, '--mnt-panneau': C.panneau, '--mnt-zone': C.zone, '--mnt-stick': C.stick, '--mnt-accent': C.accent } });
@@ -42,16 +50,24 @@ export function start(ctx) {
   } }, '✕');
   const corps = h('div', { class: 'mnt-corps' });
   const rttEl = h('span', { class: 'mnt-rtt', hidden: !debug });
-  root.append(corps, quitter, rttEl);
+  const diagEl = h('div', { class: 'mnt-diag', 'aria-hidden': 'true' }); // diagnostic de la liaison, toujours visible (petit)
+  root.append(corps, quitter, rttEl, diagEl);
+  let diagVu = '';
+  function majDiag(d) {
+    if (d !== undefined) diag = d;
+    const lignes = lignesDiag(diag, { code });
+    const t = lignes.join('\n');
+    if (t !== diagVu) { diagVu = t; diagEl.replaceChildren(...lignes.map((x) => h('div', null, x))); }
+  }
 
-  function montrer(nomEcran, ...enfants) { ecran = nomEcran; root.dataset.ecran = nomEcran; corps.replaceChildren(...enfants); }
+  function montrer(nomEcran, ...enfants) { ecran = nomEcran; root.dataset.ecran = nomEcran; delete root.dataset.cause; corps.replaceChildren(...enfants); }
   const titre = (t) => h('h1', { class: 'mnt-titre' }, t);
   const texte = (t) => h('p', { class: 'mnt-texte' }, t);
   const bouton = (t, f, cls = '') => h('button', { class: 'mnt-bouton ' + cls, onclick: f }, t);
 
   // ---------- Code de la salle ----------
   function ecranCode(erreur = '') {
-    arreterEssais(); essaiN++; enCours = false; // une tentative encore en route est oubliée
+    arreterEssais(); clearTimeout(minuteurAccueil); essaiN++; enCours = false; etabli = false; // une tentative encore en route est oubliée
     const champ = h('input', { class: 'mnt-code', type: 'text', inputmode: 'text', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false',
       maxlength: String(M.longueurCode), 'aria-label': 'Code de la salle', placeholder: '····', value: code || '' });
     const err = h('p', { class: 'mnt-erreur', role: 'alert' }, erreur);
@@ -67,41 +83,90 @@ export function start(ctx) {
   }
 
   // ---------- Connexion (et reconnexion avec la même identité) ----------
+  // Une tentative = rejoindre() (≤ M.connexion s, transport.js) puis l'accueil de la télé (bienvenue), dans le même délai.
   function connecter(reprise = false) {
     if (fini) return;
-    if (!reprise) montrer('connexion', titre('Connexion à la télé…'), texte(`Salle ${code}`));
-    const n = ++essaiN;
+    clearTimeout(minuteurAccueil);
+    if (!reprise) {
+      arreterEssais(); etabli = false;
+      montrer('connexion', titre('Connexion à la télé…'), texte(`Salle ${code}`), bouton('Nouvelle connexion', nouvelleConnexion, 'mnt-petit'));
+    }
+    const n = ++essaiN, t0 = performance.now();
     let ouvert = null;
     enCours = true;
+    majDiag(null);
     rejoindre(CONFIG, code, {
+      surDiag: (d) => { if (n === essaiN) majDiag(d); },
       surMessage: (t) => { if (ouvert && ouvert === lien) recevoir(t); },
-      surFermeture: () => { if (ouvert && lien === ouvert) { lien = null; perdu(); } },
+      surFermeture: () => {
+        if (!ouvert || lien !== ouvert) return;
+        lien = null;
+        if (etabli) perdu(); else rate(n, { type: 'injoignable' }); // fermée avant l'accueil de la télé
+      },
     }).then((l) => {
       if (n === essaiN) enCours = false;
       if (fini || n !== essaiN) { l.fermer(); return; }
       ouvert = l; lien = l; derniereNouvelle = performance.now();
       envoyer({ t: 'salut', v: VERSION, id: moi, nom, a: a >= 0 ? a : 0 });
+      // La télé doit nous accueillir (bienvenue) dans ce qui reste du délai.
+      minuteurAccueil = setTimeout(() => {
+        if (fini || n !== essaiN || lien !== l || accueilli === n) return;
+        lien = null; l.fermer();
+        rate(n, { type: 'injoignable' });
+      }, Math.max(1500, M.connexion * 1000 - (performance.now() - t0)));
     }).catch((e) => {
       if (n === essaiN) enCours = false;
       if (fini || n !== essaiN) return;
-      if (e && e.type === 'introuvable') { arreterEssais(); ecranCode(`Aucune télé n'a ouvert la salle ${code}. Vérifie le code.`); return; }
-      if (reprise) return; // la boucle de reconnexion réessaie
-      perdu();
+      rate(n, e);
     });
   }
-  /** Liaison perdue (ou jamais ouverte) : on réessaie tout seul, régulièrement, avec la même identité. */
+  let accueilli = 0; // numéro de la tentative que la télé a accueillie
+  /** Tentative ratée : pendant la reconnexion, la boucle réessaie ; sinon, écran d'échec avec la cause. */
+  function rate(n, e) {
+    if (fini || n !== essaiN) return;
+    const type = (e && e.type) || 'echec';
+    derniereErreur = type;
+    if (type === 'introuvable') { arreterEssais(); ecranEchec(type); return; } // salle fermée ou code faux : inutile d'insister
+    if (etabli) { perdu(); return; }   // vraie liaison perdue : la boucle de reconnexion continue
+    ecranEchec(type);
+  }
+  // Ce qui bloque, en clair, et quoi faire.
+  const ECHECS = {
+    introuvable: () => ['Code introuvable', `Aucune télé n'a ouvert la salle ${code}.`,
+      'Vérifie le code affiché sur la télé, ou scanne à nouveau le QR code. La salle reste ouverte tant que la télé affiche l\'écran « Jouer avec des téléphones ».'],
+    serveur: () => ['Pas d\'accès à internet', 'Le serveur de connexion ne répond pas.',
+      'Vérifie que le téléphone a internet (Wi-Fi ou 4G), puis réessaie.'],
+    injoignable: () => ['La télé ne répond pas', `La salle ${code} n'a pas répondu à temps.`,
+      'Vérifie que la télé affiche toujours l\'écran « Jouer avec des téléphones » avec ce code (et n\'est pas en veille). Sinon, rouvre la salle sur la télé et scanne le nouveau QR code.'],
+    reseau: () => ['Réseau trop restrictif', 'La télé a été trouvée, mais aucun chemin réseau ne passe entre le téléphone et la télé.',
+      'Essaie un autre réseau : le même Wi-Fi que la télé (pas un Wi-Fi « invité »), ou la 4G. Les Wi-Fi d\'invités, d\'hôtels ou d\'entreprises bloquent souvent ces connexions.'],
+    echec: () => ['Connexion impossible', 'La liaison avec la télé n\'a pas pu s\'ouvrir.', 'Réessaie dans un instant.'],
+  };
+  function ecranEchec(type, titreForce = '') {
+    arreterEssais(); clearTimeout(minuteurAccueil); relacherTout();
+    const [t, cause, conseil] = (ECHECS[type] || ECHECS.echec)();
+    montrer('echec', titre(titreForce || t), texte(cause), h('p', { class: 'mnt-texte mnt-conseil' }, conseil),
+      h('div', { class: 'mnt-ligne' }, bouton('Réessayer', () => connecter(), 'mnt-principal'), bouton('Nouvelle connexion', nouvelleConnexion), bouton('Changer de code', () => ecranCode())));
+    root.dataset.cause = type;
+  }
+  /** « Nouvelle connexion » : oublie l'identité gardée dans cet onglet (et l'animal), puis se connecte comme la première fois. */
+  function nouvelleConnexion() {
+    partir(true);
+    try { sessionStorage.removeItem(CLE_ID); } catch { /* */ }
+    moi = identite(); a = -1; libres = [];
+    connecter();
+  }
+  /** Vraie liaison perdue : on réessaie tout seul, régulièrement, avec la même identité. */
   function perdu() {
     if (fini) return;
     relacherTout();
     if (!essaiDepuis) essaiDepuis = performance.now();
     const restant = M.reessai.pendant - (performance.now() - essaiDepuis) / 1000;
-    if (restant <= 0) {
-      arreterEssais();
-      montrer('perdu', titre('Pas de liaison avec la télé'), texte('Le téléphone et la télé sont-ils sur le même Wi-Fi ? La télé a-t-elle toujours la salle ouverte ?'),
-        bouton('Réessayer', () => connecter(), 'mnt-principal'), bouton('Changer de code', () => ecranCode()));
-      return;
+    if (restant <= 0) { ecranEchec(derniereErreur || 'injoignable', 'Pas de liaison avec la télé'); return; }
+    if (ecran !== 'reconnexion') {
+      montrer('reconnexion', titre('Liaison perdue'), texte('Reconnexion à la télé…'), texte(`Ta place est gardée ${M.retour} s.`),
+        bouton('Nouvelle connexion', nouvelleConnexion, 'mnt-petit'));
     }
-    if (ecran !== 'reconnexion') montrer('reconnexion', titre('Liaison perdue'), texte('Reconnexion à la télé…'), texte(`Ta place est gardée ${M.retour} s.`));
     clearTimeout(minuteurEssai);
     minuteurEssai = setTimeout(() => { if (!lien && !fini) { if (!enCours) connecter(true); perdu(); } }, M.reessai.tous * 1000); // une tentative à la fois
   }
@@ -117,7 +182,8 @@ export function start(ctx) {
     if (!m) return;
     derniereNouvelle = performance.now();
     if (m.t === 'bienvenue') {
-      arreterEssais();
+      arreterEssais(); clearTimeout(minuteurAccueil);
+      etabli = true; accueilli = essaiN; derniereErreur = '';
       a = m.a; libres = Array.isArray(m.libres) ? m.libres : []; if (typeof m.nom === 'string') nom = m.nom;
       montrerEtat(m.etat);
     } else if (m.t === 'libres') { libres = Array.isArray(m.libres) ? m.libres : []; majChoix(); }
@@ -126,11 +192,11 @@ export function start(ctx) {
     else if (m.t === 'j') { k = Math.max(0, Math.min(1, Number(m.k) || 0)); bloque = m.b === 1; majBouton(); }
     else if (m.t === 'ping') { envoyer({ t: 'pong', n: m.n }); rtt = m.r; if (debug) setText(rttEl, rtt == null ? '… ms' : `${rtt} ms`); }
     else if (m.t === 'refus') {
-      partir(false);
+      partir(false); clearTimeout(minuteurAccueil);
       if (m.raison === 'version') montrer('refus', titre('Page à mettre à jour'), texte('La télé a une autre version du jeu. Recharge cette page.'), bouton('Recharger', () => location.reload(), 'mnt-principal'));
       else montrer('refus', titre('La salle est pleine'), texte(`Il y a déjà ${M.max} joueurs.`), bouton('Réessayer', () => connecter(), 'mnt-principal'));
     } else if (m.t === 'adieu') {
-      partir(false);
+      partir(false); etabli = false;
       montrer('ferme', titre('La télé a fermé la salle'), texte('Merci d\'avoir joué !'), bouton('Rejoindre une autre salle', () => ecranCode(), 'mnt-principal'));
     }
   }
@@ -290,9 +356,9 @@ export function start(ctx) {
   const presence = setInterval(() => {
     if (!lien) return;
     envoyer({ t: 'la' });
-    if (performance.now() - derniereNouvelle > M.silence * 1000) { const l = lien; lien = null; try { l.fermer(); } catch { /* */ } perdu(); } // télé muette
+    if (etabli && performance.now() - derniereNouvelle > M.silence * 1000) { const l = lien; lien = null; try { l.fermer(); } catch { /* */ } perdu(); } // télé muette
   }, M.presence * 1000);
-  const cachee = () => { if (document.visibilityState !== 'visible') relacherTout(); else if (lien && performance.now() - derniereNouvelle > M.silence * 1000) { const l = lien; lien = null; try { l.fermer(); } catch { /* */ } perdu(); } };
+  const cachee = () => { if (document.visibilityState !== 'visible') relacherTout(); else if (lien && etabli && performance.now() - derniereNouvelle > M.silence * 1000) { const l = lien; lien = null; try { l.fermer(); } catch { /* */ } perdu(); } };
   document.addEventListener('visibilitychange', cachee);
   window.addEventListener('blur', relacherTout);
   document.addEventListener('keydown', touche);
@@ -305,7 +371,7 @@ export function start(ctx) {
   return () => {
     fini = true;
     relacherTout(); partir(true);
-    clearInterval(presence); clearTimeout(minuteurNom);
+    clearInterval(presence); clearTimeout(minuteurNom); clearTimeout(minuteurAccueil);
     document.removeEventListener('visibilitychange', cachee);
     window.removeEventListener('blur', relacherTout);
     document.removeEventListener('keydown', touche);

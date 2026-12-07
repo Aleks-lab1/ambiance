@@ -282,7 +282,9 @@ export const monJeuOnline = {
   caméra 9 m validés** (plus PROVISOIRE), liste des autres valeurs PROVISOIRES dans SPEC.md §43, nettoyage, mode
   allégé vérifié, puis §44 (**étape TV 1**) : **profil télé `?tv=1`** pour la TCL 55T69C de l'utilisateur (voir « Profil
   télé du radeau » plus bas), puis §45 (**étape TV 2**) : **manettes-téléphones** (voir « Manettes-téléphones du
-  radeau » plus bas). Prochaine : ce que choisira l'utilisateur.
+  radeau » plus bas), puis §46 (**correctif TV 2**) : « Liaison perdue » affiché au premier scan (cause : aucun chemin
+  WebRTC + mauvais message), diagnostic visible, serveurs TURN, délai 15 s. Prochaine : ce que choisira l'utilisateur
+  (relais WebSocket des manettes proposé au §46, PAS construit sans son accord).
   Étape faite avant :
   **l'interface** (SPEC.md §26 et §27, voir « Interface du radeau » plus bas), après **les sons** (SPEC.md §24, pets
   remplacés par les fichiers de l'utilisateur §25, voir « Sons du radeau » plus bas), le **design 2/2, radeau, eau, écume,
@@ -562,6 +564,17 @@ export const monJeuOnline = {
   vibration via `buzz` (réglage de l'appli), Wake Lock, plein écran + paysage au premier appui, ni zoom ni défilement,
   aucun son ; identité dans `sessionStorage` (garde la place après un rechargement) ; reconnexion toute seule toutes les
   2 s pendant 60 s ; envois `c` à chaque changement (≤ 60/s) puis ≈ 30/s pendant un appui, `la` chaque seconde.
+  **Connexion (§46)** : première connexion = « Connexion à la télé… » pendant `manettes.connexion` (15 s) AU PLUS, tout
+  compris (serveur, télé, chemin, « bienvenue »), puis écran d'échec (`data-ecran="echec"`, `data-cause`) avec la
+  cause (`introuvable`, `injoignable`, `reseau`, `serveur` : types d'erreur de `rejoindre`), un conseil, « Réessayer »,
+  « Nouvelle connexion » (efface `radeau:manette:id` de `sessionStorage`), « Changer de code ». **« Liaison perdue »
+  seulement après une vraie liaison** (`etabli` : « bienvenue » reçu) : ne jamais appeler `perdu()` pour une première
+  connexion. **Diagnostic toujours visible** (petit, sans `?debug=1`) : `cb.surDiag(d)` du transport (serveur, salle,
+  essais, ice, chemin, candidats, erreur, force), mis en mots par `lignesDiag` de `manettes.js` : `.mnt-diag` en bas du
+  téléphone, `.r3d-salle-diag` en bas à droite de la salle d'attente (`creerSalleTele(…, { surDiag })`, `ecranSalle.diag`).
+  Serveurs WebRTC : `manettes.ice` (STUN Google, TURN de PeerJS en UDP + TCP, Open Relay et freestun.net NON VÉRIFIÉS) ;
+  relais imposé : `?relais=1` dans l'adresse ou `window.__radeauIce = 'relais'`. La télé ferme une tentative sans
+  liaison après 15 + 5 s et le dit. Un TURN public n'est pas fiable en 4G (§46).
 - **Aucune allocation par image** dans la boucle du radeau (§44) : fonctions qui remplissent un objet donné
   (`chemin.a(s, d, o)`, `chemin.localiser(x, z, indice, fenetre, o)`, `placeSurBord(angle, cfg, o)`, `placeDessin(…, o)`,
   `qMul(a, b, o)`, `versMonde(p, q, t, o)`), objets de travail en tête de module (`PT`, `FORCE`, `COUPLE`… de
@@ -863,7 +876,11 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   720 lignes internes, pas d'anticrénelage, diagnostic, menus à la télécommande (flèches, OK, focus visible), Retour par
   touche et par l'historique, zone de sécurité, tailles des textes, OK = pet et flèches = glisse, temps réel à 20
   images/s, pause et quitter, régulateur (descente cran par cran avec `.essaiTv`, remontée annulée), rien sans `tv=1`.
-- `tests/local/radeau-manettes.test.cjs` : manettes-téléphones (§45), **sans réseau** (`window.__radeauTransport =
+- `tests/relay/manettes-peerjs.manual.cjs` (manuel, Internet) : manettes avec le **vrai PeerJS**, deux Chromium séparés
+  (lien du QR, `?salle=` avant le `#`, code inconnu, relais TURN imposé → « Réseau trop restrictif » ; journal ICE).
+  Le bac à sable n'a ni UDP ni accès direct aux serveurs TURN : aucun relais TURN n'y marche.
+- `tests/local/radeau-manettes.test.cjs` : manettes-téléphones (§45, §46 : diagnostic, écrans d'échec avec de fausses
+  télés BroadcastChannel, « Liaison perdue » seulement après une vraie liaison, « Nouvelle connexion »), **sans réseau** (`window.__radeauTransport =
   'canal'` : BroadcastChannel entre les onglets d'un MÊME contexte Playwright) : une télé, un vrai téléphone (`#/manette`
   en paysage, souris puis deux doigts par `Input.dispatchTouchEvent`), 3 manettes virtuelles (protocole joué à la main
   dans un onglet `http://app.test/vide`, `import('/js/radeau/transport.js')`), puis les cas limites (5e, version,

@@ -620,14 +620,35 @@ export const CONFIG = {
   // manette (joystick + bouton « Péter ») qui envoie ses commandes. Aucune valeur de jeu ici : le réseau et la page manette.
   manettes: {
     // Transport (js/radeau/transport.js) : 'peerjs' = WebRTC avec PeerJS (vendor/peerjs.min.js : le serveur public et
-    // gratuit de PeerJS sert à se trouver, puis les messages vont directement du téléphone à la télé sur le même Wi-Fi, ou
-    // par le relais public de PeerJS sinon). Les tests utilisent 'canal' (même navigateur, sans réseau).
+    // gratuit de PeerJS sert à se trouver, puis les messages vont directement du téléphone à la télé, ou par un relais
+    // TURN public sinon : voir ice plus bas). Les tests utilisent 'canal' (même navigateur, sans réseau).
     transport: 'peerjs',
     prefixe: 'ambiance-radeau-v1-', // adresse PeerJS de la télé = préfixe + code de la salle
     lettres: 'BCDFGHJKMNPRSTVWXZ', // code de salle : sans voyelles ni lettres qu'on confond (I, L, O, Q, U)
     longueurCode: 4,      // demande de l'utilisateur : 4 lettres
     max: 4,               // joueurs au plus (demande de l'utilisateur)
-    attente: 12,          // PROVISOIRE : s pour ouvrir la salle ou la rejoindre, avant de dire que la connexion a échoué
+    attente: 12,          // PROVISOIRE : s pour que la télé ouvre sa salle, avant de dire que la connexion a échoué
+    // Téléphone : délai MAXIMUM d'une connexion (serveur, télé, chemin réseau, accueil de la télé), puis écran d'échec
+    // avec la cause, un conseil et « Réessayer » (demande de l'utilisateur : 15 s, SPEC.md §46). La télé ferme une
+    // tentative restée sans liaison après ce délai + 5 s.
+    connexion: 15,
+    // Serveurs pour traverser les box et la 4G (WebRTC, SPEC.md §46). STUN : le téléphone et la télé y découvrent leur
+    // adresse vue d'internet (chemin direct). TURN : RELAIS quand aucun chemin direct ne passe (4G, Wi-Fi invité, réseau
+    // d'entreprise) ; les messages y passent chiffrés (DTLS de WebRTC : le relais ne lit rien, et il n'y a que des
+    // commandes). Serveurs PUBLICS et GRATUITS, sans aucune garantie (ni débit, ni disponibilité) : voir SPEC.md §46.
+    //   · PeerJS (ceux qu'il donne par défaut, port 3478) ; ajout du TCP sur le même port (réseaux qui bloquent l'UDP) ;
+    //   · Open Relay de Metered (ports 80 et 443, et TLS sur 443 : passe presque partout) : identifiants publics
+    //     historiques, NON VÉRIFIÉS (le service demanderait maintenant un compte gratuit) ;
+    //   · freestun.net (3478, et TLS sur 5350) : identifiants publics « free », NON VÉRIFIÉS.
+    // Un serveur hors service ou refusé ne bloque pas les autres (WebRTC essaie tout en même temps).
+    ice: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478', 'turn:eu-0.turn.peerjs.com:3478?transport=tcp'],
+        username: 'peerjs', credential: 'peerjsp' },
+      { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443?transport=tcp', 'turns:openrelay.metered.ca:443?transport=tcp'],
+        username: 'openrelayproject', credential: 'openrelayproject' },
+      { urls: ['turn:freestun.net:3478', 'turns:freestun.net:5350'], username: 'free', credential: 'free' },
+    ],
     // Envois des téléphones (demande de l'utilisateur) : à chaque changement, environ 30 fois/s tant que le joystick ou le
     // bouton est touché, et un signal de présence toutes les secondes.
     envois: 30,

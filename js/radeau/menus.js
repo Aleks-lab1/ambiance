@@ -156,7 +156,8 @@ export function creerMenus(zone, { cfg }) {
      * page manette, adresse à taper, les 4 places (hippo, nom, état ; délai aller-retour avec ?debug=1), « Lancer la
      * partie » (OK de la télécommande, dès qu'il y a un joueur) et « Retour ». En cas d'échec de connexion : « Réessayer »
      * et « Jouer au clavier ou à la manette ».
-     * → { maj({ code, lien, adresse, places, debug }), erreur(texte) } (l'écran reste le même : le focus ne saute pas)
+     * Petit diagnostic de la liaison en bas à droite, toujours visible (SPEC.md §46) : diag(lignes).
+     * → { maj({ code, lien, adresse, places, debug }), erreur(texte), diag(lignes) } (l'écran reste le même : le focus ne saute pas)
      */
     salle({ portraits, onLancer, onRetour, onReessayer, onClavier }) {
       const H = cfg.personnages.hippos, M = cfg.manettes;
@@ -176,6 +177,8 @@ export function creerMenus(zone, { cfg }) {
       const reessayer = bouton('Réessayer', () => onReessayer(), { hidden: '' });
       const clavier = bouton('Jouer au clavier ou à la manette', () => onClavier(), { hidden: '' });
       const refuse = () => { lancer.classList.remove('non'); void lancer.offsetWidth; lancer.classList.add('non'); };
+      const diagEl = h('div', { class: 'r3d-salle-diag', 'aria-hidden': 'true' });
+      let diagVu = '';
       const el = h('div', { class: 'r3d-menu r3d-voile r3d-ecran-salle' }, bandeau('Jouer avec des téléphones'),
         h('div', { class: 'r3d-salle' },
           h('div', { class: 'r3d-salle-qr' }, qr),
@@ -184,7 +187,8 @@ export function creerMenus(zone, { cfg }) {
             h('div', { class: 'r3d-places' }, ...cases.map((c) => c.el)))),
         info,
         h('div', { class: 'r3d-pile r3d-pile-ligne r3d-salle-boutons' }, lancer, reessayer, clavier),
-        h('button', { class: 'r3d-retour', onclick: () => onRetour() }, 'Retour'));
+        h('button', { class: 'r3d-retour', onclick: () => onRetour() }, 'Retour'),
+        diagEl);
       const nav = navigation(el, { retour: onRetour });
       ouvrir(el, nav);
       let qrPour = '';
@@ -218,6 +222,12 @@ export function creerMenus(zone, { cfg }) {
           setText(info, `Connexion impossible : ${texte} Vous pouvez réessayer, ou jouer au clavier ou à la manette.`);
           lancer.hidden = true; reessayer.hidden = false; clavier.hidden = false;
           reessayer.focus({ preventScroll: true });
+        },
+        diag(lignes = []) {
+          const t = lignes.join('\n');
+          if (t === diagVu) return;
+          diagVu = t;
+          diagEl.replaceChildren(...lignes.map((x) => h('div', null, x)));
         },
       };
     },

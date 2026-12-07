@@ -60,13 +60,41 @@ export function couleurJauge(cfg, hippo, k) {
   return '#' + [0, 1, 2].map((i) => Math.round(Math.max(0, Math.min(1, versSrgb(x[i] + (y[i] - x[i]) * f))) * 255).toString(16).padStart(2, '0')).join('');
 }
 
+// Diagnostic du transport en mots (SPEC.md §46) : petit bloc toujours visible sur le téléphone et sur la télé.
+const MOTS = {
+  serveur: { connexion: 'connexion…', 'connecté': 'connecté', 'coupé': 'coupé (reconnexion…)', injoignable: 'injoignable' },
+  salle: { recherche: 'recherche…', 'trouvée': 'trouvée', introuvable: 'introuvable' },
+  chemin: { direct: 'direct (même réseau)', internet: 'direct (par internet)', relais: 'relais TURN' },
+};
+/** d = diagnostic de transport.js → lignes de texte. tele : version de la télé ; code : code de la salle. */
+export function lignesDiag(d, { tele = false, code = '' } = {}) {
+  if (!d) return [];
+  const c = d.candidats || {}, h = c.host || 0, s = c.srflx || 0, r = c.relay || 0;
+  const adresses = `adresses : ${h} locale${h > 1 ? 's' : ''}, ${s} internet, ${r} relais`;
+  const l = [];
+  if (tele) {
+    l.push(`Serveur PeerJS : ${MOTS.serveur[d.serveur] || d.serveur}${code ? ` · salle ${code}` : ''}`);
+    l.push(`En connexion : ${d.essais || 0} téléphone${d.essais > 1 ? 's' : ''}${d.ice ? ` · ICE : ${d.ice}` : ''}`);
+    if (d.chemin) l.push(`Dernier téléphone : ${MOTS.chemin[d.chemin] || d.chemin}`);
+    if (h + s + r) l.push(`Télé : ${adresses}`);
+  } else {
+    l.push(`Salle ${code} : ${MOTS.salle[d.salle] || '—'} · serveur PeerJS : ${MOTS.serveur[d.serveur] || d.serveur}`);
+    l.push(`ICE : ${d.ice || '—'} · ${adresses}`);
+    if (d.chemin) l.push(`Chemin : ${MOTS.chemin[d.chemin] || d.chemin}`);
+  }
+  if (d.force) l.push('Relais TURN imposé (essai)');
+  if (d.erreur) l.push(`${tele ? 'Dernière erreur' : 'Erreur'} : ${d.erreur}`);
+  return l;
+}
+
 /**
  * La salle côté télé. Rappels : surChange() (liste des joueurs changée), surAnnonce(texte) (message à afficher sur la
- * télé), lireJauge(i, o) (remplit o.k, o.b pour le joueur i pendant la partie).
+ * télé), surDiag(d) (diagnostic du transport, SPEC.md §46), lireJauge(i, o) (remplit o.k, o.b pour le joueur i pendant
+ * la partie).
  * → { ouvrir() → Promise<code>, code, etat, places(), lancer() → { hippos, noms } | null, finPartie(), commandes(i),
- *     noms(), fermer(), stats() }
+ *     noms(), fermer(), stats(), diag() }
  */
-export function creerSalleTele(cfg, { surChange = () => {}, surAnnonce = () => {}, lireJauge = null, maintenant = () => performance.now() } = {}) {
+export function creerSalleTele(cfg, { surChange = () => {}, surAnnonce = () => {}, surDiag = () => {}, lireJauge = null, maintenant = () => performance.now() } = {}) {
   const M = cfg.manettes, H = cfg.personnages.hippos, MAX = Math.min(M.max, H.length, cfg.joueurs.max);
   // Une place : { id, a, nom, lien, vu, parti, cmd: { x, pete }, tcmd, rttMoy, pingN, pingT, joueur, k, b }
   // id = null : place libérée pendant une partie (son hippo reste sur le radeau ; un nouveau téléphone peut la prendre).
@@ -76,7 +104,7 @@ export function creerSalleTele(cfg, { surChange = () => {}, surAnnonce = () => {
   const ZERO = Object.freeze({ x: 0, pete: false });
   const J = { k: 0, b: false };
   const stats = { recus: 0, ignores: 0, trop: 0, refus: 0 };
-  let salle = null, etat = 'attente', minuteur = 0, nPing = 0, dernierPing = -Infinity, ferme = false, erreurDite = false;
+  let salle = null, etat = 'attente', minuteur = 0, nPing = 0, dernierPing = -Infinity, ferme = false, erreurDite = false, dernierDiag = null;
 
   const qui = (p) => p.nom || `Hippo ${H[p.a].libelle.toLowerCase()}`;
   const envoyerA = (lien, m) => { if (salle && lien && !ferme) salle.envoyer(lien, JSON.stringify(m)); };
@@ -203,6 +231,7 @@ export function creerSalleTele(cfg, { surChange = () => {}, surAnnonce = () => {
         surArrivee: (lien) => { if (ferme) { lien.fermer(); return; } const t = maintenant(); liens.set(lien, { place: null, seau: M.debitMax, t, t0: t }); },
         surMessage: message,
         surDepart: (lien) => { const p = detacher(lien); if (p) deconnecter(p, maintenant()); },
+        surDiag: (d) => { dernierDiag = d; if (!ferme) surDiag(d); },
         surErreur: (e) => {
           if (erreurDite || !e || !/network|server|socket/.test(String(e.type))) return;
           erreurDite = true;
@@ -244,6 +273,8 @@ export function creerSalleTele(cfg, { surChange = () => {}, surAnnonce = () => {
     /** Noms au-dessus des hippos pendant la partie (« Joueur n » sans nom). */
     noms: () => parJoueur.map((p, i) => (p && p.nom) || cfg.interface.pseudos[i]),
     stats: () => ({ ...stats }),
+    /** Dernier diagnostic du transport (serveur, téléphones en cours de connexion, état ICE, chemin, erreur). */
+    diag: () => dernierDiag,
     fermer() {
       if (ferme) return;
       for (const p of places) if (p.lien) envoyerA(p.lien, { t: 'adieu' });

@@ -11,7 +11,10 @@
 //   périmées relâchées ;
 // - déconnexions : hippo qui reste et arrête de péter, message sur la télé, retour à la même place avec la même identité,
 //   silence = déconnecté, place libérée après le délai puis reprise par un nouveau téléphone ; délai aller-retour ;
-// - quitter la partie → salle d'attente ; Retour → titre, les téléphones sont prévenus ; échec de connexion → clavier.
+// - quitter la partie → salle d'attente ; Retour → titre, les téléphones sont prévenus ; échec de connexion → clavier ;
+// - (SPEC.md §46) diagnostic visible sans ?debug=1 sur le téléphone et la télé ; première connexion ratée = écran
+//   d'échec avec la cause (code introuvable, télé qui ne répond pas) et un conseil, JAMAIS « Liaison perdue » ;
+//   « Liaison perdue » seulement après une vraie liaison ; « Nouvelle connexion » efface l'identité gardée.
 const { chromium } = require('playwright');
 const { serveRepo, collectErrors } = require('../lib/pw-helper.cjs');
 const { check, run } = require('../lib/check.cjs');
@@ -65,6 +68,10 @@ run(async () => {
   await attendre(() => tele.evaluate(() => { const p = window.__radeauSalle.places()[0]; return p && p.a === 2 && p.nom === 'Zoé'; }), 3000);
   const p0 = await tele.evaluate(() => window.__radeauSalle.places());
   check(p0.length === 1 && p0[0].a === 2 && p0[0].nom === 'Zoé' && p0[0].connecte, 'Téléphone : il rejoint, choisit le hippo gris foncé et son nom', p0);
+  const diagTel = await tel.evaluate(() => { const d = document.querySelector('.mnt-diag'); const r = d.getBoundingClientRect(); return { t: d.innerText, h: r.height, vu: r.bottom <= innerHeight && r.top >= 0 }; });
+  const diagTele = await tele.evaluate(() => { const d = document.querySelector('.r3d-salle-diag'); const r = d.getBoundingClientRect(); return { t: d.innerText, vu: r.height > 0 && r.bottom <= innerHeight }; });
+  check(diagTel.vu && new RegExp(`Salle ${code} : trouvée`).test(diagTel.t) && /ICE/.test(diagTel.t) && diagTele.vu && /Serveur PeerJS : connecté · salle /.test(diagTele.t) && /En connexion : \d+ téléphone/.test(diagTele.t),
+    'Diagnostic de la liaison visible (petit) sur le téléphone et sur la télé', { diagTel, diagTele });
 
   // ---------- Manettes virtuelles (le protocole à la main, dans un autre onglet) ----------
   const v = await ctx.newPage();
@@ -262,16 +269,70 @@ run(async () => {
   await tele.locator('.r3d-ecran-nombre').waitFor({ timeout: 3000 });
   check(true, '« Jouer au clavier ou à la manette » → choix du nombre de joueurs');
 
-  // ---------- Page manette : code tapé, code inconnu ----------
+  // ---------- Page manette : première connexion ratée (SPEC.md §46) ----------
   const tel2 = await ctx.newPage();
   errTel.push(...collectErrors(tel2));
   await tel2.setViewportSize({ width: 844, height: 390 });
   await tel2.goto('http://app.test/#/manette');
   await tel2.locator('.mnt-code').waitFor();
+  // Tous les écrans montrés par la page, dans l'ordre (pour vérifier qu'aucun « Liaison perdue » n'apparaît trop tôt).
+  await tel2.evaluate(() => {
+    window.__ecrans = [];
+    const m = document.querySelector('.mnt'), note = () => { const e = m.dataset.ecran; if (window.__ecrans[window.__ecrans.length - 1] !== e) window.__ecrans.push(e); };
+    note(); new MutationObserver(note).observe(m, { attributes: true, attributeFilter: ['data-ecran'] });
+  });
+  const ecrans = () => tel2.evaluate(() => window.__ecrans.slice());
+  const echecTel = () => tel2.evaluate(() => { const m = document.querySelector('.mnt'); return m.dataset.ecran === 'echec' && { cause: m.dataset.cause, txt: m.innerText,
+    boutons: [...m.querySelectorAll('.mnt-corps button')].map((b) => b.textContent.trim()) }; });
+  // a) Code inconnu : « Code introuvable » et un conseil.
   await tel2.locator('.mnt-code').fill('zzzz');
   await tel2.locator('.mnt-code').press('Enter');
-  const inconnu = await attendre(() => tel2.evaluate(() => { const e = document.querySelector('.mnt-erreur'); return e && e.textContent; }), 6000);
-  check(/Aucune télé n'a ouvert la salle ZZZZ/.test(inconnu || ''), 'Téléphone : code inconnu → message et retour à la saisie', inconnu);
+  const inconnu = await attendre(echecTel, 6000);
+  check(inconnu && inconnu.cause === 'introuvable' && /Code introuvable/.test(inconnu.txt) && /Aucune télé n'a ouvert la salle ZZZZ/.test(inconnu.txt) && /Vérifie le code/.test(inconnu.txt)
+    && inconnu.boutons.join('|') === 'Réessayer|Nouvelle connexion|Changer de code', 'Code inconnu : « Code introuvable », conseil, Réessayer / Nouvelle connexion / Changer de code', inconnu);
+  // Fausses télés (BroadcastChannel, comme le transport « canal ») : BBBB ne répond jamais au salut ; CCCC accueille chaque
+  // identité une seule fois, puis se tait (liaison qui se perd APRÈS avoir été établie).
+  await vm(() => {
+    window.fausses = { saluts: [] };
+    for (const [code, mode] of [['BBBB', 'muette'], ['CCCC', 'une-fois']]) {
+      const bc = new BroadcastChannel('ambiance-radeau-' + code), vus = new Set();
+      bc.onmessage = ({ data: m }) => {
+        if (!m || m.vers !== 'tele') return;
+        if (m.type === 'ouvre') bc.postMessage({ vers: m.de, type: 'accepte' });
+        else if (m.type === 'msg') {
+          const x = JSON.parse(m.t);
+          if (x.t !== 'salut') return;
+          window.fausses.saluts.push(code + ':' + x.id);
+          if (mode === 'une-fois' && !vus.has(x.id)) { vus.add(x.id); bc.postMessage({ vers: m.de, type: 'msg', t: JSON.stringify({ t: 'bienvenue', a: 0, nom: '', libres: [0, 1, 2, 3], etat: 'attente' }) }); }
+        }
+      };
+    }
+  });
+  await tel2.evaluate(async () => { const { CONFIG } = await import('/js/radeau/config.js'); CONFIG.manettes.connexion = 3; }); // délai réduit pour l'essai
+  // b) Télé trouvée mais qui ne répond pas : « La télé ne répond pas » au bout du délai, jamais « Liaison perdue ».
+  await tel2.locator('.mnt-corps button', { hasText: 'Changer de code' }).click();
+  await tel2.locator('.mnt-code').fill('BBBB');
+  const t0 = Date.now();
+  await tel2.locator('.mnt-code').press('Enter');
+  const muette = await attendre(echecTel, 8000);
+  const duree = (Date.now() - t0) / 1000;
+  const vus1 = await ecrans();
+  check(muette && muette.cause === 'injoignable' && /La télé ne répond pas/.test(muette.txt) && /Jouer avec des téléphones/.test(muette.txt) && duree >= 2.5 && duree < 6,
+    'Télé qui ne répond pas : « La télé ne répond pas » + conseil au bout du délai (réglé à 3 s ici, 15 s en vrai)', { cause: muette && muette.cause, duree });
+  check(!vus1.includes('reconnexion') && vus1.join('>').includes('connexion>echec'), 'Première connexion : « Connexion à la télé… » puis l\'échec, jamais « Liaison perdue »', vus1);
+  // c) Vraie liaison (accueilli), puis la télé se tait : « Liaison perdue » ; « Nouvelle connexion » efface l'identité.
+  await tel2.locator('.mnt-corps button', { hasText: 'Changer de code' }).click();
+  await tel2.locator('.mnt-code').fill('CCCC');
+  await tel2.locator('.mnt-code').press('Enter');
+  await tel2.locator('.mnt[data-ecran="choix"]').waitFor({ timeout: 4000 });
+  const perdue = await attendre(() => tel2.evaluate(() => document.querySelector('.mnt').dataset.ecran === 'reconnexion' && document.querySelector('.mnt').innerText), 8000);
+  check(/Liaison perdue/.test(perdue || '') && /Ta place est gardée 30 s/.test(perdue || ''), 'Après une vraie liaison : silence de la télé → « Liaison perdue », reconnexion', perdue);
+  const id1 = await tel2.evaluate(() => sessionStorage.getItem('radeau:manette:id'));
+  await tel2.locator('.mnt-corps button', { hasText: 'Nouvelle connexion' }).click();
+  await tel2.locator('.mnt[data-ecran="choix"]').waitFor({ timeout: 4000 });
+  const id2 = await tel2.evaluate(() => sessionStorage.getItem('radeau:manette:id'));
+  const saluts = await vm(() => window.fausses.saluts.filter((x) => x.startsWith('CCCC')));
+  check(id1 && id2 && id1 !== id2 && saluts[saluts.length - 1] === 'CCCC:' + id2, '« Nouvelle connexion » : identité effacée, nouvelle identité envoyée, accueilli comme un nouveau', { id1, id2, saluts });
 
   const erreurs = [...errTele, ...errTel].filter((e) => !/favicon|404|Failed to load resource/.test(e));
   check(!erreurs.length, 'Aucune erreur dans les pages', erreurs);

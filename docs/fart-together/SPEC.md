@@ -3234,3 +3234,109 @@ dessiné dans la page, sans service externe.
   - **paysage verrouillé** : seulement sur Android (plein écran) ; l'iPhone affiche la bulle « Tourne le téléphone » ;
   - **écran allumé** : sur iPhone, il faut iOS 16.4 ou plus récent ;
   - le relais public de PeerJS (quand le direct est impossible) : il peut être lent ou saturé.
+
+## 46. Correctif TV 2 : « Liaison perdue » au premier scan, diagnostic, serveurs TURN
+
+### Le bug (test réel de l'utilisateur)
+Téléphone Android avec Samsung Internet, télé TCL 55T69C, même Wi-Fi. Après le scan du QR code, la page manette restait
+sur « Liaison perdue / Reconnexion à la télé… / Ta place est gardée 30 s » et n'affichait jamais le choix du hippo.
+
+### Diagnostic (vrai PeerJS, deux navigateurs Chromium séparés, journal WebRTC des deux côtés)
+- (a) **Adresse du QR code** : `#/manette?salle=CODE` est bien lu. `?salle=` AVANT le `#` marche aussi (testé).
+- (b) **Identité d'un ancien essai** : il n'y a pas de jeton de reconnexion. L'identité est gardée dans l'onglet
+  (`sessionStorage`), et une télé qui ne la connaît pas donne une nouvelle place. Ce n'est pas la cause.
+- (c) **Identifiant de salle** : le même des deux côtés, `ambiance-radeau-v1-` + code.
+- (d) **Ordre** : le QR code n'apparaît qu'une fois la salle inscrite sur le serveur PeerJS. La manette ne peut donc
+  pas arriver trop tôt.
+- (e) **Canal de données** : le premier message (« salut ») part après l'ouverture du canal du côté téléphone. Côté
+  télé, le canal est ouvert avant le premier message (vu dans le journal).
+- (f) **État à l'ouverture** : la page commençait bien par « Connexion à la télé… ».
+- **Reproduction** : on impose le relais TURN des deux côtés (comme un réseau où aucun chemin direct ne passe). La
+  télé est trouvée et répond, mais le canal ne s'ouvre jamais. Au bout de 12 s, la page affichait « Liaison perdue /
+  Reconnexion… / Ta place est gardée 30 s » et réessayait pendant 60 s : exactement le symptôme.
+- **Cause** : la liaison directe (WebRTC) entre le téléphone et la télé ne s'ouvre pas sur ce réseau, le seul relais
+  de secours (celui de PeerJS) n'a pas pris le relais, et la page affichait à tort « Liaison perdue » pour une première
+  connexion ratée au lieu de dire ce qui bloque.
+- **Pourquoi même sur le même Wi-Fi ?** Hypothèses, non vérifiables d'ici :
+  - les navigateurs cachent l'adresse locale de l'appareil (nom en `.local`, mDNS), et certains routeurs ne laissent
+    pas passer ces noms (Wi-Fi invité, isolation des appareils) ;
+  - certaines box ne renvoient pas vers elles-mêmes (passer par l'adresse internet de la maison pour revenir dedans) ;
+  - le relais de PeerJS (UDP 3478 seulement) est peut-être injoignable ou saturé.
+  Le nouveau diagnostic le dira : adresses trouvées par chaque côté, état ICE, chemin choisi.
+
+### Corrections
+- **États du téléphone** :
+  - première connexion : « Connexion à la télé… » (avec un bouton « Nouvelle connexion »), puis le choix du hippo ;
+  - **« Liaison perdue » seulement après une vraie liaison** (la télé a envoyé « bienvenue »), puis perdue : la
+    reconnexion toute seule continue comme avant (même place 30 s, essais pendant 60 s).
+- **Délai maximum de 15 s** (`manettes.connexion`, demande de l'utilisateur), tout compris : serveur, télé, chemin
+  réseau et accueil par la télé. Ensuite, un écran d'échec qui dit **ce qui bloque**, avec un conseil et trois boutons
+  (« Réessayer », « Nouvelle connexion », « Changer de code ») :
+  - **Code introuvable** : le serveur répond qu'aucune télé n'a ce code ;
+  - **La télé ne répond pas** : la télé n'a pas répondu à temps ;
+  - **Réseau trop restrictif** : la télé a répondu, mais aucun chemin réseau ne passe ;
+  - **Pas d'accès à internet** : le serveur PeerJS ne répond pas.
+- **« Nouvelle connexion »** : efface l'identité gardée dans l'onglet (et l'animal choisi), prévient la télé si la
+  liaison est ouverte, puis se connecte comme la première fois.
+- **Diagnostic toujours visible, en petit, sans `?debug=1`** :
+  - **téléphone**, en bas de la page manette (même pendant la partie, très discret) : salle (recherche, trouvée,
+    introuvable), serveur PeerJS, état ICE, adresses trouvées (locales, internet, relais), chemin (direct sur le même
+    réseau, direct par internet, relais TURN), dernière erreur ;
+  - **télé**, en bas à droite de la salle d'attente : serveur PeerJS et code, téléphones en cours de connexion et leur
+    état ICE, chemin du dernier téléphone, adresses de la télé, dernière erreur.
+  Quand un téléphone trouve la salle mais qu'aucun chemin ne marche, la télé le dit aussi (« aucun chemin réseau n'a
+  marché (réseau trop restrictif) ») et ferme la tentative après 15 + 5 s (les 5 s sont PROVISOIRES).
+- **Serveurs pour traverser les réseaux** (`manettes.ice`) : STUN gardé, relais TURN ajoutés (voir plus bas). Un
+  serveur hors service ou refusé ne bloque pas les autres : WebRTC les essaie tous en même temps.
+- **Relais imposé pour essayer** : `?relais=1` dans l'adresse (télé ou téléphone) ou `window.__radeauIce = 'relais'`
+  (tests). Plus aucun chemin direct : on voit si un relais TURN marche sur ce réseau (« Chemin : relais TURN »).
+- Le transport « canal » des tests donne aussi un petit diagnostic.
+
+### Serveurs TURN : lesquels, limites, fiabilité
+Les messages passent chiffrés de bout en bout (DTLS de WebRTC) : un relais ne lit rien. Il n'y a d'ailleurs que des
+commandes (≈ 2 Ko/s par téléphone, ≈ 1 à 2 Mo pour une partie de 10 min).
+
+| Serveur | Adresses | Limites connues | Fiabilité |
+|---|---|---|---|
+| PeerJS (déjà là par défaut) | `turn:eu-0` / `us-0.turn.peerjs.com:3478` (UDP), + TCP 3478 ajouté | aucune publiée | gratuit, sans garantie ; pannes signalées par d'autres utilisateurs ; pas de port 443 |
+| Open Relay (Metered) | `openrelay.metered.ca` : 80, 443 TCP, **TLS 443** | 20 Go/mois cités ; le service demanderait maintenant un compte gratuit | identifiants publics historiques **non vérifiés** (peut-être refusés) |
+| freestun.net | 3478, TLS 5350, identifiants « free » | « pour essais » | **non vérifié** |
+
+Pas pris : Cloudflare, Twilio, ExpressTURN, Metered avec clé (compte et clé nécessaires).
+
+**Estimation honnête** : un relais TURN public et gratuit **ne sera pas assez fiable en 4G**. Il n'y a aucune garantie,
+les identifiants publics sont souvent coupés, et les opérateurs mobiles bloquent parfois l'UDP. Seuls les ports 443
+d'Open Relay passeraient presque partout, s'ils acceptent encore ses identifiants.
+
+**Alternative proposée, PAS construite (accord de l'utilisateur nécessaire)** : un relais par WebSocket, qui marche sur
+tous les réseaux sans connexion directe.
+- **Option sans compte** : l'appli en a **déjà un**, le relais MQTT public chiffré (`js/online/relay.js`, serveurs
+  `CONFIG.relayBrokers`). C'est le secours de tous les jeux en ligne. Il pourrait servir de secours aux manettes :
+  essai direct d'abord, relais si rien n'est ouvert après quelques secondes. Délai prévisible : ≈ 50 à 200 ms.
+- **Option avec compte** : Supabase Realtime (compte et clé de l'utilisateur).
+
+### Tests (essais courts)
+- `tests/local/radeau-manettes.test.cjs` : **48 vérifications OK** (5 nouvelles) :
+  - diagnostic visible sur le téléphone et la télé ;
+  - code inconnu → « Code introuvable » et ses 3 boutons ;
+  - fausse télé qui ne répond pas → « La télé ne répond pas » au bout du délai (réglé à 3 s pour l'essai), jamais
+    « Liaison perdue » ;
+  - fausse télé qui accueille puis se tait → « Liaison perdue » ;
+  - « Nouvelle connexion » → nouvelle identité, accueillie comme un nouveau joueur.
+- `tests/relay/manettes-peerjs.manual.cjs` (nouveau, manuel, Internet) : **10 vérifications OK**. Vrai PeerJS, deux
+  navigateurs séparés :
+  - lien du QR code → choix du hippo en ≈ 2,5 s, chemin « direct (même réseau) » des deux côtés ;
+  - `?salle=` avant le `#` ;
+  - code inconnu → « Code introuvable » ;
+  - relais imposé → « Réseau trop restrictif » en 15,2 s, jamais « Liaison perdue », « 0 relais » dans le
+    diagnostic, et la télé le dit aussi.
+- `tests/local/radeau-tv.test.cjs` : 30 sur 31. L'échec « Physique au temps réel avec un affichage lent » vient de la
+  machine de test, plus lente ce jour-là (≈ 10 images/s ; au plus 5 pas de physique par image). Il échoue aussi sur la
+  version d'avant ce correctif : ce n'est pas lié.
+- `node run-all.cjs unit` : tout vert. Aucune valeur de jeu changée.
+- **Pas testé** :
+  - **un vrai relais TURN** : le bac à sable n'a ni UDP ni accès direct à ces serveurs (même leur nom ne se résout
+    pas). Ni les serveurs ajoutés, ni celui de PeerJS n'ont pu être essayés ;
+  - la vraie télé TCL, Samsung Internet, un vrai Wi-Fi de maison, la 4G, deux réseaux différents.
+  Pour le vérifier chez soi : la ligne « Chemin » du diagnostic, et `?relais=1` sur la télé et le téléphone (connecté =
+  un relais TURN marche sur ce réseau).
