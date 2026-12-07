@@ -285,7 +285,8 @@ export const monJeuOnline = {
   radeau » plus bas), puis §46 (**correctif TV 2**) : « Liaison perdue » affiché au premier scan (cause : aucun chemin
   WebRTC + mauvais message), diagnostic visible, serveurs TURN, délai 15 s, puis §47 : **relais WebSocket de secours
   des manettes** (accord de l'utilisateur : le relais MQTT chiffré des jeux en ligne, sans compte ni clé ; voir
-  « Connexion (§46) » plus bas). Prochaine : ce que choisira l'utilisateur.
+  « Connexion (§46) » plus bas), puis §48 : **page manette refaite** au style du jeu sur téléphone (voir « Page manette
+  (§48) » plus bas). Prochaine : ce que choisira l'utilisateur.
   Étape faite avant :
   **l'interface** (SPEC.md §26 et §27, voir « Interface du radeau » plus bas), après **les sons** (SPEC.md §24, pets
   remplacés par les fichiers de l'utilisateur §25, voir « Sons du radeau » plus bas), le **design 2/2, radeau, eau, écume,
@@ -561,7 +562,8 @@ export const monJeuOnline = {
   `ambiance-radeau-v1-<CODE>` sur le serveur public, données en direct ou par le relais de PeerJS). Page manette
   (`manette.js`, route `#/manette` de `app.js`, `MANETTE_META`, `?salle=` lu dans le hash ou avant) : code, choix de
   l'animal (les pris grisés) et nom facultatif (gardé dans `radeau:nom`), puis joystick flottant (moitié gauche,
-  horizontal seulement) et gros bouton « Péter » (moitié droite, couleur `couleurJauge` = calcul exact de `rougir`),
+  seule la part horizontale compte) et gros bouton « Péter » (moitié droite, vert puis couleur `couleurJauge` = calcul
+  exact de `rougir`, §48),
   vibration via `buzz` (réglage de l'appli), Wake Lock, plein écran + paysage au premier appui, ni zoom ni défilement,
   aucun son ; identité dans `sessionStorage` (garde la place après un rechargement) ; reconnexion toute seule toutes les
   2 s pendant 60 s ; envois `c` à chaque changement (≤ 60/s) puis ≈ 30/s pendant un appui, `la` chaque seconde.
@@ -576,6 +578,17 @@ export const monJeuOnline = {
   Serveurs WebRTC : `manettes.ice` (STUN Google, TURN de PeerJS en UDP + TCP, Open Relay et freestun.net NON VÉRIFIÉS) ;
   relais imposé : `?relais=1` dans l'adresse ou `window.__radeauIce = 'relais'`. La télé ferme une tentative sans
   liaison après 15 + 5 s et le dit. Un TURN public n'est pas fiable en 4G (§46).
+  **Page manette (§48)** : style du jeu sur téléphone (pas de capture fournie : modèle = `.r3d-stick` / `.r3d-pet`),
+  fond de l'appli (`--page-bg`), couleurs `COULEURS.manette` (`stick` pêche, `boule`, `pet` = verts du bouton du jeu,
+  `panneau`, `champ`, `choisie`…). **Joystick flottant** (moitié gauche) : il apparaît sous le pouce, le cercle suit le
+  pouce, la boule reste dans le cercle, seule la part horizontale est envoyée, zone morte `manettes.stick.zoneMorte`,
+  retour en douceur `manettes.stick.retour` (dessin seulement ; `x = 0` part tout de suite) ; dessin par
+  `requestAnimationFrame` en `translate3d`, zone mesurée seulement à l'appui (aucune remise en page en glissant).
+  **Toute la moitié droite = « Péter »** (`.mnt-cote-pet`, le rond `.mnt-pet` n'a pas d'événements) : vert au repos,
+  mélangé à la couleur de la jauge à mesure qu'elle monte (`--mnt-p1…p4`, `--mnt-pt` ; `--mnt-jauge` = couleur exacte
+  des fesses). Têtes d'hippos en SVG (`teteHippo` de `manette.js`, d'après les traits de `personnages.hippos`).
+  « Tourne le téléphone » (`.mnt-tourne`) à la verticale pendant la partie (tout relâché) ; un changement de taille en
+  paysage (plein écran) ne relâche rien. Viewport `user-scalable=no` tant que la page est ouverte.
   **Relais WebSocket (§47, `manettes.relais`)** : la télé écoute AUSSI sur le relais MQTT chiffré des jeux en ligne
   (`RelayHub` de `js/online/relay.js`, salle `radeau-v1-<CODE>`, à part des salons) ; serveur PeerJS injoignable ou
   lent (> `peerTele` s) → salle par le relais seul, PeerJS branché ensuite s'il répond. Téléphone (`relaisTelephone`
@@ -897,7 +910,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   côtés, https) : salle par le relais seul, téléphone accueilli, rien de lisible sur le relais, pet en partie, coupure
   (`broker.kill(/\/c\//)` = connexions du téléphone) puis retour à la même place, code inconnu, tout injoignable.
 - `tests/local/radeau-manettes.test.cjs` : manettes-téléphones (§45, §46 : diagnostic, écrans d'échec avec de fausses
-  télés BroadcastChannel, « Liaison perdue » seulement après une vraie liaison, « Nouvelle connexion »), **sans réseau** (`window.__radeauTransport =
+  télés BroadcastChannel, « Liaison perdue » seulement après une vraie liaison, « Nouvelle connexion » ; §48 : joystick
+  flottant au doigt, zone morte, moitié droite = « Péter », « Tourne le téléphone »), **sans réseau** (`window.__radeauTransport =
   'canal'` : BroadcastChannel entre les onglets d'un MÊME contexte Playwright) : une télé, un vrai téléphone (`#/manette`
   en paysage, souris puis deux doigts par `Input.dispatchTouchEvent`), 3 manettes virtuelles (protocole joué à la main
   dans un onglet `http://app.test/vide`, `import('/js/radeau/transport.js')`), puis les cas limites (5e, version,

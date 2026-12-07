@@ -180,6 +180,44 @@ run(async () => {
   const zero = await tele.evaluate(() => ({ ...window.__radeauSalle.commandes(0) }));
   check(deux.x < -0.5 && deux.pete === true && zero.x === 0 && zero.pete === false, 'Deux doigts : glisser à gauche ET péter en même temps ; tout relâché ensuite', { deux, zero });
 
+  // SPEC.md §48 : joystick flottant (sous le pouce, zone morte, le cercle suit le pouce, boule dans le cercle, retour en douceur).
+  const geo = () => tel.evaluate(() => { const b = document.querySelector('.mnt-base').getBoundingClientRect(), k = document.querySelector('.mnt-boule').getBoundingClientRect();
+    return { bx: b.left + b.width / 2, by: b.top + b.height / 2, d: b.width, kw: k.width, kx: k.left + k.width / 2, ky: k.top + k.height / 2 }; });
+  const cmdX = () => tele.evaluate(() => window.__radeauSalle.commandes(0).x);
+  const tx = zs.x + zs.width * 0.3, ty = zs.y + zs.height * 0.4;
+  const toucher = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+  await toucher('touchStart', tx, ty); await W(100);
+  const g1 = await geo();
+  await toucher('touchMove', tx + 4, ty); await W(150);
+  const xMort = await cmdX();
+  await toucher('touchMove', tx + 200, ty); await W(150);
+  const g2 = await geo(), xFond = await cmdX();
+  await toucher('touchMove', tx + 170, ty); await W(150);
+  const xRevient = await cmdX();
+  await toucher('touchEnd'); await W(60);
+  const xLache = await cmdX();
+  await W(350);
+  const g3 = await geo();
+  const dans = Math.hypot(g2.kx - g2.bx, g2.ky - g2.by) <= (g2.d - g2.kw) / 2 + 1; // course = rayon du cercle moins celui de la boule
+  check(Math.abs(g1.bx - tx) < 2 && Math.abs(g1.by - ty) < 2, 'Joystick : il apparaît sous le pouce', { g1, tx, ty });
+  check(xMort === 0 && xFond === 1 && g2.bx > g1.bx + 100 && Math.abs(g2.kx - (tx + 200)) < 2 && dans,
+    'Petite zone morte au milieu ; le pouce sort du cercle : le cercle le suit, la boule reste dans le cercle sous le pouce', { xMort, xFond, g2 });
+  check(xRevient > 0 && xRevient < 0.6 && xLache === 0 && Math.abs(g3.kx - g3.bx) < 1 && Math.abs(g3.ky - g3.by) < 1,
+    'Le pouce revient un peu : la commande baisse aussitôt ; lâché : 0 tout de suite, la boule revient au milieu', { xRevient, xLache, g3 });
+  // Toute la moitié droite est le bouton « Péter » (même hors du rond).
+  const vp = tel.viewportSize();
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: vp.width - 24, y: vp.height - 24, id: 3 }] }); await W(200);
+  const coin = await tele.evaluate(() => window.__radeauSalle.commandes(0).pete);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await W(200);
+  check(coin === true && (await tele.evaluate(() => window.__radeauSalle.commandes(0).pete)) === false, 'Toute la moitié droite fait péter (coin en bas à droite)', coin);
+  // Téléphone à la verticale : « Tourne le téléphone » ; zoom coupé sur la page manette.
+  await tel.setViewportSize({ width: 390, height: 844 }); await W(200);
+  const vertical = await tel.evaluate(() => { const t = document.querySelector('.mnt-tourne'); return { vu: getComputedStyle(t).display !== 'none', txt: t.innerText,
+    zoom: document.querySelector('meta[name="viewport"]').content }; });
+  await tel.setViewportSize({ width: 844, height: 390 }); await W(200);
+  const couche = await tel.evaluate(() => getComputedStyle(document.querySelector('.mnt-tourne')).display);
+  check(vertical.vu && /Tourne le téléphone/.test(vertical.txt) && couche === 'none' && /user-scalable=no/.test(vertical.zoom), 'À la verticale : « Tourne le téléphone » (caché en paysage) ; zoom coupé', { vertical, couche });
+
   // Le clavier de la télé marche toujours (joueur 1 : Espace).
   await tele.keyboard.down('Space'); await W(250);
   const clavier = await tele.evaluate(() => window.__radeau.joueur(0).pete);

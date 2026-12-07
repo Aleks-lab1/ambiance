@@ -3411,3 +3411,83 @@ chiffré qui sert déjà de secours à tous les jeux en ligne (`js/online/relay.
 - `local/radeau-manettes` : 48 OK ; `run-all relay` : 6 fichiers verts ; `run-all unit` : vert.
 - **Pas testé** : la vraie télé TCL, Samsung Internet, la 4G et deux réseaux réellement différents, les serveurs emqx,
   hivemq et mosquitto (injoignables d'ici), 4 téléphones en même temps par le vrai relais.
+
+## 48. Page manette refaite : style du jeu et joystick flottant
+
+Demande de l'utilisateur : « la page manette (téléphone) est moche et son joystick est mauvais ». Reprendre exactement le
+style du jeu sur téléphone, refaire le joystick, le bouton « Péter », les écrans de connexion, du choix de l'hippo et
+d'erreur. **Aucune valeur de jeu ni logique réseau changée** : même protocole (`c { x, p }`), mêmes envois (à chaque
+changement, ≤ 60/s, puis 30/s pendant un appui), même `x` arrondi à 0,05.
+
+Les deux captures jointes (le jeu, l'ancienne manette) **ne sont pas arrivées** dans la session. Le modèle pris est donc
+le jeu lui-même sur téléphone (capture faite ici, 844 × 390) : joystick `.r3d-stick` (blanc translucide posé sur le
+terrain orange, ce qui donne le cercle **pêche** : #ffbb8a mesuré au bord, plus clair au milieu), boule blanche
+(dégradé blanc → #dfe9f5), bouton `.r3d-pet` (dégradé vert #f2ffb5 → #b5e04f → #86b82f, tranche #5f8a1c, texte
+#2b3a10, icône de vent 💨), police Fredoka, et le fond violet-rose de l'appli au-dessus du jeu.
+
+### Style
+- Fond : celui de l'appli (`--page-bg`, le thème : violet en haut à gauche, rose en haut à droite, bleu en bas), comme
+  autour du jeu sur téléphone. Couleur de secours `couleurs.manette.fond` si le thème n'est pas encore posé.
+- Toutes les couleurs dans `COULEURS.manette` de `config.js` (passées au CSS en `--mnt-…`) : `stick` (pêche, contour
+  blanc), `boule`, `pet` (les verts du bouton du jeu), `panneau` / `panneauBord` (verre clair des boutons, comme la
+  barre du haut), `champ` / `champTexte` (champs blancs), `choisie` (rose de la case choisie sur la télé), `ombre`,
+  `erreur`. `accent` (bleu de l'ancienne page) est retiré.
+- Boutons : verre clair avec une petite tranche ; le bouton principal (Rejoindre, Réessayer…) est le vert du bouton
+  « Péter » du jeu. Titres blancs en Fredoka avec un relief violet foncé.
+- Le joueur en petit, en haut : pastille de la **couleur de son hippo** (accent discret) et son nom (« Hippo orange »
+  s'il n'en a pas mis).
+
+### Joystick (moitié gauche)
+- Au repos : le cercle pêche au milieu de la moitié gauche, « ← glisse → » dessous.
+- Il **apparaît sous le pouce** (n'importe où dans la moitié gauche) ; quand le pouce sort du cercle, **le cercle le
+  suit** ; la boule reste dans le cercle (course = rayon du cercle moins celui de la boule ; cercle de
+  `min(46 % de la hauteur, 34 % de la largeur)` : 172 px sur un petit téléphone couché, course ≈ 53 px).
+- La boule bouge librement dans le cercle ; seule la part horizontale est envoyée (gauche / droite = glisser).
+- **Zone morte** : `manettes.stick.zoneMorte` = 0,12 du rayon (PROVISOIRE), puis la commande monte de 0 à 1 jusqu'au bord.
+- Lâché : `x = 0` envoyé **tout de suite** ; la boule revient au milieu en douceur en `manettes.stick.retour` = 140 ms
+  (PROVISOIRE, dessin seulement).
+- Dessin : `requestAnimationFrame`, **transformations seulement** (`translate3d`), aucune mesure pendant le glissé (la
+  zone est mesurée à l'appui) ; aucune transition CSS sur la boule (l'ancienne en avait une de 0,1 s = retard).
+- Mesuré ici (petit téléphone couché, 150 mouvements du pouce) : **0,08 ms** par mouvement en moyenne (0,3 ms au
+  plus), **aucune remise en page**, un seul recalcul de style par image.
+
+### Bouton « Péter » (moitié droite)
+- **Toute la moitié droite** est le bouton (le pouce n'a pas à viser) ; le rond dessiné fait `min(78 % de la hauteur,
+  42 % de la largeur)` (≈ 280 px sur un petit téléphone couché).
+- Maintenu = pet continu ; il s'enfonce sur sa tranche (comme celui du jeu) en 30 ms.
+- Couleur : **vert du jeu au repos**, puis il prend la couleur de la jauge (`couleurJauge`, le calcul des fesses) à
+  mesure qu'elle monte (mélange vert → couleur des fesses selon la jauge) : entièrement rouge quand les fesses le sont.
+  Texte blanc quand le fond devient foncé. `--mnt-jauge` garde exactement la couleur des fesses (le test la compare).
+- Joystick et bouton en même temps : chacun garde son propre doigt (`setPointerCapture`), aucun ne bloque l'autre.
+- Vibration courte et répétée pendant le pet (inchangée : `manettes.vibration`).
+
+### Téléphone
+- Plein écran et paysage demandés au premier appui (inchangé ; l'iPhone n'a pas de plein écran pour les pages).
+- Pas de zoom (la balise viewport reçoit `maximum-scale=1, user-scalable=no` tant que la manette est ouverte, remise
+  en partant ; pincement et double appui bloqués), pas de défilement ni de rebond (`position: fixed`, `overflow:
+  hidden`, `overscroll-behavior: none`, `touch-action: none`), pas de sélection ni de menu au doigt appuyé.
+- **À la verticale pendant la partie** : écran « Tourne le téléphone » (icône de téléphone qui pivote) ; tout est
+  relâché. Les autres écrans restent utilisables à la verticale (hippos sur 2 colonnes).
+- Plein écran ou barres du navigateur qui changent la taille : le joystick est remesuré, **rien n'est relâché**.
+
+### Écrans
+- Code : grosse icône, « Manette du radeau », champ blanc à grosses lettres, « Rejoindre » vert.
+- Connexion : trois points qui sautent, « Connexion à la télé… », le code en tuiles blanches.
+- Choix de l'hippo : les **4 têtes d'hippos** dessinées (SVG fait sur place, d'après les couleurs et les traits de
+  `config.js` : oreilles, yeux, museau, dents, bouche, comme les hippos 3D ; le téléphone n'a pas de 3D), le sien
+  entouré de rose, ceux déjà pris **grisés** avec « pris » et un cadenas, puis le nom.
+- Erreurs : une icône par cause sur une pastille pêche (loupe : code introuvable, télé : ne répond pas, globe : pas
+  d'internet, antenne : réseau trop restrictif), titre, cause, conseil dans un cadre, boutons. Textes inchangés.
+- Liaison perdue : icône qui tourne. Diagnostic de la liaison : toujours en bas, petit.
+
+### Tailles vérifiées (captures avant / après)
+- Petit téléphone couché 667 × 375 (iPhone SE) et grand 932 × 430 (iPhone Pro Max), et 375 × 667 debout : code,
+  connexion, échec, choix, partie au repos et pendant un appui (joystick + « Péter » à deux doigts), « Tourne le
+  téléphone ». Tout tient dans l'écran, sans défilement.
+
+### Tests
+- `local/radeau-manettes` : **53 vérifications OK** (48 + 5 nouvelles : joystick sous le pouce, zone morte, cercle qui
+  suit le pouce et boule dans le cercle, commande qui baisse aussitôt et boule qui revient au milieu, toute la moitié
+  droite fait péter, « Tourne le téléphone » à la verticale et zoom coupé).
+- `relay/manettes-relais` : 15 OK.
+- **Pas testé** : un vrai téléphone (toucher réel, 60 images/s, vibration, plein écran Android, Safari iPhone).

@@ -131,15 +131,27 @@ const COULEURS = {
     pret: '#7ad63a',                // PROVISOIRE : case d'un joueur prêt
     etiquette: '#5fb8f0',           // PROVISOIRE : étiquette « Joueur 1 » au-dessus d'une case (bleu clair, image « SALON »)
   },
-  // Page manette du téléphone (SPEC.md §45) : aucune image de référence (manette à nous), couleurs de l'interface. PROVISOIRE.
-  // Le bouton « Péter » n'a pas de couleur ici : il prend celle de la jauge (fesses du hippo choisi, couleurJauge).
+  // Page manette du téléphone (SPEC.md §45, refaite au §48 : demande de l'utilisateur, « exactement le style du jeu sur
+  // téléphone »). Fond : celui de l'appli (thème, violet-rose en haut, comme au-dessus du jeu sur téléphone) ; `fond`
+  // ne sert que si le thème n'est pas encore posé. Joystick et bouton « Péter » : ceux du jeu sur téléphone (styles
+  // .r3d-stick / .r3d-pet). Le bouton « Péter » est vert au repos et prend la couleur de la jauge (fesses du hippo
+  // choisi, couleurJauge) à mesure qu'elle monte.
   manette: {
-    fond: '#162036',                // fond de la page (bleu nuit, comme le bandeau des menus)
+    fond: '#6a43c4',                // secours seulement (violet du thème « Ambiance »)
     texte: '#ffffff',
-    panneau: 'rgba(255, 255, 255, .1)', // cadres (champs, choix de l'animal)
-    zone: 'rgba(255, 255, 255, .06)',   // moitié gauche : zone du joystick
-    stick: 'rgba(255, 255, 255, .85)',  // boule du joystick
-    accent: '#5fb8f0',              // bouton principal, animal choisi (bleu clair de l'étiquette « Joueur 1 »)
+    ombre: 'rgba(48, 22, 96, .45)', // ombre des textes et des cadres (violet foncé, comme le relief du logo de l'accueil) PROVISOIRE
+    panneau: 'rgba(255, 255, 255, .16)', // cadres et boutons secondaires (verre clair, comme les boutons de la barre du haut de l'appli)
+    panneauBord: 'rgba(255, 255, 255, .32)',
+    champ: '#ffffff', champTexte: '#2b2350', // champs (code, nom) : blancs, texte violet très foncé
+    // Joystick du jeu sur téléphone : blanc translucide posé sur le terrain orange, ce qui donne un cercle PÊCHE (mesuré
+    // sur une capture du jeu sur téléphone : #ffbb8a au bord, plus clair au milieu) ; ici, sur le fond violet, la pêche est
+    // donc écrite telle quelle. Boule : celle du jeu (dégradé blanc → bleu-gris très clair).
+    stick: { milieu: '#ffd2b0', bord: '#ffb985', contour: 'rgba(255, 255, 255, .85)', ombre: 'rgba(20, 40, 80, .25)' },
+    boule: { clair: '#ffffff', fonce: '#dfe9f5', ombre: 'rgba(20, 40, 80, .35)' },
+    // Bouton « Péter » du jeu sur téléphone (.r3d-pet) : dégradé vert, tranche vert foncé dessous, texte vert très foncé.
+    pet: { clair: '#f2ffb5', milieu: '#b5e04f', fonce: '#86b82f', tranche: '#5f8a1c', texte: '#2b3a10' },
+    choisie: '#ff4fa3',             // contour de l'hippo choisi (rose de la case choisie sur la télé, interface.choisie)
+    erreur: '#ffe0d8',              // texte d'erreur sous le champ du code (rose très clair, lisible sur le violet) PROVISOIRE
   },
 };
 
@@ -677,8 +689,11 @@ export const CONFIG = {
     ping: 1,              // s entre deux mesures du délai aller-retour (affiché avec ?debug=1)
     jauge: 15,            // PROVISOIRE : envois par seconde de la jauge vers chaque téléphone (seulement quand elle change)
     jaugePas: 0.02,       // PROVISOIRE : précision de la jauge envoyée (0…1)
+    // Joystick du téléphone (SPEC.md §48) : il apparaît sous le pouce (moitié gauche) et le suit ; la boule reste dans le
+    // cercle. zoneMorte : part du rayon où rien n'est envoyé (évite de glisser sans le vouloir). retour : temps (ms) pour
+    // que la boule revienne au milieu en douceur quand on lâche (dessin seulement : x = 0 est envoyé tout de suite).
+    stick: { zoneMorte: 0.12, retour: 140 }, // PROVISOIRE
     vibration: { duree: 20, tous: 140 }, // PROVISOIRE : vibration courte (ms) pendant un pet, répétée toutes les … ms
-    course: 0.16,         // PROVISOIRE : course du joystick du téléphone, en part de la largeur de l'écran
     message: 6,           // PROVISOIRE : s d'affichage d'un message sur la télé (déconnexion, retour…)
     reessai: { tous: 2, pendant: 60 }, // PROVISOIRE : liaison perdue → le téléphone réessaie toutes les 2 s, pendant 60 s
   },

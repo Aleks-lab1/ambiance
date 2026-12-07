@@ -2077,73 +2077,120 @@ html.lite .r3d-lettre { animation: none; }
 @keyframes r3dAnnonce { from { opacity: 0; transform: translateY(-1.5cqh); } }
 @media (prefers-reduced-motion: reduce) { .r3d-annonce { animation: none; } }
 
-/* ---------- Radeau 3D : page manette du téléphone (#/manette, js/radeau/manette.js, SPEC.md §45) ----------
-   Plein écran, en paysage : joystick à gauche (il se place sous le doigt, gauche / droite seulement), gros bouton « Péter »
-   à droite, de la couleur de la jauge (--mnt-jauge). Ni zoom, ni défilement, ni menu au doigt appuyé. Couleurs :
-   config.couleurs.manette (--mnt-…). */
+/* ---------- Radeau 3D : page manette du téléphone (#/manette, js/radeau/manette.js, SPEC.md §45, refaite au §48) ----------
+   Le style du jeu sur téléphone : fond de l'appli (thème, violet-rose en haut), police Fredoka, joystick pêche à boule
+   blanche (.r3d-stick), bouton vert « Péter » avec son icône et sa tranche foncée (.r3d-pet), boutons en verre clair comme la
+   barre du haut. En paysage : joystick flottant dans la moitié gauche, « Péter » sur toute la moitié droite. Ni zoom, ni
+   défilement, ni rebond, ni sélection, ni menu au doigt appuyé. Couleurs : config.couleurs.manette (--mnt-…). */
 html.mnt-page, html.mnt-page body { overflow: hidden; overscroll-behavior: none; }
+html.mnt-page body { position: fixed; inset: 0; }
 .screen.mnt-screen { padding: 0; }
-.mnt { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: var(--mnt-fond); color: var(--mnt-texte);
-  font-family: 'Fredoka', var(--font, ui-rounded, system-ui, sans-serif); font-weight: 700; touch-action: pan-y; overscroll-behavior: none;
+.mnt { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: var(--page-bg, var(--mnt-fond)); color: var(--mnt-texte);
+  font-family: 'Fredoka', var(--font, ui-rounded, system-ui, sans-serif); font-weight: 600; touch-action: none; overscroll-behavior: none;
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-.mnt-corps { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
-  padding: 60px 16px 20px; text-align: center; }
-.mnt-titre { margin: 0; font-size: clamp(22px, 7vmin, 40px); line-height: 1.1; }
-.mnt-texte { margin: 0; max-width: 34em; font-weight: 500; font-size: clamp(15px, 4.2vmin, 21px); line-height: 1.35; opacity: .92; }
-.mnt-erreur { margin: 0; min-height: 1.3em; font-weight: 600; font-size: 16px; color: #ffb4a8; }
+.mnt-corps { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: clamp(8px, 2.6vmin, 16px); padding: clamp(10px, 3vmin, 24px) 64px 64px; text-align: center; }
+.mnt-titre { margin: 0; font-weight: 700; font-size: clamp(24px, 7.6vmin, 42px); line-height: 1.08; letter-spacing: .01em;
+  text-shadow: 0 .07em 0 var(--mnt-ombre), 0 .14em .3em var(--mnt-ombre); }
+.mnt-texte { margin: 0; max-width: 32em; font-weight: 600; font-size: clamp(15px, 4.3vmin, 21px); line-height: 1.3; text-shadow: 0 1px 2px var(--mnt-ombre); }
+.mnt-conseil { max-width: 36em; padding: .55em 1em; border-radius: 16px; background: var(--mnt-panneau); font-weight: 500; font-size: clamp(13px, 3.7vmin, 17px); text-shadow: none; }
+.mnt-erreur { margin: 0; min-height: 1.3em; font-weight: 600; font-size: 16px; color: var(--mnt-erreur); text-shadow: 0 1px 2px var(--mnt-ombre); }
 .mnt-ligne { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; }
-.mnt-bouton { min-height: 52px; padding: 0 26px; border: 0; border-radius: 26px; background: var(--mnt-panneau); color: var(--mnt-texte); font: inherit; font-size: 18px;
-  cursor: pointer; touch-action: manipulation; }
-.mnt-principal { background: var(--mnt-accent); color: var(--mnt-fond); }
-.mnt-code, .mnt-nom { box-sizing: border-box; border: 2px solid var(--mnt-panneau); border-radius: 14px; background: var(--mnt-panneau); color: var(--mnt-texte);
-  font: inherit; -webkit-user-select: text; user-select: text; touch-action: manipulation; }
-.mnt-code { width: 6.4em; padding: 6px 0 6px .32em; font-size: 32px; letter-spacing: .32em; text-align: center; text-transform: uppercase; }
-.mnt-nom { width: min(100%, 320px); padding: 12px 16px; font-size: 18px; font-weight: 600; text-align: center; }
-.mnt-code:focus, .mnt-nom:focus { outline: none; border-color: var(--mnt-accent); }
-.mnt-animaux { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; width: min(100%, 640px); }
-.mnt-animal { min-height: 84px; padding: 10px 4px; display: grid; justify-items: center; align-content: center; gap: 6px; border: 3px solid transparent; border-radius: 16px;
-  background: var(--mnt-panneau); color: var(--mnt-texte); font: inherit; font-size: 16px; cursor: pointer; touch-action: manipulation; }
-.mnt-animal i, .mnt-moi i { display: block; border-radius: 50%; background: var(--mnt-hippo); box-shadow: inset 0 -.18em 0 rgba(0, 0, 0, .22); }
-.mnt-animal i { width: 36px; height: 36px; }
-.mnt-animal.mien { border-color: var(--mnt-accent); }
-.mnt-animal.pris { opacity: .35; cursor: default; }
-.mnt-pris { display: none; font-size: 13px; font-weight: 500; }
+/* Boutons : verre clair avec une petite tranche (comme les boutons de la barre du haut) ; le principal = le vert du bouton « Péter » du jeu. */
+.mnt-bouton { min-height: 50px; padding: 0 24px; border: 2px solid var(--mnt-panneauBord); border-radius: 999px; background: var(--mnt-panneau); color: var(--mnt-texte);
+  font: inherit; font-weight: 700; font-size: clamp(16px, 4.4vmin, 20px); cursor: pointer; touch-action: manipulation; box-shadow: 0 4px 0 var(--mnt-ombre);
+  transition: transform .06s ease, box-shadow .06s ease; }
+.mnt-bouton:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--mnt-ombre); }
+.mnt-principal { border: 0; color: var(--mnt-pet-texte); background: radial-gradient(circle at 35% 28%, var(--mnt-pet-clair), var(--mnt-pet-milieu) 55%, var(--mnt-pet-fonce));
+  box-shadow: 0 5px 0 var(--mnt-pet-tranche), 0 8px 16px var(--mnt-ombre); }
+.mnt-principal:active { box-shadow: 0 2px 0 var(--mnt-pet-tranche), 0 3px 8px var(--mnt-ombre); }
+.mnt-petit { min-height: 42px; padding: 0 18px; font-size: 15px; font-weight: 600; }
+.mnt-bouton:focus-visible, .mnt-animal:focus-visible { outline: 3px solid var(--mnt-texte); outline-offset: 3px; }
+/* Champs blancs (code, nom) */
+.mnt-code, .mnt-nom { box-sizing: border-box; border: 0; border-radius: 16px; background: var(--mnt-champ); color: var(--mnt-champTexte); font: inherit; font-weight: 700;
+  -webkit-user-select: text; user-select: text; touch-action: manipulation; box-shadow: 0 4px 0 var(--mnt-ombre); }
+.mnt-code { width: 6.2em; min-height: 56px; padding: 4px 0 4px .32em; font-size: clamp(28px, 8.5vmin, 36px); letter-spacing: .32em; text-align: center; text-transform: uppercase; }
+.mnt-nom { width: min(100%, 300px); min-height: 46px; padding: 8px 16px; font-size: 17px; font-weight: 600; text-align: center; }
+.mnt-code::placeholder, .mnt-nom::placeholder { color: var(--mnt-champTexte); opacity: .4; }
+.mnt-code:focus, .mnt-nom:focus { outline: 3px solid var(--mnt-pet-milieu); outline-offset: 2px; }
+/* Grosse icône ronde en tête d'écran ; orange (pêche) pour un problème ; points qui sautent pendant la connexion. */
+.mnt-pastille { display: grid; place-items: center; flex: none; width: clamp(48px, 15vmin, 76px); aspect-ratio: 1; border-radius: 50%; background: var(--mnt-panneau);
+  border: 3px solid var(--mnt-panneauBord); font-size: clamp(22px, 7vmin, 36px); box-shadow: 0 4px 0 var(--mnt-ombre); }
+.mnt-pastille .ic { width: 1em; height: 1em; }
+.mnt-alerte { background: radial-gradient(circle, var(--mnt-stick-milieu), var(--mnt-stick-bord)); border-color: var(--mnt-stick-contour); color: var(--mnt-champTexte); }
+.mnt-roue .ic { animation: mntTourne 1.6s linear infinite; }
+@keyframes mntTourne { to { transform: rotate(360deg); } }
+.mnt-attente { display: flex; gap: 10px; padding: 8px 0; }
+.mnt-attente i { width: clamp(14px, 4vmin, 20px); aspect-ratio: 1; border-radius: 50%; background: var(--mnt-texte); box-shadow: 0 3px 0 var(--mnt-ombre); animation: mntSaut 1s ease-in-out infinite; }
+.mnt-attente i:nth-child(2) { animation-delay: .15s; }
+.mnt-attente i:nth-child(3) { animation-delay: .3s; }
+@keyframes mntSaut { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-12px); } }
+.mnt-salle { display: flex; align-items: center; gap: 12px; font-size: clamp(15px, 4.3vmin, 20px); }
+.mnt-tuiles { display: flex; gap: 6px; }
+.mnt-tuiles span { display: grid; place-items: center; width: 1.6em; height: 1.8em; border-radius: 10px; background: var(--mnt-champ); color: var(--mnt-champTexte);
+  font-weight: 700; font-size: clamp(18px, 5.4vmin, 26px); box-shadow: 0 4px 0 var(--mnt-ombre); }
+/* Choix de l'hippo : les 4 têtes, bien visibles ; le sien entouré de rose ; ceux des autres grisés. */
+.mnt-animaux { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(8px, 2.4vmin, 14px); width: min(100%, 600px); }
+.mnt-animal { position: relative; padding: clamp(6px, 1.8vmin, 12px) 4px clamp(6px, 1.6vmin, 10px); display: grid; justify-items: center; align-content: center; gap: 2px;
+  border: 3px solid var(--mnt-panneauBord); border-radius: 20px; background: var(--mnt-panneau); color: var(--mnt-texte); font: inherit; font-weight: 700;
+  font-size: clamp(14px, 4vmin, 18px); cursor: pointer; touch-action: manipulation; box-shadow: 0 4px 0 var(--mnt-ombre); transition: transform .1s ease, opacity .2s ease; }
+.mnt-tete { display: block; width: clamp(54px, 19vmin, 104px); aspect-ratio: 1; filter: drop-shadow(0 3px 0 var(--mnt-ombre)); }
+.mnt-tete svg { display: block; width: 100%; height: 100%; }
+.mnt-animal.mien { border-color: var(--mnt-choisie); background: rgba(255, 255, 255, .3); transform: translateY(-3px); box-shadow: 0 7px 0 var(--mnt-ombre), 0 0 0 4px var(--mnt-choisie) inset; }
+.mnt-animal.pris { opacity: .42; filter: grayscale(1); cursor: default; box-shadow: none; }
+.mnt-pris { display: none; font-size: 13px; font-weight: 600; }
 .mnt-animal.pris .mnt-pris { display: block; }
-.mnt-moi { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: var(--mnt-panneau); font-size: 16px; }
-.mnt-moi i { width: 18px; height: 18px; }
-.mnt-moi span { font-weight: 500; opacity: .9; }
-.mnt-quitter { position: absolute; z-index: 2; top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); width: 44px; height: 44px;
-  border: 0; border-radius: 50%; background: var(--mnt-panneau); color: var(--mnt-texte); font: inherit; font-size: 18px; cursor: pointer; touch-action: manipulation; }
-.mnt-rtt { position: absolute; z-index: 2; top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); font-size: 15px; opacity: .8; pointer-events: none; }
+/* Le joueur, en petit : couleur de son hippo (accent discret) et son nom */
+.mnt-moi { display: inline-flex; align-items: center; gap: 7px; max-width: 46vw; padding: 4px 12px 4px 5px; border-radius: 999px; background: var(--mnt-panneau);
+  border: 2px solid var(--mnt-panneauBord); font-size: 14px; font-weight: 700; white-space: nowrap; }
+.mnt-moi i { flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--mnt-hippo); border: 2px solid var(--mnt-texte); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .2); }
+.mnt-moi b { overflow: hidden; text-overflow: ellipsis; }
+.mnt-quitter { position: absolute; z-index: 4; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); width: 42px; height: 42px;
+  display: grid; place-items: center; border: 0; border-radius: 14px; background: var(--mnt-panneau); color: var(--mnt-texte); font: inherit; font-size: 18px;
+  cursor: pointer; touch-action: manipulation; }
+.mnt-rtt { position: absolute; z-index: 4; top: max(12px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); font-size: 14px; opacity: .85; pointer-events: none; }
 .mnt-rtt[hidden] { display: none; }
-.mnt-petit { min-height: 42px; padding: 0 18px; font-size: 15px; font-weight: 600; opacity: .85; }
-.mnt-conseil { font-size: clamp(14px, 3.8vmin, 18px); opacity: .8; }
 /* Diagnostic de la liaison (SPEC.md §46) : petit, toujours visible en bas, ne gêne jamais le doigt. */
-.mnt-corps { padding-bottom: 76px; }
 .mnt-diag { position: absolute; z-index: 1; left: 50%; bottom: max(6px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: 96vw;
-  font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; font-weight: 500; line-height: 1.35; text-align: center; opacity: .72; pointer-events: none;
-  overflow-wrap: anywhere; }
-.mnt[data-ecran="jeu"] .mnt-diag { font-size: 10px; opacity: .45; }
+  font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; font-weight: 500; line-height: 1.35; text-align: center; opacity: .7; pointer-events: none;
+  overflow-wrap: anywhere; text-shadow: 0 1px 2px var(--mnt-ombre); }
+.mnt[data-ecran="jeu"] .mnt-diag { font-size: 9.5px; opacity: .45; }
 /* La manette */
-.mnt[data-ecran="jeu"] { touch-action: none; }
-.mnt[data-ecran="jeu"] .mnt-corps { padding: 0; overflow: hidden; }
-.mnt-manette { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; }
-.mnt-stick { position: relative; overflow: hidden; background: var(--mnt-zone); touch-action: none; }
-.mnt-base { position: absolute; left: 0; top: 0; width: 0; height: 0; }
-.mnt-base::before { content: ''; position: absolute; left: -16vw; top: -8vmin; width: 32vw; height: 16vmin; box-sizing: border-box; border-radius: 8vmin;
-  background: var(--mnt-panneau); border: 2px solid var(--mnt-panneau); }
-.mnt-boule { position: absolute; left: 0; top: 0; width: 17vmin; height: 17vmin; border-radius: 50%; background: var(--mnt-stick); transform: translate(-50%, -50%);
-  box-shadow: 0 .8vmin 0 rgba(0, 0, 0, .3); }
-.mnt-stick.actif .mnt-base::before { border-color: var(--mnt-accent); }
-.mnt-aide { position: absolute; left: 0; right: 0; bottom: max(12px, 5vh); font-size: clamp(14px, 4.4vmin, 22px); font-weight: 600; opacity: .55; pointer-events: none; }
-.mnt-pet { align-self: center; justify-self: center; width: min(40vw, 76vh); aspect-ratio: 1; border: 0; border-radius: 50%; padding: 0; cursor: pointer;
-  background: var(--mnt-jauge, var(--mnt-accent)); color: #fff; font: inherit; font-size: min(8vw, 13vh); touch-action: none;
-  text-shadow: 0 .06em 0 rgba(0, 0, 0, .45), 0 0 .2em rgba(0, 0, 0, .35);
-  box-shadow: 0 1.6vh 0 rgba(0, 0, 0, .35), inset 0 -1.2vh 2.4vh rgba(0, 0, 0, .18); transition: transform .05s ease, box-shadow .05s ease; }
-.mnt-pet.appui { transform: translateY(1.2vh) scale(.97); box-shadow: 0 .4vh 0 rgba(0, 0, 0, .35), inset 0 -.6vh 1.6vh rgba(0, 0, 0, .25); }
-.mnt-entete { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); pointer-events: none; white-space: nowrap; }
+.mnt[data-ecran="jeu"] .mnt-corps { padding: 0; overflow: hidden; touch-action: none; }
+.mnt-manette { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; --mnt-d: min(46vh, 34vw); --mnt-pd: min(78vh, 42vw); }
+.mnt-stick { position: relative; overflow: hidden; touch-action: none; }
+.mnt-base { position: absolute; left: 0; top: 0; box-sizing: border-box; width: var(--mnt-d); height: var(--mnt-d); border-radius: 50%; will-change: transform;
+  background: radial-gradient(circle, var(--mnt-stick-milieu), var(--mnt-stick-bord)); border: 3px solid var(--mnt-stick-contour); box-shadow: 0 4px 14px var(--mnt-stick-ombre);
+  opacity: .9; transition: opacity .15s ease; }
+.mnt-stick.actif .mnt-base { opacity: 1; }
+.mnt-boule { position: absolute; left: 30%; top: 30%; width: 40%; height: 40%; border-radius: 50%; will-change: transform; pointer-events: none;
+  background: linear-gradient(145deg, var(--mnt-boule-clair), var(--mnt-boule-fonce)); box-shadow: 0 4px 10px var(--mnt-boule-ombre); }
+.mnt-aide { position: absolute; left: 50%; top: 100%; margin-top: 8px; transform: translateX(-50%); white-space: nowrap; font-size: clamp(13px, 3.8vmin, 17px); font-weight: 700;
+  text-shadow: 0 1px 2px var(--mnt-ombre); pointer-events: none; transition: opacity .15s ease; }
+.mnt-stick.actif .mnt-aide { opacity: 0; }
+.mnt-cote-pet { position: relative; display: grid; place-items: center; touch-action: none; cursor: pointer; }
+.mnt-pet { box-sizing: border-box; width: var(--mnt-pd); height: var(--mnt-pd); border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2%; pointer-events: none; color: var(--mnt-pt, var(--mnt-pet-texte)); font-weight: 700; font-size: calc(var(--mnt-pd) * .15); line-height: 1;
+  background: radial-gradient(circle at 35% 28%, var(--mnt-p1, var(--mnt-pet-clair)), var(--mnt-p2, var(--mnt-pet-milieu)) 55%, var(--mnt-p3, var(--mnt-pet-fonce)));
+  box-shadow: 0 calc(var(--mnt-pd) * .045) 0 var(--mnt-p4, var(--mnt-pet-tranche)), 0 calc(var(--mnt-pd) * .07) calc(var(--mnt-pd) * .09) var(--mnt-ombre);
+  transform: translateY(calc(var(--mnt-pd) * -.02)); transition: transform .05s ease-out, box-shadow .05s ease-out; will-change: transform; }
+.mnt-pet-ic { font-size: calc(var(--mnt-pd) * .2); line-height: 1; }
+.mnt-pet.fonce b, .mnt-pet.fonce .mnt-pet-ic { filter: drop-shadow(0 .05em 0 rgba(0, 0, 0, .3)); }
+.mnt-pet.appui { transform: translateY(calc(var(--mnt-pd) * .025)) scale(.97); transition-duration: .03s;
+  box-shadow: 0 calc(var(--mnt-pd) * .012) 0 var(--mnt-p4, var(--mnt-pet-tranche)), 0 calc(var(--mnt-pd) * .03) calc(var(--mnt-pd) * .05) var(--mnt-ombre); }
+.mnt-entete { position: absolute; z-index: 2; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); pointer-events: none; }
+/* Téléphone à la verticale pendant la partie */
+.mnt-tourne { display: none; }
 @media (orientation: portrait) {
-  .mnt[data-ecran="jeu"]::after { content: 'Tourne le téléphone à l’horizontale'; position: absolute; left: 50%; top: 64px; transform: translateX(-50%);
-    padding: 6px 14px; border-radius: 999px; background: var(--mnt-panneau); font-size: 15px; white-space: nowrap; pointer-events: none; }
+  .mnt[data-ecran="jeu"] .mnt-tourne { position: absolute; z-index: 3; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+    background: var(--page-bg, var(--mnt-fond)); font-size: clamp(24px, 7vw, 34px); text-align: center; text-shadow: 0 .07em 0 var(--mnt-ombre); }
+  .mnt-tourne-ic { display: grid; place-items: center; width: 2.8em; aspect-ratio: 1; border-radius: 50%; background: var(--mnt-panneau); border: 3px solid var(--mnt-panneauBord);
+    font-size: 1.3em; animation: mntPivote 2.2s ease-in-out infinite; }
+  .mnt-animaux { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(100%, 360px); }
+  .mnt-corps { padding-left: 16px; padding-right: 16px; padding-top: 64px; }
+}
+@keyframes mntPivote { 0%, 25% { transform: rotate(0); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .mnt-roue .ic, .mnt-attente i, .mnt-tourne-ic { animation: none; }
 }

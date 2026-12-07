@@ -6,8 +6,11 @@
 // s au plus, puis écran d'échec avec la cause (code introuvable, télé qui ne répond pas, réseau trop restrictif, pas
 // d'internet), un conseil, « Réessayer » et « Nouvelle connexion » (efface l'identité gardée). « Liaison perdue » SEULEMENT
 // après une vraie liaison (la télé nous a accueillis) : reconnexion toute seule, avec la même identité (même place pendant
-// config.manettes.retour s). Petit diagnostic toujours visible en bas (SPEC.md §46). Le bouton « Péter » prend la couleur
-// de la jauge (couleurJauge : le calcul des fesses).
+// config.manettes.retour s). Petit diagnostic toujours visible en bas (SPEC.md §46).
+// Style (SPEC.md §48) : celui du jeu sur téléphone (joystick pêche à boule blanche, bouton vert « Péter » avec son icône,
+// police Fredoka) sur le fond de l'appli ; le bouton « Péter » rougit avec la jauge (couleurJauge : le calcul des fesses).
+// Joystick flottant : il apparaît sous le pouce dans la moitié gauche et le suit ; la boule reste dans le cercle et revient
+// au milieu en douceur ; dessiné à chaque image (requestAnimationFrame, transformations seulement).
 import { h, setText, keepAwake, confirmBox } from '../ui.js';
 import { buzz } from '../sfx.js';
 import { get, set } from '../store.js';
@@ -26,6 +29,37 @@ function identite() {
   return id;
 }
 
+// Tête d'un hippo pour le choix de l'animal (SVG, repère 100 × 100), d'après ses couleurs et ses traits de config.js
+// (oreilles, yeux, museau, dents, bouche ; les mêmes que le hippo 3D de joueurs.js), vue de face. Le téléphone n'a pas de 3D.
+function teteHippo(hp, n) {
+  const hx = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+  const mix = (a, b, t) => '#' + hx(a).map((x, i) => Math.round(x + (hx(b)[i] - x) * t).toString(16).padStart(2, '0')).join('');
+  const K = CONFIG.couleurs, c = hp.corps, clair = mix(c, '#ffffff', 0.28), fonce = mix(c, '#000000', 0.28), sombre = mix(c, '#000000', 0.5);
+  const blanc = K.yeux.blanc, pupille = K.yeux.pupille, id = 'mnth' + n;
+  const oreille = (x) => (hp.oreilles === 'pointues'
+    ? `<path d="M${x - 10} 30 L${x - 2} 6 L${x + 9} 27 Z" fill="${c}" stroke="${fonce}" stroke-width="2.5" stroke-linejoin="round"/><path d="M${x - 5} 26 L${x - 2} 14 L${x + 4} 25 Z" fill="${fonce}"/>`
+    : `<ellipse cx="${x}" cy="20" rx="${hp.oreilles === 'petites' ? 6.5 : 9}" ry="${hp.oreilles === 'petites' ? 6.5 : 9.5}" fill="${c}" stroke="${fonce}" stroke-width="2.5"/><ellipse cx="${x}" cy="21" rx="${hp.oreilles === 'petites' ? 3 : 4.5}" ry="${hp.oreilles === 'petites' ? 3 : 5}" fill="${fonce}"/>`);
+  const yeux = { petits: [13, 6, 9, 4], enormes: [12, 11, 12, 6], cote: [21, 7, 11, 3.6] }[hp.yeux] || [13, 6, 9, 4]; // écart, rayon, hauteur (depuis 40), pupille
+  const oeil = (s) => `<circle cx="${50 + s * yeux[0]}" cy="${40 - yeux[2] / 3}" r="${yeux[1]}" fill="${blanc}" stroke="${sombre}" stroke-width="1.6"/><circle cx="${50 + s * yeux[0] + s * 0.6}" cy="${40 - yeux[2] / 3 + 0.6}" r="${yeux[3]}" fill="${pupille}"/>`;
+  const sourcil = (s) => (hp.sourcils ? `<path d="M${50 + s * (yeux[0] - 7)} ${29 - yeux[1] / 2} L${50 + s * (yeux[0] + 6)} ${27 - yeux[1] / 2}" stroke="${sombre}" stroke-width="3" stroke-linecap="round"/>` : '');
+  const L = hp.museau === 'long' ? 1.12 : 1, W = hp.museau === 'carre' ? 1.06 : hp.museau === 'rond' ? 0.96 : 0.92;
+  const museau = hp.museau === 'rond'
+    ? `<ellipse cx="50" cy="68" rx="${33 * W}" ry="23" fill="url(#${id})" stroke="${fonce}" stroke-width="2.5"/>`
+    : `<rect x="${50 - 33 * W}" y="${48}" width="${66 * W}" height="${40 * L}" rx="${hp.museau === 'carre' ? 15 : 19}" fill="url(#${id})" stroke="${fonce}" stroke-width="2.5"/>`;
+  const nez = hp.nez || fonce, narine = hp.nez ? mix(hp.nez, '#000000', 0.38) : sombre, bas = 48 + 40 * L;
+  const narines = [-1, 1].map((s) => `<ellipse cx="${50 + s * 11}" cy="${59}" rx="4.4" ry="3.2" fill="${narine}"/>`).join('');
+  const bout = hp.nez ? `<ellipse cx="50" cy="59" rx="${22 * W}" ry="8" fill="${nez}" opacity=".9"/>` : '';
+  const yB = bas - 14, grandes = hp.dents === 'grandes', dw = grandes ? 7 : 5, dh = grandes ? 8 : 5.5, ecart = grandes ? 9 : 7;
+  const bouche = hp.bouche === 'ouverte'
+    ? `<path d="M${36} ${yB - 3} Q50 ${yB + 13} ${64} ${yB - 3} Z" fill="${K.bouche}" stroke="${sombre}" stroke-width="2" stroke-linejoin="round"/>`
+    : `<path d="M${34} ${yB} Q50 ${yB + 6} ${66} ${yB}" fill="none" stroke="${sombre}" stroke-width="2.5" stroke-linecap="round"/>`;
+  const dents = [-1, 1].map((s) => `<rect x="${50 + s * ecart - dw / 2}" y="${yB + (hp.bouche === 'ouverte' ? -2.5 : 1.5)}" width="${dw}" height="${dh}" rx="1.5" fill="${blanc}"/>`).join('');
+  return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${clair}"/><stop offset=".55" stop-color="${c}"/><stop offset="1" stop-color="${fonce}"/></linearGradient></defs>`
+    + oreille(29) + oreille(71)
+    + `<ellipse cx="50" cy="42" rx="${30 * (hp.large || 1)}" ry="25" fill="url(#${id})" stroke="${fonce}" stroke-width="2.5"/>`
+    + museau + bout + narines + bouche + dents + oeil(-1) + oeil(1) + sourcil(-1) + sourcil(1) + '</svg>';
+}
+
 export function start(ctx) {
   const debug = !!(ctx.opts && ctx.opts.debug);
   let moi = identite();
@@ -37,12 +71,20 @@ export function start(ctx) {
   let etabli = false, minuteurAccueil = 0, derniereErreur = '', diag = null;
 
   // ---------- La page : plein écran, sans zoom ni défilement ----------
-  const root = h('div', { class: 'mnt', style: { '--mnt-fond': C.fond, '--mnt-texte': C.texte, '--mnt-panneau': C.panneau, '--mnt-zone': C.zone, '--mnt-stick': C.stick, '--mnt-accent': C.accent } });
+  const vars = {};
+  for (const [k, v] of Object.entries(C)) {
+    if (typeof v === 'string') vars['--mnt-' + k] = v;
+    else for (const [k2, v2] of Object.entries(v)) vars[`--mnt-${k}-${k2}`] = v2;
+  }
+  const root = h('div', { class: 'mnt', style: vars });
   document.documentElement.classList.add('mnt-page');
   ctx.root.classList.add('mnt-screen');
   ctx.root.append(root);
   const sansGeste = (e) => e.preventDefault();
-  for (const t of ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu']) root.addEventListener(t, sansGeste);
+  for (const t of ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu', 'selectstart']) root.addEventListener(t, (e) => { if (!/INPUT/.test(e.target.tagName)) sansGeste(e); });
+  // Pas de zoom (Chrome) : le zoom est coupé dans la balise viewport tant que la manette est ouverte (remise en partant).
+  const vp = document.querySelector('meta[name="viewport"]'), vpAvant = vp ? vp.getAttribute('content') : null;
+  if (vp && !/user-scalable/.test(vpAvant)) vp.setAttribute('content', vpAvant + ', maximum-scale=1, user-scalable=no');
 
   const quitter = h('button', { class: 'mnt-quitter', 'aria-label': 'Quitter la manette', onclick: async () => {
     if (ecran === 'jeu' && !(await confirmBox('Quitter la manette ? Ton hippo restera sur le radeau sans pilote.', { ok: 'Quitter', cancel: 'Rester' }))) return;
@@ -51,7 +93,9 @@ export function start(ctx) {
   const corps = h('div', { class: 'mnt-corps' });
   const rttEl = h('span', { class: 'mnt-rtt', hidden: !debug });
   const diagEl = h('div', { class: 'mnt-diag', 'aria-hidden': 'true' }); // diagnostic de la liaison, toujours visible (petit)
-  root.append(corps, quitter, rttEl, diagEl);
+  // Téléphone à la verticale pendant la partie : « Tourne le téléphone » (affiché par le CSS en portrait).
+  const tourne = h('div', { class: 'mnt-tourne' }, h('span', { class: 'mnt-tourne-ic' }, '📱'), h('b', null, 'Tourne le téléphone'));
+  root.append(corps, quitter, rttEl, diagEl, tourne);
   let diagVu = '';
   function majDiag(d) {
     if (d !== undefined) diag = d;
@@ -64,6 +108,9 @@ export function start(ctx) {
   const titre = (t) => h('h1', { class: 'mnt-titre' }, t);
   const texte = (t) => h('p', { class: 'mnt-texte' }, t);
   const bouton = (t, f, cls = '') => h('button', { class: 'mnt-bouton ' + cls, onclick: f }, t);
+  const pastille = (emoji, cls = '') => h('div', { class: 'mnt-pastille ' + cls, 'aria-hidden': 'true' }, emoji); // grosse icône ronde en tête d'écran
+  const attente = () => h('div', { class: 'mnt-attente', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'));       // trois points qui sautent
+  const tuiles = (c) => h('div', { class: 'mnt-tuiles', 'aria-label': `Salle ${c}` }, ...[...c].map((l) => h('span', null, l)));
 
   // ---------- Code de la salle ----------
   function ecranCode(erreur = '') {
@@ -77,7 +124,7 @@ export function start(ctx) {
       code = c; connecter();
     };
     champ.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
-    montrer('code', titre('Manette du radeau'), texte('Tape le code affiché sur la télé :'),
+    montrer('code', pastille('🎮'), titre('Manette du radeau'), texte('Tape le code affiché sur la télé :'),
       h('div', { class: 'mnt-ligne' }, champ, bouton('Rejoindre', go, 'mnt-principal')), err);
     setTimeout(() => champ.focus(), 50);
   }
@@ -89,7 +136,8 @@ export function start(ctx) {
     clearTimeout(minuteurAccueil);
     if (!reprise) {
       arreterEssais(); etabli = false;
-      montrer('connexion', titre('Connexion à la télé…'), texte(`Salle ${code}`), bouton('Nouvelle connexion', nouvelleConnexion, 'mnt-petit'));
+      montrer('connexion', attente(), titre('Connexion à la télé…'), h('div', { class: 'mnt-salle' }, h('span', null, 'Salle'), tuiles(code)),
+        bouton('Nouvelle connexion', nouvelleConnexion, 'mnt-petit'));
     }
     const n = ++essaiN, t0 = performance.now();
     let ouvert = null;
@@ -145,7 +193,8 @@ export function start(ctx) {
   function ecranEchec(type, titreForce = '') {
     arreterEssais(); clearTimeout(minuteurAccueil); relacherTout();
     const [t, cause, conseil] = (ECHECS[type] || ECHECS.echec)();
-    montrer('echec', titre(titreForce || t), texte(cause), h('p', { class: 'mnt-texte mnt-conseil' }, conseil),
+    const icone = { introuvable: '🔍', serveur: '🌐', injoignable: '📺', reseau: '📡' }[type] || '⚠️';
+    montrer('echec', pastille(icone, 'mnt-alerte'), titre(titreForce || t), texte(cause), h('p', { class: 'mnt-texte mnt-conseil' }, conseil),
       h('div', { class: 'mnt-ligne' }, bouton('Réessayer', () => connecter(), 'mnt-principal'), bouton('Nouvelle connexion', nouvelleConnexion), bouton('Changer de code', () => ecranCode())));
     root.dataset.cause = type;
   }
@@ -164,7 +213,7 @@ export function start(ctx) {
     const restant = M.reessai.pendant - (performance.now() - essaiDepuis) / 1000;
     if (restant <= 0) { ecranEchec(derniereErreur || 'injoignable', 'Pas de liaison avec la télé'); return; }
     if (ecran !== 'reconnexion') {
-      montrer('reconnexion', titre('Liaison perdue'), texte('Reconnexion à la télé…'), texte(`Ta place est gardée ${M.retour} s.`),
+      montrer('reconnexion', pastille('🔄', 'mnt-roue'), titre('Liaison perdue'), texte('Reconnexion à la télé…'), texte(`Ta place est gardée ${M.retour} s.`),
         bouton('Nouvelle connexion', nouvelleConnexion, 'mnt-petit'));
     }
     clearTimeout(minuteurEssai);
@@ -193,27 +242,33 @@ export function start(ctx) {
     else if (m.t === 'ping') { envoyer({ t: 'pong', n: m.n }); rtt = m.r; if (debug) setText(rttEl, rtt == null ? '… ms' : `${rtt} ms`); }
     else if (m.t === 'refus') {
       partir(false); clearTimeout(minuteurAccueil);
-      if (m.raison === 'version') montrer('refus', titre('Page à mettre à jour'), texte('La télé a une autre version du jeu. Recharge cette page.'), bouton('Recharger', () => location.reload(), 'mnt-principal'));
-      else montrer('refus', titre('La salle est pleine'), texte(`Il y a déjà ${M.max} joueurs.`), bouton('Réessayer', () => connecter(), 'mnt-principal'));
+      if (m.raison === 'version') montrer('refus', pastille('🔄', 'mnt-alerte'), titre('Page à mettre à jour'), texte('La télé a une autre version du jeu. Recharge cette page.'), bouton('Recharger', () => location.reload(), 'mnt-principal'));
+      else montrer('refus', pastille('🔒', 'mnt-alerte'), titre('La salle est pleine'), texte(`Il y a déjà ${M.max} joueurs.`), bouton('Réessayer', () => connecter(), 'mnt-principal'));
     } else if (m.t === 'adieu') {
       partir(false); etabli = false;
-      montrer('ferme', titre('La télé a fermé la salle'), texte('Merci d\'avoir joué !'), bouton('Rejoindre une autre salle', () => ecranCode(), 'mnt-principal'));
+      montrer('ferme', pastille('👋'), titre('La télé a fermé la salle'), texte('Merci d\'avoir joué !'), bouton('Rejoindre une autre salle', () => ecranCode(), 'mnt-principal'));
     }
   }
   function montrerEtat(e) {
     etat = e;
     if (e === 'jeu') ecranManette();
-    else if (e === 'spectateur') { relacherTout(); montrer('spectateur', titre('Partie en cours'), texte('Tu joueras à la prochaine partie.'), carteMoi()); }
+    else if (e === 'spectateur') { relacherTout(); montrer('spectateur', pastille('⏳'), titre('Partie en cours'), texte('Tu joueras à la prochaine partie.'), carteMoi()); }
     else ecranChoix();
   }
 
   // ---------- Choix de l'animal et du nom (salle d'attente) ----------
   let boutonsAnimal = [], champNom = null, minuteurNom = 0;
-  const carteMoi = () => h('div', { class: 'mnt-moi', style: { '--mnt-hippo': a >= 0 ? H[a].corps : C.accent } }, h('i'), h('b', null, a >= 0 ? `Hippo ${H[a].libelle.toLowerCase()}` : ''), nom ? h('span', null, nom) : null);
+  // Le joueur, en petit : pastille de la couleur de son hippo + son nom (ou « Hippo orange » sans nom).
+  const carteMoi = () => h('div', { class: 'mnt-moi', style: { '--mnt-hippo': a >= 0 ? H[a].corps : C.panneau } }, h('i'),
+    h('b', null, nom || (a >= 0 ? `Hippo ${H[a].libelle.toLowerCase()}` : '')));
   function ecranChoix() {
     relacherTout();
-    boutonsAnimal = H.map((hp, i) => h('button', { class: 'mnt-animal', style: { '--mnt-hippo': hp.corps }, onclick: () => { if (i !== a && libres.includes(i)) envoyer({ t: 'choix', a: i }); } },
-      h('i'), h('b', null, hp.libelle), h('span', { class: 'mnt-pris' }, 'pris')));
+    boutonsAnimal = H.map((hp, i) => {
+      const tete = h('span', { class: 'mnt-tete', 'aria-hidden': 'true' });
+      tete.innerHTML = teteHippo(hp, i); // dessin fait ici, à partir des couleurs de config.js (aucun texte venu du réseau)
+      return h('button', { class: 'mnt-animal', style: { '--mnt-hippo': hp.corps }, onclick: () => { if (i !== a && libres.includes(i)) envoyer({ t: 'choix', a: i }); } },
+        tete, h('b', null, hp.libelle), h('span', { class: 'mnt-pris' }, '🔒 pris'));
+    });
     champNom = h('input', { class: 'mnt-nom', type: 'text', autocomplete: 'off', autocapitalize: 'words', spellcheck: 'false', enterkeyhint: 'done',
       maxlength: String(M.nomMax), placeholder: 'Ton nom (facultatif)', 'aria-label': 'Ton nom (facultatif)', value: nom });
     const envoyerNom = () => {
@@ -240,66 +295,130 @@ export function start(ctx) {
   }
 
   // ---------- La manette ----------
-  // Joystick : il se place sous le doigt (moitié gauche) ; seule la course horizontale compte (gauche / droite = glisser).
-  // Bouton « Péter » (moitié droite) : maintenu = pet continu ; sa couleur = la jauge (fesses), envoyée par la télé.
+  // Joystick (moitié gauche) : il apparaît là où le pouce se pose et le suit quand il sort du cercle ; la boule reste dans
+  // le cercle ; seule la part horizontale compte (gauche / droite = glisser), avec une petite zone morte au milieu.
+  // Bouton « Péter » (toute la moitié droite) : maintenu = pet continu ; vert au repos, il rougit avec la jauge (fesses).
   const cmd = { x: 0, p: 0 };
-  let doigtStick = null, x0 = 0, doigtPet = null, clavierX = 0, clavierP = false, dernierEnvoi = -Infinity, envoiPrevu = 0, vu = '';
-  let zoneStick = null, base = null, bouleStick = null, pet = null, nomEl = null, repete = 0, vibre = 0;
+  let doigtStick = null, doigtPet = null, clavierX = 0, clavierP = false, dernierEnvoi = -Infinity, envoiPrevu = 0, vu = '';
+  let zoneStick = null, base = null, bouleStick = null, zonePet = null, pet = null, nomEl = null, repete = 0, vibre = 0;
+  // Joystick, en px dans sa zone : centre du cercle (cx, cy), boule par rapport au centre (bx, by), diamètre D, course R.
+  const js = { cx: 0, cy: 0, bx: 0, by: 0, D: 0, R: 0, zl: 0, zt: 0, zw: 0, zh: 0, image: 0, retour: 0, t0: 0, rx: 0, ry: 0, pose: false };
   function ecranManette() {
     bouleStick = h('i', { class: 'mnt-boule' });
-    base = h('div', { class: 'mnt-base' }, bouleStick);
-    zoneStick = h('div', { class: 'mnt-stick', 'aria-label': 'Joystick : glisser à gauche ou à droite' }, base, h('span', { class: 'mnt-aide' }, '←  glisser  →'));
-    pet = h('button', { class: 'mnt-pet', 'aria-label': 'Péter' }, h('span', null, 'Péter'));
+    base = h('div', { class: 'mnt-base' }, bouleStick, h('span', { class: 'mnt-aide' }, '←  glisse  →'));
+    zoneStick = h('div', { class: 'mnt-stick', role: 'application', 'aria-label': 'Joystick : glisser à gauche ou à droite' }, base);
+    pet = h('div', { class: 'mnt-pet' }, h('span', { class: 'mnt-pet-ic' }, '💨'), h('b', null, 'Péter'));
+    zonePet = h('div', { class: 'mnt-cote-pet', role: 'button', 'aria-label': 'Péter (maintenir)' }, pet);
     nomEl = h('div', { class: 'mnt-entete' });
-    montrer('jeu', h('div', { class: 'mnt-manette' }, zoneStick, pet), nomEl);
+    js.pose = false;
+    montrer('jeu', h('div', { class: 'mnt-manette' }, zoneStick, zonePet), nomEl);
     zoneStick.addEventListener('pointerdown', stickDown);
     zoneStick.addEventListener('pointermove', stickMove);
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) zoneStick.addEventListener(t, stickUp);
-    pet.addEventListener('pointerdown', petDown);
-    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) pet.addEventListener(t, petUp);
-    majManette(); majBouton(); poserBase(null);
+    zonePet.addEventListener('pointerdown', petDown);
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) zonePet.addEventListener(t, petUp);
+    majManette(); majBouton(); poser();
   }
   function majManette() {
     if (ecran !== 'jeu' || !nomEl) return;
     nomEl.replaceChildren(carteMoi());
     majBouton();
   }
+  // Couleurs du bouton : celles du bouton du jeu (vert) mélangées à la couleur de la jauge, d'autant plus que la jauge monte.
+  const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+  const melange = (a, b, t) => '#' + hex(a).map((x, i) => Math.round(x + (hex(b)[i] - x) * t).toString(16).padStart(2, '0')).join('');
   function majBouton() {
     if (ecran !== 'jeu' || !pet || a < 0) return;
-    const c = couleurJauge(CONFIG, H[a], k);
-    if (c !== vu) { vu = c; pet.style.setProperty('--mnt-jauge', c); }
+    const j = couleurJauge(CONFIG, H[a], k);
+    if (j === vu) return;
+    vu = j;
+    const P = C.pet, t = Math.max(0, Math.min(1, k));
+    // Teintes tirées de la jauge comme celles du vert : plus claire en haut, plus foncée en bas, tranche bien plus foncée.
+    const J = { clair: melange(j, '#ffffff', 0.5), milieu: j, fonce: melange(j, '#000000', 0.18), tranche: melange(j, '#000000', 0.42) };
+    const milieu = melange(P.milieu, J.milieu, t), [r, g, b] = hex(milieu);
+    const clairTexte = (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.55; // fond foncé (rouge) : texte blanc
+    pet.style.setProperty('--mnt-jauge', j);
+    pet.style.setProperty('--mnt-p1', melange(P.clair, J.clair, t));
+    pet.style.setProperty('--mnt-p2', milieu);
+    pet.style.setProperty('--mnt-p3', melange(P.fonce, J.fonce, t));
+    pet.style.setProperty('--mnt-p4', melange(P.tranche, J.tranche, t));
+    pet.style.setProperty('--mnt-pt', clairTexte ? C.texte : P.texte);
+    pet.classList.toggle('fonce', clairTexte);
   }
-  function poserBase(e) {
+  /** Mesure la zone et le joystick (une fois par appui, et quand l'écran tourne). */
+  function mesurer() {
     const r = zoneStick.getBoundingClientRect();
-    const x = e ? e.clientX - r.left : r.width / 2, y = e ? e.clientY - r.top : r.height / 2;
-    base.style.transform = `translate(${x}px, ${y}px)`;
-    bouleStick.style.transform = 'translate(-50%, -50%)';
+    js.zl = r.left; js.zt = r.top; js.zw = r.width; js.zh = r.height;
+    js.D = base.offsetWidth; js.R = Math.max(16, (js.D - bouleStick.offsetWidth) / 2);
   }
-  const course = () => Math.max(30, M.course * window.innerWidth);
+  function borner() { // le cercle reste entier dans sa zone
+    const m = js.D / 2 + 6;
+    js.cx = Math.max(m, Math.min(js.zw - m, js.cx)); js.cy = Math.max(m, Math.min(js.zh - m, js.cy));
+  }
+  /** Joystick au repos (au milieu de la moitié gauche, un peu bas), boule au centre. */
+  function poser() {
+    if (!zoneStick) return;
+    arreterRetour(); mesurer();
+    js.cx = js.zw / 2; js.cy = js.zh * 0.56; js.bx = js.by = 0; borner();
+    js.pose = true; dessiner();
+  }
+  function dessiner() {
+    js.image = 0;
+    base.style.transform = `translate3d(${js.cx - js.D / 2}px, ${js.cy - js.D / 2}px, 0)`;
+    bouleStick.style.transform = `translate3d(${js.bx}px, ${js.by}px, 0)`;
+  }
+  const demanderImage = () => { if (!js.image) js.image = requestAnimationFrame(dessiner); };
   function stickDown(e) {
     if (doigtStick != null) return;
     e.preventDefault(); premierAppui();
-    doigtStick = e.pointerId; x0 = e.clientX;
+    doigtStick = e.pointerId;
     try { zoneStick.setPointerCapture(e.pointerId); } catch { /* */ }
-    zoneStick.classList.add('actif'); poserBase(e); stickMove(e);
+    arreterRetour(); mesurer();
+    js.cx = e.clientX - js.zl; js.cy = e.clientY - js.zt; borner(); // il apparaît sous le pouce
+    zoneStick.classList.add('actif');
+    suivre(e.clientX, e.clientY);
+  }
+  function suivre(X, Y) {
+    let vx = X - js.zl - js.cx, vy = Y - js.zt - js.cy, d = Math.hypot(vx, vy);
+    if (d > js.R) { // le pouce sort du cercle : le cercle le suit
+      const f = (d - js.R) / d;
+      js.cx += vx * f; js.cy += vy * f; borner();
+      vx = X - js.zl - js.cx; vy = Y - js.zt - js.cy; d = Math.hypot(vx, vy);
+      if (d > js.R) { vx *= js.R / d; vy *= js.R / d; d = js.R; } // bord de l'écran : la boule s'arrête au bord du cercle
+    }
+    js.bx = vx; js.by = vy; demanderImage();
+    const m = d / js.R, z = M.stick.zoneMorte;
+    const x = m <= z ? 0 : (vx / d) * Math.min(1, (m - z) / (1 - z));
+    changer(Math.round(x * 20) / 20, null);
   }
   function stickMove(e) {
     if (e.pointerId !== doigtStick) return;
     e.preventDefault();
-    const c = course(), dx = Math.max(-c, Math.min(c, e.clientX - x0));
-    bouleStick.style.transform = `translate(calc(-50% + ${dx}px), -50%)`;
-    changer(Math.round((dx / c) * 20) / 20, null);
+    suivre(e.clientX, e.clientY);
   }
   function stickUp(e) {
     if (e.pointerId !== doigtStick) return;
-    doigtStick = null; zoneStick.classList.remove('actif'); poserBase(null);
-    changer(0, null);
+    doigtStick = null; zoneStick.classList.remove('actif');
+    changer(0, null); // le jeu s'arrête tout de suite ; la boule revient en douceur
+    lancerRetour();
   }
+  function lancerRetour() {
+    arreterRetour();
+    if (!bouleStick) return;
+    js.rx = js.bx; js.ry = js.by; js.t0 = performance.now();
+    js.retour = requestAnimationFrame(pasRetour);
+  }
+  function pasRetour(t) {
+    const u = Math.min(1, Math.max(0, (t - js.t0) / M.stick.retour)), f = (1 - u) ** 3; // rapide puis doux
+    js.bx = js.rx * f; js.by = js.ry * f; dessiner();
+    js.retour = u < 1 ? requestAnimationFrame(pasRetour) : 0;
+  }
+  function arreterRetour() { if (js.retour) cancelAnimationFrame(js.retour); js.retour = 0; }
   function petDown(e) {
     if (doigtPet != null) return;
     e.preventDefault(); premierAppui();
     doigtPet = e.pointerId;
-    try { pet.setPointerCapture(e.pointerId); } catch { /* */ }
+    try { zonePet.setPointerCapture(e.pointerId); } catch { /* */ }
     changer(null, 1);
   }
   function petUp(e) { if (e.pointerId !== doigtPet) return; doigtPet = null; changer(null, clavierP ? 1 : 0); }
@@ -336,10 +455,23 @@ export function start(ctx) {
     v(); vibre = setInterval(v, M.vibration.tous);
   }
   function relacherTout() {
+    const doigt = doigtStick != null;
     doigtStick = null; doigtPet = null; clavierX = 0; clavierP = false;
     vibrer(false); clearInterval(repete); repete = 0;
+    if (pet) pet.classList.remove('appui');
+    if (zoneStick) zoneStick.classList.remove('actif');
+    if (doigt) lancerRetour();
     if (cmd.x || cmd.p) { cmd.x = 0; cmd.p = 0; envoyerCommande(); }
   }
+  // L'écran tourne ou change de taille (plein écran, barres du navigateur) : à la verticale, tout est relâché (« Tourne le
+  // téléphone » couvre la manette) ; sinon le joystick est remesuré (remis au repos s'il n'est pas tenu), rien n'est relâché.
+  const portrait = window.matchMedia ? window.matchMedia('(orientation: portrait)') : { matches: false };
+  function retourne() {
+    if (ecran !== 'jeu' || !zoneStick) return;
+    if (portrait.matches) { relacherTout(); return; }
+    if (doigtStick == null) requestAnimationFrame(poser); else { mesurer(); borner(); demanderImage(); }
+  }
+  window.addEventListener('resize', retourne);
   /** Premier appui sur la manette : plein écran et paysage quand le navigateur le permet, écran gardé allumé. */
   let pleinEcranDemande = false;
   function premierAppui() {
@@ -374,6 +506,9 @@ export function start(ctx) {
     clearInterval(presence); clearTimeout(minuteurNom); clearTimeout(minuteurAccueil);
     document.removeEventListener('visibilitychange', cachee);
     window.removeEventListener('blur', relacherTout);
+    window.removeEventListener('resize', retourne);
+    arreterRetour(); if (js.image) cancelAnimationFrame(js.image);
+    if (vp && vpAvant != null) vp.setAttribute('content', vpAvant);
     document.removeEventListener('keydown', touche);
     document.removeEventListener('keyup', touche);
     document.documentElement.classList.remove('mnt-page');
