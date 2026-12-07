@@ -932,6 +932,10 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   seulement pendant l'animation, `backwards` s'il y a un délai) : à la fin le trait redevient plein, même si `pathLength` n'est pas géré.
 - Carte 3D (`flip3`) : ses deux faces sont dans la même case de grille, centrées (`justify-self: center`), sinon la rotation décale la carte.
 - Oublier `gen-sw.mjs` = les utilisateurs ne voient pas la mise à jour.
+- **Publié mais pas en ligne** : GitHub Pages construit le site par une action « pages build and deployment ». Après un
+  `git push`, vérifier qu'elle a tourné : `gh api "repos/Aleks-lab1/ambiance/actions/runs?per_page=3"` (`status`,
+  `conclusion`). Le 7 décembre 2026, elle est restée « queued » sans démarrer pendant plus d'une heure, sans moyen de
+  l'annuler par l'API (409) : le site montrait encore l'ancienne version. Pousser un nouveau commit relance une construction.
 - **Silence ≠ départ** : une page de téléphone en arrière-plan dort ; à son réveil, tous les minuteurs en retard tombent d'un
   coup. Tout ce qui compte un délai chez l'hôte doit passer par `napCheck()` avant de mettre quelqu'un dehors (bug : « tout le
   monde est déconnecté dès que l'hôte change d'appli »).
