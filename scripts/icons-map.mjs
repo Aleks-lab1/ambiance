@@ -18,7 +18,7 @@ export const MAP = {
   '🧩': 'puzzle-piece', '🔒': 'lock-simple', '🤥': 'gi:liar', '🎮': 'game-controller', '📜': 'scroll', '✋': 'hand-palm', '📺': 'television-simple',
   '👆': 'hand-tap', '😱': 'smiley-nervous', '📚': 'books', '🔢': 'list-numbers', '📅': 'calendar', '✂️': 'scissors', '✂': 'scissors',
   '💪': 'gi:muscle-up', '😵': 'smiley-x-eyes', '🌊': 'waves', '🌈': 'rainbow', '🎩': 'gi:top-hat', '🎙️': 'microphone', '🎙': 'microphone',
-  '🟢': 'circle#22d39a', '🤳': 'device-mobile-camera', '❓': 'question', '❔': 'question', '⏸': 'pause', '⏸️': 'pause', '🔀': 'shuffle',
+  '🟢': 'circle#22d39a', '🤳': 'device-mobile-camera', '❓': 'question', 'ℹ️': 'info', 'ℹ': 'info', '❔': 'question', '⏸': 'pause', '⏸️': 'pause', '🔀': 'shuffle',
   '📏': 'ruler', '🥇': 'medal#ffd23f', '🥈': 'medal#d6dde6', '🥉': 'medal#e0965a', '😅': 'smiley-nervous', '🎵': 'music-note',
   '🎭': 'mask-happy', '🩺': 'stethoscope', '🙂': 'smiley', '🟡': 'circle#ffd23f', '🟩': 'square#22d39a', '🟥': 'square#ff4d6d',
   '🔵': 'circle#2ec5ff', '⚪': 'circle', '⭕': 'circle-notch', '🪢': 'gi:knot', '🎤': 'microphone-stage', '📖': 'book-open', '✊': 'hand-fist',

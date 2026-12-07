@@ -205,6 +205,8 @@ export const monJeuOnline = {
   (`ctx.root`, `ctx.meta`, `ctx.open(...)`).
 - **Badge « Nouveau »** (`new: true` + `'Nouveau'` dans `badges`) : **uniquement sur le dernier lot ajouté**. Il faut l'enlever du lot précédent.
   Dernier lot : Dans la foule (jeu TV Mode, absent de Local) : le filtre « Nouveaux » de Local n'est alors pas proposé (aucun jeu local nouveau).
+- **Règles repliées** : `rulesInfo(meta, titre)` (`js/common.js`) = petit bouton « ℹ️ Info » qui affiche les règles
+  seulement si on le touche (demandé pour le Bon Mot ; les autres jeux ont encore leur panneau `.panel.rules` ouvert).
 - Mettre `onlineBanner(ctx, 'idEnLigne')` (`js/common.js`) sur l'écran de réglages (bandeau « 🌐 En ligne (recommandé) »). Jeux de cartes
   (`cardGame` dans `js/games/cartes.js`) : `online: 'idEnLigne'` (+ `onlineLabel` pour le texte du bouton). Ajouter une règle « <b>En ligne :</b> … ».
   S'il n'existe **qu'en ligne** : `load: () => import('./enligne.js').then((m) => m.launcher('idEnLigne'))`.
@@ -854,8 +856,9 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - `js/bonmot-core.js` : `makeDico()` → `{ size, has, playable, withPrefix, candidates, draw, countFor, examples, chainLetters, randomStart }`, `loadDico()`.
   Les mots sont comparés sans accents ni majuscules (`normWord`). Lettres « au début » (`start`), « à la fin » (`end` : pas de
   fins trop faciles, `END_SKIP` : s, x, z, nt, ai, ée… ; exemples sans formes conjuguées, `INFLECTED`), « n'importe où » (`in`).
-  `composeWord(lettres, tapé, pos)` (mot écrit dans le cadre), `LEVELS` + `levelOf(nombre, thème)` (difficulté du tirage :
-  « Trop ez », « sava », « C chaud là » +2 s, « C trop là » +4 s, d'après le nombre de mots possibles), `minLength`.
+  `composeWord(lettres, tapé, pos)` (mot écrit dans le cadre), `LEVELS` + `levelOf(nombre, thème)` (difficulté du tirage,
+  d'après le nombre de mots possibles : **rien d'affiché**, l'utilisateur ne voulait pas d'étiquette ; les tirages durs
+  donnent seulement +2 s ou +4 s), `minLength`.
 - **Thèmes** (`js/data/bonmot-themes.js`, 11 thèmes : `{ id, name, emoji, un, words, fem? }`) : `makeThemes(liste)` →
   `{ get, has, candidates, draw, countFor, examples }`. Pluriels (s, x, -aux → -al / -ail) et, pour les métiers (`fem: true`),
   féminins (`FEM` : -trice, -euse, -ère…) acceptés. Un thème = 1 ou 2 lettres. Ajouter des mots : `unit/contenu.test.mjs`

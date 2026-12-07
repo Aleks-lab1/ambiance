@@ -33,7 +33,7 @@ check(d.countFor('de', 'start') > d.countFor('wh', 'start'), 'countFor() : DE pl
 // Mot écrit dans le cadre : les lettres imposées + ce que le joueur tape, au bon endroit.
 check(composeWord('de', 'rnier', 'start') === 'dernier' && composeWord('le', 'par', 'end') === 'parle' && composeWord('rn', 'dernier', 'in') === 'dernier', 'composeWord()');
 // Difficulté : 4 noms, temps bonus pour les 2 plus durs.
-check(LEVELS.map((l) => l.name).join('|') === 'Trop ez|sava|C chaud là|C trop là' && LEVELS[2].bonus === 2 && LEVELS[3].bonus === 4, 'noms et bonus des difficultés', LEVELS);
+check(LEVELS.length === 4 && LEVELS.every((l) => !l.name) && LEVELS[0].bonus === 0 && LEVELS[2].bonus === 2 && LEVELS[3].bonus === 4, 'bonus de temps des difficultés (sans nom)', LEVELS);
 check(levelOf(5000) === 0 && levelOf(5) === 3 && levelOf(100, true) === 0 && levelOf(3, true) === 3, 'levelOf()');
 // Thèmes : au moins 10, chaque thème a de quoi tirer des lettres, pluriels et féminins acceptés.
 const th = makeThemes(THEMES);

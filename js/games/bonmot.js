@@ -3,7 +3,7 @@
 import { h, topbar, toggleRow, confirmBox } from '../ui.js';
 import { get, set, getPlayers } from '../store.js';
 import { playersPanel } from '../players.js';
-import { onlineBanner } from '../common.js';
+import { onlineBanner, rulesInfo } from '../common.js';
 import bonmotOnline, { curPid } from '../online/bonmot.js';
 import { loadDico } from '../bonmot-core.js';
 
@@ -26,8 +26,7 @@ export function start(ctx) {
     root.replaceChildren(
       topbar(ctx),
       onlineBanner(ctx, 'bonmot', { text: 'Chacun écrit sur son téléphone, à tour de rôle, et tout le monde voit le mot s\'écrire en direct.' }),
-      h('div', { class: 'section-title' }, 'Ou sur un seul téléphone'),
-      h('div', { class: 'panel rules' }, meta.rules.map((r) => h('p', { html: r }))),
+      rulesInfo(meta, 'Ou sur un seul téléphone'),
       playersPanel(0),
       mod.settingsForm(opts, (patch) => { Object.assign(opts, patch); save(); }),
       toggleRow('Vérifier avec le dictionnaire', 'Refuse les mots inconnus (le groupe peut quand même les accepter)', opts.dico, (v) => { opts.dico = v; save(); }),

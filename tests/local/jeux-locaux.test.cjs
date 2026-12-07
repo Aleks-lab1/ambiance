@@ -39,6 +39,17 @@ run(async () => {
   await page.getByRole('button', { name: /Terminer la partie/ }).click(); await W(200);
   check(/Fin de la partie/.test(await scr()), 'Quiz ∞ : « Terminer » affiche le classement');
 
+  // Le Bon Mot : les règles sont repliées derrière un petit bouton « Info ».
+  await go('bonmot');
+  const infoB = page.getByRole('button', { name: 'Info' });
+  check(await infoB.count() === 1 && !(await page.locator('.rules-info-panel').isVisible()) && await infoB.getAttribute('aria-expanded') === 'false', 'Bon Mot : règles cachées, petit bouton « Info »');
+  await infoB.click(); await W(300);
+  check(await page.locator('.rules-info-panel').isVisible() && /Lettres imposées/.test(await page.locator('.rules-info-panel').innerText()) && await infoB.getAttribute('aria-expanded') === 'true', 'Bon Mot : « Info » affiche les règles');
+  check(!/Trop ez|C chaud là|C trop là/.test(await page.locator('.rules-info-panel').innerText()), 'Bon Mot : plus de noms de difficulté dans les règles');
+  await shot(page, 'local-bonmot-info');
+  await infoB.click(); await W(150);
+  check(!(await page.locator('.rules-info-panel').isVisible()), 'Bon Mot : « Info » replie les règles');
+
   await go('curseur'); await big().click(); await W(200); await page.getByRole('button', { name: /Voir la cible/ }).click(); await W(150);
   await page.getByRole('button', { name: /cacher/ }).click(); await W(150); await page.locator('.scale-range').fill('40'); await page.getByRole('button', { name: /Révéler/ }).click(); await W(200);
   check(/Tour suivant|Fin/.test(await scr()), 'Curseur : révélation puis tour suivant', await scr()); await shot(page, 'local-curseur');

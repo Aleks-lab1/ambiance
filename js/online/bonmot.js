@@ -141,7 +141,7 @@ const bonmot = {
       turnMs: s.turnMs, time: s.st.time, typing: s.typing, last: s.last, msg: s.msg, refused: s.refused, levelup: s.levelup,
       len: s.letters ? s.letters.length : lenAt(s, s.turnsDone), chain: s.chain.slice(-14), played: s.played.slice(-24),
       bestChain: s.bestChain, winner: s.winner, out: s.out, best: s.best, n: s.n, solo: s.solo, record: s.st.record || 0,
-      theme: !hide && s.theme ? themeInfo(s.theme) : null, themed: !!s.st.theme && !s.chainMode, level: hide ? 0 : s.level, minLen: minLength(s.letters, !!s.theme),
+      theme: !hide && s.theme ? themeInfo(s.theme) : null, themed: !!s.st.theme && !s.chainMode, minLen: minLength(s.letters, !!s.theme),
       gapMs: s.phase === 'count' ? s.until - Date.now() : 0,
     };
   },
@@ -533,7 +533,6 @@ function createUI(g, { tv = false } = {}) {
   const nm = (pid) => (!tv && !g.hotseat && pid === g.me ? 'Toi' : g.nameOf(pid));
 
   const lives = livesBar(nm);
-  const levelChip = h('span', { class: 'bm-level' });
   const modeChip = h('span', { class: 'bm-mode' });
   const bomb = bombView();
   const kicker = h('div', { class: 'kicker bm-kicker' });
@@ -548,7 +547,7 @@ function createUI(g, { tv = false } = {}) {
     onclick: toEnd,
   });
   const card = h('div', { class: 'bm-card' + (tv ? ' tv-bm-card' : '') },
-    h('div', { class: 'bm-cardtop' }, levelChip, modeChip, h('div', { class: 'grow' }), bomb.el), kicker,
+    h('div', { class: 'bm-cardtop' }, modeChip, h('div', { class: 'grow' }), bomb.el), kicker,
     h('div', { class: 'bm-wordwrap' }, word.el, fx), sub, next, input);
   const msg = h('div', { class: 'bm-msg', 'aria-live': 'polite' });
   const okBtn = tv ? null : h('button', { class: 'btn btn-primary bm-ok', type: 'button', onmousedown: keep, onclick: submitWord }, 'Valider');
@@ -758,9 +757,6 @@ function createUI(g, { tv = false } = {}) {
       if (score) { score.hidden = !!g.hotseat || v.solo === false && !v.order.includes(g.me); setText(score, `⭐ ${v.words[g.me] || 0}`); }
       setText(modeChip, v.chainMode ? `🔗 ${v.chain.length} mot${v.chain.length > 1 ? 's' : ''}` : v.theme ? `${v.theme.emoji} ${v.theme.name}`
         : v.themed ? '🎯 Thème' : `🔤 ${v.len} lettre${v.len > 1 ? 's' : ''}`);
-      const lv = v.phase === 'play' ? LEVELS[v.level] : null;
-      levelChip.className = 'bm-level' + (lv ? ' lv' + v.level : ' off');
-      setText(levelChip, lv ? lv.name + (lv.bonus ? ` · +${lv.bonus} s` : '') : '');
       if (key !== lastKey) enter();
       lastKey = key;
 

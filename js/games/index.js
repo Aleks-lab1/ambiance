@@ -472,7 +472,7 @@ export const GAMES = [
       '<b>En ligne :</b> chacun joue sur son téléphone, à tour de rôle ; tout le monde voit le mot s\'écrire en direct, lettre par lettre. Sinon, on se passe un seul téléphone.',
       '<b>Lettres imposées :</b> l\'appli pose des lettres en bois dans le grand cadre, par exemple « DE ». Le joueur écrit <b>directement la suite</b> (« rnier » pour « dernier »). Réglage : lettres au début du mot, <b>à la fin</b> (on écrit devant : « ER » → « boulanger ») ou n\'importe où. Par défaut, 1 lettre, puis une de plus tous les 2 tours de table (jusqu\'à 3).',
       '<b>Thèmes :</b> « Un animal qui commence par B », « Un pays ou une ville qui finit par E »… Un thème choisi, ou un thème différent à chaque tour (11 thèmes).',
-      '<b>Difficulté du tirage :</b> « Trop ez », « sava », « C chaud là » (+2 s) ou « C trop là » (+4 s).',
+      '<b>Tirage difficile</b> (peu de mots possibles) : la bombe a 2 ou 4 secondes de plus.',
       '<b>Mots en chaîne :</b> chaque mot doit commencer par la dernière lettre du mot précédent (« dernier » → « rose » → « escargot »…). Le premier joueur choisit la lettre de départ. Variante : reprendre les 2 ou 3 dernières lettres.',
       'Les mots sont vérifiés dans un dictionnaire de plus de 500 000 mots : prénoms, argot, verlan et mots des jeunes compris (accents facultatifs, pas de mot déjà joué). Mot trouvé : +1. Chaque mauvais mot raccourcit la mèche de 3 secondes. Le temps raccourcit aussi d\'une seconde à chaque tour de table (réglable).',
       '<b>Chaque joueur a 3 vies ❤️❤️❤️.</b> Quand la bombe explose, on perd une vie ; à zéro, on est éliminé. Le dernier joueur en vie gagne la partie.',

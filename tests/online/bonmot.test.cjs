@@ -30,7 +30,8 @@ run(async () => {
   const p1 = s.cur, others = ['A', 'B', 'C'].filter((p) => p !== p1);
   check(await t.at(p1).locator('.bm-card.typing').count() === 1 && await t.at(others[0]).locator('.bm-card.typing').count() === 0, 'seul le joueur dont c\'est le tour écrit');
   check(await t.at(others[0]).locator('.bm-word .bm-t').count() === 2, 'les 2 lettres imposées en tuiles de bois chez tout le monde');
-  check(await t.at(p1).locator('.bm-level').count() === 1 && /Trop ez|sava|C chaud là|C trop là/.test(await t.at(p1).locator('.bm-level').innerText()), 'étiquette de difficulté', await t.at(p1).locator('.bm-level').innerText());
+  check(await t.page.locator('.bm-level').count() === 0 && !/Trop ez|C chaud là|C trop là/.test(await t.txt(p1)), 'pas d\'étiquette de difficulté');
+  check(s.turnMs === (10 + [0, 0, 2, 4][s.level]) * 1000, 'tirage dur : temps en plus (sans étiquette)', s);
   await typeIn(t, p1, 'xq');
   await W(300);
   check(await t.at(others[1]).locator('.bm-word .bm-c').count() === 2, 'les autres voient chaque lettre arriver en direct dans le cadre');

@@ -45,12 +45,11 @@ export function fits(word, letters, pos = 'start') {
 }
 
 /**
- * Difficulté d'un tirage, d'après le nombre de mots courants (ou de mots du thème) qui vont avec :
- * 0 « Trop ez », 1 « sava », 2 « C chaud là », 3 « C trop là ». Les deux derniers donnent du temps en plus.
+ * Difficulté d'un tirage (0 facile … 3 très dur), d'après le nombre de mots courants (ou de mots du thème) qui vont
+ * avec. Rien n'est affiché (l'utilisateur ne voulait pas d'étiquette) : les tirages durs donnent seulement du temps
+ * en plus (`bonus`, secondes).
  */
-export const LEVELS = [
-  { name: 'Trop ez', bonus: 0 }, { name: 'sava', bonus: 0 }, { name: 'C chaud là', bonus: 2 }, { name: 'C trop là', bonus: 4 },
-];
+export const LEVELS = [{ bonus: 0 }, { bonus: 0 }, { bonus: 2 }, { bonus: 4 }];
 export function levelOf(count, theme = false) {
   const t = theme ? [25, 12, 6] : [250, 80, 30];
   return count >= t[0] ? 0 : count >= t[1] ? 1 : count >= t[2] ? 2 : 3;
