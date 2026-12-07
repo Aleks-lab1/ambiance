@@ -15,6 +15,7 @@
 // Les obstacles fixes sont des formes de collision sur un seul corps fixe ; ceux qui bougent sont des corps cinématiques
 // menés exactement sur leur mouvement (leurs piques tuent : ils n'ont pas à pousser le radeau).
 import { GROUPES, groupes } from './groupes.js';
+import { simplifierRangees } from './morceaux.js';
 
 const ENTRE = groupes(GROUPES.obstacle, GROUPES.radeau | GROUPES.hippo); // un obstacle touche le radeau et les hippos
 
@@ -69,7 +70,8 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
       const Ro = O.rouleau, pts = chemin.berge(o.cote, { s0: o.de, s1: o.a, retrait: Ro.rayon + 0.02, ecart: 0.5 });
       const courbe = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p.x, p.y + Ro.hauteur, p.z)));
       const n = Math.max(2, Math.round((o.a - o.de) / 0.5));
-      const tube = ajoute(geo(new THREE.TubeGeometry(courbe, n, Ro.rayon, 8, false)), mat(K.rouleau, true), 0, 0, 0);
+      // Anneaux alignés (lignes droites) retirés : même forme (SPEC.md §49).
+      const tube = ajoute(geo(simplifierRangees(THREE, new THREE.TubeGeometry(courbe, n, Ro.rayon, 8, false), 9, cfg.decor)), mat(K.rouleau, true), 0, 0, 0);
       tube.userData.obstacle = 'rouleau';
       for (const [i, sens] of [[0, -1], [pts.length - 1, 1]]) { // bouts verts
         const p = pts[i], t = courbe.getTangent(i ? 1 : 0);
@@ -422,6 +424,7 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
     const zc = Pq.poteau + Pq.longueur / 2, yc = Pq.bas + Pq.hauteur / 2;
     coll(R.ColliderDesc.cuboid(Pq.epaisseur / 2 + Pq.clou * 0.6, Pq.hauteur / 2, Pq.longueur / 2).setTranslation(0, yc, zc), corps);
     const gr = new THREE.Group(), tourne = new THREE.Group();
+    tourne.userData.bouge = true; // tourne : ses pièces sont fusionnées entre elles, pas avec le reste (morceaux.js)
     gr.position.set(p.x, p.y, p.z); gr.add(tourne); scene.add(gr); objets.push(gr);
     gr.userData.obstacle = 'plaque';
     const planche = new THREE.Mesh(geo(new THREE.BoxGeometry(Pq.epaisseur, Pq.hauteur, Pq.longueur)), mat(K.plaque, true));
@@ -476,6 +479,7 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
     const rCol = C.rayon + C.piques * 0.6, s45 = Math.SQRT1_2;
     coll(R.ColliderDesc.capsule(Math.max(0.01, L / 2 - rCol), rCol).setTranslation(0, 0, L / 2).setRotation({ x: s45, y: 0, z: 0, w: s45 }), corps);
     const gr = new THREE.Group(), tourne = new THREE.Group();
+    tourne.userData.bouge = true; // tourne : ses pièces sont fusionnées entre elles, pas avec le reste (morceaux.js)
     gr.position.set(p.x, y0, p.z); gr.add(tourne); scene.add(gr); objets.push(gr);
     gr.userData.obstacle = 'barriere';
     const pr = brasRose(tourne, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, 1), L, true, true, true);
@@ -508,6 +512,7 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
     const corps = monde.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(p.x, y0, p.z).setRotation(qY(aAvant)));
     const rCol = C.rayon + C.piques * 0.6, L = C.bras - C.debut;
     const gr = new THREE.Group(), tourne = new THREE.Group();
+    tourne.userData.bouge = true; // tourne : ses pièces sont fusionnées entre elles, pas avec le reste (morceaux.js)
     gr.position.set(p.x, y0, p.z); gr.add(tourne); scene.add(gr); objets.push(gr);
     gr.userData.obstacle = 'croix';
     const pr = [];
@@ -561,6 +566,7 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
     let aAvant = theta(0), aApres = aAvant;
     const corps = monde.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(p.x, y0, p.z).setRotation(qY(lacet(aAvant))));
     const gr = new THREE.Group(), tourne = new THREE.Group();
+    tourne.userData.bouge = true; // tourne : ses pièces sont fusionnées entre elles, pas avec le reste (morceaux.js)
     gr.position.set(p.x, y0, p.z); gr.add(tourne); scene.add(gr); objets.push(gr);
     gr.userData.obstacle = 'anneau';
     // Dans le repère qui tourne : x = gauche, z = devant ; l'arc va de x = +rayon, par z = +rayon (son milieu), à x = -rayon.
@@ -653,6 +659,7 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
     }
     // Le disque et ses dents (un groupe qui monte et descend), le piston (étiré de la poutre au disque).
     const disque = new THREE.Group(); gr.add(disque);
+    disque.userData.bouge = true; // monte et descend (morceaux.js)
     const brun = [mat(K.pilonBord), mat(K.pilonDessus), mat(K.pilonDessous)]; // côté, dessus, dessous
     disque.add(new THREE.Mesh(geo(new THREE.CylinderGeometry(P.rayon * 0.97, P.rayon, P.epaisseur, 24)), brun));
     const dessousBleu = new THREE.Mesh(geo(new THREE.CylinderGeometry(P.rayon * 0.92, P.rayon * 0.92, 0.1, 24)), mat(K.pilonDessous));
@@ -670,6 +677,7 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
     const id = new THREE.InstancedMesh(geoCone, mat(K.pique), dents.length);
     dents.forEach((mm, i) => id.setMatrixAt(i, mm)); id.computeBoundingSphere(); disque.add(id);
     const piston = new THREE.Mesh(geo(new THREE.BoxGeometry(0.8, 1, 0.8).translate(0, 0.5, 0)), mat(K.piston, true)); gr.add(piston);
+    piston.userData.bouge = true; // s'allonge : jamais fusionné (morceaux.js)
     const chapeau = new THREE.Mesh(geo(new THREE.BoxGeometry(0.9, 0.9, 0.9)), mat(K.piston, true)); chapeau.position.y = P.poutre + 0.15; gr.add(chapeau);
     const dessine = (yb) => {
       const yc = centreY(yb) - p.y; disque.position.y = yc; // dans le groupe, posé à la hauteur de l'eau
@@ -710,6 +718,7 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
     }
     // Dessin : le groupe au moyeu (tourné dans le sens du chenal) ; dedans, le « Λ » qui bascule (rotation autour de z).
     const gr = new THREE.Group(), lambda = new THREE.Group();
+    lambda.userData.bouge = true; // bascule (morceaux.js)
     gr.position.set(p.x, p.y + P.hauteur, p.z); gr.rotation.y = p.cap; gr.add(lambda); scene.add(gr); objets.push(gr);
     gr.userData.obstacle = 'porte';
     lambda.add(new THREE.Mesh(geo(new THREE.BoxGeometry(1.15, 1.1, 1.15)), mat(K.moyeu, true)));
@@ -778,6 +787,7 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
     coll(R.ColliderDesc.cylinder(long / 2 + 0.15, rCol).setRotation({ x: 0, y: 0, z: s2, w: s2 }), corps);
     // Dessin : un groupe à l'axe (tourné dans le sens du chenal) ; dedans, le balancier qui tourne autour de l'axe (x).
     const gr = new THREE.Group(), balance = new THREE.Group();
+    balance.userData.bouge = true; // balance (morceaux.js)
     gr.position.set(p.x, H, p.z); gr.rotation.y = p.cap; gr.add(balance); scene.add(gr); objets.push(gr);
     const xb = long / 2 - 0.15; // les bras tiennent le rondin près de ses bouts
     gr.add(new THREE.Mesh(geo(new THREE.BoxGeometry(long + 0.5, 0.5, 0.5)), mat(K.embout, true))); // l'axe, en haut

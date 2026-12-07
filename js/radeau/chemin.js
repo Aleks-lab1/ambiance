@@ -148,8 +148,17 @@ export function creerChemin(morceaux, { x = 0, z = 0, cap = 0, largeur = 8, y = 
   /** Décor du ciel partout (même grille) : 0 = canyon, 1 = ciel (mélangé entre deux cases : comparer à 0,5). */
   function grilleCiel(opts) { return grille((p) => p.ci, opts); }
 
-  /** Une grille de la valeur `val(point)` du point du chemin le plus proche (voir grilleEau). → fonction (x, z). */
-  function grille(valeur, { pasGrille = 1, marge = 30 } = {}) {
+  /**
+   * Abscisse s (m) du point du chemin le plus proche, sans mélange entre deux cases (décor découpé en morceaux, SPEC.md
+   * §49 : à quel morceau du parcours appartient un endroit).
+   */
+  function grilleS(opts) { return grille((p) => p.s, { ...opts, melange: false }); }
+
+  /**
+   * Une grille de la valeur `val(point)` du point du chemin le plus proche (voir grilleEau). → fonction (x, z).
+   * melange = false : la valeur de la case la plus proche (pas de mélange des 4 voisines).
+   */
+  function grille(valeur, { pasGrille = 1, marge = 30, melange = true } = {}) {
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (const p of pts) { const r = p.largeur / 2 + Math.abs(p.dc) + marge; x0 = Math.min(x0, p.x - r); x1 = Math.max(x1, p.x + r); z0 = Math.min(z0, p.z - r); z1 = Math.max(z1, p.z + r); }
     const nx = Math.ceil((x1 - x0) / pasGrille) + 1, nz = Math.ceil((z1 - z0) / pasGrille) + 1;
@@ -175,6 +184,7 @@ export function creerChemin(morceaux, { x = 0, z = 0, cap = 0, largeur = 8, y = 
       let best = Infinity;
       for (const p of quelques) { const d2 = (cx - p.x) ** 2 + (cz - p.z) ** 2; if (d2 < best) { best = d2; val[c] = valeur(p); } }
     }
+    if (!melange) return (x, z) => val[Math.round(Math.max(0, Math.min(nz - 1, (z - z0) / pasGrille))) * nx + Math.round(Math.max(0, Math.min(nx - 1, (x - x0) / pasGrille)))];
     return (x, z) => {
       const u = Math.max(0, Math.min(nx - 1.001, (x - x0) / pasGrille)), w = Math.max(0, Math.min(nz - 1.001, (z - z0) / pasGrille));
       const i = Math.floor(u), j = Math.floor(w), fu = u - i, fw = w - j, c = j * nx + i;
@@ -182,5 +192,5 @@ export function creerChemin(morceaux, { x = 0, z = 0, cap = 0, largeur = 8, y = 
     };
   }
 
-  return { points: pts, longueur, pas, a, localiser, distanceEau, berge, grilleEau, grilleCiel };
+  return { points: pts, longueur, pas, a, localiser, distanceEau, berge, grilleEau, grilleCiel, grilleS };
 }

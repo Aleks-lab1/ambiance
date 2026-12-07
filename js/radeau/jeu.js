@@ -47,8 +47,9 @@ import { GROUPES, groupes } from './groupes.js';
  *   placerJoueur(angle, i) : pose le joueur i à un angle du bord (tests ; ne pas y poser 4 joueurs d'un coup : ce saut de
  *                        240 kg peut retourner le radeau, en jeu ils glissent)
  *   corps()              : corps Rapier du radeau (masse, centre de gravité… pour les tests et les réglages)
- *   vue({ position, cible, seuls }) : caméra fixe dans le repère du radeau, pour regarder les personnages de près (tests ;
- *                        seuls = numéros des personnages à montrer) ; null = caméra du jeu, tout le monde visible
+ *   vue({ position, cible, seuls, monde }) : caméra fixe dans le repère du radeau, pour regarder les personnages de près
+ *                        (tests ; seuls = numéros des personnages à montrer ; monde = position et cible données dans le
+ *                        monde : captures du décor) ; null = caméra du jeu, tout le monde visible
  *   son()                : état du son (contexte audio, muet, pets en cours, nombre de sons joués, chocs contre un mur)
  */
 const ecart = (a) => ((a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; // angle entre -π et π
@@ -697,7 +698,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     if (dernier != null && ts - dernier < rendu.intervalle()) return; // télé à 30 images/s stables : une image sur deux
     const dt = dernier == null ? 0 : (ts - dernier) / 1000;
     dernier = ts;
-    if (mode === 'pause') { rendu.dessiner(); return; } // tout est figé : on redessine seulement (taille de l'écran qui change)
+    if (mode === 'pause') { niveau.voir(cam); rendu.dessiner(); return; } // tout est figé : on redessine seulement (taille de l'écran qui change)
     if (ui) ui.lireManettes(); // manettes (Gamepad API) : lues une fois par image, avant les pas de physique
     const alpha = mode === 'titre' ? 1 : horloge.avancer(dt, pas); // écran titre : décor figé
     signaler();
@@ -739,7 +740,8 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     }
     nuages.maj(dt, niveau.eau);
     ecume.maj(dt, pos, piedsMonde, niveau.eau);
-    if (vueFixe) { cam.position.copy(visuel.localToWorld(cible.copy(vueFixe.position))); cam.lookAt(visuel.localToWorld(vise.copy(vueFixe.cible))); }
+    if (vueFixe && vueFixe.monde) { cam.position.copy(vueFixe.position); cam.lookAt(vise.copy(vueFixe.cible)); }
+    else if (vueFixe) { cam.position.copy(visuel.localToWorld(cible.copy(vueFixe.position))); cam.lookAt(visuel.localToWorld(vise.copy(vueFixe.cible))); }
     else if (mode === 'titre') cameraTitre();
     else { camera(dt, pos, dt === 0 || camNeuve); camNeuve = false; }
     niveau.dessin(alpha); // obstacles qui bougent, entre deux pas
@@ -751,6 +753,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     }
     if (hud) majHud(alpha);
     if (rendu.mesure(dt) && surveilleAuto && !tv) surveille(rendu.qualite().fps); // à la télé : le régulateur du rendu s'en charge
+    niveau.voir(cam); // seuls les morceaux du décor dans le champ de la caméra (SPEC.md §49)
     rendu.dessiner();
     majPanneau(dt);
   }
@@ -798,7 +801,8 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     obstacles: () => niveau.obstacles.etat(tempsPas),
     allerAuPoint,
     /** Tests : caméra (distance au radeau utilisée, m ; position). */
-    camera: () => ({ distance: distanceCamera(), x: cam.position.x, y: cam.position.y, z: cam.position.z, rapproche, reelle: cam.position.distanceTo(pivot) }),
+    camera: () => ({ distance: distanceCamera(), x: cam.position.x, y: cam.position.y, z: cam.position.z, rapproche, reelle: cam.position.distanceTo(pivot),
+      vise: { x: vise.x, y: vise.y, z: vise.z } }),
     /** Tests : l'éclatement en cours (null sinon) : temps écoulé, cause ({ obstacle, par : 'radeau' | 'hippo' }), morceaux (en l'air / dans l'eau), hippos (hauteur, eau). */
     eclatement: () => eclatement && {
       t: eclatement.t, cause, radeauVisible: visuel.visible, morceaux: eclatement.morceaux.length, morceauxDansLEau: eclatement.morceaux.filter((o) => o.dans).length,
@@ -835,6 +839,8 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     mesureImages(fps) { surveille(fps); },
     /** Réglages d'affichage (images/s, résolution, mode allégé ; à la télé : cran du régulateur). */
     qualite: () => rendu.qualite(),
+    /** Mesures : le décor découpé (morceaux, montrés à la dernière image, objets, sommets, triangles ; SPEC.md §49). */
+    decor: () => niveau.morceaux(),
     scene: rendu.scene, // outils de mesure (tests)
     /** Tests du profil télé : passe des temps d'image (s) dans le régulateur → nombre de mesures faites. */
     essaiTv: (liste) => rendu.essaiTv(liste),
@@ -845,6 +851,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     vue(v) { vueFixe = v; if (!v) vise.copy(pos); persos.forEach((p, i) => { p.groupe.visible = !(v && v.seuls) || v.seuls.includes(i); }); },
     /** Couleurs de l'image affichée (pour les tests : l'image n'est pas vide). */
     echantillon() {
+      niveau.voir(cam);
       rendu.dessiner();
       const gl = rendu.renderer.getContext(), w = gl.drawingBufferWidth, hh = gl.drawingBufferHeight;
       const px = new Uint8Array(w * hh * 4);

@@ -603,6 +603,22 @@ export const CONFIG = {
     legerApres: 2,        // PROVISOIRE : nombre de mesures de suite (une par seconde) sous le seuil avant de passer en mode allégé
     brouillard: [45, 140], // le décor s'efface entre 45 et 140 m (moins de choses à dessiner, profondeur)
   },
+  // ---------- Décor découpé en morceaux (SPEC.md §49 ; js/radeau/morceaux.js) ----------
+  // Rien de visible ne change : moins d'appels de dessin et de triangles par image. Chaque section du parcours (entre deux
+  // points de passage) est coupée en morceaux d'au plus `morceau` m ; le décor fixe de chaque morceau est fusionné (un
+  // objet par façon de dessiner) et un morceau n'est dessiné que s'il touche le champ de la caméra (jusqu'au bout de la
+  // vue : au-delà du brouillard, tout a la couleur du ciel). Aucune valeur de jeu ici.
+  decor: {
+    morceau: 40,          // longueur maximale d'un morceau le long du parcours (m)
+    pres: 30,             // décor à moins de 30 m du milieu du chenal : rangé dans son morceau du parcours
+    case: 80,             // décor plus loin (horizon, sol lointain) : rangé par cases de terrain de 80 × 80 m
+    grille: 4,            // pas de la grille qui dit à quel endroit du parcours appartient un point du décor (m)
+    tolerance: 0.01,      // eau, berges, bambou : une rangée de sommets alignée à 1 cm près est retirée (m)
+    portee: 64,           // au plus 64 rangées retirées d'affilée
+    // Sol : tuiles de 8 × 8 cases ; une tuile plane (à 1 cm près, normales égales à 0,01 près, pente régulière comprise)
+    // devient quelques grands triangles.
+    sol: { tuile: 8, tolerance: 0.01, normale: 0.01 },
+  },
   // ---------- Profil télé (SPEC.md §44) ----------
   // Seulement avec ?tv=1 dans l'adresse (aucune détection par le navigateur). Pixel ratio 1, pas d'anticrénelage, pas
   // d'ombres ni d'effets lourds (il n'y en a pas). L'image est calculée à une résolution interne (lignes) puis étirée

@@ -7,6 +7,8 @@
 // - régulateur : trop lent → résolution, puis distance d'affichage, puis mode allégé, puis 30 images/s ; une montée de
 //   résolution qui fait ramer est annulée ;
 // - la physique garde le temps réel même quand l'affichage est lent ; diagnostic en gros avec ?tv=1&debug=1 ;
+// - décor découpé en morceaux (SPEC.md §49) : seuls ceux dans le champ sont dessinés, sol simplifié, ≈ 120 appels et
+//   120 000 triangles au plus au départ et à l'arrivée ;
 // - sans ?tv=1 : rien ne change (barre de l'appli visible, anticrénelage).
 const { open } = require('../lib/pw-helper.cjs');
 const { check, run } = require('../lib/check.cjs');
@@ -87,6 +89,20 @@ run(async () => {
   const ratio = (t1[0] - t0[0]) / ((t1[1] - t0[1]) / 1000);
   check(ratio > 0.95 && ratio < 1.05, 'Physique au temps réel avec un affichage lent', { ratio: ratio.toFixed(3), fps: t1[2] });
 
+  // ---------- Décor découpé en morceaux (SPEC.md §49) ----------
+  const dec = await page.evaluate(async () => {
+    const j = window.__radeau, d0 = j.decor(), q0 = j.qualite();
+    j.placerRadeau(850, 0, 0.05);
+    await new Promise((r) => setTimeout(r, 1500));
+    return { d0, q0: { appels: q0.appels, triangles: q0.triangles }, d1: j.decor(), q1: { appels: j.qualite().appels, triangles: j.qualite().triangles } };
+  });
+  check(dec.d0.longueurs.length >= 20 && Math.max(...dec.d0.longueurs) <= 40.01 && dec.d0.mobiles > 20, 'Décor : sections coupées en morceaux de 40 m au plus, obstacles qui bougent à part',
+    { morceaux: dec.d0.longueurs.length, sections: dec.d0.sections, cases: dec.d0.cases, mobiles: dec.d0.mobiles });
+  check(dec.d0.visibles < dec.d0.morceaux && dec.d1.visibles < dec.d1.morceaux && dec.d0.visibles !== dec.d1.visibles, 'Décor : seuls les morceaux dans le champ de la caméra sont dessinés',
+    { depart: dec.d0.visibles, arrivee: dec.d1.visibles, total: dec.d0.morceaux });
+  check(dec.d0.sol.triangles < dec.d0.sol.avant / 2, 'Sol simplifié (carrés plans en grands triangles)', dec.d0.sol);
+  check(dec.q0.appels <= 125 && dec.q0.triangles <= 135000 && dec.q1.appels <= 125 && dec.q1.triangles <= 135000, 'Décor : au plus ≈ 120 appels et 120 000 triangles par image (départ, arrivée)', { depart: dec.q0, arrivee: dec.q1 });
+
   // ---------- Pause, Retour, historique ----------
   await retourTele(page);
   check(await ouvert(page) === 'r3d-ecran-pause' && await focusTexte(page) === 'Reprendre', 'Retour en jeu → pause, focus sur « Reprendre »');
@@ -115,6 +131,7 @@ run(async () => {
     'Cascade : résolution, puis distance, puis mode allégé, puis 30 images/s (et on y reste)', etapes);
   const apres = await page.evaluate(() => ({ cv: document.querySelector('.r3d-cv').height, far: window.__radeauMoteur.qualite(), lite: document.documentElement.classList.contains('lite') }));
   check(apres.cv === 540 && apres.lite, 'Image calculée en 540 lignes, site en mode allégé', apres);
+  await W(700); // le diagnostic est relu deux fois par seconde
   const diag2 = await page.locator('.r3d-diag').innerText();
   check(/Mode : allégé/.test(diag2) && /30 images\/s visées/.test(diag2), 'Diagnostic : mode allégé et 30 images/s', diag2);
   await browser.close();

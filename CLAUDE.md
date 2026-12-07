@@ -286,7 +286,8 @@ export const monJeuOnline = {
   WebRTC + mauvais message), diagnostic visible, serveurs TURN, délai 15 s, puis §47 : **relais WebSocket de secours
   des manettes** (accord de l'utilisateur : le relais MQTT chiffré des jeux en ligne, sans compte ni clé ; voir
   « Connexion (§46) » plus bas), puis §48 : **page manette refaite** au style du jeu sur téléphone (voir « Page manette
-  (§48) » plus bas). Prochaine : ce que choisira l'utilisateur.
+  (§48) » plus bas), puis §49 : **décor découpé en morceaux** (voir « Décor découpé (§49) » plus bas). Prochaine : ce
+  que choisira l'utilisateur.
   Étape faite avant :
   **l'interface** (SPEC.md §26 et §27, voir « Interface du radeau » plus bas), après **les sons** (SPEC.md §24, pets
   remplacés par les fichiers de l'utilisateur §25, voir « Sons du radeau » plus bas), le **design 2/2, radeau, eau, écume,
@@ -342,7 +343,7 @@ export const monJeuOnline = {
   `berge`, `grilleEau()` (hauteur de l'eau en x, z : grille de 1 m, lecture bilinéaire, assez rapide pour le nuage),
   `grilleCiel()` (décor du ciel autour de x, z), morceaux `decale` (milieu de l'eau décalé de la ligne du chemin : baie
   d'un seul côté, `dc` des points) et `ciel` ; nombres seulement), `parcours.js` (le parcours de la démo :
-  morceaux, départ, points de passage, obstacles), `obstacles.js` (obstacles : physique + dessin, pendule, pilon, portes en « Λ », croix qui tournent, rondins à piques, îlots de sable, plaques à clous, demi-anneaux, barrières, falaises grises, grand marteau, rondins courbés, marteaux de la section 8), `groupes.js`
+  morceaux, départ, points de passage, obstacles), `obstacles.js` (obstacles : physique + dessin, pendule, pilon, portes en « Λ », croix qui tournent, rondins à piques, îlots de sable, plaques à clous, demi-anneaux, barrières, falaises grises, grand marteau, rondins courbés, marteaux de la section 8), `morceaux.js` (décor découpé en morceaux, fusionné et simplifié, §49), `groupes.js`
   (groupes de collision : décor, obstacle, radeau, hippo), `joueurs.js` (glisse `majJoueur`, poussée `pousser` à appeler après
   la flottaison qui remet les forces à zéro, fesses `rougir` en 3 étapes (normale → teinte intermédiaire relevée → rouge) ; poids
   `peserTous` ; `placeDessin` (où se dessine un hippo) ; hippo `creerPersonnage` ; nuage `creerNuages`), `ecume.js` (sillage
@@ -540,10 +541,8 @@ export const monJeuOnline = {
   gros en bas à gauche, images/s, résolution de rendu, mode, crans du régulateur, appels de dessin et triangles,
   navigateur et version, WebGL 2 (+ carte graphique), WebAssembly, écran, mémoire. Moteur : `.qualite()` (ratio, fps,
   largeur, hauteur, leger, appels, triangles, geometries, textures, tv { hauteur, distance, cadence, plafond }),
-  `.essaiTv(liste)` (fait passer de fausses durées d'image au régulateur, tests), `.scene` (mesures). **Limite** : le
-  décor est fait de grands blocs (sol ≈ 96 k triangles d'un seul tenant, herbe 37 k…) ; ni la distance ni le mode allégé
-  ne réduisent les ≈ 280 appels et ≈ 350 k triangles par image : piste notée au §44 (découper par morceaux du parcours),
-  pas faite sans l'accord de l'utilisateur.
+  `.essaiTv(liste)` (fait passer de fausses durées d'image au régulateur, tests), `.scene` (mesures). La limite notée
+  au §44 (décor en grands blocs, ≈ 280 appels et ≈ 350 k triangles par image) est réglée au §49 (décor découpé).
 - **Manettes-téléphones du radeau** (§45, réglages `config.manettes`, couleurs `config.couleurs.manette`) : TV Mode à
   nous, **sans aucune mécanique ajoutée** (seules les commandes changent). Seulement avec `?tv=1` : l'écran titre a
   « Jouer avec des téléphones » → **salle d'attente** (`menus.salle`, `page.js`) : code de 4 lettres de
@@ -600,6 +599,30 @@ export const monJeuOnline = {
   `websocket`. Relais seul imposé (essai) : `?relais=ws` ou `window.__radeauRelais = 'seul'`. `relay.js` exporte
   `relayServers` et `relayBase` pour ça. Mesuré du bac à sable (seul shiftr.io joignable, proxy) : aller-retour
   380-530 ms ; chez l'utilisateur : inconnu (lire avec `?debug=1`).
+- **Décor découpé (§49, `morceaux.js`, réglages `config.decor`)** : à la fin de `construireNiveau`, `decouperDecor`
+  reprend tout ce que le niveau a ajouté à la scène (`scene.children.slice(debutScene)`). Chaque section (entre deux
+  points de passage, `bornes`) est coupée en morceaux d'au plus `decor.morceau` m (40) ; un bout de décor va dans le
+  morceau de l'endroit du parcours le plus proche (`chemin.grilleS`) s'il est à moins de `decor.pres` m (30) du milieu
+  du chenal, sinon dans une case de terrain de `decor.case` m (80) ; un objet de plus de 10 m de rayon est coupé
+  triangle par triangle. Dans chaque lieu, **tout ce qui se dessine pareil devient un seul objet** : une matière
+  Lambert simple (sans texture, opaque, sans pochoir) est convertie (couleur et `emissive` dans les sommets, attributs
+  `color` et `lueur`, une matière par face et décalage de profondeur ; facettes = normales de face ; `DoubleSide` =
+  deux faces dos à dos) ; les autres (sol au pochoir : par **section entière** ; panneaux à texture) gardent leur
+  matière. À chaque image, `niveau.voir(camera)` (appelé par `jeu.js` avant `rendu.dessiner()`, aussi en pause et dans
+  `echantillon`) montre les morceaux et les objets dont la boule touche le champ de la caméra **jusqu'au bout du
+  brouillard** (au-delà, tout a déjà la couleur du ciel). Règles : `userData.garder = true` = pas touché (traînées
+  additives, brume, `trou` du pochoir : ordre des transparents et un seul appel) ; un obstacle avec un nœud
+  `userData.bouge = true` (croix, anneaux, plaques, barrières, pilon, portes, pendules) n'est fusionné que **dans son
+  propre repère** (pièces qui bougent ensemble) ; les obstacles fixes fusionnés restent dans la scène, **cachés** : la
+  caméra (`camera.gene`) lance ses rayons sur eux (`Raycaster` et `Box3.expandByObject` ignorent `visible`). Les objets
+  fusionnés ont `raycast` vide. Simplifications sans perte visible : `simplifierRangees` (rangées alignées à 1 cm :
+  eau, berges, bambou, rebord, auge, rouleaux), `simplifierColonnes` (milieu uni de l'eau), `simplifierSol` (carrés
+  plans du sol, pente comprise, en éventails ; bord avec tous les sommets utilisés par les voisins : pas de fente),
+  cônes d'herbe et troncs sans fond. **Ne pas simplifier les traînées** (rangées retirées → pixels différents sur
+  les traits). Mesures : `.decor()` du moteur (morceaux, visibles, longueurs, sections, cases, objets, sommets,
+  triangles, mobiles, sol { plans, cases, triangles, avant }), `.vue({ position, cible, monde: true })` (caméra fixe
+  dans le repère du monde, captures avant/après). Profil télé, 1 joueur : au plus ≈ 131 appels et ≈ 122 k triangles
+  (dont radeau + hippo + écume ≈ 41 appels et 17 k triangles, hors décor), contre 380 et 372 k avant.
 - **Aucune allocation par image** dans la boucle du radeau (§44) : fonctions qui remplissent un objet donné
   (`chemin.a(s, d, o)`, `chemin.localiser(x, z, indice, fenetre, o)`, `placeSurBord(angle, cfg, o)`, `placeDessin(…, o)`,
   `qMul(a, b, o)`, `versMonde(p, q, t, o)`), objets de travail en tête de module (`PT`, `FORCE`, `COUPLE`… de
@@ -874,6 +897,11 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - **La grille d'eau (`grilleEau`, `grilleCiel`) part du coin du terrain** : allonger le parcours la décale, l'eau des
   pentes est relevée à des endroits très légèrement différents et un pilote automatique qui passait de justesse peut
   changer de résultat (slalom de la section 7 au §42). Ne pas régler un test sur un seul essai limite.
+- **Décor du radeau fusionné (§49)** : un nouvel objet de décor ajouté dans `construireNiveau` est fusionné et découpé
+  automatiquement ; s'il bouge (obstacle animé), marquer son nœud mobile `userData.bouge = true` (sinon il serait figé
+  dans un morceau) ; s'il est transparent, additif ou change pendant la partie (texture qui défile, couleur), lui mettre
+  `userData.garder = true`. Un objet fusionné n'existe plus comme tel dans la scène (chercher par `scene.children` ne le
+  trouve plus) : passer par les objets cachés des obstacles, ou par `.decor()`.
 - **Deux éléments avec la même classe CSS** : le bouton tactile « Retour au dernier point » avait la classe `r3d-retour`
   du « Retour » des menus (placé en bas à gauche) : sur téléphone, il s'étirait par-dessus la moitié gauche du joystick
   et on ne pouvait plus glisser à gauche. Donner une classe propre à chaque élément ; le test touche le joystick au doigt
@@ -897,7 +925,9 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   `mp.cjs` et `tv-sim.cjs` appellent aussi `frame()` à chaque image (jeux en temps réel).
 - `tests/local/podium.test.cjs` : podium de fin (déroulé du spectacle, podium refait par une mise à jour, sortie de l'écran,
   égalités, « toi », tableau en direct, animations réduites).
-- `tests/local/radeau-tv.test.cjs` : profil télé du radeau (`?tv=1`, écran 1280 × 720 sans tactile) : plein écran,
+- `tests/local/radeau-tv.test.cjs` : profil télé du radeau (`?tv=1`, écran 1280 × 720 sans tactile) : décor découpé
+  (§49 : morceaux de 40 m, seuls ceux du champ dessinés, sol simplifié, ≤ ≈ 125 appels et 135 k triangles au départ et
+  à l'arrivée), plein écran,
   720 lignes internes, pas d'anticrénelage, diagnostic, menus à la télécommande (flèches, OK, focus visible), Retour par
   touche et par l'historique, zone de sécurité, tailles des textes, OK = pet et flèches = glisse, temps réel à 20
   images/s, pause et quitter, régulateur (descente cran par cran avec `.essaiTv`, remontée annulée), rien sans `tv=1`.

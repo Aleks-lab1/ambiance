@@ -3001,6 +3001,7 @@ bords, textes lisibles à 3 m. **Aucune valeur de gameplay changée.** Aucune bi
   - les tubes du bambou, ≈ 43 000.
 - Si la télé n'atteint pas 30 images/s stables, la prochaine piste est de **découper ces blocs par morceaux du
   parcours** (on ne dessinerait que ceux qui sont devant la caméra). Pas fait sans l'accord de l'utilisateur.
+- **Réglé au §49** (accord de l'utilisateur) : décor découpé en morceaux, au plus ≈ 131 appels et ≈ 123 000 triangles.
 - La résolution reste le levier le plus efficace pour une carte graphique faible.
 
 ### Télécommande
@@ -3491,3 +3492,87 @@ terrain orange, ce qui donne le cercle **pêche** : #ffbb8a mesuré au bord, plu
   droite fait péter, « Tourne le téléphone » à la verticale et zoom coupé).
 - `relay/manettes-relais` : 15 OK.
 - **Pas testé** : un vrai téléphone (toucher réel, 60 images/s, vibration, plein écran Android, Safari iPhone).
+
+## 49. Décor découpé en morceaux : beaucoup plus léger, même image
+
+Demande de l'utilisateur : découper le décor par section, n'afficher que les morceaux proches de la caméra, fusionner
+les petits objets fixes, simplifier le sol et les gros blocs, viser **≈ 120 000 triangles et 120 appels de dessin par
+image** en profil télé, **sans rien changer à l'écran** ni aux valeurs de jeu. Aucune bibliothèque ajoutée (la fusion
+des formes est écrite à la main : Three.js livré n'a pas `BufferGeometryUtils`).
+
+### Méthode (`js/radeau/morceaux.js`, réglages `config.decor`)
+- **Morceaux** : chaque section (entre deux points de passage) est coupée en morceaux d'au plus **40 m** le long du
+  parcours (`decor.morceau`). Un bout de décor va dans le morceau de l'endroit du parcours le plus proche
+  (`chemin.grilleS`, grille de 4 m) s'il est à moins de **30 m** du milieu du chenal (`decor.pres`) ; plus loin
+  (horizon, sol lointain), il va dans une **case de terrain de 80 × 80 m** (`decor.case`). Un objet de plus de 10 m de
+  rayon (sol, eau, berges…) est coupé triangle par triangle.
+- **Fusion** : dans chaque morceau, tout ce qui se dessine pareil devient **un seul objet**. Les matières simples
+  (Lambert sans texture, opaques) sont converties : couleur et lueur dans les sommets, normales de face pour les
+  facettes, faces doubles = deux faces dos à dos. Résultat : une seule matière pour presque tout le décor. Les autres
+  (sol au pochoir, panneaux à texture) gardent leur matière ; le sol est regroupé **par section entière**.
+- **Obstacles** : ceux qui bougent (croix, anneaux, plaques, barrières, pilons, portes, pendules) sont fusionnés
+  **dans leur propre repère** (les pièces qui bougent ensemble), ils bougent comme avant. Ceux qui sont fixes sont
+  fusionnés dans le décor. Dans les deux cas, les pièces d'origine restent dans la scène, **cachées**, pour les rayons
+  de la caméra (« obstacle qui gêne », §37).
+- **Ce qui n'est pas touché** (`userData.garder`) : traînées blanches des toboggans (texture qui défile ; les simplifier
+  changeait des pixels sur les traits), brume du ciel, trou du pochoir.
+- **Visibilité** : à chaque image, seuls les morceaux et les objets dont la boule touche le champ de la caméra sont
+  dessinés, **jusqu'au bout du brouillard** (au-delà, tout a déjà la couleur du ciel : rien ne manque à l'image).
+  Devant et derrière le radeau, ce qui est dans le champ est dessiné ; le reste est masqué.
+- **Simplifications sans perte visible** (tout à 1 cm près, `decor.tolerance`) :
+  - rangées de sommets alignées retirées (eau, berges, bambou, rebord du ciel, auge, tubes des rouleaux) ;
+  - colonnes du milieu de l'eau (unie) retirées ;
+  - **sol** : chaque carré plan (pente régulière comprise, normales égales à 0,01 près) devient quelques grands
+    triangles en éventail, les bords gardent tous les sommets de leurs voisins (aucune fente) : **96 476 → 30 111
+    triangles** ;
+  - cônes d'herbe et troncs sans fond (jamais vus de dessous).
+
+### Mesures (profil télé `?tv=1`, 1 joueur, 1280 × 720 ; appels de dessin / triangles par image)
+
+| Endroit | Avant | Après |
+|---|---|---|
+| Écran titre (4 hippos) | 206 / 352 802 | 180 / 84 143 |
+| Départ | 279 / 350 168 | 98 / 123 033 |
+| Point 1 | 339 / 353 870 | 98 / 123 930 |
+| Point 2 | 276 / 352 571 | 103 / 97 897 |
+| Point 3 | 242 / 353 513 | 113 / 92 448 |
+| Point 4 | 78 / 301 480 | 75 / 31 984 |
+| Point 5 | 262 / 350 517 | 98 / 96 366 |
+| Point 6 | 240 / 326 116 | 94 / 79 895 |
+| Point 7 | 246 / 304 678 | 90 / 63 213 |
+| Arrivée | 126 / 274 474 | 68 / 31 790 |
+| **Tous les 10 m (87 endroits) : pire** | 380 / 371 659 | **131 / 122 959** |
+| Tous les 10 m : moyenne | 201 / 330 616 | 94 / 78 170 |
+
+- Au-dessus de 120 : **7 endroits sur 87** (avant : les 87), de peu : 3 m (98 / 122 959), 103 m (99 / 120 171), 143 m
+  (105 / 121 781), 213 m (130 / 98 472), 223 m (129 / 93 843), 233 m (124 / 85 146), 463 m (131 / 109 698). Ce
+  balayage mesure 0,45 s après avoir posé le radeau : la caméra est encore en route.
+- **Hors décor** : radeau + 1 hippo + écume ≈ **41 appels et 17 000 triangles** par image. Chaque hippo en plus
+  ajoute ≈ 31 appels (l'écran titre, avec 4 hippos, en est à 180 appels). Pas optimisé ici (pas du décor) : piste
+  possible si la télé rame à 4 joueurs.
+- Rendu normal (sans `?tv=1`) : mêmes chiffres à quelques appels près (point 1 : 101 / 125 016 ; point 3 :
+  115 / 96 212) : il ne se dégrade pas.
+- Essais de réglage : morceaux de 60 m ou cases de 120 m font **plus** de triangles (jusqu'à 143 000) : 40 m et 80 m
+  retenus.
+- Scène : décor fixe fusionné ≈ 187 000 triangles en tout (dont on ne dessine qu'une partie), 26 morceaux, 8 sections
+  de sol, ≈ 98 cases de terrain, 27 obstacles qui bougent.
+
+### Captures avant / après (même endroit, même caméra)
+- Profil télé, titre + départ + 7 points + arrivée : **0,016 à 0,069 % des pixels différents** (pixels isolés au bord
+  des rebords courbes, à cause de la tolérance de 1 cm). Deux captures « avant » de suite diffèrent déjà autant au titre
+  et au départ (hippos animés).
+- Rendu normal (anticrénelage) : 0,049 à 0,168 % des pixels, tous sur des bords.
+- Aucune différence de forme ni de couleur visible à l'œil.
+
+### Caméra qui se rapproche (§37), vérifiée
+- Balayage tous les 10 m avant / après : mêmes endroits et mêmes distances pour les obstacles fixes (93, 133, 513,
+  533 m). Les écarts (303, 463, 493, 813 m) sont des obstacles qui bougent (pendule, porte et barrières, balançoire) :
+  la caméra dépend du moment où ils passent.
+
+### Tests
+- `local/radeau-tv` : **35 OK** (nouveau : morceaux de 20 à 40 m, obstacles mobiles à part, morceaux visibles qui
+  changent du départ à l'arrivée, sol réduit de plus de moitié, ≤ 125 appels et ≤ 135 000 triangles au départ et à
+  l'arrivée ; le diagnostic est relu après 0,7 s : il ne se met à jour que deux fois par seconde).
+- Tests unitaires : OK.
+- **Pas lancé** (économie de quota) : le test complet du parcours (`local/radeau3d`). **Pas testé** : la vraie télé.
+- Aucune valeur de jeu changée (physique, collisions, obstacles, temps) : seul le dessin est regroupé.

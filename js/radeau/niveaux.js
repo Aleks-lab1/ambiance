@@ -13,6 +13,7 @@ import { creerChemin } from './chemin.js';
 import { PARCOURS } from './parcours.js';
 import { creerObstacles } from './obstacles.js';
 import { GROUPES, groupes } from './groupes.js';
+import { decouperDecor, simplifierColonnes, simplifierRangees, simplifierSol } from './morceaux.js';
 
 export const NIVEAUX = {
   demo: {
@@ -43,6 +44,9 @@ const DECOR = groupes(GROUPES.decor, GROUPES.radeau | GROUPES.hippo); // berges 
  */
 export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
   const N = NIVEAUX[id], PA = N.parcours, C = cfg.couleurs.decor, E = cfg.couleurs.eau;
+  const debutScene = scene.children.length; // tout ce qui est ajouté ensuite est le niveau (découpé en morceaux à la fin)
+  // Rangées de sommets alignées retirées (eau, berges, bambou : SPEC.md §49, aucune différence visible).
+  const simple = (g, parRangee) => simplifierRangees(THREE, g, parRangee, cfg.decor);
   const chemin = creerChemin(PA.chenal, { largeur: PA.largeurDepart, y: N.eau });
   const eau = chemin.grilleEau(); // hauteur de l'eau partout (m) : celle du morceau de chenal le plus proche
   const grilleCiel = chemin.grilleCiel(), auCiel = (x, z) => grilleCiel(x, z) > 0.5; // décor du ciel autour de (x, z) ?
@@ -161,7 +165,9 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
   // L'eau : bleue et unie, un peu plus claire près des berges (au début du jeu, le blanc ne vient que de l'écume).
   const cEau = new THREE.Color(E.eau), cBord = new THREE.Color(E.bord);
   mats.set('eau', new THREE.MeshLambertMaterial({ vertexColors: true }));
-  ajoute(ruban(0, 0.6, 16, (c, k) => { const t = Math.max(0, (Math.min(1, k) - 0.6) / 0.4); c.copy(cEau).lerp(cBord, t * t); }, 0.05), mats.get('eau'));
+  // Colonnes du milieu uni puis rangées alignées retirées : même eau (SPEC.md §49).
+  const eauGeo = simplifierColonnes(THREE, ruban(0, 0.6, 16, (c, k) => { const t = Math.max(0, (Math.min(1, k) - 0.6) / 0.4); c.copy(cEau).lerp(cBord, t * t); }, 0.05), 17, cfg.decor);
+  ajoute(simple(eauGeo, eauGeo.attributes.position.count / chemin.points.length), mats.get('eau'));
   // Traînées blanches du courant sur les toboggans (vidéo P1 39-53 s : longs traits blancs fins et ondulés qui filent vers
   // l'aval). Un ruban au ras de l'eau là où il y a du courant, une texture de traits qui défile (anime) ; effacé au début
   // et à la fin du courant (couleurs des sommets, mélange additif : noir = rien).
@@ -211,7 +217,8 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
     const m = new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
       polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
     mats.set('trainees', m);
-    ajoute(g, m);
+    // Gardé d'un seul tenant (pas découpé) : l'ordre de dessin des objets transparents reste le même (SPEC.md §49).
+    ajoute(g, m).userData.garder = true;
     return tex;
   })();
   // Le sol orange : un relief au niveau du haut des berges (hauteur de l'eau la plus proche + hBord), percé là où coule le
@@ -219,7 +226,9 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
   // sol ne doit pas être dessiné. (Le relief et le ruban sont à la même hauteur au bord de l'eau.)
   const trou = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
   mats.set('trou', trou);
-  ajoute(ruban(hB, 0, 1), trou).renderOrder = -10;
+  const trouM = ajoute(simple(ruban(hB, 0, 1), 2), trou);
+  trouM.renderOrder = -10;
+  trouM.userData.garder = true; // d'un seul tenant (peu de triangles, un seul appel de dessin ; SPEC.md §49)
   const solMat = new THREE.MeshLambertMaterial({ color: C.sol, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc });
   mats.set('sol', solMat);
   // Une case tous les 2 m autour du parcours, puis de plus en plus grandes jusqu'à l'horizon (200 m plus loin).
@@ -230,7 +239,8 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
     lz.forEach((z, j) => lx.forEach((x, i) => { pos.set([x, eau(x, z) + (auCiel(x, z) ? -CI.vide : hB), z], (j * nx + i) * 3); }));
     for (let j = 0; j < lz.length - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i; idx.push(a, a + nx, a + 1, a + 1, a + nx, a + nx + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-    return g;
+    // Les carrés plans (même une pente régulière) deviennent quelques grands triangles (SPEC.md §49 : même forme, même éclairage).
+    return simplifierSol(THREE, g, nx, lz.length, cfg.decor.sol);
   })();
   const sol = ajoute(solGeo, solMat);
   sol.renderOrder = -9;
@@ -242,14 +252,14 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
       if (i) { const a = (i - 1) * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
     });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-    return g;
+    return simple(g, 2);
   };
   mats.set('bande', new THREE.MeshLambertMaterial({ color: C.sol, side: THREE.DoubleSide }));
   const noeuds = [], un = new THREE.Vector3(1, 1, 1);
   const bambou = (pts) => {
     const courbe = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p.x, p.y + yB, p.z)));
     const longueur = courbe.getLength();
-    ajoute(new THREE.TubeGeometry(courbe, Math.max(2, Math.ceil(longueur / 0.5)), rB, 12, false), mat(C.bambou));
+    ajoute(simple(new THREE.TubeGeometry(courbe, Math.max(2, Math.ceil(longueur / 0.5)), rB, 12, false), 13), mat(C.bambou));
     for (let u = 1.5; u < longueur; u += 3) {
       q.setFromUnitVectors(haut, courbe.getTangentAt(u / longueur));
       noeuds.push(new THREE.Matrix4().compose(courbe.getPointAt(u / longueur), q.clone(), un));
@@ -288,7 +298,9 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
     if (!lots.has(k)) lots.set(k, { geo, materiau, liste: [] });
     lots.get(k).liste.push(mm.clone().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(eu.set(rx, ry, rz)), new THREE.Vector3(sx, sy, sz)));
   };
-  const cube = new THREE.BoxGeometry(1, 1, 1), brinGeo = new THREE.ConeGeometry(0.08, 0.9, 4), troncGeo = new THREE.CylinderGeometry(0.28, 0.42, 3.2, 7);
+  // Brins d'herbe et troncs sans leurs fonds (openEnded, SPEC.md §49) : le pied d'un brin est sous le dessus du plateau,
+  // le bas d'un tronc posé dessus et son haut dans le feuillage : ces faces n'étaient jamais vues.
+  const cube = new THREE.BoxGeometry(1, 1, 1), brinGeo = new THREE.ConeGeometry(0.08, 0.9, 4, 1, true), troncGeo = new THREE.CylinderGeometry(0.28, 0.42, 3.2, 7, 1, true);
   const feuilleGeo = new THREE.IcosahedronGeometry(1.7, 0), rocGeo = new THREE.DodecahedronGeometry(1, 0);
   let graine = 7; const hasard = () => (graine = (graine * 16807) % 2147483647) / 2147483647;
   const coins = [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1], [0, 1], [0, -1], [1, 0], [-1, 0]];
@@ -346,7 +358,7 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     g.setIndex(idx); g.computeVertexNormals();
-    return g;
+    return simple(g, 2);
   };
   mats.set('rebord', new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   for (const cote of [1, -1]) for (const t of troncons(chemin.berge(cote, { ecart: 0.5 }))) if (t.ciel) { ajoute(rebord(t.pts), mats.get('rebord')); cotes.push(...t.pts); }
@@ -364,12 +376,14 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
       pos.set([p.x + nx * (p.dc + hw), p.y - CI.dessous, p.z + nz * (p.dc + hw), p.x + nx * (p.dc - hw), p.y - CI.dessous, p.z + nz * (p.dc - hw)], i * 6);
       if (i && sous[i].s - sous[i - 1].s < chemin.pas * 1.5) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     });
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const g0 = new THREE.BufferGeometry(); g0.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g0.setIndex(idx); g0.computeVertexNormals();
+    const g = simple(g0, 2);
     mats.set('auge', new THREE.MeshLambertMaterial({ color: C.rebordCote, side: THREE.DoubleSide }));
     ajoute(g, mats.get('auge'));
     // La brume du vide : un grand plan très clair loin sous les chenaux du ciel (le brouillard le fond dans le ciel au loin).
     const yMin = Math.min(...sous.map((p) => p.y)), brume = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshBasicMaterial({ color: C.brume }));
     brume.rotation.x = -Math.PI / 2; brume.position.set((bx0 + bx1) / 2, yMin - CI.brume, (bz0 + bz1) / 2); scene.add(brume); objets.push(brume);
+    brume.userData.garder = true; // un seul grand plan : pas découpé
     mats.set('brume', brume.material);
     // Piliers de roche rose saumon qui montent de la brume (vidéo P1 64-70 s), dessus plat clair, parfois un arbre.
     let gr = 11; const h = () => (gr = (gr * 16807) % 2147483647) / 2147483647;
@@ -400,6 +414,8 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
   construireParcours(THREE, scene, cfg, { chemin, PA, ep, hB, rB, objets, mats });
   // ---------- Obstacles (physique + dessin) ----------
   const obstacles = creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste: PA.obstacles, berge: { ep, haut: hB } });
+  // ---------- Décor découpé en morceaux le long du parcours et fusionné (SPEC.md §49) ----------
+  const morceaux = decouperDecor(THREE, { scene, cfg, chemin, bornes: [0, ...PA.points.map((p) => p.s), L], objets: scene.children.slice(debutScene) });
 
   const place = (s) => { const p = chemin.a(s); return { s, x: p.x, z: p.z, cap: p.cap }; };
   const lu = {}; // réutilisé à chaque appel d'eauPortante (13 fois par pas de physique : aucune allocation, SPEC.md §44)
@@ -426,6 +442,10 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
     maj(t) { obstacles.maj(t); },
     /** À chaque image : alpha = où en est l'image entre le dernier pas de physique et le suivant (0…1). */
     dessin(alpha) { obstacles.dessin(alpha); },
+    /** Avant de dessiner une image : seuls les morceaux du décor dans le champ de la caméra sont montrés (SPEC.md §49). */
+    voir(camera) { morceaux.voir(camera); },
+    /** Mesures : morceaux du décor (nombre, montrés, objets, sommets, triangles). */
+    morceaux: () => ({ ...morceaux.etat(), sol: solGeo.userData.sol }),
     /** À chaque image (dt en s, 0 en pause) : les traînées du courant filent vers l'aval. */
     anime(dt) { if (trainees) trainees.offset.y += (dt * cfg.eau.courant.traineesVitesse) / 6; },
     liberer() {
@@ -435,6 +455,7 @@ export function construireNiveau(id, { THREE, R, monde, scene, cfg }) {
         if (o.dispose) o.dispose();
       }
       [cube, brinGeo, troncGeo, feuilleGeo, rocGeo].forEach((g) => g.dispose());
+      morceaux.liberer();
       mats.forEach((x) => { if (x.map) x.map.dispose(); x.dispose(); });
       obstacles.liberer();
     },
