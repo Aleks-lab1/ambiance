@@ -7,7 +7,7 @@ import { sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
 import { LEVELS } from '../data/levels.js';
 import { LEVELS as ACTION_LEVELS } from '../games/action.js';
-import { activePids, addScore, nextOn, playerOf, actBtn } from './kit.js';
+import { activePids, addScore, nextOn, playerOf, actBtn, isOn, patchChildren, textForm } from './kit.js';
 import ETSI from '../data/etsi.js';
 import CONF from '../data/confidences.js';
 import CAP from '../data/cap.js';
@@ -23,10 +23,13 @@ const MODES = {
   etsi: {
     name: 'Et si… ?', emoji: '🌀', short: 'Une situation folle : qu\'est-ce que tu ferais ?', data: ETSI, levels: LEVELS.etsi, colors: ['#4568dc', '#b06ab3'], kicker: 'Et si…',
     foot: (me, n) => (me ? 'À toi de répondre en premier ! Puis chacun donne sa réponse : la plus folle gagne.' : `${n} répond en premier, puis chacun son tour. La réponse la plus folle gagne !`),
+    // Mode sans parler : tout le monde écrit, puis on vote (anonymement) pour la réponse la plus folle.
+    silentFoot: () => 'Chacun écrit ce qu\'il ferait. Ensuite, votez pour la réponse la plus folle !', vote: true,
   },
   confidences: {
     name: 'Confidences', emoji: '💬', short: 'Des questions pour vraiment se connaître', data: CONF, levels: LEVELS.confidences, colors: ['#c94b4b', '#4b134f'], kicker: '💬 Confidence',
     foot: (me, n) => (me ? 'Réponds honnêtement… puis les autres peuvent répondre à leur tour.' : `${n} répond honnêtement… puis les autres peuvent répondre à leur tour.`),
+    silentFoot: (me, n) => (me ? 'Écris ta réponse, honnêtement. Les autres peuvent aussi répondre.' : `${n} répond par écrit… et toi aussi, si tu veux !`),
   },
   cap: {
     name: 'Cap ou pas cap ?', emoji: '💪', short: 'Un défi : cap ou pas cap ?', data: CAP, levels: LEVELS.cap, colors: ['#f12711', '#f5af19'], kicker: '🎯 Cap ou pas cap ?', challenge: true,
@@ -60,12 +63,37 @@ function makeCardGame(id) {
     s.card = { l: c.l, t: c.t.replace(/\{joueur\}/g, () => (others.length ? playerOf(room, pick(others)).name : 'quelqu\'un')) };
   }
 
+  // ---- Mode sans parler (Et si, Confidences) : réponses écrites ----
+  const silentOn = (s) => !!s.st.silent && !M.challenge;
+  function silentReset(s) { s.ans = {}; s.list = null; s.votes = {}; s.tally = null; }
+  function silentReveal(room, s) {
+    const pids = Object.keys(s.ans);
+    // Et si : ordre mélangé (vote anonyme) ; Confidences : le joueur désigné d'abord.
+    s.list = M.vote ? shuffle(pids) : [...pids.filter((p) => p === s.who), ...pids.filter((p) => p !== s.who)];
+    s.votes = {};
+    s.phase = M.vote && pids.length >= 2 ? 'vote' : 'answers';
+  }
+  const voters = (room, s) => activePids(room).filter((p) => s.list && s.list.some((x) => x !== p));
+  function silentResult(room, s) {
+    const tally = s.list.map(() => 0);
+    Object.values(s.votes).forEach((i) => { tally[i]++; });
+    s.list.forEach((p, i) => addScore(room, p, tally[i]));
+    s.tally = tally;
+    s.phase = 'answers';
+  }
+  function silentCheck(room, s) {
+    if (!silentOn(s)) return;
+    if (s.phase === 'card' && Object.keys(s.ans).length && activePids(room).every((p) => s.ans[p])) silentReveal(room, s);
+    else if (s.phase === 'vote' && voters(room, s).every((p) => s.votes[p] != null)) silentResult(room, s);
+  }
+
   function turn(room, s, first = false) {
     if (!first) s.who = nextOn(room, s.order, s.who);
     s.n++;
     s.done = null;
     s.kind = null;
     s.card = null;
+    silentReset(s);
     if (M.choose) { s.phase = 'choose'; return; }
     draw(room, s);
     s.phase = 'card';
@@ -83,6 +111,23 @@ function makeCardGame(id) {
     },
     action(room, s, pid, a) {
       const can = pid === s.who || pid === room.host;
+      if (silentOn(s)) {
+        if (a.type === 'write' && s.phase === 'card' && typeof a.t === 'string' && isOn(room, pid)) {
+          const t = a.t.trim().replace(/\s+/g, ' ').slice(0, 200);
+          if (!t) return false;
+          s.ans[pid] = t;
+          silentCheck(room, s);
+          return true;
+        }
+        if (a.type === 'reveal' && can && s.phase === 'card' && Object.keys(s.ans).length) { silentReveal(room, s); return true; }
+        if (a.type === 'vote' && s.phase === 'vote' && Number.isInteger(a.i) && s.list[a.i] && s.list[a.i] !== pid) {
+          s.votes[pid] = a.i;
+          silentCheck(room, s);
+          return true;
+        }
+        if (a.type === 'results' && can && s.phase === 'vote') { silentResult(room, s); return true; }
+        if (a.type === 'next' && can && s.phase === 'answers') { turn(room, s); return true; }
+      }
       if (!can) return false;
       if (a.type === 'choose' && s.phase === 'choose' && ['action', 'verite', 'hasard'].includes(a.kind)) {
         s.kind = a.kind === 'hasard' ? (Math.random() < 0.5 ? 'action' : 'verite') : a.kind;
@@ -90,7 +135,7 @@ function makeCardGame(id) {
         s.phase = 'card';
         return true;
       }
-      if (a.type === 'other' && s.phase === 'card') { draw(room, s); s.n++; return true; }
+      if (a.type === 'other' && s.phase === 'card') { draw(room, s); s.n++; silentReset(s); return true; }
       if (a.type === 'done' && s.phase === 'card' && M.challenge && typeof a.ok === 'boolean') {
         s.done = a.ok;
         if (a.ok) addScore(room, s.who, 1);
@@ -101,13 +146,61 @@ function makeCardGame(id) {
       return false;
     },
     onJoin(room, s, pid) { if (!s.order.includes(pid)) s.order.push(pid); },
-    onLeave(room, s, pid) { if (pid === s.who && s.phase !== 'result') turn(room, s); },
-    view(room, s) { return { gid: s.gid, n: s.n, phase: s.phase, who: s.who, card: s.card, kind: s.kind, done: s.done }; },
+    onLeave(room, s, pid) {
+      if (silentOn(s)) {
+        // Sans parler : on garde la carte (les autres ont peut-être déjà écrit), on vérifie juste si on peut avancer.
+        if (pid === s.who && s.phase === 'card' && !Object.keys(s.ans).length) turn(room, s);
+        else silentCheck(room, s);
+        return;
+      }
+      if (pid === s.who && s.phase !== 'result') turn(room, s);
+    },
+    view(room, s, pid) {
+      const v = { gid: s.gid, n: s.n, phase: s.phase, who: s.who, card: s.card, kind: s.kind, done: s.done };
+      if (!silentOn(s)) return v;
+      const anon = M.vote && s.phase === 'vote';
+      return { ...v, silent: true, vote: !!M.vote, answered: Object.keys(s.ans), myAns: s.ans[pid] || null, nOn: activePids(room).length,
+        list: s.list ? s.list.map((p, i) => ({ t: s.ans[p], pid: anon ? (p === pid ? pid : null) : p, votes: s.tally ? s.tally[i] : null })) : null,
+        myVote: s.votes[pid] ?? null, nVotes: Object.keys(s.votes).length, nVoters: s.phase === 'vote' ? voters(room, s).length : 0 };
+    },
     mount(root, g) {
       const colors = gameColors(id, M.colors);
       const main = h('div', { class: 'col' });
       root.append(main);
       let lastKey = null;
+      // Mode sans parler : champ de réponse gardé d'un affichage à l'autre.
+      const tf = textForm({ placeholder: 'Ta réponse…', max: 200, area: true, button: 'Envoyer', onSubmit: (t) => { g.send({ type: 'write', t }); sfx.pop(); buzz(15); } });
+      const who = (pid) => (pid === g.me && !g.hotseat ? 'Toi' : g.nameOf(pid));
+
+      function silentParts(v, me, N, can, fresh) {
+        const out = [];
+        if (v.phase === 'card') {
+          out.push(cardEl(v, me, N, fresh));
+          if (v.myAns) out.push(h('p', { class: 'small center' }, '✅ Ta réponse : ', h('b', null, `« ${v.myAns} »`)));
+          tf.setPlaceholder(v.myAns ? 'Modifier ma réponse…' : (M.vote ? 'Qu\'est-ce que tu ferais ?' : 'Ta réponse…'));
+          tf.setButton(v.myAns ? 'Modifier' : 'Envoyer');
+          out.push(tf.form,
+            h('p', { class: 'status-line' }, `✍️ ${v.answered.length}/${v.nOn} réponse${v.answered.length > 1 ? 's' : ''}` + (v.answered.length ? ' · ' + v.answered.map(who).join(', ') : '')));
+          if (can && v.answered.length) out.push(h('button', { class: 'btn btn-soft btn-block', onclick: () => g.send({ type: 'reveal' }) }, '👀 Voir les réponses maintenant'));
+          if (can) out.push(h('button', { class: 'btn btn-ghost btn-sm', onclick: () => { g.send({ type: 'other' }); sfx.swoosh(); } }, '🔄 Autre carte'));
+        } else if (v.phase === 'vote') {
+          out.push(cardEl(v, me, N, false),
+            h('h3', { class: 'center' }, '🗳️ Vote pour la réponse la plus folle'),
+            h('div', { class: 'answers-list' }, v.list.map((x, i) => (x.pid === g.me
+              ? h('div', { class: 'ans', style: { opacity: '.6' } }, h('span', { class: 'who' }, 'Ta réponse'), x.t)
+              : h('button', { class: 'ans' + (v.myVote === i ? ' on' : ''), onclick: () => { g.send({ type: 'vote', i }); sfx.pop(); buzz(15); } }, x.t)))),
+            h('p', { class: 'status-line' }, `${v.nVotes}/${v.nVoters} votes`),
+            can ? h('button', { class: 'btn btn-soft btn-block', onclick: () => g.send({ type: 'results' }) }, '🏁 Voir les résultats') : null);
+        } else if (v.phase === 'answers') {
+          const best = v.vote && v.list.some((x) => x.votes) ? Math.max(...v.list.map((x) => x.votes || 0)) : -1;
+          out.push(cardEl(v, me, N, false),
+            h('h3', { class: 'center' }, v.vote ? (best > 0 ? '🏆 Les résultats' : '📜 Les réponses') : '💬 Les réponses'),
+            h('div', { class: 'answers-list' }, v.list.map((x) => h('div', { class: 'ans' + (x.votes && x.votes === best ? ' win' : '') },
+              h('span', { class: 'who' }, who(x.pid) + (v.vote && x.votes != null ? ` · ${x.votes} vote${x.votes > 1 ? 's' : ''}${x.votes && x.votes === best ? ' 🏆' : ''}` : '')), x.t))),
+            can ? actBtn(g, 'Joueur suivant →', 'next', 'btn-primary btn-big') : h('p', { class: 'status-line' }, `⏳ ${N} passe au joueur suivant…`));
+        }
+        return out;
+      }
 
       function cardEl(v, me, N, fresh) {
         const lvl = M.levels.find((l) => l.id === v.card.l) || {};
@@ -117,7 +210,7 @@ function makeCardGame(id) {
           h('div', { class: 'who', style: { marginTop: lvl.name ? '22px' : '0' } }, me ? '🎯 À toi !' : `🎯 ${N}`),
           h('div', { class: 'kicker' }, v.kind ? KIND[v.kind].label : M.kicker),
           h('div', { class: 'big' }, v.card.t),
-          M.foot ? h('div', { class: 'foot' }, M.foot(me, N)) : M.challenge && v.phase === 'card' ? h('div', { class: 'foot' }, `Refus ? ${sip(2)} !`) : null);
+          v.silent && M.silentFoot ? h('div', { class: 'foot' }, M.silentFoot(me, N)) : M.foot ? h('div', { class: 'foot' }, M.foot(me, N)) : M.challenge && v.phase === 'card' ? h('div', { class: 'foot' }, `Refus ? ${sip(2)} !`) : null);
       }
 
       return {
@@ -130,9 +223,12 @@ function makeCardGame(id) {
           const mine = r.players.find((p) => p.pid === g.me);
           const parts = [h('div', { class: 'row' },
             h('span', { class: 'pill' }, `${M.emoji} ${me ? 'À toi' : N}`), h('div', { class: 'grow' }),
-            M.challenge ? h('span', { class: 'pill' }, `🏆 ${mine ? mine.score : 0}`) : null)];
+            M.challenge || (v.silent && v.vote) ? h('span', { class: 'pill' }, `🏆 ${mine ? mine.score : 0}`) : null)];
 
-          if (v.phase === 'choose') {
+          if (v.silent) {
+            if (fresh && v.phase === 'card') tf.clear();
+            parts.push(...silentParts(v, me, N, can, fresh));
+          } else if (v.phase === 'choose') {
             parts.push(h('div', { class: 'big-center', style: { padding: '8px 0' } },
               h('div', { class: 'hero-emo' }, '🤔'),
               h('h2', null, me ? 'À toi de jouer !' : `Au tour de ${N}`),
@@ -170,8 +266,10 @@ function makeCardGame(id) {
             if (v.phase === 'choose' && me) { sfx.go(); buzz([40, 30, 60]); }
             if (v.phase === 'result') (v.done ? sfx.ok() : sfx.bad());
           }
+          if (fresh && v.silent && v.phase === 'vote') sfx.go();
+          if (fresh && v.silent && v.phase === 'answers') sfx.end();
           lastKey = key;
-          main.replaceChildren(...parts);
+          patchChildren(main, parts);
         },
         destroy() {},
       };

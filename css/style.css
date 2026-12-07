@@ -859,3 +859,26 @@ canvas.board { display: block; width: 100%; height: 100%; touch-action: none; ba
 /* Salon : jeu touché une fois, un 2e appui le lance */
 .game-pick button.armed { border-color: var(--ok); box-shadow: 0 0 0 3px rgba(34, 211, 154, .25); }
 .game-pick .go { font-size: 12px; font-weight: 800; color: var(--ok); }
+
+/* ---------- Mode sans parler ---------- */
+.silent-bar {
+  display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line);
+  border-radius: 16px; padding: 10px 12px;
+}
+.silent-bar .emo { font-size: 22px; }
+.silent-pill { align-self: center; }
+.clue-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.clue-list .cl { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; font-size: 14px; }
+.clue-list .cl b { font-weight: 800; }
+.clue-list .cl.me { border-color: var(--ok); }
+.clue-list .cl.cur { border-style: dashed; opacity: .75; }
+.story { display: flex; flex-direction: column; gap: 8px; }
+.story .sline { background: var(--card); border-radius: 12px; padding: 10px 12px; line-height: 1.4; }
+.story .sline .who { display: block; font-size: 12px; color: var(--muted); font-weight: 700; margin-bottom: 2px; }
+.story .sline mark { background: rgba(255, 201, 60, .35); color: inherit; border-radius: 4px; padding: 0 3px; }
+.answers-list { display: flex; flex-direction: column; gap: 8px; }
+.answers-list .ans { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; text-align: left; width: 100%; color: var(--text); font-size: 15px; line-height: 1.35; }
+.answers-list .ans .who { display: block; font-size: 12px; color: var(--muted); font-weight: 700; margin-bottom: 2px; }
+.answers-list button.ans.on { border-color: var(--ok); box-shadow: 0 0 0 2px var(--ok) inset; }
+.answers-list .ans.win { border-color: var(--warn); background: linear-gradient(90deg, rgba(255, 176, 32, .2), var(--card)); }
+.qsj-yn .btn:last-child { grid-column: 1 / -1; }

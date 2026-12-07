@@ -2,6 +2,7 @@
 import { h, mount, modal, toast, toggleRow, confirmBox, keepAwake } from './ui.js';
 import { settings, saveSettings, get, set, resetSeen, getPlayers } from './store.js';
 import { GAMES, FILTERS, gameById } from './games/index.js';
+import { isSilent, setSilent, hiddenWhenSilent } from './silent.js';
 import { editPlayers } from './players.js';
 import { ensureAdult } from './common.js';
 import { getFavs, isFav, toggleFav } from './favorites.js';
@@ -156,12 +157,14 @@ function renderHome() {
       onclick: () => { filter = f.id; set('filter', filter); renderFilters(); renderGrid(); renderFavs(); },
     }, f.label)));
   }
-  const favGames = () => getFavs().map((id) => gameById(id)).filter(Boolean);
+  // Mode sans parler : les jeux où il faut parler sont cachés.
+  const shown = (g) => !isSilent() || !hiddenWhenSilent(g.id);
+  const favGames = () => getFavs().map((id) => gameById(id)).filter((g) => g && shown(g));
 
   function renderGrid() {
     const list = filter === 'fav'
       ? favGames()
-      : GAMES.filter((g) => filter === 'all' || (filter === 'new' ? g.new : g.tags.includes(filter)));
+      : GAMES.filter((g) => shown(g) && (filter === 'all' || (filter === 'new' ? g.new : g.tags.includes(filter))));
     if (filter === 'fav' && !list.length) {
       grid.replaceChildren(h('div', { class: 'panel center col', style: { gridColumn: '1 / -1' } },
         h('div', { class: 'hero-emo', style: { fontSize: '48px' } }, '⭐'),
@@ -242,6 +245,7 @@ function renderHome() {
         h('button', { class: 'btn grow', onclick: () => openScreen('online', { create: true }) }, 'Créer une partie'),
         h('button', { class: 'btn btn-ghost grow', onclick: () => openScreen('online', { joinPrompt: true }) }, 'Rejoindre'))),
     installSlot,
+    silentBar(),
     filters,
     grid,
     h('p', { class: 'footer' }, settings.drink ? '🍻 Mode soirée : les pénalités se boivent. Avec modération !' : '🧃 Mode sans alcool : les pénalités sont des points de gage.',
@@ -253,6 +257,16 @@ function renderHome() {
   mount(screen);
 }
 let homeInstallRefresh = null;
+
+/** Bandeau de l'accueil quand le mode « Sans parler » est activé. */
+function silentBar() {
+  if (!isSilent()) return null;
+  const n = GAMES.filter((g) => !hiddenWhenSilent(g.id)).length;
+  return h('div', { class: 'silent-bar' },
+    h('span', { class: 'emo' }, '🤫'),
+    h('span', { class: 'grow' }, h('b', null, 'Mode sans parler'), h('span', { class: 'muted small', style: { display: 'block' } }, `${n} jeux · tout se fait par écrit`)),
+    h('button', { class: 'chip', onclick: () => { setSilent(false); toast('Mode sans parler désactivé'); renderHome(); } }, 'Désactiver'));
+}
 
 // ---------------- Thèmes ----------------
 async function openThemes() {
@@ -286,6 +300,7 @@ async function openSettings() {
     toggleRow('🍻 Pénalités en gorgées', 'Désactivé : mode sans alcool, les pénalités deviennent des points de gage.', settings.drink, (v) => { settings.drink = v; saveSettings(); }),
     toggleRow('🔊 Sons', null, settings.sound, (v) => { settings.sound = v; saveSettings(); }),
     toggleRow('📳 Vibrations', null, settings.vibrate, (v) => { settings.vibrate = v; saveSettings(); }),
+    toggleRow('🤫 Mode sans parler', 'Pour jouer à distance ou en silence : les jeux où il faut parler sont cachés, et 7 jeux se jouent par écrit en ligne.', isSilent(), (v) => { setSilent(v); }),
     toggleRow('🔞 Contenu 18+', 'Débloque les niveaux « Hot » et « Hot++ » des jeux de questions.', settings.adult, async (v, input) => {
       if (v) { const ok = await ensureAdult(); if (!ok) input.checked = false; }
       else { settings.adult = false; settings.explicit = false; saveSettings(); }

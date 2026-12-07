@@ -10,10 +10,10 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | Dossier | Rôle |
 |---|---|
 | `index.html`, `manifest.webmanifest`, `sw.js` | Page unique, manifeste PWA, service worker (**généré**, ne pas modifier à la main) |
-| `js/` | Cœur : `app.js` (accueil, routes `#/…`, réglages), `ui.js` (helper DOM `h()`, `topbar`, `shuffle`…), `common.js` (`onlineBanner`, dés…), `themes.js`, `config.js` (PeerJS, relais), `store.js`, `players.js`, `sfx.js` |
+| `js/` | Cœur : `app.js` (accueil, routes `#/…`, réglages), `ui.js` (helper DOM `h()`, `topbar`, `shuffle`…), `common.js` (`onlineBanner`, dés…), `themes.js`, `config.js` (PeerJS, relais), `store.js`, `players.js`, `sfx.js`, `silent.js` (mode « Sans parler ») |
 | `js/*-core.js` | Logique sans interface, partagée entre jeu local et en ligne : `bonmot-core.js`, `plateau-core.js`, `race-core.js`, `bingo-core.js` |
 | `js/games/` | Jeux sur un seul téléphone + **catalogue `js/games/index.js`** (les 61 jeux) |
-| `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `relay.js` (relais MQTT), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Confidences, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non, Histoire folle)…) |
+| `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `relay.js` (relais MQTT), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Confidences, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non, Histoire folle), `loupmuet.js` (Loup-garou sans parler)…) |
 | `js/data/` | Contenu des jeux (questions, mots, défis…) : `ordre.js`, `quiaecrit.js`, `curseur.js`… et le dictionnaire généré `mots.js` |
 | `img/jeux/` | Image de chaque jeu pour l'accueil (`<id>.webp`), **générée** par `scripts/gen-images.mjs` : ne pas modifier à la main |
 | `scripts/` | `gen-sw.mjs` (service worker), `gen-mots.mjs` (dictionnaire), `argot.txt` (argot/verlan ajoutés à la main), `gen-images.mjs` (images des jeux, compositions dans `images/scenes.mjs`, emojis 3D dans `images/emoji/`) |
@@ -59,6 +59,22 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 - **Regarder le résultat** (capture d'écran de l'accueil) avant de publier. `unit/images.test.mjs` vérifie une image par jeu.
 - Service worker : `img/` a son propre cache (`IMG_CACHE`, versionné sur les images seulement), les images ne sont donc pas
   retéléchargées à chaque mise à jour de l'appli. Testé par `local/sw.test.cjs`.
+
+## Mode « Sans parler »
+- Pour jouer à distance ou en silence. Réglage `settings.silent` (`js/silent.js` : `isSilent`, `setSilent`), activable dans les
+  Réglages, dans le salon (l'hôte : `lobby:silent` → `room.silent`, diffusé à tous) et désactivable par le bandeau de l'accueil.
+- **15 jeux cachés** (`SILENT_HIDDEN` / `SILENT_HIDDEN_ONLINE`) à l'accueil, dans les favoris et dans le salon : Sur le front, Ni oui ni non,
+  Fredonne, Dis-le comme, Mime, Chapeau, Patate chaude, 3 en 5 s, Pour ou contre, Roi, Bouteille, Roue, Cap, Action ou vérité, Bingo.
+- **7 jeux adaptés** (`SILENT_ADAPTED`) : l'hôte ajoute `silent: true` aux réglages (`startGame` dans `room.js`), le jeu lit `st.silent`
+  et le renvoie dans `view` (`v.silent`). L'Imposteur (indices écrits à tour de rôle), Qui suis-je (question écrite + boutons Oui/Non),
+  Mots interdits (`eq-mi` : indices filtrés par `usesWord`, réponses vérifiées par `matches`), Et si / Confidences (`cartes.js` : réponses
+  écrites, vote anonyme pour Et si), Histoire folle (phrase écrite, mot imposé vérifié), Loup-garou (`loupmuet.js` : l'appli est le meneur,
+  l'hôte joue, nuit/jour/chasseur automatiques, messages écrits).
+- Sans `silent`, ces jeux restent **exactement** comme avant. Un jeu ajouté qui oblige à parler : l'ajouter à `SILENT_HIDDEN(_ONLINE)`
+  ou lui faire une version écrite (et l'ajouter à `SILENT_ADAPTED`), sans oublier les nombres dans `README.md` et les tests.
+- Outils (`kit.js`) : `textForm` (champ + bouton à créer **une fois** par écran), `patchChildren(parent, parts)` (remplace
+  `replaceChildren` sans déplacer le champ : le texte tapé et le clavier restent ouverts quand l'écran se met à jour), `usesWord`
+  (mot ou mot de la même famille présent ?), `clueList` (bulles « Prénom : texte »).
 
 ## Salon en ligne
 - L'hôte touche un jeu une fois pour le choisir (réglages affichés), **une 2e fois pour le lancer** (`lobbyArmed` dans `room.js`).
@@ -137,6 +153,10 @@ export const monJeuOnline = {
 - Environnement cloud : ne pas réinstaller Playwright (Chromium est préinstallé). Ne pas exécuter de code téléchargé : extraire avec grep/sed.
 - Playwright : `page.waitForFunction(async () => …)` n'attend pas la promesse (toujours « vraie ») : boucler sur `page.evaluate`.
 - Le service worker ne s'installe pas sur `http://app.test/` (il faut https ou localhost) : `local/sw.test.cjs` lance un vrai serveur.
+- Un champ de saisie reconstruit à chaque `update` perd le texte et ferme le clavier : garder le même élément et utiliser `patchChildren`.
+- Un `style` en ligne (`--g1`, `--g2`) passe avant une classe CSS : la carte « rôle secret » du Loup-garou trahissait le rôle par sa couleur.
+  Ne mettre les couleurs du rôle que quand la carte est retournée.
+- Tests : `open()` (pw-helper) remet les réglages à chaque chargement de page ; pour garder un réglage, naviguer sans recharger (`goBack`, `#/…`).
 
 ## Tests (`tests/`, détails dans `tests/README.md`)
 - Installation : `cd tests && npm install` (mqtt-packet). Playwright/Chromium sont déjà là dans l'environnement cloud.
@@ -147,6 +167,8 @@ export const monJeuOnline = {
 - `tests/relay/relay-real.manual.cjs` : manuel, avec les vrais serveurs relais (Internet, utilise `HTTPS_PROXY` si présent).
 - `tests/local/sw.test.cjs` : service worker et mode hors ligne, avec un vrai serveur web sur localhost.
 - `tests/unit/images.test.mjs` : une image (et une composition) par jeu.
+- `tests/online/silent.test.cjs` : les 7 jeux en version écrite ; `tests/local/silent.test.cjs` : réglage et jeux cachés à l'accueil ;
+  `relay/lobby-relay.test.cjs` vérifie aussi le mode sans parler dans un vrai salon.
 - `tests/` est exclu du service worker (`SKIP` dans `scripts/gen-sw.mjs`).
 
 ## Préférences de l'utilisateur

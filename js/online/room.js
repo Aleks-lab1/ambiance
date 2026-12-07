@@ -2,12 +2,13 @@
 // Architecture : l'hôte garde l'état complet du jeu. Les clients envoient des
 // actions ; l'hôte les applique puis diffuse à chacun SA vue de l'état
 // (filtrée : par ex. le mot à dessiner n'est envoyé qu'au dessinateur).
-import { h, toast, modal, confirmBox, uid, chip } from '../ui.js';
+import { h, toast, modal, confirmBox, uid, chip, toggleRow } from '../ui.js';
 import { getName, setName, get, set } from '../store.js';
 import { CONFIG } from '../config.js';
 import { ONLINE_GAMES, onlineGame } from './games.js';
 import { RelayHub, relayConnect } from './relay.js';
 import { sfx, buzz } from '../sfx.js';
+import { isSilent, setSilent, hiddenOnlineWhenSilent } from '../silent.js';
 
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
 const makeCode = () => Array.from({ length: 4 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join('');
@@ -74,7 +75,7 @@ class Host {
     this.code = code;
     this.me = me;
     this.deliver = deliver; // livre un message à l'interface locale de l'hôte
-    this.room = { code, host: me.pid, pick: null, players: [{ pid: me.pid, name: me.name, score: 0, on: true }], game: null };
+    this.room = { code, host: me.pid, pick: null, players: [{ pid: me.pid, name: me.name, score: 0, on: true }], game: null, silent: isSilent() };
     this.conns = new Map();
     this.mod = null;
     this.gs = null;
@@ -171,6 +172,9 @@ class Host {
       case 'lobby:pick':
         if (isHost) { this.room.pick = a.game; this.broadcast(); }
         return;
+      case 'lobby:silent':
+        if (isHost) { this.room.silent = !!a.v; this.broadcast(); }
+        return;
       case 'lobby:start':
         if (isHost) this.startGame(a.game, a.settings);
         return;
@@ -202,6 +206,10 @@ class Host {
   startGame(type, settings) {
     const mod = onlineGame(type);
     if (!mod) return;
+    if (this.room.silent && hiddenOnlineWhenSilent(type)) {
+      this.sendTo(this.room.host, { t: 'toast', msg: 'Ce jeu se joue à voix haute : désactive le mode sans parler pour y jouer.' });
+      return;
+    }
     const active = this.room.players.filter((p) => p.on);
     if (active.length < mod.minPlayers) {
       this.sendTo(this.room.host, { t: 'toast', msg: `Il faut au moins ${mod.minPlayers} joueurs connectés pour ce jeu.` });
@@ -210,7 +218,8 @@ class Host {
     // On retire les joueurs partis depuis longtemps.
     this.room.players = this.room.players.filter((p) => p.on);
     this.room.players.forEach((p) => { p.score = 0; });
-    const s = { ...mod.defaults, ...(settings || {}) };
+    // Mode sans parler : le jeu reçoit `silent` dans ses réglages (version écrite).
+    const s = { ...mod.defaults, ...(settings || {}), silent: !!this.room.silent };
     this.mod = mod;
     this.room.pick = type;
     this.room.game = { type, settings: s };
@@ -227,7 +236,7 @@ class Host {
   viewFor(pid) {
     const r = this.room;
     return {
-      code: r.code, host: r.host, pick: r.pick,
+      code: r.code, host: r.host, pick: r.pick, silent: !!r.silent,
       players: r.players.map((p) => ({ pid: p.pid, name: p.name, score: p.score, on: p.on })),
       game: r.game ? { type: r.game.type, settings: r.game.settings, v: this.mod.view(r, this.gs, pid) } : null,
     };
@@ -674,10 +683,11 @@ export function start(ctx) {
         h('div', { class: 'col' }, h('div', { class: 'section-title' }, 'Joueurs'), players),
         isHost ? pickWrap : waiting,
       ].filter(Boolean));
-      lobby = { players, pickWrap, waiting, codeCard };
+      lobby = { players, pickWrap, waiting, codeCard, silent: null };
       lobbyArmed = null;
-      if (isHost) renderPicker();
     }
+    // Choix des jeux (refait quand le mode sans parler change).
+    if (isHost && lobby.silent !== !!room.silent) { lobby.silent = !!room.silent; renderPicker(); }
     // joueurs
     lobby.players.replaceChildren(...room.players.map((p) => h('span', { class: 'lp' + (p.on ? '' : ' off') },
       (p.pid === room.host ? '👑 ' : '') + p.name + (p.pid === me.pid ? ' (toi)' : ''),
@@ -691,18 +701,23 @@ export function start(ctx) {
       lobby.waiting.replaceChildren(
         h('div', { class: 'hero-emo' }, g ? g.emoji : '⏳'),
         h('h3', null, g ? `Prochain jeu : ${g.name}` : 'En attente de l\'hôte'),
-        h('p', { class: 'muted small' }, `${room.players.find((p) => p.pid === room.host)?.name || 'L\'hôte'} choisit le jeu et lance la partie.`));
+        h('p', { class: 'muted small' }, `${room.players.find((p) => p.pid === room.host)?.name || 'L\'hôte'} choisit le jeu et lance la partie.`),
+        room.silent ? h('span', { class: 'pill silent-pill' }, '🤫 Mode sans parler : tout se fait par écrit') : null);
     }
   }
 
   function renderPicker() {
     const wrap = lobby.pickWrap;
-    if (!lobbyPick) lobbyPick = room.pick || ONLINE_GAMES[0].id;
+    // Mode sans parler : les jeux où il faut parler sont cachés.
+    const games = room.silent ? ONLINE_GAMES.filter((g) => !hiddenOnlineWhenSilent(g.id)) : ONLINE_GAMES;
+    if (!lobbyPick) lobbyPick = room.pick || games[0].id;
+    if (!games.some((g) => g.id === lobbyPick)) { lobbyPick = games[0].id; lobbyArmed = null; send({ type: 'lobby:pick', game: lobbyPick }); }
     const mod = onlineGame(lobbyPick);
     const st = lobbySettings[lobbyPick] || (lobbySettings[lobbyPick] = { ...mod.defaults });
+    st.silent = !!room.silent; // pour que les réglages du jeu puissent en parler
     const launch = () => send({ type: 'lobby:start', game: lobbyPick, settings: st });
     // 1er appui : on choisit le jeu (et ses réglages s'affichent) ; 2e appui sur le même jeu : il se lance.
-    const grid = h('div', { class: 'game-pick' }, ONLINE_GAMES.map((g) => {
+    const grid = h('div', { class: 'game-pick' }, games.map((g) => {
       const armed = g.id === lobbyPick && lobbyArmed === g.id;
       return h('button', {
         class: (g.id === lobbyPick ? 'on' : '') + (armed ? ' armed' : ''),
@@ -717,6 +732,9 @@ export function start(ctx) {
       armed ? h('span', { class: 'go' }, '▶ Touche encore pour lancer') : null);
     }));
     wrap.replaceChildren(
+      h('div', { class: 'panel' }, toggleRow('🤫 Mode sans parler', room.silent
+        ? `Tout se fait par écrit. Les jeux où il faut parler sont cachés (${games.length} jeux).`
+        : 'Pour jouer à distance ou en silence : cache les jeux où il faut parler.', !!room.silent, (v) => { setSilent(v); send({ type: 'lobby:silent', v }); })),
       h('div', { class: 'section-title' }, 'Choisis le jeu'),
       h('p', { class: 'muted small' }, '👆👆 Touche deux fois un jeu pour le lancer directement.'),
       grid,

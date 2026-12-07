@@ -1,6 +1,7 @@
 // L'Imposteur en ligne : chacun voit son mot secret sur son téléphone.
-import { h, shuffle, toggleRow, seg } from '../ui.js';
+import { h, shuffle, toggleRow, seg, toast } from '../ui.js';
 import { sfx, buzz } from '../sfx.js';
+import { isOn, patchChildren, textForm, usesWord, clueList } from './kit.js';
 import PAIRS from '../data/imposteur.js';
 
 const player = (room, pid) => room.players.find((p) => p.pid === pid);
@@ -30,6 +31,23 @@ function newRound(room, s) {
   s.result = null;
   s.phase = 'words';
   s.round++;
+  // Mode sans parler : chacun écrit son indice à son tour.
+  s.clues = [];
+  s.tour = 1;
+  s.cur = s.st.silent ? (order.find((p) => isOn(room, p)) || order[0]) : null;
+}
+
+/** Mode sans parler : passe au joueur suivant qui n'a pas encore écrit ce tour-ci (puis tour suivant, puis vote). */
+function nextClue(room, s) {
+  const done = new Set(s.clues.filter((c) => c.tour === s.tour).map((c) => c.pid));
+  const i = s.order.indexOf(s.cur);
+  for (let k = 1; k <= s.order.length; k++) {
+    const p = s.order[(i + k) % s.order.length];
+    if (!done.has(p) && p !== s.cur && isOn(room, p)) { s.cur = p; return; }
+  }
+  if (s.tour >= (s.st.tours || 2)) { s.phase = 'vote'; s.cur = null; return; }
+  s.tour++;
+  s.cur = s.order.find((p) => isOn(room, p)) || s.order[0];
 }
 
 function resolve(room, s) {
@@ -55,12 +73,13 @@ export default {
   short: 'Démasquez l\'intrus',
   emoji: '🕵️',
   minPlayers: 3,
-  defaults: { impostors: 1, blank: false },
+  defaults: { impostors: 1, blank: false, tours: 2 },
 
   settingsForm(st, set) {
     return h('div', { class: 'col' },
       h('label', { class: 'field' }, 'Nombre d\'imposteurs', seg([1, 2, 3].map((n) => ({ value: n, label: String(n) })), st.impostors, (v) => set({ impostors: v }))),
       toggleRow('🤐 Mode « Sans mot »', 'L\'imposteur ne reçoit aucun mot : il doit bluffer.', st.blank, (v) => set({ blank: v })),
+      st.silent ? h('label', { class: 'field' }, '🤫 Tours d\'indices écrits', seg([1, 2, 3].map((n) => ({ value: n, label: String(n) })), st.tours || 2, (v) => set({ tours: v }))) : null,
       h('p', { class: 'muted tiny' }, 'Le nombre d\'imposteurs est limité automatiquement s\'il y a peu de joueurs.'));
   },
 
@@ -72,7 +91,15 @@ export default {
 
   action(room, s, pid, a) {
     const host = pid === room.host;
-    if (a.type === 'tovote' && host && s.phase === 'words') { s.phase = 'vote'; return true; }
+    if (a.type === 'tovote' && host && s.phase === 'words') { s.phase = 'vote'; s.cur = null; return true; }
+    if (a.type === 'clue' && s.st.silent && s.phase === 'words' && pid === s.cur && typeof a.t === 'string') {
+      const t = a.t.trim().replace(/\s+/g, ' ').slice(0, 30);
+      if (!t || (s.words[pid] && usesWord(t, [s.words[pid]]))) return false;
+      s.clues.push({ pid, t, tour: s.tour });
+      nextClue(room, s);
+      return true;
+    }
+    if (a.type === 'skipclue' && host && s.st.silent && s.phase === 'words' && s.cur) { nextClue(room, s); return true; }
     if (a.type === 'vote' && s.phase === 'vote' && s.roles[pid] && s.roles[a.target] && a.target !== pid) {
       s.votes[pid] = a.target;
       const voters = Object.keys(s.roles).filter((x) => player(room, x)?.on);
@@ -84,7 +111,8 @@ export default {
     return false;
   },
 
-  onLeave(room, s) {
+  onLeave(room, s, pid) {
+    if (s.st.silent && s.phase === 'words' && pid === s.cur) nextClue(room, s);
     if (s.phase === 'vote') {
       const voters = Object.keys(s.roles).filter((x) => player(room, x)?.on);
       if (voters.length && voters.every((x) => s.votes[x])) resolve(room, s);
@@ -103,6 +131,7 @@ export default {
       voted: Object.keys(s.votes),
       myVote: s.votes[pid] || null,
       players: Object.keys(s.roles),
+      silent: !!s.st.silent, clues: s.clues || [], cur: s.cur, tour: s.tour, tours: s.st.tours || 2,
       reveal: s.phase === 'reveal' ? { roles: s.roles, pair: s.pair, votes: s.votes, result: s.result } : null,
     };
   },
@@ -112,12 +141,32 @@ export default {
     root.append(box);
     let shown = false;
     let lastKey = null;
+    let curV = null;
+    // Mode sans parler : champ de saisie gardé d'un affichage à l'autre.
+    const tf = textForm({
+      placeholder: 'Ton indice (un mot)…', max: 30, button: 'Envoyer',
+      onSubmit: (t) => {
+        if (t.split(' ').length > 3) { toast('Un seul mot (ou une toute petite expression) !'); return false; }
+        if (curV && curV.word && usesWord(t, [curV.word])) { toast('Interdit d\'écrire ton mot secret (ou un mot de sa famille) !'); return false; }
+        g.send({ type: 'clue', t }); sfx.pop(); buzz(15);
+        return true;
+      },
+    });
+    const cluesPanel = (v) => {
+      const byTour = [];
+      for (let t = 1; t <= v.tours; t++) {
+        const list = v.clues.filter((c) => c.tour === t);
+        if (list.length) byTour.push(h('p', { class: 'muted tiny', style: { margin: '4px 0 0' } }, `Tour ${t}`), clueList(list, g));
+      }
+      return h('div', { class: 'panel col' }, h('h3', null, '✍️ Les indices'), byTour.length ? byTour : h('p', { class: 'muted small' }, 'Pas encore d\'indice.'));
+    };
 
     return {
       update(room, v) {
+        curV = v;
         const key = v.round + ':' + v.phase;
         if (key !== lastKey) {
-          if (v.phase === 'words') { shown = false; sfx.go(); buzz(50); }
+          if (v.phase === 'words') { shown = false; tf.clear(); sfx.go(); buzz(50); }
           if (v.phase === 'reveal') sfx.end();
           lastKey = key;
         }
@@ -133,15 +182,26 @@ export default {
           }, shown
             ? (v.word
               ? [h('span', { class: 'muted small' }, 'Ton mot secret'), h('div', { class: 'reveal-word' }, v.word), h('span', { class: 'muted small' }, 'Touche pour cacher')]
-              : [h('div', { class: 'emo' }, '🤐'), h('b', null, 'Tu n\'as pas de mot !'), h('span', { class: 'muted small' }, 'Tu es l\'imposteur. Écoute les autres et bluffe…')])
+              : [h('div', { class: 'emo' }, '🤐'), h('b', null, 'Tu n\'as pas de mot !'), h('span', { class: 'muted small' }, v.silent ? 'Tu es l\'imposteur. Lis les indices des autres et bluffe…' : 'Tu es l\'imposteur. Écoute les autres et bluffe…')])
             : [h('div', { class: 'emo' }, '🔒'), 'Touche pour voir ton mot', h('span', { class: 'muted small' }, 'Cache ton écran !')]);
-          parts.push(secret,
+          if (v.silent) {
+            const mine = v.cur === g.me;
+            parts.push(secret, cluesPanel(v),
+              h('h3', { class: 'center' }, mine ? `✍️ À toi ! Tour ${v.tour}/${v.tours}` : `✍️ ${g.nameOf(v.cur)} écrit son indice… (tour ${v.tour}/${v.tours})`),
+              mine ? h('p', { class: 'muted small center' }, v.word ? 'Écris UN mot en lien avec ton mot secret, sans être trop évident.' : 'Écris un mot qui colle aux indices des autres, sans te faire repérer.') : null,
+              mine ? tf.form : null,
+              g.isHost ? h('div', { class: 'row' },
+                v.cur && !mine ? h('button', { class: 'btn btn-ghost btn-sm grow', onclick: () => g.send({ type: 'skipclue' }) }, `⏭ Passer ${g.nameOf(v.cur)}`) : null,
+                h('button', { class: 'btn btn-soft btn-sm grow', onclick: () => g.send({ type: 'tovote' }) }, '🗳️ Voter maintenant')) : null);
+            if (mine && lastKey && key === lastKey && document.activeElement !== tf.input && window.innerWidth > 700) setTimeout(() => tf.input.focus(), 30);
+          } else parts.push(secret,
             h('div', { class: 'panel col' },
               h('h3', null, '🗣️ Ordre de parole'),
               h('p', { class: 'muted small' }, 'Chacun dit UN mot en lien avec son mot secret. Faites 1 ou 2 tours, puis votez.'),
               h('ol', { style: { margin: '0', paddingLeft: '22px', fontWeight: '700' } }, names(v.order).map((n) => h('li', null, n)))),
             g.isHost ? h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => g.send({ type: 'tovote' }) }, '🗳️ Passer au vote') : h('p', { class: 'status-line' }, 'L\'hôte lancera le vote quand vous serez prêts.'));
         } else if (v.phase === 'vote') {
+          if (v.silent) parts.push(cluesPanel(v));
           parts.push(h('div', { class: 'panel col' },
             h('h3', null, '🗳️ Qui est l\'imposteur ?'),
             h('div', { class: 'plist-sel' }, v.players.filter((pid) => pid !== g.me).map((pid) => h('button', {
@@ -165,6 +225,7 @@ export default {
             h('div', { class: 'panel col' },
               h('div', { class: 'spread' }, h('span', null, '👥 Mot des civils'), h('b', null, v.reveal.pair.civ)),
               h('div', { class: 'spread' }, h('span', null, '🕵️ Mot de l\'imposteur'), h('b', null, v.blank ? '(aucun)' : v.reveal.pair.imp))),
+            v.silent ? cluesPanel(v) : null,
             h('div', { class: 'panel col' }, h('h3', null, 'Votes'),
               Object.entries(v.reveal.votes).map(([voter, t]) => h('div', { class: 'small' }, `${g.nameOf(voter)} → ${g.nameOf(t)}`))),
             h('div', { class: 'scoreboard' }, room.players.slice().sort((a, b) => b.score - a.score).map((p) => h('div', { class: 'score-row' }, h('span', { class: 'n' }, p.name), h('span', { class: 's' }, String(p.score))))),
@@ -174,7 +235,7 @@ export default {
                 h('button', { class: 'btn btn-ghost btn-sm', onclick: () => g.send({ type: 'lobby:end' }) }, '🎮 Changer de jeu'))
               : h('p', { class: 'status-line' }, '⏳ L\'hôte lance la manche suivante…'));
         }
-        box.replaceChildren(...parts);
+        patchChildren(box, parts);
       },
       destroy() {},
     };

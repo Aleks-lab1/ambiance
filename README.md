@@ -54,6 +54,21 @@ Dans les jeux où un seul joueur agit à la fois (Et si…, La Bouteille, Le Roi
 | 🔴 | **La Séquence** | Tout le monde reproduit la même suite en même temps ; une erreur et tu es éliminé. |
 | ☝️ 🧰 | **Qui commence ?, Boîte à outils** | Chacun garde son doigt sur son téléphone ; dés, pièce, équipes, chrono et points partagés. |
 
+### 🤫 Mode « Sans parler »
+
+Pour jouer à distance (sans appel) ou en silence. Il s'active dans les **Réglages** ou dans le **salon en ligne** (l'hôte le choisit pour tout le monde), et se désactive de la même façon.
+
+- **15 jeux sont cachés**, car la voix ou le fait d'être ensemble est tout le jeu : Sur le front, Ni oui ni non, Fredonne !, Dis-le comme…, Mime express, Le Chapeau, Patate chaude, 3 en 5 secondes, Pour ou contre, Le Roi, La Bouteille, La roue des gages, Cap ou pas cap ?, Action ou vérité, Bingo de soirée.
+- **7 jeux passent en version écrite** (en ligne) :
+  - **L'Imposteur** : chacun écrit son mot à son tour.
+  - **Qui suis-je ?** : question écrite, réponses Oui / Non en boutons.
+  - **Mots interdits** : indices écrits, mots interdits bloqués, réponses vérifiées automatiquement.
+  - **Et si… ?** : chacun écrit, puis vote anonyme.
+  - **Confidences** : réponses écrites.
+  - **Histoire folle** : chacun écrit sa phrase, le mot imposé est vérifié.
+  - **Loup-garou** : l'appli est le meneur, messages et votes sur le téléphone.
+- Les **39 autres** se jouent déjà sans parler.
+
 ### 🃏 Questions et cartes (on touche la carte pour passer à la suivante)
 
 | | Jeu | Niveaux |
@@ -183,6 +198,7 @@ Les niveaux d'intensité sont définis dans `js/data/levels.js`.
 index.html, manifest.webmanifest, sw.js (généré)
 css/style.css
 js/app.js            accueil, navigation, réglages, installation
+js/silent.js         mode « Sans parler » (jeux cachés, jeux adaptés)
 js/games/index.js    catalogue des jeux
 js/games/*.js        un module par jeu (chargé à la demande)
 js/online/room.js    salon en ligne, hôte, clients, reconnexion

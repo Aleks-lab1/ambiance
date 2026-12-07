@@ -1,10 +1,10 @@
 // Jeux d'ambiance en ligne : Qui a écrit ça ?, Le Curseur, Dans sa tête, Dans l'ordre !, Qui suis-je ?, Chifoumi.
-import { h, uid, shuffle, seg, pick, rand } from '../ui.js';
+import { h, uid, shuffle, seg, pick, rand, toast } from '../ui.js';
 import { gameColors } from '../themes.js';
 import { levelPicker } from '../common.js';
 import { sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
-import { activePids, addScore, nextOn, card, endScreen, timerPill, actBtn } from './kit.js';
+import { activePids, addScore, nextOn, card, endScreen, timerPill, actBtn, patchChildren, textForm } from './kit.js';
 import { matches } from '../race-core.js';
 import QAE from '../data/quiaecrit.js';
 import CURSEUR from '../data/curseur.js';
@@ -439,10 +439,24 @@ export const quisuisjeOnline = {
     const order = shuffle(activePids(room));
     const words = shuffle(cat.words.slice());
     const who = Object.fromEntries(order.map((p, i) => [p, words[i % words.length]]));
-    return { gid: uid(), st, cat: cat.name, order, who, asker: order[0], found: {}, rank: 0, wrong: {}, phase: 'play' };
+    // Mode sans parler : q = question en cours (tapée par celui qui interroge), hist = ses questions passées.
+    return { gid: uid(), st, cat: cat.name, order, who, asker: order[0], found: {}, rank: 0, wrong: {}, phase: 'play', q: null, qn: 0, hist: {} };
   },
   action(room, s, pid, a) {
     if (s.phase !== 'play' || !s.who[pid]) return false;
+    if (s.st.silent && a.type === 'ask' && pid === s.asker && !s.q && !s.found[pid]) {
+      const t = String(a.v || '').trim().replace(/\s+/g, ' ').slice(0, 100);
+      if (!t) return false;
+      s.qn++;
+      s.q = { n: s.qn, pid, t, ans: {} };
+      return true;
+    }
+    if (s.st.silent && a.type === 'answer' && s.q && pid !== s.q.pid && ['oui', 'non', 'nsp'].includes(a.v)) {
+      s.q.ans[pid] = a.v;
+      qsjCloseQ(room, s);
+      return true;
+    }
+    if (s.st.silent && a.type === 'closeq' && s.q && (pid === room.host || pid === s.q.pid)) { qsjCloseQ(room, s, true); return true; }
     if (a.type === 'guess' && !s.found[pid]) {
       const t = String(a.v || '').trim().slice(0, 60);
       if (!t) return false;
@@ -450,37 +464,68 @@ export const quisuisjeOnline = {
         s.rank++;
         s.found[pid] = { rank: s.rank };
         addScore(room, pid, Math.max(1, 4 - s.rank));
+        if (s.q && s.q.pid === pid) s.q = null;
         if (s.asker === pid) s.asker = nextAsker(room, s);
       } else s.wrong[pid] = t;
       qsjEnd(room, s);
       return true;
     }
-    if (a.type === 'giveup' && !s.found[pid]) { s.found[pid] = { gaveUp: true }; if (s.asker === pid) s.asker = nextAsker(room, s); qsjEnd(room, s); return true; }
-    if (a.type === 'next' && (pid === s.asker || pid === room.host)) { s.asker = nextAsker(room, s); return true; }
+    if (a.type === 'giveup' && !s.found[pid]) { s.found[pid] = { gaveUp: true }; if (s.q && s.q.pid === pid) s.q = null; if (s.asker === pid) s.asker = nextAsker(room, s); qsjEnd(room, s); return true; }
+    if (a.type === 'next' && (pid === s.asker || pid === room.host)) { s.q = null; s.asker = nextAsker(room, s); return true; }
     return false;
   },
-  onLeave(room, s, pid) { if (pid === s.asker) s.asker = nextAsker(room, s); },
+  onLeave(room, s, pid) {
+    if (s.q && s.q.pid === pid) s.q = null;
+    if (pid === s.asker) s.asker = nextAsker(room, s);
+    if (s.q) qsjCloseQ(room, s);
+  },
   view(room, s, pid) {
     const mineKnown = s.found[pid] || s.phase === 'end';
     return { gid: s.gid, phase: s.phase, cat: s.cat, asker: s.asker, found: s.found, wrong: s.wrong[pid] || null,
-      ids: Object.fromEntries(s.order.map((p) => [p, p === pid && !mineKnown ? null : s.who[p]])) };
+      ids: Object.fromEntries(s.order.map((p) => [p, p === pid && !mineKnown ? null : s.who[p]])),
+      silent: !!s.st.silent, q: s.q ? { n: s.q.n, pid: s.q.pid, t: s.q.t, mine: s.q.ans[pid] || null, nAns: Object.keys(s.q.ans).length, nNeed: qsjVoters(room, s).length, ans: s.q.ans } : null,
+      hist: (s.hist[pid] || []).slice(-8), last: s.last || null };
   },
   mount(root, g) {
     const main = h('div', { class: 'col' });
     root.append(main);
-    let lastKey = null, typed = '', inputEl = null, lastWrong = null;
+    let lastKey = null, lastQ = null; // lastQ : dernière question close déjà vue
+    // Champs gardés d'un affichage à l'autre (le texte tapé et le clavier restent).
+    const guessTf = textForm({ placeholder: 'Je pense être…', max: 60, button: 'Deviner', onSubmit: (t) => { g.send({ type: 'guess', v: t }); } });
+    guessTf.form.classList.add('qsj-guess');
+    const askTf = textForm({ placeholder: 'Ta question (oui ou non) : « Suis-je une femme ? »', max: 100, button: 'Poser', onSubmit: (t) => { g.send({ type: 'ask', v: t }); sfx.pop(); } });
+    askTf.form.classList.add('qsj-ask');
     return {
       update(r, v) {
         const me = v.asker === g.me;
         const myFound = v.found[g.me];
         const base = `${v.gid}:${v.phase}:${Object.keys(v.found).length}:${v.asker}`;
-        // Ne pas interrompre la saisie si rien ne change pour moi.
-        if (inputEl && document.activeElement === inputEl && lastKey && lastKey.startsWith(base) && v.wrong === lastWrong) return;
-        lastWrong = v.wrong;
-        inputEl = null;
         const parts = [];
         if (v.phase === 'end') parts.push(...endScreen(r, g, 'Tout le monde s\'est trouvé !'));
-        else {
+        else if (v.silent) {
+          parts.push(top([pill(`🎭 ${v.cat}`), pill(me ? '✍️ À toi de poser une question !' : `✍️ ${g.nameOf(v.asker)} pose une question`)]));
+          // Ma question vient d'être close : on dit si je continue.
+          if (v.last && lastQ !== null && v.last.n !== lastQ && v.last.pid === g.me) toast(v.last.verdict === 'oui' ? '✅ Plutôt oui : tu continues !' : v.last.verdict === 'non' ? '❌ Plutôt non : au suivant !' : '🤷 Personne ne sait : au suivant !');
+          lastQ = v.last ? v.last.n : 0;
+          if (v.q) {
+            const mineQ = v.q.pid === g.me;
+            const c = { oui: 0, non: 0, nsp: 0 };
+            Object.values(v.q.ans).forEach((x) => { c[x]++; });
+            parts.push(h('div', { class: 'panel col center' },
+              h('p', { class: 'muted small' }, mineQ ? 'Ta question' : `${g.nameOf(v.q.pid)} demande :`),
+              h('h3', null, `« ${v.q.t} »`),
+              mineQ
+                ? h('p', { class: 'small' }, `✅ ${c.oui} oui · ❌ ${c.non} non · 🤷 ${c.nsp} · ${v.q.nAns}/${v.q.nNeed} réponses`)
+                : h('div', { class: 'answer-btns qsj-yn', style: { width: '100%' } },
+                  [['oui', '✅ Oui', 'btn-ok'], ['non', '❌ Non', 'btn-bad'], ['nsp', '🤷 Je ne sais pas', 'btn-soft']].map(([val, label, cls]) => h('button', {
+                    class: 'btn ' + (v.q.mine === val ? cls : 'btn-soft'), onclick: () => { g.send({ type: 'answer', v: val }); sfx.pop(); buzz(15); },
+                  }, label))),
+              !mineQ ? h('p', { class: 'muted tiny' }, `${v.q.nAns}/${v.q.nNeed} réponses`) : null,
+              (mineQ || g.isHost) && v.q.nAns ? h('button', { class: 'btn btn-ghost btn-sm', onclick: () => g.send({ type: 'closeq' }) }, 'Clore la question') : null));
+          } else if (me && !myFound) {
+            parts.push(h('p', { class: 'muted small center' }, 'Tant qu\'on te répond surtout « oui », tu continues. Sinon, c\'est au suivant.'), askTf.form);
+          }
+        } else {
           parts.push(top([pill(`🎭 ${v.cat}`), pill(me ? '🗣️ À toi de poser une question !' : `🗣️ ${g.nameOf(v.asker)} pose une question`)]),
             h('p', { class: 'muted small center' }, 'Pose des questions fermées à voix haute (« Suis-je une femme ? »), les autres répondent oui ou non. Puis passe au suivant.'));
         }
@@ -488,10 +533,12 @@ export const quisuisjeOnline = {
           h('div', { class: 'nm' }, (p === g.me ? 'Toi' : g.nameOf(p)) + (v.found[p] ? (v.found[p].gaveUp ? ' 🏳️' : ` ✅ ${v.found[p].rank === 1 ? '1er' : v.found[p].rank + 'e'}`) : '')),
           h('div', { class: 'w' }, w || '❓❓❓')))));
         if (v.phase === 'play') {
+          if (v.silent && v.hist.length) {
+            parts.push(h('div', { class: 'panel col' }, h('h3', null, '📝 Ce que tu sais'),
+              h('div', { class: 'col', style: { gap: '4px' } }, v.hist.map((x) => h('div', { class: 'small' }, `${x.verdict === 'oui' ? '✅' : x.verdict === 'non' ? '❌' : '🤷'} ${x.t} `, h('span', { class: 'muted tiny' }, `(${x.oui} oui, ${x.non} non)`))))));
+          }
           if (!myFound) {
-            const input = h('input', { class: 'input', placeholder: 'Je pense être…', maxlength: '60', autocomplete: 'off', value: typed, oninput: (e) => { typed = e.target.value; } });
-            inputEl = input;
-            parts.push(h('form', { class: 'chat-form', onsubmit: (e) => { e.preventDefault(); const t = input.value.trim(); if (t) { g.send({ type: 'guess', v: t }); typed = ''; } } }, input, h('button', { class: 'btn btn-primary', type: 'submit' }, 'Deviner')),
+            parts.push(guessTf.form,
               v.wrong ? h('p', { class: 'small center', style: { color: 'var(--warn)' } }, `❌ « ${v.wrong} » : non !`) : null);
           }
           parts.push(h('div', { class: 'row' },
@@ -501,12 +548,27 @@ export const quisuisjeOnline = {
         const key = base;
         if (key !== lastKey) { if (myFound && !(lastKey || '').includes(`found-${g.me}`)) { if (!myFound.gaveUp) { sfx.fanfare(); buzz([40, 30, 120]); } } else if (me) { sfx.go(); buzz(30); } }
         lastKey = key + (myFound ? `found-${g.me}` : '');
-        main.replaceChildren(...parts);
+        patchChildren(main, parts);
       },
       destroy() {},
     };
   },
 };
+/** Mode sans parler : ceux qui doivent répondre à la question en cours (tous les autres joueurs connectés). */
+function qsjVoters(room, s) { return s.q ? s.order.filter((p) => p !== s.q.pid && room.players.some((x) => x.pid === p && x.on)) : []; }
+/** Toutes les réponses sont là (ou on force) : la question est rangée dans l'historique ; « non » majoritaire = au suivant. */
+function qsjCloseQ(room, s, force = false) {
+  const q = s.q;
+  if (!q) return;
+  if (!force && !qsjVoters(room, s).every((p) => q.ans[p])) return;
+  const c = { oui: 0, non: 0, nsp: 0 };
+  Object.values(q.ans).forEach((x) => { c[x]++; });
+  const verdict = c.oui > c.non ? 'oui' : c.non > c.oui ? 'non' : 'nsp';
+  (s.hist[q.pid] ||= []).push({ n: q.n, t: q.t, oui: c.oui, non: c.non, verdict });
+  s.last = { n: q.n, pid: q.pid, verdict };
+  s.q = null;
+  if (verdict !== 'oui' && s.asker === q.pid) s.asker = nextAsker(room, s);
+}
 function nextAsker(room, s) {
   const cand = s.order.filter((p) => !s.found[p] && room.players.some((x) => x.pid === p && x.on));
   if (!cand.length) return s.asker;

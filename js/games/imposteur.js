@@ -3,6 +3,7 @@ import { h, topbar, seg, shuffle, confirmBox, toggleRow, countdown, timerView } 
 import { get, set, makeDeck } from '../store.js';
 import { requirePlayers, playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
+import { isSilent } from '../silent.js';
 
 export function start(ctx) {
   const { root, meta } = ctx;
@@ -23,7 +24,7 @@ export function start(ctx) {
       toggleRow('🤐 Mode « Sans mot »', 'L\'imposteur ne reçoit aucun mot et le sait : il doit bluffer.', opts.blank, (v) => { opts.blank = v; save(); }),
       h('div', { class: 'grow' }),
       h('button', { class: 'btn btn-primary btn-big btn-block', onclick: async () => { const pl = await requirePlayers(3); if (pl) round(pl, await pairsP); } }, '▶ Jouer en se passant le téléphone'),
-      h('button', { class: 'btn btn-soft btn-block', onclick: () => ctx.open('online', { create: true, game: 'imposteur' }) }, '🌐 Jouer en ligne — chacun son téléphone'));
+      h('button', { class: 'btn btn-soft btn-block', onclick: () => ctx.open('online', { create: true, game: 'imposteur' }) }, isSilent() ? '🤫 Jouer en ligne, sans parler (mots écrits)' : '🌐 Jouer en ligne — chacun son téléphone'));
   }
 
   let deck = null;

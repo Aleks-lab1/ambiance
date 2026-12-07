@@ -3,7 +3,7 @@ import { h, uid, shuffle, seg, pick } from '../ui.js';
 import { gameColors } from '../themes.js';
 import { sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
-import { activePids, addScore, nextOn, card, endScreen, timerPill, actBtn } from './kit.js';
+import { activePids, addScore, nextOn, card, endScreen, timerPill, actBtn, patchChildren, textForm, usesWord } from './kit.js';
 import FRONT from '../data/front.js';
 import NIOUI from '../data/nioui.js';
 import HISTOIRE from '../data/histoire.js';
@@ -237,18 +237,28 @@ export const histoireOnline = {
   settingsForm(st, set) {
     return h('div', { class: 'col' },
       timeSeg(st, set, [20, 30, 45], 'Temps par joueur'),
-      roundsSeg(st, set, 'Tours par joueur', [1, 2, 3, 5]));
+      roundsSeg(st, set, 'Tours par joueur', [1, 2, 3, 5]),
+      st.silent ? h('p', { class: 'muted small' }, '🤫 Sans parler : chacun écrit sa phrase (temps doublé), l\'appli vérifie que le mot imposé y est, et on relit toute l\'histoire à la fin.') : null);
   },
   init(room, st) {
     const order = shuffle(activePids(room));
-    return { gid: uid(), st, order, who: order[0], starter: pick(HISTOIRE.starters), chain: [], phase: 'intro', turn: 0, total: (st.rounds || 2) * order.length, words: shuffle(HISTOIRE.words.slice()) };
+    return { gid: uid(), st, order, who: order[0], starter: pick(HISTOIRE.starters), chain: [], phase: 'intro', turn: 0, total: (st.rounds || 2) * order.length, words: shuffle(HISTOIRE.words.slice()), lines: [] };
   },
   action(room, s, pid, a) {
     const can = pid === s.who || pid === room.host;
     if (a.type === 'go' && (s.phase === 'intro' || s.phase === 'ready') && can) {
       s.word = draw(s, 'words', () => shuffle(HISTOIRE.words.slice()));
-      s.deadline = Date.now() + s.st.time * 1000;
+      s.deadline = Date.now() + s.st.time * (s.st.silent ? 2 : 1) * 1000; // sans parler : temps doublé pour écrire
       s.phase = 'play';
+      return true;
+    }
+    // Sans parler : la phrase est écrite, l'appli vérifie que le mot imposé y est.
+    if (a.type === 'line' && s.st.silent && s.phase === 'play' && pid === s.who && typeof a.t === 'string') {
+      const t = a.t.trim().replace(/\s+/g, ' ').slice(0, 240);
+      if (!t) return false;
+      const ok = !!usesWord(t, [s.word]);
+      s.lines.push({ p: pid, t, w: s.word, ok });
+      histoireDone(room, s, ok);
       return true;
     }
     if (a.type === 'placed' && s.phase === 'play' && can && typeof a.ok === 'boolean') { histoireDone(room, s, a.ok); return true; }
@@ -261,19 +271,25 @@ export const histoireOnline = {
   },
   onJoin(room, s, pid) { if (!s.order.includes(pid)) s.order.push(pid); },
   onLeave(room, s, pid) { if (pid === s.who && s.phase !== 'end') { s.who = nextOn(room, s.order, pid); if (s.phase === 'play') s.phase = 'ready'; } },
-  view(room, s) { return { gid: s.gid, phase: s.phase, who: s.who, starter: s.starter, word: s.phase === 'play' ? s.word : null, deadline: s.deadline, chain: s.chain, turn: s.turn, total: s.total }; },
+  view(room, s) { return { gid: s.gid, phase: s.phase, who: s.who, starter: s.starter, word: s.phase === 'play' ? s.word : null, deadline: s.deadline, chain: s.chain, turn: s.turn, total: s.total, silent: !!s.st.silent, lines: s.lines || [] }; },
   mount(root, g) {
     const colors = gameColors('histoire', ['#8360c3', '#2ebf91']);
     const main = h('div', { class: 'col' });
     const tp = timerPill(g);
     root.append(main);
     let lastKey = null;
-    const story = (v) => h('div', { class: 'panel col' }, h('p', null, h('b', null, v.starter)),
+    // Sans parler : champ gardé d'un affichage à l'autre, et l'histoire écrite en entier.
+    const tf = textForm({ placeholder: 'La suite de l\'histoire…', max: 240, area: true, button: 'Envoyer', onSubmit: (t) => { g.send({ type: 'line', t }); sfx.pop(); } });
+    const marked = (t, w) => t.split(/(\s+)/).map((tok) => (tok.trim() && usesWord(tok, [w]) ? h('mark', null, tok) : tok));
+    const written = (v) => h('div', { class: 'story' },
+      h('div', { class: 'sline' }, h('span', { class: 'who' }, '📖 Le début'), h('b', null, v.starter)),
+      v.lines.map((l) => h('div', { class: 'sline' }, h('span', { class: 'who' }, `${l.p === g.me ? 'Toi' : g.nameOf(l.p)} · ${l.ok ? '✅' : '❌'} ${l.w}`), marked(l.t, l.w))));
+    const story = (v) => (v.silent ? h('div', { class: 'panel col' }, h('h3', null, '📜 L\'histoire'), written(v)) : h('div', { class: 'panel col' }, h('p', null, h('b', null, v.starter)),
       v.chain.length ? [h('p', { class: 'muted small' }, 'Les mots imposés, dans l\'ordre :'),
-        h('div', { class: 'chips' }, v.chain.map((c) => h('span', { class: 'chip' + (c.ok ? ' on' : '') }, `${c.ok ? '✅' : '❌'} ${c.w} · ${c.p === g.me ? 'toi' : g.nameOf(c.p)}`)))] : null);
+        h('div', { class: 'chips' }, v.chain.map((c) => h('span', { class: 'chip' + (c.ok ? ' on' : '') }, `${c.ok ? '✅' : '❌'} ${c.w} · ${c.p === g.me ? 'toi' : g.nameOf(c.p)}`)))] : null));
     return {
       update(r, v) {
-        if (v.phase === 'end') { tp.set(0); main.replaceChildren(...endScreen(r, g, 'Fin de l\'histoire !', story(v))); if (lastKey !== 'end') sfx.fanfare(); lastKey = 'end'; return; }
+        if (v.phase === 'end') { tp.set(0); patchChildren(main, endScreen(r, g, 'Fin de l\'histoire !', story(v))); if (lastKey !== 'end') sfx.fanfare(); lastKey = 'end'; return; }
         const me = v.who === g.me;
         const N = g.nameOf(v.who);
         const can = me || g.isHost;
@@ -282,16 +298,22 @@ export const histoireOnline = {
         const parts = [h('div', { class: 'row' }, h('span', { class: 'pill' }, `📚 Tour ${Math.min(v.turn + 1, v.total)}/${v.total}`), h('div', { class: 'grow' }), tp.el)];
         if (v.phase === 'intro') {
           parts.push(card(colors, 'L\'histoire commence ainsi…', v.starter),
-            h('p', { class: 'center muted' }, me ? 'Lis le début à voix haute, puis continue l\'histoire !' : `${N} lit le début à voix haute, puis continue l'histoire.`),
+            h('p', { class: 'center muted' }, v.silent ? (me ? 'À toi d\'écrire la suite en premier, en plaçant le mot imposé !' : `${N} écrit la suite en premier, puis chacun son tour.`) : me ? 'Lis le début à voix haute, puis continue l\'histoire !' : `${N} lit le début à voix haute, puis continue l'histoire.`),
             can ? actBtn(g, me ? '▶ C\'est parti !' : `▶ Lancer le tour de ${N}`, 'go', 'btn-primary btn-big') : h('p', { class: 'status-line' }, `⏳ ${N} va commencer…`));
         } else if (v.phase === 'ready') {
           const last = v.chain[v.chain.length - 1];
           const lastMe = last && last.p === g.me;
-          if (last) parts.push(h('div', { class: 'panel center' }, h('h3', null, last.ok ? `✅ « ${last.w} » bien placé ${lastMe ? 'par toi' : 'par ' + g.nameOf(last.p)} !` : `❌ Raté ! ${lastMe ? 'Tu prends' : g.nameOf(last.p) + ' prend'} ${sip(1)}.`)));
-          parts.push(h('div', { class: 'big-center', style: { padding: '8px 0' } }, h('div', { class: 'hero-emo' }, '🗣️'),
+          if (last) parts.push(h('div', { class: 'panel center' }, h('h3', null, last.ok ? `✅ « ${last.w} » bien placé ${lastMe ? 'par toi' : 'par ' + g.nameOf(last.p)} !` : (v.silent ? `❌ « ${last.w} » n'était pas dans la phrase : ${lastMe ? 'tu prends' : g.nameOf(last.p) + ' prend'} ${sip(1)}.` : `❌ Raté ! ${lastMe ? 'Tu prends' : g.nameOf(last.p) + ' prend'} ${sip(1)}.`))));
+          parts.push(h('div', { class: 'big-center', style: { padding: '8px 0' } }, h('div', { class: 'hero-emo' }, v.silent ? '✍️' : '🗣️'),
             h('h2', null, me ? 'À toi de continuer l\'histoire !' : `Au tour de ${N}`)),
           can ? actBtn(g, me ? '▶ À moi !' : `▶ Lancer le tour de ${N}`, 'go', 'btn-primary btn-big') : h('p', { class: 'status-line' }, `⏳ ${N} se prépare…`),
           story(v));
+        } else if (v.phase === 'play' && v.silent) {
+          parts.push(story(v), h('div', { class: 'word-card' }, h('div', { class: 'hint' }, me ? 'Écris la suite en plaçant :' : `${N} écrit la suite en plaçant :`), h('div', { class: 'w' }, v.word)));
+          if (me) parts.push(tf.form);
+          else parts.push(h('p', { class: 'status-line' }, `✍️ ${N} écrit…`));
+          if (g.isHost && !me) parts.push(h('button', { class: 'btn btn-ghost btn-sm', onclick: () => g.send({ type: 'placed', ok: false }) }, `⏭ Passer le tour de ${N}`));
+          if (key !== lastKey) tf.clear();
         } else if (v.phase === 'play') {
           parts.push(h('div', { class: 'word-card' }, h('div', { class: 'hint' }, me ? 'Continue l\'histoire en plaçant :' : `${N} doit placer :`), h('div', { class: 'w' }, v.word)));
           if (can) {
@@ -306,7 +328,7 @@ export const histoireOnline = {
           if (v.phase === 'ready' && v.chain.length) { const l = v.chain[v.chain.length - 1]; l.ok ? sfx.ok() : sfx.bad(); }
         }
         lastKey = key;
-        main.replaceChildren(...parts);
+        patchChildren(main, parts);
       },
       destroy() { tp.stop(); },
     };

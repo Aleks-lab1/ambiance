@@ -2,6 +2,7 @@
 import { h, topbar, onSwipe, toast } from '../ui.js';
 import { get, set, makeDeck, getCustom, setCustom, drinkPl, drinks, getPlayers, sip } from '../store.js';
 import { levelPicker } from '../common.js';
+import { isSilent, SILENT_ADAPTED } from '../silent.js';
 import { LEVELS } from '../data/levels.js';
 import { playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
@@ -60,7 +61,7 @@ export function cardGame(cfg) {
           cfg.online ? h('button', {
             class: 'btn btn-soft btn-block',
             onclick: () => ctx.open('online', { create: true, game: cfg.online, levels: [...selected].filter((l) => l !== 'perso') }),
-          }, cfg.onlineLabel || '🌐 Jouer en ligne — chacun vote sur son tél') : null,
+          }, isSilent() && SILENT_ADAPTED.includes(cfg.online) ? '🤫 Jouer en ligne, sans parler (tout par écrit)' : cfg.onlineLabel || '🌐 Jouer en ligne — chacun vote sur son tél') : null,
         );
       }
 

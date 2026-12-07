@@ -2,6 +2,7 @@
 import { h, modal, chip, toast } from './ui.js';
 import { settings, saveSettings } from './store.js';
 import { gameColors } from './themes.js';
+import { isSilent, SILENT_ADAPTED } from './silent.js';
 
 /** Demande la confirmation 18+ une seule fois. */
 export async function ensureAdult() {
@@ -92,6 +93,10 @@ export function dieFace(v, cls = '') {
 
 /** Bandeau « Jouer en ligne » pour les jeux qui ont aussi une version multijoueur. */
 export function onlineBanner(ctx, onlineId, { title = '🌐 En ligne (recommandé)', text = 'Chacun joue sur son propre téléphone, avec les points comptés automatiquement.', colors } = {}) {
+  if (isSilent() && SILENT_ADAPTED.includes(onlineId)) {
+    title = '🤫 En ligne, sans parler';
+    text = 'Mode sans parler activé : en ligne, ce jeu se joue entièrement par écrit, chacun sur son téléphone.';
+  }
   const c = colors || (ctx.meta && ctx.meta.colors ? gameColors(ctx.meta.id, ctx.meta.colors) : null) || ['#2a7bff', '#ff4d8d'];
   return h('div', { class: 'online-banner', style: { background: `linear-gradient(135deg, ${c[0]}, ${c[1]})` } },
     h('div', { class: 'deco' }, '📱'),
