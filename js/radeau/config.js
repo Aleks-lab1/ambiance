@@ -649,6 +649,19 @@ export const CONFIG = {
         username: 'openrelayproject', credential: 'openrelayproject' },
       { urls: ['turn:freestun.net:3478', 'turns:freestun.net:5350'], username: 'free', credential: 'free' },
     ],
+    // Relais de secours par WebSocket (SPEC.md §47, accord de l'utilisateur) : le relais MQTT chiffré du mode en ligne de
+    // l'appli (js/online/relay.js, serveurs publics et gratuits CONFIG.relayBrokers de js/config.js, sans compte ni clé).
+    // La télé écoute aussi sur le relais ; le téléphone essaie WebRTC d'abord, puis le relais. Il passe partout où le web
+    // passe (4G, réseaux différents, Wi-Fi invité), mais il est plus lent que le direct (≈ 50 à 200 ms) et SANS garantie
+    // (serveurs publics : ni débit, ni disponibilité). Messages chiffrés de bout en bout (ECDH + AES-GCM, en https).
+    relais: {
+      actif: true,
+      salle: 'radeau-v1-', // nom de la salle sur le relais = ceci + code (à part des salons des jeux en ligne, codes de 4 lettres)
+      direct: 5,           // PROVISOIRE : s laissées à WebRTC (téléphone) avant d'essayer aussi le relais ; tout de suite si WebRTC échoue
+      introuvable: 5,      // PROVISOIRE : s laissées à la télé pour répondre sur le relais quand le serveur PeerJS dit « aucune télé avec ce code »
+      peerTele: 4,         // PROVISOIRE : s laissées au serveur PeerJS (télé) avant d'ouvrir la salle par le relais seul (PeerJS se branche ensuite)
+      frappe: 1,           // PROVISOIRE : s entre deux demandes d'ouverture du téléphone sur chaque serveur du relais
+    },
     // Envois des téléphones (demande de l'utilisateur) : à chaque changement, environ 30 fois/s tant que le joystick ou le
     // bouton est touché, et un signal de présence toutes les secondes.
     envois: 30,

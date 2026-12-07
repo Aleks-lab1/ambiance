@@ -1,12 +1,15 @@
-// Test MANUEL (Internet) des manettes-téléphones du radeau avec le VRAI PeerJS (serveur public 0.peerjs.com), SPEC.md §46.
+// Test MANUEL (Internet) des manettes-téléphones du radeau avec le VRAI PeerJS (serveur public 0.peerjs.com) et les VRAIS
+// serveurs du relais WebSocket (CONFIG.relayBrokers), SPEC.md §46 et §47.
 // DEUX navigateurs séparés (deux Chromium, pas deux onglets) : une télé (?tv=1) et un téléphone (#/manette), comme en vrai.
 // Non lancé par run-all. Derrière un proxy (environnement cloud), HTTPS_PROXY est utilisé pour le serveur PeerJS.
 //   node relay/manettes-peerjs.manual.cjs
 // Cas : 1) lien du QR code (?salle= dans le # de l'adresse) → choix de l'hippo, diagnostic des deux côtés (chemin) ;
 //       2) ?salle= AVANT le # ; 3) code inconnu → « Code introuvable » (réponse « peer-unavailable » du serveur) ;
 //       4) relais TURN imposé des deux côtés (window.__radeauIce = 'relais' : comme un réseau où aucun chemin direct ne
-//          passe, 4G ou Wi-Fi invité) → si aucun serveur TURN n'est joignable : « Réseau trop restrictif » en 15 s au
-//          plus, JAMAIS « Liaison perdue », et la télé le dit aussi ; si un TURN répond : connecté par « relais TURN ».
+//          passe, 4G ou Wi-Fi invité) → connecté par « relais TURN » si un TURN répond, sinon par le relais WebSocket
+//          (§47) ; si rien ne passe : « Réseau trop restrictif » en 15 s au plus, JAMAIS « Liaison perdue » ;
+//       5) relais WebSocket imposé des deux côtés (window.__radeauRelais = 'seul', sans WebRTC) : délai aller-retour
+//          mesuré pendant 20 s par les vrais serveurs publics, et pets qui passent dans une vraie partie.
 const { chromium } = require('playwright');
 const { serveRepo, collectErrors } = require('../lib/pw-helper.cjs');
 const { check, run } = require('../lib/check.cjs');
@@ -23,7 +26,8 @@ run(async () => {
     const ctx = await nav.newContext({ serviceWorkers: 'block', ignoreHTTPSErrors: true, ...opts });
     await serveRepo(ctx);
     await ctx.addInitScript((r) => {
-      if (r) window.__radeauIce = 'relais';
+      if (r === 'turn') window.__radeauIce = 'relais';
+      if (r === 'ws') window.__radeauRelais = 'seul';
       try { localStorage.setItem('ambiance:settings', JSON.stringify({ drink: true, sound: false, vibrate: false, adult: false })); } catch { /* */ }
       // Tous les écrans de la page manette, dans l'ordre.
       window.__ecrans = [];
@@ -50,9 +54,9 @@ run(async () => {
     diag: m.querySelector('.mnt-diag').innerText, ecrans: window.__ecrans.slice() }; });
 
   // 1) Lien du QR code, comme la télé l'affiche.
-  const { tele, code } = await salle(false);
+  const { tele, code } = await salle('');
   const lien = await tele.evaluate(() => document.querySelector('.r3d-salle-txt b').textContent);
-  const t1 = await tel(false);
+  const t1 = await tel('');
   let t0 = Date.now();
   await t1.goto(`http://app.test/#/manette?salle=${code}`);
   await t1.locator('.mnt[data-ecran="choix"]').waitFor({ timeout: 20000 });
@@ -69,7 +73,7 @@ run(async () => {
   await t1.context().close();
 
   // 2) ?salle= AVANT le #.
-  const t2 = await tel(false);
+  const t2 = await tel('');
   t0 = Date.now();
   await t2.goto(`http://app.test/?salle=${code}#/manette`);
   await t2.locator('.mnt[data-ecran="choix"]').waitFor({ timeout: 20000 });
@@ -77,22 +81,22 @@ run(async () => {
   await t2.context().close();
 
   // 3) Code inconnu.
-  const t3 = await tel(false);
+  const t3 = await tel('');
   await t3.goto('http://app.test/#/manette?salle=ZZZZ');
   const e3 = await attendre(async () => { const e = await etat(t3); return e && e.ecran === 'echec' && e; }, 20000);
-  check(e3 && e3.cause === 'introuvable' && /Code introuvable/.test(e3.txt) && !e3.ecrans.includes('reconnexion'), '3) Code inconnu : « Code introuvable » (serveur : peer-unavailable)', e3 && { cause: e3.cause, diag: e3.diag });
+  check(e3 && e3.cause === 'introuvable' && /Code introuvable/.test(e3.txt) && !e3.ecrans.includes('reconnexion'), '3) Code inconnu : « Code introuvable » (serveur : peer-unavailable, puis pas de réponse sur le relais)', e3 && { cause: e3.cause, diag: e3.diag });
   await t3.context().close();
   await tele.context().close();
 
   // 4) Relais TURN imposé des deux côtés.
-  const r = await salle(true);
-  const t4 = await tel(true);
+  const r = await salle('turn');
+  const t4 = await tel('turn');
   t0 = Date.now();
   await t4.goto(`http://app.test/#/manette?salle=${r.code}`);
   const e4 = await attendre(async () => { const e = await etat(t4); return e && (e.ecran === 'echec' || e.ecran === 'choix') && e; }, 25000);
   const duree = (Date.now() - t0) / 1000;
   console.log(`  relais imposé : ${e4 && e4.ecran} (${e4 && e4.cause || ''}) en ${duree.toFixed(1)} s ; écrans : ${e4 && e4.ecrans.join(' > ')}\n  diagnostic téléphone : ${e4 && e4.diag.replace(/\n/g, ' | ')}`);
-  if (e4 && e4.ecran === 'choix') check(/Chemin : relais TURN/.test(e4.diag), '4) Relais imposé : connecté par un serveur TURN', e4.diag);
+  if (e4 && e4.ecran === 'choix') check(/Chemin : relais (TURN|WebSocket)/.test(e4.diag), `4) Relais TURN imposé : connecté (${(/Chemin : (.*)/.exec(e4.diag) || [])[1]})`, e4.diag);
   else {
     check(e4 && e4.cause === 'reseau' && /Réseau trop restrictif/.test(e4.txt) && duree <= 16.5 && !e4.ecrans.includes('reconnexion'),
       '4) Relais imposé, aucun TURN joignable : « Réseau trop restrictif » en 15 s au plus, jamais « Liaison perdue »', e4 && { cause: e4.cause, duree });
@@ -100,6 +104,38 @@ run(async () => {
     const d4 = await attendre(() => r.tele.evaluate(() => { const d = document.querySelector('.r3d-salle-diag').innerText; return /aucun chemin réseau/.test(d) && d; }), 12000);
     console.log(`  diagnostic télé : ${String(d4).replace(/\n/g, ' | ')}`);
     check(!!d4, '   La télé le dit aussi : « aucun chemin réseau n\'a marché (réseau trop restrictif) »', d4);
+  }
+  await t4.context().close(); await r.tele.context().close();
+
+  // 5) Relais WebSocket imposé des deux côtés : délai aller-retour par les vrais serveurs publics.
+  const s5 = await salle('ws');
+  const d5 = await attendre(() => s5.tele.evaluate(() => { const d = document.querySelector('.r3d-salle-diag').innerText; return /Relais : prêt/.test(d) && d; }), 15000);
+  console.log(`  diagnostic télé : ${String(d5).replace(/\n/g, ' | ')}`);
+  const t5 = await tel('ws');
+  t0 = Date.now();
+  await t5.goto(`http://app.test/#/manette?salle=${s5.code}`);
+  const e5 = await attendre(async () => { const e = await etat(t5); return e && (e.ecran === 'echec' || e.ecran === 'choix') && e; }, 25000);
+  console.log(`  relais WebSocket : ${e5 && e5.ecran} en ${((Date.now() - t0) / 1000).toFixed(1)} s ; diagnostic : ${e5 && e5.diag.replace(/\n/g, ' | ')}`);
+  check(e5 && e5.ecran === 'choix' && /Chemin : relais WebSocket/.test(e5.diag), '5) Relais WebSocket imposé : connecté par les vrais serveurs du relais', e5 && e5.diag);
+  if (e5 && e5.ecran === 'choix') {
+    const rtts = [];
+    for (let i = 0; i < 20; i++) { await W(1000); const p = await s5.tele.evaluate(() => window.__radeauSalle.places()[0]); if (p && p.rtt != null) rtts.push(p.rtt); }
+    console.log(`  aller-retour moyen (lissé) toutes les secondes, en ms : ${rtts.join(' ')}`);
+    check(rtts.length >= 10, `   Délai aller-retour par le relais public : ${Math.min(...rtts)} à ${Math.max(...rtts)} ms (ping de la télé, lissé)`, rtts);
+    await s5.tele.keyboard.press('Enter');
+    await attendre(() => s5.tele.evaluate(() => !!window.__radeau), 8000);
+    await t5.locator('.mnt[data-ecran="jeu"]').waitFor({ timeout: 8000 });
+    await s5.tele.evaluate(() => window.__radeau.placerRadeau(282, 0, 0.05));
+    const bp = await t5.locator('.mnt-pet').boundingBox();
+    await t5.mouse.move(bp.x + bp.width / 2, bp.y + bp.height / 2);
+    const tp = Date.now();
+    await t5.mouse.down();
+    const pete = await attendre(() => s5.tele.evaluate(() => window.__radeau.joueur(0).pete), 3000, 10);
+    const tPete = Date.now() - tp;
+    await W(1500);
+    const stats = await s5.tele.evaluate(() => window.__radeauSalle.stats());
+    await t5.mouse.up();
+    check(pete, `   Partie : « Péter » vu par la télé ${tPete} ms après l'appui (mesure grossière, Playwright compris)`, { tPete, stats });
   }
   const graves = erreurs.filter((e) => !/favicon|404|Failed to load resource|ERR_|net::|Could not connect to peer/.test(e)); // code inconnu : PeerJS l'écrit lui-même
   check(!graves.length, 'Aucune erreur dans les pages', graves);

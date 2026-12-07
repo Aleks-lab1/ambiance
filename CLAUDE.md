@@ -283,8 +283,9 @@ export const monJeuOnline = {
   allégé vérifié, puis §44 (**étape TV 1**) : **profil télé `?tv=1`** pour la TCL 55T69C de l'utilisateur (voir « Profil
   télé du radeau » plus bas), puis §45 (**étape TV 2**) : **manettes-téléphones** (voir « Manettes-téléphones du
   radeau » plus bas), puis §46 (**correctif TV 2**) : « Liaison perdue » affiché au premier scan (cause : aucun chemin
-  WebRTC + mauvais message), diagnostic visible, serveurs TURN, délai 15 s. Prochaine : ce que choisira l'utilisateur
-  (relais WebSocket des manettes proposé au §46, PAS construit sans son accord).
+  WebRTC + mauvais message), diagnostic visible, serveurs TURN, délai 15 s, puis §47 : **relais WebSocket de secours
+  des manettes** (accord de l'utilisateur : le relais MQTT chiffré des jeux en ligne, sans compte ni clé ; voir
+  « Connexion (§46) » plus bas). Prochaine : ce que choisira l'utilisateur.
   Étape faite avant :
   **l'interface** (SPEC.md §26 et §27, voir « Interface du radeau » plus bas), après **les sons** (SPEC.md §24, pets
   remplacés par les fichiers de l'utilisateur §25, voir « Sons du radeau » plus bas), le **design 2/2, radeau, eau, écume,
@@ -350,7 +351,7 @@ export const monJeuOnline = {
   radeau » = outils de réglage), `audio.js` (tous les sons : voir « Sons du radeau »), `jeu.js` (boucle : physique à pas fixe, dessin **interpolé** entre deux pas, caméra derrière le radeau),
   `menus.js` (écrans par-dessus la 3D : titre, nombre de joueurs, choix de l'animal, pause, victoire ; `profilTv`,
   `touchesJoueurs`, `cle` ; salle d'attente des téléphones `salle()`), `diagnostic.js` (diagnostic télé `?tv=1&debug=1`),
-  `transport.js` (TOUT le réseau des manettes-téléphones : PeerJS, ou `canal` / `panne` pour les tests), `manettes.js`
+  `transport.js` (TOUT le réseau des manettes-téléphones : PeerJS + relais WebSocket de secours, ou `canal` / `panne` pour les tests), `manettes.js`
   (protocole, salle côté télé `creerSalleTele`, `couleurJauge`, `nettoyerNom`), `manette.js` (page `#/manette` du
   téléphone), `hud.js`
   (affichage pendant la partie), `page.js` (écran du site, enchaînement des écrans, charge `jeu.js` à la demande dès
@@ -575,6 +576,17 @@ export const monJeuOnline = {
   Serveurs WebRTC : `manettes.ice` (STUN Google, TURN de PeerJS en UDP + TCP, Open Relay et freestun.net NON VÉRIFIÉS) ;
   relais imposé : `?relais=1` dans l'adresse ou `window.__radeauIce = 'relais'`. La télé ferme une tentative sans
   liaison après 15 + 5 s et le dit. Un TURN public n'est pas fiable en 4G (§46).
+  **Relais WebSocket (§47, `manettes.relais`)** : la télé écoute AUSSI sur le relais MQTT chiffré des jeux en ligne
+  (`RelayHub` de `js/online/relay.js`, salle `radeau-v1-<CODE>`, à part des salons) ; serveur PeerJS injoignable ou
+  lent (> `peerTele` s) → salle par le relais seul, PeerJS branché ensuite s'il répond. Téléphone (`relaisTelephone`
+  de `transport.js`, même protocole que `relayConnect` mais **tous les serveurs en même temps**, un identifiant par
+  serveur, les perdants retirés par « x ») : WebRTC d'abord, relais après `direct` s ou tout de suite si WebRTC échoue
+  (ou si la dernière liaison à cette salle était par le relais, `relaisRetenu`) ; la première liaison ouverte gagne.
+  La télé ne compte un téléphone du relais qu'à son premier message. « Code introuvable » = peer-unavailable ET pas de
+  réponse sur le relais en `introuvable` s. Diagnostic : `relais`, `relaisServeurs`, `relaisTotal`, `seul`, chemin
+  `websocket`. Relais seul imposé (essai) : `?relais=ws` ou `window.__radeauRelais = 'seul'`. `relay.js` exporte
+  `relayServers` et `relayBase` pour ça. Mesuré du bac à sable (seul shiftr.io joignable, proxy) : aller-retour
+  380-530 ms ; chez l'utilisateur : inconnu (lire avec `?debug=1`).
 - **Aucune allocation par image** dans la boucle du radeau (§44) : fonctions qui remplissent un objet donné
   (`chemin.a(s, d, o)`, `chemin.localiser(x, z, indice, fenetre, o)`, `placeSurBord(angle, cfg, o)`, `placeDessin(…, o)`,
   `qMul(a, b, o)`, `versMonde(p, q, t, o)`), objets de travail en tête de module (`PT`, `FORCE`, `COUPLE`… de
@@ -876,9 +888,14 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   720 lignes internes, pas d'anticrénelage, diagnostic, menus à la télécommande (flèches, OK, focus visible), Retour par
   touche et par l'historique, zone de sécurité, tailles des textes, OK = pet et flèches = glisse, temps réel à 20
   images/s, pause et quitter, régulateur (descente cran par cran avec `.essaiTv`, remontée annulée), rien sans `tv=1`.
-- `tests/relay/manettes-peerjs.manual.cjs` (manuel, Internet) : manettes avec le **vrai PeerJS**, deux Chromium séparés
-  (lien du QR, `?salle=` avant le `#`, code inconnu, relais TURN imposé → « Réseau trop restrictif » ; journal ICE).
-  Le bac à sable n'a ni UDP ni accès direct aux serveurs TURN : aucun relais TURN n'y marche.
+- `tests/relay/manettes-peerjs.manual.cjs` (manuel, Internet) : manettes avec le **vrai PeerJS** et les **vrais
+  serveurs du relais**, deux Chromium séparés (lien du QR, `?salle=` avant le `#`, code inconnu, relais TURN imposé →
+  relais WebSocket, relais WebSocket imposé : délai aller-retour mesuré 20 s et pet en partie ; journal ICE).
+  Le bac à sable n'a ni UDP ni accès direct aux serveurs TURN : aucun relais TURN n'y marche ; des serveurs du relais,
+  seul shiftr.io (port 443) y passe.
+- `tests/relay/manettes-relais.test.cjs` : manettes par le **faux relais** (`relayWorld`, serveur PeerJS bloqué des deux
+  côtés, https) : salle par le relais seul, téléphone accueilli, rien de lisible sur le relais, pet en partie, coupure
+  (`broker.kill(/\/c\//)` = connexions du téléphone) puis retour à la même place, code inconnu, tout injoignable.
 - `tests/local/radeau-manettes.test.cjs` : manettes-téléphones (§45, §46 : diagnostic, écrans d'échec avec de fausses
   télés BroadcastChannel, « Liaison perdue » seulement après une vraie liaison, « Nouvelle connexion »), **sans réseau** (`window.__radeauTransport =
   'canal'` : BroadcastChannel entre les onglets d'un MÊME contexte Playwright) : une télé, un vrai téléphone (`#/manette`

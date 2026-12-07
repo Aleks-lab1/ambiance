@@ -64,7 +64,8 @@ export function couleurJauge(cfg, hippo, k) {
 const MOTS = {
   serveur: { connexion: 'connexion…', 'connecté': 'connecté', 'coupé': 'coupé (reconnexion…)', injoignable: 'injoignable' },
   salle: { recherche: 'recherche…', 'trouvée': 'trouvée', introuvable: 'introuvable' },
-  chemin: { direct: 'direct (même réseau)', internet: 'direct (par internet)', relais: 'relais TURN' },
+  chemin: { direct: 'direct (même réseau)', internet: 'direct (par internet)', relais: 'relais TURN', websocket: 'relais WebSocket' },
+  relais: { connexion: 'connexion…', 'connecté': 'prêt', recherche: 'recherche de la télé…', 'trouvée': 'télé trouvée', injoignable: 'injoignable', 'coupé': 'coupé (reconnexion…)' },
 };
 /** d = diagnostic de transport.js → lignes de texte. tele : version de la télé ; code : code de la salle. */
 export function lignesDiag(d, { tele = false, code = '' } = {}) {
@@ -72,17 +73,22 @@ export function lignesDiag(d, { tele = false, code = '' } = {}) {
   const c = d.candidats || {}, h = c.host || 0, s = c.srflx || 0, r = c.relay || 0;
   const adresses = `adresses : ${h} locale${h > 1 ? 's' : ''}, ${s} internet, ${r} relais`;
   const l = [];
+  // Relais WebSocket (§47) : état et serveurs joints.
+  const relais = d.relais ? `Relais : ${MOTS.relais[d.relais] || d.relais}${d.relaisTotal ? ` (${d.relaisServeurs || 0}/${d.relaisTotal} serveurs)` : ''}` : '';
   if (tele) {
     l.push(`Serveur PeerJS : ${MOTS.serveur[d.serveur] || d.serveur}${code ? ` · salle ${code}` : ''}`);
+    if (relais) l.push(relais);
     l.push(`En connexion : ${d.essais || 0} téléphone${d.essais > 1 ? 's' : ''}${d.ice ? ` · ICE : ${d.ice}` : ''}`);
     if (d.chemin) l.push(`Dernier téléphone : ${MOTS.chemin[d.chemin] || d.chemin}`);
     if (h + s + r) l.push(`Télé : ${adresses}`);
   } else {
     l.push(`Salle ${code} : ${MOTS.salle[d.salle] || '—'} · serveur PeerJS : ${MOTS.serveur[d.serveur] || d.serveur}`);
-    l.push(`ICE : ${d.ice || '—'} · ${adresses}`);
+    if (!d.seul) l.push(`ICE : ${d.ice || '—'} · ${adresses}`);
+    if (relais) l.push(relais);
     if (d.chemin) l.push(`Chemin : ${MOTS.chemin[d.chemin] || d.chemin}`);
   }
   if (d.force) l.push('Relais TURN imposé (essai)');
+  if (d.seul) l.push('Relais WebSocket imposé (essai)');
   if (d.erreur) l.push(`${tele ? 'Dernière erreur' : 'Erreur'} : ${d.erreur}`);
   return l;
 }

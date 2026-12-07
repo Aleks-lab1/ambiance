@@ -202,6 +202,8 @@ export class Mqtt {
 
 const brokers = () => (CONFIG.relayBrokers || []);
 const base = (code) => `${CONFIG.relayPrefix || 'ambiance-soiree-v1'}/${code}`;
+// Pour les manettes du radeau (js/radeau/transport.js), qui ouvrent leurs propres connexions côté téléphone.
+export { brokers as relayServers, base as relayBase };
 
 // ---------------- Connexion « façon PeerJS » ----------------
 class RelayConn {

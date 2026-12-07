@@ -3340,3 +3340,74 @@ tous les réseaux sans connexion directe.
   - la vraie télé TCL, Samsung Internet, un vrai Wi-Fi de maison, la 4G, deux réseaux différents.
   Pour le vérifier chez soi : la ligne « Chemin » du diagnostic, et `?relais=1` sur la télé et le téléphone (connecté =
   un relais TURN marche sur ce réseau).
+
+## 47. Relais WebSocket de secours pour les manettes (accord de l'utilisateur)
+
+**Demande** : l'utilisateur a accepté l'option « sans compte » proposée au §46 : brancher sur les manettes le relais
+chiffré qui sert déjà de secours à tous les jeux en ligne (`js/online/relay.js`). Aucune valeur de jeu n'est changée.
+
+### Ce qui est construit
+- **Télé** : en plus de son adresse PeerJS, elle écoute sur le relais MQTT par WebSocket (`RelayHub`, tous les
+  serveurs de `CONFIG.relayBrokers` de `js/config.js`, publics et gratuits, sans compte ni clé). Salle à part des
+  salons des jeux en ligne : `radeau-v1-<CODE>` (`config.manettes.relais.salle`).
+  - Si le serveur PeerJS est injoignable (ou lent plus de `relais.peerTele` = 4 s), la salle s'ouvre **par le relais
+    seul** ; PeerJS se branche ensuite s'il finit par répondre.
+  - Ni PeerJS ni le relais en `attente` (12 s) : échec, comme avant.
+  - Avec le relais prêt, la télé n'annonce plus « les autres ne peuvent pas venir » quand le serveur PeerJS tombe.
+- **Téléphone** : WebRTC d'abord. Le relais est essayé aussi :
+  - après `relais.direct` = 5 s si WebRTC n'a encore rien ouvert ;
+  - **tout de suite** si WebRTC échoue (serveur PeerJS injoignable, ICE « failed », erreur de liaison) ;
+  - tout de suite aussi si la liaison précédente avec la même salle avait dû passer par le relais (reconnexion plus
+    rapide).
+  La première liaison ouverte gagne, l'autre est abandonnée. Le relais frappe sur **tous les serveurs en même temps**
+  (une demande par serveur, toutes les `relais.frappe` = 1 s) ; le premier où la télé répond gagne, les autres
+  demandes sont retirées. La télé ne compte un téléphone du relais qu'à son premier message (« salut ») et ferme une
+  demande restée muette après 15 + 5 s.
+- **Toujours le délai de 15 s** (§46). Causes d'échec :
+  - « Code introuvable » : le serveur PeerJS dit qu'aucune télé n'a ce code, **et** la télé ne répond pas non plus sur
+    le relais en `relais.introuvable` = 5 s (une télé peut n'avoir que le relais) ;
+  - « Pas d'accès à internet » : ni le serveur PeerJS ni aucun serveur du relais (sans attendre les 15 s) ;
+  - « Réseau trop restrictif » : la télé a répondu, mais ni WebRTC ni le relais ne passent ;
+  - « La télé ne répond pas » : le reste (par exemple serveur PeerJS injoignable, relais joint, pas de réponse).
+- **Chiffré de bout en bout** (le même échange de clés ECDH + AES-GCM que les jeux en ligne, en https) : le serveur
+  public ne voit ni les noms ni les commandes.
+- **Diagnostic** (télé et téléphone) : ligne « Relais : prêt / recherche de la télé… / télé trouvée / injoignable
+  (n/4 serveurs) », chemin « relais WebSocket ».
+- **Essai chez soi** : `?relais=ws` dans l'adresse (ou `window.__radeauRelais = 'seul'`) impose le relais WebSocket
+  sans WebRTC (sur la télé : pas de PeerJS du tout).
+- Réglages PROVISOIRES (`config.manettes.relais`) : `direct` 5 s, `introuvable` 5 s, `peerTele` 4 s, `frappe` 1 s.
+
+### Mesures
+- **Faux relais** (même machine) : salle ouverte en 0,9 s sans PeerJS, téléphone accueilli en 0,9 s, aller-retour
+  ≈ 90 ms (dont une image de la télé), retour tout seul après une coupure en 2,8 s.
+- **Vrais serveurs, depuis le bac à sable** (derrière un proxy, probablement loin de la Suisse) : **seul shiftr.io est
+  joignable** (les ports 8084, 8884 et 8081 des 3 autres sont bloqués par le proxy du bac à sable, pas forcément chez
+  l'utilisateur).
+  - Un passage par shiftr.io (envoi puis retour) : 120 à 300 ms.
+  - Aller-retour téléphone → télé → téléphone : **380 à 530 ms**, dont 60 à 100 ms d'image de la télé (3D dessinée par
+    le processeur, 10-16 images/s). Un pet arrive donc ≈ 200 à 270 ms après l'appui, ici.
+  - Débit : ≈ 40 messages/s reçus pendant 8 s d'appui, aucun refusé, aucune commande perdue (les seules pauses du pet
+    étaient le blocage normal des fesses rouges).
+  - **Plus lent que prévu** au §46 (« 50 à 200 ms ») : le vrai délai chez l'utilisateur dépend de la distance au serveur
+    (shiftr.io est suisse) ; il se lit avec `?debug=1` (aller-retour de chaque téléphone sur la télé). Le direct
+    (WebRTC) reste essayé en premier et gardé quand il marche.
+- Serveurs publics : **aucune garantie** (pannes, limites non publiées). Si tous tombent, les manettes retombent sur
+  WebRTC seul (comme au §46).
+
+### Tests
+- `tests/relay/manettes-relais.test.cjs` (nouveau, dans `run-all`) : **15 vérifications OK**. Faux relais, serveur
+  PeerJS bloqué des deux côtés, https :
+  - salle ouverte par le relais seul ;
+  - téléphone accueilli sans « Liaison perdue », diagnostic « relais WebSocket » des deux côtés ;
+  - hippo et nom vus par la télé, une seule place ;
+  - rien de lisible sur le relais ;
+  - « Péter » maintenu en partie ;
+  - coupure du relais → « Liaison perdue », retour tout seul à la même place ;
+  - code inconnu → « La télé ne répond pas » ;
+  - relais et PeerJS injoignables → « Pas d'accès à internet » en 0,2 s.
+- `tests/relay/manettes-peerjs.manual.cjs` (manuel, Internet) : **11 vérifications OK**, avec 2 cas nouveaux :
+  - le relais TURN imposé passe maintenant par le relais WebSocket (7,6 s : 5 s d'essai WebRTC d'abord) ;
+  - relais WebSocket imposé : connecté en 2,3 s, aller-retour mesuré, pet vu par la télé.
+- `local/radeau-manettes` : 48 OK ; `run-all relay` : 6 fichiers verts ; `run-all unit` : vert.
+- **Pas testé** : la vraie télé TCL, Samsung Internet, la 4G et deux réseaux réellement différents, les serveurs emqx,
+  hivemq et mosquitto (injoignables d'ici), 4 téléphones en même temps par le vrai relais.

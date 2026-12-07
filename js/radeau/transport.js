@@ -12,9 +12,14 @@
 //   · 'peerjs' : WebRTC avec PeerJS (vendor/peerjs.min.js, déjà utilisé par le mode en ligne de l'appli). Le serveur public
 //     et gratuit de PeerJS sert seulement à se trouver ; ensuite les messages vont directement du téléphone à la télé, ou
 //     par un relais TURN public si le direct est impossible (serveurs : config.manettes.ice, SPEC.md §46).
+//     + RELAIS WEBSOCKET de secours (SPEC.md §47, config.manettes.relais) : le relais MQTT chiffré du mode en ligne
+//     (js/online/relay.js, serveurs publics CONFIG.relayBrokers, sans compte ni clé). La télé écoute aussi sur le relais ;
+//     le téléphone essaie WebRTC d'abord, puis le relais après relais.direct s (tout de suite si WebRTC échoue) : la
+//     première liaison ouverte gagne. Il passe quand WebRTC ne passe pas (4G, réseaux différents, Wi-Fi invité).
 //   · 'canal' : BroadcastChannel, entre onglets du même navigateur : tests sans réseau.
 //   · 'panne' : la connexion échoue tout de suite (tests de l'écran d'échec).
 // Les tests choisissent avec window.__radeauTransport (avant le chargement de la page).
+import { RelayHub, Mqtt, newKeys, sharedKey, cipher, relayServers, relayBase } from '../online/relay.js';
 
 /** Charge un script classique une seule fois (PeerJS, générateur de QR code) → l'objet global qu'il crée. */
 export function chargerScript(src, globalNom) {
@@ -58,8 +63,14 @@ const echec = (texte, type = 'echec') => Object.assign(new Error(texte), { type 
 //   candidats : { host, srflx, relay } adresses trouvées par ce côté (relay = 0 : aucun relais TURN joignable)
 //   erreur  : dernier message d'erreur ('' sinon)
 //   force   : true quand le relais TURN est imposé (?relais=1 ou window.__radeauIce = 'relais', essais)
+//   relais  : relais WebSocket (§47) : '' (pas utilisé) | 'connexion' | 'connecté' (télé : prête) | 'recherche' (téléphone :
+//             serveur joint, attend la télé) | 'trouvée' (téléphone : liaison ouverte) | 'injoignable' | 'coupé'
+//   relaisServeurs / relaisTotal : serveurs du relais joints / en tout
+//   seul    : true quand le relais WebSocket est imposé (?relais=ws ou window.__radeauRelais = 'seul', essais) : pas de WebRTC
+// chemin peut aussi valoir 'websocket' (liaison par le relais WebSocket).
 function diagnostic(cb, depart) {
-  const d = { serveur: 'connexion', salle: '', essais: 0, ice: '', chemin: '', candidats: { host: 0, srflx: 0, relay: 0 }, erreur: '', force: forceRelais(), ...depart };
+  const d = { serveur: 'connexion', salle: '', essais: 0, ice: '', chemin: '', candidats: { host: 0, srflx: 0, relay: 0 }, erreur: '', force: forceRelais(),
+    relais: '', relaisServeurs: 0, relaisTotal: 0, seul: false, ...depart };
   const maj = (o) => { if (o) Object.assign(d, o); if (cb && cb.surDiag) try { cb.surDiag({ ...d, candidats: { ...d.candidats } }); } catch { /* */ } };
   return { d, maj };
 }
@@ -68,6 +79,13 @@ function forceRelais() {
   if (typeof window === 'undefined') return false;
   return window.__radeauIce === 'relais' || /[?&]relais=1\b/.test(location.hash + location.search);
 }
+/** Relais WebSocket imposé (aucun WebRTC) : pour essayer le relais chez soi (?relais=ws) et dans les tests. */
+function relaisSeul() {
+  if (typeof window === 'undefined') return false;
+  return window.__radeauRelais === 'seul' || /[?&]relais=ws\b/.test(location.hash + location.search);
+}
+const relaisActif = (cfg) => !!(cfg.manettes.relais && cfg.manettes.relais.actif && relayServers().length);
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const texteErreurPeer = (e) => String((e && (e.type ? `${e.type} : ${e.message || ''}` : e.message)) || e || '').slice(0, 120);
 
 /** Suit une connexion WebRTC (RTCPeerConnection de PeerJS) : état ICE, adresses trouvées, chemin choisi, réponse de la télé. */
@@ -116,106 +134,315 @@ function ouvrirPeer(Peer, id, ms, cfg) {
   });
 }
 
+// ---------- Télé ----------
 async function sallePeerjs(cfg, cb) {
-  const { d, maj } = diagnostic(cb);
+  const M = cfg.manettes, R = M.relais || {}, avecRelais = relaisActif(cfg), seul = avecRelais && relaisSeul();
+  const { d, maj } = diagnostic(cb, avecRelais ? { relais: 'connexion', relaisTotal: relayServers().length, seul } : {});
   maj();
-  const ms = cfg.manettes.attente * 1000;
-  let Peer;
-  try { Peer = await peerjs(); } catch (e) { maj({ serveur: 'injoignable', erreur: texteErreurPeer(e) }); throw e; }
-  let peer = null, code = '';
-  for (let essai = 0; essai < 6 && !peer; essai++) { // code déjà pris par une autre télé : on en tire un autre
-    code = nouveauCode(cfg);
-    try { peer = await ouvrirPeer(Peer, cfg.manettes.prefixe + code, ms, cfg); }
-    catch (e) { if (!e || e.type !== 'unavailable-id') { maj({ serveur: 'injoignable', erreur: texteErreurPeer(e) }); throw e; } }
-  }
-  if (!peer) { maj({ serveur: 'injoignable', erreur: 'Aucun code libre.' }); throw echec('Aucun code libre.'); }
-  maj({ serveur: 'connecté' });
-  let ferme = false, n = 0;
-  const liens = new Map(); // lien → connexion PeerJS
-  peer.on('connection', (conn) => {
-    const lien = { id: 'p' + (++n), fermer: () => { try { conn.close(); } catch { /* */ } } };
-    let ouvert = false, enCours = true;
-    const finEssai = () => { if (enCours) { enCours = false; clearTimeout(abandon); maj({ essais: Math.max(0, d.essais - 1) }); } };
-    maj({ essais: d.essais + 1, ice: 'new', chemin: '' });
-    suivre(conn.peerConnection, (o) => maj(o && { ice: o.ice || d.ice, chemin: o.chemin || d.chemin }), d);
-    // Tentative restée sans liaison (aucun chemin réseau) : fermée, pour ne pas en garder des dizaines.
+  const ms = M.attente * 1000;
+  let ferme = false, n = 0, peer = null, hub = null, suiviRelais = 0;
+  const liens = new Map(); // lien → connexion (PeerJS ou relais WebSocket : mêmes open, send, close, on('data'|'close'))
+
+  // Un téléphone qui se connecte, par WebRTC (relais = false) ou par le relais WebSocket (relais = true).
+  function brancher(conn, relais) {
+    const lien = { id: (relais ? 'w' : 'p') + (++n), fermer: () => { try { conn.close(); } catch { /* */ } } };
+    let ouvert = false, enCours = !relais;
+    const finEssai = () => { if (enCours) { enCours = false; maj({ essais: Math.max(0, d.essais - 1) }); } clearTimeout(abandon); };
+    const arrive = () => {
+      finEssai();
+      if (ferme) { lien.fermer(); return; }
+      ouvert = true; liens.set(lien, conn);
+      if (relais) maj({ chemin: 'websocket' });
+      cb.surArrivee(lien);
+    };
+    if (!relais) {
+      maj({ essais: d.essais + 1, ice: 'new', chemin: '' });
+      suivre(conn.peerConnection, (o) => maj(o && { ice: o.ice || d.ice, chemin: o.chemin || d.chemin }), d);
+      conn.on('open', arrive);
+    }
+    // Tentative restée sans liaison : fermée, pour ne pas en garder des dizaines. Par le relais, le téléphone frappe sur
+    // tous les serveurs en même temps et ne garde que le premier qui répond : les autres demandes restent muettes.
     const abandon = setTimeout(() => {
       if (ouvert || ferme) return;
       finEssai();
-      maj({ erreur: 'Un téléphone a trouvé la salle, mais aucun chemin réseau n\'a marché (réseau trop restrictif).' });
-      try { conn.close(); } catch { /* */ }
-    }, (cfg.manettes.connexion + 5) * 1000);
-    conn.on('open', () => { finEssai(); if (ferme) { conn.close(); return; } ouvert = true; liens.set(lien, conn); cb.surArrivee(lien); });
-    conn.on('data', (x) => { if (ouvert) cb.surMessage(lien, x); });
+      if (!relais) maj({ erreur: 'Un téléphone a trouvé la salle, mais aucun chemin réseau n\'a marché (réseau trop restrictif).' });
+      lien.fermer();
+    }, (M.connexion + 5) * 1000);
+    // Par le relais, le téléphone n'est compté arrivé qu'à son premier message (« salut », envoyé dès l'ouverture).
+    conn.on('data', (x) => { if (relais && (typeof x !== 'string' || ferme)) return; if (relais && !ouvert) arrive(); if (ouvert) cb.surMessage(lien, x); });
     const part = () => { finEssai(); if (!ouvert) return; ouvert = false; liens.delete(lien); cb.surDepart(lien); };
     conn.on('close', part);
-    conn.on('error', (e) => { maj({ erreur: texteErreurPeer(e) }); try { conn.close(); } catch { /* */ } part(); });
-  });
-  // Liaison au serveur de connexion perdue (Wi-Fi coupé un instant…) : les téléphones déjà là continuent (liaison directe),
-  // on se réinscrit pour que les nouveaux puissent encore venir.
-  peer.on('disconnected', () => {
-    if (ferme) return;
-    maj({ serveur: 'coupé' });
-    setTimeout(() => { if (!ferme && !peer.destroyed) try { peer.reconnect(); } catch { /* */ } }, 1500);
-  });
-  peer.on('open', () => { if (!ferme) maj({ serveur: 'connecté' }); }); // réinscrit
-  peer.on('error', (e) => { if (ferme) return; maj({ erreur: texteErreurPeer(e) }); if (cb.surErreur) cb.surErreur(e); });
+    conn.on('error', (e) => { if (!relais) maj({ erreur: texteErreurPeer(e) }); try { conn.close(); } catch { /* */ } part(); });
+  }
+
+  function brancherPeer(p) {
+    peer = p;
+    maj({ serveur: 'connecté' });
+    p.on('connection', (conn) => brancher(conn, false));
+    // Liaison au serveur de connexion perdue (Wi-Fi coupé un instant…) : les téléphones déjà là continuent (liaison
+    // directe ou relais), on se réinscrit pour que les nouveaux puissent encore venir.
+    p.on('disconnected', () => {
+      if (ferme) return;
+      maj({ serveur: 'coupé' });
+      setTimeout(() => { if (!ferme && !p.destroyed) try { p.reconnect(); } catch { /* */ } }, 1500);
+    });
+    p.on('open', () => { if (!ferme) maj({ serveur: 'connecté' }); }); // réinscrit
+    p.on('error', (e) => {
+      if (ferme) return;
+      maj({ erreur: texteErreurPeer(e) });
+      // Avec le relais prêt, les nouveaux téléphones peuvent encore venir : rien à annoncer.
+      if (cb.surErreur && !(hub && hub.mqs.length)) cb.surErreur(e);
+    });
+  }
+
+  // 1) Adresse PeerJS (WebRTC). Avec le relais, on n'attend le serveur PeerJS que relais.peerTele s : s'il est lent, la
+  //    salle s'ouvre par le relais et PeerJS se branche ensuite s'il finit par répondre (comme le mode en ligne).
+  let Peer = null, code = '', tard = null;
+  if (seul) maj({ serveur: 'non utilisé' });
+  else { try { Peer = await peerjs(); } catch (e) { maj({ serveur: 'injoignable', erreur: texteErreurPeer(e) }); if (!avecRelais) throw e; } }
+  if (Peer) {
+    for (let essai = 0; essai < 6; essai++) { // code déjà pris par une autre télé : on en tire un autre
+      code = nouveauCode(cfg);
+      const ouverture = ouvrirPeer(Peer, M.prefixe + code, ms, cfg);
+      const r = await Promise.race([ouverture.then((p) => ({ p }), (e) => ({ e })),
+        ...(avecRelais ? [pause(R.peerTele * 1000).then(() => ({ lent: true }))] : [])]);
+      if (r.p) { brancherPeer(r.p); break; }
+      if (r.lent) { tard = ouverture; break; }
+      if (r.e && r.e.type === 'unavailable-id') { code = ''; continue; }
+      maj({ serveur: 'injoignable', erreur: texteErreurPeer(r.e) });
+      if (!avecRelais) throw r.e;
+      break; // salle par le relais seul, avec ce code (libre sur le serveur PeerJS pour autant qu'on sache)
+    }
+    if (!code) { maj({ serveur: 'injoignable', erreur: 'Aucun code libre.' }); throw echec('Aucun code libre.'); }
+  }
+  if (!code) code = nouveauCode(cfg);
+  if (tard) {
+    tard.then((p) => { if (ferme) { try { p.destroy(); } catch { /* */ } return; } brancherPeer(p); },
+      (e) => { if (!ferme) maj({ serveur: 'injoignable', erreur: texteErreurPeer(e) }); });
+  }
+
+  // 2) Relais WebSocket : la télé écoute sur tous les serveurs du relais (RelayHub ne renonce jamais à un serveur).
+  if (avecRelais) {
+    const t0 = performance.now();
+    hub = new RelayHub(R.salle + code, (conn) => brancher(conn, true), null);
+    const etatRelais = () => {
+      if (ferme) return;
+      const k = hub.mqs.length;
+      const e = k ? 'connecté' : d.relais === 'connecté' || d.relais === 'coupé' ? 'coupé' : performance.now() - t0 > ms ? 'injoignable' : 'connexion';
+      if (e !== d.relais || k !== d.relaisServeurs) maj({ relais: e, relaisServeurs: k });
+    };
+    suiviRelais = setInterval(etatRelais, 500);
+    // Sans PeerJS, la salle n'existe que par le relais : on attend qu'au moins un de ses serveurs réponde.
+    if (!peer && !tard) {
+      while (!hub.mqs.length && performance.now() - t0 < ms) await pause(100);
+      etatRelais();
+      if (!hub.mqs.length) {
+        clearInterval(suiviRelais); hub.destroy();
+        maj({ relais: 'injoignable', erreur: d.erreur || 'Ni le serveur PeerJS ni le relais ne répondent.' });
+        throw echec('Ni le serveur de connexion ni le relais ne répondent.');
+      }
+    }
+  }
   return {
     code,
     envoyer(lien, texte) { const c = liens.get(lien); if (c && c.open) try { c.send(texte); } catch { /* */ } },
-    fermer() { ferme = true; for (const c of liens.values()) try { c.close(); } catch { /* */ } liens.clear(); try { peer.destroy(); } catch { /* */ } },
+    fermer() {
+      ferme = true; clearInterval(suiviRelais);
+      for (const c of liens.values()) try { c.close(); } catch { /* */ }
+      liens.clear();
+      try { peer && peer.destroy(); } catch { /* */ }
+      if (hub) hub.destroy();
+    },
   };
 }
 
+// ---------- Téléphone ----------
+const relaisRetenu = new Set(); // codes où la dernière liaison a dû passer par le relais : il est essayé tout de suite la fois suivante
+const rid = () => Math.random().toString(36).slice(2, 10);
+
 /**
- * Téléphone : connexion à la télé en cfg.manettes.connexion s AU PLUS (tout compris). Erreurs (champ type) :
- *   'serveur'     le serveur de connexion ne répond pas (pas d'internet ?)
- *   'introuvable' aucune télé n'a ouvert cette salle (code faux, salle fermée)
- *   'injoignable' la salle existe peut-être, mais la télé n'a pas répondu à temps
- *   'reseau'      la télé a répondu, mais aucun chemin réseau ne passe entre les deux (réseau trop restrictif)
+ * Téléphone : liaison par le relais WebSocket (le même protocole que relayConnect de js/online/relay.js, que la télé
+ * comprend avec RelayHub). Tous les serveurs du relais en même temps, une demande (identifiant) par serveur : le premier
+ * où la télé répond gagne ; les autres demandes sont retirées (« x »). Le diagnostic suit l'état (d.relais…).
+ * f = { surGagne(liaison), surInjoignable() } ; liaison = { envoyer(texte), fermer(), surMessage, surFermeture } (les deux
+ * derniers sont posés par l'appelant). → { arreter() }
  */
-async function rejoindrePeerjs(cfg, code, cb) {
-  const { d, maj } = diagnostic(cb, { salle: '' });
-  maj();
-  const t0 = performance.now(), total = cfg.manettes.connexion * 1000;
-  const reste = () => Math.max(300, total - (performance.now() - t0));
-  let Peer, peer;
-  try { Peer = await peerjs(); } catch (e) { maj({ serveur: 'injoignable', erreur: texteErreurPeer(e) }); throw echec('Le programme de connexion n\'a pas pu être chargé.', 'serveur'); }
-  try { peer = await ouvrirPeer(Peer, null, reste(), cfg); }
-  catch (e) { maj({ serveur: 'injoignable', erreur: texteErreurPeer(e) }); throw echec('Le serveur de connexion ne répond pas.', 'serveur'); }
-  maj({ serveur: 'connecté', salle: 'recherche' });
-  try {
-    const conn = await new Promise((ok, ko) => {
-      let fini = false;
-      const rate = (e) => { if (fini) return; fini = true; clearTimeout(minuteur); ko(e); };
-      const minuteur = setTimeout(() => rate(d.salle === 'trouvée'
-        ? echec('La télé a répondu, mais aucun chemin réseau ne passe entre le téléphone et la télé.', 'reseau')
-        : echec('La télé ne répond pas.', 'injoignable')), reste());
-      const c = peer.connect(cfg.manettes.prefixe + code, { serialization: 'raw', reliable: true });
-      suivre(c.peerConnection, (o) => {
-        maj(o);
-        if (o && o.ice === 'failed') rate(echec('Aucun chemin réseau ne passe entre le téléphone et la télé.', 'reseau'));
-      }, d);
-      c.on('open', () => { if (fini) return; fini = true; clearTimeout(minuteur); ok(c); });
-      c.on('error', (e) => { maj({ erreur: texteErreurPeer(e) }); rate(echec('Connexion à la télé impossible.', 'reseau')); });
-      peer.on('error', (e) => {
-        maj({ erreur: texteErreurPeer(e) });
-        if (e && e.type === 'peer-unavailable') { maj({ salle: 'introuvable' }); rate(echec('Aucune télé avec ce code.', 'introuvable')); }
-        else if (e && /network|server|socket/.test(String(e.type))) { maj({ serveur: 'injoignable' }); rate(echec('Liaison au serveur de connexion perdue.', 'serveur')); }
+function relaisTelephone(cfg, code, maj, d, f) {
+  const R = cfg.manettes.relais, sujet = relayBase(R.salle + code), serveurs = relayServers();
+  const cles = newKeys(); // chiffrement de bout en bout (ECDH + AES-GCM), absent hors https : en clair
+  const essais = [];
+  let fini = false, rates = 0;
+  maj({ relais: 'connexion', relaisServeurs: 0, relaisTotal: serveurs.length });
+  const retirer = (e) => {
+    clearInterval(e.frappe);
+    if (e.mq && e.joint) { try { e.mq.publish(sujet + '/h', JSON.stringify({ c: e.cid, t: 'x' })); } catch { /* */ } setTimeout(() => e.mq.close(), 300); }
+    else if (e.mq) e.mq.close();
+  };
+  for (const srv of serveurs) {
+    const e = { cid: rid() + rid(), mq: new Mqtt(srv), joint: false, repondu: false, frappe: 0 };
+    essais.push(e);
+    e.mq.connect(5000).then(async () => {
+      if (fini) { e.mq.close(); return; }
+      e.joint = true;
+      maj({ relaisServeurs: d.relaisServeurs + 1, relais: d.relais === 'connexion' ? 'recherche' : d.relais });
+      const k = await cles;
+      if (fini) { retirer(e); return; }
+      e.mq.subscribe(sujet + '/c/' + e.cid, async (txt) => {
+        let m; try { m = JSON.parse(txt); } catch { return; }
+        if (m.t === 'ok') {
+          if (e.repondu || fini) return; // réponse répétée (on a frappé plusieurs fois)
+          e.repondu = true; clearInterval(e.frappe);
+          let ch = null;
+          if (k && typeof m.k === 'string') { try { ch = cipher(await sharedKey(k, m.k, R.salle + code + '/' + e.cid)); } catch { return; } }
+          if (fini) { retirer(e); return; }
+          gagner(e, ch);
+        } else if (e.liaison && !e.ferme) {
+          if (m.t === 'x') e.fermer(); // la télé a fermé la liaison
+          else if (m.t === 'e' && e.ch && typeof m.i === 'string' && typeof m.d === 'string') e.ch.open(m.i, m.d, (x) => { if (!e.ferme && typeof x === 'string') e.liaison.surMessage(x); });
+          else if (m.t === 'd' && !e.ch && typeof m.d === 'string') e.liaison.surMessage(m.d);
+        }
       });
-      peer.on('disconnected', () => { if (!fini) maj({ serveur: 'coupé' }); });
+      // On frappe à la porte (après la prise en compte de l'abonnement), puis régulièrement : une télé qui vient d'ouvrir
+      // sa salle n'entend que les demandes faites après son arrivée.
+      const bonjour = JSON.stringify({ c: e.cid, t: 'open', ...(k ? { k: k.pub } : {}) });
+      setTimeout(() => { if (!e.repondu && !fini) e.mq.publish(sujet + '/h', bonjour); }, 250);
+      e.frappe = setInterval(() => { if (!e.repondu && !fini) e.mq.publish(sujet + '/h', bonjour); }, R.frappe * 1000);
+    }).catch(() => {
+      if (fini) return;
+      if (++rates === serveurs.length) { maj({ relais: 'injoignable' }); f.surInjoignable(); }
     });
-    maj({ salle: 'trouvée' });
-    let fini = false;
-    const fin = () => { if (fini) return; fini = true; try { peer.destroy(); } catch { /* */ } cb.surFermeture(); };
-    conn.on('data', (x) => { if (!fini) cb.surMessage(x); });
-    conn.on('close', fin);
-    conn.on('error', fin);
-    return {
-      envoyer(texte) { if (!fini && conn.open) try { conn.send(texte); } catch { /* */ } },
-      fermer() { fini = true; try { conn.close(); } catch { /* */ } try { peer.destroy(); } catch { /* */ } },
+  }
+  function gagner(e, ch) {
+    fini = true;
+    for (const x of essais) if (x !== e) retirer(x);
+    e.ch = ch; e.ferme = false;
+    const sortant = sujet + '/h';
+    e.fermer = () => { // fin de liaison vue d'ici (serveur perdu, télé qui ferme) : prévient l'appelant une fois
+      if (e.ferme) return; e.ferme = true; clearInterval(e.frappe);
+      try { e.mq.close(); } catch { /* */ }
+      if (e.liaison.surFermeture) e.liaison.surFermeture();
     };
-  } catch (e) { try { peer.destroy(); } catch { /* */ } throw e; }
+    e.mq.onclose = () => e.fermer();
+    e.liaison = {
+      surMessage: () => {}, surFermeture: null,
+      envoyer(texte) {
+        if (e.ferme) return;
+        if (e.ch) e.ch.seal(texte, (i, dd) => { if (!e.ferme) e.mq.publish(sortant, JSON.stringify({ c: e.cid, t: 'e', i, d: dd })); });
+        else e.mq.publish(sortant, JSON.stringify({ c: e.cid, t: 'd', d: texte }));
+      },
+      fermer() { // fermée par l'appelant : on prévient la télé (après les messages en cours de chiffrement), sans rappel
+        if (e.ferme) return; e.ferme = true;
+        const fin = () => { try { e.mq.publish(sortant, JSON.stringify({ c: e.cid, t: 'x' })); } catch { /* */ } setTimeout(() => e.mq.close(), 300); };
+        if (e.ch) e.ch.after(fin); else fin();
+      },
+    };
+    maj({ relais: 'trouvée' });
+    f.surGagne(e.liaison);
+  }
+  return { arreter() { if (fini) return; fini = true; for (const x of essais) retirer(x); } };
+}
+
+/**
+ * Téléphone : connexion à la télé en cfg.manettes.connexion s AU PLUS (tout compris), par WebRTC (PeerJS) ou par le
+ * relais WebSocket (§47). Erreurs (champ type) :
+ *   'serveur'     ni le serveur de connexion ni le relais ne répondent (pas d'internet ?)
+ *   'introuvable' aucune télé n'a ouvert cette salle (code faux, salle fermée) : le serveur PeerJS le dit, et la télé
+ *                 n'a pas répondu non plus sur le relais en relais.introuvable s
+ *   'injoignable' la salle existe peut-être, mais la télé n'a pas répondu à temps
+ *   'reseau'      la télé a répondu, mais aucun chemin réseau ne passe entre les deux (ni WebRTC, ni le relais)
+ */
+function rejoindrePeerjs(cfg, code, cb) {
+  const M = cfg.manettes, R = M.relais || {}, avecRelais = relaisActif(cfg), seul = avecRelais && relaisSeul();
+  const { d, maj } = diagnostic(cb, { salle: '', seul, ...(seul ? { serveur: 'non utilisé' } : {}) });
+  maj();
+  const t0 = performance.now(), total = M.connexion * 1000;
+  const reste = () => Math.max(300, total - (performance.now() - t0));
+  return new Promise((ok, ko) => {
+    let fini = false, peer = null, rel = null, tRelais = 0, tIntrouvable = 0;
+    let direct = seul ? 'aucun' : 'essai'; // WebRTC : 'essai' en cours, sinon la cause de son échec
+    const minuteur = setTimeout(() => conclure(), total);
+    const nettoyer = () => { clearTimeout(minuteur); clearTimeout(tRelais); clearTimeout(tIntrouvable); };
+    const fermerDirect = () => { try { peer && peer.destroy(); } catch { /* */ } peer = null; };
+
+    function conclure() {
+      if (fini) return;
+      fini = true; nettoyer(); fermerDirect(); if (rel) rel.arreter();
+      if (direct === 'introuvable') { maj({ salle: 'introuvable' }); ko(echec('Aucune télé avec ce code.', 'introuvable')); }
+      else if (d.salle === 'trouvée' || direct === 'reseau') ko(echec('La télé a répondu, mais aucun chemin réseau ne passe entre le téléphone et la télé.', 'reseau'));
+      else if ((direct === 'serveur' || direct === 'aucun') && (!rel || d.relais === 'injoignable')) ko(echec('Le serveur de connexion ne répond pas.', 'serveur'));
+      else ko(echec('La télé ne répond pas.', 'injoignable'));
+    }
+    // Les deux chemins ont échoué (ou WebRTC seul, sans relais) : inutile d'attendre la fin du délai.
+    const verifier = () => { if (!fini && direct !== 'essai' && (!avecRelais || (rel && d.relais === 'injoignable'))) conclure(); };
+    function lancerRelais() {
+      if (rel || fini || !avecRelais) return;
+      rel = relaisTelephone(cfg, code, maj, d, {
+        surGagne: (liaison) => {
+          if (fini) { liaison.fermer(); return; }
+          fini = true; nettoyer(); fermerDirect();
+          relaisRetenu.add(code);
+          maj({ salle: 'trouvée', chemin: 'websocket' });
+          liaison.surMessage = (x) => cb.surMessage(x);
+          let ferme = false;
+          liaison.surFermeture = () => { if (ferme) return; ferme = true; cb.surFermeture(); };
+          ok({ relais: true, envoyer: (t) => { if (!ferme) liaison.envoyer(t); }, fermer: () => { ferme = true; liaison.fermer(); } });
+        },
+        surInjoignable: verifier,
+      });
+    }
+    function echecDirect(type) {
+      if (fini || direct !== 'essai') return;
+      direct = type; fermerDirect();
+      if (!avecRelais) { conclure(); return; }
+      lancerRelais(); // WebRTC a échoué : le relais tout de suite
+      // « Aucune télé avec ce code » du serveur PeerJS : la télé n'a peut-être que le relais (serveur PeerJS en panne de
+      // son côté) ; on lui laisse relais.introuvable s pour répondre avant de le dire.
+      if (type === 'introuvable') tIntrouvable = setTimeout(conclure, R.introuvable * 1000);
+      verifier();
+    }
+
+    // Relais : tout de suite si la liaison précédente avec cette salle a dû passer par lui (ou s'il est imposé), sinon
+    // après relais.direct s si WebRTC n'a encore rien ouvert.
+    if (avecRelais) { if (seul || relaisRetenu.has(code)) lancerRelais(); else tRelais = setTimeout(lancerRelais, R.direct * 1000); }
+    if (seul) return;
+
+    (async () => {
+      let Peer;
+      try { Peer = await peerjs(); } catch (e) { maj({ serveur: 'injoignable', erreur: texteErreurPeer(e) }); echecDirect('serveur'); return; }
+      if (fini) return;
+      let p;
+      try { p = await ouvrirPeer(Peer, null, reste(), cfg); }
+      catch (e) { if (!fini) { maj({ serveur: 'injoignable', erreur: texteErreurPeer(e) }); echecDirect('serveur'); } return; }
+      if (fini) { try { p.destroy(); } catch { /* */ } return; }
+      peer = p;
+      maj({ serveur: 'connecté', salle: 'recherche' });
+      const c = p.connect(M.prefixe + code, { serialization: 'raw', reliable: true });
+      suivre(c.peerConnection, (o) => { if (fini) return; maj(o); if (o && o.ice === 'failed') echecDirect('reseau'); }, d);
+      c.on('open', () => {
+        if (fini) { try { c.close(); } catch { /* */ } return; }
+        fini = true; nettoyer(); if (rel) rel.arreter();
+        relaisRetenu.delete(code);
+        maj({ salle: 'trouvée' });
+        let ferme = false;
+        const fin = () => { if (ferme) return; ferme = true; try { p.destroy(); } catch { /* */ } cb.surFermeture(); };
+        c.on('data', (x) => { if (!ferme) cb.surMessage(x); });
+        c.on('close', fin);
+        c.on('error', fin);
+        ok({
+          envoyer(texte) { if (!ferme && c.open) try { c.send(texte); } catch { /* */ } },
+          fermer() { ferme = true; try { c.close(); } catch { /* */ } try { p.destroy(); } catch { /* */ } },
+        });
+      });
+      c.on('error', (e) => { if (fini) return; maj({ erreur: texteErreurPeer(e) }); echecDirect('reseau'); });
+      p.on('error', (e) => {
+        if (fini) return;
+        maj({ erreur: texteErreurPeer(e) });
+        if (e && e.type === 'peer-unavailable') { if (!rel || d.relais !== 'trouvée') maj({ salle: 'introuvable' }); echecDirect('introuvable'); }
+        else if (e && /network|server|socket/.test(String(e.type))) { maj({ serveur: 'injoignable' }); echecDirect('serveur'); }
+      });
+      p.on('disconnected', () => { if (!fini) maj({ serveur: 'coupé' }); });
+    })();
+  });
 }
 
 // ---------- BroadcastChannel (tests : même navigateur, sans réseau) ----------
