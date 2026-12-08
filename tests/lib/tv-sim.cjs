@@ -24,8 +24,9 @@ async function tvSim({ width = 1280, height = 720 } = {}) {
     const ids = ['A', 'B', 'C', 'D', 'E', 'F'].slice(0, n);
     const names = { A: 'Alice', B: 'Bob', C: 'Chloé', D: 'David', E: 'Emma', F: 'Farid' };
     const room = { host: 'A', code: 'ABCD', tvHost: true, players: ids.map((pid) => ({ pid, name: names[pid], score: 0, on: true })) };
-    const api = { now: () => Date.now(), relay() {}, sendTo() {}, toastAll() {} };
     const H = { G, room, s: null, log: [] };
+    // Comme Host.relay : la télé ne reçoit ce qui est relayé que si le module a tvRelay (ex. réactions du Téléphone dessiné).
+    const api = { now: () => Date.now(), relay(op) { if (G.tvRelay) queueMicrotask(() => { try { H.ui.onDraw(op); } catch (e) { H.log.push('DRAW ' + e.message); } }); }, sendTo() {}, toastAll() {} };
     window.__tv = H;
     H.s = G.init(room, { ...G.defaults, ...settings }, api);
     H.ui = createTvUi(document.getElementById('app'), { now: () => Date.now(), joinUrl: (c) => location.origin + '/#/join/' + c, qr: () => {} });

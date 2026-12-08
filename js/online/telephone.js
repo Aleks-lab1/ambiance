@@ -1,18 +1,51 @@
 // Téléphone dessiné : écrire → dessiner → deviner → dessiner… puis on révèle chaque chaîne.
 // Chaque joueur traite une chaîne différente à chaque manche, il ne voit que l'étape précédente.
+// Les dessins voyagent sous forme de traits (journal de canvas.js) : à la révélation, ils se retracent sous les yeux.
+// Défis (réglage) : certaines manches de dessin ont une contrainte (éclair, une couleur, un seul trait, à l'aveugle…).
+// Réactions pendant la révélation : relayées à tous (api.relay, tvRelay) sans renvoyer la vue (les dessins y sont).
 import { h, uid, shuffle, pick, seg, setText } from '../ui.js';
-import { createBoard, createTools } from '../canvas.js';
+import { icon } from '../icons.js';
+import { createBoard, createTools, validLog, cleanLog, replayInto, logToCanvas } from '../canvas.js';
 import { sfx, buzz } from '../sfx.js';
+import { TV_PID, tvTimer, tvWho, tvSay } from './kit.js';
 import PROMPTS from '../data/telephone.js';
 
 const GRACE_MS = 4000;
 const MAX_ROUNDS = 8;
 const kindOf = (r) => (r === 0 ? 'write' : r % 2 === 1 ? 'draw' : 'guess');
 const player = (room, pid) => room.players.find((p) => p.pid === pid);
+const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+export const DEFIS = [
+  { id: 'eclair', name: '⚡ Éclair', desc: '20 secondes pour dessiner !' },
+  { id: 'couleur', name: '🎨 Une seule couleur', desc: 'Tout le dessin avec cette couleur (et la gomme).' },
+  { id: 'trait', name: '✍️ D\'un seul trait', desc: 'Sans lever le doigt : un seul trait !' },
+  { id: 'aveugle', name: '🙈 À l\'aveugle', desc: 'Tu ne vois pas ce que tu dessines…' },
+  { id: 'miroir', name: '↔️ Miroir', desc: 'Tout ce que tu dessines apparaît aussi en miroir.' },
+  { id: 'gros', name: '🖌️ Gros pinceau', desc: 'Seulement un très gros pinceau.' },
+];
+const DEFI_COLORS = ['#e53935', '#1e63d6', '#43a047', '#6b3fd1', '#ff7a1a', '#e84aa3'];
+const ECLAIR_S = 20;
+
+export const REACTS = [
+  { id: 'rire', icon: 'smiley', color: '#ffb020', label: 'Mort de rire' },
+  { id: 'feu', icon: 'fire', color: '#ff6a1a', label: 'Génial' },
+  { id: 'bravo', icon: 'hands-clapping', color: '#2ea8ff', label: 'Bravo' },
+  { id: 'choc', icon: 'smiley-x-eyes', color: '#9a5cff', label: 'Choqué' },
+  { id: 'coeur', icon: 'heart', color: '#ff4d6d', label: 'J\'adore' },
+  { id: 'mort', icon: 'skull', color: '#64748b', label: 'Mort' },
+];
+const REACT_IDS = new Set(REACTS.map((r) => r.id));
 
 function chainFor(s, pid, r) {
   const i = s.order.indexOf(pid);
   return i < 0 ? -1 : (((i - r) % s.N) + s.N) % s.N;
+}
+/** Joueur qui reçoit, à la manche suivante, ce que pid fait à cette manche (null à la dernière manche). */
+function nextOf(s, pid) {
+  const c = chainFor(s, pid, s.round);
+  if (c < 0 || s.round + 1 >= s.R) return null;
+  return s.order[(c + s.round + 1) % s.N];
 }
 
 function sendInput(s, pid, api) {
@@ -20,7 +53,7 @@ function sendInput(s, pid, api) {
   const c = chainFor(s, pid, s.round);
   if (c < 0) return;
   const prev = s.round > 0 ? s.chains[c].items[s.round - 1] : null;
-  api.sendTo(pid, { t: 'tel', gid: s.gid, round: s.round, kind: s.kind, input: prev ? { kind: prev.kind, content: prev.content, missing: !!prev.missing, by: prev.by } : null });
+  api.sendTo(pid, { t: 'tel', gid: s.gid, round: s.round, kind: s.kind, defi: s.defi || null, input: prev ? { kind: prev.kind, content: prev.content, missing: !!prev.missing, by: prev.by } : null });
 }
 
 function fillMissing(s) {
@@ -33,11 +66,26 @@ function fillMissing(s) {
   }
 }
 
+function pickDefi(s) {
+  const mode = s.st.defis || 'non';
+  if (mode === 'non') return null;
+  const drawsLeft = Array.from({ length: s.R - s.round }, (_, k) => kindOf(s.round + k)).filter((k) => k === 'draw').length;
+  const go = mode === 'toujours' || Math.random() < 0.4 || (!s.hadDefi && drawsLeft <= 1);
+  if (!go) return null;
+  const list = DEFIS.filter((d) => d.id !== s.lastDefi && !(d.id === 'eclair' && s.st.drawTime <= ECLAIR_S));
+  const d = pick(list);
+  s.hadDefi = true;
+  s.lastDefi = d.id;
+  return d.id === 'couleur' ? { id: d.id, c: pick(DEFI_COLORS) } : { id: d.id };
+}
+
 function startRound(room, s, api) {
   s.round++;
-  if (s.round >= s.R) { s.phase = 'reveal'; s.rc = 0; s.rs = 0; return; }
+  if (s.round >= s.R) { s.phase = 'reveal'; s.rc = 0; s.rs = 0; s.defi = null; return; }
   s.kind = kindOf(s.round);
-  s.deadline = Date.now() + (s.kind === 'draw' ? s.st.drawTime : s.st.writeTime) * 1000;
+  s.defi = s.kind === 'draw' ? pickDefi(s) : null;
+  const sec = s.kind === 'draw' ? (s.defi && s.defi.id === 'eclair' ? ECLAIR_S : s.st.drawTime) : s.st.writeTime;
+  s.deadline = Date.now() + sec * 1000;
   s.done = {};
   for (const pid of s.order) sendInput(s, pid, api);
 }
@@ -46,24 +94,210 @@ function everyoneDone(room, s) {
   return s.order.every((pid) => s.done[pid] || !(player(room, pid) && player(room, pid).on));
 }
 
+const defiOf = (id) => DEFIS.find((d) => d.id === id);
+const isLog = (c) => Array.isArray(c);
+const emptyDraw = (it) => !it || it.missing || it.content == null || (isLog(it.content) && !it.content.length);
+
+/** Bandeau du défi de la manche (téléphone et télé). */
+function defiBanner(defi, big = false) {
+  const d = defi && defiOf(defi.id);
+  if (!d) return null;
+  return h('div', { class: 'tel-defi' + (big ? ' big' : '') },
+    h('span', { class: 'tel-defi-k' }, 'Défi'),
+    h('b', null, d.name),
+    h('span', null, d.desc),
+    defi.c ? h('i', { class: 'tel-defi-c', style: { background: defi.c } }) : null);
+}
+
+/** Couche où s'envolent les réactions. */
+function flyLayer(cls = '') {
+  const el = h('div', { class: 'tel-fly ' + cls, 'aria-hidden': 'true' });
+  return {
+    el,
+    go(r, name) {
+      const R = REACTS.find((x) => x.id === r);
+      if (!R || el.childElementCount > 40) return;
+      const f = h('div', {
+        class: 'tel-r',
+        style: { left: (6 + Math.random() * 84) + '%', color: R.color, '--dx': ((Math.random() - 0.5) * 90) + 'px', '--rot': ((Math.random() - 0.5) * 50) + 'deg' },
+      }, icon(R.icon), name ? h('span', null, name) : null);
+      el.append(f);
+      setTimeout(() => f.remove(), calm() ? 900 : 2300);
+    },
+  };
+}
+
+/** Texte qui s'écrit lettre par lettre. */
+function typeText(el, text, animate) {
+  if (!animate || calm()) { setText(el, text); return { finish() {} }; }
+  let i = 0;
+  const step = Math.max(14, Math.min(40, 1400 / Math.max(1, text.length)));
+  el.textContent = '';
+  const iv = setInterval(() => {
+    i++;
+    el.textContent = text.slice(0, i);
+    if (i >= text.length) { clearInterval(iv); setText(el, text); }
+  }, step);
+  return { finish() { clearInterval(iv); setText(el, text); } };
+}
+
+/** Dessin d'une étape : rejoué (animate) ou affiché d'un coup. → { el, player } */
+function drawingEl(content, animate) {
+  if (typeof content === 'string') return { el: h('img', { class: 'tel-img', src: content, alt: 'Dessin' }), player: null };
+  const board = createBoard({ editable: false });
+  board.el.classList.add('tel-board');
+  const player = replayInto(board, content || [], { ms: animate ? null : 0 });
+  if (animate) { sfx.scribble(); player.done.then(() => sfx.pop()); }
+  return { el: board.el, player, board };
+}
+
+// ---------- Image d'une chaîne (à enregistrer ou partager) ----------
+function wrapLines(ctx, text, maxW) {
+  const words = String(text).split(/\s+/);
+  const lines = [];
+  let line = '';
+  for (const w of words) {
+    const t = line ? line + ' ' + w : w;
+    if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+function roundRect(ctx, x, y, w, hh, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + hh, r); ctx.arcTo(x + w, y + hh, x, y + hh, r);
+  ctx.arcTo(x, y + hh, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+export function chainImage(title, steps) {
+  const Wd = 900, pad = 40, inner = Wd - pad * 2;
+  const font = (px, w = 700) => `${w} ${px}px Fredoka, system-ui, sans-serif`;
+  const probe = document.createElement('canvas').getContext('2d');
+  const blocks = steps.map((st) => {
+    if (st.kind === 'draw') return { st, hh: 40 + (inner * 3) / 4 };
+    probe.font = font(34);
+    const lines = wrapLines(probe, '« ' + st.text + ' »', inner - 48);
+    return { st, lines, hh: 40 + 32 + lines.length * 44 };
+  });
+  const head = 150;
+  const H = head + blocks.reduce((a, b) => a + b.hh + 26, 0) + 40;
+  const c = document.createElement('canvas');
+  c.width = Wd; c.height = H;
+  const ctx = c.getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, Wd, H);
+  grad.addColorStop(0, '#e9fff6'); grad.addColorStop(1, '#f3ffe0');
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, Wd, H);
+  const band = ctx.createLinearGradient(0, 0, Wd, 0);
+  band.addColorStop(0, '#00b09b'); band.addColorStop(1, '#96c93d');
+  ctx.fillStyle = band; ctx.fillRect(0, 0, Wd, 120);
+  ctx.fillStyle = '#fff'; ctx.font = font(46); ctx.textBaseline = 'middle';
+  ctx.fillText(title, pad, 52);
+  ctx.font = font(22, 600); ctx.globalAlpha = 0.9;
+  ctx.fillText('Téléphone dessiné · Ambiance', pad, 94);
+  ctx.globalAlpha = 1;
+  let y = head;
+  for (const b of blocks) {
+    ctx.fillStyle = '#5b5873'; ctx.font = font(24, 600); ctx.textBaseline = 'top';
+    ctx.fillText(b.st.label, pad, y);
+    const top = y + 40;
+    ctx.save();
+    ctx.shadowColor = 'rgba(30, 20, 60, .18)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
+    roundRect(ctx, pad, top, inner, b.hh - 40, 22); ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.restore();
+    if (b.st.kind === 'draw') {
+      ctx.save(); roundRect(ctx, pad, top, inner, b.hh - 40, 22); ctx.clip();
+      if (b.st.image) ctx.drawImage(b.st.image, pad, top, inner, b.hh - 40);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = '#1d1440'; ctx.font = font(34); ctx.textAlign = 'center';
+      b.lines.forEach((l, k) => ctx.fillText(l, Wd / 2, top + 22 + k * 44));
+      ctx.textAlign = 'left';
+    }
+    y += b.hh + 26;
+  }
+  return c;
+}
+
+async function loadImg(src) {
+  const im = new Image();
+  im.src = src;
+  try { await im.decode(); } catch { /* */ }
+  return im;
+}
+
+async function shareChain(title, items, nameOf) {
+  const steps = [];
+  for (const it of items) {
+    if (!it) continue;
+    const name = nameOf(it.by);
+    if (it.kind === 'draw') {
+      if (emptyDraw(it)) { steps.push({ kind: 'write', label: name + ' n\'a rien dessiné', text: '…' }); continue; }
+      const image = typeof it.content === 'string' ? await loadImg(it.content) : logToCanvas(it.content);
+      steps.push({ kind: 'draw', label: name + ' a dessiné :', image });
+    } else steps.push({ kind: 'write', label: name + (it.kind === 'write' ? ' a écrit :' : ' a cru voir :'), text: it.content });
+  }
+  const canvas = chainImage(title, steps);
+  const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
+  const file = new File([blob], title.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-') + '.png', { type: 'image/png' });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title }); return 'share'; }
+  } catch (e) { if (e && e.name === 'AbortError') return 'cancel'; }
+  const a = h('a', { href: URL.createObjectURL(blob), download: file.name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  return 'download';
+}
+
+/** Restrictions de la planche pour un défi. */
+function applyDefi(board, defi) {
+  if (!defi) return;
+  if (defi.id === 'couleur') board.restrict({ palette: [defi.c] });
+  if (defi.id === 'trait') board.restrict({ maxActions: 1 });
+  if (defi.id === 'aveugle') board.restrict({ blind: true });
+  if (defi.id === 'miroir') board.restrict({ mirror: true });
+  if (defi.id === 'gros') { board.tool.w = 36; board.restrict({ minW: 30 }); }
+}
+
+/** Pastilles des joueurs (vert = a fini), gardées d'une mise à jour à l'autre. */
+function chipsView() {
+  const el = h('div', { class: 'tel-chips' });
+  const left = h('p', { class: 'tel-left muted small' });
+  const chips = new Map();
+  return {
+    el, left,
+    set(v, nameOf) {
+      const done = new Set(v.doneList || []);
+      for (const [pid, c] of chips) if (!v.players.includes(pid)) { c.remove(); chips.delete(pid); }
+      for (const pid of v.players) {
+        let c = chips.get(pid);
+        if (!c) { c = h('span', { class: 'tel-chip' }, h('i'), h('span', null, nameOf(pid))); chips.set(pid, c); el.append(c); }
+        if (c.classList.contains('done') !== done.has(pid)) { c.classList.toggle('done', done.has(pid)); if (done.has(pid)) { c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); } }
+      }
+      const rest = v.players.filter((p) => !done.has(p) && (v.online || v.players).includes(p));
+      setText(left, rest.length === 0 ? 'Tout le monde a fini !' : rest.length <= 2 ? `Plus que ${rest.map(nameOf).join(' et ')}…` : `${rest.length} joueurs n'ont pas encore fini`);
+    },
+  };
+}
+
 export default {
   id: 'telephone',
   name: 'Téléphone dessiné',
   short: 'Écris, dessine, devine',
   emoji: '📞',
   minPlayers: 3,
-  defaults: { drawTime: 80, writeTime: 40 },
+  tvRelay: true, // seulement pour les réactions de la révélation (rien de privé ne passe par le relais)
+  defaults: { drawTime: 80, writeTime: 40, defis: 'parfois' },
 
   settingsForm(st, set) {
     return h('div', { class: 'col' },
       h('label', { class: 'field' }, 'Temps pour dessiner', seg([60, 80, 100, 120].map((n) => ({ value: n, label: n + ' s' })), st.drawTime, (v) => set({ drawTime: v }))),
       h('label', { class: 'field' }, 'Temps pour écrire', seg([30, 40, 60].map((n) => ({ value: n, label: n + ' s' })), st.writeTime, (v) => set({ writeTime: v }))),
-      h('p', { class: 'muted tiny' }, `Une partie dure autant de manches qu'il y a de joueurs (${MAX_ROUNDS} maximum).`));
+      h('label', { class: 'field' }, 'Défis de dessin', seg([{ value: 'non', label: 'Aucun' }, { value: 'parfois', label: 'De temps en temps' }, { value: 'toujours', label: 'À chaque dessin' }], st.defis || 'non', (v) => set({ defis: v }))),
+      h('p', { class: 'muted tiny' }, `Une partie dure autant de manches qu'il y a de joueurs (${MAX_ROUNDS} maximum). Défis : éclair, une seule couleur, d'un seul trait, à l'aveugle, miroir, gros pinceau.`));
   },
 
   init(room, st, api) {
     const order = shuffle(room.players.filter((p) => p.on).map((p) => p.pid));
-    const s = { gid: uid(), st, order, N: order.length, R: Math.min(order.length, MAX_ROUNDS), round: -1, phase: 'play', chains: order.map((owner) => ({ owner, items: [] })) };
+    const s = { gid: uid(), st, order, N: order.length, R: Math.min(order.length, MAX_ROUNDS), round: -1, phase: 'play', chains: order.map((owner) => ({ owner, items: [] })), defi: null, rl: {} };
     startRound(room, s, api);
     return s;
   },
@@ -72,7 +306,10 @@ export default {
     if (a.type === 'submit' && s.phase === 'play' && a.round === s.round && s.order.includes(pid) && !s.done[pid]) {
       let content = a.content;
       if (s.kind === 'draw') {
-        if (typeof content !== 'string' || !content.startsWith('data:image/') || content.length > 450000) return false;
+        if (Array.isArray(content)) {
+          if (!validLog(content)) return false;
+          content = cleanLog(content);
+        } else if (typeof content !== 'string' || !content.startsWith('data:image/') || content.length > 450000) return false;
       } else {
         content = String(content || '').replace(/\s+/g, ' ').trim().slice(0, 120) || pick(PROMPTS);
       }
@@ -85,6 +322,14 @@ export default {
       s.rs++;
       if (s.rs >= s.R) { s.rc++; s.rs = 0; if (s.rc >= s.N) s.phase = 'end'; }
       return true;
+    }
+    if (a.type === 'react' && (s.phase === 'reveal' || s.phase === 'end') && REACT_IDS.has(a.r) && player(room, pid)) {
+      const now = Date.now();
+      if (!s.rl) s.rl = {};
+      if (now - (s.rl[pid] || 0) < 150) return false;
+      s.rl[pid] = now;
+      if (api && api.relay) api.relay({ k: 'tel-r', r: a.r, by: pid }, pid);
+      return false;
     }
     if (a.type === 'skip' && pid === room.host && s.phase === 'play') { fillMissing(s); startRound(room, s, api); return true; }
     return false;
@@ -103,11 +348,14 @@ export default {
 
   view(room, s, pid) {
     const online = s.order.filter((p) => player(room, p) && player(room, p).on);
+    const inGame = s.order.includes(pid);
     const v = {
-      gid: s.gid, phase: s.phase, round: s.round, R: s.R, N: s.N, kind: s.kind, deadline: s.deadline,
-      inGame: s.order.includes(pid), myDone: !!(s.done && s.done[pid]),
+      gid: s.gid, phase: s.phase, round: s.round, R: s.R, N: s.N, kind: s.kind, deadline: s.deadline, defi: s.phase === 'play' ? s.defi || null : null,
+      inGame, myDone: !!(s.done && s.done[pid]), players: s.order, online,
       done: s.done ? Object.keys(s.done).length : 0, total: online.length,
+      doneList: s.phase === 'play' && s.done ? s.order.filter((p) => s.done[p]) : [],
     };
+    if (s.phase === 'play' && inGame) v.next = nextOf(s, pid);
     if (s.phase === 'reveal') {
       const ch = s.chains[s.rc];
       v.reveal = { rc: s.rc, rs: s.rs, owner: ch.owner, item: ch.items[s.rs] || null };
@@ -115,11 +363,13 @@ export default {
     return v;
   },
 
+  tv(room, s) { return this.view(room, s, TV_PID); },
+
   mount(root, g) {
-    const box = h('div', { class: 'col' });
-    root.append(box);
+    const box = h('div', { class: 'col tel' });
+    const fly = flyLayer();
+    root.append(box, fly.el);
     let v = null;
-    let room = null;
     const inputs = {};
     let builtKey = null;
     let board = null;
@@ -128,10 +378,14 @@ export default {
     let timerEl = null;
     let submitFn = null;
     const sent = {};
-    let chainKey = null;
-    let chainItems = [];
-    let lastPhase = null;
     let lastTick = null;
+    let chips = null;
+    let mine = null; // ce que je viens d'envoyer (affiché pendant l'attente)
+    // Révélation : éléments gardés d'une mise à jour à l'autre.
+    const store = {}; // rc → [items]
+    let rev = null;
+    let players = [];
+    let lastReact = 0;
 
     const iv = setInterval(() => {
       if (!v || v.phase !== 'play' || !timerEl) return;
@@ -141,40 +395,47 @@ export default {
       if (sec <= 5 && sec > 0 && sec !== lastTick && submitFn) { lastTick = sec; sfx.tick(); }
     }, 250);
 
-    function exportDrawing() {
-      const c = document.createElement('canvas');
-      c.width = 400; c.height = 300;
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 400, 300);
-      ctx.drawImage(board.canvas, 0, 0, 400, 300);
-      return c.toDataURL('image/jpeg', 0.72);
-    }
-
     function head(label) {
       timerEl = h('span', { class: 'pill timer-num', style: { fontSize: '15px' } });
       progress = h('span', { class: 'pill' });
       return h('div', { class: 'row' }, h('span', { class: 'pill' }, label), h('div', { class: 'grow' }), progress, timerEl);
     }
+    function setProgress() {
+      if (progress) setText(progress, `✅ ${v.done}/${v.total}`);
+      if (chips) chips.set(v, g.nameOf);
+    }
 
-    function setProgress() { if (progress) setText(progress, `✅ ${v.done}/${v.total}`); }
+    function react(r) {
+      const now = Date.now();
+      if (now - lastReact < 150) return;
+      lastReact = now;
+      fly.go(r, null);
+      sfx.pop(); buzz(8);
+      g.send({ type: 'react', r });
+    }
+    const reactBar = () => h('div', { class: 'tel-reacts' }, REACTS.map((R) => h('button', {
+      type: 'button', class: 'tel-react', 'aria-label': R.label, title: R.label, style: { color: R.color }, onclick: () => react(R.id),
+    }, icon(R.icon))));
 
     function buildTask(key, msg) {
       clearTimeout(autoTimer);
       board = null;
       submitFn = null;
+      chips = null;
       const kind = msg.kind;
       const label = kind === 'write' ? '✍️ Écris' : kind === 'draw' ? '🎨 Dessine' : '🤔 Devine';
-      const doSend = (content) => {
+      const doSend = (content, show) => {
         if (sent[key]) return;
         sent[key] = true;
         clearTimeout(autoTimer);
+        mine = show;
         g.send({ type: 'submit', round: msg.round, content });
         sfx.pop(); buzz(20);
         render();
       };
       if (kind === 'write') {
         const input = h('input', { class: 'input', maxlength: '120', placeholder: 'Ex. : un chat qui fait du ski', enterkeyhint: 'send' });
-        submitFn = () => doSend(input.value.trim() || pick(PROMPTS));
+        submitFn = () => { const t = input.value.trim() || pick(PROMPTS); doSend(t, { kind: 'write', text: t }); };
         box.replaceChildren(head(`Manche 1/${v.R}`),
           h('div', { class: 'qcard anim', style: { '--g1': '#00b09b', '--g2': '#96c93d', minHeight: '0' } }, h('div', { class: 'kicker' }, '✍️ À toi d\'écrire'), h('div', { class: 'big', style: { fontSize: '22px' } }, 'Écris une phrase que le joueur suivant devra dessiner')),
           input,
@@ -182,20 +443,32 @@ export default {
         input.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitFn(); });
       } else if (kind === 'draw') {
         board = createBoard({ editable: true });
+        applyDefi(board, msg.defi);
         const what = msg.input && msg.input.content ? msg.input.content : pick(PROMPTS);
-        submitFn = () => doSend(exportDrawing());
-        box.replaceChildren(head(`${label} · ${msg.round + 1}/${v.R}`),
-          h('div', { class: 'panel center' }, h('span', { class: 'muted small' }, msg.input && msg.input.missing ? 'Le joueur précédent n\'a rien écrit, voici une idée :' : `${g.nameOf(msg.input && msg.input.by)} a écrit :`), h('h3', null, `« ${what} »`)),
-          board.el, createTools(board),
-          h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => submitFn() }, 'Envoyer mon dessin'));
+        const b = board;
+        submitFn = () => { const log = b.exportLog(); doSend(log, { kind: 'draw', log }); };
+        const task = h('div', { class: 'tel-draw' });
+        task.append(
+          h('div', { class: 'tel-draw-head' }, head(`${label} · ${msg.round + 1}/${v.R}`),
+            h('div', { class: 'tel-prompt' }, h('span', { class: 'muted small' }, msg.input && msg.input.missing ? 'Le joueur précédent n\'a rien écrit, voici une idée :' : `${g.nameOf(msg.input && msg.input.by)} a écrit :`), h('b', null, `« ${what} »`)),
+            defiBanner(msg.defi)),
+          h('div', { class: 'board-area' }, board.el),
+          createTools(board, { full: task }),
+          h('button', { class: 'btn btn-primary btn-big btn-block tel-send', onclick: () => submitFn() }, 'Envoyer mon dessin'));
+        box.replaceChildren(task);
+        if (msg.defi) { sfx.boing(); buzz([30, 40, 30]); }
       } else {
         const input = h('input', { class: 'input', maxlength: '120', placeholder: 'Qu\'est-ce que c\'est ?', enterkeyhint: 'send' });
-        submitFn = () => doSend(input.value.trim() || 'Aucune idée 🤷');
-        const img = msg.input && msg.input.content
-          ? h('img', { class: 'tel-img', src: msg.input.content, alt: 'Dessin à deviner' })
-          : h('div', { class: 'panel center' }, '😶 Le joueur précédent n\'a rien dessiné… invente quelque chose !');
+        submitFn = () => { const t = input.value.trim() || 'Aucune idée 🤷'; doSend(t, { kind: 'guess', text: t }); };
+        let pic;
+        let replayBtn = null;
+        if (msg.input && !emptyDraw(msg.input)) {
+          const d = drawingEl(msg.input.content, true);
+          pic = d.el;
+          if (d.board) replayBtn = h('button', { class: 'btn btn-ghost btn-sm', onclick: () => { replayInto(d.board, msg.input.content); } }, '🔁 Revoir le dessin');
+        } else pic = h('div', { class: 'panel center' }, '😶 Le joueur précédent n\'a rien dessiné… invente quelque chose !');
         box.replaceChildren(head(`${label} · ${msg.round + 1}/${v.R}`),
-          h('p', { class: 'muted center' }, `Qu'a dessiné ${g.nameOf(msg.input && msg.input.by)} ?`), img, input,
+          h('p', { class: 'muted center' }, `Qu'a dessiné ${g.nameOf(msg.input && msg.input.by)} ?`), pic, replayBtn, input,
           h('button', { class: 'btn btn-primary btn-block', onclick: () => submitFn() }, 'Envoyer'));
         input.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitFn(); });
       }
@@ -211,16 +484,101 @@ export default {
       clearTimeout(autoTimer);
       submitFn = null;
       board = null;
-      box.replaceChildren(head(`Manche ${v.round + 1}/${v.R}`), h('div', { class: 'big-center' }, h('div', { class: 'hero-emo' }, '⏳'), h('h2', null, text), h('p', { class: 'muted' }, 'En attente des autres joueurs…')));
+      chips = chipsView();
+      let shown = null;
+      if (mine && mine.kind === 'draw') {
+        const d = drawingEl(mine.log, false);
+        d.el.classList.add('tel-mine');
+        shown = h('div', { class: 'tel-mine-box' }, h('p', { class: 'muted small' }, v.defi && v.defi.id === 'aveugle' ? '🙈 Voilà ce que tu as dessiné à l\'aveugle :' : 'Ton dessin :'), d.el);
+      } else if (mine) shown = h('div', { class: 'tel-text small-text' }, `« ${mine.text} »`);
+      const next = v.next ? h('p', { class: 'tel-next' }, '➡️ Part chez ', h('b', null, g.nameOf(v.next))) : h('p', { class: 'tel-next' }, '🏁 Dernière manche : place à la révélation !');
+      box.replaceChildren(head(`Manche ${v.round + 1}/${v.R}`),
+        h('div', { class: 'big-center tel-wait' }, h('div', { class: 'hero-emo' }, '⏳'), h('h2', null, text), next, shown, chips.el, chips.left));
       setProgress();
     }
 
-    function itemEl(it) {
+    function itemLabel(it) {
       const name = g.nameOf(it.by);
-      if (it.missing && it.kind === 'draw') return h('div', { class: 'tel-step' }, h('p', { class: 'muted' }, `😶 ${name} n'a rien dessiné`));
-      if (it.kind === 'draw') return h('div', { class: 'tel-step' }, h('p', null, `🎨 ${name} a dessiné :`), h('img', { class: 'tel-img', src: it.content, alt: 'Dessin' }));
-      const verb = it.kind === 'write' ? 'a écrit' : 'a cru voir';
-      return h('div', { class: 'tel-step' }, h('p', null, `${it.kind === 'write' ? '✍️' : '🤔'} ${name} ${verb}${it.missing ? ' (au hasard)' : ''} :`), h('div', { class: 'tel-text' }, `« ${it.content} »`));
+      if (it.kind === 'draw') return emptyDraw(it) ? `😶 ${name} n'a rien dessiné` : `🎨 ${name} a dessiné :`;
+      return `${it.kind === 'write' ? '✍️' : '🤔'} ${name} ${it.kind === 'write' ? 'a écrit' : 'a cru voir'}${it.missing ? ' (au hasard)' : ''} :`;
+    }
+    function stepEl(it, animate) {
+      const label = h('p', { class: 'tel-who' }, itemLabel(it));
+      if (it.kind === 'draw') {
+        if (emptyDraw(it)) return { el: h('div', { class: 'tel-step' }, label), finish() {} };
+        const d = drawingEl(it.content, animate);
+        return { el: h('div', { class: 'tel-step' }, label, d.el), finish: () => d.player && d.player.finish() };
+      }
+      const txt = h('div', { class: 'tel-text' });
+      const tw = typeText(txt, `« ${it.content} »`, animate);
+      return { el: h('div', { class: 'tel-step' }, label, txt), finish: tw.finish };
+    }
+
+    function buildReveal() {
+      const title = h('span', { class: 'pill tel-chain-title' });
+      const count = h('span', { class: 'pill' });
+      const list = h('div', { class: 'tel-chain' });
+      const next = h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => { for (const s of rev.steps) if (s) s.finish(); g.send({ type: 'step' }); } });
+      const status = h('p', { class: 'status-line' }, '👀 Le chef dévoile les étapes une par une…');
+      const save = h('button', { class: 'btn btn-soft btn-block hidden tel-save', onclick: () => doSave(rev.rc) }, '💾 Enregistrer la chaîne');
+      const foot = h('div', { class: 'col tel-foot' }, save, g.isHost ? next : status);
+      box.replaceChildren(h('div', { class: 'row' }, title, h('div', { class: 'grow' }), count), list, foot, reactBar());
+      rev = { gid: v.gid, title, count, list, next, save, rc: -1, steps: [] };
+    }
+
+    async function doSave(rc) {
+      const items = (store[rc] || []).filter(Boolean);
+      if (!items.length) return;
+      const owner = rc === (v.reveal && v.reveal.rc) ? v.reveal.owner : store[rc].owner;
+      try { await shareChain(`Chaîne de ${g.nameOf(owner)}`, items, g.nameOf); } catch (e) { console.warn(e); }
+    }
+
+    function renderReveal() {
+      if (!rev || rev.gid !== v.gid || !box.contains(rev.list)) buildReveal();
+      const { rc, rs, owner, item } = v.reveal;
+      if (!store[rc]) { store[rc] = []; store[rc].owner = owner; }
+      if (rev.rc !== rc) {
+        rev.rc = rc;
+        for (const s of rev.steps) if (s) s.finish();
+        rev.steps = [];
+        rev.list.replaceChildren();
+        rev.list.classList.remove('tel-swap'); void rev.list.offsetWidth; rev.list.classList.add('tel-swap');
+        setText(rev.title, `📞 Chaîne de ${g.nameOf(owner)}`);
+        setText(rev.count, `${rc + 1}/${v.N}`);
+        sfx.card();
+      }
+      // Étapes déjà vues de cette chaîne (gardées dans ce téléphone) puis la nouvelle, animée.
+      for (let k = 0; k <= rs; k++) {
+        if (rev.steps[k]) continue;
+        const it = k === rs ? item : store[rc][k];
+        if (!it) continue;
+        for (const s of rev.steps) if (s) s.finish();
+        const st = stepEl(it, k === rs);
+        rev.steps[k] = st;
+        store[rc][k] = it;
+        rev.list.append(st.el);
+        if (k === rs) {
+          if (it.kind !== 'draw') sfx.pop();
+          requestAnimationFrame(() => st.el.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'nearest' }));
+        }
+      }
+      const last = rc === v.N - 1 && rs === v.R - 1;
+      const endOfChain = rs === v.R - 1;
+      setText(rev.next, last ? '🏁 Terminer' : endOfChain ? 'Chaîne suivante →' : 'Étape suivante →');
+      rev.save.classList.toggle('hidden', !endOfChain);
+      builtKey = 'reveal';
+    }
+
+    function renderEnd() {
+      if (builtKey === 'end') return;
+      sfx.end();
+      const saves = Object.keys(store).map(Number).sort((a, b) => a - b).map((rc) => h('button', { class: 'btn btn-soft', onclick: () => doSave(rc) }, '💾 ', g.nameOf(store[rc].owner)));
+      box.replaceChildren(
+        h('div', { class: 'big-center' }, h('div', { class: 'hero-emo' }, '🎉'), h('h2', null, 'Toutes les chaînes sont révélées !'), h('p', { class: 'muted' }, 'Alors, quelle chaîne a le plus dérapé ?')),
+        saves.length ? h('div', { class: 'col tel-saves' }, h('p', { class: 'muted small center' }, 'Enregistrer une chaîne en image :'), h('div', { class: 'tel-save-list' }, saves)) : null,
+        reactBar(),
+        g.hostBar());
+      builtKey = 'end';
     }
 
     function render() {
@@ -232,38 +590,20 @@ export default {
         if (builtKey === key) { setProgress(); return; }
         const msg = inputs[key];
         if (!msg) { if (builtKey !== key + ':load') { box.replaceChildren(h('div', { class: 'big-center' }, h('p', { class: 'muted' }, 'Chargement…'))); builtKey = key + ':load'; } return; }
+        mine = null;
         buildTask(key, msg);
         return;
       }
       clearTimeout(autoTimer);
       submitFn = null;
-      if (v.phase === 'reveal') {
-        const ck = v.gid + ':' + v.reveal.rc;
-        if (chainKey !== ck) { chainKey = ck; chainItems = []; }
-        if (v.reveal.item && !chainItems[v.reveal.rs]) { chainItems[v.reveal.rs] = v.reveal.item; sfx.pop(); }
-        const last = v.reveal.rc === v.N - 1 && v.reveal.rs === v.R - 1;
-        const endOfChain = v.reveal.rs === v.R - 1;
-        box.replaceChildren(
-          h('div', { class: 'row' }, h('span', { class: 'pill' }, `📞 Chaîne de ${g.nameOf(v.reveal.owner)}`), h('div', { class: 'grow' }), h('span', { class: 'pill' }, `${v.reveal.rc + 1}/${v.N}`)),
-          ...chainItems.filter(Boolean).map(itemEl),
-          g.isHost
-            ? h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => g.send({ type: 'step' }) }, last ? '🏁 Terminer' : endOfChain ? 'Chaîne suivante →' : 'Étape suivante →')
-            : h('p', { class: 'status-line' }, '👀 L\'hôte dévoile les étapes une par une…'));
-        const lastEl = box.querySelector('.tel-step:last-of-type');
-        if (lastEl) lastEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        builtKey = 'reveal';
-      } else if (v.phase === 'end') {
-        if (lastPhase !== 'end') sfx.fanfare();
-        box.replaceChildren(h('div', { class: 'big-center' }, h('div', { class: 'hero-emo' }, '🎉'), h('h2', null, 'Toutes les chaînes sont révélées !'), h('p', { class: 'muted' }, 'Alors, quelle chaîne a le plus dérapé ?')), g.hostBar());
-        builtKey = 'end';
-      }
-      lastPhase = v.phase;
+      if (v.phase === 'reveal') renderReveal();
+      else if (v.phase === 'end') renderEnd();
     }
 
     return {
       update(r, view) {
-        room = r;
-        if (v && view.gid !== v.gid) { builtKey = null; chainKey = null; }
+        players = r.players;
+        if (v && view.gid !== v.gid) { builtKey = null; rev = null; for (const k of Object.keys(store)) delete store[k]; }
         v = view;
         render();
         if (g.isHost && v.phase === 'play' && !box.querySelector('.tel-skip')) {
@@ -275,7 +615,106 @@ export default {
         inputs[m.gid + ':' + m.round] = m;
         if (v) render();
       },
-      destroy() { clearInterval(iv); clearTimeout(autoTimer); },
+      onDraw(op) {
+        if (op && op.k === 'tel-r') {
+          const p = players.find((x) => x.pid === op.by);
+          fly.go(op.r, p ? p.name : null);
+        }
+      },
+      destroy() { clearInterval(iv); clearTimeout(autoTimer); fly.el.remove(); document.documentElement.classList.remove('drawing-full'); },
+    };
+  },
+
+  // ---------- Écran télé ----------
+  tvMount(root, g) {
+    const say = tvSay();
+    const timer = tvTimer(g);
+    const who = tvWho();
+    const sub = h('div', { class: 'tel-tv-sub' });
+    const defiBox = h('div', { class: 'tel-tv-defi' });
+    const play = h('div', { class: 'tv-fill tel-tv-play' }, sub, say.el, defiBox, timer.el, who.el);
+    const title = h('div', { class: 'tel-tv-title' });
+    const prevBox = h('div', { class: 'tel-tv-box prev' });
+    const curBox = h('div', { class: 'tel-tv-box cur' });
+    const dots = h('div', { class: 'tel-tv-dots' });
+    const pair = h('div', { class: 'tel-tv-pair' }, prevBox, h('div', { class: 'tel-tv-arrow' }, '➡️'), curBox);
+    const rev = h('div', { class: 'tv-fill tel-tv-rev hidden' }, title, pair, dots);
+    const end = h('div', { class: 'tv-fill tel-tv-end hidden' }, h('div', { class: 'hero-emo' }, '🎉'), h('h2', null, 'Toutes les chaînes sont révélées !'), h('p', null, 'Alors, quelle chaîne a le plus dérapé ?'));
+    const fly = flyLayer('tv');
+    root.append(play, rev, end, fly.el);
+    let room = null;
+    let shownDefi = null;
+    let chainKey = null;
+    let stepKey = null;
+    let items = [];
+    let cur = null;
+    let ended = false;
+
+    const box = (it, animate, big) => {
+      const label = h('p', { class: 'tel-who' }, (() => {
+        const name = (room && room.players.find((p) => p.pid === it.by) || {}).name || '?';
+        if (it.kind === 'draw') return emptyDraw(it) ? `😶 ${name} n'a rien dessiné` : `🎨 ${name} a dessiné :`;
+        return `${it.kind === 'write' ? '✍️' : '🤔'} ${name} ${it.kind === 'write' ? 'a écrit' : 'a cru voir'} :`;
+      })());
+      if (it.kind === 'draw') {
+        if (emptyDraw(it)) return { els: [label], finish() {} };
+        const d = drawingEl(it.content, animate);
+        return { els: [label, d.el], finish: () => d.player && d.player.finish() };
+      }
+      const txt = h('div', { class: 'tel-text' + (big ? ' big' : '') });
+      const tw = typeText(txt, `« ${it.content} »`, animate);
+      return { els: [label, txt], finish: tw.finish };
+    };
+
+    return {
+      update(r, v) {
+        room = r;
+        play.classList.toggle('hidden', v.phase !== 'play');
+        rev.classList.toggle('hidden', v.phase !== 'reveal');
+        end.classList.toggle('hidden', v.phase !== 'end');
+        if (v.phase === 'play') {
+          ended = false;
+          setText(sub, `Manche ${v.round + 1} / ${v.R}`);
+          say.set(v.kind === 'write' ? '✍️ Chacun écrit une phrase' : v.kind === 'draw' ? '🎨 Tout le monde dessine !' : '🤔 Chacun devine le dessin reçu');
+          const dk = v.defi ? v.defi.id + (v.defi.c || '') + v.round : null;
+          if (dk !== shownDefi) { shownDefi = dk; defiBox.replaceChildren(...(v.defi ? [defiBanner(v.defi, true)] : [])); if (v.defi) sfx.boing(); }
+          timer.set(v.deadline);
+          who.set(r, v.doneList || [], r.players.filter((p) => !(v.players || []).includes(p.pid)).map((p) => p.pid));
+          return;
+        }
+        timer.set(0);
+        if (v.phase === 'reveal') {
+          const { rc, rs, owner, item } = v.reveal;
+          const ck = v.gid + ':' + rc;
+          if (ck !== chainKey) {
+            chainKey = ck; items = []; stepKey = null;
+            const name = (r.players.find((p) => p.pid === owner) || {}).name || '?';
+            setText(title, `📞 Chaîne de ${name}`);
+            sfx.card();
+          }
+          if (item) items[rs] = item;
+          const sk = ck + ':' + rs;
+          if (sk !== stepKey) {
+            stepKey = sk;
+            if (cur) cur.finish();
+            const prev = rs > 0 ? items[rs - 1] : null;
+            prevBox.replaceChildren(...(prev ? box(prev, false, false).els : []));
+            pair.classList.toggle('solo', !prev); // 1re étape : seule, au milieu
+            if (item) { cur = box(item, true, true); curBox.replaceChildren(...cur.els); } else curBox.replaceChildren();
+            curBox.classList.remove('in'); void curBox.offsetWidth; curBox.classList.add('in');
+            dots.replaceChildren(...Array.from({ length: v.R }, (_, k) => h('i', { class: k < rs ? 'seen' : k === rs ? 'now' : '' })));
+          }
+          return;
+        }
+        if (v.phase === 'end' && !ended) { ended = true; sfx.end(); }
+      },
+      onDraw(op) {
+        if (op && op.k === 'tel-r') {
+          const p = room && room.players.find((x) => x.pid === op.by);
+          fly.go(op.r, p ? p.name : null);
+        }
+      },
+      destroy() { timer.stop(); if (cur) cur.finish(); },
     };
   },
 };

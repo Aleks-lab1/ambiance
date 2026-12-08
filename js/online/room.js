@@ -585,7 +585,7 @@ class Host {
 
   relay(op, except) {
     for (const [pid, c] of this.conns) if (pid !== except) this.safeSend(c, { t: 'draw', op });
-    // La télé ne reçoit le dessin que des jeux où il est public (Je dessine) : pas celui du Téléphone dessiné.
+    // La télé ne reçoit ce qui est relayé que des jeux qui le permettent (tvRelay) : traits de Je dessine, réactions du Téléphone dessiné.
     if (this.mod && this.mod.tvRelay) for (const c of this.tvs.values()) this.safeSend(c, { t: 'draw', op });
     if (this.self ? except !== this.self : this.mod && this.mod.tvRelay) this.deliver({ t: 'draw', op });
   }

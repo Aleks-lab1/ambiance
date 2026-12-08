@@ -3,6 +3,8 @@
 //   const t = await mp('/js/online/soiree.js', 'curseurOnline', { rounds: 2 }, 3);
 //   await t.at('B').getByRole('button', { name: 'Valider' }).click();
 //   t.txt('A') → texte affiché chez A ; t.state() → { phase, log } ; t.page.evaluate(() => window.__h.s) → état
+// api (comme chez l'hôte) : sendTo(pid, msg) → onMessage de la vue de ce joueur (gardé jusqu'à son mount),
+// relay(op, sauf) → onDraw des autres vues. Messages livrés un peu plus tard (queueMicrotask), comme par le réseau.
 const { open } = require('./pw-helper.cjs');
 
 async function mp(modPath, exportName, settings = {}, n = 3) {
@@ -20,7 +22,19 @@ async function mp(modPath, exportName, settings = {}, n = 3) {
     document.getElementById('app').replaceChildren(wrap);
     const H = { G, room, s: null, views: {}, log: [] };
     window.__h = H;
-    H.s = G.init(room, st, { now: () => Date.now(), relay() {}, sendTo() {}, toastAll() {} });
+    const pending = {};
+    const later = (f) => queueMicrotask(() => { try { f(); } catch (e) { H.log.push('MSG ' + e.message); } });
+    const api = {
+      now: () => Date.now(),
+      sendTo(pid, msg) {
+        const v = H.views[pid];
+        if (v) { if (v.onMessage) later(() => v.onMessage(msg)); } else (pending[pid] = pending[pid] || []).push(msg);
+      },
+      relay(op, except) { for (const pid of ids) { const v = H.views[pid]; if (pid !== except && v && v.onDraw) later(() => v.onDraw(op)); } },
+      toastAll() {},
+    };
+    H.api = api;
+    H.s = G.init(room, st, api);
     const push = () => { for (const pid of ids) H.views[pid].update(room, G.view(room, H.s, pid)); };
     H.push = push;
     for (const pid of ids) {
@@ -31,21 +45,22 @@ async function mp(modPath, exportName, settings = {}, n = 3) {
         send: (a) => {
           if (a.type === 'lobby:end' || a.type === 'lobby:restart') return;
           let ok = false;
-          try { ok = G.action(room, H.s, pid, a, {}); } catch (e) { H.log.push('ERR ' + e.message); }
+          try { ok = G.action(room, H.s, pid, a, api); } catch (e) { H.log.push('ERR ' + e.message); }
           if (ok) push();
         },
       };
       g.room = room;
       H.views[pid] = G.mount(root, g);
     }
-    setInterval(() => { try { if (G.tick && G.tick(room, H.s, {})) push(); } catch (e) { H.log.push('TICK ' + e.message); } }, 200);
+    for (const pid of ids) for (const m of pending[pid] || []) if (H.views[pid].onMessage) H.views[pid].onMessage(m);
+    setInterval(() => { try { if (G.tick && G.tick(room, H.s, api)) push(); } catch (e) { H.log.push('TICK ' + e.message); } }, 200);
     // Jeux en temps réel (frame, ex. Dans la foule) : la partie avance à chaque image, comme chez l'hôte.
     if (G.frame) {
       let last = performance.now();
       const loop = (ts) => {
         requestAnimationFrame(loop);
         const dt = Math.min(0.05, Math.max(0, (ts - last) / 1000)); last = ts;
-        try { if (G.frame(room, H.s, dt, {})) push(); } catch (e) { H.log.push('FRAME ' + e.message); }
+        try { if (G.frame(room, H.s, dt, api)) push(); } catch (e) { H.log.push('FRAME ' + e.message); }
       };
       requestAnimationFrame(loop);
     }

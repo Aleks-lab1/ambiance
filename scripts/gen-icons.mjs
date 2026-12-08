@@ -16,7 +16,12 @@ if (!PH || !GI) throw new Error('PHOSPHOR_DIR et ICONS_JSON sont nécessaires (v
 const gi = JSON.parse(readFileSync(GI, 'utf8'));
 // Icônes toujours disponibles (utilisées directement par le code : icon('nom')), en plus de celles de la table.
 const EXTRA = ['star', 'star|regular', 'gear-six', 'arrow-left', 'x', 'magnifying-glass', 'user', 'users', 'shuffle', 'corners-out', 'plus', 'minus',
-  'check', 'sparkle', 'seal', 'cards', 'globe', 'television-simple', 'device-mobile', 'dice-five', 'crown-simple', 'heart', 'heart|regular', 'play'];
+  'check', 'sparkle', 'seal', 'cards', 'globe', 'television-simple', 'device-mobile', 'dice-five', 'crown-simple', 'heart', 'heart|regular', 'play',
+  // Planche à dessin (js/canvas.js) et réactions du Téléphone dessiné.
+  'pencil-simple', 'eraser', 'paint-bucket', 'eyedropper', 'shapes', 'hand', 'arrow-u-up-left', 'arrow-u-up-right', 'pen-nib',
+  'paint-brush-broad', 'spray-bottle', 'lightning', 'line-segment', 'rectangle', 'circle', 'circle-dashed', 'magnifying-glass-minus',
+  'magnifying-glass-plus', 'arrows-in-simple', 'flip-horizontal', 'trash', 'corners-in', 'corners-out', 'smiley', 'fire', 'hands-clapping',
+  'smiley-x-eyes', 'skull'];
 
 const names = new Set([...Object.values(MAP).map((v) => v.split('#')[0]), ...EXTRA]);
 const out = {};

@@ -45,6 +45,7 @@ et sort avec le code 1 en cas d'échec.
 | `online/tour.test.cjs` | Paranoïa, Pour ou contre, Deux vérités un mensonge. |
 | `online/mots.test.cjs` | Petit bac, Mot mystère, Morpion (traits au feutre, ligne gagnante), 4 en ligne (main, jeton tombé en bas de la colonne chez les autres, jetons qui tombent du plateau à la manche suivante). |
 | `online/bonmot.test.cjs` | Le Bon Mot à 3 joueurs simulés : saisie dans le grand cadre vue en direct, au début / à la fin / n'importe où / mélangé, mot refusé (−3 s), tampon, BOUM et cœur brisé, temps qui raccourcit, thèmes, chaîne, seul, podium. |
+| `online/telephone.test.cjs` | Téléphone dessiné à 3 : phrases, dessin à la souris avec les outils (annuler / refaire, Ctrl+Z, plume, bombe, néon, formes pleines, remplir, pipette, plein écran, zoom), attente (pastilles, « Plus que… », « Part chez… »), dessin retracé chez celui qui devine, révélation (étapes gardées), réactions chez tous sans renvoyer l'écran, image PNG de la chaîne, envois refusés, les 6 défis. |
 | `online/memoire.test.cjs` | En ligne : 30 parties de suite sans retrouver la même première carte (Je n'ai jamais, Tu préfères, Et si, 3 en 5 s, Débats, Paranoïa, Unisson, Punchlines, Curseur), Chapeau et Qui suis-je sans doublon, mémoire partagée avec la version locale. |
 | `online/race.test.cjs` | Quiz en mode ∞ (13 questions sans répétition, « Terminer » réservé à l'hôte), À vue de nez en 5 questions. |
 | `online/cartes.test.cjs` | Et si, Confidences, Cap ou pas cap, Action ou vérité, Le Roi, Plus ou moins, Le Bus. |
@@ -61,7 +62,7 @@ et sort avec le code 1 en cas d'échec.
 | `relay/reprise.test.cjs` | 3 téléphones par le faux relais en **https** : messages chiffrés (aucun prénom lisible sur le relais), l'hôte sort de l'appli (« Alice a quitté l'appli un instant… »), puis la ferme en plein Quiz : les joueurs attendent, il rouvre l'appli → « Reprendre » : même code, mêmes scores, même question, minuteur en pause, joueurs revenus seuls. Chloé revient par le bandeau, Bob par un autre navigateur avec le même prénom : pas de doublon. |
 | `relay/tele.test.cjs` | Écran télé de bout en bout (3 téléphones + télé 1280 × 720, relais en https) : la télé n'est pas un joueur, Quiz (même question, qui a répondu, bonne réponse), Punchlines (rien de lisible pendant l'écriture, réponses au vote, auteurs à la fin), Je dessine (dessin reçu, mot caché), L'Imposteur (écran commun, aucun mot secret). |
 | `relay/tvmode.test.cjs` | TV Mode (télé 1280 × 720 + 3 téléphones, relais en https) : la télé crée le salon depuis l'accueil, les téléphones rejoignent par le lien du QR code, le premier est le chef 👑, les autres votent (badges chez le chef, barres à la télé, vote retiré), le chef lance par double appui, seul le chef a les boutons de l'hôte, la télé est rechargée en plein Quiz et reprend, le chef part et le suivant prend la relève, la télé ferme le salon. |
-| `online/tele-jeux.test.cjs` | Les 44 écrans télé ajoutés en novembre 2026 (votes, cartes, bouteille, roue, plateaux, Pendu, Petit bac, équipes…), sur une **télé simulée 1280 × 720** (`lib/tv-sim.cjs`) : quelques coups par jeu, ce qu'affiche la télé, rien ne dépasse de l'écran, le mot reste caché (Mots interdits, Sur le front), aucune erreur. `SHOTS=1` : captures dans `tests/out/tv-*.png`. |
+| `online/tele-jeux.test.cjs` | Les écrans télé ajoutés depuis novembre 2026 (votes, cartes, bouteille, roue, plateaux, Pendu, Petit bac, équipes, Téléphone dessiné…), sur une **télé simulée 1280 × 720** (`lib/tv-sim.cjs`) : quelques coups par jeu, ce qu'affiche la télé, rien ne dépasse de l'écran, le mot reste caché (Mots interdits, Sur le front), aucune erreur. `SHOTS=1` : captures dans `tests/out/tv-*.png`. |
 | `online/tele-secrets.test.cjs` | Pour les 61 jeux (et plusieurs étapes des 55 écrans spéciaux) : la télé ne reçoit aucun texte visible seulement par certains joueurs ; les jeux sans écran spécial n'envoient que « partie finie ou non ». |
 | `online/reprise-jeux.test.cjs` | Chacun des 61 jeux en ligne est enregistré puis rechargé comme chez l'hôte : chaque joueur voit la même chose ; le Quiz repris enchaîne les questions. |
 | `unit/sauvegarde.test.mjs` | `js/online/save.js` : Set/Map conservés, fonctions refusées, minuteurs décalés, texte du bandeau « Reprendre ». |
@@ -77,9 +78,11 @@ et sort avec le code 1 en cas d'échec.
   n joueurs (A = hôte, B, C…) côte à côte, branchés directement sur `init / action / tick / view / mount`
   du module, sans réseau. `t.at('B')` = zone du joueur B, `t.txt('A')` = son texte,
   `t.get(() => window.__h.s)` = état de l'hôte, `t.state().log` = erreurs levées par le module.
+  Vrai `api` (`window.__h.api`) : `sendTo(pid, msg)` → `onMessage` de ce joueur, `relay(op, sauf)` → `onDraw` des autres.
 - `tv-sim.cjs` : **écran télé simulé** (1280 × 720) branché sur la logique de l'hôte, sans réseau :
   `const t = await tvSim(); await t.load('/js/online/vote.js', 'voteTP', réglages, n)`, puis `t.act('B', action)`,
-  `t.txt()` (texte de la télé), `t.fits()` (rien ne dépasse), `t.shot(nom)` (capture si `SHOTS=1`).
+  `t.txt()` (texte de la télé), `t.fits()` (rien ne dépasse), `t.shot(nom)` (capture si `SHOTS=1`) ;
+  `relay` arrive à la télé si le module a `tvRelay` (réactions du Téléphone dessiné).
 - `mock-relay.cjs` : faux serveur MQTT 3.1.1 (via `routeWebSocket`) qui intercepte toutes les adresses de
   `CONFIG.relayBrokers` + blocage de PeerJS. `relayWorld()` → `{ browser, phone(), broker, errors }` ;
   `broker.kill(/\/h$/)` coupe les connexions abonnées à un sujet (ici celles de l'hôte).

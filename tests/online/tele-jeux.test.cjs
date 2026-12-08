@@ -210,6 +210,32 @@ const GAMES = [
     await W(3600);
     await see('suite', /Regardez bien/, '.tv-seq .seq-pad');
   }],
+  // Téléphone dessiné : la manche en cours (défi en grand), puis la révélation étape par étape (dessin retracé),
+  // les réactions qui s'envolent, la fin. Partie complète sur les téléphones dans online/telephone.test.cjs.
+  ['/js/online/telephone.js', 'default', { defis: 'toujours' }, 3, async (t, see) => {
+    await see('écrire', /Manche 1 \/ 3.*Chacun écrit une phrase/, '.tel-tv-play .tv-who');
+    const order = await S(t, 'order');
+    for (const p of order) await t.act(p, { type: 'submit', round: 0, content: 'Un chat qui fait du ski' });
+    await see('dessin + défi', /Tout le monde dessine.*Défi/i, '.tel-tv-defi .tel-defi.big');
+    check(!(await t.txt()).includes('Un chat qui fait du ski'), 'Téléphone dessiné : les phrases ne sont pas affichées pendant la partie');
+    const log = [{ k: 's', id: 1, c: '#e53935', w: 12, p: [80, 80, 300, 420, 520, 120, 720, 500] }, { k: 'h', t: 'e', x1: 300, y1: 200, x2: 500, y2: 400, c: '#1e63d6', w: 9, fl: 1 }];
+    for (const p of order) await t.act(p, { type: 'submit', round: 1, content: log });
+    for (const p of order) await t.act(p, { type: 'submit', round: 2, content: 'Un chat en luge' });
+    await see('révélation', /Chaîne de .*a écrit/, '.tel-tv-rev .tel-tv-box.cur .tel-text.big');
+    await t.act('A', { type: 'step' });
+    await W(4600);
+    await see('dessin retracé', /a écrit.*a dessiné/, '.tel-tv-box.prev .tel-text');
+    const ink = await t.get(() => { const c = document.querySelector('.tel-tv-box.cur canvas.board'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 16) if (d[i] < 235 || d[i + 2] < 235) n++; return n; });
+    check(ink > 1000, 'Téléphone dessiné : le dessin est retracé en grand à la télé', ink);
+    await t.act('B', { type: 'react', r: 'feu' }); await t.act('C', { type: 'react', r: 'rire' });
+    await W(200);
+    check(await t.page.locator('.tel-fly.tv .tel-r').count() === 2 && /Bob/.test(await t.page.locator('.tel-fly.tv').innerText()), 'Téléphone dessiné : les réactions s\'envolent à la télé');
+    await t.shot('telephone-reactions');
+    await t.act('A', { type: 'step' });
+    await see('devinette', /a dessiné.*a cru voir/, '.tel-tv-dots i.now');
+    for (let k = 0; k < 10 && (await S(t, 'phase')) !== 'end'; k++) await t.act('A', { type: 'step' });
+    await see('fin', /Toutes les chaînes sont révélées/, '.tel-tv-end:not(.hidden)');
+  }],
   // Dans la foule (TV Mode seulement, temps réel) : la place et la foule ; partie complète dans online/foule.test.cjs.
   ['/js/online/foule.js', 'fouleOnline', { rounds: 1 }, 3, async (t, see) => {
     await see('compte à rebours', /Manche 1 \/ 1/);

@@ -54,6 +54,15 @@ run(async () => {
             G.action(room, s, 'pc', { type: 'answer', v: 'Réponse secrète de Chloé' }, api);
             check('réponses en cours d\'écriture');
           }
+          if (G.id === 'telephone') {
+            // Les phrases et les dessins voyagent en messages privés (sendTo) : rien dans les vues pendant la partie.
+            const sent = [];
+            const spy = { ...api, sendTo: (pid, m) => sent.push([pid, m]) };
+            for (const p of s.order) G.action(room, s, p, { type: 'submit', round: 0, content: 'Phrase secrète de ' + p }, spy);
+            check('dessins en cours');
+            if (JSON.stringify(G.tv(room, s)).includes('Phrase secrète')) out.bad.push('telephone : phrase envoyée à la télé');
+            if (sent.some(([pid, m]) => !s.order.includes(pid) || (m.input && m.input.by === pid))) out.bad.push('telephone : message privé mal adressé');
+          }
           if (G.id === 'write-punch' || G.id === 'write-dico') {
             G.action(room, s, 'pb', { type: 'submit', text: 'Texte secret de Bob' }, api);
             G.action(room, s, 'pc', { type: 'submit', text: 'Texte secret de Chloé' }, api);

@@ -722,6 +722,16 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - **4 en ligne** (nom générique : ne pas reprendre le nom commercial d'un jeu existant) : `c4View({ onPick })` → `setTurn(joueur, peutJouer)`,
   `drop(case, joueur)` (promesse : la main se place, enfonce le jeton, il tombe derrière la façade et rebondit), `win`, `clear` (les jetons
   tombent par le bas), `nope`. **Morpion** : `tttView` (grille et symboles tracés au feutre, ligne gagnante barrée).
+- **Planche à dessin** (`js/canvas.js`, Je dessine et Téléphone dessiné) : `createBoard({ editable, onOp })` (journal d'éléments
+  rejouable : traits `s` avec pinceau `b` (feutre, plume `cal`, bombe `spray` à points tirés d'après l'id du trait, néon), opacité
+  `a`, miroir `m` ; remplissage `f` ; formes `h` (trait droit, rectangle, ellipse, pleines `fl`) ; repère `c` « tout effacé »
+  qu'on peut annuler ; ops `a` (points ajoutés), `u` (annuler), `full`), annuler / refaire, zoom (molette, deux doigts,
+  outil « Zoom »), `restrict({ palette, minW, mirror, maxActions, blind })` (défis), `exportLog()` (journal simplifié) ;
+  `createTools(board, { full })` : barre d'outils complète (crayon, gomme, remplir, pipette, formes, zoom, annuler / refaire,
+  pinceaux, miroir, tout effacer, plein écran `draw-full` avec la planche à côté des outils en paysage, 24 couleurs + toutes
+  les couleurs, taille, opacité, raccourcis clavier) ; sur un écran étroit, les puces non choisies passent en icônes
+  (requêtes `@container` sur `.tools`). `validLog` / `cleanLog` (journal reçu d'un joueur : vérifié, champs inconnus retirés),
+  `replayInto(planche, journal)` (le dessin se retrace trait par trait, `{ done, finish, stop }`), `logToCanvas(journal)`.
 - **Cartes** : `flip3(face, dos)` / `revealCard(carte, classes)` (`js/games/paquet.js`) : la carte tirée arrive face cachée et se retourne en 3D.
   Memory : `memBoard` (`js/online/plateau.js`), cartes 3D gardées d'une mise à jour à l'autre.
 - **Dés** : `tumble(dé)` (`js/common.js`, dé créé par `dieFace`) : il tourne, ses faces défilent, il retombe sur sa valeur.
@@ -769,17 +779,19 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   - autres jeux : seulement `{ ended }` → écran commun (« 📱 À vous de jouer sur vos téléphones ! », podium à la fin).
   **Ne jamais envoyer à la télé la vue d'un vrai joueur**, ni `settings`. `online/tele-secrets.test.cjs` vérifie, pour les 62 jeux,
   que la télé ne reçoit aucun texte visible seulement par certains joueurs.
-- Traits de dessin (`api.relay`) et `onSync` : envoyés à la télé **seulement si le module a `tvRelay: true`** (Je dessine). Le
-  Téléphone dessiné relaie des dessins privés : il ne doit pas l'avoir.
-- **Écrans spéciaux : 56 jeux sur 62**, pensés pour un écran paysage (tout tient dans l'écran, rien ne défile) : jeux de rapidité
+- Traits de dessin (`api.relay`) et `onSync` : envoyés à la télé **seulement si le module a `tvRelay: true`** (Je dessine,
+  Téléphone dessiné). Le Téléphone dessiné ne relaie **que les réactions** de la révélation (`{ k: 'tel-r' }`) : ses phrases
+  et dessins passent en messages privés (`api.sendTo`), jamais par `relay`.
+- **Écrans spéciaux : 57 jeux sur 62**, pensés pour un écran paysage (tout tient dans l'écran, rien ne défile) : jeux de rapidité
   (`makeRace`), Je dessine, Qui a écrit ça ?, Punchlines, Dico bluff, Loup-garou, les 5 votes (question, puis barres qui
   s'allongent), Et si / Confidences / Cap / Action ou vérité (à qui le tour, la carte en grand), Bouteille et Roue (elles
   tournent en grand, `spinTicks`), Qui commence ?, Boîte à outils, Le Roi / Plus ou moins / Le Bus (cartes qui se retournent),
   Memory, Yam's, Bataille navale (les tirs seulement, bateaux cachés), Morpion & 4 en ligne, Pendu, Mot mystère (couleurs
   seulement, aucune lettre), Petit bac, Paranoïa, Pour ou contre, 3 en 5 s, Deux vérités, Curseur, Dans sa tête, Dans l'ordre,
   Chifoumi, les 5 jeux par équipes (scores des équipes, jamais le mot), Unisson, Bon Mot (la saisie en direct), Bingo,
-  Sur le front, Ni oui ni non, Histoire folle, Patate chaude, La Séquence, Dans la foule (la place en temps réel, TV Mode seulement). **Sans écran spécial** (écran commun) : Réflexes,
-  Couleurs pièges, Undercover, Menteur, Téléphone dessiné, Qui suis-je (le jeu se passe sur les téléphones ou tout y est secret).
+  Sur le front, Ni oui ni non, Histoire folle, Patate chaude, La Séquence, Dans la foule (la place en temps réel, TV Mode seulement), Téléphone dessiné (manche et défi,
+  puis la révélation en grand). **Sans écran spécial** (écran commun) : Réflexes,
+  Couleurs pièges, Undercover, Menteur, Qui suis-je (le jeu se passe sur les téléphones ou tout y est secret).
 - Outils dans `kit.js` : `tvTimer(g)` (compte à rebours), `tvEnd(room)` (podium), `tvWho()` (pastilles « ✓ a répondu », gardées
   d'une mise à jour à l'autre), `tvTurn(emoji, prénom, phrase)` (« à qui le tour »), `tvSplit(gauche, droite)` (deux colonnes :
   le jeu à gauche, les textes à droite), `tvBars(lignes, total)` (barres de résultats animées), `tvSay()` (grande phrase d'état
@@ -905,6 +917,24 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   cachées). « N'importe où » a toujours une lettre de plus en « De + en + » (`lenAt(s, k, pos)`).
 - **Page de test avec faux joueurs** : `tests/demo/` (voir son README) ; c'est elle qui sert au lien de test privé.
 
+## Téléphone dessiné (`js/online/telephone.js`, en ligne seulement)
+- Écrire → dessiner → deviner… sur `min(joueurs, 8)` manches, puis révélation chaîne par chaîne (le chef avance). Ce que reçoit
+  chacun pour sa manche part en **message privé** (`api.sendTo` → `onMessage` : `{ t: 'tel', gid, round, kind, defi, input }`),
+  jamais dans la vue. Les dessins sont des **journaux de traits** (`canvas.js`, vérifiés par `validLog`, au plus 40 000 nombres),
+  plus des images : chez celui qui devine, à la révélation et à la télé, ils **se retracent** (`replayInto`).
+- Attente : pastilles des joueurs (vertes quand ils ont fini), « Plus que Bob… », « Part chez … », son dessin rappelé.
+- Révélation : les étapes déjà vues restent (gardées dans le téléphone), **seule la nouvelle s'anime** (texte qui s'écrit,
+  dessin qui se retrace) ; « 💾 Enregistrer la chaîne » à la fin de chaque chaîne et à la fin de la partie (`chainImage` :
+  image PNG de 900 px, partage du téléphone ou téléchargement). **Pas de vote ni de podium** (choix de l'utilisateur).
+- **Réactions** (rire, feu, bravo, choc, cœur, mort) pendant la révélation : action `react` → `api.relay({ k: 'tel-r', r, by })`
+  (freinées à une toutes les 150 ms par joueur), elles s'envolent chez tous et à la télé, **sans renvoyer la vue** (les
+  dessins y sont).
+- **Défis** (réglage `defis` : `non`, `parfois` = 40 % des manches de dessin et au moins un par partie, `toujours`) : éclair
+  (20 s), une seule couleur, d'un seul trait, à l'aveugle (le dessin est découvert après l'envoi), miroir, gros pinceau
+  (`DEFIS`, jamais deux fois le même de suite) ; restrictions de la planche par `applyDefi`.
+- Nom : **« Téléphone dessiné »**. L'utilisateur a demandé « Gartic Phone » : refusé, c'est le nom d'un jeu existant (même
+  règle que le 4 en ligne). Test : `online/telephone.test.cjs`.
+
 ## Thèmes
 - `js/themes.js` : `THEMES`, `applyTheme`, `setTheme`, `themeSwatch` (réglages), `gameColors(id, couleursOrigine)`, à utiliser pour toute
   case ou écran de jeu (le thème « Ambiance » garde les couleurs d'origine).
@@ -1003,7 +1033,10 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - Tout lancer : `cd tests && node run-all.cjs` (ou `node run-all.cjs online|local|unit|relay`).
 - `tests/lib/pw-helper.cjs` : ouvre l'appli dans un iPhone simulé, en servant le dépôt sur `http://app.test/` (pas de serveur web).
 - `tests/lib/mp.cjs` : simulateur multijoueur, n joueurs côte à côte branchés sur la logique de l'hôte. C'est l'outil pour tester un jeu en ligne.
-  `mp.cjs` et `tv-sim.cjs` appellent aussi `frame()` à chaque image (jeux en temps réel).
+  `mp.cjs` et `tv-sim.cjs` appellent aussi `frame()` à chaque image (jeux en temps réel). `mp.cjs` donne un vrai `api` :
+  `sendTo` → `onMessage` du joueur, `relay` → `onDraw` des autres (`window.__h.api`) ; `tv-sim.cjs` : `relay` → télé si `tvRelay`.
+- `tests/online/telephone.test.cjs` : Téléphone dessiné (partie complète à 3, dessin à la souris avec les outils, plein écran,
+  zoom, attente, dessin retracé, révélation gardée, réactions, image PNG de la chaîne, envois refusés, les 6 défis).
 - `tests/local/podium.test.cjs` : podium de fin (déroulé du spectacle, podium refait par une mise à jour, sortie de l'écran,
   égalités, « toi », tableau en direct, animations réduites).
 - `tests/local/radeau-tv.test.cjs` : profil télé du radeau (`?tv=1`, écran 1280 × 720 sans tactile) : décor découpé
