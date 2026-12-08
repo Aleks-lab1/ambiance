@@ -164,7 +164,7 @@ export const GAMES = [
     load: () => import('./enligne.js').then((m) => m.launcher('write-punch')),
   },
   {
-    id: 'telephone', name: 'Téléphone dessiné', emoji: '📞', colors: ['#00b09b', '#96c93d'],
+    id: 'telephone', name: 'Gartic Phone', emoji: '📞', colors: ['#00b09b', '#96c93d'],
     desc: 'Écris, dessine, devine… et regarde le message se déformer.',
     tags: [], players: '3-12', rules: [
       'Chacun écrit une phrase. Elle passe au joueur suivant qui doit la <b>dessiner</b>. Le suivant voit seulement le dessin et écrit ce qu\'il croit voir. Le suivant le redessine… et ainsi de suite.',
