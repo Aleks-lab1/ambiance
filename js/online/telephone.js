@@ -3,12 +3,16 @@
 // Les dessins voyagent sous forme de traits (journal de canvas.js) : à la révélation, ils se retracent sous les yeux.
 // Défis (réglage) : certaines manches de dessin ont une contrainte (éclair, une couleur, un seul trait, à l'aveugle…).
 // Réactions pendant la révélation : relayées à tous (api.relay, tvRelay) sans renvoyer la vue (les dessins y sont).
-import { h, uid, shuffle, pick, seg, setText } from '../ui.js';
+// Idées du bouton « Une idée » rangées par thèmes (js/data/telephone.js) : le chef choisit le thème au lancement.
+// Après l'envoi, ce qu'on a fait glisse jusqu'à la pastille du joueur qui le reçoit (glide).
+import { h, uid, shuffle, pick, seg, setText, modal } from '../ui.js';
 import { icon } from '../icons.js';
 import { createBoard, createTools, validLog, cleanLog, replayInto, logToCanvas } from '../canvas.js';
 import { sfx, buzz } from '../sfx.js';
-import { TV_PID, tvTimer, tvWho, tvSay } from './kit.js';
-import PROMPTS from '../data/telephone.js';
+import { makeDeck } from '../store.js';
+import { themeGrid } from '../common.js';
+import { TV_PID, tvTimer, tvWho, tvSay, drawNew } from './kit.js';
+import { THEMES, ideasOf } from '../data/telephone.js';
 
 const GRACE_MS = 4000;
 const MAX_ROUNDS = 8;
@@ -37,6 +41,14 @@ export const REACTS = [
 ];
 const REACT_IDS = new Set(REACTS.map((r) => r.id));
 
+// Thèmes des idées : 'all' = tout mélanger. Même clé de pioche chez l'hôte (drawNew) et au bouton « Une idée »
+// (makeDeck) : les idées déjà vues dans ce téléphone ne reviennent pas avant d'avoir fait le tour.
+const themeOf = (id) => THEMES.find((t) => t.id === id) || null;
+const themeId = (id) => (themeOf(id) ? id : 'all');
+const themeTiles = () => THEMES.map((t) => ({ id: t.id, emoji: t.emoji, name: t.name, n: t.ideas.length }));
+const deckKey = (theme) => 'telephone:' + themeId(theme);
+const hostIdea = (s) => drawNew(s, deckKey(s.st.theme), ideasOf(themeId(s.st.theme)));
+
 function chainFor(s, pid, r) {
   const i = s.order.indexOf(pid);
   return i < 0 ? -1 : (((i - r) % s.N) + s.N) % s.N;
@@ -61,7 +73,7 @@ function fillMissing(s) {
     const c = chainFor(s, pid, s.round);
     if (!s.chains[c].items[s.round]) {
       // Texte manquant : on met une idée au hasard pour que la chaîne continue. Dessin manquant : vide.
-      s.chains[c].items[s.round] = { by: pid, kind: s.kind, content: s.kind === 'draw' ? null : pick(PROMPTS), missing: true };
+      s.chains[c].items[s.round] = { by: pid, kind: s.kind, content: s.kind === 'draw' ? null : hostIdea(s), missing: true };
     }
   }
 }
@@ -264,6 +276,7 @@ function chipsView() {
   const chips = new Map();
   return {
     el, left,
+    chip: (pid) => chips.get(pid) || null,
     set(v, nameOf) {
       const done = new Set(v.doneList || []);
       for (const [pid, c] of chips) if (!v.players.includes(pid)) { c.remove(); chips.delete(pid); }
@@ -285,14 +298,28 @@ export default {
   emoji: '📞',
   minPlayers: 3,
   tvRelay: true, // seulement pour les réactions de la révélation (rien de privé ne passe par le relais)
-  defaults: { drawTime: 80, writeTime: 40, defis: 'parfois' },
+  defaults: { drawTime: 80, writeTime: 40, defis: 'parfois', theme: 'all' },
 
   settingsForm(st, set) {
     return h('div', { class: 'col' },
+      h('div', { class: 'col' }, h('p', { class: 'muted small' }, 'Thème des idées (bouton « Une idée »)'),
+        themeGrid(themeTiles(), themeId(st.theme), (v) => set({ theme: v }), 'idées')),
       h('label', { class: 'field' }, 'Temps pour dessiner', seg([60, 80, 100, 120].map((n) => ({ value: n, label: n + ' s' })), st.drawTime, (v) => set({ drawTime: v }))),
       h('label', { class: 'field' }, 'Temps pour écrire', seg([30, 40, 60].map((n) => ({ value: n, label: n + ' s' })), st.writeTime, (v) => set({ writeTime: v }))),
       h('label', { class: 'field' }, 'Défis de dessin', seg([{ value: 'non', label: 'Aucun' }, { value: 'parfois', label: 'De temps en temps' }, { value: 'toujours', label: 'À chaque dessin' }], st.defis || 'non', (v) => set({ defis: v }))),
       h('p', { class: 'muted tiny' }, `Une partie dure autant de manches qu'il y a de joueurs (${MAX_ROUNDS} maximum). Défis : éclair, une seule couleur, d'un seul trait, à l'aveugle, miroir, gros pinceau.`));
+  },
+
+  // Au lancement, le chef choisit le thème des idées (ou « Tout mélanger ») : toucher un thème = lancer.
+  choose(st, set) {
+    let close = null;
+    return modal({
+      title: '🎨 Quel thème ?',
+      content: h('div', { class: 'col' }, h('p', { class: 'muted small' }, 'Le bouton « Une idée » proposera des phrases de ce thème. Touche un thème pour lancer.'),
+        themeGrid(themeTiles(), themeId(st.theme), (v) => { set({ theme: v }); if (close) close(true); }, 'idées')),
+      actions: [{ label: 'Annuler', value: false }],
+      onOpen: (c) => { close = c; },
+    }).then((v) => v === true);
   },
 
   init(room, st, api) {
@@ -311,7 +338,7 @@ export default {
           content = cleanLog(content);
         } else if (typeof content !== 'string' || !content.startsWith('data:image/') || content.length > 450000) return false;
       } else {
-        content = String(content || '').replace(/\s+/g, ' ').trim().slice(0, 120) || pick(PROMPTS);
+        content = String(content || '').replace(/\s+/g, ' ').trim().slice(0, 120) || hostIdea(s);
       }
       s.chains[chainFor(s, pid, s.round)].items[s.round] = { by: pid, kind: s.kind, content };
       s.done[pid] = true;
@@ -351,6 +378,7 @@ export default {
     const inGame = s.order.includes(pid);
     const v = {
       gid: s.gid, phase: s.phase, round: s.round, R: s.R, N: s.N, kind: s.kind, deadline: s.deadline, defi: s.phase === 'play' ? s.defi || null : null,
+      theme: themeId(s.st.theme),
       inGame, myDone: !!(s.done && s.done[pid]), players: s.order, online,
       done: s.done ? Object.keys(s.done).length : 0, total: online.length,
       doneList: s.phase === 'play' && s.done ? s.order.filter((p) => s.done[p]) : [],
@@ -381,6 +409,15 @@ export default {
     let lastTick = null;
     let chips = null;
     let mine = null; // ce que je viens d'envoyer (affiché pendant l'attente)
+    let flight = null; // ce qui vient de partir : { rect } d'où il part, glisse ensuite jusqu'à la pastille du suivant
+    let ghost = null;
+    const decks = {};
+    // Idée du bouton « Une idée » : thème choisi par le chef, sans répétition dans ce téléphone.
+    const idea = () => {
+      const th = (v && v.theme) || 'all';
+      if (!decks[th]) decks[th] = makeDeck(deckKey(th), ideasOf(th));
+      return decks[th].next();
+    };
     // Révélation : éléments gardés d'une mise à jour à l'autre.
     const store = {}; // rc → [items]
     let rev = null;
@@ -424,29 +461,46 @@ export default {
       chips = null;
       const kind = msg.kind;
       const label = kind === 'write' ? '✍️ Écris' : kind === 'draw' ? '🎨 Dessine' : '🤔 Devine';
-      const doSend = (content, show) => {
+      // from : élément d'où part l'envoi (planche ou champ), pour le faire glisser jusqu'au joueur suivant.
+      const doSend = (content, show, from) => {
         if (sent[key]) return;
         sent[key] = true;
         clearTimeout(autoTimer);
         mine = show;
+        const r = from && from.isConnected ? from.getBoundingClientRect() : null;
+        flight = r && r.width > 0 && r.height > 0 ? { rect: r } : null;
+        const flies = !!flight;
+        buzz(20);
         g.send({ type: 'submit', round: msg.round, content });
-        sfx.pop(); buzz(20);
         render();
+        // Rien à faire glisser, ou pas d'écran d'attente (dernier à envoyer chez l'hôte : la manche suivante
+        // s'affiche tout de suite) : un simple « pop ». Sinon, glide() joue ses sons.
+        if (!flies || flight) { flight = null; sfx.pop(); }
       };
       if (kind === 'write') {
-        const input = h('input', { class: 'input', maxlength: '120', placeholder: 'Ex. : un chat qui fait du ski', enterkeyhint: 'send' });
-        submitFn = () => { const t = input.value.trim() || pick(PROMPTS); doSend(t, { kind: 'write', text: t }); };
+        const th = themeOf(v.theme);
+        const input = h('input', { class: 'input', maxlength: '120', placeholder: 'Ex. : ' + pick(ideasOf(v.theme)), enterkeyhint: 'send' });
+        submitFn = () => { const t = input.value.trim() || idea(); doSend(t, { kind: 'write', text: t }, input); };
+        const ideaBtn = h('button', {
+          class: 'btn btn-soft tel-idea',
+          onclick: () => {
+            input.value = idea();
+            input.classList.remove('tel-flash'); void input.offsetWidth; input.classList.add('tel-flash');
+            sfx.card(); buzz(8);
+          },
+        }, '🎲 Une idée');
         box.replaceChildren(head(`Manche 1/${v.R}`),
           h('div', { class: 'qcard anim', style: { '--g1': '#00b09b', '--g2': '#96c93d', minHeight: '0' } }, h('div', { class: 'kicker' }, '✍️ À toi d\'écrire'), h('div', { class: 'big', style: { fontSize: '22px' } }, 'Écris une phrase que le joueur suivant devra dessiner')),
           input,
-          h('div', { class: 'row' }, h('button', { class: 'btn btn-soft', onclick: () => { input.value = pick(PROMPTS); } }, '🎲 Une idée'), h('button', { class: 'btn btn-primary grow', onclick: () => submitFn() }, 'Envoyer')));
+          th ? h('p', { class: 'muted small tel-theme' }, 'Idées : ', th.emoji, ' ', th.name) : null,
+          h('div', { class: 'row' }, ideaBtn, h('button', { class: 'btn btn-primary grow', onclick: () => submitFn() }, 'Envoyer')));
         input.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitFn(); });
       } else if (kind === 'draw') {
         board = createBoard({ editable: true });
         applyDefi(board, msg.defi);
-        const what = msg.input && msg.input.content ? msg.input.content : pick(PROMPTS);
+        const what = msg.input && msg.input.content ? msg.input.content : idea();
         const b = board;
-        submitFn = () => { const log = b.exportLog(); doSend(log, { kind: 'draw', log }); };
+        submitFn = () => { const log = b.exportLog(); doSend(log, { kind: 'draw', log }, b.el); };
         const task = h('div', { class: 'tel-draw' });
         task.append(
           h('div', { class: 'tel-draw-head' }, head(`${label} · ${msg.round + 1}/${v.R}`),
@@ -459,7 +513,7 @@ export default {
         if (msg.defi) { sfx.boing(); buzz([30, 40, 30]); }
       } else {
         const input = h('input', { class: 'input', maxlength: '120', placeholder: 'Qu\'est-ce que c\'est ?', enterkeyhint: 'send' });
-        submitFn = () => { const t = input.value.trim() || 'Aucune idée 🤷'; doSend(t, { kind: 'guess', text: t }); };
+        submitFn = () => { const t = input.value.trim() || 'Aucune idée 🤷'; doSend(t, { kind: 'guess', text: t }, input); };
         let pic;
         let replayBtn = null;
         if (msg.input && !emptyDraw(msg.input)) {
@@ -495,6 +549,42 @@ export default {
       box.replaceChildren(head(`Manche ${v.round + 1}/${v.R}`),
         h('div', { class: 'big-center tel-wait' }, h('div', { class: 'hero-emo' }, '⏳'), h('h2', null, text), next, shown, chips.el, chips.left));
       setProgress();
+      if (flight) { glide(flight.rect, v.next && chips.chip(v.next)); flight = null; }
+    }
+
+    // Ce qu'on vient d'envoyer glisse (en arc, en rétrécissant) jusqu'à la pastille du joueur qui le reçoit.
+    function glide(from, chip) {
+      if (ghost) { ghost.remove(); ghost = null; }
+      const to = chip && chip.getBoundingClientRect();
+      if (calm() || !to || !to.width || typeof Element.prototype.animate !== 'function') { sfx.pop(); return; }
+      let face;
+      if (mine && mine.kind === 'draw') face = logToCanvas(mine.log);
+      else face = h('div', { class: 'tel-ghost-text' }, `« ${mine ? mine.text : ''} »`);
+      const isDraw = mine && mine.kind === 'draw';
+      // Un dessin part au format de la planche (4:3), centré sur l'endroit où elle était.
+      let w = from.width, hh = from.height;
+      if (isDraw) { hh = Math.min(hh, w * 0.75); w = hh / 0.75; }
+      const x0 = from.left + (from.width - w) / 2, y0 = from.top + (from.height - hh) / 2;
+      ghost = h('div', { class: 'tel-ghost' + (isDraw ? ' draw' : ''), 'aria-hidden': 'true', style: { left: x0 + 'px', top: y0 + 'px', width: w + 'px', height: hh + 'px' } }, face);
+      document.body.append(ghost);
+      const dx = to.left + to.width / 2 - (x0 + w / 2), dy = to.top + to.height / 2 - (y0 + hh / 2);
+      const sc = Math.max(0.06, Math.min(0.5, (to.height * 1.4) / hh));
+      const lift = Math.min(90, Math.abs(dy) * 0.35 + 30);
+      sfx.swoosh();
+      const anim = ghost.animate([
+        { transform: 'translate(0, 0) scale(1) rotate(0deg)', opacity: 1 },
+        { transform: `translate(${dx * 0.12}px, ${-lift * 0.5}px) scale(1.04) rotate(-4deg)`, opacity: 1, offset: 0.18 },
+        { transform: `translate(${dx * 0.6}px, ${dy * 0.45 - lift}px) scale(${(1 + sc) / 2.4}) rotate(-10deg)`, opacity: 1, offset: 0.6 },
+        { transform: `translate(${dx}px, ${dy}px) scale(${sc}) rotate(8deg)`, opacity: 0.35 },
+      ], { duration: 820, easing: 'cubic-bezier(.45, 0, .35, 1)', fill: 'forwards' });
+      const g0 = ghost;
+      anim.finished.then(() => {
+        g0.remove();
+        if (ghost === g0) ghost = null;
+        if (!chip.isConnected) return;
+        chip.classList.remove('got'); void chip.offsetWidth; chip.classList.add('got');
+        sfx.pop(); buzz(10);
+      }, () => g0.remove());
     }
 
     function itemLabel(it) {
@@ -591,6 +681,7 @@ export default {
         const msg = inputs[key];
         if (!msg) { if (builtKey !== key + ':load') { box.replaceChildren(h('div', { class: 'big-center' }, h('p', { class: 'muted' }, 'Chargement…'))); builtKey = key + ':load'; } return; }
         mine = null;
+        flight = null;
         buildTask(key, msg);
         return;
       }
@@ -621,7 +712,7 @@ export default {
           fly.go(op.r, p ? p.name : null);
         }
       },
-      destroy() { clearInterval(iv); clearTimeout(autoTimer); fly.el.remove(); document.documentElement.classList.remove('drawing-full'); },
+      destroy() { clearInterval(iv); clearTimeout(autoTimer); fly.el.remove(); if (ghost) ghost.remove(); document.documentElement.classList.remove('drawing-full'); },
     };
   },
 

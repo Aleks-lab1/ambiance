@@ -29,7 +29,7 @@ Dans les jeux où un seul joueur agit à la fois (Et si…, La Bouteille, Le Roi
 | 🕵️ | **Undercover** | Tout le monde a le même mot sauf l'imposteur ; vote pour le démasquer. Aussi en se passant le téléphone. |
 | 🧠 | **Le Quiz** | Plus de 1 800 questions (QCM), environ 200 dans chacun des 9 thèmes : avant de lancer, on choisit son thème ou « Tout mélanger ». Le plus rapide marque le plus. Mode ∞ sans limite. Aussi sur un seul téléphone. |
 | ✍️ | **Punchlines** | Complète la phrase de la façon la plus drôle, votes anonymes. Niveaux Fun, Trash, Hot++. |
-| 📞 | **Téléphone dessiné** | Écrire → dessiner → deviner → dessiner… puis révélation des chaînes : les dessins se retracent trait par trait, réactions qui s'envolent, chaîne à enregistrer en image. Outils de dessin complets et défis (éclair, une couleur, un seul trait, à l'aveugle, miroir, gros pinceau). |
+| 📞 | **Téléphone dessiné** | Écrire → dessiner → deviner → dessiner… puis révélation des chaînes : les dessins se retracent trait par trait, réactions qui s'envolent, chaîne à enregistrer en image. Outils de dessin complets et défis (éclair, une couleur, un seul trait, à l'aveugle, miroir, gros pinceau). Bouton « Une idée » : plus de 300 phrases rangées en 8 thèmes, choisi par le chef au lancement. |
 | 📖 | **Dico bluff** | Invente une fausse définition pour un mot rare et piège les autres (100 mots). |
 | 🎲 | **Menteur !** | Dés secrets sur chaque téléphone, enchères et bluff. |
 | 🧩 | **Émojis mystères** | Films, séries et expressions cachés derrière des émojis (réponses libres tolérantes). |

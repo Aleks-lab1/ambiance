@@ -27,6 +27,11 @@ levels('action/vérité', action.verite); levels('action/action', action.action)
 levels('punchlines', await D('punchlines'), (x) => str(x) && x.includes('___'));
 levels('dessin', await D('dessin'));
 for (const f of ['mime', 'cinq', 'petitbac', 'nioui', 'debats', 'telephone', 'bingo', 'chapeau']) paquet(f, await D(f), str);
+// Téléphone dessiné : idées rangées par thèmes (la liste complète, vérifiée juste au-dessus, est leur réunion).
+const tel = await import('../../js/data/telephone.js');
+check(tel.THEMES.length >= 8 && tel.THEMES.every((t) => str(t.id) && str(t.name) && str(t.emoji) && t.ideas.length >= 30 && t.ideas.every((x) => str(x) && x.length <= 60))
+  && tel.default.length === tel.THEMES.reduce((a, t) => a + t.ideas.length, 0) && !dups(tel.THEMES.map((t) => t.id)).length,
+  `Téléphone dessiné : ${tel.THEMES.length} thèmes d'au moins 30 idées (≤ 60 caractères)`);
 const front = await D('front');
 check(front.every((c) => str(c.id) && str(c.name) && str(c.emoji)) && !dups(front.map((c) => c.id)).length, `Sur le front : ${front.length} catégories`);
 for (const c of front) paquet(`Sur le front (${c.id})`, c.words, str);

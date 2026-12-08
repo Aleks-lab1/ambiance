@@ -171,6 +171,7 @@ export const GAMES = [
       'À la fin, on révèle chaque chaîne étape par étape : chaque dessin se <b>retrace trait par trait</b> sous les yeux de tous. Fous rires garantis quand « un chat qui fait du ski » devient « une banane au volant ». Tout le monde peut envoyer des réactions qui s\'envolent sur les écrans, et chaque chaîne peut être <b>enregistrée en image</b> pour la partager.',
       '<b>Outils de dessin :</b> crayon (feutre, plume, bombe, néon), gomme, pot de peinture, pipette, formes (trait droit, rectangle, ellipse, pleines ou non), miroir, zoom, annuler / refaire, toutes les couleurs, taille et opacité, et un mode plein écran.',
       '<b>Défis</b> (réglage) : certaines manches de dessin ont une contrainte : éclair (20 s), une seule couleur, d\'un seul trait, à l\'aveugle, miroir ou gros pinceau.',
+      '<b>Pas d\'idée ?</b> Le bouton « Une idée » propose une phrase. Le chef choisit le thème au lancement : animaux, métiers, à table, sport, vacances, monstres et magie, contes et films, absurde… ou tout mélangé.',
       '<b>Sur une télé</b> (TV Mode) : la manche en cours, le défi, puis la révélation en grand.',
     ],
     onlineOnly: true, // n'existe qu'en ligne : pas dans « Local »

@@ -2,7 +2,8 @@
 // écrire, dessiner à la souris avec les outils (annuler, refaire, formes, remplir, pipette, plein écran),
 // écran d'attente (pastilles, « Plus que… », « Part chez… »), dessin rejoué trait par trait chez celui qui devine,
 // révélation (étapes gardées, la nouvelle seule animée), réactions qui s'envolent chez tous, image de la chaîne,
-// défis (éclair, une couleur, un seul trait, à l'aveugle, miroir, gros pinceau) et envois refusés.
+// défis (éclair, une couleur, un seul trait, à l'aveugle, miroir, gros pinceau), envois refusés,
+// envoi qui glisse jusqu'à la pastille du joueur suivant, idées par thèmes (bouton « Une idée », choix du chef).
 const fs = require('fs');
 const { mp } = require('../lib/mp.cjs');
 const { check, wait: W, run } = require('../lib/check.cjs');
@@ -51,9 +52,21 @@ run(async () => {
   console.log('Manche 1 : écrire');
   check(await t.at('A').locator('input.input').count() === 1 && /Manche 1\/3/.test(await t.txt('A')), 'chacun a un champ pour écrire sa phrase', await t.txt('A'));
   const phrases = { A: 'Un chat qui fait du ski', B: 'Une girafe au cinéma', C: 'Un robot qui pleure' };
+  check(await t.at('A').locator('.tel-theme').count() === 0, 'thème « Tout mélanger » : pas de ligne « Idées : … »');
   await t.at('A').locator('input.input').fill(phrases.A);
   await t.at('A').getByRole('button', { name: 'Envoyer', exact: true }).click();
-  await W(200);
+  // La phrase envoyée glisse jusqu'à la pastille du joueur suivant (en arc, en rétrécissant), qui sursaute à l'arrivée.
+  const flyA = await t.page.evaluate(() => {
+    const gh = document.querySelector('.tel-ghost');
+    return gh && { text: gh.textContent, anims: gh.getAnimations().length };
+  });
+  check(flyA && flyA.text.includes('Un chat qui fait du ski') && flyA.anims === 1, 'envoi : la phrase part en glissant', flyA);
+  await W(1000);
+  const gotA = await t.page.evaluate(() => ({
+    ghosts: document.querySelectorAll('.tel-ghost').length,
+    got: [...document.querySelectorAll('#v-A .tel-chip.got')].map((c) => c.textContent),
+  }));
+  check(gotA.ghosts === 0 && gotA.got.length === 1 && gotA.got[0] === NAMES[nextOf('A', 0)], 'elle arrive sur la pastille du joueur suivant, puis disparaît', gotA);
   const waitA = await t.txt('A');
   check(/C'est envoyé/.test(waitA) && waitA.includes('Part chez') && waitA.includes(NAMES[nextOf('A', 0)]), 'attente : « Part chez » le bon joueur', waitA);
   check(await t.at('A').locator('.tel-chip').count() === 3 && await t.at('A').locator('.tel-chip.done').count() === 1, 'attente : 3 pastilles, celle d\'Alice en vert');
@@ -133,6 +146,15 @@ run(async () => {
   check(await t.at('A').locator('.board-wrap.zoomed').count() === 0, 'la pastille ramène à 100 %');
 
   await t.at('A').getByRole('button', { name: 'Envoyer mon dessin' }).click();
+  const flyD = await t.page.evaluate(() => {
+    const c = document.querySelector('.tel-ghost.draw canvas');
+    if (!c) return null;
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 16) if (d[i] < 235 || d[i + 1] < 235 || d[i + 2] < 235) n++;
+    return n;
+  });
+  check(flyD > 500, 'envoi : le dessin part en glissant vers le joueur suivant', flyD);
   await W(200);
   const logA = await t.get(() => { const s = window.__h.s; return s.chains.map((c) => c.items[1]).find((it) => it && it.by === 'A').content; });
   const kinds = logA.map((e) => e.k + (e.t || '') + (e.b || '') + (e.fl ? 'P' : ''));
@@ -217,7 +239,9 @@ run(async () => {
   const buf = fs.readFileSync(file);
   const isPng = buf.slice(1, 4).toString() === 'PNG';
   const wpx = buf.readUInt32BE(16), hpx = buf.readUInt32BE(20);
-  check(isPng && /^chaine-de-.+\.png$/.test(dl.suggestedFilename()) && wpx === 900 && hpx > 900, 'image PNG de la chaîne (900 px de large, toutes les étapes)', [dl.suggestedFilename(), wpx, hpx]);
+  // Chloé n'a rien dessiné : si c'était le dessin de cette chaîne (ordre tiré au hasard), l'image n'a que du texte.
+  const drawn = await t.get(() => { const it = window.__h.s.chains[window.__h.s.rc].items[1]; return !!(it && Array.isArray(it.content) && it.content.length); });
+  check(isPng && /^chaine-de-.+\.png$/.test(dl.suggestedFilename()) && wpx === 900 && hpx > (drawn ? 900 : 500), 'image PNG de la chaîne (900 px de large, toutes les étapes)', [dl.suggestedFilename(), wpx, hpx, drawn]);
   await t.at('A').getByRole('button', { name: /Chaîne suivante/ }).click();
   await W(400);
   check(await t.at('B').locator('.tel-step').count() === 1 && (await t.txt('B')).includes('2/3'), 'chaîne suivante : on repart d\'une page blanche');
@@ -252,6 +276,57 @@ run(async () => {
   check(bad.ok && !bad.stored.includes('evil'), 'dessin accepté et nettoyé (champs inconnus retirés)', bad.stored);
   const st = await t.state();
   check(!st.log.length && !t.errors.length, 'partie : aucune erreur', [st.log, t.errors]);
+  await t.browser.close();
+
+  console.log('Idées par thèmes');
+  t = await mp('/js/online/telephone.js', 'default', { defis: 'non', theme: 'animaux' }, 3);
+  const T = await t.page.evaluate(async () => {
+    const m = await import('/js/data/telephone.js');
+    return { animaux: m.THEMES.find((x) => x.id === 'animaux').ideas, n: m.THEMES.length, total: m.default.length };
+  });
+  check(T.n >= 8 && T.total >= 300 && T.animaux.length >= 30, `${T.n} thèmes, ${T.total} idées`, T);
+  check(/Idées :\s+Animaux/.test(await t.txt('A')), 'le thème choisi est rappelé sous le champ', await t.txt('A'));
+  check(T.animaux.includes((await t.at('A').locator('input.input').getAttribute('placeholder')).replace('Ex. : ', '')), 'exemple du champ tiré du thème');
+  const ideas = [];
+  for (let k = 0; k < 6; k++) { await t.at('A').getByRole('button', { name: 'Une idée' }).click(); ideas.push(await t.at('A').locator('input.input').inputValue()); }
+  check(ideas.every((x) => T.animaux.includes(x)) && new Set(ideas).size === ideas.length, '« Une idée » : 6 idées du thème, sans répétition', ideas);
+  check(await t.at('A').locator('input.input.tel-flash').count() === 1, '« Une idée » : le champ s\'illumine');
+  // Bob envoie un champ vide, Chloé ne répond pas : le chef passe. Les phrases ajoutées viennent du thème.
+  await t.at('B').getByRole('button', { name: 'Envoyer', exact: true }).click();
+  await W(150);
+  await t.at('A').getByRole('button', { name: 'Envoyer', exact: true }).click();
+  await W(150);
+  await t.at('A').getByRole('button', { name: /Passer à la manche suivante/ }).click();
+  await W(300);
+  const filled = await t.get(() => window.__h.s.chains.map((c) => c.items[0]).filter((it) => it.by !== 'A'));
+  check(filled.length === 2 && filled.every((it) => T.animaux.includes(it.content)) && filled.some((it) => it.missing && it.by === 'C'), 'champ vide et joueur absent : idées du thème', filled);
+  // Réglages (fenêtre ⚙️) et choix au lancement (« Quel thème ? »).
+  const form = await t.page.evaluate(async () => {
+    const { G } = window.__h;
+    const st = { ...G.defaults };
+    const box = document.createElement('div');
+    box.id = 'reglages';
+    document.body.append(box);
+    box.append(G.settingsForm(st, (ns) => Object.assign(st, ns)));
+    const tiles = [...box.querySelectorAll('.theme-tile')].map((b) => b.textContent);
+    box.querySelectorAll('.theme-tile')[3].click();
+    const res = { tiles, theme: st.theme, def: G.defaults.theme };
+    box.remove();
+    return res;
+  });
+  check(form.def === 'all' && form.tiles.length === T.n + 1 && /Tout mélanger.*\d+ idées/.test(form.tiles[0]) && form.theme !== 'all', 'réglages : « Tout mélanger » + un thème par case, avec le nombre d\'idées', form);
+  const chose = t.page.evaluate(async () => {
+    const { G } = window.__h;
+    const st = { ...G.defaults };
+    const ok = await G.choose(st, (ns) => Object.assign(st, ns));
+    return { ok, theme: st.theme };
+  });
+  await W(300);
+  check(/Quel thème/.test(await t.page.locator('.modal').innerText()), 'au lancement : fenêtre « Quel thème ? »');
+  await t.page.locator('.modal .theme-tile', { hasText: 'Sport' }).click();
+  const ch = await chose;
+  check(ch.ok === true && ch.theme === 'sport', 'toucher un thème le choisit et lance', ch);
+  check(!t.errors.length, 'thèmes : aucune erreur', t.errors);
   await t.browser.close();
 
   console.log('Défis');

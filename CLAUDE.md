@@ -923,6 +923,14 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   jamais dans la vue. Les dessins sont des **journaux de traits** (`canvas.js`, vérifiés par `validLog`, au plus 40 000 nombres),
   plus des images : chez celui qui devine, à la révélation et à la télé, ils **se retracent** (`replayInto`).
 - Attente : pastilles des joueurs (vertes quand ils ont fini), « Plus que Bob… », « Part chez … », son dessin rappelé.
+  À l'envoi, la phrase ou le dessin **glisse en arc jusqu'à la pastille du joueur qui le reçoit** (`glide`, copie posée dans
+  `document.body`, classe `.tel-ghost`, Web Animations ; la pastille sursaute à l'arrivée, `.got`) ; rien en animations
+  réduites. Pas d'écran d'attente (dernier à envoyer chez l'hôte) = pas de glissade.
+- **Idées par thèmes** (`js/data/telephone.js` : `THEMES` = 8 thèmes d'environ 40 phrases, `ideasOf(thème)`, export par
+  défaut = toutes) : réglage `theme` (`'all'` = tout mélanger), choisi par le chef au lancement (`choose` : fenêtre
+  « Quel thème ? », comme le Quiz) ou dans ⚙️ (`themeGrid(…, 'idées')` de `common.js`). Le bouton « 🎲 Une idée » pioche
+  dans le thème sans répétition (`makeDeck('telephone:<thème>')`), comme l'hôte pour les phrases manquantes
+  (`drawNew`, même clé). Phrases courtes à dessiner, aucun personnage de film ou de marque (contes et fables : oui).
 - Révélation : les étapes déjà vues restent (gardées dans le téléphone), **seule la nouvelle s'anime** (texte qui s'écrit,
   dessin qui se retrace) ; « 💾 Enregistrer la chaîne » à la fin de chaque chaîne et à la fin de la partie (`chainImage` :
   image PNG de 900 px, partage du téléphone ou téléchargement). **Pas de vote ni de podium** (choix de l'utilisateur).
@@ -932,8 +940,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - **Défis** (réglage `defis` : `non`, `parfois` = 40 % des manches de dessin et au moins un par partie, `toujours`) : éclair
   (20 s), une seule couleur, d'un seul trait, à l'aveugle (le dessin est découvert après l'envoi), miroir, gros pinceau
   (`DEFIS`, jamais deux fois le même de suite) ; restrictions de la planche par `applyDefi`.
-- Nom : **« Téléphone dessiné »**. L'utilisateur a demandé « Gartic Phone » : refusé, c'est le nom d'un jeu existant (même
-  règle que le 4 en ligne). Test : `online/telephone.test.cjs`.
+- Nom : **« Téléphone dessiné »**. L'utilisateur a demandé « Gartic Phone », puis « Gartik Phone » : refusé, c'est le nom
+  d'un jeu existant, même avec une lettre changée (même règle que le 4 en ligne). Test : `online/telephone.test.cjs`.
 
 ## Thèmes
 - `js/themes.js` : `THEMES`, `applyTheme`, `setTheme`, `themeSwatch` (réglages), `gameColors(id, couleursOrigine)`, à utiliser pour toute
