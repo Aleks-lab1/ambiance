@@ -46,7 +46,7 @@ run(async () => {
   await host.locator('.game-pick button', { hasText: 'Bataille navale' }).click();
   await c1.waitForSelector('.bn-grid', { timeout: 15000 });
   check(true, '2e appui : Bataille navale lancée chez les joueurs');
-  // Mode sans parler : l'hôte l'active dans le salon, les jeux où il faut parler disparaissent, L'Imposteur passe à l'écrit.
+  // Mode sans parler : l'hôte l'active dans le salon, les jeux où il faut parler disparaissent, Undercover passe à l'écrit.
   await host.locator('.icon-btn[aria-label="Menu de la partie"]').click(); await host.waitForTimeout(250);
   await host.locator('.modal .btn', { hasText: /Retour au salon/ }).click(); await host.waitForTimeout(500);
   await host.locator('.toggle-row', { hasText: 'Mode sans parler' }).click(); await host.waitForTimeout(600);
@@ -56,12 +56,12 @@ run(async () => {
   check(true, 'les joueurs voient que le mode sans parler est activé');
   await host.evaluate(() => window.scrollTo(0, document.querySelector('.silent-box').getBoundingClientRect().top + window.scrollY - 80));
   await shot(host, 'silent-lobby');
-  await host.locator('.game-pick button', { hasText: "L'Imposteur" }).click(); await host.waitForTimeout(300);
-  await host.locator('.game-pick button', { hasText: "L'Imposteur" }).click();
+  await host.locator('.game-pick button', { hasText: 'Undercover' }).click(); await host.waitForTimeout(300);
+  await host.locator('.game-pick button', { hasText: 'Undercover' }).click();
   await c1.waitForFunction(() => /Les indices/.test(document.body.innerText), null, { timeout: 15000 });
   const writers = [];
   for (const p of [host, c1, c2]) if (await p.locator('form.chat-form').count()) writers.push(p);
-  check(writers.length === 1, 'L\'Imposteur écrit : un seul joueur a le champ pour écrire son indice', writers.length);
+  check(writers.length === 1, 'Undercover écrit : un seul joueur a le champ pour écrire son indice', writers.length);
   await writers[0].locator('form.chat-form .input').fill('mystère');
   await writers[0].locator('form.chat-form button').click();
   await c2.waitForFunction(() => /mystère/.test(document.body.innerText), null, { timeout: 10000 });

@@ -1,4 +1,4 @@
-// L'Imposteur en ligne : chacun voit son mot secret sur son téléphone.
+// Undercover (ancien nom : L'Imposteur) en ligne : chacun voit son mot secret sur son téléphone.
 import { h, shuffle, toggleRow, seg, toast } from '../ui.js';
 import { sfx, buzz } from '../sfx.js';
 import { isOn, patchChildren, textForm, usesWord, clueList } from './kit.js';
@@ -69,7 +69,7 @@ function resolve(room, s) {
 
 export default {
   id: 'imposteur',
-  name: "L'Imposteur",
+  name: 'Undercover',
   short: 'Démasquez l\'intrus',
   emoji: '🕵️',
   minPlayers: 3,

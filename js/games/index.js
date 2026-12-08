@@ -25,7 +25,7 @@ export const GAMES = [
     load: () => import('./dessin.js'),
   },
   {
-    id: 'imposteur', name: "L'Imposteur", emoji: '🕵️', colors: ['#3a3f8f', '#9b3fd6'],
+    id: 'imposteur', name: 'Undercover', emoji: '🕵️', colors: ['#3a3f8f', '#9b3fd6'],
     desc: 'Tout le monde a le même mot… sauf un. Démasquez-le !',
     tags: ['bluff'], players: '3-16',
     rules: [

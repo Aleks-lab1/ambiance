@@ -1,4 +1,4 @@
-// L'Imposteur : paires de mots proches.
+// Undercover (ancien nom : L'Imposteur) : paires de mots proches.
 export default [
   ['Chat', 'Chien'], ['Plage', 'Piscine'], ['Pizza', 'Quiche'], ['Café', 'Thé'], ['Vélo', 'Trottinette'], ['Avion', 'Hélicoptère'],
   ['Mer', 'Lac'], ['Montagne', 'Colline'], ['Soleil', 'Lune'], ['Neige', 'Pluie'], ['Guitare', 'Violon'], ['Piano', 'Orgue'],

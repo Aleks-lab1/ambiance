@@ -26,7 +26,7 @@ Dans les jeux où un seul joueur agit à la fois (Et si…, La Bouteille, Le Roi
 | | Jeu | Principe |
 |---|---|---|
 | 🎨 | **Je dessine, tu devines** | Un joueur dessine, les autres tapent leurs réponses ; points selon la vitesse, indices progressifs. Aussi jouable sur un seul écran. |
-| 🕵️ | **L'Imposteur** | Tout le monde a le même mot sauf l'imposteur ; vote pour le démasquer. Aussi en se passant le téléphone. |
+| 🕵️ | **Undercover** | Tout le monde a le même mot sauf l'imposteur ; vote pour le démasquer. Aussi en se passant le téléphone. |
 | 🧠 | **Le Quiz** | Plus de 1 800 questions (QCM), environ 200 dans chacun des 9 thèmes : avant de lancer, on choisit son thème ou « Tout mélanger ». Le plus rapide marque le plus. Mode ∞ sans limite. Aussi sur un seul téléphone. |
 | ✍️ | **Punchlines** | Complète la phrase de la façon la plus drôle, votes anonymes. Niveaux Fun, Trash, Hot++. |
 | 📞 | **Téléphone dessiné** | Écrire → dessiner → deviner → dessiner… puis révélation des chaînes. |
@@ -74,7 +74,7 @@ Pour jouer à distance (sans appel) ou en silence. Il s'active dans les **Régla
 
 - **15 jeux sont cachés**, car la voix ou le fait d'être ensemble est tout le jeu : Sur le front, Ni oui ni non, Fredonne !, Dis-le comme…, Mime express, Le Chapeau, Patate chaude, 3 en 5 secondes, Pour ou contre, Le Roi, La Bouteille, La roue des gages, Cap ou pas cap ?, Action ou vérité, Bingo de soirée.
 - **7 jeux passent en version écrite** (en ligne) :
-  - **L'Imposteur** : chacun écrit son mot à son tour.
+  - **Undercover** : chacun écrit son mot à son tour.
   - **Qui suis-je ?** : question écrite, réponses Oui / Non en boutons.
   - **Mots interdits** : indices écrits, mots interdits bloqués, réponses vérifiées automatiquement.
   - **Et si… ?** : chacun écrit, puis vote anonyme.

@@ -1308,7 +1308,7 @@ export function start(ctx) {
     const mod = onlineGame(lobbyPick);
     if (!mod) return;
     const st = lobbySettings[lobbyPick] || (lobbySettings[lobbyPick] = { ...mod.defaults });
-    st.silent = !!room.silent; // pour que les réglages du jeu en tiennent compte (ex. tours d'indices de L'Imposteur)
+    st.silent = !!room.silent; // pour que les réglages du jeu en tiennent compte (ex. tours d'indices d'Undercover)
     const ok = await modal({
       title: `${mod.emoji} ${mod.name}`,
       content: h('div', { class: 'col' }, h('p', { class: 'muted small' }, mod.short || ''), mod.settingsForm(st, (ns) => { Object.assign(st, ns); }),

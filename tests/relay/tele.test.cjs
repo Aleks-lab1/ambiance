@@ -3,7 +3,7 @@
 //  - Le Quiz : même question que sur les téléphones, 4 grandes réponses, puis qui a répondu quoi ;
 //  - Punchlines : rien de lisible pendant l'écriture, toutes les réponses au moment du vote, les auteurs à la fin ;
 //  - Je dessine : le dessin arrive à la télé, le mot reste caché ;
-//  - L'Imposteur (sans écran spécial) : écran commun, aucun mot secret.
+//  - Undercover (sans écran spécial) : écran commun, aucun mot secret.
 const { relayWorld } = require('../lib/mock-relay.cjs');
 const { check, run } = require('../lib/check.cjs');
 
@@ -96,14 +96,14 @@ run(async () => {
   check(ink > 500, `Je dessine : le dessin arrive à la télé (${ink} points)`);
   check(word.length > 2 && !(await txt(tv)).toLowerCase().includes(word.toLowerCase()) && await tv.locator('.tv-word .word-mask').count() === 1, `Je dessine : le mot (« ${word} ») reste caché à la télé`);
 
-  // ---- L'Imposteur : écran commun, aucun mot secret ----
-  await launch('L\'Imposteur');
+  // ---- Undercover : écran commun, aucun mot secret ----
+  await launch('Undercover');
   await W(tv, 800);
   const gs = await host.evaluate(() => JSON.parse(localStorage.getItem('ambiance:host-save')).game.gs);
   const secrets = [...new Set(JSON.stringify(gs.words || gs.pair || gs).match(/[A-Za-zÀ-ÿ' -]{3,}/g) || [])].filter((w) => !/^(st|round|roles|words|pair|order|votes|result|phase|imp|civ)$/.test(w));
   const tvText = await txt(tv);
-  check(/À vous de jouer sur vos téléphones/.test(tvText), 'L\'Imposteur : écran commun « À vous de jouer sur vos téléphones »');
-  check(secrets.length > 0 && !secrets.some((w) => tvText.includes(w)), 'L\'Imposteur : aucun mot secret à la télé', secrets);
+  check(/À vous de jouer sur vos téléphones/.test(tvText), 'Undercover : écran commun « À vous de jouer sur vos téléphones »');
+  check(secrets.length > 0 && !secrets.some((w) => tvText.includes(w)), 'Undercover : aucun mot secret à la télé', secrets);
 
   // ---- L'hôte ferme la partie : la télé est prévenue ----
   await host.locator('.icon-btn[aria-label="Menu de la partie"]').click(); await W(host, 250);

@@ -1,4 +1,4 @@
-// L'Imposteur : version un seul téléphone (on se le passe), + accès au mode en ligne.
+// Undercover (ancien nom : L'Imposteur) : version un seul téléphone (on se le passe), + accès au mode en ligne.
 import { h, topbar, seg, shuffle, confirmBox, toggleRow, countdown, timerView } from '../ui.js';
 import { get, set, makeDeck } from '../store.js';
 import { requirePlayers, playersPanel } from '../players.js';

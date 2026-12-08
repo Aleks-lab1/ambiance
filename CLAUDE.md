@@ -160,7 +160,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   Sur le front, Ni oui ni non, Fredonne, Dis-le comme, Mime, Chapeau, Patate chaude, 3 en 5 s, Pour ou contre, Roi, Bouteille, Roue,
   Cap, Action ou vérité, Bingo. Il reste 47 jeux sur 62 (39 dans Local).
 - **7 jeux adaptés** (`SILENT_ADAPTED`) : `startGame` (`room.js`) ajoute `silent` aux réglages, le jeu lit `st.silent` et le renvoie
-  dans `view` (`v.silent`). L'Imposteur (indices écrits à tour de rôle), Qui suis-je (question écrite + boutons Oui/Non),
+  dans `view` (`v.silent`). Undercover, ex-L'Imposteur (indices écrits à tour de rôle), Qui suis-je (question écrite + boutons Oui/Non),
   Mots interdits (`eq-mi` : indices filtrés par `usesWord`, réponses vérifiées par `matches`), Et si / Confidences (`cartes.js` : réponses
   écrites, vote anonyme pour Et si), Histoire folle (phrase écrite, mot imposé vérifié), Loup-garou (`loupmuet.js` : l'appli est le meneur,
   le chef joue aussi, nuit/jour/chasseur automatiques, messages écrits). Écrans télé : Mots interdits (indices écrits), Et si /
@@ -779,7 +779,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   seulement, aucune lettre), Petit bac, Paranoïa, Pour ou contre, 3 en 5 s, Deux vérités, Curseur, Dans sa tête, Dans l'ordre,
   Chifoumi, les 5 jeux par équipes (scores des équipes, jamais le mot), Unisson, Bon Mot (la saisie en direct), Bingo,
   Sur le front, Ni oui ni non, Histoire folle, Patate chaude, La Séquence, Dans la foule (la place en temps réel, TV Mode seulement). **Sans écran spécial** (écran commun) : Réflexes,
-  Couleurs pièges, L'Imposteur, Menteur, Téléphone dessiné, Qui suis-je (le jeu se passe sur les téléphones ou tout y est secret).
+  Couleurs pièges, Undercover, Menteur, Téléphone dessiné, Qui suis-je (le jeu se passe sur les téléphones ou tout y est secret).
 - Outils dans `kit.js` : `tvTimer(g)` (compte à rebours), `tvEnd(room)` (podium), `tvWho()` (pastilles « ✓ a répondu », gardées
   d'une mise à jour à l'autre), `tvTurn(emoji, prénom, phrase)` (« à qui le tour »), `tvSplit(gauche, droite)` (deux colonnes :
   le jeu à gauche, les textes à droite), `tvBars(lignes, total)` (barres de résultats animées), `tvSay()` (grande phrase d'état
@@ -1128,7 +1128,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - `tests/online/silent.test.cjs` : les 7 jeux en version écrite ; `tests/online/silent-tele.test.cjs` : leurs écrans télé
   (Et si, Mots interdits, Histoire folle, Loup-garou : affichage, tout tient dans l'écran, aucun secret) ;
   `tests/local/silent.test.cjs` : réglage, case Local, écran Local et bandeau ; `relay/lobby-relay.test.cjs` vérifie aussi le mode
-  sans parler dans un vrai salon (le chef l'active, les cases des jeux cachés disparaissent, L'Imposteur passe à l'écrit).
+  sans parler dans un vrai salon (le chef l'active, les cases des jeux cachés disparaissent, Undercover passe à l'écrit).
 - `tests/` est exclu du service worker (`SKIP` dans `scripts/gen-sw.mjs`).
 
 ## Préférences de l'utilisateur

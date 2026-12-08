@@ -22,7 +22,7 @@ run(async () => {
   const n = await tiles();
   check(n === all - 15, 'Local : 15 jeux cachés', n);
   const names = await page.locator('.grid .tile .name').allInnerTexts();
-  check(!names.includes('Sur le front') && !names.includes('Fredonne !') && !names.includes('Le Roi') && names.includes('L\'Imposteur') && names.includes('Loup-garou'), 'les bons jeux sont cachés', names.length);
+  check(!names.includes('Sur le front') && !names.includes('Fredonne !') && !names.includes('Le Roi') && names.includes('Undercover') && names.includes('Loup-garou'), 'les bons jeux sont cachés', names.length);
   check((await page.locator('.topbar .pill').innerText()).includes(`${n} jeux`), 'Local : le nombre de jeux en haut tient compte du mode');
   check(await page.locator('.silent-bar').count() === 1, 'Local : bandeau « Mode sans parler »');
   await page.locator('.search-box input').fill('front'); await W(300);
@@ -31,7 +31,7 @@ run(async () => {
   await shot(page, 'silent-local');
   // Écran d'un jeu adapté : le bouton en ligne parle du mode sans parler.
   await page.goto('http://app.test/#/imposteur'); await W(600);
-  check(/sans parler/i.test(await page.locator('.screen').innerText()), 'L\'Imposteur : le bouton en ligne indique la version écrite');
+  check(/sans parler/i.test(await page.locator('.screen').innerText()), 'Undercover : le bouton en ligne indique la version écrite');
   await page.goBack(); await W(600);
   await page.locator('.silent-bar .chip', { hasText: 'Désactiver' }).click(); await W(400);
   check(await tiles() === all && !(await page.locator('.silent-bar').count()), '« Désactiver » : tous les jeux reviennent dans Local');

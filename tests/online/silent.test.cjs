@@ -1,4 +1,4 @@
-// Mode « Sans parler » : versions écrites de L'Imposteur, Qui suis-je, Mots interdits, Et si, Confidences,
+// Mode « Sans parler » : versions écrites d'Undercover, Qui suis-je, Mots interdits, Et si, Confidences,
 // Histoire folle et Loup-garou (réglage `silent: true`), avec des joueurs simulés.
 const { mp } = require('../lib/mp.cjs');
 const { shot } = require('../lib/pw-helper.cjs');
@@ -9,7 +9,7 @@ const score = async (t, pid) => (await t.get(() => window.__h.room.players)).fin
 const type = async (t, pid, text) => { const f = t.at(pid).locator('form.chat-form'); await f.locator('.input').fill(text); await f.locator('button[type=submit]').click(); await W(120); };
 
 run(async () => {
-  console.log('L\'Imposteur, sans parler');
+  console.log('Undercover, sans parler');
   let t = await mp('/js/online/imposteur.js', 'default', { silent: true, tours: 2 }, 4);
   const uw = await t.get(async () => {
     const { usesWord } = await import('/js/online/kit.js');
