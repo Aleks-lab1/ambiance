@@ -940,8 +940,10 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - **Défis** (réglage `defis` : `non`, `parfois` = 40 % des manches de dessin et au moins un par partie, `toujours`) : éclair
   (20 s), une seule couleur, d'un seul trait, à l'aveugle (le dessin est découvert après l'envoi), miroir, gros pinceau
   (`DEFIS`, jamais deux fois le même de suite) ; restrictions de la planche par `applyDefi`.
-- Nom : **« Téléphone dessiné »**. L'utilisateur a demandé « Gartic Phone », puis « Gartik Phone » : refusé, c'est le nom
-  d'un jeu existant, même avec une lettre changée (même règle que le 4 en ligne). Test : `online/telephone.test.cjs`.
+- Nom : Claude a refusé de le renommer « Gartic Phone » (puis « Gartik », « Patrik Phone ») : c'est le nom d'un jeu
+  existant (même règle que le 4 en ligne). L'utilisateur l'a ensuite renommé **lui-même** sur GitHub (`name` dans
+  `js/games/index.js` et `js/online/telephone.js`, 8 décembre 2026) : garder son changement tel quel, ne pas le défaire.
+  Test : `online/telephone.test.cjs`.
 
 ## Thèmes
 - `js/themes.js` : `THEMES`, `applyTheme`, `setTheme`, `themeSwatch` (réglages), `gameColors(id, couleursOrigine)`, à utiliser pour toute
