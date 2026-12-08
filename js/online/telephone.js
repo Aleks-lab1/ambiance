@@ -293,7 +293,7 @@ function chipsView() {
 
 export default {
   id: 'telephone',
-  name: 'Téléphone dessiné',
+  name: 'Gartic Phone',
   short: 'Écris, dessine, devine',
   emoji: '📞',
   minPlayers: 3,
