@@ -176,7 +176,7 @@ export function rulesInfo(meta, title = '', ...extra) {
 
 export function onlineBanner(ctx, onlineId, { title = '🌐 En ligne (recommandé)', text = 'Chacun joue sur son propre téléphone, avec les points comptés automatiquement.', colors } = {}) {
   if (isSilent() && SILENT_ADAPTED.includes(onlineId)) {
-    title = '🤫 En ligne, sans parler';
+    title = '🔕 En ligne, sans parler';
     text = 'Mode sans parler activé : en ligne, ce jeu se joue entièrement par écrit, chacun sur son téléphone.';
   }
   const c = colors || (ctx.meta && ctx.meta.colors ? gameColors(ctx.meta.id, ctx.meta.colors) : null) || ['#2a7bff', '#ff4d8d'];

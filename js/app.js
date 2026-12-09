@@ -336,7 +336,8 @@ function renderLocal(ctx) {
       h('button', { class: 'icon-btn', 'aria-label': 'Retour', onclick: () => ctx.exit() }, '←'),
       h('span', { class: 'emo' }, '📱'),
       h('h1', null, 'Local'),
-      h('span', { class: 'pill' }, `${localGames().length} jeux`)),
+      h('span', { class: 'pill' }, `${localGames().length} jeux`),
+      silentBtn(() => renderLocal(ctx))),
     h('p', { class: 'muted small local-sub' }, 'Un seul téléphone, qu\'on se passe ou qu\'on pose au milieu de la table.'),
     silentBar(() => renderLocal(ctx)),
     playersBar,
@@ -474,7 +475,9 @@ function renderHome() {
   const screen = h('div', { class: 'screen home' },
     h('div', { class: 'home-head' },
       h('div', null, bouncyLogo(), h('div', { class: 'tagline' }, TAGLINES[Math.floor(Math.random() * TAGLINES.length)](GAMES.length))),
-      h('button', { class: 'icon-btn gear-btn', 'aria-label': 'Réglages', onclick: openSettings }, '⚙️')),
+      h('div', { class: 'head-btns' },
+        silentBtn(renderHome),
+        h('button', { class: 'icon-btn gear-btn', 'aria-label': 'Réglages', onclick: openSettings }, '⚙️'))),
     resumeSlot,
     silentBar(renderHome),
     h('div', { class: 'modes' }, cards),
@@ -546,11 +549,25 @@ function surprise(list) {
 }
 let homeInstallRefresh = null;
 
+/** Petit bouton rond 🔕 (bulle barrée) (accueil à côté de ⚙️, écran Local) : active ou coupe le mode « Sans parler » d'un geste, puis redessine l'écran. */
+function silentBtn(redraw) {
+  const on = isSilent();
+  return h('button', {
+    class: 'icon-btn silent-btn' + (on ? ' on' : ''), 'aria-label': 'Mode sans parler', 'aria-pressed': on ? 'true' : 'false',
+    title: on ? 'Mode sans parler activé (toucher pour le couper)' : 'Mode sans parler : jouer sans parler',
+    onclick: () => {
+      setSilent(!on); buzz(12);
+      toast(on ? 'Mode sans parler désactivé' : `🔕 Mode sans parler : ${GAMES.filter(shown).length} jeux, tout se fait par écrit`, 2200);
+      redraw();
+    },
+  }, '🔕');
+}
+
 /** Bandeau (accueil, écran Local) quand le mode « Sans parler » est activé ; « Désactiver » puis redessine l'écran. */
 function silentBar(redraw) {
   if (!isSilent()) return null;
   return h('div', { class: 'silent-bar' },
-    h('span', { class: 'emo' }, '🤫'),
+    h('span', { class: 'emo' }, '🔕'),
     h('span', { class: 'grow' }, h('b', null, 'Mode sans parler'),
       h('span', { class: 'muted small', style: { display: 'block' } }, `${GAMES.filter(shown).length} jeux · tout se fait par écrit`)),
     h('button', { class: 'chip', onclick: () => { setSilent(false); toast('Mode sans parler désactivé'); redraw(); } }, 'Désactiver'));
@@ -619,7 +636,7 @@ async function openSettings() {
     toggleRow('🍻 Pénalités en gorgées', 'Désactivé : mode sans alcool, les pénalités deviennent des points de gage.', settings.drink, (v) => { settings.drink = v; saveSettings(); }),
     toggleRow('🔊 Sons', null, settings.sound, (v) => { settings.sound = v; saveSettings(); }),
     toggleRow('📳 Vibrations', null, settings.vibrate, (v) => { settings.vibrate = v; saveSettings(); }),
-    toggleRow('🤫 Mode sans parler', 'Pour jouer à distance ou en silence : les jeux où il faut parler sont cachés, et 7 jeux se jouent par écrit en ligne.', isSilent(), (v) => { setSilent(v); }),
+    toggleRow('🔕 Mode sans parler', 'Pour jouer à distance ou en silence : les jeux où il faut parler sont cachés, et 7 jeux se jouent par écrit en ligne.', isSilent(), (v) => { setSilent(v); }),
     toggleRow('🔞 Contenu 18+', 'Débloque les niveaux « Hot » et « Hot++ » des jeux de questions.', settings.adult, async (v, input) => {
       if (v) { const ok = await ensureAdult(); if (!ok) input.checked = false; }
       else { settings.adult = false; settings.explicit = false; saveSettings(); }

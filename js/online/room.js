@@ -488,7 +488,7 @@ class Host {
       return;
     }
     if (this.room.silent && hiddenOnlineWhenSilent(type)) {
-      this.sendTo(this.room.host, { t: 'toast', msg: `🤫 ${mod.name} se joue à voix haute : désactive le mode sans parler pour y jouer.` });
+      this.sendTo(this.room.host, { t: 'toast', msg: `🔕 ${mod.name} se joue à voix haute : désactive le mode sans parler pour y jouer.` });
       return;
     }
     const active = this.room.players.filter((p) => p.on);
@@ -1226,7 +1226,7 @@ export function start(ctx) {
       const grid = h('div', { class: 'game-pick' });
       const bar = h('div', { class: 'lobby-bar' });
       // Mode « Sans parler » : interrupteur chez le chef, simple mention chez les autres.
-      const silentSw = lead ? toggleRow('🤫 Mode sans parler', ' ', !!room.silent, (v) => { setSilent(v); send({ type: 'lobby:silent', v }); }) : null;
+      const silentSw = lead ? toggleRow('🔕 Mode sans parler', ' ', !!room.silent, (v) => { setSilent(v); send({ type: 'lobby:silent', v }); }) : null;
       const silentBox = h('div', { class: lead ? 'panel silent-box' : 'silent-box' }, silentSw);
       const tiles = new Map();
       // Jeux réservés au TV Mode : seulement dans le salon créé par la télé, en premier.
@@ -1350,7 +1350,7 @@ export function start(ctx) {
       setText(lobby.silentSw.querySelector('.lbl > span'), room.silent
         ? `Tout se fait par écrit. Les jeux où il faut parler sont cachés (${shownGames} jeux).`
         : 'Pour jouer à distance ou en silence : cache les jeux où il faut parler.');
-    } else lobby.silentBox.replaceChildren(...(room.silent ? [h('span', { class: 'pill silent-pill' }, '🤫 Mode sans parler : tout se fait par écrit')] : []));
+    } else lobby.silentBox.replaceChildren(...(room.silent ? [h('span', { class: 'pill silent-pill' }, '🔕 Mode sans parler : tout se fait par écrit')] : []));
     // Les plus demandés (touche = choisir pour le chef, voter pour les autres).
     const ranked = Object.entries(votes).filter(([gid]) => !hide(gid)).sort((a, b) => b[1].length - a[1].length).slice(0, 4);
     lobby.top.replaceChildren(...(ranked.length ? [h('div', { class: 'scroll-x vote-strip' },

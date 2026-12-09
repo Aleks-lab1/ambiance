@@ -30,7 +30,7 @@ export const MAP = {
   '🔍': 'magnifying-glass', '🤷': 'question', '👤': 'user', '🔌': 'plug', '📲': 'device-mobile', '🔞': 'warning-octagon', '🌿': 'leaf', '👷': 'hard-hat', '👕': 't-shirt', '🚗': 'car', '🌳': 'tree',
   '🐬': 'fish', '👾': 'alien', '🪩': 'disco-ball', '🫧': 'drop', '🪐': 'planet', '🚀': 'rocket', '🍩': 'cookie', '💖': 'heart', '🐱': 'cat',
   '💘': 'heart', '❄️': 'snowflake', '❄': 'snowflake', '🎃': 'gi:pumpkin-lantern', '👻': 'ghost', '🧮': 'calculator', '☠️': 'skull', '☠': 'skull',
-  '😶': 'smiley-blank', '💰': 'coins', '📶': 'cell-signal-full', '📋': 'clipboard-text', '👂': 'ear', '💯': 'seal-check', '🙊': 'chat-slash',
+  '😶': 'smiley-blank', '💰': 'coins', '📶': 'cell-signal-full', '📋': 'clipboard-text', '👂': 'ear', '💯': 'seal-check', '🙊': 'chat-slash', '🔕': 'chat-circle-slash',
   '🙋': 'hand', '🤓': 'smiley', '📨': 'envelope', '🏳️': 'flag', '🏳': 'flag', '🤍': 'heart|regular', '📈': 'trend-up', '⚔️': 'sword', '⚔': 'sword',
   '🌶️': 'pepper', '🌶': 'pepper', '🕘': 'clock', '🧃': 'pint-glass', '🔊': 'speaker-high', '📳': 'vibrate', '😎': 'sunglasses', '🌌': 'moon-stars',
   '🌅': 'sun-horizon', '🌲': 'tree-evergreen', '🍃': 'leaf', '🍂': 'leaf', '🍓': 'cherries', '💜': 'heart', '🍊': 'orange', '🥑': 'avocado',

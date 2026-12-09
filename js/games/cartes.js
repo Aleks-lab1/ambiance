@@ -61,7 +61,7 @@ export function cardGame(cfg) {
           cfg.online ? h('button', {
             class: 'btn btn-soft btn-block',
             onclick: () => ctx.open('online', { create: true, game: cfg.online, levels: [...selected].filter((l) => l !== 'perso') }),
-          }, isSilent() && SILENT_ADAPTED.includes(cfg.online) ? '🤫 Jouer en ligne, sans parler (tout par écrit)' : cfg.onlineLabel || '🌐 Jouer en ligne — chacun vote sur son tél') : null,
+          }, isSilent() && SILENT_ADAPTED.includes(cfg.online) ? '🔕 Jouer en ligne, sans parler (tout par écrit)' : cfg.onlineLabel || '🌐 Jouer en ligne — chacun vote sur son tél') : null,
         );
       }
 

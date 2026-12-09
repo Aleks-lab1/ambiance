@@ -154,7 +154,10 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 ## Mode « Sans parler » (`js/silent.js`)
 - Pour jouer à distance ou en silence. Réglage `settings.silent` (`isSilent`, `setSilent`), activable dans les Réglages et dans le
   salon (le chef : `lobby:silent` → `room.silent`, diffusé à tous et à la télé ; refusé pendant une partie ; votes et choix d'un jeu
-  caché retirés). Bandeau `silentBar` sur l'accueil et l'écran Local (« Désactiver »).
+  caché retirés). **Petit bouton rond** `silentBtn` (accueil à côté de ⚙️, barre du haut de Local ; rose quand le mode est
+  activé, `aria-pressed`) : l'utilisateur ne trouvait pas le mode quand il n'était que dans les Réglages. Bandeau `silentBar` sur
+  l'accueil et l'écran Local (« Désactiver »). Icône du mode = **🔕 → bulle barrée** (`chat-circle-slash`) dans tous les textes du
+  mode ; 🤫 reste l'icône des secrets des jeux (Paranoïa, Pendu…).
 - **15 jeux cachés** (`SILENT_HIDDEN` / `SILENT_HIDDEN_ONLINE`) dans Local (`localGames()`, favoris, joués récemment, au hasard), dans
   le nombre de jeux de la case Local, et dans le salon (cases cachées par `updatePicker`, votes ignorés, `startGame` refuse) :
   Sur le front, Ni oui ni non, Fredonne, Dis-le comme, Mime, Chapeau, Patate chaude, 3 en 5 s, Pour ou contre, Roi, Bouteille, Roue,
@@ -1170,7 +1173,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - `tests/lib/sort.cjs` : glisser-déposer à la souris dans une liste `sortList` (`sortByDrag(page, zone, ordreVoulu)`).
 - `tests/online/silent.test.cjs` : les 7 jeux en version écrite ; `tests/online/silent-tele.test.cjs` : leurs écrans télé
   (Et si, Mots interdits, Histoire folle, Loup-garou : affichage, tout tient dans l'écran, aucun secret) ;
-  `tests/local/silent.test.cjs` : réglage, case Local, écran Local et bandeau ; `relay/lobby-relay.test.cjs` vérifie aussi le mode
+  `tests/local/silent.test.cjs` : bouton rond (accueil, Local), réglage, case Local, écran Local et bandeau ; `relay/lobby-relay.test.cjs` vérifie aussi le mode
   sans parler dans un vrai salon (le chef l'active, les cases des jeux cachés disparaissent, Undercover passe à l'écrit).
 - `tests/` est exclu du service worker (`SKIP` dans `scripts/gen-sw.mjs`).
 

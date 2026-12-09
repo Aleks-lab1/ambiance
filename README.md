@@ -68,9 +68,9 @@ Dans les jeux où un seul joueur agit à la fois (Et si…, La Bouteille, Le Roi
 | 🔴 | **La Séquence** | Tout le monde reproduit la même suite en même temps ; une erreur et tu es éliminé. |
 | ☝️ 🧰 | **Qui commence ?, Boîte à outils** | Chacun garde son doigt sur son téléphone ; dés, pièce, équipes, chrono et points partagés. |
 
-### 🤫 Mode « Sans parler »
+### 🔕 Mode « Sans parler »
 
-Pour jouer à distance (sans appel) ou en silence. Il s'active dans les **Réglages** ou dans le **salon en ligne** (le chef 👑 le choisit pour tout le monde, la télé l'affiche aussi), et se désactive de la même façon (ou par le bandeau de l'accueil).
+Pour jouer à distance (sans appel) ou en silence. Il s'active d'un geste avec le **petit bouton rond à la bulle barrée**, en haut de l'accueil à côté de la roue ⚙️ (et en haut de l'écran « Local »), dans les **Réglages** ou dans le **salon en ligne** (le chef 👑 le choisit pour tout le monde, la télé l'affiche aussi), et se désactive de la même façon (ou par le bandeau de l'accueil).
 
 - **15 jeux sont cachés**, car la voix ou le fait d'être ensemble est tout le jeu : Sur le front, Ni oui ni non, Fredonne !, Dis-le comme…, Mime express, Le Chapeau, Patate chaude, 3 en 5 secondes, Pour ou contre, Le Roi, La Bouteille, La roue des gages, Cap ou pas cap ?, Action ou vérité, Bingo de soirée.
 - **7 jeux passent en version écrite** (en ligne) :

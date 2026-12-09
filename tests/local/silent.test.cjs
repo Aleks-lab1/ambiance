@@ -9,6 +9,18 @@ run(async () => {
   const all = await localCount();
   check(all === 54, 'accueil : la case Local annonce tous les jeux à un téléphone', all);
   check(!(await page.locator('.silent-bar').count()), 'pas de bandeau quand le mode est désactivé');
+  // Petit bouton rond 🤫 à côté de la roue des réglages : visible même quand le mode est éteint.
+  const btn = page.locator('.home-head .silent-btn');
+  check(await btn.isVisible() && await btn.getAttribute('aria-pressed') === 'false', 'accueil : bouton « Mode sans parler » à côté de ⚙️');
+  const box = await btn.boundingBox(), gear = await page.locator('.home-head .gear-btn').boundingBox();
+  check(box && gear && Math.abs(box.y - gear.y) < 4 && box.x < gear.x, 'le bouton est juste à gauche de la roue', { box, gear });
+  await shot(page, 'silent-btn-off');
+  await btn.click(); await W(500);
+  check(await localCount() === all - 15 && await page.locator('.home-head .silent-btn.on').count() === 1, 'le bouton active le mode d\'un geste (case Local : 15 jeux de moins)');
+  check(await page.locator('.silent-bar').count() === 1, 'le bandeau apparaît');
+  await shot(page, 'silent-btn-on');
+  await page.locator('.home-head .silent-btn').click(); await W(500);
+  check(await localCount() === all && !(await page.locator('.silent-bar').count()) && await page.locator('.home-head .silent-btn').getAttribute('aria-pressed') === 'false', 'un 2e appui coupe le mode');
   await page.locator('.icon-btn[aria-label="Réglages"]').click(); await W(300);
   await page.locator('.toggle-row', { hasText: 'Mode sans parler' }).click(); await W(100);
   await page.locator('.modal .btn', { hasText: 'Fermer' }).click(); await W(500);
@@ -35,6 +47,11 @@ run(async () => {
   await page.goBack(); await W(600);
   await page.locator('.silent-bar .chip', { hasText: 'Désactiver' }).click(); await W(400);
   check(await tiles() === all && !(await page.locator('.silent-bar').count()), '« Désactiver » : tous les jeux reviennent dans Local');
+  // Le même bouton rond dans la barre du haut de Local.
+  await page.locator('.topbar .silent-btn').click(); await W(400);
+  check(await tiles() === all - 15 && await page.locator('.topbar .silent-btn.on').count() === 1, 'Local : le bouton rond cache les 15 jeux');
+  await page.locator('.topbar .silent-btn').click(); await W(400);
+  check(await tiles() === all, 'Local : un 2e appui les fait revenir');
   check(!errors.length, 'aucune erreur JS', errors);
   await browser.close();
 });

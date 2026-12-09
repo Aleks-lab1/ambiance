@@ -2499,6 +2499,9 @@ html.mnt-page body { position: fixed; inset: 0; }
   border-radius: 16px; padding: 10px 12px;
 }
 .silent-bar .emo { font-size: 22px; }
+.head-btns { display: flex; gap: 8px; flex: none; }
+.silent-btn { transition: background .2s, color .2s, box-shadow .2s; }
+.silent-btn.on { background: var(--accent); color: #fff; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
 .silent-pill { align-self: center; }
 .clue-list { display: flex; flex-wrap: wrap; gap: 6px; }
 .clue-list .cl { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; font-size: 14px; }

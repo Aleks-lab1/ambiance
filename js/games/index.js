@@ -32,7 +32,7 @@ export const GAMES = [
       'Chaque joueur reçoit un mot secret. Tous ont le même… sauf l\'imposteur, qui a un mot proche (ou aucun mot en mode « Sans mot »). <b>L\'imposteur ne sait pas qu\'il est l\'imposteur !</b>',
       'Chacun à son tour dit <b>un seul mot</b> en rapport avec son mot secret, sans être trop évident pour ne pas aider l\'imposteur. On peut faire plusieurs tours.',
       'Ensuite, tout le monde vote pour éliminer celui qu\'il soupçonne. Si l\'imposteur est démasqué, les autres gagnent. Sinon, c\'est lui qui gagne !',
-      '<b>🤫 Sans parler (en ligne) :</b> chacun à son tour écrit son mot, que tout le monde voit (impossible d\'écrire son mot secret). Après 1 à 3 tours, on vote.',
+      '<b>🔕 Sans parler (en ligne) :</b> chacun à son tour écrit son mot, que tout le monde voit (impossible d\'écrire son mot secret). Après 1 à 3 tours, on vote.',
     ],
     load: () => import('./imposteur.js'),
   },
@@ -100,7 +100,7 @@ export const GAMES = [
     rules: [
       'Chaque joueur reçoit une identité secrète (célébrité, personnage, animal…) que tous les autres voient sur leur téléphone, mais pas lui !',
       'À tour de rôle, pose une question fermée à voix haute (« Suis-je une femme ? »), les autres répondent oui ou non. Quand tu crois savoir, tape ta réponse : les premiers à trouver marquent le plus.',
-      '<b>🤫 Sans parler (en ligne) :</b> tu écris ta question, les autres touchent Oui, Non ou Je ne sais pas. Majorité de oui : tu continues, sinon c\'est au suivant. Tes questions passées restent affichées.',
+      '<b>🔕 Sans parler (en ligne) :</b> tu écris ta question, les autres touchent Oui, Non ou Je ne sais pas. Majorité de oui : tu continues, sinon c\'est au suivant. Tes questions passées restent affichées.',
     ],
     onlineOnly: true, // n'existe qu'en ligne : pas dans « Local »
     load: () => import('./enligne.js').then((m) => m.launcher('quisuisje')),
@@ -322,13 +322,13 @@ export const GAMES = [
   {
     id: 'etsi', name: 'Et si… ?', emoji: '🌀', colors: ['#4568dc', '#b06ab3'],
     desc: 'Des situations folles : qu\'est-ce que tu ferais ?',
-    tags: ['cartes', 'hot'], players: '2+', rules: ['Une situation imaginaire s\'affiche (« Et si tu te réveillais dans le corps de la personne à ta gauche ? »). Chacun raconte ce qu\'il ferait. La réponse la plus folle gagne !', '<b>En ligne :</b> la carte s\'affiche sur tous les téléphones. Le joueur désigné (ou l\'hôte) passe à la carte suivante.', '<b>🤫 Sans parler (en ligne) :</b> chacun écrit ce qu\'il ferait, puis on vote anonymement pour la réponse la plus folle (+1 par vote).'],
+    tags: ['cartes', 'hot'], players: '2+', rules: ['Une situation imaginaire s\'affiche (« Et si tu te réveillais dans le corps de la personne à ta gauche ? »). Chacun raconte ce qu\'il ferait. La réponse la plus folle gagne !', '<b>En ligne :</b> la carte s\'affiche sur tous les téléphones. Le joueur désigné (ou l\'hôte) passe à la carte suivante.', '<b>🔕 Sans parler (en ligne) :</b> chacun écrit ce qu\'il ferait, puis on vote anonymement pour la réponse la plus folle (+1 par vote).'],
     load: () => import('./cartes.js').then((m) => m.etsi),
   },
   {
     id: 'confidences', name: 'Confidences', emoji: '💬', colors: ['#c94b4b', '#4b134f'],
     desc: 'Des questions pour vraiment se connaître : drôles, profondes, amoureuses…',
-    tags: ['cartes', 'hot'], players: '2+', rules: ['Le joueur désigné répond à la question, honnêtement. Les autres peuvent ensuite donner leur propre réponse. Parfait pour une fin de soirée ou en couple.', '<b>En ligne :</b> la question s\'affiche sur tous les téléphones. Le joueur désigné (ou l\'hôte) passe à la carte suivante.', '<b>🤫 Sans parler (en ligne) :</b> le joueur désigné écrit sa réponse, les autres peuvent écrire la leur, puis on lit tout.'],
+    tags: ['cartes', 'hot'], players: '2+', rules: ['Le joueur désigné répond à la question, honnêtement. Les autres peuvent ensuite donner leur propre réponse. Parfait pour une fin de soirée ou en couple.', '<b>En ligne :</b> la question s\'affiche sur tous les téléphones. Le joueur désigné (ou l\'hôte) passe à la carte suivante.', '<b>🔕 Sans parler (en ligne) :</b> le joueur désigné écrit sa réponse, les autres peuvent écrire la leur, puis on lit tout.'],
     load: () => import('./cartes.js').then((m) => m.confidences),
   },
   {
@@ -392,7 +392,7 @@ export const GAMES = [
     rules: [
       'Par équipes. Un joueur fait deviner un maximum de mots à son équipe avant la fin du temps, <b>sans prononcer</b> le mot ni les 5 mots interdits (ni des mots de la même famille).',
       '<b>Trouvé</b> : +1 point. <b>Passer</b> : 0 point. <b>Interdit !</b> (l\'équipe adverse surveille) : −1 point.',
-      '<b>🤫 Sans parler (en ligne) :</b> les indices s\'écrivent (les mots interdits sont bloqués) et l\'équipe tape ses réponses, vérifiées automatiquement. 30 secondes de plus par tour.',
+      '<b>🔕 Sans parler (en ligne) :</b> les indices s\'écrivent (les mots interdits sont bloqués) et l\'équipe tape ses réponses, vérifiées automatiquement. 30 secondes de plus par tour.',
     ],
     load: () => import('./teamwords.js').then((m) => m.motsinterdits),
   },
@@ -515,7 +515,7 @@ export const GAMES = [
   {
     id: 'histoire', name: 'Histoire folle', emoji: '📚', colors: ['#8360c3', '#2ebf91'],
     desc: 'Inventez une histoire à tour de rôle en casant des mots imposés.',
-    tags: ['rapide'], players: '3+', rules: ['L\'histoire commence par une phrase. À tour de rôle, chaque joueur a 30 secondes pour la continuer en plaçant le mot imposé qui s\'affiche. Mot non placé ou blanc : pénalité !', '<b>En ligne :</b> le mot imposé et le chrono s\'affichent sur tous les téléphones. Le conteur (ou l\'hôte) valide si le mot est bien placé : +1 point.', '<b>🤫 Sans parler (en ligne) :</b> chacun écrit sa phrase (temps doublé), l\'appli vérifie que le mot imposé y est, et on relit toute l\'histoire à la fin.'],
+    tags: ['rapide'], players: '3+', rules: ['L\'histoire commence par une phrase. À tour de rôle, chaque joueur a 30 secondes pour la continuer en plaçant le mot imposé qui s\'affiche. Mot non placé ou blanc : pénalité !', '<b>En ligne :</b> le mot imposé et le chrono s\'affichent sur tous les téléphones. Le conteur (ou l\'hôte) valide si le mot est bien placé : +1 point.', '<b>🔕 Sans parler (en ligne) :</b> chacun écrit sa phrase (temps doublé), l\'appli vérifie que le mot imposé y est, et on relit toute l\'histoire à la fin.'],
     load: () => import('./histoire.js'),
   },
   {
@@ -593,7 +593,7 @@ export const GAMES = [
       'Un <b>meneur</b> ne joue pas : il distribue les rôles avec le téléphone puis guide la partie grâce au script.',
       'La nuit, les loups-garous désignent une victime. Le jour, le village débat et vote pour éliminer un suspect.',
       'Le village gagne s\'il élimine tous les loups. Les loups gagnent s\'ils sont aussi nombreux que les villageois.',
-      '<b>🤫 Sans parler (en ligne) :</b> l\'appli est le meneur et l\'hôte joue aussi. La nuit, chacun agit sur son téléphone (les loups s\'écrivent en secret) ; le jour, on discute par écrit puis on vote.',
+      '<b>🔕 Sans parler (en ligne) :</b> l\'appli est le meneur et l\'hôte joue aussi. La nuit, chacun agit sur son téléphone (les loups s\'écrivent en secret) ; le jour, on discute par écrit puis on vote.',
     ],
     load: () => import('./loup.js'),
   },

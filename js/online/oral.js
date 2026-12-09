@@ -311,7 +311,7 @@ export const histoireOnline = {
     return h('div', { class: 'col' },
       timeSeg(st, set, [20, 30, 45], 'Temps par joueur'),
       roundsSeg(st, set, 'Tours par joueur', [1, 2, 3, 5]),
-      st.silent ? h('p', { class: 'muted small' }, '🤫 Sans parler : chacun écrit sa phrase (temps doublé), l\'appli vérifie que le mot imposé y est, et on relit toute l\'histoire à la fin.') : null);
+      st.silent ? h('p', { class: 'muted small' }, '🔕 Sans parler : chacun écrit sa phrase (temps doublé), l\'appli vérifie que le mot imposé y est, et on relit toute l\'histoire à la fin.') : null);
   },
   init(room, st) {
     const order = shuffle(activePids(room));

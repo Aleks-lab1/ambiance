@@ -44,7 +44,7 @@ function makeTeamGame(type) {
         h('p', { class: 'muted small' }, 'Les joueurs sont répartis au hasard en 2 équipes.'),
         h('label', { class: 'field' }, 'Durée d\'un tour', seg([45, 60, 90].map((n) => ({ value: n, label: n + ' s' })), st.time, (v) => set({ time: v }))),
         h('label', { class: 'field' }, 'Tours par équipe', seg([1, 2, 3, 4].map((n) => ({ value: n, label: String(n) })), st.turns, (v) => set({ turns: v }))),
-        st.silent && type === 'mi' ? h('p', { class: 'muted small' }, `🤫 Sans parler : les indices s'écrivent (les mots interdits sont bloqués) et l'équipe tape ses réponses. +${SILENT_EXTRA} s par tour.`) : null);
+        st.silent && type === 'mi' ? h('p', { class: 'muted small' }, `🔕 Sans parler : les indices s'écrivent (les mots interdits sont bloqués) et l'équipe tape ses réponses. +${SILENT_EXTRA} s par tour.`) : null);
     },
     init(room, st) {
       const pids = shuffle(activePids(room));
@@ -424,7 +424,7 @@ export const loupOnline = {
     render();
     return h('div', { class: 'col' },
       st.silent
-        ? h('p', { class: 'muted small' }, '🤫 Sans parler : l\'appli est le meneur et l\'hôte joue aussi. La nuit, chacun agit sur son téléphone ; le jour, on discute par écrit et on vote.')
+        ? h('p', { class: 'muted small' }, '🔕 Sans parler : l\'appli est le meneur et l\'hôte joue aussi. La nuit, chacun agit sur son téléphone ; le jour, on discute par écrit et on vote.')
         : h('p', { class: 'muted small' }, 'L\'hôte est le meneur : il ne joue pas, il voit tous les rôles et lit le script.'),
       st.silent ? debateSeg(st, set) : null,
       h('label', { class: 'field' }, 'Loups-garous', seg([{ value: 'auto', label: 'Auto' }, { value: 1, label: '1' }, { value: 2, label: '2' }, { value: 3, label: '3' }], st.wolves, (v) => set({ wolves: v }))),

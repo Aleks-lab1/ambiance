@@ -80,7 +80,7 @@ export function createTvUi(root, g) {
       ? [h('span', { class: 'muted' }, 'Prochain jeu'), h('b', null, `${next.emoji} ${next.name}`), h('span', { class: 'muted' }, next.short || '')]
       : chef ? [h('span', null, `👑 ${chef.name} choisit le jeu, les autres votent sur leur téléphone`)]
         : [h('span', { class: 'muted' }, '👑 Le premier joueur arrivé sera le chef : il choisira les jeux.')]),
-      room.silent ? h('span', { class: 'pill silent-pill' }, '🤫 Mode sans parler : tout se fait par écrit') : null);
+      room.silent ? h('span', { class: 'pill silent-pill' }, '🔕 Mode sans parler : tout se fait par écrit') : null);
     // Votes des joueurs : barres qui grandissent.
     const counts = {};
     for (const [pid, gid] of Object.entries(room.votes || {})) if (pl.some((p) => p.pid === pid && p.on)) counts[gid] = (counts[gid] || 0) + 1;
