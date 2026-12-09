@@ -746,6 +746,18 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - **Règle d'or en ligne** : `update` est appelé à chaque changement (un autre joueur qui valide…). Un élément animé ou qu'on manipule
   (liste, plateau, cartes) doit **rester le même** d'un `update` à l'autre : ne remplacer que les textes autour, et n'animer que ce qui est
   nouveau (comparer avec l'état affiché, ex. `shown` du 4 en ligne, `lastKey`). Sinon l'animation repart ou le glissement en cours est coupé.
+  Exemples faits (décembre 2026, « soucis de fluidité ») : Mot mystère en ligne (grille gardée, essai qui se retourne lettre par lettre,
+  compteur `n` d'essais reçus par l'hôte : mot effacé quand il a répondu, double Entrée = un seul essai), jeux de rapidité (champ de
+  réponse refait seulement quand la question ou « trouvé » change : le clavier du téléphone ne se ferme plus quand un autre répond),
+  Curseur (curseur pas recréé quand un autre pose le sien), votes (boutons refaits seulement si leur contenu change, barres des résultats
+  qui s'allongent : `bargrow`), Bingo (grille gardée, case cochée tout de suite sans attendre l'hôte), Menteur (dés qui roulent à chaque
+  manche), Petit bac (Entrée = case suivante).
+- **Protections générales** (pour tous les jeux en ligne) :
+  - `copyView` (`js/ui.js`) : l'écran de l'hôte reçoit **une copie** de sa vue (JSON, comme par le réseau), aussi en « on se passe le
+    téléphone » (`hotseat`, Bon Mot local) et dans `tests/lib/mp.cjs`. Sauf la télé d'un jeu en temps réel (`frame` : elle lit le monde).
+  - **Doigt posé** (`show` de `room.js`) : une vue qui arrive pendant un appui attend qu'il se lève (au plus `HOLD` = 600 ms), sinon le
+    bouton touché était recréé entre l'appui et le relâcher et l'appui perdu. Pas à la télé ni pour les jeux en temps réel.
+  - `card()` de `kit.js` : la carte ne rejoue son entrée (`.anim`) que si elle est nouvelle (même contenu encore affiché = pas de rebond).
 
 ## Podium et fête de fin de partie (`js/podium.js`)
 - `podium(liste, { live })` (réexporté par `js/common.js`) : liste `[{ name, score, me, rank? }]` (`rank` donné à tous = classement imposé, ex. Bon Mot : dernier en vie ; sinon par score). C'est un **spectacle** : la marche du 3e
@@ -988,8 +1000,10 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - Chez l'hôte, `g.send()` met l'écran à jour **tout de suite** (sans réseau) : modifier le texte affiché **avant** `g.send()`, sinon il écrase
   l'écran suivant (bug de La Séquence).
 - Animations partagées (bouteille, roue) : garder les mêmes éléments d'un `update` à l'autre, sinon la rotation CSS repart de zéro.
-- Chez l'hôte, la vue (`view(...)`) **partage les tableaux de l'état** (ex. `board`) : les copier (`slice`) avant de s'en servir plus tard
-  (animation en file d'attente), sinon on anime un coup… avec le plateau du coup suivant.
+- Chez l'hôte, la vue (`view(...)`) **partageait les tableaux de l'état** (ex. `board`) : on animait un coup avec le plateau du coup
+  suivant, et le Mot mystère ne voyait pas qu'un essai avait été ajouté (`prev.rows === v.rows` : le mot tapé ne s'effaçait pas chez
+  l'hôte). Depuis décembre 2026, `broadcast` livre une copie (`copyView`) : ne pas revenir en arrière. Un simulateur ou un outil qui
+  appelle `view()` directement doit copier aussi (`mp.cjs` le fait).
 - Liste à glisser en ligne : ne jamais la recréer pendant une question (le doigt « tenu » serait perdu). Elle est dans son propre conteneur.
 - Trait qui se trace en CSS : `pathLength="1"` sur des `<path>` uniquement (cercle → path en deux arcs) et l'animation `draw` (pointillés
   seulement pendant l'animation, `backwards` s'il y a un délai) : à la fin le trait redevient plein, même si `pathLength` n'est pas géré.
@@ -1048,6 +1062,9 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - `tests/lib/mp.cjs` : simulateur multijoueur, n joueurs côte à côte branchés sur la logique de l'hôte. C'est l'outil pour tester un jeu en ligne.
   `mp.cjs` et `tv-sim.cjs` appellent aussi `frame()` à chaque image (jeux en temps réel). `mp.cjs` donne un vrai `api` :
   `sendTo` → `onMessage` du joueur, `relay` → `onDraw` des autres (`window.__h.api`) ; `tv-sim.cjs` : `relay` → télé si `tvRelay`.
+- `tests/online/bingo.test.cjs` : Bingo en ligne (grille gardée quand les autres cochent, case cochée tout de suite, ligne allumée et
+  annoncée, nouvelles grilles). `online/mots.test.cjs` vérifie aussi le Mot mystère (essai sur sa ligne, ligne suivante vide, double OK
+  = un seul essai, mot refusé gardé) ; `relay/lobby-relay.test.cjs` le refait dans un vrai salon, chez l'hôte et chez un joueur.
 - `tests/online/telephone.test.cjs` : Téléphone dessiné (partie complète à 3, dessin à la souris avec les outils, plein écran,
   zoom, attente, dessin retracé, révélation gardée, réactions, image PNG de la chaîne, envois refusés, les 6 défis).
 - `tests/local/podium.test.cjs` : podium de fin (déroulé du spectacle, podium refait par une mise à jour, sortie de l'écran,

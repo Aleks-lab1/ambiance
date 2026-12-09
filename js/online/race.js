@@ -236,7 +236,7 @@ function makeRace(mode) {
       root.append(head, cardSlot, answerSlot, status, hostSlot);
       const timer = h('span', { class: 'pill timer-num', style: { fontSize: '15px' } });
       let v = null, room = null, lastKey = null, lastTick = null;
-      let input = null;
+      let input = null, wrongEl = null;
 
       const iv = setInterval(updTimer, 200);
       function updTimer() {
@@ -275,9 +275,9 @@ function makeRace(mode) {
         if (text) {
           if (v.mine && v.mine.ok) return [h('div', { class: 'panel center' }, h('h3', null, `✅ Trouvé : ${v.mine.v}`), h('p', { class: 'muted small' }, 'Bravo ! Attends les autres…'))];
           input = h('input', { class: 'input', placeholder: mode === 'calc' ? 'Le résultat…' : 'Ta réponse…', inputmode: mode === 'calc' ? 'decimal' : null, maxlength: '80', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'send' });
+          wrongEl = h('p', { class: 'small center hidden', style: { color: 'var(--warn)' } });
           return [h('form', { class: 'chat-form', onsubmit: (e) => { e.preventDefault(); const t = input.value.trim(); if (t) { send(t); input.value = ''; } } },
-            input, h('button', { class: 'btn btn-primary', type: 'submit', 'aria-label': 'Envoyer' }, '➤')),
-          v.wrong ? h('p', { class: 'small center', style: { color: 'var(--warn)' } }, `❌ « ${v.wrong.last} » : ce n'est pas ça (${v.wrong.n} essai${v.wrong.n > 1 ? 's' : ''})`) : null];
+            input, h('button', { class: 'btn btn-primary', type: 'submit', 'aria-label': 'Envoyer' }, '➤')), wrongEl];
         }
         if (v.mine) return [h('div', { class: 'panel center' }, h('p', { class: 'muted' }, 'Ta réponse'), h('h3', null, v.q.unit ? `${formatNumber(v.mine.v)} ${v.q.unit}` : String(v.mine.v)))];
         input = h('input', { class: 'input', type: 'number', inputmode: 'decimal', placeholder: 'Ton estimation', step: 'any' });
@@ -311,6 +311,7 @@ function makeRace(mode) {
           const me = r.players.find((p) => p.pid === g.me);
           if (v.phase === 'end') {
             head.replaceChildren(); cardSlot.replaceChildren(); status.textContent = ''; hostSlot.replaceChildren();
+            answerSlot.dataset.a = ''; delete cardSlot.dataset.k;
             answerSlot.replaceChildren(h('div', { class: 'center' }, h('div', { class: 'hero-emo' }, '🏆'), h('h2', null, 'Fin de la partie !')),
               podium(ranking(r, g)), g.hostBar());
             lastKey = key;
@@ -320,14 +321,20 @@ function makeRace(mode) {
           const qKey = v.gid + ':' + v.i;
           if (cardSlot.dataset.k !== qKey) { cardSlot.dataset.k = qKey; cardSlot.replaceChildren(cardFor(v.q)); }
           if (v.hint && !cardSlot.querySelector('.hint-line')) { const c = cardSlot.querySelector('.qcard'); c && c.append(h('div', { class: 'foot hint-line' }, `💡 Indice : commence par « ${v.hint} »`)); }
-          const keepFocus = input && document.activeElement === input && v.phase === 'q';
-          const typed = input ? input.value : '';
           if (v.phase === 'q') {
-            answerSlot.replaceChildren(...answerUI().filter(Boolean));
-            if (keepFocus && input) { input.value = typed; input.focus(); }
+            // Zone de réponse refaite seulement quand elle change vraiment (question, réponse donnée, trouvé) : un autre
+            // joueur qui répond ne doit pas recréer le champ (le clavier du téléphone se fermait, le texte tapé partait)
+            // ni les boutons (un appui en cours était perdu).
+            const aKey = qKey + '|' + (text ? (v.mine && v.mine.ok ? 'ok' : 'in') : v.mine ? 'm' + v.mine.v : '-');
+            if (answerSlot.dataset.a !== aKey) { answerSlot.dataset.a = aKey; wrongEl = null; answerSlot.replaceChildren(...answerUI().filter(Boolean)); }
+            if (wrongEl) {
+              setText(wrongEl, v.wrong ? `❌ « ${v.wrong.last} » : ce n'est pas ça (${v.wrong.n} essai${v.wrong.n > 1 ? 's' : ''})` : '');
+              wrongEl.classList.toggle('hidden', !v.wrong);
+            }
             const total = r.players.filter((p) => p.on).length;
             setText(status, text ? `🔎 ${v.answered.length}/${total} ont trouvé` : `🗳️ ${v.answered.length}/${total} ont répondu`);
           } else {
+            answerSlot.dataset.a = '';
             if (!qcm || !answerSlot.querySelector('.quiz-opts')) answerSlot.replaceChildren(...answerUI().filter(Boolean));
             const keep = answerSlot.querySelector('.quiz-opts');
             answerSlot.replaceChildren(...[keep, ...revealUI()].filter(Boolean));

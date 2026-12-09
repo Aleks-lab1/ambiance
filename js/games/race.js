@@ -84,7 +84,7 @@ function raceLocal(mode, load, onlineId) {
               revealed = true;
               answer.classList.remove('hidden');
               whoBox && whoBox.classList.remove('hidden');
-              btn.textContent = nextLabel();
+              setText(btn, nextLabel());
               sfx.ok(); buzz(30);
             } else { i++; show(); }
           };

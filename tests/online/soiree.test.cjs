@@ -21,7 +21,14 @@ run(async () => {
   t = await mp('/js/online/soiree.js', 'curseurOnline', { rounds: 2 });
   const giver = await t.get(() => window.__h.s.giver);
   await t.at(giver).locator('.chat-form input').fill('Soupe'); await t.at(giver).locator('.chat-form button').click(); await W(150);
-  for (const p of P.filter((x) => x !== giver)) { await t.at(p).locator('.scale-range').fill('70'); await t.at(p).getByRole('button', { name: /Poser/ }).click(); await W(100); }
+  const [g1, g2] = P.filter((x) => x !== giver);
+  // g1 est en train de placer son curseur quand g2 pose le sien : le curseur de g1 n'est pas recréé, il garde sa place.
+  await t.at(g1).locator('.scale-range').fill('30');
+  await t.page.evaluate((p) => { document.querySelector(`#v-${p} .scale-range`).dataset.mark = '1'; }, g1);
+  await t.at(g2).locator('.scale-range').fill('70'); await t.at(g2).getByRole('button', { name: /Poser/ }).click(); await W(150);
+  check(await t.page.evaluate((p) => { const r = document.querySelector(`#v-${p} .scale-range`); return r.dataset.mark === '1' && r.value === '30'; }, g1), 'Curseur : un autre joueur pose le sien, mon curseur ne bouge pas (pas recréé)');
+  check(/Curseur posé/.test(await t.txt(g2)), 'Curseur : « Curseur posé » chez celui qui a posé', await t.txt(g2));
+  await t.at(g1).getByRole('button', { name: /Poser/ }).click(); await W(100);
   await W(200);
   check((await t.state()).phase === 'reveal', 'révélation après les 2 curseurs');
   await shot(t.page, 'mp-curseur'); await clean(t, 'Curseur'); await t.browser.close();

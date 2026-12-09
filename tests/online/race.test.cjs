@@ -33,4 +33,18 @@ run(async () => {
   }
   check((await t.state()).phase === 'end', 'fin après 5 questions');
   await clean(t, 'À vue de nez'); await t.browser.close();
+
+  console.log('Anagrammes : le champ de réponse reste le même');
+  t = await mp('/js/online/race.js', 'raceAnag', { count: 3, time: 40 });
+  const inB = t.at('B').locator('form.chat-form input');
+  await inB.click(); await inB.fill('abc');
+  const mark = () => t.page.evaluate(() => { const i = document.querySelector('#v-B form.chat-form input'); i.dataset.mark = '1'; });
+  await mark();
+  // Un autre joueur se trompe, puis B se trompe : le champ n'est pas recréé (le clavier du téléphone reste ouvert)
+  await t.at('C').locator('form.chat-form input').fill('zzzz'); await t.at('C').locator('form.chat-form input').press('Enter'); await W(150);
+  check(await t.page.evaluate(() => { const i = document.querySelector('#v-B form.chat-form input'); return i.dataset.mark === '1' && i.value === 'abc'; }), 'un autre joueur répond : le champ de B n\'est pas recréé et garde son texte');
+  await inB.fill('qqqq'); await inB.press('Enter'); await W(150);
+  check(await t.page.evaluate(() => { const i = document.querySelector('#v-B form.chat-form input'); return i.dataset.mark === '1' && i.value === '' && document.activeElement === i; }), 'mauvaise réponse : champ vidé, toujours le même, toujours actif');
+  check(/qqqq.*pas ça/.test(await t.txt('B')), 'mauvaise réponse affichée', await t.txt('B'));
+  await clean(t, 'Anagrammes'); await t.browser.close();
 });

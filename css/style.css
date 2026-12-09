@@ -745,7 +745,8 @@ html.drawing-full, html.drawing-full body { overflow: hidden; }
 .bar-res { display: flex; flex-direction: column; gap: 6px; text-align: left; }
 .bar-res .lbl { display: flex; justify-content: space-between; font-weight: 800; }
 .bar-res .bar { height: 14px; background: rgba(0, 0, 0, .25); border-radius: 999px; overflow: hidden; }
-.bar-res .bar i { display: block; height: 100%; background: #fff; border-radius: 999px; transition: width .6s ease; }
+.bar-res .bar i { display: block; height: 100%; background: #fff; border-radius: 999px; transition: width .6s ease; transform-origin: left center; animation: bargrow .9s cubic-bezier(.2, .9, .3, 1) .1s both; }
+@keyframes bargrow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .bar-res .names { font-size: 13px; opacity: .9; }
 .status-line { text-align: center; color: var(--muted); font-weight: 700; font-size: 14px; }
 .conn-banner { background: var(--warn); color: #2b1c00; border-radius: 12px; padding: 10px 12px; font-weight: 700; text-align: center; }

@@ -1,6 +1,6 @@
 // Menteur ! : dés de bluff. Chacun voit ses dés en secret, on surenchérit sur le total de la table.
 import { h, uid, shuffle, seg, toggleRow, randInt } from '../ui.js';
-import { dieFace } from '../common.js';
+import { dieFace, tumble } from '../common.js';
 import { sfx, buzz } from '../sfx.js';
 
 const player = (room, pid) => room.players.find((p) => p.pid === pid);
@@ -119,6 +119,7 @@ export default {
     let pick = { q: 1, f: 2 };
     let pickKey = null;
     let lastKey = null;
+    let rollKey = null; // manche dont les dés ont déjà roulé
 
     const bidText = (b) => h('span', { class: 'bid-txt' }, `${b.q} ×`, dieFace(b.f, 'xs'));
 
@@ -156,9 +157,13 @@ export default {
           return;
         }
 
+        const myDice = v.myDice.map((d) => dieFace(d, 'md' + (v.phase !== 'bid' && v.result && (d === v.result.f || (v.jokers && d === 1)) ? ' hl' : '')));
         parts.push(h('div', { class: 'panel col' },
           h('p', { class: 'muted small' }, v.myDice.length ? 'Tes dés (secrets !)' : 'Tu n\'as plus de dés : regarde la fin de la partie.'),
-          h('div', { class: 'dice-row' }, v.myDice.map((d) => dieFace(d, 'md' + (v.phase !== 'bid' && v.result && (d === v.result.f || (v.jokers && d === 1)) ? ' hl' : ''))))));
+          h('div', { class: 'dice-row' }, myDice)));
+        // Nouvelle manche : tes dés roulent sous le gobelet, une seule fois.
+        const rk = v.gid + ':' + v.round;
+        if (v.phase === 'bid' && rk !== rollKey) { rollKey = rk; if (myDice.length) { requestAnimationFrame(() => myDice.forEach((d) => tumble(d))); sfx.rattle(); } }
 
         if (v.phase === 'bid') {
           parts.push(h('div', { class: 'panel center col' },

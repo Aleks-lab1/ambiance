@@ -1,6 +1,6 @@
 // Le Bon Mot sur un seul téléphone : le module en ligne (js/online/bonmot.js) tourne dans ce téléphone,
 // qui affiche toujours la vue du joueur dont c'est le tour (on se passe le téléphone). Seul ou à plusieurs.
-import { h, topbar, toggleRow, confirmBox } from '../ui.js';
+import { h, topbar, toggleRow, confirmBox, copyView } from '../ui.js';
 import { get, set, getPlayers } from '../store.js';
 import { playersPanel } from '../players.js';
 import { onlineBanner, rulesInfo } from '../common.js';
@@ -65,7 +65,7 @@ export function start(ctx) {
         ctx.setGuard(null);
         if (s.chainMode && s.bestChain > get('bonmot-record', 0)) set('bonmot-record', s.bestChain);
       }
-      view.update(room, mod.view(room, s, g.me));
+      view.update(room, copyView(mod.view(room, s, g.me)));
     };
     const iv = setInterval(() => { if (mod.tick(room, s)) push(); }, 100);
     stop = () => { clearInterval(iv); view.destroy(); };

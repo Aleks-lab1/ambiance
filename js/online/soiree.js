@@ -287,7 +287,15 @@ export const curseurOnline = {
         if (v.phase === 'end') { main.replaceChildren(...endScreen(r, g)); lastKey = 'end'; return; }
         const key = `${v.gid}:${v.round}:${v.phase}`;
         const me = v.giver === g.me;
-        if (key === lastKey && v.phase === 'guess' && !me) { const st = main.querySelector('.status-line'); if (st) setText(st, `🎚️ ${v.nG} curseur${v.nG > 1 ? 's' : ''} posé${v.nG > 1 ? 's' : ''}`); if (v.mine == null) return; }
+        // Pendant qu'on place son curseur, l'écran n'est pas refait (un autre joueur qui pose le sien coupait le
+        // glissement en cours) : seuls le bouton et le compteur changent.
+        if (key === lastKey && v.phase === 'guess') {
+          const st = main.querySelector('.status-line');
+          if (st) setText(st, `🎚️ ${v.nG} curseur${v.nG > 1 ? 's' : ''} posé${v.nG > 1 ? 's' : ''}`);
+          const pose = main.querySelector('.cur-pose');
+          if (pose) setText(pose, v.mine != null ? '✅ Curseur posé (tu peux le changer)' : '📍 Poser mon curseur');
+          return;
+        }
         if (key === lastKey && v.phase === 'clue' && me) return;
         const parts = [top([pill(`🎚️ ${v.round}/${v.rounds}`), pill(`💡 ${name(g, v.giver)}`)])];
         if (v.phase === 'clue') {
@@ -301,7 +309,7 @@ export const curseurOnline = {
           const range = me ? null : scaleRange(v.mine ?? 50);
           parts.push(card(colors, `L'indice de ${name(g, v.giver)}`, `« ${v.clue} »`, scaleEl(v.pair, me ? { target: v.target } : { input: range })));
           if (!me) {
-            parts.push(h('p', { class: 'muted small center' }, 'Fais glisser le curseur sur l\'échelle.'), h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => { g.send({ type: 'guess', v: Number(range.value) }); sfx.pop(); buzz(15); } }, v.mine != null ? '✅ Curseur posé (tu peux le changer)' : '📍 Poser mon curseur'));
+            parts.push(h('p', { class: 'muted small center' }, 'Fais glisser le curseur sur l\'échelle.'), h('button', { class: 'btn btn-primary btn-big btn-block cur-pose', onclick: () => { g.send({ type: 'guess', v: Number(range.value) }); sfx.pop(); buzz(15); } }, v.mine != null ? '✅ Curseur posé (tu peux le changer)' : '📍 Poser mon curseur'));
           } else parts.push(h('p', { class: 'center' }, '🤐 Pas un mot ! Les autres placent leur curseur…'), actBtn(g, '👀 Révéler', 'reveal'));
           parts.push(h('p', { class: 'status-line' }, `🎚️ ${v.nG} curseur${v.nG > 1 ? 's' : ''} posé${v.nG > 1 ? 's' : ''}`));
         } else {

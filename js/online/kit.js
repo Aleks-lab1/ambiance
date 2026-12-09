@@ -33,12 +33,23 @@ export function nextOn(room, order, cur) {
   return cur;
 }
 
-/** Carte colorée façon jeux de questions. */
+const CARDS = new Map(); // contenu d'une carte → dernière carte créée avec ce contenu
+/**
+ * Carte colorée façon jeux de questions. Elle arrive en rebondissant (.anim) seulement quand elle est nouvelle :
+ * beaucoup d'écrans la recréent à chaque mise à jour (un autre joueur vote, répond…) ; si la même carte est encore
+ * affichée, la nouvelle copie ne rejoue pas son entrée (sinon la carte sautait à chaque action des autres).
+ */
 export function card(colors, kicker, big, ...extra) {
-  return h('div', { class: 'qcard anim', style: { '--g1': colors[0], '--g2': colors[1], minHeight: '0', padding: '22px 18px' } },
+  const plain = (x) => x == null || typeof x === 'string' || typeof x === 'number';
+  const k = plain(kicker) && plain(big) ? `${colors[0]}|${kicker}|${big}` : null;
+  const prev = k && CARDS.get(k);
+  const again = !!(prev && prev.isConnected);
+  const el = h('div', { class: 'qcard' + (again ? '' : ' anim'), style: { '--g1': colors[0], '--g2': colors[1], minHeight: '0', padding: '22px 18px' } },
     kicker ? h('div', { class: 'kicker' }, kicker) : null,
     big != null ? h('div', { class: 'big' }, big) : null,
     ...extra);
+  if (k) { CARDS.delete(k); CARDS.set(k, el); if (CARDS.size > 40) CARDS.delete(CARDS.keys().next().value); }
+  return el;
 }
 
 /** Scores pour le podium ; me = le joueur de ce téléphone (pas quand on se passe un seul téléphone). */

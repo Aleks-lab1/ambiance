@@ -108,15 +108,36 @@ export default {
     root.append(head, gridSlot, feedSlot, hostSlot);
     let lastFeed = null;
     let lastGid = null;
-    let justMarked = -1; // case que je viens de cocher : coup de tampon
+    // Grille gardée d'une mise à jour à l'autre (les cases cochées par les autres ne la recréent plus) ; la case
+    // touchée se coche tout de suite, avec son coup de tampon, sans attendre la réponse de l'hôte.
+    let cardKey = null, cells = [];
+    const paint = (v) => {
+      const m = new Set(v.marks), hl = new Set(v.lines.flatMap((l) => lineCells(l)));
+      cells.forEach((c, pos) => { c.classList.toggle('on', pos === FREE || m.has(pos)); c.classList.toggle('hl', hl.has(pos)); });
+    };
+    const toggle = (pos) => {
+      const c = cells[pos];
+      if (c) {
+        const on = !c.classList.contains('on');
+        c.classList.toggle('on', on);
+        c.classList.remove('stamp');
+        if (on) { void c.offsetWidth; c.classList.add('stamp'); }
+      }
+      g.send({ type: 'mark', pos }); sfx.pop(); buzz(10);
+    };
     return {
       update(room, v) {
-        if (!v.card) { gridSlot.replaceChildren(h('p', { class: 'muted center' }, 'Ta grille arrive…')); return; }
-        const hl = v.lines.flatMap((l) => lineCells(l));
+        if (!v.card) { gridSlot.replaceChildren(h('p', { class: 'muted center' }, 'Ta grille arrive…')); cardKey = null; return; }
         head.replaceChildren(h('span', { class: 'pill' }, `🎱 ${v.lines.length} ligne${v.lines.length > 1 ? 's' : ''}`), h('div', { class: 'grow' }),
           h('span', { class: 'pill' }, '🏆 ' + ((room.players.find((p) => p.pid === g.me) || {}).score || 0)));
-        gridSlot.replaceChildren(gridEl({ card: v.card, list: LIST, marks: v.marks, highlight: hl, stamp: justMarked, onToggle: (pos) => { justMarked = pos; g.send({ type: 'mark', pos }); sfx.pop(); buzz(10); } }));
-        justMarked = -1;
+        const ck = v.gid + ':' + JSON.stringify(v.card);
+        if (ck !== cardKey) {
+          cardKey = ck;
+          const grid = gridEl({ card: v.card, list: LIST, marks: v.marks, onToggle: toggle });
+          cells = [...grid.children];
+          gridSlot.replaceChildren(grid);
+        }
+        paint(v);
         // Annonces
         const newest = v.feed.length ? v.feed[v.feed.length - 1].id : 0;
         if (lastGid === v.gid && lastFeed !== null && newest > lastFeed) {

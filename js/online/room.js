@@ -2,7 +2,7 @@
 // Architecture : l'hôte garde l'état complet du jeu. Les clients envoient des
 // actions ; l'hôte les applique puis diffuse à chacun SA vue de l'état
 // (filtrée : par ex. le mot à dessiner n'est envoyé qu'au dessinateur).
-import { h, toast, modal, confirmBox, uid, chip, setText, toggleRow } from '../ui.js';
+import { h, toast, modal, confirmBox, uid, chip, setText, toggleRow, copyView } from '../ui.js';
 import { getName, setName, get, set } from '../store.js';
 import { CONFIG } from '../config.js';
 import { cat, loadGames, onlineGame, localIdOf } from './catalogue.js';
@@ -578,8 +578,12 @@ class Host {
     const now = Date.now();
     for (const [pid, c] of this.conns) this.safeSend(c, { t: 'state', now, room: this.viewFor(pid) });
     if (this.tvs.size) { const tv = this.viewForTv(); for (const c of this.tvs.values()) this.safeSend(c, { t: 'state', now, room: tv }); }
-    // Écran de cet appareil : la vue de son joueur, ou celle de la télé (TV Mode).
-    this.deliver({ t: 'state', now, room: this.self ? this.viewFor(this.self) : this.viewForTv() });
+    // Écran de cet appareil : la vue de son joueur, ou celle de la télé (TV Mode). Copiée comme si elle passait par le
+    // réseau (copyView) : sinon elle partage les tableaux de l'état, et un écran qui compare avec la vue d'avant
+    // (« un essai de plus ? ») ne voit rien changer chez l'hôte. Sauf les jeux en temps réel (frame) : leur télé lit
+    // le monde lui-même à chaque image.
+    const mine = this.self ? this.viewFor(this.self) : this.viewForTv();
+    this.deliver({ t: 'state', now, room: this.self || !(this.mod && this.mod.frame) ? copyView(mine) : mine });
     this.scheduleSave();
   }
 
@@ -591,7 +595,7 @@ class Host {
   }
 
   sendTo(pid, msg) {
-    if (pid && pid === this.self) { this.deliver(msg); return; }
+    if (pid && pid === this.self) { this.deliver(copyView(msg)); return; }
     const c = this.conns.get(pid) || this.tvs.get(pid);
     if (c) this.safeSend(c, msg);
   }
@@ -1072,7 +1076,7 @@ export function start(ctx) {
         offset = m.now - Date.now();
         if (!isHost && !tvMode && Date.now() - seatAt > 60000) { seatAt = Date.now(); saveSeat(m.room.code, me.pid); }
         if (status === 'away') onStatus('online');
-        render(m.room);
+        show(m.room);
         break;
       case 'draw':
         if (tvMode || tvHostMode) { if (tvUi) tvUi.onDraw(m.op); break; }
@@ -1099,6 +1103,27 @@ export function start(ctx) {
         else if (pendingMsgs.length < 50) pendingMsgs.push(m);
     }
   }
+
+  // Doigt posé sur l'écran : la mise à jour venue d'un autre joueur attend qu'il se lève (au plus HOLD ms après
+  // l'appui). Sinon le bouton touché pouvait être recréé entre l'appui et le relâcher, et l'appui était perdu
+  // (« j'ai touché, rien ne s'est passé » quand un autre joueur votait au même moment). Un geste long (dessin,
+  // glisser une carte, joystick) ne bloque rien au-delà de HOLD ms.
+  const HOLD = 600;
+  let downAt = 0, held = null, heldT = null;
+  const onDown = (e) => { if (e.isPrimary !== false) downAt = Date.now(); };
+  const onUp = () => { downAt = 0; if (held) { clearTimeout(heldT); heldT = setTimeout(flushHeld, 40); } }; // après le « click »
+  function flushHeld() { clearTimeout(heldT); heldT = null; const r = held; held = null; if (r) render(r); }
+  function show(r) {
+    // Pas d'attente à la télé, ni pour les jeux en temps réel (manette de Dans la foule : le doigt reste sur le joystick).
+    const live = viewType && (onlineGame(viewType) || {}).frame;
+    const wait = downAt && !tvMode && !tvHostMode && !live ? HOLD - (Date.now() - downAt) : 0;
+    if (wait > 0) { held = r; clearTimeout(heldT); heldT = setTimeout(flushHeld, wait); return; }
+    held = null; clearTimeout(heldT); heldT = null;
+    render(r);
+  }
+  document.addEventListener('pointerdown', onDown, true);
+  document.addEventListener('pointerup', onUp, true);
+  document.addEventListener('pointercancel', onUp, true);
 
   const hostDeliver = (m) => queueMicrotask(() => onMessage(m));
   let seatAt = 0;
@@ -1413,6 +1438,10 @@ export function start(ctx) {
   else entry();
 
   return () => {
+    document.removeEventListener('pointerdown', onDown, true);
+    document.removeEventListener('pointerup', onUp, true);
+    document.removeEventListener('pointercancel', onUp, true);
+    clearTimeout(heldT); held = null;
     if (tvUi) { tvUi.destroy(); tvUi = null; }
     destroyView();
     // On quitte l'écran de la partie (bouton retour confirmé) : rien à reprendre.

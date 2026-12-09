@@ -176,7 +176,7 @@ function makeVote(mode) {
       const status = h('p', { class: 'status-line' });
       const hostSlot = h('div', { class: 'col' });
       root.append(cardSlot, voteSlot, status, hostSlot);
-      let lastN = -1, lastPhase = null;
+      let lastN = -1, lastPhase = null, lastSig = null;
 
       function renderCard(v) {
         const lvl = M.levels.find((l) => l.id === v.q.l) || M.levels[0];
@@ -252,8 +252,13 @@ function makeVote(mode) {
 
       return {
         update(room, v) {
-          if (v.n !== lastN) { renderCard(v); lastN = v.n; }
-          voteUI(room, v);
+          const fresh = v.n !== lastN;
+          if (fresh) { renderCard(v); lastN = v.n; }
+          // Boutons refaits seulement si ce qu'ils montrent change (pas à chaque vote des autres : un appui en cours
+          // sur un bouton recréé était perdu).
+          const sig = [v.n, v.phase, v.mine, v.phase === 'vote' ? (mode === 'qui' ? room.players.filter((p) => p.on).map((p) => p.pid + p.name) : '') : JSON.stringify(v.votes)].join('|');
+          if (fresh || sig !== lastSig) voteUI(room, v);
+          lastSig = sig;
           const active = room.players.filter((p) => p.on);
           if (v.phase === 'vote') {
             const missing = active.filter((p) => !v.voted.includes(p.pid)).map((p) => p.name);

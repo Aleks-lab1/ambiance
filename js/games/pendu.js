@@ -126,7 +126,7 @@ export function start(ctx) {
       kb.classList.add('done');
     }
 
-    onKey = (e) => { const k = (e.key || '').toUpperCase(); if (k.length === 1 && keys[k]) guess(k); };
+    onKey = (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; const k = normWord(e.key || '').toUpperCase(); if (k.length === 1 && keys[k]) guess(k); };
     document.addEventListener('keydown', onKey);
     render();
   }

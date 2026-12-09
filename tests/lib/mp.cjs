@@ -23,11 +23,16 @@ async function mp(modPath, exportName, settings = {}, n = 3) {
     const H = { G, room, s: null, views: {}, log: [] };
     window.__h = H;
     const pending = {};
+    // Vue copiée comme par le réseau (JSON), aussi chez l'hôte (copyView de room.js) : un écran qui compare avec la vue
+    // d'avant doit voir les changements (bug du Mot mystère : la vue partageait les tableaux de l'état).
+    const copy = (v) => (v == null ? v : JSON.parse(JSON.stringify(v)));
+    H.copy = copy;
     const later = (f) => queueMicrotask(() => { try { f(); } catch (e) { H.log.push('MSG ' + e.message); } });
     const api = {
       now: () => Date.now(),
       sendTo(pid, msg) {
         const v = H.views[pid];
+        msg = copy(msg);
         if (v) { if (v.onMessage) later(() => v.onMessage(msg)); } else (pending[pid] = pending[pid] || []).push(msg);
       },
       relay(op, except) { for (const pid of ids) { const v = H.views[pid]; if (pid !== except && v && v.onDraw) later(() => v.onDraw(op)); } },
@@ -35,7 +40,7 @@ async function mp(modPath, exportName, settings = {}, n = 3) {
     };
     H.api = api;
     H.s = G.init(room, st, api);
-    const push = () => { for (const pid of ids) H.views[pid].update(room, G.view(room, H.s, pid)); };
+    const push = () => { for (const pid of ids) H.views[pid].update(room, copy(G.view(room, H.s, pid))); };
     H.push = push;
     for (const pid of ids) {
       const root = h('div', { class: 'screen game-screen', id: 'v-' + pid, style: { padding: '8px', border: '1px solid #fff3' } });

@@ -1,5 +1,5 @@
 // Versions « un seul téléphone » : Bataille navale (contre le téléphone), Memory et Yam's (chacun son tour).
-import { h, topbar, seg } from '../ui.js';
+import { h, topbar, seg, copyView } from '../ui.js';
 import { get, set, getPlayers, sip } from '../store.js';
 import { onlineBanner, rulesInfo } from '../common.js';
 import { playersPanel } from '../players.js';
@@ -24,7 +24,7 @@ function hotseat(ctx, mod, st, onExit) {
     send: (a) => { if (mod.action(room, s, g.me, a)) push(); },
   };
   const view = mod.mount(wrap, g);
-  const push = () => { if (wrap.isConnected) view.update(room, mod.view(room, s, g.me)); };
+  const push = () => { if (wrap.isConnected) view.update(room, copyView(mod.view(room, s, g.me))); };
   const iv = setInterval(() => { if (!wrap.isConnected) { clearInterval(iv); return; } if (mod.tick && mod.tick(room, s)) push(); }, 200);
   push();
 }

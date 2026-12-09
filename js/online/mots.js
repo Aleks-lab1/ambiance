@@ -102,7 +102,10 @@ export const petitbacOnline = {
         if (v.phase === 'write') {
           ended = false;
           tp.set(v.deadline);
-          inputs = v.cats.map((c) => h('input', { class: 'input', placeholder: `${c}…`, maxlength: '40', autocomplete: 'off', autocapitalize: 'sentences', spellcheck: 'false', oninput: () => { clearTimeout(saveT); saveT = setTimeout(save, 400); stopBtn.disabled = inputs.some((x) => !x.value.trim()); } }));
+          // Entrée (« Suivant » du clavier du téléphone) passe à la case suivante, sans avoir à la toucher.
+          inputs = v.cats.map((c, i) => h('input', { class: 'input', placeholder: `${c}…`, maxlength: '40', autocomplete: 'off', autocapitalize: 'sentences', spellcheck: 'false', enterkeyhint: i < v.cats.length - 1 ? 'next' : 'done',
+            oninput: () => { clearTimeout(saveT); saveT = setTimeout(save, 400); stopBtn.disabled = inputs.some((x) => !x.value.trim()); },
+            onkeydown: (e) => { if (e.key !== 'Enter') return; e.preventDefault(); const nx = inputs[i + 1]; if (nx) nx.focus(); else { e.target.blur(); clearTimeout(saveT); save(); } } }));
           const stopBtn = h('button', { class: 'btn btn-bad btn-big btn-block', disabled: true, onclick: () => { clearTimeout(saveT); save(); g.send({ type: 'stop' }); } }, '✋ STOP ! (tout est rempli)');
           main.replaceChildren(h('div', { class: 'row' }, h('div', { class: 'letter-big', style: { fontSize: '84px' } }, v.letter), h('div', { class: 'grow col' }, h('span', { class: 'pill' }, `🔤 Manche ${v.round}/${v.rounds}`), tp.el)),
             h('div', { class: 'col pb-form' }, v.cats.map((c, i) => h('label', { class: 'field' }, c, inputs[i]))), stopBtn);
@@ -188,6 +191,8 @@ export const motmystereOnline = {
     if (a.type === 'guess' && s.phase === 'play' && !s.done[pid]) {
       const w = normWord(a.w || '');
       const rows = s.rows[pid] || (s.rows[pid] = []);
+      const sent = s.sent || (s.sent = {}); // essais reçus (comptés ou refusés) : le téléphone sait que l'hôte a répondu
+      sent[pid] = (sent[pid] || 0) + 1;
       s.msg[pid] = null;
       if (w.length !== s.target.length) { s.msg[pid] = `Il faut ${s.target.length} lettres`; return true; }
       if (!dico) { s.msg[pid] = 'Dictionnaire en cours de chargement… réessaie'; return true; }
@@ -213,7 +218,7 @@ export const motmystereOnline = {
     if (s.phase === 'loading' || s.phase === 'end') return { gid: s.gid, phase: s.phase };
     return {
       gid: s.gid, round: s.round, rounds: s.st.rounds, phase: s.phase, len: s.target.length, deadline: s.deadline,
-      rows: s.rows[pid] || [], done: s.done[pid] || null, msg: s.msg[pid] || null,
+      rows: s.rows[pid] || [], done: s.done[pid] || null, msg: s.msg[pid] || null, n: (s.sent && s.sent[pid]) || 0,
       others: room.players.filter((p) => p.pid !== pid).map((p) => ({ pid: p.pid, res: (s.rows[p.pid] || []).map((r) => r.res), done: s.done[p.pid] || null })),
       target: s.phase === 'result' ? s.targetShown : null, finish: s.finish,
     };
@@ -254,61 +259,116 @@ export const motmystereOnline = {
     };
   },
   mount(root, g) {
+    // Grille gardée d'un coup à l'autre (comme sur un seul téléphone) : seule la ligne en cours change quand on tape,
+    // un essai validé se retourne lettre par lettre, puis le clavier prend ses couleurs. Le mot tapé est effacé dès
+    // que l'hôte a compté l'essai (compteur `n` de la vue : répondu = n a augmenté) ; pendant l'envoi, Entrée ne
+    // renvoie pas le même mot (sinon un essai perdu).
     const main = h('div', { class: 'col' });
     const tp = timerPill(g);
     root.append(main);
-    let lastKey = null, cur = '', v = null, grid = null, kb = null, keys = {}, others = null, msgEl = null, onKey = null;
+    let lastKey = null, cur = '', v = null, cells = [], rowEls = [], shown = 0, seenN = 0, pending = 0, timers = [];
+    let kb = null, keys = {}, others = null, msgEl = null, after = null;
     const ROWS = ['AZERTYUIOP', 'QSDFGHJKLM', 'WXCVBN'];
-    function drawGrid() {
-      const n = v.len;
-      grid.replaceChildren(...Array.from({ length: TRIES }, (_, r) => {
-        const row = v.rows[r];
-        return h('div', { class: 'mm-row', style: { '--n': n } }, Array.from({ length: n }, (_, c) => {
-          if (row) return h('div', { class: 'mm-cell ' + row.res[c] }, row.w[c].toUpperCase());
-          const typing = r === v.rows.length && !v.done;
-          return h('div', { class: 'mm-cell' + (typing && cur[c] ? ' filled' : '') }, typing ? (cur[c] || '').toUpperCase() : '');
-        }));
-      }));
+    const RANK = { absent: 0, near: 1, good: 2 };
+    const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+    const playing = () => v && v.phase === 'play' && !v.done;
+    function paintKeys(rows) {
       const st = {};
-      const rank = { absent: 0, near: 1, good: 2 };
-      v.rows.forEach((row) => [...row.w].forEach((ch, i) => { const K = ch.toUpperCase(); if (!st[K] || rank[row.res[i]] > rank[st[K]]) st[K] = row.res[i]; }));
+      rows.forEach((row) => [...row.w].forEach((ch, i) => { const K = ch.toUpperCase(); if (!st[K] || RANK[row.res[i]] > RANK[st[K]]) st[K] = row.res[i]; }));
       Object.entries(keys).forEach(([K, el]) => { el.classList.remove('good', 'near', 'absent'); if (st[K]) el.classList.add(st[K]); });
     }
-    const type = (k) => { if (!v || v.phase !== 'play' || v.done || cur.length >= v.len) return; cur += k.toLowerCase(); sfx.tick(); drawGrid(); };
-    const back = () => { if (!cur) return; cur = cur.slice(0, -1); drawGrid(); };
-    const enter = () => { if (!v || v.phase !== 'play' || v.done) return; if (cur.length < v.len) { toast(`Il faut ${v.len} lettres`, 1200); return; } g.send({ type: 'guess', w: cur }); };
-    onKey = (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Enter') { e.preventDefault(); enter(); } else if (e.key === 'Backspace') back(); else { const k = normWord(e.key).toUpperCase(); if (k.length === 1 && keys[k]) type(k); } };
+    function drawTyping() {
+      const line = cells[v.rows.length];
+      if (!line) return;
+      const typing = playing();
+      line.forEach((t, i) => {
+        const ch = typing ? (cur[i] || '').toUpperCase() : '';
+        if (t.textContent !== ch) t.textContent = ch;
+        t.classList.toggle('filled', !!ch);
+      });
+    }
+    // Essais pas encore affichés : retournés lettre par lettre (anim), ou posés tels quels (arrivée en cours de manche).
+    function reveal(anim) {
+      const rows = v.rows.slice(shown);
+      rows.forEach((row, k) => {
+        const line = cells[shown + k];
+        if (!line) return;
+        line.forEach((t, i) => {
+          t.textContent = row.w[i].toUpperCase();
+          t.classList.add('filled');
+          if (anim) later(() => t.classList.add('flip', row.res[i]), i * 160); else t.classList.add(row.res[i]);
+        });
+      });
+      shown = v.rows.length;
+      const all = v.rows.slice();
+      if (anim && rows.length) later(() => paintKeys(all), v.len * 160); else paintKeys(all);
+      return rows.length;
+    }
+    function shake() {
+      const row = rowEls[v.rows.length];
+      if (row) { row.classList.remove('shake'); void row.offsetWidth; row.classList.add('shake'); }
+      sfx.bad(); buzz([60, 40, 60]);
+    }
+    const type = (k) => { if (!playing() || pending || cur.length >= v.len) return; cur += k.toLowerCase(); sfx.tick(); drawTyping(); };
+    const back = () => { if (!playing() || pending || !cur) return; cur = cur.slice(0, -1); drawTyping(); };
+    const enter = () => {
+      if (!playing() || pending) return;
+      if (cur.length < v.len) { toast(`Il faut ${v.len} lettres`, 1200); shake(); return; }
+      pending = setTimeout(() => { pending = 0; }, 5000); // filet : réponse perdue
+      msgEl.textContent = '';
+      g.send({ type: 'guess', w: cur });
+    };
+    const onKey = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'Enter') { e.preventDefault(); enter(); } else if (e.key === 'Backspace') back();
+      else { const k = normWord(e.key).toUpperCase(); if (k.length === 1 && keys[k]) type(k); }
+    };
     document.addEventListener('keydown', onKey);
+    function build() {
+      timers.forEach(clearTimeout); timers = [];
+      clearTimeout(pending); pending = 0;
+      cur = ''; keys = {}; cells = []; rowEls = []; shown = 0; seenN = v.n || 0;
+      const grid = h('div', { class: 'mm-grid', style: { '--n': v.len } });
+      for (let r = 0; r < TRIES; r++) {
+        const line = Array.from({ length: v.len }, () => h('div', { class: 'mm-cell' }));
+        const rowEl = h('div', { class: 'mm-row', style: { '--n': v.len } }, line);
+        cells.push(line); rowEls.push(rowEl); grid.append(rowEl);
+      }
+      msgEl = h('p', { class: 'center small', style: { minHeight: '20px', color: '#ffb3b6' } });
+      others = h('div', { class: 'mm-others' });
+      after = h('div', { class: 'mm-after col' });
+      kb = h('div', { class: 'kb mm-kb' }, ROWS.map((row, i) => h('div', { class: 'kb-row' },
+        i === 2 ? h('button', { class: 'kb-key wide', onclick: enter }, 'OK') : null,
+        [...row].map((k) => (keys[k] = h('button', { class: 'kb-key', onclick: () => type(k) }, k))),
+        i === 2 ? h('button', { class: 'kb-key wide', 'aria-label': 'Effacer', onclick: back }, '⌫') : null)));
+      main.replaceChildren(h('div', { class: 'row' }, h('span', { class: 'pill' }, `🟩 Mot ${v.round}/${v.rounds}`), h('div', { class: 'grow' }), tp.el), others, grid, msgEl, kb, after);
+      sfx.go();
+    }
     return {
       update(r, view) {
-        const prev = v;
         v = view;
-        if (v.phase === 'end') { tp.set(0); main.replaceChildren(...endScreen(r, g)); lastKey = 'end'; return; }
-        if (v.phase === 'loading') { main.replaceChildren(h('div', { class: 'big-center' }, h('h2', null, '⏳ Chargement du dictionnaire chez l\'hôte…'))); return; }
+        if (v.phase === 'end') { tp.set(0); timers.forEach(clearTimeout); timers = []; main.replaceChildren(...endScreen(r, g)); lastKey = 'end'; return; }
+        if (v.phase === 'loading') { main.replaceChildren(h('div', { class: 'big-center' }, h('h2', null, '⏳ Chargement du dictionnaire chez l\'hôte…'))); lastKey = null; return; }
         const key = `${v.gid}:${v.round}`;
-        if (key !== lastKey) {
-          cur = ''; keys = {};
-          grid = h('div', { class: 'mm-grid' });
-          msgEl = h('p', { class: 'center small', style: { minHeight: '20px', color: '#ffb3b6' } });
-          others = h('div', { class: 'mm-others' });
-          kb = h('div', { class: 'kb mm-kb' }, ROWS.map((row, i) => h('div', { class: 'kb-row' },
-            i === 2 ? h('button', { class: 'kb-key wide', onclick: enter }, 'OK') : null,
-            [...row].map((k) => (keys[k] = h('button', { class: 'kb-key', onclick: () => type(k) }, k))),
-            i === 2 ? h('button', { class: 'kb-key wide', 'aria-label': 'Effacer', onclick: back }, '⌫') : null)));
-          main.replaceChildren(h('div', { class: 'row' }, h('span', { class: 'pill' }, `🟩 Mot ${v.round}/${v.rounds}`), h('div', { class: 'grow' }), tp.el), others, grid, msgEl, kb, h('div', { class: 'mm-after col' }));
-          sfx.go();
-        }
-        if (prev && prev.rows && v.rows.length > prev.rows.length && key === lastKey) { cur = ''; const last = v.rows[v.rows.length - 1]; last.res.every((x) => x === 'good') ? (sfx.fanfare(), buzz([40, 30, 120])) : sfx.pop(); }
+        const fresh = key !== lastKey && key + ':r' !== lastKey;
+        if (fresh) build();
+        // Réponse de l'hôte à un essai : compté (une ligne de plus) ou refusé (message).
+        const answered = (v.n || 0) > seenN;
+        seenN = v.n || 0;
+        const added = reveal(!fresh);
+        if (answered || added) { clearTimeout(pending); pending = 0; }
+        if (added) {
+          cur = '';
+          if (!fresh) { const last = v.rows[v.rows.length - 1]; last.res.every((x) => x === 'good') ? (sfx.fanfare(), buzz([40, 30, 120])) : sfx.pop(); }
+        } else if (answered && v.msg) shake();
         msgEl.textContent = v.msg || '';
-        if (v.msg && (!prev || prev.msg !== v.msg)) { sfx.bad(); const row = grid.children[v.rows.length]; row && (row.classList.remove('shake'), void row.offsetWidth, row.classList.add('shake')); }
         tp.set(v.phase === 'play' ? v.deadline : 0);
-        drawGrid();
+        drawTyping();
         others.replaceChildren(...v.others.map((o) => h('div', { class: 'mm-other' + (o.done && o.done.ok ? ' won' : '') },
           h('span', { class: 'nm' }, `${g.nameOf(o.pid)}${o.done ? (o.done.ok ? ' ✅' : ' ❌') : ''}`),
           h('span', { class: 'dots' }, o.res.slice(-1).flatMap((res) => res.map((x) => h('i', { class: x })))))));
-        const after = main.querySelector('.mm-after');
+        kb.classList.toggle('done', !playing());
         if (v.phase === 'result') {
-          kb.classList.add('done');
           const winner = v.finish[0];
           after.replaceChildren(h('div', { class: 'panel center col' },
             h('h3', null, `Le mot était « ${v.target.toUpperCase()} »`),
@@ -321,7 +381,7 @@ export const motmystereOnline = {
         after.replaceChildren(v.done ? h('p', { class: 'center' }, v.done.ok ? `🎉 Trouvé (${v.done.rank === 1 ? '1er' : v.done.rank + 'e'}) ! On attend les autres…` : '😵 Plus d\'essais… On attend les autres.') : null);
         lastKey = key;
       },
-      destroy() { tp.stop(); document.removeEventListener('keydown', onKey); },
+      destroy() { tp.stop(); timers.forEach(clearTimeout); clearTimeout(pending); document.removeEventListener('keydown', onKey); },
     };
   },
 };
@@ -333,7 +393,7 @@ function mmRound(s) {
   const w = pick(list);
   s.recent.push(w.n);
   s.target = w.n; s.targetShown = w.w;
-  s.rows = {}; s.done = {}; s.msg = {}; s.finish = [];
+  s.rows = {}; s.done = {}; s.msg = {}; s.sent = {}; s.finish = [];
   s.phase = 'play';
   s.deadline = Date.now() + s.st.time * 1000;
 }

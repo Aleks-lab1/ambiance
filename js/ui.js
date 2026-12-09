@@ -86,6 +86,12 @@ export const rand = (min, max) => min + Math.random() * (max - min);
 export const randInt = (min, max) => Math.floor(rand(min, max + 1));
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+/**
+ * Copie d'une vue de jeu en ligne, comme si elle passait par le réseau (JSON). Chez l'hôte (et quand on se passe un
+ * seul téléphone), la vue partage sinon les tableaux de l'état : comparer avec la vue d'avant (« un essai de plus ? »)
+ * ne voyait rien changer (bug du Mot mystère : le mot tapé ne s'effaçait pas).
+ */
+export const copyView = (v) => (v == null ? v : JSON.parse(JSON.stringify(v)));
 
 /** Normalise un texte pour comparer des réponses (accents, casse, ponctuation). */
 export function norm(s) {

@@ -66,6 +66,24 @@ run(async () => {
   await writers[0].locator('form.chat-form button').click();
   await c2.waitForFunction(() => /mystère/.test(document.body.innerText), null, { timeout: 10000 });
   check(true, 'l\'indice écrit arrive chez tout le monde');
+  // Mot mystère dans un vrai salon : chez l'hôte (son écran reçoit sa vue sans passer par le réseau), le mot tapé
+  // reste sur sa ligne après Entrée et la ligne suivante est vide (bug : il fallait l'effacer à chaque essai).
+  await host.locator('.icon-btn[aria-label="Menu de la partie"]').click(); await host.waitForTimeout(250);
+  await host.locator('.modal .btn', { hasText: /Retour au salon/ }).click(); await host.waitForTimeout(500);
+  await host.locator('.game-pick button', { hasText: 'Mot mystère' }).click(); await host.waitForTimeout(300);
+  await host.locator('.game-pick button', { hasText: 'Mot mystère' }).click();
+  await host.waitForSelector('.mm-grid', { timeout: 20000 });
+  const words = await host.evaluate(async () => { const { loadDico } = await import('/js/bonmot-core.js'); const d = await loadDico(); return d.playable(5, 5).slice(0, 80).map((x) => x.n).filter((w) => /^[a-z]{5}$/.test(w)).slice(0, 2); });
+  const mmRow = (p, r) => p.evaluate((r) => [...document.querySelectorAll('.mm-grid .mm-row')[r].children].map((c) => c.textContent).join(''), r);
+  for (const [k, w] of words.entries()) {
+    await host.keyboard.type(w); await host.keyboard.press('Enter');
+    await host.waitForFunction((k) => document.querySelectorAll('.mm-grid .mm-row')[k].querySelector('.mm-cell.good, .mm-cell.near, .mm-cell.absent, .mm-cell.flip'), k, { timeout: 8000 }).catch(() => {});
+    await host.waitForTimeout(300);
+    check((await mmRow(host, k)) === w.toUpperCase() && (await mmRow(host, k + 1)) === '', `Mot mystère (hôte, vrai salon) : essai ${k + 1} sur sa ligne, la ligne suivante est vide`, [await mmRow(host, k), await mmRow(host, k + 1)]);
+  }
+  await c1.keyboard.type(words[0]); await c1.keyboard.press('Enter');
+  await c1.waitForFunction(() => document.querySelectorAll('.mm-grid .mm-row')[0].querySelector('.mm-cell.flip'), null, { timeout: 10000 }).catch(() => {});
+  check((await mmRow(c1, 0)) === words[0].toUpperCase() && (await mmRow(c1, 1)) === '', 'Mot mystère (joueur, par le relais) : pareil', [await mmRow(c1, 0), await mmRow(c1, 1)]);
   check(broker.stats.published > 0, 'des messages sont passés par le relais', broker.stats.published);
   const real = errors.filter((e) => !/PeerJS|ERR_FAILED/.test(e)); // PeerJS est bloqué exprès
   check(!real.length, 'aucune erreur JS (hors PeerJS bloqué exprès)', real);
