@@ -2532,3 +2532,107 @@ html.mnt-page body { position: fixed; inset: 0; }
 .tv-fill.small .tv-bigcard { min-height: 0; padding: .7em 1.2em; }
 .tv-fill.small .tv-bigcard .q { font-size: 1.5em; }
 .tv-line { background: rgba(255, 255, 255, .12); border-radius: 1em; padding: .7em 1em; font-size: 1.3em; font-weight: 700; text-align: center; text-wrap: balance; }
+
+/* ---------- Essais (js/essais.js, page #/essais) : nouvelle présentation des jeux, à tester ---------- */
+.ess-screen { gap: 18px; }
+.ess-choice { display: flex; flex-direction: column; gap: 6px; text-align: left; border: 1px solid var(--line); background: var(--card); border-radius: 22px; padding: 14px; }
+.ess-choice b { font-size: 19px; }
+.ess-choice-art { display: flex; margin-bottom: 8px; }
+.ess-choice-art .tile { position: relative; isolation: isolate; overflow: hidden; width: 38%; aspect-ratio: 3 / 2; border-radius: 14px; box-shadow: 0 4px 12px rgba(30, 10, 80, .22); }
+.ess-choice-art .tile + .tile { margin-left: -9%; }
+.ess-choice-art .tile:nth-child(2) { transform: rotate(-3deg) translateY(4px); z-index: 1; }
+.ess-choice-art .tile:nth-child(3) { transform: rotate(4deg); }
+.ess-choice:active { transform: scale(.98); }
+/* Une seule barre en haut, qui reste en place quand on fait défiler. */
+.ess-bar {
+  position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 8px;
+  margin: calc(-14px - var(--st)) -16px -4px; padding: calc(var(--st) + 10px) 16px 10px;
+  background: color-mix(in srgb, var(--bg) 62%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3);
+}
+html.lite .ess-bar { background: var(--bg); }
+.ess-bar .input { padding-top: 11px; padding-bottom: 11px; }
+.ess-count { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 46px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255, 255, 255, .07); font-size: 17px; }
+.ess-count.on { background: linear-gradient(135deg, var(--g1), var(--g2)); border-color: transparent; }
+.ess-dice { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px 14px; border-radius: 20px; border: 1px solid var(--line); background: linear-gradient(135deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .06)); }
+.ess-dice .grow { display: flex; flex-direction: column; }
+.ess-dice b { font-size: 17px; }
+.ess-dice-ico { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: linear-gradient(135deg, var(--g1), var(--g2)); font-size: 24px; flex: none; }
+.ess-dice:active { transform: scale(.98); }
+/* Rangées qu'on fait glisser de côté : la case suivante dépasse, pour montrer qu'il y en a d'autres. */
+.ess-rows { display: flex; flex-direction: column; gap: 18px; }
+.ess-rangee { display: flex; flex-direction: column; gap: 8px; }
+.ess-rangee-head { display: flex; align-items: baseline; gap: 8px; }
+.ess-rangee-head .section-title { margin-top: 0; }
+.ess-row { gap: 10px; scroll-snap-type: x mandatory; scroll-padding: 0 16px; padding-bottom: 6px; }
+.ess-row > .ess-t { flex: none; width: min(60vw, 250px); scroll-snap-align: start; }
+.ess-rangee.small .ess-row > .ess-t { width: min(42vw, 180px); }
+.ess-rangee.small .ess-t .name { font-size: 14px; }
+.ess-rangee.small .ess-t .badges { display: none; }
+.ess-t .name { font-size: clamp(14px, 4.4vw, 18px); }
+/* La fiche du jeu : la case touchée grandit et devient l'image du haut. */
+html.ess-lock, html.ess-lock body { overflow: hidden; }
+.ess-fiche {
+  position: fixed; inset: 0; z-index: 40; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  background: linear-gradient(172deg, var(--g1), var(--g2) 46%, color-mix(in srgb, var(--g2) 35%, var(--bg)) 78%, var(--bg));
+}
+.ess-fiche-in { max-width: 680px; margin: 0 auto; padding: calc(var(--st) + 12px) 16px calc(var(--sb) + 28px); display: flex; flex-direction: column; gap: 14px; }
+.ess-fiche-top { display: flex; align-items: center; gap: 10px; }
+.ess-fiche-top .icon-btn { background: rgba(0, 0, 0, .14); }
+.ess-star.on { color: #ffd166; }
+.tile.ess-hero { width: 100%; border-radius: 26px; box-shadow: 0 14px 34px rgba(20, 5, 50, .3), inset 0 0 0 2px rgba(255, 255, 255, .25); }
+.tile.ess-hero .name { font-size: clamp(26px, 8vw, 36px); left: 18px; bottom: 14px; }
+.ess-fiche-body { gap: 14px; animation: essUp .42s cubic-bezier(.2, .85, .25, 1) .06s both; }
+.ess-pitch { font-size: 19px; font-weight: 700; line-height: 1.35; text-shadow: 0 1px 2px rgba(0, 0, 0, .18); }
+.ess-facts { display: flex; flex-wrap: wrap; gap: 8px; }
+.ess-fact { background: rgba(0, 0, 0, .16); border-radius: 999px; padding: 6px 12px; font-size: 14px; font-weight: 700; }
+.ess-play { background: #fff; color: #2a1a5e; box-shadow: 0 10px 26px rgba(20, 5, 50, .25); }
+.ess-fiche .btn-soft { background: rgba(0, 0, 0, .16); }
+.ess-fiche .panel { background: rgba(0, 0, 0, .14); border-color: rgba(255, 255, 255, .18); }
+.ess-fiche .rules p { color: rgba(255, 255, 255, .9); }
+.ess-fiche .section-title { color: rgba(255, 255, 255, .85); }
+@keyframes essUp { from { opacity: 0; transform: translateY(18px); } }
+::view-transition-group(ess-hero) { animation-duration: .42s; animation-timing-function: cubic-bezier(.2, .85, .25, 1); }
+::view-transition-group(ess-code), ::view-transition-group(ess-qr) { animation-duration: .38s; animation-timing-function: cubic-bezier(.2, .85, .25, 1); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .3s; }
+/* Feuille qui monte du bas : nombre de joueurs, « Choisis pour nous ». */
+.ess-sheet-bg { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; background: rgba(12, 2, 34, .45); animation: fade .2s ease; }
+.ess-sheet { width: 100%; max-width: 680px; margin: 0 auto; max-height: 90vh; max-height: 90dvh; overflow-y: auto; overscroll-behavior: contain; background: var(--bg2); border-radius: 26px 26px 0 0; padding: 8px 16px calc(var(--sb) + 20px); box-shadow: 0 -10px 30px rgba(10, 0, 30, .35); animation: essSheet .34s cubic-bezier(.2, .9, .25, 1); }
+.ess-sheet h2 { font-size: 20px; }
+.ess-sheet-grip { width: 44px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .35); margin: 0 auto 10px; }
+.ess-sheet-bg.out { animation: fade .22s ease reverse both; }
+.ess-sheet-bg.out .ess-sheet { animation: essSheet .22s ease-in reverse both; }
+.ess-sheet-body { margin-top: 12px; }
+.ess-step { animation: essStep .28s cubic-bezier(.2, .85, .25, 1); }
+@keyframes essSheet { from { transform: translateY(100%); } }
+@keyframes essStep { from { opacity: 0; transform: translateX(22px); } }
+.ess-q { font-size: 21px; font-weight: 800; }
+.ess-n .chip-n { min-width: 54px; padding: 12px 14px; font-size: 17px; }
+.ess-envies { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ess-envie { border: 1px solid var(--line); background: rgba(255, 255, 255, .08); border-radius: 18px; padding: 16px 12px; font-size: 16px; font-weight: 800; text-align: left; }
+.ess-envie:active { transform: scale(.96); background: rgba(255, 255, 255, .16); }
+.ess-props { display: flex; flex-direction: column; gap: 12px; }
+.ess-prop { display: grid; grid-template-columns: 44% minmax(0, 1fr); gap: 12px; align-items: center; animation: essUp .4s cubic-bezier(.2, .85, .25, 1) both; }
+.ess-prop .ess-t { width: 100%; }
+.ess-prop .ess-t .name, .ess-prop .ess-t .badges { display: none; }
+.ess-prop-txt { gap: 3px; }
+.ess-prop-txt b { font-size: 17px; }
+/* Salon simulé : code replié, pastilles des votes. */
+.ess-code-band { display: flex; align-items: center; gap: 8px; }
+.ess-band { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; text-align: left; border: 1px solid var(--line); background: var(--card); border-radius: 18px; padding: 8px 10px; }
+.ess-band .ess-code-txt { font-size: 22px; letter-spacing: .14em; font-family: ui-monospace, monospace; }
+.qr.ess-qr.mini { width: 46px; height: 46px; padding: 3px; border-radius: 9px; margin: 0; flex: none; }
+.ess-code .room-code { line-height: 1.1; }
+.ess-av { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--c); color: #fff; font-size: 12px; font-weight: 900; border: 2px solid #fff; box-shadow: 0 2px 5px rgba(0, 0, 0, .25); text-shadow: 0 1px 1px rgba(0, 0, 0, .3); flex: none; }
+.ess-av.sm { width: 20px; height: 20px; font-size: 11px; border-width: 1.5px; margin-right: 2px; }
+.ess-av.pop { animation: pop .4s ease; }
+.ess-player { display: inline-flex; align-items: center; gap: 4px; }
+.ess-player.arrive, .ess-t.arrive { animation: pop .4s ease; }
+.ess-votes { position: absolute; top: 8px; right: 8px; z-index: 2; display: flex; flex-direction: row-reverse; }
+.ess-votes .ess-av + .ess-av { margin-right: -7px; }
+.ess-t.ess-pick .badges { right: auto; }
+.ess-t.voted { box-shadow: 0 0 0 2px rgba(255, 255, 255, .85), 0 6px 16px rgba(30, 10, 80, .25); }
+.ess-t.on { box-shadow: 0 0 0 3px var(--accent), 0 6px 16px rgba(30, 10, 80, .3); }
+.ess-t.few { opacity: .55; }
+@media (prefers-reduced-motion: reduce) {
+  .ess-fiche-body, .ess-sheet, .ess-sheet-bg, .ess-step, .ess-prop, .ess-av.pop, .ess-player.arrive, .ess-t.arrive { animation: none !important; }
+}

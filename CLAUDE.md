@@ -11,7 +11,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | Dossier | Rôle |
 |---|---|
 | `index.html`, `manifest.webmanifest`, `sw.js` | Page unique, manifeste PWA, service worker (**généré**, ne pas modifier à la main) |
-| `js/` | Cœur : `app.js` (accueil 3 modes, écran Local `#/local`, routes `#/…`, réglages), `modes-art.js` (cases des 3 modes de l'accueil : scènes de pions en SVG animées, bouton qui s'enfonce), `finder.js` (accueil : nombre de joueurs, recherche, au hasard, joués récemment), `ui.js` (helper DOM `h()`, `topbar`, `shuffle`…), `common.js` (`onlineBanner`, dés…), `themes.js`, `config.js` (PeerJS, relais), `store.js`, `players.js`, `sfx.js`, `silent.js` (mode « Sans parler ») |
+| `js/` | Cœur : `app.js` (accueil 3 modes, écran Local `#/local`, routes `#/…`, réglages), `modes-art.js` (cases des 3 modes de l'accueil : scènes de pions en SVG animées, bouton qui s'enfonce), `finder.js` (accueil : nombre de joueurs, recherche, au hasard, joués récemment), `ui.js` (helper DOM `h()`, `topbar`, `shuffle`…), `common.js` (`onlineBanner`, dés…), `themes.js`, `config.js` (PeerJS, relais), `store.js`, `players.js`, `sfx.js`, `silent.js` (mode « Sans parler »), `essais.js` (page d'essais `#/essais` : maquettes de la nouvelle présentation des jeux) |
 | `js/*-core.js` | Logique sans interface, partagée entre jeu local et en ligne : `bonmot-core.js`, `plateau-core.js`, `race-core.js`, `bingo-core.js`, `foule-core.js` (Dans la foule : place, passants, poussées, fontaines) |
 | `js/foule-art.js` | Dans la foule : dessin animé des bonshommes (formes `SHAPE_D` / `EYE_D`), de la place et des fontaines (`createScene`, `drawGuy`, `drawAvatar`) |
 | `js/icons.js`, `js/icons-data.js` | **Icônes de l'interface à la place des emojis** (voir « Icônes, pas d'emojis ») ; `icons-data.js` est **généré** par `scripts/gen-icons.mjs` |
@@ -117,6 +117,23 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   `room.votes` { pid: jeu }, badge « 🗳️ n » sur les cases, bande « 🗳️ Demandés », votes effacés au lancement. Jeux qui demandent
   plus de joueurs que de connectés : case pâlie « 👥 n+ ».
 - `g.isHost` (dans `mount` des jeux) = **est le chef** (`room.host === me.pid`), pas « cet appareil fait tourner la partie ».
+
+## Page d'essais (`js/essais.js`, `#/essais`) : maquettes à tester
+- Ouverte par Réglages → « 🧪 Essais : nouvelle présentation des jeux » (ou `#/essais`), écran `ESSAIS_META` d'`app.js`
+  (un « menu » comme `local`). Rien n'y est encore dans l'appli : c'est pour que l'utilisateur essaie sur son téléphone
+  avant de choisir. Styles : section « Essais » à la fin de `css/style.css` (classes `.ess-…`).
+- **Écran Local à l'essai** : barre collée en haut (←, recherche, bouton 👥 = nombre de joueurs, deviné d'après la liste
+  des prénoms), « Choisis pour nous » (nombre → envie → 3 idées ; nombre déjà connu = on passe à l'envie), favoris et
+  joués récemment, puis **rangées par envie** (`RANGEES`, à faire défiler de côté) et « tous les jeux de A à Z ».
+  **Durées estimées** `DUREE` (minutes, 60 = toute la soirée, 0 = outil) : proposition à valider, comme les rangées.
+- **Fiche du jeu** : la case s'agrandit en fiche (View Transitions, `view-transition-name: ess-hero` ; changement
+  instantané sans l'API, en animations réduites ou en `html.lite`) : nom, phrase, joueurs, durée, « Jouer sur ce
+  téléphone » (ouvre l'écran actuel du jeu), « En ligne », règles repliées, « Dans le même esprit ». La fiche est par-dessus
+  la liste (`.ess-fiche`, `html.ess-lock`) ; `history.replaceState` garde la fiche ouverte : Retour depuis le jeu la
+  retrouve, Retour suivant la ferme (`ctx.setBack`).
+- **Salon simulé** (rien n'est envoyé) : faux joueurs qui arrivent, grand QR qui se replie en bandeau quand ils sont là,
+  votes avec les initiales des joueurs sur les cases, bande « Demandés », rangées par envie, case pâlie si trop peu de joueurs.
+- Test : `local/essais.test.cjs`. Si l'utilisateur garde une idée, la reporter dans les vrais écrans puis retirer l'essai.
 
 ## Accueil : trouver le bon jeu dans « Local » (`js/finder.js`)
 - Dans l'écran Local : recherche, catégories, **« 👥 On est »** (2…8, 10+ : jeux dont `players` contient ce
@@ -1067,6 +1084,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   = un seul essai, mot refusé gardé) ; `relay/lobby-relay.test.cjs` le refait dans un vrai salon, chez l'hôte et chez un joueur.
 - `tests/online/telephone.test.cjs` : Téléphone dessiné (partie complète à 3, dessin à la souris avec les outils, plein écran,
   zoom, attente, dessin retracé, révélation gardée, réactions, image PNG de la chaîne, envois refusés, les 6 défis).
+- `tests/local/essais.test.cjs` : page d'essais `#/essais` (rangées, fiche ouverte puis retrouvée au Retour, « Choisis pour
+  nous », salon simulé : QR replié, votes).
 - `tests/local/podium.test.cjs` : podium de fin (déroulé du spectacle, podium refait par une mise à jour, sortie de l'écran,
   égalités, « toi », tableau en direct, animations réduites).
 - `tests/local/radeau-tv.test.cjs` : profil télé du radeau (`?tv=1`, écran 1280 × 720 sans tactile) : décor découpé

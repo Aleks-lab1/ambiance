@@ -16,6 +16,8 @@ import { modeScene, pressable, calm } from './modes-art.js';
 const RADEAU_META = { id: 'radeau', name: 'Radeau 3D', emoji: '🚢', colors: ['#36a6e5', '#97ce2d'], load: () => import('./radeau/page.js') };
 // Manette-téléphone du radeau (SPEC.md §45) : page #/manette?salle=CODE ouverte par le QR code de la télé.
 const MANETTE_META = { id: 'manette', name: 'Manette', emoji: '🎮', colors: ['#36a6e5', '#97ce2d'], load: () => import('./radeau/manette.js') };
+// Essais (maquettes à tester : nouvelle présentation des jeux) : page #/essais, Réglages → « Essais ».
+const ESSAIS_META = { id: 'essais', name: 'Essais', emoji: '🧪', colors: ['#7c5cff', '#ff4d8d'], load: () => import('./essais.js') };
 
 const ONLINE_META = {
   id: 'online', name: 'Online', emoji: '🌐', colors: ['#2a7bff', '#ff4d8d'],
@@ -82,8 +84,8 @@ function urlFor(id, opts) {
 }
 
 async function openScreen(id, opts = {}, push = true) {
-  const menu = id === 'online' || id === 'local' || id === 'radeau' || id === 'manette'; // écrans de mode (et les pages du radeau), pas des jeux
-  const meta = id === 'online' ? ONLINE_META : id === 'local' ? LOCAL_META : id === 'radeau' ? RADEAU_META : id === 'manette' ? MANETTE_META : gameById(id);
+  const menu = id === 'online' || id === 'local' || id === 'radeau' || id === 'manette' || id === 'essais'; // écrans de mode (et les pages du radeau, les essais), pas des jeux
+  const meta = id === 'online' ? ONLINE_META : id === 'local' ? LOCAL_META : id === 'radeau' ? RADEAU_META : id === 'manette' ? MANETTE_META : id === 'essais' ? ESSAIS_META : gameById(id);
   if (!meta) { renderHome(); return; }
   if (!menu) pushRecent(id);
   teardown();
@@ -155,6 +157,7 @@ function parseHash() {
   if (a === 'join') return { id: 'online', opts: { join: (b || '').toUpperCase().slice(0, 4) } };
   if (a === 'online') return { id: 'online', opts: {} };
   if (a === 'local') return { id: 'local', opts: {} };
+  if (a === 'essais') return { id: 'essais', opts: {} };
   if (a === 'radeau') {
     const o = {};
     if (/[?&]debug=1\b/.test(location.hash)) o.debug = true;
@@ -646,11 +649,13 @@ async function openSettings() {
     h('p', { class: 'muted tiny' }, 'Ambiance mémorise les cartes déjà tirées pour ne pas les répéter d\'une soirée à l\'autre.'),
     h('p', { class: 'muted tiny center' }, 'Ambiance · fonctionne hors ligne une fois installé · le jeu en ligne utilise une connexion directe entre téléphones (WebRTC) ou, à défaut, un relais public avec messages chiffrés.'),
     h('p', { class: 'muted tiny center' }, 'Illustrations des jeux : game-icons.net (Lorc, Delapouite et leurs contributeurs, licence CC BY 3.0). Icônes : Phosphor Icons (licence MIT). Main du 4 en ligne : Fluent Emoji de Microsoft (licence MIT). Police des titres : Fredoka (licence OFL). 3D : Three.js (licence MIT) et Rapier (licence Apache 2.0).'),
+    h('button', { class: 'btn btn-soft', onclick: () => fermer && fermer('essais') }, '🧪 Essais : nouvelle présentation des jeux'),
     h('button', { class: 'btn btn-soft', onclick: () => fermer && fermer('radeau') }, '🚢 Radeau 3D (en construction)'),
     versionRow(),
   );
   const choix = await modal({ title: '⚙️ Réglages', content, actions: [{ label: 'Fermer', value: true, primary: true }], onOpen: (close) => { fermer = close; } });
   if (choix === 'radeau') openScreen('radeau');
+  else if (choix === 'essais') openScreen('essais');
   else if (!current) renderHome();
   // Mode « Sans parler » changé depuis l'écran Local : la liste des jeux change.
   else if (current.state.screen === 'local' && isSilent() !== wasSilent) openScreen('local', {}, false);
