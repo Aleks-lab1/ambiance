@@ -88,10 +88,12 @@ run(async () => {
   await page.locator('.mode-card', { hasText: 'Local' }).click();
   await page.waitForSelector('.tile');
   const nLocal = await page.evaluate(async () => (await import('/js/games/index.js')).LOCAL_GAMES.length);
-  for (let y = 0; y < 12000; y += 700) { await page.evaluate((v) => window.scrollTo(0, v), y); await W(40); }
+  // Tous les jeux de A à Z (les rangées se font défiler de côté : leurs images se chargent à mesure).
+  await page.locator('.loc-az button').first().click(); await W(300);
+  for (let y = 0; y < 16000; y += 700) { await page.evaluate((v) => window.scrollTo(0, v), y); await W(40); }
   await W(500);
-  const img = await page.evaluate(() => { const l = [...document.querySelectorAll('img.tile-art')]; return { n: l.length, ok: l.filter((i) => i.complete && i.naturalWidth > 0).length, emo: document.querySelectorAll('.tile-emo').length }; });
-  check(img.n >= nLocal && nTiles >= img.n && img.ok === img.n && !img.emo, `hors ligne : ${img.ok}/${img.n} images des jeux « Local » affichées`, img);
+  const img = await page.evaluate(() => { const l = [...document.querySelectorAll('.loc-az img.tile-art')]; return { n: l.length, ok: l.filter((i) => i.complete && i.naturalWidth > 0).length, emo: document.querySelectorAll('.tile-emo').length }; });
+  check(img.n === nLocal && nTiles >= img.n && img.ok === img.n && !img.emo, `hors ligne : ${img.ok}/${img.n} images des jeux « Local » affichées`, img);
   const hand = await page.evaluate(() => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i.naturalWidth > 0); i.onerror = () => ok(false); i.src = 'img/ui/main.webp'; }));
   check(hand, 'hors ligne : image de la main (4 en ligne) disponible');
   check(!errors.length, 'aucune erreur JS', errors);

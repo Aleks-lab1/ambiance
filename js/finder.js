@@ -1,4 +1,4 @@
-// Accueil : trouver vite le bon jeu (nombre de joueurs, recherche, joués récemment, tirage au hasard).
+// Écran Local : trouver vite le bon jeu (nombre de joueurs, recherche, joués récemment, idées de jeux).
 import { get, set } from './store.js';
 import { norm } from './ui.js';
 
@@ -41,11 +41,12 @@ export function matchSearch(g, query, extra = '') {
 // ---------- Choix du nombre de joueurs (gardé pour la soirée : 6 h) ----------
 const COUNT_KEY = 'count';
 const COUNT_TTL = 6 * 3600 * 1000;
-export function getCount() {
+export function setCount(n) { set(COUNT_KEY, { n: n || 0, at: Date.now() }); }
+/** Choix fait dans les 6 dernières heures : nombre, 0 = « Peu importe », null = rien choisi. */
+export function countChoice() {
   const c = get(COUNT_KEY, null);
-  return c && COUNTS.includes(c.n) && Date.now() - c.at < COUNT_TTL ? c.n : 0;
+  return c && (c.n === 0 || COUNTS.includes(c.n)) && Date.now() - c.at < COUNT_TTL ? c.n : null;
 }
-export function setCount(n) { set(COUNT_KEY, n ? { n, at: Date.now() } : null); }
 
 // ---------- Joués récemment ----------
 const RECENT_KEY = 'recent';
@@ -57,10 +58,8 @@ export function pushRecent(id) {
   set(RECENT_KEY, [id, ...getRecent().filter((x) => x !== id)].slice(0, 8));
 }
 
-/** Tirage au hasard parmi `list`, en évitant si possible les 3 derniers jeux joués. */
-export function pickGame(list, recent = getRecent(), rnd = Math.random) {
-  if (!list.length) return null;
-  const fresh = list.filter((g) => !recent.slice(0, 3).includes(g.id));
-  const pool = fresh.length ? fresh : list;
-  return pool[Math.floor(rnd() * pool.length)];
+/** Idées de jeux (« Choisis pour nous ») : la liste dans le même ordre, mais les 3 derniers jeux joués à la fin. */
+export function freshFirst(list, recent = getRecent()) {
+  const last = recent.slice(0, 3);
+  return [...list.filter((g) => !last.includes(g.id)), ...list.filter((g) => last.includes(g.id))];
 }

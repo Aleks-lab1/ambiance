@@ -11,7 +11,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | Dossier | Rôle |
 |---|---|
 | `index.html`, `manifest.webmanifest`, `sw.js` | Page unique, manifeste PWA, service worker (**généré**, ne pas modifier à la main) |
-| `js/` | Cœur : `app.js` (accueil 3 modes, écran Local `#/local`, routes `#/…`, réglages), `modes-art.js` (cases des 3 modes de l'accueil : scènes de pions en SVG animées, bouton qui s'enfonce), `finder.js` (accueil : nombre de joueurs, recherche, au hasard, joués récemment), `ui.js` (helper DOM `h()`, `topbar`, `shuffle`…), `common.js` (`onlineBanner`, dés…), `themes.js`, `config.js` (PeerJS, relais), `store.js`, `players.js`, `sfx.js`, `silent.js` (mode « Sans parler »), `essais.js` (page d'essais `#/essais` : maquettes de la nouvelle présentation des jeux) |
+| `js/` | Cœur : `app.js` (accueil 3 modes, écran Local `#/local`, routes `#/…`, réglages), `modes-art.js` (cases des 3 modes de l'accueil : scènes de pions en SVG animées, bouton qui s'enfonce), `local.js` (écran Local : rangées par envie, fiche du jeu, « Choisis pour nous »), `rangees.js` (rangées par envie, « Tout voir », flèches : partagé par Local et le salon), `finder.js` (nombre de joueurs, recherche, joués récemment), `ui.js` (helper DOM `h()`, `topbar`, `shuffle`…), `common.js` (`onlineBanner`, dés…), `themes.js`, `config.js` (PeerJS, relais), `store.js`, `players.js`, `sfx.js`, `silent.js` (mode « Sans parler ») |
 | `js/*-core.js` | Logique sans interface, partagée entre jeu local et en ligne : `bonmot-core.js`, `plateau-core.js`, `race-core.js`, `bingo-core.js`, `foule-core.js` (Dans la foule : place, passants, poussées, fontaines) |
 | `js/foule-art.js` | Dans la foule : dessin animé des bonshommes (formes `SHAPE_D` / `EYE_D`), de la place et des fontaines (`createScene`, `drawGuy`, `drawAvatar`) |
 | `js/icons.js`, `js/icons-data.js` | **Icônes de l'interface à la place des emojis** (voir « Icônes, pas d'emojis ») ; `icons-data.js` est **généré** par `scripts/gen-icons.mjs` |
@@ -103,7 +103,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
     Grand écran paysage (≥ 860 px, ordinateur, télé) : les 3 cases **côte à côte** ; la face devient portrait et
     `@container (orientation: portrait)` met la scène en haut, le texte en bas. Case étroite (≤ 345 px) : scène plus petite.
   Accès aux modes :
-  - **Local** → `#/local` (`renderLocal`, `LOCAL_META`) : les jeux à un seul téléphone = `LOCAL_GAMES` (`GAMES` sans les 8 jeux
+  - **Local** → `#/local` (`js/local.js`, `LOCAL_META`) : les jeux à un seul téléphone = `LOCAL_GAMES` (`GAMES` sans les 8 jeux
     `onlineOnly: true` : Qui a écrit ça, Dans sa tête, Qui suis-je, Punchlines, Téléphone dessiné, Dico bluff, Menteur, et Dans la foule
     qui est en plus `tvOnly`).
   - **Online** → `#/online` : prénom, puis « Créer le salon » / « Rejoindre le salon » (code).
@@ -111,59 +111,66 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 - Les écrans `local` et `online` sont des « menus » pour `openScreen` (pas de « joué récemment », pas d'étoile favori).
 
 ## Salon en ligne : le chef lance, les autres votent
-- Tout le monde voit les jeux en ligne illustrés (`.game-pick` > `.pick-tile`, image du jeu du catalogue via `localIdOf` de
-  `js/online/games.js`, catégories du jeu local). **Le chef** (`room.host`) touche un jeu pour le choisir, une 2e fois pour le
-  lancer (barre du bas : ⚙️ réglages dans une fenêtre, « ▶ Lancer … »). **Les autres votent** (`lobby:vote`, toucher encore = retirer) :
-  `room.votes` { pid: jeu }, badge « 🗳️ n » sur les cases, bande « 🗳️ Demandés », votes effacés au lancement. Jeux qui demandent
-  plus de joueurs que de connectés : case pâlie « 👥 n+ ».
+- Les jeux en ligne sont rangés **par envie** comme dans Local (`js/rangees.js`) : groupes « 📺 Spécial télé » (salon du TV
+  Mode seulement), « 🌐 Seulement en ligne », puis les `RANGEES` (`groupesSalon`, `pickList`), dans `.rg-rows.sal-jeux`.
+  Cases `.pick-tile.rg-t[data-id]` (image du jeu du catalogue via `localIdOf` de `js/online/games.js`). « Tout voir » et
+  flèches sur ordinateur comme dans Local (groupe en grand : `.grid.sal-grille`, Retour referme le groupe).
+- **Le chef** (`room.host`) touche un jeu pour le choisir, une 2e fois pour le lancer (barre du bas : ⚙️ réglages dans une
+  fenêtre, « ▶ Lancer … »). **Les autres votent** (`lobby:vote`, toucher encore = retirer) : `room.votes` { pid: jeu },
+  **pastilles avec l'initiale du joueur** sur les cases (`.sal-votes` > `.sal-av`, couleur = place du joueur, `pastille`), rangée
+  « 🗳️ Demandés » en haut (`.sal-demandes`), votes effacés au lancement. Jeux qui demandent plus de joueurs que de connectés :
+  case pâlie « 👥 n+ ». Les joueurs de la liste ont aussi leur pastille.
+- **Code du salon** (chef, hors TV Mode) : grand QR au début, qui **se replie en bandeau** (`.sal-code-band` : mini QR + code,
+  bouton 🔗 partager) 1,2 s après l'arrivée d'un 2e joueur (une seule fois) ; toucher le bandeau le déplie (`plierCode`).
+- **Règle d'or** : les cases sont gardées d'un `update` à l'autre ; `updatePicker` ne fait que les peindre (`paintTile` :
+  choisi, armé, pâli, votes ; seules les nouvelles pastilles s'animent). Les rangées ne sont refaites qu'à la création du
+  salon, quand le chef change, quand le mode « Sans parler » change et pour « Tout voir ».
 - `g.isHost` (dans `mount` des jeux) = **est le chef** (`room.host === me.pid`), pas « cet appareil fait tourner la partie ».
 
-## Page d'essais (`js/essais.js`, `#/essais`) : maquettes à tester
-- Ouverte par Réglages → « 🧪 Essais : nouvelle présentation des jeux » (ou `#/essais`), écran `ESSAIS_META` d'`app.js`
-  (un « menu » comme `local`). Rien n'y est encore dans l'appli : c'est pour que l'utilisateur essaie sur son téléphone
-  avant de choisir. Styles : section « Essais » à la fin de `css/style.css` (classes `.ess-…`).
-- **Écran Local à l'essai** : barre collée en haut (←, recherche, bouton 👥 = nombre de joueurs, deviné d'après la liste
-  des prénoms), « Choisis pour nous » (nombre → envie → 3 idées ; nombre déjà connu = on passe à l'envie), favoris et
-  joués récemment, puis **rangées par envie** (`RANGEES`, à faire défiler de côté) et « tous les jeux de A à Z ».
-  Chaque rangée a un petit bouton **« Tout voir »** à côté de son titre (`teteRangee`) : le groupe s'affiche seul, en
-  grande grille (`versGroupe` / `depuisGroupe` : les cases visibles glissent à leur place, le titre monte ; Retour ou
-  « ← Toutes les envies » revient aux rangées ; gardé au retour d'une partie). Sur ordinateur (souris :
-  `@media (hover: hover) and (pointer: fine)`), **flèches transparentes** à gauche et à droite des rangées (`ligne`,
+## Écran Local (`js/local.js`, `js/rangees.js`, `js/finder.js`)
+- **Barre collée en haut** (`.loc-bar`) : ←, recherche, bouton **👥** (`.loc-count` : nombre de joueurs ; feuille « On est
+  combien ? » avec « Peu importe », 2…8, 10+ et « Modifier les prénoms »), bouton rond du mode « Sans parler ». Le nombre vient
+  du choix fait dans les 6 dernières heures (`countChoice` de `finder.js` : 0 = « Peu importe », null = rien choisi), sinon de
+  la liste des prénoms (`autoCount`). Seuls les jeux jouables à ce nombre sont montrés (`fitsCount`).
+- Puis : **« 🎲 Choisis pour nous »** (`.loc-dice` : nombre → envie → 3 idées, `freshFirst` met les 3 derniers jeux joués à la
+  fin, « D'autres idées » ; nombre déjà connu = on passe à l'envie), rangées **⭐ Mes favoris** et **🕘 Joués récemment**
+  (sans répéter les favoris), **rangées par envie** (`RANGEES` de `rangees.js` : Nouveaux, soirée, rire, bluff, réfléchir,
+  équipes, se connaître, à deux (`max: 2`), boire (si `settings.drink`), défis, vite fait (auto, `DUREE` ≤ 5), classiques,
+  outils ; à faire défiler de côté), puis « Voir les N jeux de A à Z ».
+- Chaque rangée a **« Tout voir »** (`teteRangee`) : le groupe seul en grande grille (`versGroupe` / `depuisGroupe` : les cases
+  visibles glissent à leur place, le titre monte ; Retour ou « ← Toutes les envies » revient aux rangées). Sur ordinateur
+  (souris : `@media (hover: hover) and (pointer: fine)`), **flèches transparentes** à gauche et à droite des rangées (`ligne`,
   classes `can-prev` / `can-next` : seulement s'il reste des jeux de ce côté) ; pas de flèches au doigt.
-  **Durées estimées** `DUREE` (minutes, 60 = toute la soirée, 0 = outil) : proposition à valider, comme les rangées.
-- **Fiche du jeu** : la case s'agrandit en fiche (View Transitions, `view-transition-name: ess-hero` ; changement
-  instantané sans l'API, en animations réduites ou en `html.lite`) : nom, phrase, joueurs, durée, « Jouer sur ce
-  téléphone » (ouvre l'écran actuel du jeu), « En ligne », règles repliées, « Dans le même esprit ». La fiche est par-dessus
-  la liste (`.ess-fiche`, `html.ess-lock`) ; `history.replaceState` garde la fiche ouverte : Retour depuis le jeu la
-  retrouve, Retour suivant la ferme (`ctx.setBack`).
-- **Salon simulé** (rien n'est envoyé) : faux joueurs qui arrivent, grand QR qui se replie en bandeau quand ils sont là,
-  votes avec les initiales des joueurs sur les cases, bande « Demandés », rangées par envie, case pâlie si trop peu de joueurs.
-  Mêmes flèches et même « Tout voir » que l'écran Local.
-- Test : `local/essais.test.cjs`. Si l'utilisateur garde une idée, la reporter dans les vrais écrans puis retirer l'essai.
-
-## Accueil : trouver le bon jeu dans « Local » (`js/finder.js`)
-- Dans l'écran Local : recherche, catégories, **« 👥 On est »** (2…8, 10+ : jeux dont `players` contient ce
-  nombre, choix gardé 6 h), puis « N jeux » + **🎲 Au hasard** (modale où les jeux défilent puis s'arrêtent, évite les 3 derniers joués).
-- Recherche : chaque mot tapé = début d'un mot du nom, de la description ou des catégories. Sans accent, les accents sont ignorés ;
-  **avec un accent, il compte** (« dés » ne doit pas trouver tous les jeux contenant « des »). Taper bascule sur « Tous ».
-- **Joués récemment** (`recent`, 8 max, enregistré par `openScreen`) : ligne de mini-cases sous les favoris, sans répéter les favoris.
-- En haut de l'accueil, bandeau de reprise (voir « Partie coupée »). Le champ `players` de chaque jeu doit rester lisible
-  (`2-16`, `3+`, `2`) : `unit/accueil.test.mjs` le vérifie.
+  **Durées estimées** `DUREE` (minutes, 60 = toute la soirée, 0 = outil).
+- **Fiche du jeu** : la case s'agrandit en fiche (View Transitions, `view-transition-name: loc-hero` ; changement instantané
+  sans l'API, en animations réduites ou en `html.lite`) : étoile favori (`.loc-star`), nom, phrase, joueurs, durée,
+  « Jouer sur ce téléphone » (`.loc-play`, ouvre l'écran du jeu), « En ligne » (crée le salon avec ce jeu), règles repliées,
+  « Dans le même esprit ». Par-dessus la liste (`.loc-fiche`, `html.loc-lock`).
+- **État gardé dans l'historique** : `ctx.saveState({ fiche, groupe })` (`openScreen` d'`app.js`, `history.replaceState`) :
+  Retour depuis un jeu retrouve la fiche (et le groupe en grand), chaque Retour suivant ferme feuille → fiche → groupe
+  (`ctx.setBack`), puis on revient à l'accueil. Pendant un Retour géré par l'écran, `saveState` ne touche pas l'historique
+  (`inBack` : sinon il écrasait l'entrée de l'accueil).
+- Recherche : chaque mot tapé = début d'un mot du nom, de la description, des catégories ou des rangées du jeu. Sans accent,
+  les accents sont ignorés ; **avec un accent, il compte** (« dés » ne doit pas trouver tous les jeux contenant « des »).
+  Aucun résultat pour ce nombre → « Voir sans le nombre de joueurs ».
+- **Joués récemment** (`recent`, 8 max, enregistré par `openScreen`). En haut de l'accueil, bandeau de reprise (voir « Partie
+  coupée »). Le champ `players` de chaque jeu doit rester lisible (`2-16`, `3+`, `2`) : `unit/accueil.test.mjs` le vérifie.
+- Un jeu ajouté doit être dans une rangée et avoir sa `DUREE` (`local/local.test.cjs` le vérifie).
 
 ## Accueil : images des jeux (style « autocollant »)
 - L'utilisateur **n'aime pas les emojis** (« ça fait trop IA ») : plus d'emojis 3D sur les cases, ni dans l'interface. Il veut
   des dessins **colorés et stylés** (les silhouettes toutes blanches étaient trop fades, certaines « ridicules » : éviter les
   visages et les dessins qu'on ne reconnaît pas en petit).
-- Chaque case (`.tile`, `renderGrid` dans `js/app.js`) : l'image `img/jeux/<id>.webp` (fond transparent, 540 × 360) = des
+- Chaque case (`.tile`, `caseJeu` dans `js/local.js`) : l'image `img/jeux/<id>.webp` (fond transparent, 540 × 360) = des
   **autocollants** : chaque dessin est coloré (dégradé clair → couleur), entouré d'un **épais liseré blanc** et posé avec une ombre
   douce, sur le dégradé du jeu (`gameColors`, donc le thème). En CSS : lumière douce en haut à droite, **trame de points** qui
   s'efface vers la gauche et liseré clair (`::before`), voile sombre en bas, **nom incrusté en bas à gauche**. **Pas de description.**
-  Case 3:2, pastilles en haut à gauche, étoile en haut à droite. Mêmes styles pour les favoris (`.mini-tile`) et le salon (`.pick-tile`).
+  Case 3:2, pastilles en haut à gauche (l'étoile favori est dans la fiche). Mêmes styles pour le salon (`.pick-tile`).
 - Composition de chaque image dans `scripts/images/scenes.mjs` (repère 300 × 200, élément principal vers (206, 90) en grand,
   éléments plus petits autour ; garder dégagés le bas à gauche (nom, parfois sur 2 lignes), les pastilles en haut à gauche
-  (jusqu'à x ≈ 160 avec « 4 niveaux ») et l'étoile en haut à droite (x > 262, y < 36)) : silhouettes de **game-icons.net**
-  (CC BY 3.0, copiées dans `scripts/images/icons/<nom>.svg`, crédits dans `CREDITS.md`, dans les réglages et le README) et
-  dessins faits dans `gen-images.mjs` (liste ci-dessous).
+  (jusqu'à x ≈ 160 avec « 4 niveaux ») et le coin en haut à droite (x > 262, y < 36 : badge des votes dans le salon)) :
+  silhouettes de **game-icons.net** (CC BY 3.0, copiées dans `scripts/images/icons/<nom>.svg`, crédits dans `CREDITS.md`,
+  dans les réglages et le README) et dessins faits dans `gen-images.mjs` (liste ci-dessous).
   **Couleurs** (constantes en tête de `scenes.mjs`) : choisir une couleur qui ressort sur la case, et **jamais blanc pour un dessin
   qui a des détails** (dés, carte, livre…) : ses trous sont remplis de blanc par le liseré, les détails disparaîtraient. Puis
   `node scripts/gen-images.mjs <id>` : dessin dans Chromium (Playwright), compression WebP par Pillow (~20 Ko par image).
@@ -1102,8 +1109,9 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   = un seul essai, mot refusé gardé) ; `relay/lobby-relay.test.cjs` le refait dans un vrai salon, chez l'hôte et chez un joueur.
 - `tests/online/telephone.test.cjs` : Téléphone dessiné (partie complète à 3, dessin à la souris avec les outils, plein écran,
   zoom, attente, dessin retracé, révélation gardée, réactions, image PNG de la chaîne, envois refusés, les 6 défis).
-- `tests/local/essais.test.cjs` : page d'essais `#/essais` (rangées, « Tout voir », fiche ouverte puis retrouvée au Retour,
-  « Choisis pour nous », salon simulé : QR replié, votes ; flèches des rangées sur un écran d'ordinateur, absentes au doigt).
+- `tests/local/local.test.cjs` : écran Local (chaque jeu dans une rangée avec une durée, barre collée, « Tout voir » et
+  Retour, fiche, étoile → favoris, recherche, nombre de joueurs, « Choisis pour nous », Jouer puis Retour : fiche puis groupe
+  retrouvés, et le dernier Retour ramène à l'accueil ; 320 px ; flèches des rangées sur ordinateur, absentes au doigt).
 - `tests/local/podium.test.cjs` : podium de fin (déroulé du spectacle, podium refait par une mise à jour, sortie de l'écran,
   égalités, « toi », tableau en direct, animations réduites).
 - `tests/local/radeau-tv.test.cjs` : profil télé du radeau (`?tv=1`, écran 1280 × 720 sans tactile) : décor découpé

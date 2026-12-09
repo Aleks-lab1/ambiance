@@ -49,8 +49,8 @@ run(async () => {
   await host.waitForFunction(() => /Bob/.test(document.body.innerText) && /Chloé/.test(document.body.innerText), null, { timeout: 45000 });
 
   // Quiz : 60 s par question, pour mesurer la pause du minuteur.
-  await host.locator('.game-pick button', { hasText: 'Le Quiz' }).click(); await W(host, 200);
-  await host.locator('.game-pick button', { hasText: 'Le Quiz' }).click();
+  await host.locator('.sal-jeux .pick-tile', { hasText: 'Le Quiz' }).first().click(); await W(host, 200);
+  await host.locator('.sal-jeux .pick-tile', { hasText: 'Le Quiz' }).first().click();
   await host.locator('.modal .theme-tile', { hasText: 'Tout mélanger' }).click();
   await bob.waitForSelector('.quiz-opt', { timeout: 15000 });
   await chloe.waitForSelector('.quiz-opt', { timeout: 15000 });

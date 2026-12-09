@@ -1,7 +1,7 @@
-// Accueil : « On est combien ? », recherche, tirage au hasard (js/finder.js), sans navigateur.
+// Écran Local : « On est combien ? », recherche, idées de jeux (js/finder.js), sans navigateur.
 import { createRequire } from 'node:module';
 import { GAMES, FILTERS } from '../../js/games/index.js';
-import { playersRange, fitsCount, matchSearch, pickGame, COUNTS } from '../../js/finder.js';
+import { playersRange, fitsCount, matchSearch, freshFirst, COUNTS } from '../../js/finder.js';
 const { check, done } = createRequire(import.meta.url)('../lib/check.cjs');
 
 check(JSON.stringify(playersRange('2-16')) === '[2,16]' && playersRange('3+')[1] === Infinity && JSON.stringify(playersRange('2')) === '[2,2]', 'nombre de joueurs : « 2-16 », « 3+ », « 2 »');
@@ -24,10 +24,7 @@ check(find('4 en ligne').includes('morpion'), '« 4 en ligne » → Morpion & 4 
 check(find('zzzz').length === 0 && find('').length === GAMES.length, 'mot inconnu → rien ; vide → tout');
 
 const list = GAMES.slice(0, 6);
-let avoided = true;
-for (let k = 0; k < 200; k++) { const p = pickGame(list, [list[0].id, list[1].id, list[2].id]); if ([0, 1, 2].some((i) => list[i] === p)) avoided = false; }
-check(avoided, 'au hasard : évite les 3 derniers jeux joués');
-check(pickGame([list[0]], [list[0].id]) === list[0] && pickGame([], []) === null, 'au hasard : un seul jeu possible → celui-là ; aucun → rien');
-const seen = new Set(); for (let k = 0; k < 300; k++) seen.add(pickGame(list, []).id);
-check(seen.size === list.length, 'au hasard : tous les jeux peuvent sortir');
+const ff = freshFirst(list, [list[4].id, list[1].id, list[5].id, list[0].id]);
+check(JSON.stringify(ff.map((x) => x.id)) === JSON.stringify([list[0], list[2], list[3], list[1], list[4], list[5]].map((x) => x.id)), 'idées de jeux : les 3 derniers jeux joués passent à la fin, le reste garde son ordre', ff.map((x) => x.id));
+check(freshFirst([], []).length === 0 && freshFirst(list, []).length === list.length, 'idées de jeux : liste vide ou rien de joué');
 done();

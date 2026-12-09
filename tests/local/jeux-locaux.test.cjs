@@ -166,61 +166,66 @@ run(async () => {
   check(/#\/local$/.test(page.url()), 'Local : adresse #/local');
   check(!(await page.locator('.chip', { hasText: /En ligne/ }).count()), 'plus de filtre « En ligne »');
   check(!(await page.locator('.tile .badge', { hasText: /En ligne/ }).count()), 'plus de badge « En ligne » sur les jeux');
+  // Les prénoms (Alice, Bob) règlent le nombre de joueurs tout seul ; « Peu importe » montre tous les jeux, et reste choisi.
+  check((await page.locator('.loc-count').innerText()).includes('2'), 'Local : 2 prénoms → « 👥 2 » tout seul');
+  await page.locator('.loc-count').click(); await W(400);
+  await page.locator('.loc-sheet .chip-n', { hasText: 'Peu importe' }).click(); await W(500);
+  check((await page.locator('.loc-count').innerText()).includes('?'), '« Peu importe » : plus de nombre dans la barre');
 
-  // Accueil : chaque case montre l'image du jeu et son nom (en bas à gauche), sans la description.
-  const tiles = await page.locator('.tile').count();
-  check(tiles === localIds.length && !(await page.locator('.tile .desc').count()), `Local : ${tiles} cases, sans description`);
-  for (let y = 0; y < 15000; y += 700) { await page.evaluate((v) => window.scrollTo(0, v), y); await W(30); }
+  // Local : tous les jeux de A à Z ; chaque case montre l'image du jeu et son nom (en bas à gauche), sans la description.
+  await page.locator('.loc-az button', { hasText: /de A à Z/ }).click(); await W(400);
+  const tiles = await page.locator('.loc-az .tile').count();
+  const az = await page.locator('.loc-az .tile .name').allInnerTexts();
+  check(tiles === localIds.length && !(await page.locator('.tile .desc').count()), `Local : ${tiles} cases de A à Z, sans description`);
+  check(az.every((n, i) => !i || az[i - 1].localeCompare(n, 'fr') <= 0), 'Local : liste dans l\'ordre alphabétique');
+  for (let y = 0; y < 40000; y += 700) { await page.evaluate((v) => window.scrollTo(0, v), y); await W(30); }
   await W(400);
   const art = await page.evaluate(() => {
-    const l = [...document.querySelectorAll('.tile img.tile-art')];
-    return { n: l.length, ok: l.filter((i) => i.complete && i.naturalWidth > 0).length, emo: document.querySelectorAll('.tile .tile-emo').length };
+    const l = [...document.querySelectorAll('.loc-az .tile img.tile-art')];
+    return { n: l.length, ok: l.filter((i) => i.complete && i.naturalWidth > 0).length, emo: document.querySelectorAll('.loc-az .tile .tile-emo').length };
   });
-  check(art.n === tiles && art.ok === tiles && !art.emo, `accueil : l'image de chaque jeu s'affiche (${art.ok}/${tiles})`, art);
-  const box = await page.locator('.tile').first().boundingBox();
-  const name = await page.locator('.tile .name').first().boundingBox();
-  check(box.width / box.height > 1.4, `accueil : cases rectangulaires (${Math.round(box.width)} × ${Math.round(box.height)})`);
-  check(name.x - box.x < 20 && box.y + box.height - (name.y + name.height) < 20, 'accueil : nom du jeu en bas à gauche de la case');
+  check(art.n === tiles && art.ok === tiles && !art.emo, `Local : l'image de chaque jeu s'affiche (${art.ok}/${tiles})`, art);
+  const box = await page.locator('.loc-az .tile').first().boundingBox();
+  const name = await page.locator('.loc-az .tile .name').first().boundingBox();
+  check(box.width / box.height > 1.4, `Local : cases rectangulaires (${Math.round(box.width)} × ${Math.round(box.height)})`);
+  check(name.x - box.x < 20 && box.y + box.height - (name.y + name.height) < 20, 'Local : nom du jeu en bas à gauche de la case');
   await page.evaluate(() => localStorage.setItem('ambiance:favs', JSON.stringify(['quiz', 'roi'])));
   await go('local'); await page.reload(); await W(500);
-  check(await page.locator('.fav-row .mini-tile img.tile-art').count() === 2, 'favoris : les mini-cases ont aussi leur image');
-  const recent = await page.locator('.recent-row .mini-tile .nm').allInnerTexts();
-  check(recent.length > 0 && recent.length <= 6 && !recent.includes('Le Quiz') && !recent.includes('Le Roi'), 'joués récemment : les derniers jeux ouverts (sans répéter les favoris)', recent);
+  check(await page.locator('.rg-rangee[data-groupe="favs"] .tile img.tile-art').count() === 2, 'favoris : une rangée en haut, avec leur image');
+  const recent = await page.locator('.rg-rangee[data-groupe="recents"] .tile .name').allInnerTexts();
+  check(recent.length > 0 && recent.length <= 8 && !recent.includes('Le Quiz') && !recent.includes('Le Roi'), 'joués récemment : les derniers jeux ouverts (sans répéter les favoris)', recent);
 
-  // Recherche, « On est combien ? », tirage au hasard.
-  const names = () => page.locator('.tile .name').allInnerTexts();
-  await page.locator('.search-box input').fill('loup'); await W(200);
+  // Recherche, « On est combien ? ».
+  const names = () => page.locator('.loc-results .tile .name').allInnerTexts();
+  await page.locator('.loc-bar .search-box input').fill('loup'); await W(200);
   check(JSON.stringify(await names()) === '["Loup-garou"]', 'recherche « loup » → Loup-garou', await names());
-  await page.locator('.search-box input').fill('dés'); await W(200);
+  check(await page.locator('.rg-rows').isHidden(), 'recherche : les rangées laissent la place aux résultats');
+  await page.locator('.loc-bar .search-box input').fill('dés'); await W(200);
   check((await names()).includes('Yam\'s') && !(await names()).includes('Je dessine, tu devines'), 'recherche « dés » → jeux de dés', await names());
+  await page.locator('.loc-bar .search-box input').fill('boire'); await W(200);
+  check((await names()).includes('Le Roi'), 'recherche « boire » → les jeux de la rangée « Pour boire un coup »', await names());
   await page.locator('.search-clear').click(); await W(200);
-  check(await page.locator('.tile').count() === localIds.length, 'recherche effacée : tous les jeux');
-  await page.locator('.count-row .chip', { hasText: /^2$/ }).click(); await W(200);
-  const two = await page.locator('.tile').count();
-  const badges = await page.locator('.tile .badge', { hasText: '👤' }).allInnerTexts();
+  check(await page.locator('.rg-rows').isVisible() && !(await page.locator('.loc-results .tile').count()), 'recherche effacée : les rangées reviennent');
+  await page.locator('.loc-count').click(); await W(400);
+  await page.locator('.loc-sheet .chip-n', { hasText: /^2$/ }).click(); await W(500);
+  await page.locator('.loc-az button', { hasText: /de A à Z/ }).click(); await W(300);
+  const two = await page.locator('.loc-az .tile').count();
+  const badges = await page.locator('.loc-az .tile .badge', { hasText: '👤' }).allInnerTexts();
   const fits = badges.every((b) => { const m = b.match(/(\d+)(?:-(\d+)|(\+))?/); const a = +m[1], z = m[2] ? +m[2] : m[3] ? 99 : a; return a <= 2 && z >= 2; });
-  check(two > 5 && two < ids.length && fits && /\b2 joueurs/i.test(await page.locator('.result-bar').innerText()), `« On est 2 » : ${two} jeux, tous jouables à 2`);
-  await page.locator('.search-box input').fill('loup'); await W(200);
+  check(two > 5 && two < ids.length && fits && (await page.locator('.loc-count').innerText()).includes('2'), `« On est 2 » : ${two} jeux, tous jouables à 2`);
+  await page.locator('.loc-bar .search-box input').fill('loup'); await W(200);
   check(/Loup-garou \(6-20 joueurs\)/.test(await page.locator('.empty-find').innerText()), 'Loup-garou à 2 : expliqué (6-20 joueurs)');
   await page.locator('.empty-find button', { hasText: 'Voir sans le nombre de joueurs' }).click(); await W(200);
   check(JSON.stringify(await names()) === '["Loup-garou"]', '« Voir sans le nombre de joueurs » → Loup-garou');
   await page.locator('.search-clear').click(); await W(200);
-  await page.locator('.dice-btn').click(); await W(3000);
-  const picked = (await page.locator('.reel .name').innerText()).trim();
-  check(!!picked && /\S/.test(await page.locator('.reel-desc').innerText()), `au hasard : la roue s'arrête sur « ${picked} »`);
-  await page.locator('.reel-wrap button', { hasText: 'Jouer' }).click(); await W(800);
-  check((await page.title()).startsWith(picked), 'au hasard : « Jouer » ouvre ce jeu', await page.title());
 
   // Badge « Nouveau » : uniquement le dernier lot. Si ce lot n'a pas de jeu dans Local (ex. un jeu TV Mode seulement),
-  // le filtre « Nouveaux » n'est pas proposé dans Local.
+  // pas de rangée « Nouveaux » dans Local.
   const lot = await page.evaluate(async () => { const m = await import('/js/games/index.js'); return { all: m.GAMES.filter((g) => g.new).map((g) => g.id), local: m.LOCAL_GAMES.filter((g) => g.new).length }; });
   await go('local');
-  const chip = await page.locator('button', { hasText: /Nouveaux/ }).count();
-  if (lot.local) {
-    await page.locator('button', { hasText: /Nouveaux/ }).first().click(); await W(300);
-    const n = await page.locator('.tile').count();
-    check(n === lot.local, 'filtre Nouveaux : uniquement le dernier lot', n);
-  } else check(!chip && lot.all.length > 0 && lot.all.length <= 12, `dernier lot sans jeu local (${lot.all.join(', ')}) : pas de filtre « Nouveaux » dans Local`, lot);
+  const rangeeNew = page.locator('.rg-rangee[data-groupe="nouveaux"]');
+  if (lot.local) check(await rangeeNew.locator('.tile').count() === lot.local, 'rangée « Nouveaux » : uniquement le dernier lot', lot);
+  else check(!(await rangeeNew.count()) && lot.all.length > 0 && lot.all.length <= 12, `dernier lot sans jeu local (${lot.all.join(', ')}) : pas de rangée « Nouveaux » dans Local`, lot);
   check(!(await page.locator('.tile .badge.new').count()) || lot.local > 0, 'Local : badge « Nouveau » seulement sur le dernier lot');
   check(!errors.length, 'aucune erreur JS', errors);
   await browser.close();

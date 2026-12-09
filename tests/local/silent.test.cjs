@@ -30,16 +30,21 @@ run(async () => {
   await shot(page, 'silent-home');
   // Écran Local (même page, sans rechargement : le test remet les réglages à chaque chargement).
   await page.goto('http://app.test/#/local'); await W(600);
-  const tiles = () => page.locator('.grid .tile').count();
+  // Tous les jeux de A à Z (la liste s'ouvre d'un bouton sous les rangées).
+  const tiles = async () => {
+    if (!(await page.locator('.loc-az .grid').count())) { await page.locator('.loc-az button', { hasText: /de A à Z/ }).click(); await W(300); }
+    return page.locator('.loc-az .tile').count();
+  };
   const n = await tiles();
   check(n === all - 15, 'Local : 15 jeux cachés', n);
-  const names = await page.locator('.grid .tile .name').allInnerTexts();
+  const names = await page.locator('.loc-az .tile .name').allInnerTexts();
   check(!names.includes('Sur le front') && !names.includes('Fredonne !') && !names.includes('Le Roi') && names.includes('Undercover') && names.includes('Loup-garou'), 'les bons jeux sont cachés', names.length);
-  check((await page.locator('.topbar .pill').innerText()).includes(`${n} jeux`), 'Local : le nombre de jeux en haut tient compte du mode');
+  check((await page.locator('.loc-az button').first().innerText()).includes(`${n} jeux`), 'Local : le nombre de jeux tient compte du mode');
+  check(await page.locator('.rg-rangee .tile').count() > 20 && !(await page.locator('.rg-rangee .tile', { hasText: /Sur le front|Le Roi|Fredonne/ }).count()), 'Local : les jeux cachés ne sont dans aucune rangée');
   check(await page.locator('.silent-bar').count() === 1, 'Local : bandeau « Mode sans parler »');
-  await page.locator('.search-box input').fill('front'); await W(300);
-  check(!(await tiles()), 'la recherche ne retrouve pas un jeu caché');
-  await page.locator('.search-box input').fill(''); await W(300);
+  await page.locator('.loc-bar .search-box input').fill('front'); await W(300);
+  check(!(await page.locator('.loc-results .tile').count()) && await page.locator('.empty-find').count() === 1, 'la recherche ne retrouve pas un jeu caché');
+  await page.locator('.loc-bar .search-box input').fill(''); await W(300);
   await shot(page, 'silent-local');
   // Écran d'un jeu adapté : le bouton en ligne parle du mode sans parler.
   await page.goto('http://app.test/#/imposteur'); await W(600);
@@ -48,9 +53,9 @@ run(async () => {
   await page.locator('.silent-bar .chip', { hasText: 'Désactiver' }).click(); await W(400);
   check(await tiles() === all && !(await page.locator('.silent-bar').count()), '« Désactiver » : tous les jeux reviennent dans Local');
   // Le même bouton rond dans la barre du haut de Local.
-  await page.locator('.topbar .silent-btn').click(); await W(400);
-  check(await tiles() === all - 15 && await page.locator('.topbar .silent-btn.on').count() === 1, 'Local : le bouton rond cache les 15 jeux');
-  await page.locator('.topbar .silent-btn').click(); await W(400);
+  await page.locator('.loc-bar .silent-btn').click(); await W(400);
+  check(await tiles() === all - 15 && await page.locator('.loc-bar .silent-btn.on').count() === 1, 'Local : le bouton rond cache les 15 jeux');
+  await page.locator('.loc-bar .silent-btn').click(); await W(400);
   check(await tiles() === all, 'Local : un 2e appui les fait revenir');
   check(!errors.length, 'aucune erreur JS', errors);
   await browser.close();
