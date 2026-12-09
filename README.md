@@ -135,8 +135,9 @@ Pour jouer à distance (sans appel) ou en silence. Il s'active d'un geste avec l
 - 🖼️ **Accueil illustré** : chaque jeu a sa propre image (objets 3D, lumière, profondeur) dans une case rectangulaire, avec son nom incrusté en bas à gauche.
 - 👥 Liste de joueurs partagée par tous les jeux (prénoms utilisés dans les cartes, tours, équipes).
 - 🎨 **38 thèmes** dans les réglages : classiques, couleurs, stylés (Néon, Synthwave, Terminal, Arcade…), animés (aurore, disco, arc-en-ciel…) et marrants (pluie de chats, pizza, neige, Halloween…), avec fonds animés et particules désactivables. Le thème recolore aussi les cases des jeux et les écrans de jeu.
-- ⭐ **Favoris** : touche l'étoile d'un jeu pour le retrouver en haut de l'accueil et dans le filtre « Favoris ».
-- 🔎 **Trouver vite le bon jeu** : recherche (« loup », « dés », « équipe »…), « 👥 On est combien ? » (seulement les jeux jouables à ce nombre), bouton **🎲 Au hasard** (les jeux défilent et s'arrêtent sur l'un d'eux, en évitant les derniers joués) et ligne **🕘 Joués récemment**.
+- ⭐ **Favoris** : touche l'étoile dans la fiche d'un jeu pour le retrouver en haut de l'écran « Local ».
+- 🔎 **Trouver vite le bon jeu** : jeux **rangés par envie** (pour lancer la soirée, pour rire, bluff, en équipes, à deux…), à faire défiler de côté (flèches sur ordinateur), avec **« Tout voir »** pour afficher un groupe en grand ; recherche (« loup », « dés », « équipe »…), bouton **👥** (seulement les jeux jouables à ce nombre, deviné d'après les prénoms), **🎲 Choisis pour nous** (combien on est, l'envie, et 3 idées) et rangée **🕘 Joués récemment**. Toucher un jeu ouvre sa **fiche** (joueurs, durée, règles, « Jouer » ou « En ligne »).
+- 🗳️ **Salon en ligne** : les mêmes rangées par envie, les votes des joueurs en pastilles avec leur initiale sur les jeux, une rangée « Demandés », et le QR code qui se replie quand tout le monde est là.
 - 🍻 / 🧃 **Mode avec ou sans alcool** : les pénalités sont des gorgées ou des points de gage.
 - 🔞 Contenu 18+ verrouillé derrière une confirmation d'âge, et niveau 😈 **Hot++** (très explicite) derrière une seconde confirmation.
 - ✍️ **Cartes personnalisées** pour tous les jeux de questions et Le Chapeau.
@@ -228,7 +229,9 @@ js/online/relay.js   relais MQTT de secours, messages chiffrés
 js/online/foule.js   Dans la foule (TV Mode seulement) : règles, manette du téléphone, écran télé
 js/foule-core.js     Dans la foule : la place, les passants, les poussées, les fontaines (sans interface)
 js/foule-art.js      Dans la foule : dessin animé des bonshommes, de la place et des fontaines
-js/finder.js         accueil : nombre de joueurs, recherche, au hasard, joués récemment
+js/local.js          écran Local : rangées par envie, fiche du jeu, « Choisis pour nous »
+js/rangees.js        rangées par envie, « Tout voir », flèches (écran Local et salon en ligne)
+js/finder.js         nombre de joueurs, recherche, joués récemment
 js/online/*.js       jeux en ligne (dessin, imposteur, votes, quiz/rapidité, écriture,
                      téléphone dessiné, bingo, menteur, cartes, paquet, hasard, oral…)
 js/race-core.js      logique partagée des jeux de rapidité (local + en ligne)

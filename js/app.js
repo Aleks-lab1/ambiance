@@ -1,14 +1,13 @@
 // Point d'entrée : accueil, navigation, réglages, installation PWA.
 import { h, mount, modal, toast, toggleRow, confirmBox, keepAwake, setText } from './ui.js';
-import { settings, saveSettings, get, set, resetSeen, getPlayers } from './store.js';
-import { GAMES, LOCAL_GAMES, FILTERS, gameById } from './games/index.js';
+import { settings, saveSettings, get, set, resetSeen } from './store.js';
+import { GAMES, LOCAL_GAMES, gameById } from './games/index.js';
 import { isSilent, setSilent, hiddenWhenSilent } from './silent.js';
-import { editPlayers } from './players.js';
 import { ensureAdult } from './common.js';
-import { getFavs, isFav, toggleFav } from './favorites.js';
+import { isFav, toggleFav } from './favorites.js';
 import { sfx, buzz } from './sfx.js';
 import { THEMES, THEME_CATS, themeById, applyTheme, setTheme, themeSwatch, gameColors } from './themes.js';
-import { COUNTS, countLabel, fitsCount, matchSearch, getCount, setCount, getRecent, pushRecent, pickGame } from './finder.js';
+import { pushRecent } from './finder.js';
 import { loadHost, clearHost, loadSeat, clearSeat, resumeText } from './online/save.js';
 import { modeScene, pressable, calm } from './modes-art.js';
 
@@ -16,8 +15,6 @@ import { modeScene, pressable, calm } from './modes-art.js';
 const RADEAU_META = { id: 'radeau', name: 'Radeau 3D', emoji: '🚢', colors: ['#36a6e5', '#97ce2d'], load: () => import('./radeau/page.js') };
 // Manette-téléphone du radeau (SPEC.md §45) : page #/manette?salle=CODE ouverte par le QR code de la télé.
 const MANETTE_META = { id: 'manette', name: 'Manette', emoji: '🎮', colors: ['#36a6e5', '#97ce2d'], load: () => import('./radeau/manette.js') };
-// Essais (maquettes à tester : nouvelle présentation des jeux) : page #/essais, Réglages → « Essais ».
-const ESSAIS_META = { id: 'essais', name: 'Essais', emoji: '🧪', colors: ['#7c5cff', '#ff4d8d'], load: () => import('./essais.js') };
 
 const ONLINE_META = {
   id: 'online', name: 'Online', emoji: '🌐', colors: ['#2a7bff', '#ff4d8d'],
@@ -53,17 +50,11 @@ function starButton(g, cls) {
   return btn;
 }
 
-/** Image d'un jeu (img/jeux/<id>.webp, générée par scripts/gen-images.mjs). En secours : l'emoji du jeu. */
-function gameArt(g) {
-  const img = h('img', { class: 'tile-art', src: `img/jeux/${g.id}.webp`, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' });
-  img.addEventListener('error', () => img.replaceWith(h('span', { class: 'tile-emo', 'aria-hidden': 'true' }, g.emoji)), { once: true });
-  return img;
-}
-
 // ---------------- Navigation ----------------
 let current = null;      // { cleanup, guard, state, url }
 let navToken = 0;
 let bypassGuard = false;
+let inBack = false; // vrai pendant que l'écran gère la touche Retour (voir saveState)
 
 function teardown() {
   if (current?.cleanup) { try { current.cleanup(); } catch (e) { console.error(e); } }
@@ -84,8 +75,8 @@ function urlFor(id, opts) {
 }
 
 async function openScreen(id, opts = {}, push = true) {
-  const menu = id === 'online' || id === 'local' || id === 'radeau' || id === 'manette' || id === 'essais'; // écrans de mode (et les pages du radeau, les essais), pas des jeux
-  const meta = id === 'online' ? ONLINE_META : id === 'local' ? LOCAL_META : id === 'radeau' ? RADEAU_META : id === 'manette' ? MANETTE_META : id === 'essais' ? ESSAIS_META : gameById(id);
+  const menu = id === 'online' || id === 'local' || id === 'radeau' || id === 'manette'; // écrans de mode (et les pages du radeau), pas des jeux
+  const meta = id === 'online' ? ONLINE_META : id === 'local' ? LOCAL_META : id === 'radeau' ? RADEAU_META : id === 'manette' ? MANETTE_META : gameById(id);
   if (!meta) { renderHome(); return; }
   if (!menu) pushRecent(id);
   teardown();
@@ -112,6 +103,15 @@ async function openScreen(id, opts = {}, push = true) {
     setGuard: (msg) => { if (current) current.guard = msg; },
     // Touche Retour (télécommande, historique) : fn() → true si l'écran l'a gérée (on reste sur la page).
     setBack: (fn) => { if (current) current.back = fn; },
+    // État de l'écran gardé dans l'historique (ex. fiche ouverte dans Local) : retrouvé en revenant sur cette page.
+    saveState: (o) => {
+      if (!current || current.state.screen !== id) return;
+      current.state = { screen: id, opts: o };
+      // Pendant un Retour géré par l'écran, l'historique est déjà sur la page d'avant : ne pas l'écraser
+      // (l'accueil disparaissait de l'historique) ; popstate remet cette page avec current.state juste après.
+      if (inBack) return;
+      try { history.replaceState(current.state, '', current.url); } catch { /* */ }
+    },
     open: (gid, o) => openScreen(gid, o, true),
     favButton: menu ? null : () => starButton(meta, 'icon-btn fav-top'),
   };
@@ -137,7 +137,12 @@ window.addEventListener('popstate', async (e) => {
     st = t ? { screen: t.id, opts: t.opts } : { screen: 'home' };
     history.replaceState(st, '', location.href);
   }
-  if (current && current.back && !bypassGuard && current.back()) { history.pushState(current.state, '', current.url); return; }
+  if (current && current.back && !bypassGuard) {
+    inBack = true;
+    let gere = false;
+    try { gere = current.back(); } finally { inBack = false; }
+    if (gere) { history.pushState(current.state, '', current.url); return; }
+  }
   if (current && current.guard && !bypassGuard) {
     const { state, url, guard } = current;
     history.pushState(state, '', url);
@@ -157,7 +162,6 @@ function parseHash() {
   if (a === 'join') return { id: 'online', opts: { join: (b || '').toUpperCase().slice(0, 4) } };
   if (a === 'online') return { id: 'online', opts: {} };
   if (a === 'local') return { id: 'local', opts: {} };
-  if (a === 'essais') return { id: 'essais', opts: {} };
   if (a === 'radeau') {
     const o = {};
     if (/[?&]debug=1\b/.test(location.hash)) o.debug = true;
@@ -180,187 +184,14 @@ let deferredInstall = null;
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
-// ---------------- Local : les jeux sur un seul téléphone (#/local) ----------------
+// ---------------- Local : les jeux sur un seul téléphone (#/local, js/local.js) ----------------
 const LOCAL_META = {
   id: 'local', name: 'Local', emoji: '📱', colors: ['#ff7a59', '#ff4d8d'],
-  load: () => Promise.resolve({ start: (ctx) => renderLocal(ctx) }),
+  load: () => import('./local.js').then((m) => ({ start: (ctx) => m.start(ctx, { silentBtn, silentBar, openSettings }) })),
 };
-const isLocal = (g) => g && !g.onlineOnly;
 // Mode « Sans parler » : les jeux où il faut parler sont cachés.
 const shown = (g) => !isSilent() || !hiddenWhenSilent(g.id);
 const localGames = () => LOCAL_GAMES.filter(shown);
-
-function renderLocal(ctx) {
-  document.title = 'Local — Ambiance';
-  // « Nouveaux » seulement s'il y a un nouveau jeu dans Local (le dernier lot peut ne contenir qu'un jeu TV Mode).
-  const filters = FILTERS.filter((f) => f.id !== 'new' || LOCAL_GAMES.some((g) => g.new));
-  let filter = get('filter', 'all');
-  if (!filters.some((f) => f.id === filter)) filter = 'all'; // ancien filtre supprimé (ex. « En ligne »)
-  let count = getCount(); // « On est combien ? » (0 = peu importe)
-  let query = '';
-  const grid = h('div', { class: 'grid' });
-  const filterBar = h('div', { class: 'scroll-x', role: 'tablist' });
-
-  function renderFilters() {
-    filterBar.replaceChildren(...filters.map((f) => h('button', {
-      class: 'chip' + (filter === f.id ? ' on' : ''), role: 'tab', 'aria-selected': filter === f.id ? 'true' : 'false',
-      onclick: () => { filter = f.id; set('filter', filter); renderFilters(); renderGrid(); renderFavs(); },
-    }, f.label)));
-  }
-  const favGames = () => getFavs().map((id) => gameById(id)).filter((g) => isLocal(g) && shown(g));
-
-  // ---- Recherche ----
-  const searchIn = h('input', {
-    class: 'input', type: 'search', placeholder: 'Chercher un jeu…', 'aria-label': 'Chercher un jeu', enterkeyhint: 'search',
-    autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false',
-    oninput: () => onSearch(),
-    onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); },
-  });
-  const searchBox = h('div', { class: 'search-box' },
-    h('span', { class: 'search-ico', 'aria-hidden': 'true' }, '🔎'), searchIn,
-    h('button', { class: 'search-clear', 'aria-label': 'Effacer la recherche', onclick: () => { searchIn.value = ''; onSearch(); searchIn.focus(); } }, '×'));
-  function onSearch() {
-    query = searchIn.value;
-    searchBox.classList.toggle('has-text', !!query.trim());
-    // On cherche dans tous les jeux, pas seulement dans la catégorie choisie.
-    if (query.trim() && filter !== 'all') { filter = 'all'; set('filter', filter); renderFilters(); renderFavs(); }
-    renderGrid();
-  }
-
-  // ---- On est combien ? ----
-  const counts = h('div', { class: 'scroll-x count-row', role: 'group', 'aria-label': 'Nombre de joueurs' });
-  function renderCounts() {
-    counts.replaceChildren(h('span', { class: 'count-label' }, '👥 On est'), ...COUNTS.map((n) => h('button', {
-      class: 'chip chip-n' + (count === n ? ' on' : ''), 'aria-pressed': count === n ? 'true' : 'false',
-      'aria-label': n >= 10 ? '10 joueurs ou plus' : `${n} joueurs`,
-      onclick: () => { count = count === n ? 0 : n; setCount(count); renderCounts(); renderGrid(); sfx.pop(); },
-    }, countLabel(n))));
-  }
-
-  const resultBar = h('div', { class: 'result-bar' });
-  const tagWords = (g) => g.tags.map((t) => FILTERS.find((f) => f.id === t)?.label || '').join(' ');
-  function currentList() {
-    const base = filter === 'fav'
-      ? favGames()
-      : localGames().filter((g) => filter === 'all' || (filter === 'new' ? g.new : g.tags.includes(filter)));
-    return base.filter((g) => fitsCount(g, count) && matchSearch(g, query, tagWords(g)));
-  }
-  function resetFilters() {
-    query = ''; searchIn.value = ''; searchBox.classList.remove('has-text');
-    count = 0; setCount(0);
-    filter = 'all'; set('filter', filter);
-    renderFilters(); renderCounts(); renderFavs(); renderGrid();
-  }
-
-  function renderGrid() {
-    const list = currentList();
-    const n = list.length;
-    resultBar.replaceChildren(
-      h('span', { class: 'section-title' }, `${n} jeu${n > 1 ? 'x' : ''}${count ? ` · ${countLabel(count)} joueurs` : ''}`),
-      n > 1 ? h('button', { class: 'btn btn-soft btn-sm dice-btn', onclick: () => surprise(list) }, '🎲 Au hasard') : null);
-    if (filter === 'fav' && !getFavs().length) {
-      grid.replaceChildren(h('div', { class: 'panel center col', style: { gridColumn: '1 / -1' } },
-        h('div', { class: 'hero-emo', style: { fontSize: '48px' } }, '⭐'),
-        h('b', null, 'Aucun favori pour l\'instant'),
-        h('p', { class: 'muted small' }, 'Touche l\'étoile ☆ en bas d\'un jeu pour le retrouver ici et en haut de l\'accueil.')));
-      return;
-    }
-    if (!n) {
-      const q = query.trim();
-      // Le jeu cherché existe, mais pas pour ce nombre de joueurs (« loup » à 4 : Loup-garou se joue à 6+).
-      const otherCount = count && q && localGames().filter((g) => matchSearch(g, query, tagWords(g)));
-      const title = q ? `Aucun jeu ne correspond à « ${q} »${count ? ` pour ${countLabel(count)} joueurs` : ''}` : `Aucun jeu ici${count ? ` pour ${countLabel(count)} joueurs` : ''}`;
-      grid.replaceChildren(h('div', { class: 'panel center col empty-find', style: { gridColumn: '1 / -1' } },
-        h('div', { class: 'hero-emo', style: { fontSize: '44px' } }, '🤷'),
-        h('b', null, title),
-        otherCount && otherCount.length
-          ? h('p', { class: 'muted small' }, `${otherCount.map((g) => `${g.name} (${g.players} joueurs)`).slice(0, 3).join(', ')} : pas pour ${countLabel(count)} joueurs.`)
-          : h('p', { class: 'muted small' }, 'Essaie un autre mot ou un autre nombre de joueurs.'),
-        otherCount && otherCount.length
-          ? h('button', { class: 'btn btn-soft btn-sm', onclick: () => { count = 0; setCount(0); renderCounts(); renderGrid(); } }, 'Voir sans le nombre de joueurs')
-          : h('button', { class: 'btn btn-soft btn-sm', onclick: resetFilters }, 'Tout afficher')));
-      return;
-    }
-    grid.replaceChildren(...list.map((g) => {
-      const star = starButton(g, 'fav-btn');
-      star.addEventListener('click', () => { renderFavs(); renderRecent(); if (filter === 'fav') renderGrid(); });
-      const [c1, c2] = gameColors(g.id, g.colors);
-      return h('div', { class: 'tile-wrap' },
-        h('button', {
-          class: 'tile', style: { '--g1': c1, '--g2': c2 },
-          onclick: () => { sfx.unlock(); openScreen(g.id); },
-        },
-          gameArt(g),
-          h('div', { class: 'badges' }, (g.badges || []).slice(0, 1).map((b) => h('span', { class: 'badge' + (b === 'Nouveau' ? ' new' : '') }, b)), h('span', { class: 'badge' }, '👤 ' + g.players)),
-          h('div', { class: 'name' }, g.name)),
-        star);
-    }));
-  }
-
-  const miniTile = (g) => h('button', {
-    class: 'mini-tile', style: { '--g1': gameColors(g.id, g.colors)[0], '--g2': gameColors(g.id, g.colors)[1] },
-    onclick: () => { sfx.unlock(); openScreen(g.id); },
-  }, gameArt(g), h('span', { class: 'nm' }, g.name));
-  const favSlot = h('div', { class: 'col', style: { gap: '8px' } });
-  function renderFavs() {
-    const favs = favGames();
-    if (!favs.length || filter === 'fav') { favSlot.replaceChildren(); favSlot.classList.add('hidden'); return; }
-    favSlot.classList.remove('hidden');
-    favSlot.replaceChildren(
-      h('div', { class: 'section-title' }, '⭐ Mes favoris'),
-      h('div', { class: 'scroll-x fav-row' }, favs.map(miniTile)));
-  }
-  // Joués récemment (une touche pour rejouer), sans répéter les favoris déjà affichés juste au-dessus.
-  const recentSlot = h('div', { class: 'col', style: { gap: '8px' } });
-  function renderRecent() {
-    const favs = getFavs();
-    const list = getRecent().filter((id) => !favs.includes(id)).map((id) => gameById(id)).filter((g) => isLocal(g) && shown(g)).slice(0, 6);
-    if (!list.length) { recentSlot.replaceChildren(); recentSlot.classList.add('hidden'); return; }
-    recentSlot.classList.remove('hidden');
-    recentSlot.replaceChildren(
-      h('div', { class: 'section-title' }, '🕘 Joués récemment'),
-      h('div', { class: 'scroll-x recent-row' }, list.map(miniTile)));
-  }
-
-
-  const playersBar = h('button', { class: 'players-bar', onclick: async () => { await editPlayers(); renderPlayers(); } });
-  function renderPlayers() {
-    const l = getPlayers();
-    playersBar.replaceChildren(
-      h('span', { style: { fontSize: '22px' } }, '👥'),
-      h('span', { class: 'names' }, l.length ? [h('b', null, `${l.length} joueurs`), ' · ' + l.join(', ')] : [h('b', null, 'Ajouter les joueurs'), ' — pour personnaliser les jeux']),
-      h('span', { class: 'chip' }, l.length ? 'Modifier' : 'Ajouter'));
-  }
-  renderPlayers();
-
-
-  ctx.root.replaceChildren(
-    h('div', { class: 'topbar' },
-      h('button', { class: 'icon-btn', 'aria-label': 'Retour', onclick: () => ctx.exit() }, '←'),
-      h('span', { class: 'emo' }, '📱'),
-      h('h1', null, 'Local'),
-      h('span', { class: 'pill' }, `${localGames().length} jeux`),
-      silentBtn(() => renderLocal(ctx))),
-    h('p', { class: 'muted small local-sub' }, 'Un seul téléphone, qu\'on se passe ou qu\'on pose au milieu de la table.'),
-    silentBar(() => renderLocal(ctx)),
-    playersBar,
-    favSlot,
-    recentSlot,
-    searchBox,
-    filterBar,
-    counts,
-    resultBar,
-    grid,
-    h('p', { class: 'footer' }, settings.drink ? '🍻 Mode soirée : les pénalités se boivent. Avec modération !' : '🧃 Mode sans alcool : les pénalités sont des points de gage.',
-      h('br'), h('button', { class: 'btn btn-ghost btn-sm', style: { marginTop: '8px' }, onclick: openSettings }, 'Changer dans les réglages')),
-  );
-  ctx.root.classList.add('local-screen');
-  renderFilters();
-  renderCounts();
-  renderGrid();
-  renderFavs();
-  renderRecent();
-}
 
 // ---------------- Accueil : 3 grandes cases Local / Online / TV Mode ----------------
 const MODES = [
@@ -500,56 +331,6 @@ function renderHome() {
   }, 5200);
 }
 
-// ---------------- Tirage au hasard (« Je ne sais pas quoi jouer ») ----------------
-/** Les jeux défilent comme une machine à sous, ralentissent et s'arrêtent sur l'un d'eux. */
-function surprise(list) {
-  if (!list.length) return;
-  const reel = h('div', { class: 'tile reel', 'aria-live': 'polite' });
-  const desc = h('p', { class: 'muted small center reel-desc' });
-  const again = h('button', { class: 'btn btn-soft grow' }, '🎲 Un autre');
-  const play = h('button', { class: 'btn btn-primary grow' }, '▶ Jouer');
-  let chosen = null;
-  let timer = null;
-  const show = (g, cls) => {
-    const [c1, c2] = gameColors(g.id, g.colors);
-    reel.style.setProperty('--g1', c1); reel.style.setProperty('--g2', c2);
-    reel.replaceChildren(h('div', { class: 'reel-face ' + cls }, gameArt(g), h('div', { class: 'name' }, g.name)));
-  };
-  const spin = () => {
-    clearTimeout(timer);
-    const prev = chosen;
-    chosen = pickGame(list.length > 1 && prev ? list.filter((g) => g.id !== prev.id) : list);
-    again.disabled = true; play.disabled = true; desc.textContent = ' ';
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // Délais croissants : ça ralentit comme une vraie roue.
-    const delays = reduce ? [] : [55, 60, 65, 70, 80, 90, 105, 120, 140, 165, 195, 235, 285];
-    let k = 0;
-    const step = () => {
-      if (k < delays.length) {
-        const others = list.filter((g) => g !== chosen);
-        show(others.length ? others[Math.floor(Math.random() * others.length)] : chosen, 'spin');
-        sfx.tick();
-        timer = setTimeout(step, delays[k++]);
-        return;
-      }
-      show(chosen, 'land');
-      desc.textContent = chosen.desc || '';
-      sfx.go(); buzz(25);
-      again.disabled = list.length < 2; play.disabled = false;
-    };
-    step();
-  };
-  modal({
-    title: '🎲 Et si on jouait à…',
-    content: h('div', { class: 'col reel-wrap' }, reel, desc, h('div', { class: 'row' }, again, play)),
-    actions: [],
-    onOpen: (close) => {
-      again.onclick = () => spin();
-      play.onclick = () => { close(null); clearTimeout(timer); if (chosen) openScreen(chosen.id); };
-      spin();
-    },
-  }).then(() => clearTimeout(timer));
-}
 let homeInstallRefresh = null;
 
 /** Petit bouton rond 🔕 (bulle barrée) (accueil à côté de ⚙️, écran Local) : active ou coupe le mode « Sans parler » d'un geste, puis redessine l'écran. */
@@ -627,6 +408,7 @@ function versionRow() {
 
 async function openSettings() {
   const wasSilent = isSilent();
+  const wasDrink = settings.drink;
   let fermer = null; // ferme la fenêtre des réglages (pour ouvrir une autre page)
   const t = themeById(settings.theme);
   const themeBtn = h('button', { class: 'btn btn-soft theme-btn', onclick: async () => {
@@ -649,16 +431,14 @@ async function openSettings() {
     h('p', { class: 'muted tiny' }, 'Ambiance mémorise les cartes déjà tirées pour ne pas les répéter d\'une soirée à l\'autre.'),
     h('p', { class: 'muted tiny center' }, 'Ambiance · fonctionne hors ligne une fois installé · le jeu en ligne utilise une connexion directe entre téléphones (WebRTC) ou, à défaut, un relais public avec messages chiffrés.'),
     h('p', { class: 'muted tiny center' }, 'Illustrations des jeux : game-icons.net (Lorc, Delapouite et leurs contributeurs, licence CC BY 3.0). Icônes : Phosphor Icons (licence MIT). Main du 4 en ligne : Fluent Emoji de Microsoft (licence MIT). Police des titres : Fredoka (licence OFL). 3D : Three.js (licence MIT) et Rapier (licence Apache 2.0).'),
-    h('button', { class: 'btn btn-soft', onclick: () => fermer && fermer('essais') }, '🧪 Essais : nouvelle présentation des jeux'),
     h('button', { class: 'btn btn-soft', onclick: () => fermer && fermer('radeau') }, '🚢 Radeau 3D (en construction)'),
     versionRow(),
   );
   const choix = await modal({ title: '⚙️ Réglages', content, actions: [{ label: 'Fermer', value: true, primary: true }], onOpen: (close) => { fermer = close; } });
   if (choix === 'radeau') openScreen('radeau');
-  else if (choix === 'essais') openScreen('essais');
   else if (!current) renderHome();
-  // Mode « Sans parler » changé depuis l'écran Local : la liste des jeux change.
-  else if (current.state.screen === 'local' && isSilent() !== wasSilent) openScreen('local', {}, false);
+  // Mode « Sans parler » ou gorgées changés depuis l'écran Local : la liste des jeux change.
+  else if (current.state.screen === 'local' && (isSilent() !== wasSilent || settings.drink !== wasDrink)) openScreen('local', {}, false);
 }
 
 // ---------------- PWA ----------------

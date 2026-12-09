@@ -34,28 +34,28 @@ run(async () => {
     await p.goto(URL + '#/join/' + code);
     await p.getByPlaceholder('Ton prénom').fill(n);
     await p.getByRole('button', { name: 'Rejoindre le salon' }).click();
-    await p.waitForSelector('.game-pick', { timeout: 40000 });
+    await p.waitForSelector('.sal-jeux', { timeout: 40000 });
   }
   check(await until(tv, async () => /David/.test(await tv.locator('.tv-bubbles').innerText())), 'télé : les 3 joueurs apparaissent');
   check(/Bob choisit le jeu/.test(await txt(tv)), 'télé : Bob, premier arrivé, est le chef 👑');
   check(/Choisis le jeu/i.test(await txt(bob)) && /Vote pour ton jeu/i.test(await txt(chloe)), 'Bob choisit le jeu, Chloé et David votent');
   check(!(await bob.locator('.room-code').count()), 'les téléphones n\'affichent pas le code (il est sur la télé)');
-  check(/Dans la foule/.test(await bob.locator('.pick-tile').first().innerText()) && /Spécial télé/.test(await bob.locator('.pick-tile').first().innerText()), 'salon de la télé : « Dans la foule » (spécial télé) en premier');
+  check(await bob.locator('.sal-jeux .rg-rangee').first().getAttribute('data-groupe') === 'tele' && /Dans la foule/.test(await bob.locator('.sal-jeux .pick-tile').first().innerText()) && /Spécial télé/.test(await bob.locator('.sal-jeux .pick-tile').first().innerText()), 'salon de la télé : « Dans la foule » (spécial télé) en premier');
 
   // ---- Votes ----
-  await chloe.locator('.pick-tile', { hasText: 'Le Quiz' }).click();
-  await david.locator('.pick-tile', { hasText: 'Le Quiz' }).click();
+  await chloe.locator('.sal-jeux .pick-tile', { hasText: 'Le Quiz' }).first().click();
+  await david.locator('.sal-jeux .pick-tile', { hasText: 'Le Quiz' }).first().click();
   await W(bob, 800);
-  check((await bob.locator('.pick-tile', { hasText: 'Le Quiz' }).locator('.vote-badge').innerText()).includes('2'), 'chez le chef : « 🗳️ 2 » sur Le Quiz');
+  check(await bob.locator('.sal-jeux .pick-tile', { hasText: 'Le Quiz' }).first().locator('.sal-av').count() === 2, 'chez le chef : 2 pastilles (Chloé, David) sur Le Quiz');
   check(/Le Quiz/.test(await tv.locator('.tv-votes').innerText()) && /2/.test(await tv.locator('.tv-vote').first().innerText()), 'télé : les votes s\'affichent (Le Quiz : 2)');
-  await david.locator('.pick-tile', { hasText: 'Le Quiz' }).click(); await W(bob, 600);
-  check((await bob.locator('.pick-tile', { hasText: 'Le Quiz' }).locator('.vote-badge').innerText()).includes('1'), 'toucher encore = retirer son vote');
+  await david.locator('.sal-jeux .pick-tile', { hasText: 'Le Quiz' }).first().click(); await W(bob, 600);
+  check(await bob.locator('.sal-jeux .pick-tile', { hasText: 'Le Quiz' }).first().locator('.sal-av').count() === 1, 'toucher encore = retirer son vote');
   check(/Ton vote : .*Le Quiz/.test(await chloe.locator('.lobby-bar').innerText()), 'Chloé voit son vote en bas de l\'écran');
 
   // ---- Le chef lance (double appui) ----
-  await bob.locator('.pick-tile', { hasText: 'Le Quiz' }).click(); await W(bob, 200);
-  check(/Touche encore pour lancer/.test(await bob.locator('.pick-tile.on').innerText()), 'chef : 1er appui = jeu choisi');
-  await bob.locator('.pick-tile', { hasText: 'Le Quiz' }).click(); await W(bob, 300);
+  await bob.locator('.sal-jeux .pick-tile', { hasText: 'Le Quiz' }).first().click(); await W(bob, 200);
+  check(/Touche encore pour lancer/.test(await bob.locator('.sal-jeux .pick-tile.armed').first().innerText()), 'chef : 1er appui = jeu choisi');
+  await bob.locator('.sal-jeux .pick-tile', { hasText: 'Le Quiz' }).first().click(); await W(bob, 300);
   // Le chef choisit le thème (ou « Tout mélanger ») avant que le Quiz ne commence.
   check(/Quel thème/.test(await bob.locator('.modal').innerText().catch(() => '')) && await bob.locator('.modal .theme-tile').count() === 10, 'Quiz : le chef choisit le thème (Tout mélanger + 9 thèmes)');
   await bob.locator('.modal .theme-tile', { hasText: 'Histoire' }).click();
@@ -86,9 +86,9 @@ run(async () => {
   // ---- Dans la foule (jeu réservé au TV Mode, en temps réel) : la chef le lance, les téléphones deviennent des manettes ----
   await chloe.getByRole('button', { name: 'Menu de la partie' }).click(); await W(chloe, 300);
   await chloe.getByRole('button', { name: 'Retour au salon' }).click();
-  await chloe.waitForSelector('.game-pick', { timeout: 15000 });
-  await chloe.locator('.pick-tile', { hasText: 'Dans la foule' }).click(); await W(chloe, 200);
-  await chloe.locator('.pick-tile', { hasText: 'Dans la foule' }).click();
+  await chloe.waitForSelector('.sal-jeux', { timeout: 15000 });
+  await chloe.locator('.sal-jeux .pick-tile', { hasText: 'Dans la foule' }).first().click(); await W(chloe, 200);
+  await chloe.locator('.sal-jeux .pick-tile', { hasText: 'Dans la foule' }).first().click();
   await chloe.waitForSelector('.fp-stick', { timeout: 15000 });
   await david.waitForSelector('.fp-stick', { timeout: 15000 });
   await tv2.waitForSelector('.foule-cv', { timeout: 15000 });

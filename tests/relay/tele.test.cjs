@@ -42,12 +42,12 @@ run(async () => {
   check((await host.locator('.topbar .pill').innerText()).trim() === '3' && await host.locator('.topbar .pill svg.ic').count() === 1 && (await host.locator('.lobby-players .lp').count()) === 3, 'la télé n\'est pas comptée comme joueur (3 joueurs)');
 
   const launch = async (name) => {
-    if (!(await host.locator('.game-pick').count())) {
+    if (!(await host.locator('.sal-jeux').count())) {
       await host.locator('.icon-btn[aria-label="Menu de la partie"]').click(); await W(host, 250);
       await host.locator('.modal .btn', { hasText: /Retour au salon/ }).click(); await W(host, 600);
     }
-    await host.locator('.game-pick button', { hasText: name }).first().click(); await W(host, 200);
-    await host.locator('.game-pick button', { hasText: name }).first().click(); await W(host, 500);
+    await host.locator('.sal-jeux .pick-tile', { hasText: name }).first().click(); await W(host, 200);
+    await host.locator('.sal-jeux .pick-tile', { hasText: name }).first().click(); await W(host, 500);
     // Le Quiz demande d'abord le thème au chef.
     if (await host.locator('.modal .theme-tile').count()) { await host.locator('.modal .theme-tile', { hasText: 'Tout mélanger' }).click(); await W(host, 700); }
   };

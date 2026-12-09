@@ -37,7 +37,7 @@ run(async () => {
   await cli.getByRole('button', { name: 'Rejoindre le salon' }).click();
   await host.waitForFunction(() => /Bob/.test(document.body.innerText), null, { timeout: 45000 });
   check(true, `Bob a rejoint en ${Date.now() - t1} ms`);
-  await host.locator('.game-pick button', { hasText: 'Le Bon Mot' }).click(); await host.waitForTimeout(300);
+  await host.locator('.sal-jeux .pick-tile', { hasText: 'Le Bon Mot' }).first().click(); await host.waitForTimeout(300);
   await host.getByRole('button', { name: /Lancer Le Bon Mot/ }).click();
   await cli.waitForSelector('.bm-card', { timeout: 20000 });
   await host.waitForFunction(() => document.querySelector('.bm-tiles'), null, { timeout: 20000 });
