@@ -125,6 +125,11 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 - **Écran Local à l'essai** : barre collée en haut (←, recherche, bouton 👥 = nombre de joueurs, deviné d'après la liste
   des prénoms), « Choisis pour nous » (nombre → envie → 3 idées ; nombre déjà connu = on passe à l'envie), favoris et
   joués récemment, puis **rangées par envie** (`RANGEES`, à faire défiler de côté) et « tous les jeux de A à Z ».
+  Chaque rangée a un petit bouton **« Tout voir »** à côté de son titre (`teteRangee`) : le groupe s'affiche seul, en
+  grande grille (`versGroupe` / `depuisGroupe` : les cases visibles glissent à leur place, le titre monte ; Retour ou
+  « ← Toutes les envies » revient aux rangées ; gardé au retour d'une partie). Sur ordinateur (souris :
+  `@media (hover: hover) and (pointer: fine)`), **flèches transparentes** à gauche et à droite des rangées (`ligne`,
+  classes `can-prev` / `can-next` : seulement s'il reste des jeux de ce côté) ; pas de flèches au doigt.
   **Durées estimées** `DUREE` (minutes, 60 = toute la soirée, 0 = outil) : proposition à valider, comme les rangées.
 - **Fiche du jeu** : la case s'agrandit en fiche (View Transitions, `view-transition-name: ess-hero` ; changement
   instantané sans l'API, en animations réduites ou en `html.lite`) : nom, phrase, joueurs, durée, « Jouer sur ce
@@ -133,6 +138,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   retrouve, Retour suivant la ferme (`ctx.setBack`).
 - **Salon simulé** (rien n'est envoyé) : faux joueurs qui arrivent, grand QR qui se replie en bandeau quand ils sont là,
   votes avec les initiales des joueurs sur les cases, bande « Demandés », rangées par envie, case pâlie si trop peu de joueurs.
+  Mêmes flèches et même « Tout voir » que l'écran Local.
 - Test : `local/essais.test.cjs`. Si l'utilisateur garde une idée, la reporter dans les vrais écrans puis retirer l'essai.
 
 ## Accueil : trouver le bon jeu dans « Local » (`js/finder.js`)
@@ -1084,8 +1090,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   = un seul essai, mot refusé gardé) ; `relay/lobby-relay.test.cjs` le refait dans un vrai salon, chez l'hôte et chez un joueur.
 - `tests/online/telephone.test.cjs` : Téléphone dessiné (partie complète à 3, dessin à la souris avec les outils, plein écran,
   zoom, attente, dessin retracé, révélation gardée, réactions, image PNG de la chaîne, envois refusés, les 6 défis).
-- `tests/local/essais.test.cjs` : page d'essais `#/essais` (rangées, fiche ouverte puis retrouvée au Retour, « Choisis pour
-  nous », salon simulé : QR replié, votes).
+- `tests/local/essais.test.cjs` : page d'essais `#/essais` (rangées, « Tout voir », fiche ouverte puis retrouvée au Retour,
+  « Choisis pour nous », salon simulé : QR replié, votes ; flèches des rangées sur un écran d'ordinateur, absentes au doigt).
 - `tests/local/podium.test.cjs` : podium de fin (déroulé du spectacle, podium refait par une mise à jour, sortie de l'écran,
   égalités, « toi », tableau en direct, animations réduites).
 - `tests/local/radeau-tv.test.cjs` : profil télé du radeau (`?tv=1`, écran 1280 × 720 sans tactile) : décor découpé

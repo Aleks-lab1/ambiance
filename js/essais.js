@@ -102,6 +102,101 @@ function etoile(g) {
 /** Bouton visible à l'écran (pas caché, pas dans un conteneur replié) ? */
 const visible = (el) => !!(el && el.isConnected && el.offsetParent && el.getClientRects().length);
 
+// ---- Rangée qui défile de côté, avec des flèches sur ordinateur (cachées au doigt, voir le CSS) ----
+const CHEVRON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
+function majFleches(wrap) {
+  const row = wrap.firstChild;
+  if (!row) return;
+  const max = row.scrollWidth - row.clientWidth;
+  wrap.classList.toggle('can-prev', row.scrollLeft > 4);
+  wrap.classList.toggle('can-next', row.scrollLeft < max - 4);
+}
+function ligne(tiles) {
+  const row = h('div', { class: 'scroll-x ess-row' }, tiles);
+  const fleche = (sens, label) => h('button', {
+    class: 'ess-arrow ' + (sens > 0 ? 'next' : 'prev'), 'aria-label': label, tabindex: '-1',
+    onclick: () => { row.scrollBy({ left: sens * Math.max(160, row.clientWidth * 0.8), behavior: calm() ? 'auto' : 'smooth' }); sfx.swoosh(); },
+  }, h('span', { class: 'ess-arrow-in', html: CHEVRON }));
+  const wrap = h('div', { class: 'ess-row-wrap' }, row, fleche(-1, 'Jeux précédents'), fleche(1, 'Jeux suivants'));
+  let attente = 0;
+  row.addEventListener('scroll', () => { if (!attente) attente = requestAnimationFrame(() => { attente = 0; majFleches(wrap); }); }, { passive: true });
+  requestAnimationFrame(() => majFleches(wrap));
+  return wrap;
+}
+addEventListener('resize', () => document.querySelectorAll('.ess-row-wrap').forEach(majFleches));
+/** Titre sans son emoji du début (pour les textes lus à voix haute). */
+const sansEmoji = (t) => t.replace(/^\S+\s+/, '');
+/** Donne un nom de transition aux cases de jeux visibles d'une zone (elles glisseront à leur nouvelle place). */
+function nommerCases(zone, ids) {
+  const noms = new Map();
+  for (const t of zone.querySelectorAll('.ess-t[data-id]')) {
+    const id = t.dataset.id;
+    if (noms.has(id) || (ids && !ids.includes(id))) continue;
+    const r = t.getBoundingClientRect();
+    if (r.right < 0 || r.left > innerWidth || r.bottom < 0 || r.top > innerHeight) continue;
+    // Case coupée par le bord de sa rangée : on ne la fait pas voler.
+    const row = t.closest('.ess-row');
+    if (row) { const b = row.getBoundingClientRect(); if (r.left < b.left - 1 || r.right > b.right + 1) continue; }
+    noms.set(id, t);
+  }
+  return noms;
+}
+/** En-tête d'une rangée : titre et petit bouton « Tout voir » (le groupe en grand). */
+function teteRangee(titre, n, onVoir) {
+  return h('div', { class: 'ess-rangee-head' }, h('span', { class: 'section-title' }, titre),
+    onVoir ? h('button', { class: 'ess-voir', 'aria-label': `Voir en grand les ${n} jeux : ${sansEmoji(titre)}`, onclick: onVoir },
+      h('span', { class: 'ess-voir-n' }, String(n)), h('span', { class: 'ess-voir-txt' }, 'Tout voir'), h('span', { class: 'ess-voir-ch', html: CHEVRON })) : null);
+}
+/** En-tête d'un groupe affiché en grand. */
+function teteGroupe(titre, texte, onRetour, retour) {
+  return h('div', { class: 'ess-groupe-head' },
+    h('button', { class: 'btn btn-ghost btn-sm ess-groupe-retour', onclick: onRetour }, '← ' + retour),
+    h('h2', { class: 'ess-groupe-titre' }, titre),
+    texte ? h('span', { class: 'muted small' }, texte) : null);
+}
+/** Passe d'une rangée à son groupe en grand : les cases visibles glissent dans la grille, le titre monte. */
+function versGroupe(zone, id, appliquer) {
+  const section = zone.querySelector(`[data-groupe="${id}"]`);
+  const titre = section && section.querySelector('.section-title');
+  const cases = section ? nommerCases(section) : new Map();
+  if (titre) titre.style.viewTransitionName = 'ess-gtitre';
+  poserNoms(cases, true);
+  vt(() => {
+    if (titre) titre.style.viewTransitionName = '';
+    poserNoms(cases, false);
+    appliquer();
+    const nouveau = zone.querySelector('.ess-groupe-titre');
+    if (nouveau) nouveau.style.viewTransitionName = 'ess-gtitre';
+    poserNoms(nommerCases(zone, [...cases.keys()]), true);
+  }).then(() => nettoyerNoms(zone));
+}
+/** Retour du groupe en grand à toutes les rangées (même mouvement, à l'envers). */
+function depuisGroupe(zone, id, appliquer) {
+  const titre = zone.querySelector('.ess-groupe-titre');
+  const cases = nommerCases(zone);
+  if (titre) titre.style.viewTransitionName = 'ess-gtitre';
+  poserNoms(cases, true);
+  vt(() => {
+    if (titre) titre.style.viewTransitionName = '';
+    poserNoms(cases, false);
+    appliquer();
+    const section = zone.querySelector(`[data-groupe="${id}"]`);
+    if (section) {
+      const r = section.getBoundingClientRect();
+      if (r.top < 70 || r.bottom > innerHeight) section.scrollIntoView({ block: 'center' });
+      const t = section.querySelector('.section-title');
+      if (t) t.style.viewTransitionName = 'ess-gtitre';
+      poserNoms(nommerCases(section, [...cases.keys()]), true);
+    }
+  }).then(() => nettoyerNoms(zone));
+}
+function nettoyerNoms(zone) {
+  for (const el of zone.querySelectorAll('.section-title, .ess-groupe-titre, .ess-t')) { el.style.viewTransitionName = ''; el.style.viewTransitionClass = ''; }
+}
+function poserNoms(map, oui) {
+  for (const [id, t] of map) { t.style.viewTransitionName = oui ? 'ess-c-' + id : ''; t.style.viewTransitionClass = oui ? 'ess-case' : ''; }
+}
+
 // ====================================================================================================
 export function start(ctx) {
   const root = ctx.root;
@@ -137,7 +232,7 @@ export function start(ctx) {
     return false;
   });
   const o = ctx.opts || {};
-  show(o.vue === 'local' || o.vue === 'salon' ? o.vue : 'menu', o.vue === 'local' && o.fiche ? { fiche: o.fiche } : {});
+  show(o.vue === 'local' || o.vue === 'salon' ? o.vue : 'menu', o.vue === 'local' ? { fiche: o.fiche, groupe: o.groupe } : {});
   return () => { if (stop) stop(); document.documentElement.classList.remove('ess-lock'); };
 }
 
@@ -148,6 +243,8 @@ function vueLocal(ctx, root, o, quitter) {
   let query = '';
   let fiche = null; // { g, el, origine }
   let toutVoir = false;
+  let groupe = o.groupe || null; // rangée affichée en grand (« Tout voir »)
+  let hautAvant = 0; // hauteur de défilement de la liste avant d'ouvrir un groupe
 
   // ---- Barre du haut (reste en place en faisant défiler) ----
   const searchIn = h('input', {
@@ -186,9 +283,17 @@ function vueLocal(ctx, root, o, quitter) {
     const base = r.jeux ? r.jeux.map(gameById) : localList().filter(r.auto);
     return base.filter((g) => shownGame(g) && fitsCount(g, count));
   };
-  const rangee = (titre, list, cls = '') => h('section', { class: 'ess-rangee ' + cls },
-    h('div', { class: 'ess-rangee-head' }, h('span', { class: 'section-title' }, titre), h('span', { class: 'muted tiny' }, String(list.length))),
-    h('div', { class: 'scroll-x ess-row' }, list.map((g) => caseJeu(g, ouvrir))));
+  const favsList = () => getFavs().map(gameById).filter((g) => g && shownGame(g) && fitsCount(g, count));
+  const recentsList = () => getRecent().map(gameById).filter((g) => g && shownGame(g) && fitsCount(g, count) && !getFavs().includes(g.id)).slice(0, 8);
+  function groupeDe(id) {
+    if (id === 'favs') return { titre: '⭐ Mes favoris', list: favsList() };
+    if (id === 'recents') return { titre: '🕘 Joués récemment', list: recentsList() };
+    const r = RANGEES.find((x) => x.id === id);
+    return r ? { titre: r.titre, list: jeuxDe(r) } : null;
+  }
+  const rangee = (id, titre, list, cls = '') => h('section', { class: 'ess-rangee ' + cls, 'data-groupe': id },
+    teteRangee(titre, list.length, () => voirGroupe(id)),
+    ligne(list.map((g) => caseJeu(g, ouvrir))));
 
   function rendre() {
     majCount();
@@ -202,18 +307,44 @@ function vueLocal(ctx, root, o, quitter) {
         list.length ? h('div', { class: 'grid' }, list.map((g) => caseJeu(g, ouvrir))) : h('p', { class: 'muted center' }, `Aucun jeu pour « ${q} »${count ? ` à ${countLabel(count)}` : ''}.`));
       return;
     }
-    const favs = getFavs().map(gameById).filter((g) => shownGame(g) && fitsCount(g, count));
-    const recents = getRecent().map(gameById).filter((g) => shownGame(g) && fitsCount(g, count) && !getFavs().includes(g.id)).slice(0, 8);
+    hasard.classList.toggle('hidden', !!groupe); all.classList.toggle('hidden', !!groupe);
+    rows.classList.toggle('ess-en-grand', !!groupe);
+    if (groupe) {
+      // Un seul groupe, en grand : toutes ses cases dans la grille.
+      const gr = groupeDe(groupe) || { titre: '', list: [] };
+      rows.replaceChildren(
+        teteGroupe(gr.titre, gr.list.length ? `${gr.list.length} jeu${gr.list.length > 1 ? 'x' : ''}${count ? ` à ${countLabel(count)}` : ''}` : '', quitterGroupe, 'Toutes les envies'),
+        gr.list.length ? h('div', { class: 'grid ess-grille' }, gr.list.map((g) => caseJeu(g, ouvrir)))
+          : h('p', { class: 'muted center' }, `Aucun jeu de ce groupe${count ? ` à ${countLabel(count)}` : ''}.`));
+      return;
+    }
+    const favs = favsList();
+    const recents = recentsList();
     const parts = [];
-    if (favs.length) parts.push(rangee('⭐ Mes favoris', favs, 'small'));
-    if (recents.length) parts.push(rangee('🕘 Joués récemment', recents, 'small'));
-    for (const r of RANGEES) { const l = jeuxDe(r); if (l.length) parts.push(rangee(r.titre, l)); }
+    if (favs.length) parts.push(rangee('favs', '⭐ Mes favoris', favs, 'small'));
+    if (recents.length) parts.push(rangee('recents', '🕘 Joués récemment', recents, 'small'));
+    for (const r of RANGEES) { const l = jeuxDe(r); if (l.length) parts.push(rangee(r.id, r.titre, l)); }
     rows.replaceChildren(...parts);
     const tous = localList().filter((g) => fitsCount(g, count)).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
     all.replaceChildren(
       h('button', { class: 'btn btn-soft btn-block', onclick: () => { toutVoir = !toutVoir; rendre(); } }, toutVoir ? 'Cacher la liste' : `Voir les ${tous.length} jeux de A à Z`),
       toutVoir ? h('div', { class: 'grid' }, tous.map((g) => caseJeu(g, ouvrir))) : null);
   }
+
+  // ---- « Tout voir » : un groupe en grand ----
+  function voirGroupe(id) {
+    if (busy || fiche) return;
+    sfx.unlock(); sfx.pop();
+    hautAvant = window.scrollY;
+    versGroupe(rows, id, () => { groupe = id; rendre(); sauverEtat(); window.scrollTo(0, 0); });
+  }
+  function quitterGroupe() {
+    if (busy || !groupe) return;
+    sfx.pop();
+    const id = groupe;
+    depuisGroupe(rows, id, () => { groupe = null; rendre(); sauverEtat(); window.scrollTo(0, hautAvant); });
+  }
+  const sauverEtat = (id) => { try { history.replaceState({ screen: 'essais', opts: { vue: 'local', fiche: id || undefined, groupe: groupe || undefined } }, '', location.href); } catch { /* */ } };
 
   // ---- On est combien ? ----
   function choisirNombre() {
@@ -299,7 +430,7 @@ function vueLocal(ctx, root, o, quitter) {
       if (cible) cible.style.viewTransitionName = 'ess-hero';
     }).then(() => { if (cible) cible.style.viewTransitionName = ''; });
   }
-  function fermerOuQuitter() { if (fiche) fermer(); else quitter(); }
+  function fermerOuQuitter() { if (fiche) fermer(); else if (groupe) quitterGroupe(); else quitter(); }
 
   function ficheJeu(g) {
     const [c1, c2] = gameColors(g.id, g.colors);
@@ -333,12 +464,12 @@ function vueLocal(ctx, root, o, quitter) {
           h('details', { class: 'panel ess-rules' }, h('summary', null, '📖 Comment on joue'), h('div', { class: 'rules' }, regles.map((r) => h('p', { html: r })))),
           memes.length ? h('section', { class: 'ess-rangee small' },
             h('div', { class: 'ess-rangee-head' }, h('span', { class: 'section-title' }, 'Dans le même esprit')),
-            h('div', { class: 'scroll-x ess-row' }, memes.slice(0, 8).map((x) => caseJeu(x, ouvrir)))) : null,
+            ligne(memes.slice(0, 8).map((x) => caseJeu(x, ouvrir)))) : null,
           h('p', { class: 'muted tiny center' }, '🧪 Essai : « Jouer » ouvre l\'écran actuel du jeu, avec ses réglages.'))));
     return { el, hero };
   }
-  // En revenant d'une partie (bouton retour), on retrouve la fiche du jeu.
-  const sauver = (id) => { try { history.replaceState({ screen: 'essais', opts: { vue: 'local', fiche: id } }, '', location.href); } catch { /* */ } };
+  // En revenant d'une partie (bouton retour), on retrouve la fiche du jeu (et le groupe ouvert).
+  const sauver = (id) => sauverEtat(id);
 
   // ---- Petite feuille qui monte du bas (nombre de joueurs, « Choisis pour nous ») ----
   let feuilleOuverte = null;
@@ -371,7 +502,7 @@ function vueLocal(ctx, root, o, quitter) {
     fiche = { g, el: vue.el, hero: vue.hero, origine: null };
   }
   return {
-    back: () => { if (feuilleOuverte) feuilleOuverte.fermer(); else if (fiche) fermer(); else quitter(); },
+    back: () => { if (feuilleOuverte) feuilleOuverte.fermer(); else if (fiche) fermer(); else if (groupe) quitterGroupe(); else quitter(); },
     stop: () => {
       if (feuilleOuverte) feuilleOuverte.fermer(true);
       if (fiche) fiche.el.remove();
@@ -393,6 +524,8 @@ function vueSalon(ctx, root, quitter) {
   let votes = {}; // pid → id du jeu
   let replie = false;
   let choisi = null;
+  let groupe = null; // rangée affichée en grand (« Tout voir »)
+  let hautAvant = 0;
   const jeux = GAMES.filter((g) => !g.tvOnly && (!isSilent() || !hiddenWhenSilent(g.id)));
 
   const pastille = (p, cls = '') => h('span', { class: 'ess-av ' + cls, style: { '--c': p.couleur }, title: p.nom }, p.nom[0]);
@@ -451,26 +584,49 @@ function vueSalon(ctx, root, quitter) {
     tuiles.get(g.id).push(t);
     return t;
   };
-  function rendreRangees() {
-    tuiles.clear();
-    const n = joueurs.length;
-    const parts = [];
+  // Les groupes du salon : « Seulement en ligne », puis les rangées par envie.
+  function groupesSalon() {
+    const liste = [];
+    const enLigneSeul = jeux.filter((g) => g.onlineOnly);
+    if (enLigneSeul.length) liste.push({ id: 'enligne', titre: '🌐 Seulement en ligne', list: enLigneSeul });
     for (const r of RANGEES) {
       if (r.si && !r.si()) continue;
       const list = (r.jeux ? r.jeux.map(gameById) : jeux.filter(r.auto)).filter((g) => g && jeux.includes(g));
-      if (!list.length) continue;
-      parts.push(h('section', { class: 'ess-rangee small' },
-        h('div', { class: 'ess-rangee-head' }, h('span', { class: 'section-title' }, r.titre)),
-        h('div', { class: 'scroll-x ess-row' }, list.map((g) => { const t = caseSalon(g); if (!fitsCount(g, n)) t.classList.add('few'); return t; }))));
+      if (list.length) liste.push({ id: r.id, titre: r.titre, list });
     }
-    const enLigneSeul = jeux.filter((g) => g.onlineOnly);
-    if (enLigneSeul.length) {
-      parts.unshift(h('section', { class: 'ess-rangee small' },
-        h('div', { class: 'ess-rangee-head' }, h('span', { class: 'section-title' }, '🌐 Seulement en ligne')),
-        h('div', { class: 'scroll-x ess-row' }, enLigneSeul.map((g) => caseSalon(g)))));
+    return liste;
+  }
+  function rendreRangees() {
+    tuiles.clear();
+    const n = joueurs.length;
+    const caseN = (g) => { const t = caseSalon(g); if (!fitsCount(g, n)) t.classList.add('few'); return t; };
+    const groupes = groupesSalon();
+    rangees.classList.toggle('ess-en-grand', !!groupe);
+    if (groupe) {
+      const gr = groupes.find((x) => x.id === groupe) || { titre: '', list: [] };
+      rangees.replaceChildren(teteGroupe(gr.titre, `${gr.list.length} jeu${gr.list.length > 1 ? 'x' : ''}`, quitterGroupe, 'Tous les jeux'),
+        h('div', { class: 'grid ess-grille' }, gr.list.map(caseN)));
+    } else {
+      rangees.replaceChildren(...groupes.map((gr) => h('section', { class: 'ess-rangee small', 'data-groupe': gr.id },
+        teteRangee(gr.titre, gr.list.length, () => voirGroupe(gr.id)),
+        ligne(gr.list.map(caseN)))));
     }
-    rangees.replaceChildren(...parts);
     peindreVotes();
+  }
+  function voirGroupe(id) {
+    if (busy) return;
+    sfx.pop();
+    hautAvant = window.scrollY;
+    versGroupe(rangees, id, () => {
+      groupe = id; rendreRangees();
+      window.scrollTo(0, Math.max(0, rangees.getBoundingClientRect().top + window.scrollY - 70));
+    });
+  }
+  function quitterGroupe() {
+    if (busy || !groupe) return;
+    sfx.pop();
+    const id = groupe;
+    depuisGroupe(rangees, id, () => { groupe = null; rendreRangees(); window.scrollTo(0, hautAvant); });
   }
   function peindreVotes() {
     const par = {};
@@ -491,7 +647,8 @@ function vueSalon(ctx, root, quitter) {
     const ids = Object.keys(par).sort((a, b) => par[b].length - par[a].length);
     demandes.classList.toggle('hidden', !ids.length);
     if (ids.length) {
-      const row = demandes.querySelector('.ess-row') || h('div', { class: 'scroll-x ess-row' });
+      const wrap = demandes.querySelector('.ess-row-wrap') || ligne([]);
+      const row = wrap.firstChild;
       const gardees = new Map([...row.children].map((c) => [c.dataset.id, c]));
       const nouvelles = ids.map((id) => {
         let t = gardees.get(id);
@@ -502,7 +659,8 @@ function vueSalon(ctx, root, quitter) {
         return t;
       });
       row.replaceChildren(...nouvelles);
-      if (!demandes.firstChild) demandes.replaceChildren(h('div', { class: 'ess-rangee-head' }, h('span', { class: 'section-title' }, '🗳️ Demandés')), row);
+      if (!demandes.firstChild) demandes.replaceChildren(teteRangee('🗳️ Demandés', 0, null), wrap);
+      requestAnimationFrame(() => majFleches(wrap));
     }
   }
 
@@ -545,7 +703,7 @@ function vueSalon(ctx, root, quitter) {
   }
   function recommencer() {
     timers.forEach(clearTimeout); timers.clear();
-    joueurs = [moi]; votes = {}; replie = false; choisi = null;
+    joueurs = [moi]; votes = {}; replie = false; choisi = null; groupe = null;
     barre.classList.add('hidden');
     rendreJoueurs(); rendreCode(); rendreRangees();
     later(arrive, 1200); later(arrive, 3400);
@@ -566,5 +724,5 @@ function vueSalon(ctx, root, quitter) {
     rangees,
     barre);
   recommencer();
-  return { back: quitter, stop: () => { timers.forEach(clearTimeout); timers.clear(); } };
+  return { back: () => { if (groupe) quitterGroupe(); else quitter(); }, stop: () => { timers.forEach(clearTimeout); timers.clear(); } };
 }

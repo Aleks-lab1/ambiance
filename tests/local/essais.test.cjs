@@ -1,6 +1,6 @@
 // Page d'essais #/essais (js/essais.js) : maquettes à tester de la nouvelle présentation des jeux.
 // Rangées par envie, fiche du jeu (ouverture, retour), « Choisis pour nous », salon simulé (QR qui se replie, votes).
-const { open, shot } = require('../lib/pw-helper.cjs');
+const { open, shot, serveRepo, collectErrors, SETTINGS } = require('../lib/pw-helper.cjs');
 const { check, wait: W, run } = require('../lib/check.cjs');
 
 run(async () => {
@@ -24,6 +24,19 @@ run(async () => {
   await page.evaluate(() => window.scrollTo(0, 1200)); await W(400);
   const bar = await page.locator('.ess-bar').boundingBox();
   check(bar && bar.y < 2, 'la barre reste collée en haut', bar);
+  await page.evaluate(() => window.scrollTo(0, 0)); await W(300);
+  check(await page.locator('.ess-arrow').evaluateAll((l) => l.every((b) => getComputedStyle(b).display === 'none')), 'au doigt : pas de flèches sur les rangées');
+
+  // « Tout voir » : le groupe en grand, puis retour aux rangées (bouton, puis Retour du navigateur).
+  const nb = parseInt(await page.locator('.ess-rangee[data-groupe="rire"] .ess-voir-n').innerText(), 10);
+  await page.locator('.ess-rangee[data-groupe="rire"] .ess-voir').click(); await W(900);
+  check(await page.locator('.ess-grille .ess-t').count() === nb && (await page.locator('.ess-groupe-titre').innerText()).includes('Pour rire'), '« Tout voir » : le groupe en grand', nb);
+  check(await page.locator('.ess-rangee').count() === 0 && await page.locator('.ess-dice').isHidden(), 'les autres rangées sont cachées');
+  await page.locator('.ess-groupe-retour').click(); await W(900);
+  check(await page.locator('.ess-rangee').count() >= 8 && await page.locator('.ess-grille').count() === 0, '« Toutes les envies » : retour aux rangées');
+  await page.locator('.ess-rangee[data-groupe="tete"] .ess-voir').click(); await W(900);
+  await page.goBack(); await W(900);
+  check(await page.evaluate(() => location.hash) === '#/essais' && await page.locator('.ess-grille').count() === 0 && await page.locator('.ess-rangee').count() >= 8, 'Retour du navigateur : le groupe se referme, on reste sur l\'écran');
   await page.evaluate(() => window.scrollTo(0, 0)); await W(300);
 
   // Fiche : ouverture, contenu, fermeture.
@@ -75,6 +88,35 @@ run(async () => {
   await page.locator('.ess-row .ess-t', { hasText: 'Le Quiz' }).first().click(); await W(500);
   check(await page.locator('.ess-t.on').count() >= 1 && await page.locator('.lobby-bar').isVisible(), 'salon : toucher un jeu le choisit (barre « Lancer »)');
   await shot(page, 'essais-salon');
+
+  // Salon : un groupe en grand, choisir un jeu dedans.
+  await page.locator('.ess-rangee[data-groupe="tete"] .ess-voir').click(); await W(900);
+  check(await page.locator('.ess-grille .ess-t').count() > 3, 'salon : « Tout voir » montre le groupe en grand');
+  await page.locator('.ess-grille .ess-t').first().click(); await W(400);
+  check(await page.locator('.ess-grille .ess-t.on').count() === 1, 'salon : on choisit un jeu dans le groupe');
+  await page.locator('.ess-groupe-retour').click(); await W(900);
+  check(await page.locator('.ess-rangee[data-groupe]').count() >= 8, 'salon : retour aux rangées');
+
+  // Ordinateur (souris) : flèches transparentes pour faire défiler une rangée.
+  const pc = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' });
+  await serveRepo(pc);
+  const pp = await pc.newPage();
+  const errPc = collectErrors(pp);
+  await pp.addInitScript((s) => { try { localStorage.setItem('ambiance:settings', JSON.stringify(s)); } catch {} }, SETTINGS);
+  await pp.goto('http://app.test/#/essais'); await W(800);
+  await pp.locator('.ess-choice').first().click(); await W(1000);
+  const wrap = pp.locator('.ess-rangee[data-groupe="soiree"] .ess-row-wrap');
+  check(await wrap.evaluate((w) => w.classList.contains('can-next') && !w.classList.contains('can-prev')), 'PC : flèche à droite seulement au début');
+  check(await wrap.locator('.ess-arrow.next').isVisible(), 'PC : la flèche est affichée');
+  await wrap.locator('.ess-arrow.next').click(); await W(900);
+  const gauche = await wrap.locator('.ess-row').evaluate((r) => r.scrollLeft);
+  check(gauche > 200 && await wrap.evaluate((w) => w.classList.contains('can-prev')), 'PC : la flèche fait défiler la rangée, la flèche de gauche apparaît', gauche);
+  await wrap.locator('.ess-arrow.prev').click(); await W(900);
+  check(await wrap.locator('.ess-row').evaluate((r) => r.scrollLeft) < 5, 'PC : la flèche de gauche revient au début');
+  await wrap.locator('.ess-row').evaluate((r) => { r.scrollLeft = r.scrollWidth; }); await W(400);
+  check(await wrap.evaluate((w) => !w.classList.contains('can-next')), 'PC : plus de flèche à droite au bout de la rangée');
+  check(!errPc.length, 'PC : aucune erreur JS', errPc);
+  await pc.close();
 
   // Réglages → Essais.
   await page.goto('http://app.test/'); await W(700);

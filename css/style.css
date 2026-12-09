@@ -2561,7 +2561,7 @@ html.lite .ess-bar { background: var(--bg); }
 /* Rangées qu'on fait glisser de côté : la case suivante dépasse, pour montrer qu'il y en a d'autres. */
 .ess-rows { display: flex; flex-direction: column; gap: 18px; }
 .ess-rangee { display: flex; flex-direction: column; gap: 8px; }
-.ess-rangee-head { display: flex; align-items: baseline; gap: 8px; }
+.ess-rangee-head { display: flex; align-items: center; gap: 10px; min-height: 26px; }
 .ess-rangee-head .section-title { margin-top: 0; }
 .ess-row { gap: 10px; scroll-snap-type: x mandatory; scroll-padding: 0 16px; padding-bottom: 6px; }
 .ess-row > .ess-t { flex: none; width: min(60vw, 250px); scroll-snap-align: start; }
@@ -2569,6 +2569,49 @@ html.lite .ess-bar { background: var(--bg); }
 .ess-rangee.small .ess-t .name { font-size: 14px; }
 .ess-rangee.small .ess-t .badges { display: none; }
 .ess-t .name { font-size: clamp(14px, 4.4vw, 18px); }
+/* « Tout voir » à côté du titre d'une rangée : le groupe en grand. */
+.ess-voir {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px 3px 3px; border-radius: 999px; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, .3); background: rgba(255, 255, 255, .14); color: var(--text, #fff);
+  font: inherit; font-size: 12px; font-weight: 800; line-height: 1; white-space: nowrap; transition: background .15s, transform .15s;
+}
+.ess-voir:hover { background: rgba(255, 255, 255, .26); }
+.ess-voir:active { transform: scale(.95); }
+.ess-voir-n { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: rgba(255, 255, 255, .3); font-size: 11px; }
+.ess-voir-ch { display: grid; }
+@media (max-width: 360px) { .ess-voir-txt { display: none; } .ess-voir { padding-right: 6px; } }
+.ess-voir-ch svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+/* Le groupe affiché en grand. */
+.ess-groupe-head { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.ess-groupe-retour { margin-bottom: 2px; }
+.ess-groupe-titre { font-size: 24px; line-height: 1.15; }
+.ess-rows.ess-en-grand { gap: 14px; }
+::view-transition-group(ess-gtitre) { animation-duration: .38s; animation-timing-function: cubic-bezier(.2, .85, .25, 1); }
+::view-transition-group(*.ess-case) { animation-duration: .42s; animation-timing-function: cubic-bezier(.2, .85, .25, 1); }
+/* Flèches des rangées : seulement à la souris (au doigt, on fait glisser). Elles n'apparaissent que s'il reste des jeux de ce côté. */
+.ess-row-wrap { position: relative; }
+.ess-arrow { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .ess-arrow {
+    display: flex; align-items: center; justify-content: center; position: absolute; top: 2px; bottom: 6px; z-index: 3;
+    width: 68px; padding: 0; border: 0; cursor: pointer; color: #fff; opacity: 0; pointer-events: none; transition: opacity .2s ease;
+  }
+  .ess-arrow.next { right: -16px; background: linear-gradient(to left, rgba(255, 255, 255, .32), rgba(255, 255, 255, 0)); }
+  .ess-arrow.prev { left: -16px; background: linear-gradient(to right, rgba(255, 255, 255, .32), rgba(255, 255, 255, 0)); }
+  .ess-row-wrap.can-next > .ess-arrow.next, .ess-row-wrap.can-prev > .ess-arrow.prev { opacity: .72; pointer-events: auto; }
+  .ess-row-wrap.can-next:hover > .ess-arrow.next, .ess-row-wrap.can-prev:hover > .ess-arrow.prev { opacity: 1; }
+  .ess-arrow-in {
+    display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%;
+    background: rgba(255, 255, 255, .28); border: 1.5px solid rgba(255, 255, 255, .7);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 4px 14px rgba(40, 10, 80, .25);
+    transition: transform .18s ease, background .18s ease;
+  }
+  .ess-arrow:hover .ess-arrow-in { transform: scale(1.1); background: rgba(255, 255, 255, .45); }
+  .ess-arrow:active .ess-arrow-in { transform: scale(.94); }
+  .ess-arrow svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .3)); }
+  .ess-arrow.prev svg { transform: scaleX(-1); }
+  html.lite .ess-arrow-in { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(255, 255, 255, .5); }
+}
 /* La fiche du jeu : la case touchée grandit et devient l'image du haut. */
 html.ess-lock, html.ess-lock body { overflow: hidden; }
 .ess-fiche {
