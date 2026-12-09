@@ -1,8 +1,8 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '79dbcc8a7d';
+const VERSION = 'd4d5d66373';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
-const IMG_CACHE = 'ambiance-img-c5e9c3581a';
+const IMG_CACHE = 'ambiance-img-cfb58407c2';
 // Moteur 3D et sons du radeau : rempli seulement quand on ouvre le jeu 3D, gardé tant que ces fichiers ne changent pas.
 const LIB_CACHE = 'ambiance-3d-6f15fc42f9';
 const ASSETS = [

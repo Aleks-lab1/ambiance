@@ -113,6 +113,31 @@ function draw({ items, W, H }) {
   const text = (x, t, size, dy = 0, font = 'Fredoka') => { x.font = `700 ${size}px ${font}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 0, dy); };
   const rr = (x, a, b, w, h, r) => { x.beginPath(); x.roundRect(a, b, w, h, r); };
   const INK = '#2b1f45';
+  const star = (x, cx, cy, r1, r2, n) => { // étoile pleine à n branches
+    x.beginPath();
+    for (let k = 0; k < n * 2; k++) { const a = -Math.PI / 2 + (k * Math.PI) / n, r = k % 2 ? r2 : r1; x.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
+    x.closePath(); x.fill();
+  };
+  const RANK = [[0, -0.29], [0.07, 0], [0, 0.29]]; // cartes du classement (décalage, hauteur), en fractions de S
+  const MEM = [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]];
+  const SIMON = [[-0.36, 0.14, 0.11], [-0.12, -0.12, 0.11], [0.13, 0.08, 0.11], [0.37, -0.16, 0.11]]; // x, y, rayon
+  const tttLines = (x, S) => {
+    x.lineWidth = S * 0.06; x.beginPath();
+    for (const p of [-1 / 6, 1 / 6]) { x.moveTo(p * S, -S * 0.48); x.lineTo(p * S, S * 0.48); x.moveTo(-S * 0.48, p * S); x.lineTo(S * 0.48, p * S); }
+    x.stroke();
+  };
+  const tttMarks = (x, S, which) => { // X en diagonale (gagnant), O à côté
+    x.lineWidth = S * 0.065;
+    const c = S / 3, m = c * 0.28;
+    if (which !== 'o') for (const [a, b] of [[-1, -1], [0, 0], [1, 1]]) {
+      x.beginPath(); x.moveTo(a * c - m, b * c - m); x.lineTo(a * c + m, b * c + m); x.moveTo(a * c + m, b * c - m); x.lineTo(a * c - m, b * c + m); x.stroke();
+    }
+    if (which !== 'x') for (const [a, b] of [[1, -1], [-1, 1], [0, 1]]) { x.beginPath(); x.arc(a * c, b * c, m * 1.05, 0, Math.PI * 2); x.stroke(); }
+  };
+  const wcells = (it, S, f) => { // cases de la grille du Mot mystère (it.rows : g vert, y jaune, x gris, . vide)
+    const rows = it.rows, nc = rows[0].length, c = S / (nc + (nc - 1) * 0.14), step = c * 1.14;
+    rows.forEach((row, r) => [...row].forEach((k, q) => f((q - (nc - 1) / 2) * step, (r - (rows.length - 1) / 2) * step, c, k)));
+  };
 
   // shape : la silhouette (dessinée d'une seule couleur) ; detail : ce qui se dessine par-dessus la couleur.
   const KINDS = {
@@ -141,10 +166,14 @@ function draw({ items, W, H }) {
       },
     },
     word: { shape: (x, S, it) => text(x, it.t, S) },
-    ring: { shape: (x, S) => { x.lineWidth = S * 0.2; x.beginPath(); x.arc(0, 0, S * 0.38, 0, Math.PI * 2); x.stroke(); } },
     wheel: {
-      shape: (x, S) => { x.beginPath(); x.arc(0, 0, S / 2, 0, Math.PI * 2); x.fill(); },
+      // Roue des gages : 8 parts de couleur et l'aiguille en haut.
+      shape: (x, S) => {
+        x.beginPath(); x.arc(0, 0, S / 2, 0, Math.PI * 2); x.fill();
+        x.beginPath(); x.moveTo(-S * 0.1, -S * 0.6); x.lineTo(S * 0.1, -S * 0.6); x.lineTo(0, -S * 0.36); x.closePath(); x.fill();
+      },
       detail: (x, S) => {
+        x.fillStyle = '#e0283f'; x.beginPath(); x.moveTo(-S * 0.075, -S * 0.585); x.lineTo(S * 0.075, -S * 0.585); x.lineTo(0, -S * 0.39); x.closePath(); x.fill();
         const cols = ['#ff4d6d', '#ffd23f', '#3a86ff', '#2ec27e', '#ff9f1c', '#9b5de5', '#4cc9f0', '#ff5d8f'];
         for (let k = 0; k < 8; k++) {
           x.fillStyle = cols[k]; x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, S * 0.44, (k / 8) * Math.PI * 2, ((k + 1) / 8) * Math.PI * 2); x.closePath(); x.fill();
@@ -169,15 +198,209 @@ function draw({ items, W, H }) {
         x.moveTo(S * 0.22, S * 0.17); x.lineTo(S * 0.12, S * 0.3); x.moveTo(S * 0.22, S * 0.17); x.lineTo(S * 0.32, S * 0.3); x.stroke();
       },
     },
-    pads: {
-      shape: (x, S) => { const g = S * 0.07, w = (S - g) / 2; [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => { rr(x, a < 0 ? -S / 2 : g / 2, b < 0 ? -S / 2 : g / 2, w, w, S * 0.12); x.fill(); }); },
+    // ---- Dessins propres à un seul jeu (chaque motif ne sert qu'à un jeu : voir tests/unit/images.test.mjs) ----
+    slider: { // Le Curseur : glissière froid → chaud (S = largeur), it.v = place du curseur (0…1)
+      shape: (x, S, it) => {
+        rr(x, -S / 2, -S * 0.07, S, S * 0.14, S * 0.07); x.fill();
+        x.beginPath(); x.arc(((it.v ?? 0.7) - 0.5) * S * 0.86, 0, S * 0.12, 0, Math.PI * 2); x.fill();
+      },
+      detail: (x, S, it) => {
+        const g = x.createLinearGradient(-S / 2, 0, S / 2, 0);
+        g.addColorStop(0, '#3a86ff'); g.addColorStop(0.5, '#ffd23f'); g.addColorStop(1, '#ff4d5e');
+        x.fillStyle = g; rr(x, -S * 0.485, -S * 0.055, S * 0.97, S * 0.11, S * 0.055); x.fill();
+        x.fillStyle = 'rgba(255,255,255,.75)';
+        for (let k = 1; k < 10; k++) x.fillRect(-S / 2 + (k * S) / 10 - S * 0.004, -S * 0.025, S * 0.008, S * 0.05);
+        const kx = ((it.v ?? 0.7) - 0.5) * S * 0.86;
+        x.fillStyle = '#fff'; x.beginPath(); x.arc(kx, 0, S * 0.1, 0, Math.PI * 2); x.fill();
+        x.fillStyle = '#ff9f1c'; x.beginPath(); x.arc(kx, 0, S * 0.06, 0, Math.PI * 2); x.fill();
+        x.fillStyle = 'rgba(255,255,255,.6)'; x.beginPath(); x.arc(kx - S * 0.02, -S * 0.02, S * 0.022, 0, Math.PI * 2); x.fill();
+      },
+    },
+    ranking: { // Dans sa tête : classement 1-2-3 (la 2e carte est en train de glisser)
+      shape: (x, S) => { for (const [dx, dy] of RANK) { rr(x, -S * 0.45 + dx * S, dy * S - S * 0.12, S * 0.9, S * 0.24, S * 0.07); x.fill(); } },
       detail: (x, S) => {
-        const g = S * 0.07, w = (S - g) / 2;
-        [[-1, -1, '#ff4d6d'], [1, -1, '#2ec27e'], [-1, 1, '#3a86ff'], [1, 1, '#ffd23f']].forEach(([a, b, c]) => {
-          const gr = x.createLinearGradient(0, b < 0 ? -S / 2 : g / 2, 0, (b < 0 ? -S / 2 : g / 2) + w);
-          gr.addColorStop(0, shade(c, 0.3)); gr.addColorStop(1, c);
-          x.fillStyle = gr; rr(x, a < 0 ? -S / 2 : g / 2, b < 0 ? -S / 2 : g / 2, w, w, S * 0.12); x.fill();
+        RANK.forEach(([dx, dy], k) => {
+          const cx = -S * 0.32 + dx * S, cy = dy * S;
+          x.fillStyle = ['#ffc93c', '#b9c4d6', '#e39a5b'][k]; x.beginPath(); x.arc(cx, cy, S * 0.085, 0, Math.PI * 2); x.fill();
+          x.fillStyle = INK; x.save(); x.translate(cx, cy); text(x, String(k + 1), S * 0.12, S * 0.008); x.restore();
+          x.fillStyle = 'rgba(59,51,88,.28)'; rr(x, cx + S * 0.14, cy - S * 0.045, S * [0.4, 0.3, 0.36][k], S * 0.035, S * 0.02); x.fill();
+          rr(x, cx + S * 0.14, cy + S * 0.015, S * [0.24, 0.32, 0.2][k], S * 0.03, S * 0.015); x.fill();
+          x.fillStyle = 'rgba(59,51,88,.35)';
+          for (let l = -1; l <= 1; l++) { rr(x, cx + S * 0.66, cy + l * S * 0.045 - S * 0.01, S * 0.07, S * 0.02, S * 0.01); x.fill(); }
         });
+      },
+    },
+    timeline: { // Dans l'ordre ! : flèche du temps (S = longueur) et 3 repères
+      shape: (x, S) => {
+        x.lineWidth = S * 0.045; x.lineCap = 'round'; x.beginPath(); x.moveTo(-S / 2, 0); x.lineTo(S * 0.42, 0); x.stroke();
+        x.beginPath(); x.moveTo(S / 2, 0); x.lineTo(S * 0.4, -S * 0.065); x.lineTo(S * 0.4, S * 0.065); x.closePath(); x.fill();
+        for (const p of [-0.33, 0, 0.33]) { x.beginPath(); x.arc(p * S, 0, S * 0.05, 0, Math.PI * 2); x.fill(); }
+      },
+      detail: (x, S) => {
+        ['#2ec27e', '#ffd23f', '#4cc9f0'].forEach((c, k) => { x.fillStyle = c; x.beginPath(); x.arc((k - 1) * 0.33 * S, 0, S * 0.03, 0, Math.PI * 2); x.fill(); });
+      },
+    },
+    postit: { // Qui suis-je ? : papillon collé sur le front, coin replié
+      shape: (x, S) => { x.beginPath(); x.moveTo(-S / 2, -S / 2); x.lineTo(S / 2, -S / 2); x.lineTo(S / 2, S * 0.24); x.lineTo(S * 0.24, S / 2); x.lineTo(-S / 2, S / 2); x.closePath(); x.fill(); },
+      detail: (x, S, it) => {
+        x.fillStyle = 'rgba(0,0,0,.16)'; x.beginPath(); x.moveTo(S / 2, S * 0.24); x.lineTo(S * 0.24, S / 2); x.lineTo(S * 0.27, S * 0.27); x.closePath(); x.fill();
+        x.fillStyle = 'rgba(255,255,255,.55)'; x.fillRect(-S * 0.2, -S * 0.58, S * 0.4, S * 0.18);
+        x.fillStyle = INK; text(x, it.t || '?', S * 0.78, S * 0.02);
+      },
+    },
+    memtiles: { // Memory : 4 cartes, deux retournées qui font la paire
+      shape: (x, S) => { for (const [a, b] of MEM) { rr(x, a * S * 0.52 - S * 0.24, b * S * 0.52 - S * 0.24, S * 0.48, S * 0.48, S * 0.09); x.fill(); } },
+      detail: (x, S) => {
+        MEM.forEach(([a, b], k) => {
+          const cx = a * S * 0.52, cy = b * S * 0.52;
+          if (k === 0 || k === 3) {
+            x.fillStyle = '#fff'; rr(x, cx - S * 0.21, cy - S * 0.21, S * 0.42, S * 0.42, S * 0.07); x.fill();
+            x.fillStyle = '#ff4d6d'; star(x, cx, cy + S * 0.01, S * 0.15, S * 0.065, 5);
+          } else {
+            x.save(); rr(x, cx - S * 0.21, cy - S * 0.21, S * 0.42, S * 0.42, S * 0.07); x.clip();
+            x.strokeStyle = 'rgba(255,255,255,.32)'; x.lineWidth = S * 0.035;
+            for (let l = -4; l <= 4; l++) { x.beginPath(); x.moveTo(cx + l * S * 0.09 - S * 0.3, cy - S * 0.3); x.lineTo(cx + l * S * 0.09 + S * 0.3, cy + S * 0.3); x.stroke(); }
+            x.restore();
+            x.fillStyle = '#fff'; x.beginPath(); x.arc(cx, cy, S * 0.09, 0, Math.PI * 2); x.fill();
+            x.fillStyle = INK; x.save(); x.translate(cx, cy); text(x, '?', S * 0.13, S * 0.01); x.restore();
+          }
+        });
+      },
+    },
+    buzzer: { // Le Quiz : gros buzzer rouge, traits de son autour
+      shape: (x, S) => {
+        rr(x, -S * 0.42, S * 0.06, S * 0.84, S * 0.3, S * 0.08); x.fill();
+        x.beginPath(); x.ellipse(0, S * 0.06, S * 0.3, S * 0.32, 0, Math.PI, 0); x.fill();
+        rr(x, -S * 0.36, S * 0.0, S * 0.72, S * 0.1, S * 0.04); x.fill();
+        x.lineWidth = S * 0.05; x.lineCap = 'round';
+        for (const sg of [-1, 1]) for (const [a, r1, r2] of [[-0.35, 0.4, 0.5], [-0.75, 0.4, 0.5], [-1.15, 0.38, 0.47]]) {
+          x.beginPath(); x.moveTo(sg * Math.cos(a) * S * r1, Math.sin(a) * S * r1); x.lineTo(sg * Math.cos(a) * S * r2, Math.sin(a) * S * r2); x.stroke();
+        }
+      },
+      detail: (x, S) => {
+        const b = x.createLinearGradient(0, S * 0.06, 0, S * 0.36); b.addColorStop(0, '#5a4f86'); b.addColorStop(1, '#2b2346');
+        x.fillStyle = b; rr(x, -S * 0.42, S * 0.06, S * 0.84, S * 0.3, S * 0.08); x.fill();
+        const d = x.createRadialGradient(-S * 0.1, -S * 0.12, S * 0.02, 0, 0, S * 0.34); d.addColorStop(0, '#ff8a95'); d.addColorStop(1, '#d4142f');
+        x.fillStyle = d; x.beginPath(); x.ellipse(0, S * 0.06, S * 0.3, S * 0.32, 0, Math.PI, 0); x.fill();
+        x.fillStyle = '#e9e6f5'; rr(x, -S * 0.36, S * 0.0, S * 0.72, S * 0.1, S * 0.04); x.fill();
+        x.fillStyle = 'rgba(255,255,255,.7)'; x.beginPath(); x.ellipse(-S * 0.12, -S * 0.12, S * 0.07, S * 0.04, -0.6, 0, Math.PI * 2); x.fill();
+        x.fillStyle = 'rgba(255,255,255,.18)'; rr(x, -S * 0.3, S * 0.2, S * 0.6, S * 0.05, S * 0.025); x.fill();
+      },
+    },
+    stamp: { // Vrai ou faux : coup de tampon (texte dans un cadre)
+      shape: (x, S, it) => { x.lineWidth = S * 0.06; rr(x, -S / 2, -S * 0.19, S, S * 0.38, S * 0.06); x.stroke(); text(x, it.t, S * 0.26, S * 0.02); },
+    },
+    scorecard: { // C'est un 10 mais… : pancarte de juge
+      shape: (x, S) => { rr(x, -S * 0.06, 0, S * 0.12, S * 0.5, S * 0.04); x.fill(); rr(x, -S * 0.38, -S * 0.5, S * 0.76, S * 0.6, S * 0.12); x.fill(); },
+      detail: (x, S, it) => {
+        const h = x.createLinearGradient(-S * 0.06, 0, S * 0.06, 0); h.addColorStop(0, '#d39a62'); h.addColorStop(1, '#9a6535');
+        x.fillStyle = h; rr(x, -S * 0.06, S * 0.1, S * 0.12, S * 0.4, S * 0.04); x.fill();
+        x.fillStyle = '#fff'; rr(x, -S * 0.31, -S * 0.43, S * 0.62, S * 0.46, S * 0.08); x.fill();
+        x.fillStyle = '#e0283f'; x.save(); x.translate(0, -S * 0.2); text(x, it.t, S * 0.38, S * 0.02); x.restore();
+      },
+    },
+    ttt: { // Morpion : grille au feutre, X gagnant en diagonale
+      shape: (x, S) => { x.lineCap = 'round'; tttLines(x, S); tttMarks(x, S, 'all'); },
+      detail: (x, S) => {
+        x.lineCap = 'round';
+        x.strokeStyle = '#ff4d5e'; tttMarks(x, S, 'x'); x.strokeStyle = '#3a86ff'; tttMarks(x, S, 'o');
+        x.strokeStyle = 'rgba(255,210,63,.95)'; x.lineWidth = S * 0.05; x.beginPath(); x.moveTo(-S * 0.42, -S * 0.42); x.lineTo(S * 0.42, S * 0.42); x.stroke();
+      },
+    },
+    token: { // 4 en ligne : jeton
+      shape: (x, S) => { x.beginPath(); x.arc(0, 0, S / 2, 0, Math.PI * 2); x.fill(); },
+      detail: (x, S, it) => {
+        x.strokeStyle = shade(it.c || '#ff4d5e', -0.22); x.lineWidth = S * 0.07; x.beginPath(); x.arc(0, 0, S * 0.32, 0, Math.PI * 2); x.stroke();
+        x.fillStyle = 'rgba(255,255,255,.45)'; x.beginPath(); x.ellipse(-S * 0.18, -S * 0.2, S * 0.1, S * 0.06, -0.7, 0, Math.PI * 2); x.fill();
+      },
+    },
+    sheet: { // Petit bac : feuille à carreaux, lettre entourée, colonnes remplies
+      shape: (x, S) => { rr(x, -S * 0.4, -S / 2, S * 0.8, S, S * 0.04); x.fill(); },
+      detail: (x, S, it) => {
+        x.strokeStyle = 'rgba(58,134,255,.35)'; x.lineWidth = S * 0.008;
+        for (let y = -S * 0.3; y < S * 0.48; y += S * 0.115) { x.beginPath(); x.moveTo(-S * 0.38, y); x.lineTo(S * 0.38, y); x.stroke(); }
+        x.strokeStyle = 'rgba(224,40,63,.55)'; x.lineWidth = S * 0.012; x.beginPath(); x.moveTo(-S * 0.24, -S * 0.48); x.lineTo(-S * 0.24, S * 0.48); x.stroke();
+        x.strokeStyle = 'rgba(59,51,88,.45)'; x.lineWidth = S * 0.012;
+        for (const cx of [0.02, 0.2]) { x.beginPath(); x.moveTo(cx * S, -S * 0.3); x.lineTo(cx * S, S * 0.46); x.stroke(); }
+        x.strokeStyle = '#e0283f'; x.lineWidth = S * 0.025; x.beginPath(); x.arc(-S * 0.31, -S * 0.4, S * 0.075, 0, Math.PI * 2); x.stroke();
+        x.fillStyle = INK; x.save(); x.translate(-S * 0.31, -S * 0.4); text(x, it.t, S * 0.1, S * 0.005); x.restore();
+        x.fillStyle = 'rgba(59,51,88,.55)'; x.save(); x.translate(-S * 0.05, -S * 0.4); text(x, 'PAYS', S * 0.055); x.restore();
+        x.save(); x.translate(S * 0.11, -S * 0.4); text(x, 'FRUIT', S * 0.045); x.restore();
+        x.save(); x.translate(S * 0.29, -S * 0.4); text(x, 'MÉTIER', S * 0.04); x.restore();
+        x.strokeStyle = '#3a4f9a'; x.lineWidth = S * 0.014; x.lineJoin = 'round';
+        for (let r = 0; r < 5; r++) for (const [a, w] of [[-0.2, 0.19], [0.04, 0.13], [0.22, 0.13]]) {
+          if ((r + a * 10) % 3 > 1.8) continue;
+          const y = -S * 0.24 + r * S * 0.115, x0 = a * S;
+          x.beginPath(); x.moveTo(x0, y);
+          for (let t = 1; t <= 6; t++) x.lineTo(x0 + (t / 6) * w * S, y - (t % 2 ? S * 0.03 : -S * 0.005));
+          x.stroke();
+        }
+      },
+    },
+    bubble: { // Le Bon Mot : bulle avec les lettres imposées
+      shape: (x, S) => {
+        x.beginPath(); x.ellipse(0, 0, S / 2, S * 0.34, 0, 0, Math.PI * 2); x.fill();
+        x.beginPath(); x.moveTo(S * 0.08, S * 0.22); x.lineTo(S * 0.34, S * 0.5); x.lineTo(S * 0.3, S * 0.18); x.closePath(); x.fill();
+      },
+      detail: (x, S, it) => { x.fillStyle = INK; text(x, it.t, S * 0.34, S * 0.02); },
+    },
+    blanks: { // Le Pendu : mot à trous écrit à la craie
+      shape: (x, S, it) => {
+        const t = [...it.t], w = S / t.length;
+        t.forEach((ch, k) => {
+          const cx = -S / 2 + w * (k + 0.5);
+          rr(x, cx - w * 0.36, S * 0.1, w * 0.72, S * 0.06, S * 0.03); x.fill();
+          if (ch !== '_') { x.save(); x.translate(cx, -S * 0.07); text(x, ch, w * 0.92); x.restore(); }
+        });
+      },
+    },
+    wgrid: { // Le Mot mystère : grille de cases vertes, jaunes et grises (sans lettres)
+      shape: (x, S, it) => { wcells(it, S, (cx, cy, c) => { rr(x, cx - c / 2, cy - c / 2, c, c, c * 0.16); x.fill(); }); },
+      detail: (x, S, it) => {
+        const col = { g: '#2ec27e', y: '#ffc93c', x: '#8d93a8', '.': '#ffffff' };
+        wcells(it, S, (cx, cy, c, k) => {
+          const g = x.createLinearGradient(cx, cy - c / 2, cx, cy + c / 2); g.addColorStop(0, shade(col[k], 0.25)); g.addColorStop(1, col[k]);
+          x.fillStyle = g; rr(x, cx - c / 2, cy - c / 2, c, c, c * 0.16); x.fill();
+          if (k === '.') { x.strokeStyle = '#c9cede'; x.lineWidth = c * 0.08; rr(x, cx - c * 0.42, cy - c * 0.42, c * 0.84, c * 0.84, c * 0.13); x.stroke(); }
+        });
+      },
+    },
+    burst: { // Duel de réflexes : explosion de bande dessinée
+      shape: (x, S) => star(x, 0, 0, S / 2, S * 0.34, 11),
+      detail: (x, S, it) => {
+        x.fillStyle = '#ffd23f'; star(x, 0, 0, S * 0.38, S * 0.26, 11);
+        x.fillStyle = '#e0283f'; text(x, it.t, S * 0.24, S * 0.02);
+      },
+    },
+    simon: { // La Séquence : 4 boutons allumés l'un après l'autre, le prochain est un mystère
+      shape: (x, S) => {
+        x.lineWidth = S * 0.05; x.lineCap = 'round'; x.lineJoin = 'round';
+        x.beginPath(); SIMON.forEach(([a, b], k) => (k ? x.lineTo(a * S, b * S) : x.moveTo(a * S, b * S))); x.stroke();
+        for (const [a, b, r] of SIMON) { x.beginPath(); x.arc(a * S, b * S, r * S, 0, Math.PI * 2); x.fill(); }
+      },
+      detail: (x, S) => {
+        x.strokeStyle = 'rgba(255,255,255,.9)'; x.lineWidth = S * 0.018; x.setLineDash([S * 0.02, S * 0.03]); x.lineCap = 'round';
+        x.beginPath(); SIMON.forEach(([a, b], k) => (k ? x.lineTo(a * S, b * S) : x.moveTo(a * S, b * S))); x.stroke(); x.setLineDash([]);
+        SIMON.forEach(([a, b, r], k) => {
+          const c = ['#ff4d6d', '#2ec27e', '#3a86ff', '#ffffff'][k];
+          const g = x.createRadialGradient(a * S - r * S * 0.35, b * S - r * S * 0.35, 0, a * S, b * S, r * S);
+          g.addColorStop(0, shade(c, 0.45)); g.addColorStop(1, c);
+          x.fillStyle = g; x.beginPath(); x.arc(a * S, b * S, r * S * 0.9, 0, Math.PI * 2); x.fill();
+          if (k === 3) { x.fillStyle = INK; x.save(); x.translate(a * S, b * S); text(x, '?', r * S * 1.2, r * S * 0.06); x.restore(); }
+        });
+      },
+    },
+    ripples: { // Qui commence ? : ondes autour du doigt posé
+      shape: (x, S) => { x.lineWidth = S * 0.05; for (const r of [0.3, 0.44]) { x.beginPath(); x.arc(0, 0, r * S, 0, Math.PI * 2); x.stroke(); } },
+    },
+    ban: { // Ni oui ni non : panneau d'interdiction avec un mot barré
+      shape: (x, S) => { x.beginPath(); x.arc(0, 0, S / 2, 0, Math.PI * 2); x.fill(); },
+      detail: (x, S, it) => {
+        x.fillStyle = '#fff'; x.beginPath(); x.arc(0, 0, S * 0.37, 0, Math.PI * 2); x.fill();
+        x.fillStyle = INK; text(x, it.t, S * 0.26, S * 0.02);
+        x.save(); x.beginPath(); x.arc(0, 0, S * 0.37, 0, Math.PI * 2); x.clip();
+        x.strokeStyle = shade(it.c || '#e0283f', 0.05); x.lineWidth = S * 0.1;
+        x.beginPath(); x.moveTo(-S * 0.3, -S * 0.3); x.lineTo(S * 0.3, S * 0.3); x.stroke(); x.restore();
       },
     },
     arrow: { shape: (x, S) => { x.lineJoin = 'round'; x.lineWidth = S * 0.16; x.beginPath(); x.moveTo(0, -S * 0.38); x.lineTo(S * 0.4, S * 0.3); x.lineTo(-S * 0.4, S * 0.3); x.closePath(); x.fill(); x.stroke(); } },

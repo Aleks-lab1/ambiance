@@ -159,13 +159,25 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   douce, sur le dégradé du jeu (`gameColors`, donc le thème). En CSS : lumière douce en haut à droite, **trame de points** qui
   s'efface vers la gauche et liseré clair (`::before`), voile sombre en bas, **nom incrusté en bas à gauche**. **Pas de description.**
   Case 3:2, pastilles en haut à gauche, étoile en haut à droite. Mêmes styles pour les favoris (`.mini-tile`) et le salon (`.pick-tile`).
-- Composition de chaque image dans `scripts/images/scenes.mjs` (repère 300 × 200, élément principal `M(nom, couleur)` vers (206, 90)
-  en grand, un petit élément `L(…)` à gauche et `Rt(…)` à droite ; garder dégagés le bas à gauche et les coins du haut) : silhouettes
-  de **game-icons.net** (CC BY 3.0, copiées dans `scripts/images/icons/<nom>.svg`, crédits dans `CREDITS.md`, dans les réglages et
-  le README), tuiles de lettres, cartes à jouer, boules de bingo, mots en Fredoka, roue colorée, potence, touches de la Séquence.
+- Composition de chaque image dans `scripts/images/scenes.mjs` (repère 300 × 200, élément principal vers (206, 90) en grand,
+  éléments plus petits autour ; garder dégagés le bas à gauche (nom, parfois sur 2 lignes), les pastilles en haut à gauche
+  (jusqu'à x ≈ 160 avec « 4 niveaux ») et l'étoile en haut à droite (x > 262, y < 36)) : silhouettes de **game-icons.net**
+  (CC BY 3.0, copiées dans `scripts/images/icons/<nom>.svg`, crédits dans `CREDITS.md`, dans les réglages et le README) et
+  dessins faits dans `gen-images.mjs` (liste ci-dessous).
   **Couleurs** (constantes en tête de `scenes.mjs`) : choisir une couleur qui ressort sur la case, et **jamais blanc pour un dessin
   qui a des détails** (dés, carte, livre…) : ses trous sont remplis de blanc par le liseré, les détails disparaîtraient. Puis
   `node scripts/gen-images.mjs <id>` : dessin dans Chromium (Playwright), compression WebP par Pillow (~20 Ko par image).
+- **Chaque jeu a ses propres dessins** (demande de l'utilisateur, décembre 2026 : « trop de designs qui se répètent », tuiles
+  de lettres sur 5 jeux, cartes sur 3, flamme, bulle, pouces, coches, couronne, cerveau, chrono sur plusieurs) : une
+  silhouette ou un dessin de `gen-images.mjs` ne sert qu'à **un seul jeu**, et les compositions varient (pas toujours
+  petit / grand / petit). Dessins faits pour un jeu : `slider` (Curseur), `ranking` (Dans sa tête), `timeline` (Dans
+  l'ordre), `postit` (Qui suis-je), `memtiles` (Memory), `buzzer` (Quiz), `stamp` (Vrai ou faux), `scorecard` (C'est un
+  10), `ttt` + `token` (Morpion), `sheet` (Petit bac), `bubble` (Bon Mot), `gallows` + `blanks` (Pendu), `wgrid` (Mot
+  mystère, cases sans lettres), `burst` (Duel), `simon` (Séquence), `ripples` (Qui commence), `ban` (Ni oui ni non),
+  `tile` (Anagrammes seulement), `card` + `arrow` (Plus ou moins seulement), `word` (Couleurs pièges seulement).
+  `unit/images.test.mjs` refuse un motif partagé et une silhouette inutilisée dans `scripts/images/icons/`. Nouveau
+  jeu : prendre une silhouette encore libre ou ajouter un dessin. Pas de blanc sur un dessin fait de traits fins
+  (lettres, tirets) : le liseré blanc les empâte (lettres du Pendu en jaune).
 - Élément `blob(x, y, taille, { pose, mood, f })` : un bonhomme de Dans la foule (dessin de `js/foule-art.js`, chargé dans la page par
   `gen-images.mjs`), poses `stand`, `walk`, `push`, `down`.
 - Silhouette pas encore copiée : récupérer le paquet `@iconify-json/game-icons` (commande en tête de `gen-images.mjs`) et relancer

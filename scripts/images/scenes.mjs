@@ -7,14 +7,18 @@
 // Zones à garder dégagées : nom du jeu en bas à gauche (y > 130), pastilles en haut à gauche, étoile en haut à droite.
 // L'élément principal se place vers (206, 90), en grand ; un ou deux éléments plus petits autour.
 //
-// Éléments (dessinés dans l'ordre, le dernier par-dessus), options { c: couleur, o: opacité, f: miroir } :
+// CHAQUE JEU A SON PROPRE DESSIN : une silhouette ou un dessin ne sert qu'à un seul jeu (demande de l'utilisateur :
+// « trop de designs qui se répètent »). tests/unit/images.test.mjs le vérifie. Pour un nouveau jeu, choisir des
+// silhouettes encore libres (ou un nouveau dessin dans gen-images.mjs), jamais une déjà prise par un autre jeu.
+//
+// Éléments (dessinés dans l'ordre, le dernier par-dessus), options { c: couleur, o: opacité, f: miroir, edge: liseré } :
 //   i('dice', x, y, taille, rotation, options)      silhouette de game-icons.net (scripts/images/icons/<nom>.svg)
-//   tile('A', x, y, taille, rotation, { c, ink })   tuile de lettre (couleur de la tuile, couleur de la lettre)
-//   card('K', '♥', x, y, taille, rotation)          carte à jouer
-//   ball(7, x, y, taille, { c })                    boule de bingo
-//   word('VRAI', x, y, taille, rotation, { c })     mot en grosses lettres (police Fredoka)
-//   ring(x, y, taille), wheel(…), gallows(…), pads(…), arrow(…), arcs(…)   formes dessinées
 //   blob(x, y, taille, { pose, mood, f })          bonhomme de Dans la foule (js/foule-art.js) : pose stand / walk / push / down
+//   Dessins faits dans gen-images.mjs (un jeu chacun) : tile (Anagrammes), card + arrow (Plus ou moins), ball (Bingo),
+//   word (Couleurs pièges), wheel (Roue), gallows + blanks (Pendu), arcs (Bouteille), slider (Curseur), ranking (Dans sa
+//   tête), timeline (Dans l'ordre), postit (Qui suis-je), memtiles (Memory), buzzer (Quiz), stamp (Vrai ou faux),
+//   scorecard (C'est un 10), ttt + token (Morpion), sheet (Petit bac), bubble (Bon Mot), wgrid (Mot mystère),
+//   burst (Duel), simon (Séquence), ripples (Qui commence), ban (Ni oui ni non).
 // Après une modification : node scripts/gen-images.mjs (ou node scripts/gen-images.mjs <id> pour un seul jeu).
 
 const i = (n, x, y, s, r = 0, o = {}) => ({ k: 'i', n, x, y, s, r, ...o });
@@ -24,7 +28,8 @@ const ball = (t, x, y, s, o = {}) => ({ k: 'ball', t, x, y, s, r: 0, ...o });
 const word = (t, x, y, s, r = 0, o = {}) => ({ k: 'word', t, x, y, s, r, ...o });
 const shape = (k) => (x, y, s, r = 0, o = {}) => ({ k, x, y, s, r, ...o });
 const blob = (x, y, s, o = {}) => ({ k: 'blob', x, y, s, r: 0, ...o });
-const ring = shape('ring'), wheel = shape('wheel'), gallows = shape('gallows'), pads = shape('pads'), arrow = shape('arrow'), arcs = shape('arcs');
+const [wheel, gallows, arrow, arcs, slider, ranking, timeline, postit, memtiles, buzzer, stamp, scorecard, ttt, token, sheet, bubble, blanks, wgrid, burst, simon, ripples, ban] =
+  ['wheel', 'gallows', 'arrow', 'arcs', 'slider', 'ranking', 'timeline', 'postit', 'memtiles', 'buzzer', 'stamp', 'scorecard', 'ttt', 'token', 'sheet', 'bubble', 'blanks', 'wgrid', 'burst', 'simon', 'ripples', 'ban'].map(shape);
 
 // Couleurs.
 const Y = '#ffd23f', O = '#ff9f1c', R = '#ff4d5e', P = '#ff6fa5', V = '#8a5cf6', B = '#3a86ff', C = '#4cc9f0', G = '#2ec27e',
@@ -37,65 +42,98 @@ const Rt = (n, c, r = 12, o = {}) => i(n, 272, 146, 52, r, { c, ...o });
 export const SCENES = {
   // Tous pareils (c'est le jeu) : un bonhomme en pousse un autre, les autres flânent derrière.
   foule: [blob(118, 70, 58, { pose: 'walk' }), blob(158, 54, 44, { pose: 'stand', look: 0.6 }), blob(180, 108, 112, { pose: 'push' }), blob(246, 128, 84, { pose: 'down', fall: 0.42 })],
-  dessin: [L('paint-brush', B, -30), M('palette', BR, -8), Rt('pencil', Y, 20)],
-  imposteur: [L('magnifying-glass', C, -14), M('spy', Y, 0), Rt('domino-mask', P, 10)],
-  quiaecrit: [L('papers', B, -10), M('quill-ink', C, 6), Rt('magnifying-glass', Y, 10)],
-  curseur: [L('snowflake-1', C, -10), M('thermometer-hot', R, 12), Rt('fire', Y, 8)],
-  danssatete: [L('thought-bubble', W, -8), M('brain', P, -6), Rt('podium', Y, 0)],
-  ordre: [L('calendar', R, -12), M('hourglass', O, 10), Rt('scroll-unfurled', Y, 8)],
-  quisuisje: [L('drama-masks', V, -14), M('uncertainty', B, 8), Rt('queen-crown', Y, 10)],
+  // La palette et son pinceau.
+  dessin: [i('palette', 214, 84, 118, -8, { c: BR }), i('paint-brush', 264, 122, 72, 4, { c: B })],
+  // L'espion à la loupe.
+  imposteur: [i('magnifying-glass', 116, 62, 62, -14, { c: C }), i('spy', 212, 92, 130, 0, { c: Y })],
+  // Une capuche anonyme, ses papiers et sa plume.
+  quiaecrit: [i('papers', 116, 66, 62, -14, { c: CR }), i('hood', 208, 88, 120, 0, { c: C }), i('quill-ink', 274, 140, 56, 8, { c: Y })],
+  // Glissière froid → chaud.
+  curseur: [i('snowflake-1', 120, 66, 46, -10, { c: C }), i('flame', 232, 60, 48, 6, { c: Y }), slider(196, 106, 176, -4, { v: 0.78, c: W, edge: 0.022 })],
+  // Un classement 1-2-3 qu'on fait glisser, pensé dans une tête.
+  danssatete: [i('brain', 104, 62, 54, -10, { c: P }), ranking(204, 94, 126, -5, { c: W })],
+  // Dinosaure, pyramide, Titanic : rangés sur la flèche du temps.
+  ordre: [i('dinosaur-rex', 124, 70, 56, 0, { c: G }), i('great-pyramid', 190, 66, 58, 0, { c: Y }), i('sinking-ship', 256, 72, 60, 0, { c: S }), timeline(190, 114, 198, 0, { c: W, edge: 0.025 })],
+  // Un personnage avec un papillon « ? » collé sur le front.
+  quisuisje: [i('character', 204, 102, 132, 0, { c: B }), postit(206, 58, 44, -8, { c: P, t: '?' })],
   chifoumi: [i('fist', 100, 84, 74, -16, { c: Y }), i('open-palm', 198, 78, 96, -8, { c: CR }), i('scissors', 272, 138, 66, 18, { c: B })],
-  bataille: [L('crosshair', R, 0), M('battleship', O, -4), Rt('big-wave', B, 0)],
-  memory: [L('jigsaw-piece', Y, -14), M('card-pick', Y, -6), Rt('brain', P, 10)],
-  yams: [i('perspective-dice-six-faces-five', 104, 84, 70, -18, { c: B }), M('rolling-dices', R, 6), Rt('trophy-cup', Y, 10)],
-  quiz: [L('open-book', O, -10), M('light-bulb', Y, 10), Rt('trophy-cup', O, 8)],
-  punchlines: [L('chat-bubble', W, -10), M('old-microphone', S, -8), Rt('laurel-crown', Y, 0)],
-  telephone: [L('pencil', Y, -30), M('rotary-phone', R, -8), Rt('vortex', P, 0)],
-  dico: [L('quill', C, -20), M('open-book', O, -6), Rt('uncertainty', Y, 12)],
-  menteur: [L('domino-mask', P, -14), M('perspective-dice-six-faces-random', R, 10), Rt('dice-six-faces-three', B, -14)],
-  emojis: [L('popcorn', R, -8), M('clapperboard', K, -8), Rt('film-spool', B, 10)],
-  anagrammes: [tile('T', 94, 86, 54, -16), tile('O', 152, 64, 60, 8, { c: Y }), tile('S', 210, 98, 62, -6), tile('M', 266, 76, 54, 14, { c: C })],
-  estimations: [L('pencil-ruler', B, -10), M('scales', V, 0), Rt('measure-tape', R, 10)],
-  bingo: [ball(7, 104, 76, 62, { c: R }), ball(42, 196, 84, 92, { c: B }), ball(18, 268, 142, 56, { c: Y }), i('check-mark', 152, 32, 40, -10, { c: G })],
-  vraifaux: [word('VRAI', 128, 62, 42, -10, { c: G }), word('FAUX', 210, 112, 46, 6, { c: R }), i('check-mark', 238, 40, 40, 10, { c: G }), i('cross-mark', 280, 156, 34, 0, { c: R })],
-  calcul: [word('7+5', 104, 64, 36, -10, { c: Y }), M('abacus', O, -6), Rt('power-lightning', Y, 12)],
-  unisson: [L('chat-bubble', W, -10), M('shaking-hands', Y, 0), Rt('linked-rings', P, 10)],
-  tupreferes: [L('hamburger', O, -10), M('direction-signs', BR, 0), Rt('pizza-slice', Y, 14)],
-  jamais: [L('hand', CR, -14), M('glass-celebration', Y, 0), Rt('lips', RED, 8)],
-  dix: [L('broken-heart', RED, -12), word('10', 208, 92, 112, -6, { c: V }), Rt('crowned-heart', Y, 10)],
-  qui: [L('pointing', CR, -6), M('meeple-group', O, 0), Rt('uncertainty', Y, 10)],
-  opinions: [L('thumb-down', B, -10), M('megaphone', Y, -10), Rt('thumb-up', G, 10)],
-  etsi: [L('rocket', R, -20), M('vortex', Y, 0), Rt('unicorn', P, 0)],
-  confidences: [L('candle-flame', Y, 0), M('love-letter', P, -8), Rt('conversation', C, 6)],
+  bataille: [i('crosshair', 110, 66, 58, 0, { c: R }), M('battleship', O, -4), i('big-wave', 272, 146, 52, 0, { c: B })],
+  // Quatre cartes : deux retournées font la paire.
+  memory: [memtiles(204, 96, 106, -6, { c: Y })],
+  yams: [i('perspective-dice-six-faces-five', 104, 84, 70, -18, { c: B }), M('rolling-dices', R, 6), i('dice-six-faces-three', 272, 144, 48, -14, { c: Y })],
+  // Le buzzer du jeu télé.
+  quiz: [i('light-bulb', 112, 60, 56, -14, { c: Y }), buzzer(212, 98, 122, 0, { c: Y })],
+  // Le micro de scène et la couronne du gagnant.
+  punchlines: [i('laurel-crown', 118, 62, 62, -10, { c: Y }), i('old-microphone', 212, 92, 128, -8, { c: S })],
+  telephone: [i('rotary-phone', 196, 90, 122, -6, { c: R }), i('pencil', 258, 128, 64, 28, { c: Y })],
+  // Le dictionnaire et son point d'interrogation.
+  dico: [i('uncertainty', 112, 60, 56, -12, { c: Y }), i('open-book', 210, 98, 130, -4, { c: O })],
+  // Le menteur au long nez et son gobelet de dés.
+  menteur: [i('rolling-dice-cup', 116, 70, 64, -12, { c: Y }), i('liar', 212, 90, 126, 4, { c: CR })],
+  emojis: [i('popcorn', 114, 70, 62, -10, { c: R }), i('clapperboard', 210, 92, 124, -8, { c: K })],
+  // Lettres posées sur une flèche qui tourne (on mélange).
+  anagrammes: [i('clockwise-rotation', 196, 96, 140, 0, { c: W, o: 0.95 }), tile('T', 146, 78, 46, -16), tile('O', 200, 54, 48, 8, { c: Y }), tile('S', 246, 98, 50, -6), tile('M', 192, 132, 46, 12, { c: C })],
+  // Combien elle mesure ? Une tour penchée et un mètre ruban.
+  estimations: [i('pisa-tower', 180, 86, 112, 0, { c: R }), i('measure-tape', 246, 108, 92, 0, { c: B })],
+  bingo: [ball(63, 150, 40, 38, { c: G }), ball(7, 104, 78, 60, { c: R }), ball(42, 196, 86, 92, { c: B }), ball(18, 268, 142, 56, { c: Y })],
+  // Un journal tamponné « INTOX ».
+  vraifaux: [i('newspaper', 200, 90, 126, -6, { c: S }), stamp(214, 108, 112, -16, { c: RED, edge: 0.03, t: 'INTOX' })],
+  calcul: [i('power-lightning', 112, 60, 56, -12, { c: Y }), i('abacus', 208, 94, 128, -6, { c: O })],
+  // « Un fruit jaune » : trois bananes, toutes pareilles.
+  unisson: [i('banana', 132, 76, 70, -14, { c: Y }), i('banana', 196, 88, 70, -14, { c: Y }), i('banana', 260, 100, 70, -14, { c: Y })],
+  tupreferes: [i('hamburger', 110, 66, 58, -10, { c: O }), M('direction-signs', BR, 0), i('pizza-slice', 272, 146, 52, 14, { c: Y })],
+  // Une main levée et un cocktail.
+  jamais: [i('martini', 116, 64, 60, -12, { c: C }), i('hand', 204, 96, 116, 8, { c: CR })],
+  // La pancarte du juge et un cœur brisé.
+  dix: [i('broken-heart', 112, 68, 58, -12, { c: RED }), scorecard(204, 100, 120, 6, { c: Y, t: '10' })],
+  // Tout le monde pointe le même pion.
+  qui: [i('meeple', 204, 108, 80, 0, { c: O }), i('pointing', 140, 62, 64, 4, { c: CR }), i('pointing', 266, 80, 60, -4, { c: CR, f: true })],
+  opinions: [i('thumb-down', 112, 70, 56, -10, { c: B }), i('megaphone', 206, 88, 120, -10, { c: Y }), i('thumb-up', 272, 140, 52, 10, { c: G })],
+  etsi: [i('rocket', 112, 66, 58, -20, { c: R }), i('vortex', 200, 96, 116, 0, { c: Y }), i('unicorn', 272, 142, 56, 0, { c: P })],
+  confidences: [i('candle-flame', 116, 64, 58, 0, { c: Y }), M('love-letter', P, -8), i('conversation', 274, 142, 50, 6, { c: C })],
   deuxverites: [i('check-mark', 120, 72, 66, -10, { c: G }), i('check-mark', 196, 92, 90, 4, { c: G }), i('cross-mark', 260, 116, 64, 8, { c: R })],
-  action: [L('archery-target', R, -8), M('card-joker', B, 10), Rt('fire', Y, 8)],
-  cap: [L('fire', Y, -8), M('biceps', CR, -8), Rt('chili-pepper', G, 20)],
-  paranoia: [L('two-coins', Y, -10), M('all-seeing-eye', C, 0), Rt('chat-bubble', W, 10)],
-  bouteille: [L('lips', RED, -12), arcs(206, 92, 128, 0, { o: 0.8 }), M('wine-bottle', '#1f8a5a', -40), Rt('champagne-cork', BR, 14)],
-  debats: [L('thumb-up', G, -12), M('public-speaker', Y, 0), Rt('thumb-down', B, 12)],
-  motsinterdits: [L('chat-bubble', W, -8), M('stop-sign', RED, 8), Rt('zipper', Y, 10)],
-  mime: [L('stopwatch', C, -10), M('drama-masks', Y, 0), Rt('hand', CR, 10)],
-  chapeau: [L('scroll-unfurled', Y, -16), M('magic-hat', K, -6), Rt('rabbit', W, 6)],
-  fredonne: [L('headphones', C, -10), M('musical-notes', Y, 0), Rt('pocket-radio', O, 8)],
-  disle: [L('chat-bubble', W, -8), M('theater-curtains', RED, 0), Rt('megaphone', Y, 10)],
-  front: [L('thought-bubble', W, -8), M('vibrating-smartphone', K, -10), Rt('stopwatch', B, 10)],
-  patate: [L('fire', Y, -8), M('sparky-bomb', K, -8), Rt('potato', '#c98b4e', 20)],
-  cinq: [word('3', 104, 70, 64, -12, { c: Y }), M('stopwatch', O, 8), Rt('power-lightning', Y, 12)],
-  petitbac: [L('pencil', Y, -30), tile('B', 204, 88, 100, -8), Rt('checklist', B, 8)],
-  bonmot: [L('chat-bubble', W, -8), tile('D', 172, 88, 82, -8), tile('E', 248, 98, 82, 8, { c: Y })],
-  pendu: [tile('A', 104, 72, 54, -10), gallows(206, 92, 124, 0), Rt('pencil', Y, 20)],
-  motmystere: [tile('M', 96, 84, 56, -6, { c: G, ink: W }), tile('O', 156, 74, 60, 4, { c: Y }), tile('T', 218, 90, 64, -4, { c: '#9aa3b5', ink: W }), tile('S', 272, 130, 54, 10, { c: G, ink: W })],
-  nioui: [word('OUI', 124, 66, 40, -10, { c: G }), word('NON', 214, 110, 48, 6, { c: B }), i('cross-mark', 270, 52, 58, 0, { c: RED })],
-  histoire: [L('castle', S, -6), M('spell-book', O, -4), Rt('dragon-head', G, 8)],
-  duel: [i('revolver', 108, 88, 92, -10, { c: S }), i('power-lightning', 190, 60, 62, 8, { c: O }), i('revolver', 264, 112, 92, 10, { c: S, f: true })],
-  morpion: [word('X', 112, 70, 74, -12, { c: R }), ring(206, 92, 86, 0, { c: Y }), Rt('tic-tac-toe', K, 10)],
-  sequence: [L('brain', P, -8), pads(206, 90, 112, -8), Rt('sound-waves', W, 0)],
-  couleurs: [word('VERT', 116, 66, 36, -10, { c: R }), word('ROUGE', 206, 100, 48, -6, { c: G }), Rt('eyeball', B, 10)],
-  roi: [card('K', '♥', 104, 84, 74, -14), M('queen-crown', Y, 8), card('A', '♠', 270, 140, 58, 14)],
+  // La fléchette en plein dans la cible.
+  action: [i('archery-target', 188, 100, 112, 0, { c: R }), i('dart', 236, 76, 74, 0, { c: Y, f: true })],
+  cap: [i('chili-pepper', 116, 66, 60, -30, { c: G }), i('biceps', 210, 92, 126, -6, { c: CR })],
+  // L'œil qui surveille et le pile ou face.
+  paranoia: [i('all-seeing-eye', 204, 94, 120, 0, { c: C }), i('two-coins', 272, 142, 52, 10, { c: Y })],
+  bouteille: [i('lips', 116, 62, 56, -12, { c: RED }), arcs(206, 92, 128, 0, { o: 0.8 }), i('wine-bottle', 206, 92, 124, -40, { c: '#1f8a5a' })],
+  // L'orateur et le marteau du juge.
+  debats: [i('gavel', 116, 62, 60, -14, { c: BR }), i('public-speaker', 210, 92, 126, 0, { c: Y })],
+  motsinterdits: [i('stop-sign', 206, 90, 124, 8, { c: RED }), i('zipper', 272, 142, 54, 10, { c: Y })],
+  // Le mime en pleine pose, le réveil des 60 secondes.
+  mime: [i('alarm-clock', 116, 62, 56, -12, { c: CR }), i('body-balance', 210, 96, 124, 0, { c: Y })],
+  // Les billets des noms s'envolent du chapeau.
+  chapeau: [i('ticket', 124, 64, 52, -24, { c: Y }), i('ticket', 166, 40, 38, 18, { c: P }), i('magic-hat', 214, 100, 118, -6, { c: K })],
+  fredonne: [i('headphones', 114, 64, 58, -10, { c: C }), i('musical-notes', 206, 96, 116, 0, { c: Y })],
+  // Les masques sur la scène.
+  disle: [i('theater-curtains', 200, 96, 122, 0, { c: RED }), i('drama-masks', 200, 106, 70, -6, { c: Y })],
+  front: [i('thought-bubble', 112, 60, 56, -8, { c: C }), i('vibrating-smartphone', 204, 96, 118, -10, { c: K })],
+  // Une patate brûlante, tenue avec un gant de cuisine.
+  patate: [i('cooking-glove', 248, 122, 88, 18, { c: R }), i('potato', 196, 94, 96, 40, { c: '#c98b4e' }), i('heat-haze', 170, 36, 40, -10, { c: Y }), i('heat-haze', 222, 40, 34, 8, { c: Y })],
+  cinq: [i('lightning-trio', 114, 64, 62, -8, { c: Y }), i('stopwatch', 210, 92, 124, 8, { c: O })],
+  // La feuille du Petit bac et le sablier.
+  petitbac: [sheet(194, 100, 130, -6, { c: W, t: 'B' }), i('hourglass', 272, 138, 52, 12, { c: O })],
+  // La bombe du Bon Mot et ses lettres « DE… ».
+  bonmot: [bubble(116, 62, 80, -8, { c: W, t: 'DE…' }), i('sparky-bomb', 222, 102, 112, -6, { c: K })],
+  pendu: [gallows(164, 80, 122, 0), blanks(244, 144, 100, 0, { c: Y, t: '_A_E' })],
+  // La grille de couleurs, dernière ligne trouvée.
+  motmystere: [wgrid(198, 98, 136, -6, { rows: ['xyxxg', 'gxyxg', 'ggggg'] })],
+  // Deux panneaux d'interdiction : « OUI » et « NON ».
+  nioui: [ban(150, 72, 76, -12, { c: RED, t: 'OUI' }), ban(234, 104, 96, 8, { c: RED, t: 'NON' })],
+  histoire: [i('castle', 110, 66, 58, -6, { c: S }), M('spell-book', O, -4), i('dragon-head', 272, 146, 52, 8, { c: G })],
+  duel: [i('revolver', 110, 92, 90, -10, { c: S }), i('revolver', 254, 112, 90, 10, { c: S, f: true }), burst(184, 60, 72, -8, { c: O, t: 'PAN !' })],
+  // Grille du morpion et jetons du 4 en ligne.
+  morpion: [token(116, 60, 40, 0, { c: Y }), ttt(200, 94, 116, -6, { c: K }), token(272, 140, 46, 0, { c: R })],
+  sequence: [simon(194, 100, 168, 0, { c: W })],
+  couleurs: [word('VERT', 116, 66, 36, -10, { c: R }), word('ROUGE', 206, 100, 48, -6, { c: G }), i('eyeball', 272, 146, 52, 10, { c: B })],
+  // La couronne et la coupe du roi.
+  roi: [i('jeweled-chalice', 118, 74, 66, -10, { c: C }), i('crown', 212, 88, 128, 6, { c: Y })],
   plusmoins: [card('7', '♦', 160, 92, 110, -8), arrow(242, 64, 44, 0, { c: G }), arrow(250, 136, 44, 180, { c: Y })],
-  bus: [card('Q', '♣', 104, 72, 62, -14), M('bus', Y, -4), card('3', '♥', 270, 142, 50, 12)],
-  loup: [L('moon', Y, 0), M('werewolf', S, 0), Rt('pine-tree', G, 0)],
-  roue: [L('fire', Y, -10), wheel(206, 90, 124, 18), Rt('perspective-dice-six-faces-random', B, 15)],
-  doigt: [L('meeple-group', O, 0), M('finger-print', C, -8), Rt('queen-crown', Y, 12)],
-  outils: [L('perspective-dice-six-faces-random', B, -15), M('swiss-army-knife', RED, -10), Rt('coinflip', Y, 10)],
+  bus: [i('bus-stop', 116, 64, 58, 0, { c: B }), i('bus', 212, 94, 128, -4, { c: Y })],
+  loup: [i('moon', 110, 66, 58, 0, { c: Y }), M('werewolf', S, 0), i('pine-tree', 272, 146, 52, 0, { c: G })],
+  roue: [wheel(214, 90, 116, 0)],
+  // Le doigt posé sur l'écran et ses ondes.
+  doigt: [ripples(204, 94, 136, 0, { c: Y, edge: 0.03 }), i('finger-print', 204, 94, 86, -8, { c: C })],
+  outils: [i('swiss-army-knife', 118, 62, 60, -20, { c: RED }), i('toolbox', 212, 96, 118, 0, { c: O })],
 };

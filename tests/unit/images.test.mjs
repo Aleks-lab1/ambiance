@@ -40,6 +40,18 @@ const have = new Set(readdirSync(new URL('scripts/images/icons/', ROOT)));
 const missing = [];
 for (const [id, items] of Object.entries(SCENES)) for (const it of items) if (it.k === 'i' && !have.has(it.n + '.svg')) missing.push(`${id} : ${it.n}`);
 check(!missing.length, 'toutes les silhouettes des compositions sont dans scripts/images/icons/', missing);
+// Chaque jeu a son propre dessin (demande de l'utilisateur : « trop de designs qui se répètent ») : une silhouette
+// (i('nom')) ou un dessin de gen-images.mjs (tuile, carte, roue…) ne sert qu'à un seul jeu.
+const owner = new Map(), shared = [];
+for (const [id, items] of Object.entries(SCENES)) {
+  for (const motif of new Set(items.map((it) => (it.k === 'i' ? it.n : it.k)))) {
+    if (owner.has(motif)) shared.push(`${motif} : ${owner.get(motif)} et ${id}`); else owner.set(motif, id);
+  }
+}
+check(!shared.length, `aucun dessin repris d'un jeu à l'autre (${owner.size} motifs pour ${ids.length} jeux)`, shared);
+const used = new Set([...owner.keys()].map((m) => m + '.svg'));
+const unused = [...have].filter((f) => f.endsWith('.svg') && !used.has(f));
+check(!unused.length, 'aucune silhouette inutilisée dans scripts/images/icons/', unused);
 check(have.has('CREDITS.md'), 'crédits des silhouettes game-icons.net (CC BY 3.0) présents');
 check(existsSync(new URL('scripts/images/emoji/LICENSE', ROOT)), 'licence de l\'emoji Fluent de la main du 4 en ligne (MIT) présente');
 // Icônes de l'interface : chaque emoji de la table a son dessin.
