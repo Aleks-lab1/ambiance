@@ -43,6 +43,10 @@ const L = (n, c, r = -12, o = {}) => i(n, 110, 66, 58, r, { c, ...o });
 const Rt = (n, c, r = 12, o = {}) => i(n, 272, 146, 52, r, { c, ...o });
 
 export const SCENES = {
+  // Le radeau poussé par son nuage vert, vers le drapeau à damier.
+  radeaux: [i('dust-cloud', 112, 72, 64, -8, { c: G }), i('raft', 206, 92, 126, -8, { c: O }), i('checkered-flag', 272, 142, 52, 10, { c: K })],
+  // Le coureur lancé, ses baskets et la ligne d'arrivée.
+  course: [i('finish-line', 116, 64, 60, -6, { c: R }), i('sprint', 206, 92, 126, -4, { c: B }), i('running-shoe', 272, 144, 52, 10, { c: V })],
   // Tous pareils (c'est le jeu) : un bonhomme en pousse un autre, les autres flânent derrière.
   foule: [blob(118, 70, 58, { pose: 'walk' }), blob(158, 54, 44, { pose: 'stand', look: 0.6 }), blob(180, 108, 112, { pose: 'push' }), blob(246, 128, 84, { pose: 'down', fall: 0.42 })],
   // La palette et son pinceau.

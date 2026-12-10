@@ -37,9 +37,9 @@ export const GAMES = [
     load: () => import('./imposteur.js'),
   },
   {
-    id: 'foule', name: 'Dans la foule', emoji: '👥', colors: ['#5b6cff', '#22c1c3'], new: true,
+    id: 'foule', name: 'Dans la foule', emoji: '👥', colors: ['#5b6cff', '#22c1c3'],
     desc: 'Sur la télé, une foule de bonshommes tous pareils. Pilote le tien en secret avec ton téléphone… et pousse les autres !',
-    tags: ['rapide', 'bluff'], players: '2-12', badges: ['Nouveau'],
+    tags: ['rapide', 'bluff'], players: '2-12',
     rules: [
       '<b>Se joue en TV Mode :</b> la télé (ou un ordinateur) affiche une place pleine de bonshommes qui se promènent. Chaque téléphone devient une manette : un joystick pour marcher et un bouton « Pousser ».',
       'Chaque joueur pilote <b>un</b> des bonshommes, mais personne ne sait lequel ! Au départ, bouge un peu pour te retrouver… sans te faire repérer. Les autres sont des passants pilotés par l\'ordinateur.',
@@ -50,6 +50,36 @@ export const GAMES = [
     onlineOnly: true, // n'existe qu'en ligne : pas dans « Local »
     tvOnly: true, // se joue uniquement en TV Mode (la télé fait tourner la partie)
     load: () => import('./enligne.js').then((m) => m.launcher('foule', { tv: true })),
+  },
+  {
+    id: 'radeaux', name: 'La course des radeaux', emoji: '🛶', colors: ['#2aa7e8', '#83d9cd'], new: true,
+    desc: 'En équipe sur un radeau : glissez autour du bord, pétez pour avancer, évitez les piques et arrivez les premiers !',
+    tags: ['equipes', 'rapide'], players: '1-16', badges: ['Nouveau'],
+    rules: [
+      '<b>Se joue en TV Mode :</b> la télé montre une course de radeaux vue de dessus, une colonne par radeau. Chaque téléphone devient une manette.',
+      'Avant la course, <b>le chef forme les équipes</b> : combien de radeaux (1 à 4), qui va sur quel radeau (jusqu\'à 4 joueurs par radeau), ou « Mélanger au hasard ». Seul, on fait un radeau tout seul.',
+      'Chaque joueur est un hippo sur le bord du radeau. Glisse à gauche ou à droite pour faire le tour du bord, et <b>maintiens « Péter »</b> : le pet pousse le radeau vers l\'autre côté. Pour avancer, mets-toi à l\'arrière !',
+      'Tes fesses rougissent pendant que tu pètes : <b>toutes rouges, tu es bloqué</b> le temps qu\'elles reprennent leur couleur. À plusieurs, relayez-vous et poussez ensemble.',
+      'Sur le parcours : bouées et rouleaux à piques, croix qui tourne, plaques à clous, rondin qui va et vient, demi-anneau, portes de barrières, toboggans au courant fort. <b>Une pique touchée, et le radeau éclate</b> : il revient au dernier point de passage.',
+      'Le premier radeau qui passe la ligne d\'arrivée gagne. Les autres ont encore 45 secondes pour finir, puis podium des équipes (3, 2 et 1 points à chaque joueur des 3 premières).',
+    ],
+    onlineOnly: true, // n'existe qu'en ligne : pas dans « Local »
+    tvOnly: true, // se joue uniquement en TV Mode (la télé fait tourner la partie)
+    load: () => import('./enligne.js').then((m) => m.launcher('radeaux', { tv: true })),
+  },
+  {
+    id: 'course', name: 'La Grande Course', emoji: '🏃', colors: ['#ff7a45', '#ffb020'], new: true,
+    desc: 'Sur la télé, chacun son couloir : tape le plus vite possible sur ton téléphone pour faire courir ton bonhomme !',
+    tags: ['rapide'], players: '2-16', badges: ['Nouveau'],
+    rules: [
+      '<b>Se joue en TV Mode :</b> la télé montre une piste avec un couloir par joueur et les bonshommes mous de Dans la foule (une couleur chacun).',
+      'Au « Partez ! », <b>tape le plus vite possible</b> sur le gros bouton de ton téléphone : chaque tape fait courir ton bonhomme un peu plus vite. Arrête de taper, il ralentit.',
+      '<b>Faux départ :</b> taper avant « Partez ! » fait glisser ton bonhomme, qui repart en retard.',
+      'Les 3 premiers de chaque manche gagnent 3, 2 et 1 points. Après le premier arrivé, les autres ont encore 10 secondes. 3 manches (réglable), puis podium.',
+    ],
+    onlineOnly: true, // n'existe qu'en ligne : pas dans « Local »
+    tvOnly: true, // se joue uniquement en TV Mode (la télé fait tourner la partie)
+    load: () => import('./enligne.js').then((m) => m.launcher('course', { tv: true })),
   },
   {
     id: 'quiaecrit', name: 'Qui a écrit ça ?', emoji: '🕵️‍♀️', colors: ['#8e2de2', '#4a00e0'],

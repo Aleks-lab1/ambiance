@@ -25,7 +25,7 @@ run(async () => {
   await page.locator('.toggle-row', { hasText: 'Mode sans parler' }).click(); await W(100);
   await page.locator('.modal .btn', { hasText: 'Fermer' }).click(); await W(500);
   check(await localCount() === all - 15, 'accueil : la case Local annonce 15 jeux de moins', await localCount());
-  check(/47 jeux/.test(await page.locator('.silent-bar').innerText()), 'accueil : bandeau « Mode sans parler » (47 jeux en tout)');
+  check(/49 jeux/.test(await page.locator('.silent-bar').innerText()), 'accueil : bandeau « Mode sans parler » (49 jeux en tout)');
   check(JSON.parse(await page.evaluate(() => localStorage.getItem('ambiance:settings'))).silent === true, 'le réglage est mémorisé');
   await shot(page, 'silent-home');
   // Écran Local (même page, sans rechargement : le test remet les réglages à chaque chargement).

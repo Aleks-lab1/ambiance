@@ -108,6 +108,26 @@ run(async () => {
   check(await until(tv2, async () => { const g = await hostGs(); return g && g.input && Object.entries(g.input).some(([p, v]) => (!cpid || p === cpid) && v.d === 0); }, 15000), 'la manette de Chloé arrive à la télé (vers la droite), par le réseau');
   await chloe.mouse.up();
 
+  // ---- La course des radeaux (TV Mode, temps réel, équipes) : la chef lance la course, la jauge arrive en message privé ----
+  await chloe.getByRole('button', { name: 'Menu de la partie' }).click(); await W(chloe, 300);
+  await chloe.getByRole('button', { name: 'Retour au salon' }).click();
+  await chloe.waitForSelector('.sal-jeux', { timeout: 15000 });
+  await salon.lancer(chloe, 'La course des radeaux');
+  await chloe.getByRole('button', { name: "C'est parti !" }).waitFor({ timeout: 15000 });
+  const vuDavid = await until(david, async () => /Tu es dans l'équipe/.test(await txt(david)), 15000);
+  // Bob (parti) compte encore pendant son délai de grâce : 2 ou 3 radeaux selon le moment.
+  check(vuDavid && await tv2.locator('.rdx-tv-team').count() >= 2,
+    'radeaux : la chef forme les équipes, David et la télé les voient', [vuDavid, await tv2.locator('.rdx-tv-team').count(), (await txt(david)).slice(0, 200)]);
+  await chloe.getByRole('button', { name: "C'est parti !" }).click();
+  await tv2.waitForSelector('.rdx-tv:not(.hidden) canvas.rdx-cv', { timeout: 15000 });
+  await david.waitForSelector('.rdx-pad:not(.hidden) .rdx-pet', { timeout: 15000 });
+  check(await until(tv2, async () => { const g = await hostGs(); return g && g.phase === 'course'; }, 15000), 'radeaux : la course part sur la télé');
+  const pet = await david.locator('.rdx-pet').boundingBox();
+  await david.mouse.move(pet.x + pet.width / 2, pet.y + pet.height / 2); await david.mouse.down();
+  const jauge = () => david.locator('.rdx-pet').evaluate((e) => Number(e.style.getPropertyValue('--rdx-k')) || 0);
+  check(await until(david, async () => (await jauge()) > 0.2, 15000), 'radeaux : David pète, sa jauge revient de la télé sur son téléphone (message privé)', await jauge());
+  await david.mouse.up();
+
   // ---- La télé ferme le salon ----
   await tv2.locator('.tv-head button[aria-label="Fermer la télé"]').click(); await W(tv2, 300);
   await tv2.locator('.modal .btn', { hasText: 'Quitter' }).click();

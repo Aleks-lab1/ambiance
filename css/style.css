@@ -2050,6 +2050,104 @@ body.tv-mode #toasts { top: auto; bottom: 24px; font-size: clamp(15px, 1.2vw, 26
   .fp-push { width: 116px; height: 116px; }
 }
 
+/* ---------- La Grande Course (TV Mode) : js/online/course.js ---------- */
+.gc-pad { display: flex; flex-direction: column; gap: 10px; min-height: calc(100dvh - 120px); user-select: none; -webkit-user-select: none; }
+.gc-avatar { width: 66px; height: 66px; flex: none; }
+.gc-who { margin: 0; font-weight: 700; font-size: 14px; line-height: 1.3; }
+.gc-tap { --gc: #ff8fb4; --gc-d: #c2577d; position: relative; flex: 1; min-height: 220px; margin-bottom: 8px; border: 0; border-radius: 34px; touch-action: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; cursor: pointer; color: #fff; font: inherit;
+  background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, .55), transparent 45%), var(--gc); box-shadow: 0 10px 0 var(--gc-d), 0 14px 24px rgba(40, 20, 60, .25);
+  -webkit-tap-highlight-color: transparent; transition: transform .06s, box-shadow .06s, filter .2s; }
+.gc-label { font-family: Fredoka, system-ui, sans-serif; font-weight: 700; font-size: clamp(34px, 11vw, 64px); line-height: 1.05; text-align: center; padding: 0 12px;
+  -webkit-text-stroke: 2px rgba(40, 20, 60, .45); paint-order: stroke fill; }
+.gc-count { font-weight: 900; font-size: 20px; opacity: .9; font-variant-numeric: tabular-nums; min-height: 1.2em; }
+.gc-tap.hit { animation: gc-hit .12s ease; }
+.gc-tap:active { transform: translateY(8px); box-shadow: 0 2px 0 var(--gc-d), 0 4px 10px rgba(40, 20, 60, .25); }
+.gc-tap[data-state="wait"] { filter: saturate(.35) brightness(1.05); }
+.gc-tap[data-state="off"] { filter: grayscale(.6); opacity: .7; cursor: default; }
+.gc-tap[data-state="off"] .gc-label { font-size: clamp(24px, 8vw, 40px); }
+@keyframes gc-hit { 50% { transform: translateY(8px) scale(.985); box-shadow: 0 2px 0 var(--gc-d), 0 4px 10px rgba(40, 20, 60, .25); } }
+.gc-board { position: absolute; left: 0; right: 0; top: 11%; margin: 0 auto; width: min(76%, 30em); max-height: 80%; overflow: hidden; padding: .8em 1.2em 1em;
+  background: rgba(255, 255, 255, .95); border-radius: 1.2em; box-shadow: 0 .4em 1.6em rgba(40, 20, 80, .3); animation: pop .4s ease; }
+.gc-board h2 { margin: 0 0 .4em; text-align: center; font-size: 1.4em; color: #2b1f45; }
+.gc-board ol { list-style: none; margin: 0; padding: 0; display: grid; gap: .25em; }
+.gc-board li { display: grid; grid-template-columns: 3em minmax(0, 1fr) auto 3em; align-items: center; gap: .5em; padding: .25em .6em; border-radius: .7em; font-weight: 800; color: #2b1f45;
+  background: color-mix(in srgb, var(--c) 28%, #fff); }
+.gc-board li .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gc-board li .tm { font-variant-numeric: tabular-nums; opacity: .8; }
+.gc-board li .pt { text-align: right; color: #137a43; }
+
+/* ---------- La course des radeaux (TV Mode) : js/online/radeaux.js, dessin dans js/radeaux-art.js ---------- */
+/* Équipes (téléphone) : le chef touche un joueur pour le changer d'équipe. */
+.rdx-equipes { display: flex; flex-direction: column; gap: 12px; }
+.rdx-thead { font-weight: 800; font-size: 15px; line-height: 1.35; }
+.rdx-teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.rdx-team { --eq: #ef4b4b; --eq-d: #b52a2a; border-radius: 18px; overflow: hidden; background: var(--card); border: 2px solid color-mix(in srgb, var(--eq) 45%, transparent); box-shadow: var(--shadow); }
+.rdx-team.mine { border-color: var(--eq); box-shadow: 0 0 0 3px color-mix(in srgb, var(--eq) 30%, transparent), var(--shadow); }
+.rdx-team-h { display: flex; justify-content: space-between; align-items: center; padding: 7px 12px; background: var(--eq); color: #fff; font-weight: 900; }
+.rdx-team-h small { font-weight: 800; opacity: .85; }
+.rdx-team-p { display: flex; flex-direction: column; gap: 6px; padding: 8px; }
+.rdx-chip { display: flex; align-items: center; gap: 8px; padding: 5px 10px 5px 5px; border-radius: 999px; background: var(--card2); border: 1px solid var(--line);
+  font: inherit; font-weight: 800; color: var(--text); text-align: left; min-height: 40px; }
+button.rdx-chip { cursor: pointer; }
+button.rdx-chip:active { transform: scale(.97); }
+.rdx-chip.me { background: color-mix(in srgb, var(--eq) 16%, var(--card)); }
+.rdx-chip > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rdx-move { color: var(--muted); font-size: 18px; }
+.rdx-tete { width: 32px; height: 32px; flex: none; display: block; }
+.rdx-tete svg { width: 100%; height: 100%; display: block; }
+.rdx-ttools { display: flex; flex-direction: column; gap: 10px; }
+/* Manette (téléphone) : à gauche on glisse autour du radeau, à droite on pète (le bouton rougit avec la jauge). */
+.rdx-pad { --eq: #ef4b4b; display: flex; flex-direction: column; gap: 10px; min-height: calc(100dvh - 120px); user-select: none; -webkit-user-select: none; }
+.rdx-top { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 18px; background: color-mix(in srgb, var(--eq) 14%, var(--card)); border: 2px solid color-mix(in srgb, var(--eq) 40%, transparent); }
+.rdx-face { width: 60px; height: 60px; flex: none; }
+.rdx-who { font-weight: 900; font-size: 15px; line-height: 1.25; }
+.rdx-status { margin: 0; font-weight: 700; font-size: 14px; line-height: 1.3; color: var(--muted); }
+.rdx-ctrl { margin-top: auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding-bottom: 6px; touch-action: none; }
+.rdx-ctrl.wait .rdx-pet { filter: grayscale(.7); opacity: .6; }
+.rdx-ctrl.done { opacity: .45; pointer-events: none; }
+.rdx-stick { position: relative; height: min(48vh, 280px); min-height: 170px; border-radius: 26px; touch-action: none; cursor: grab;
+  background: repeating-linear-gradient(90deg, rgba(42, 167, 232, .07) 0 16px, transparent 16px 32px), var(--card2); border: 2px dashed var(--line); }
+.rdx-base { position: absolute; left: 50%; top: 50%; width: min(150px, calc(100% - 8px)); height: 70px; transform: translate(-50%, -50%); border-radius: 999px; pointer-events: none;
+  background: linear-gradient(90deg, rgba(42, 167, 232, .22), rgba(255, 255, 255, .9) 50%, rgba(42, 167, 232, .22)); border: 3px solid rgba(42, 167, 232, .4); }
+.rdx-knob { position: absolute; left: calc(50% - 29px); top: 3px; width: 58px; height: 58px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #ffd9bf 40%, #f5a97a);
+  box-shadow: 0 5px 12px rgba(160, 80, 30, .35); transition: transform .12s ease-out; }
+.rdx-stick.on .rdx-knob { transition: none; }
+.rdx-hint { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 13px; font-weight: 800; color: var(--muted); pointer-events: none; }
+.rdx-stick.on .rdx-hint { opacity: 0; }
+.rdx-pet { --rdx-j: #86b030; --rdx-k: 0; position: relative; height: min(48vh, 280px); min-height: 170px; border: 0; border-radius: 26px; color: #fff; font: inherit; touch-action: none; cursor: pointer;
+  background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, .5), transparent 45%), linear-gradient(160deg, color-mix(in srgb, var(--rdx-j) 70%, #9de111), var(--rdx-j));
+  box-shadow: 0 9px 0 color-mix(in srgb, var(--rdx-j) 60%, #1d2a10), 0 14px 22px rgba(30, 40, 20, .25); transition: transform .06s, box-shadow .06s; -webkit-tap-highlight-color: transparent; }
+.rdx-pet.on { transform: translateY(7px); box-shadow: 0 2px 0 color-mix(in srgb, var(--rdx-j) 60%, #1d2a10), 0 4px 10px rgba(30, 40, 20, .25); }
+.rdx-pet.bloque { animation: rdx-bloque .35s ease-in-out infinite alternate; }
+@keyframes rdx-bloque { to { transform: translateX(4px); } }
+.rdx-pet-in { display: flex; flex-direction: column; align-items: center; gap: 4px; font-family: Fredoka, system-ui, sans-serif; font-weight: 700; font-size: clamp(26px, 8vw, 40px);
+  -webkit-text-stroke: 1.5px rgba(30, 40, 20, .45); paint-order: stroke fill; }
+.rdx-pet-in .ic { font-size: 1.3em; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .rdx-pad { min-height: calc(100dvh - 80px); }
+  .rdx-stick, .rdx-pet { height: 52vh; min-height: 140px; }
+}
+/* Télé : une colonne par radeau (le classement de côté est caché : toute la largeur pour les colonnes). */
+.tv-main:has(.rdx-tv-root) { grid-template-columns: minmax(0, 1fr); }
+.tv-main:has(.rdx-tv-root) .tv-side { display: none; }
+.rdx-tv-root { display: flex; flex-direction: column; min-height: 0; }
+.rdx-tv { position: relative; flex: 1; min-height: 0; border-radius: 1.2em; overflow: hidden; background: #f88a3f; box-shadow: var(--shadow); }
+.rdx-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.rdx-tv .foule-hud { top: auto; bottom: 1.6em; justify-content: center; }
+.rdx-tv .fh-time { margin-left: 0; }
+.rdx-tv-eq { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6em; text-align: center; }
+.rdx-tv-eq h1 { margin: 0; font-size: 2.4em; }
+.rdx-tv-sub, .rdx-tv-tip { margin: 0; font-weight: 800; font-size: 1.15em; color: var(--muted); }
+.rdx-tv-tip { font-size: 1em; max-width: 46em; }
+.rdx-tv-cols { display: flex; gap: 1em; justify-content: center; width: 100%; }
+.rdx-tv-team { --eq: #ef4b4b; flex: 1; max-width: 15em; border-radius: 1em; overflow: hidden; background: var(--card); box-shadow: var(--shadow); }
+.rdx-tv-team-h { padding: .45em .8em; background: var(--eq); color: #fff; font-weight: 900; font-size: 1.2em; }
+.rdx-tv-team-p { display: flex; flex-direction: column; gap: .4em; padding: .6em; min-height: 6em; }
+.rdx-tv-p { display: flex; align-items: center; gap: .5em; font-weight: 800; font-size: 1.1em; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rdx-tv-p .rdx-tete { width: 2em; height: 2em; }
+.rdx-tv-vide { color: var(--muted); font-weight: 700; margin: auto; }
+
 /* ---------- Choix du thème (Quiz) : themeGrid de js/common.js ---------- */
 .theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .theme-tile { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; text-align: left; min-height: 58px;

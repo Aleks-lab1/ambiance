@@ -29,7 +29,8 @@ function mix(a, b, k) {
   const A = p(a), B = p(b);
   return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join('');
 }
-const tint = (base) => ({ base, light: mix(base, '#ffffff', 0.6), dark: mix(base, '#3a1a2e', 0.4), line: mix(base, '#2a0f1f', 0.66) });
+/** Les 4 teintes d'un bonhomme à partir d'une couleur (aussi pour La Grande Course : une couleur par joueur). */
+export const tint = (base) => ({ base, light: mix(base, '#ffffff', 0.6), dark: mix(base, '#3a1a2e', 0.4), line: mix(base, '#2a0f1f', 0.66) });
 /** Couleur des bonshommes, une par manche (tout le monde a la même pendant une manche). */
 export const PALETTES = [
   { name: 'roses', base: '#FF8FB4', light: '#FFD3E2', dark: '#C2577D', line: '#7A3350' },
@@ -49,9 +50,9 @@ function paths() {
   return P;
 }
 
-/** Dégradés d'une couleur (dans le repère 100 × 100 du bonhomme). */
+/** Dégradés d'une couleur (dans le repère 100 × 100 du bonhomme) : numéro de PALETTES, ou teintes données (tint). */
 export function palette(ctx, idx) {
-  const c = PALETTES[((idx % PALETTES.length) + PALETTES.length) % PALETTES.length];
+  const c = typeof idx === 'object' && idx ? idx : PALETTES[((idx % PALETTES.length) + PALETTES.length) % PALETTES.length];
   const lin = (x0, y0, x1, y1, mid = 0.55) => {
     const g = ctx.createLinearGradient(x0, y0, x1, y1);
     g.addColorStop(0, c.light); g.addColorStop(mid, c.base); g.addColorStop(1, c.dark); return g;

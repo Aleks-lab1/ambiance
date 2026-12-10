@@ -1,0 +1,463 @@
+// La course des radeaux (2D, vue de dessus, TV Mode) : la logique, sans dessin ni réseau (testable partout).
+// Chaque équipe a SA ligne de course : une copie du même parcours, où son radeau est seul (les radeaux ne se touchent
+// jamais). Les obstacles bougent avec le temps du monde, le même pour toutes les lignes.
+// Les règles du radeau sont celles du radeau 3D (js/radeau/, docs/fart-together/SPEC.md), sans rien inventer :
+// - chaque joueur est sur le bord, tourné vers le centre ; le joystick le fait GLISSER le long du bord (gauche / droite) ;
+// - il PÈTE en maintenant son bouton : poussée continue à sa place, vers le centre ; ses fesses rougissent (jauge) ;
+//   entièrement rouges = bloqué jusqu'au retour de leur couleur ;
+// - le poids des joueurs décale le centre de gravité : une poussée qui n'y passe pas fait tourner le radeau ;
+// - l'eau freine (eau.resistance) ; sur les toboggans, le courant emporte le radeau ;
+// - piques touchées (radeau ou hippo) = éclatement, puis retour au dernier point de passage (une mort).
+// Chiffres : ceux du radeau 3D (js/radeau/config.js), lus ici ; ce qui est propre à la 2D est dans REGLAGES (PROVISOIRE).
+// Repère : celui du chemin du radeau 3D (js/radeau/chemin.js) : x = gauche quand on regarde vers +z, cap 0 = +z,
+// d = décalage (+ = à gauche). Vu de dessus, +z est en haut de l'écran et +x à GAUCHE.
+import { creerChemin } from './radeau/chemin.js';
+import { CONFIG as C3D } from './radeau/config.js';
+
+export const REGLAGES = {
+  pas: 1 / 60,                 // pas de la physique (s)
+  radeau: {
+    rayon: C3D.radeau.forme.tube.exterieur, // 1,6 m : le tube turquoise, ce qui touche les berges et les piques
+    masse: C3D.radeau.masse,   // 160 kg
+    rayonMasse: C3D.radeau.rayon, // 1,5 m : rayon du disque qui porte la masse (inertie)
+  },
+  joueurs: { ...C3D.joueurs }, // place 1,4 m, masse 60 kg, vitesseGlisse 2,5 m/s, zoneMorte 0,2, max 4
+  pets: { ...C3D.pets },       // force 290 N × puissance 2,35, vidange 3 s, récupération 1,5 s
+  eau: {
+    trainee: C3D.eau.traineeDeplacement * C3D.eau.resistance, // freinage en glisse (par seconde)
+    traineeRotation: C3D.eau.traineeRotation * C3D.eau.resistance,
+    courant: C3D.eau.courant.vitesse, entrainement: C3D.eau.courant.entrainement,
+  },
+  hippo: { rayon: C3D.obstacles.hippo.rayon, bord: C3D.radeau.forme.tube.exterieur - C3D.personnages.piedsBord }, // 0,34 m, à 1,53 m du centre
+  murs: { rebond: 0.15 },      // PROVISOIRE : part de la vitesse qui rebondit sur une berge
+  choc: { vitesseMin: C3D.sons.choc.vitesseMin, pause: C3D.sons.choc.pause },
+  explosion: C3D.obstacles.explosion.duree, // 1,8 s d'éclatement avant le retour au dernier point
+  retombe: 0.7,                // PROVISOIRE : le radeau retombe dans l'eau au dernier point (s)
+  stale: 2.6,                  // manette sans nouvelles depuis 2,6 s : tout relâché
+  apres: 45,                   // PROVISOIRE : après le premier arrivé, les autres ont encore 45 s
+  max: 600,                    // une course dure au plus 10 min
+};
+const R = REGLAGES;
+const RAD = Math.PI / 180;
+const TOUR = Math.PI * 2;
+const ecart = (a) => ((a + Math.PI) % TOUR + TOUR) % TOUR - Math.PI;
+
+// ---------------------------------------------------------------------------------------------------
+// Le parcours (nouveau, court, pensé pour la course : ≈ 2 à 3 min seul). Tout PROVISOIRE.
+// Les obstacles sont ceux du radeau 3D qui se lisent bien de dessus (choix de l'utilisateur) ; le pendule devient un
+// rondin à piques qui va et vient d'une berge à l'autre.
+const MORCEAUX = [
+  { droit: 14, largeur: 9 },                     // 0 : bassin de départ
+  { droit: 6, largeur: 9 },                      // 1
+  { virage: 30, rayon: 16 },                     // 2 : à gauche
+  { droit: 22 },                                 // 3 : slalom de 3 bouées
+  { virage: -30, rayon: 16, largeur: 7.5 },      // 4 : à droite
+  { droit: 14 },                                 // 5 : couloir de rouleaux à piques des deux côtés
+  { droit: 8 },                                  // 6 : point 1
+  { droit: 4, largeur: 9, toboggan: 0.5 },       // 7 : toboggan (le courant emporte le radeau)
+  { virage: -35, rayon: 18, toboggan: 0.5 },     // 8
+  { droit: 22, toboggan: 0.5 },                  // 9 : deux bouées dans le courant
+  { virage: 35, rayon: 18, toboggan: 0.5 },      // 10
+  { droit: 6, largeur: 12 },                     // 11 : grand bassin calme
+  { droit: 18, largeur: 12 },                    // 12 : croix qui tourne
+  { droit: 8, largeur: 7.5 },                    // 13 : point 2
+  { droit: 6, largeur: 12 },                     // 14 : lagune
+  { droit: 22, largeur: 12 },                    // 15 : îlots et plaques à clous
+  { droit: 6, largeur: 10 },                     // 16
+  { droit: 14, largeur: 10 },                    // 17 : rondin qui va et vient
+  { virage: 30, rayon: 18, largeur: 7.5 },       // 18
+  { droit: 8 },                                  // 19 : point 3
+  { droit: 4, largeur: 8 },                      // 20
+  { droit: 16, largeur: 8 },                     // 21 : demi-anneau qui tourne
+  { droit: 6, largeur: 7 },                      // 22
+  { droit: 24, largeur: 7 },                     // 23 : deux portes de barrières (on attend entre les deux)
+  { virage: -30, rayon: 18, largeur: 8, toboggan: 0.5 }, // 24 : sprint final
+  { droit: 18, toboggan: 0.5 },                  // 25 : deux bouées
+  { droit: 16, largeur: 9 },                     // 26 : arrivée, puis eau calme
+];
+const S = [];
+{ let s = 0; for (const m of MORCEAUX) { S.push(s); s += m.droit != null ? m.droit : Math.abs(m.virage) * RAD * m.rayon; } S.push(s); }
+
+/** Points de passage (s, m) : départ, 3 points, arrivée. */
+const DEPART = 5;
+const POINTS = [S[6] + 4, S[13] + 4, S[19] + 4];
+const ARRIVEE = S[26] + 5;
+
+// Le radeau fait 1,6 m de rayon, 1,87 m avec les hippos (qui éclatent aussi sur les piques) : les passages sont réglés
+// pour ça (marges notées à côté). Tout PROVISOIRE.
+const OBSTACLES = [
+  // Section 1 : slalom de bouées (2,3 m libres à côté de chaque bouée), couloir de rouleaux (2,6 m libres au milieu).
+  { type: 'bouee', s: S[3] + 2, d: 2 },
+  { type: 'bouee', s: S[3] + 11, d: -2 },
+  { type: 'bouee', s: S[3] + 20, d: 2 },
+  { type: 'rouleaux', s0: S[5] + 1, s1: S[5] + 13, cote: 1 },
+  { type: 'rouleaux', s0: S[5] + 1, s1: S[5] + 13, cote: -1 },
+  // Section 2 : deux bouées dans le courant, puis une croix décalée à droite dans le grand bassin (on passe à gauche
+  // en longeant le bord, ou entre deux bras au bon moment).
+  { type: 'bouee', s: S[9] + 4, d: 2.4 },
+  { type: 'bouee', s: S[9] + 18, d: -2.4 },
+  { type: 'croix', s: S[12] + 9, d: -2.4, vitesse: 20, sens: 1 },
+  // Section 3 : lagune (îlots qui poussent, plaques à clous en face : on se faufile), puis le rondin qui va et vient.
+  { type: 'ilot', s: S[15] + 3, d: -3.6, long: 4.2, large: 3.6 },
+  { type: 'plaque', s: S[15] + 3, cote: 1 },
+  { type: 'ilot', s: S[15] + 13, d: 3.6, long: 4.2, large: 3.6 },
+  { type: 'plaque', s: S[15] + 13, cote: -1, phase: -240 },
+  { type: 'ilot', s: S[15] + 20, d: -4.6, long: 3.4, large: 2.4 },
+  { type: 'rondin', s: S[17] + 7, longueur: 4, periode: 9 },
+  // Section 4 : demi-anneau (on attend au milieu que l'arc passe derrière), deux portes de barrières, bouées du sprint final.
+  { type: 'anneau', s: S[21] + 8, d: 0, vitesse: 30, sens: 1 },
+  { type: 'barriere', s: S[23] + 4 },
+  { type: 'barriere', s: S[23] + 16, phase: -150 },
+  { type: 'bouee', s: S[25] + 3, d: -2 },
+  { type: 'bouee', s: S[25] + 13, d: 2 },
+];
+
+/** Tailles des obstacles (m), d'après le radeau 3D (config.obstacles) ; PROVISOIRE. */
+const O3 = C3D.obstacles;
+export const TAILLES = {
+  bouee: { rayon: O3.bouee.petite, piques: 0.25 },
+  rouleau: { rayon: O3.rouleau.rayon, piques: O3.rouleau.piques, long: 1.6 },
+  croix: { bras: O3.croix.bras, debut: O3.croix.debut, rayon: O3.croix.rayon, piques: O3.croix.piques, moyeu: O3.croix.moyeu },
+  anneau: { rayon: O3.anneau.rayon, epaisseur: O3.anneau.epaisseur, piques: O3.anneau.piques, segments: 16 },
+  barriere: { recul: O3.barriere.recul, ouvert: O3.barriere.ouvert, periode: O3.barriere.periode, rayon: O3.croix.rayon, piques: O3.croix.piques },
+  plaque: { longueur: O3.plaque.longueur, epaisseur: O3.plaque.epaisseur, clou: O3.plaque.clou, poteau: O3.plaque.poteau, ferme: O3.plaque.ferme, ouvert: O3.plaque.ouvert, periode: O3.plaque.periode },
+  rondin: { rayon: O3.pendule.rayon, piques: O3.pendule.piques },
+};
+
+let COURSE = null;
+/** Le parcours, construit une fois : { chemin, longueur, depart, points, arrivee, obstacles (avec leur place) }. */
+export function course() {
+  if (COURSE) return COURSE;
+  const chemin = creerChemin(MORCEAUX, { largeur: 9 });
+  const obstacles = OBSTACLES.map((o, i) => {
+    const base = { ...o, i };
+    if (o.type === 'rouleaux') {
+      // Une rangée de rouleaux le long d'une berge : un rouleau tous les `long` m (sauf aux pivots des barrières).
+      const T = TAILLES.rouleau, pts = [];
+      for (let s = o.s0; s <= o.s1; s += T.long * 1.1) {
+        if (o.pasDe && o.pasDe.some((p) => Math.abs(p - s) < 1.6)) continue;
+        const p = chemin.a(s), d = p.dc + o.cote * (p.largeur / 2 - 0.05);
+        pts.push({ s, x: p.x + p.nx * d, z: p.z + p.nz * d, tx: p.tx, tz: p.tz });
+      }
+      return { ...base, rouleaux: pts, smin: o.s0, smax: o.s1 };
+    }
+    const p = chemin.a(o.s);
+    let d = o.d || 0;
+    if (o.type === 'plaque') d = p.dc + o.cote * (p.largeur / 2 + 0.15);
+    if (o.type === 'barriere') d = p.dc;
+    const x = p.x + p.nx * d, z = p.z + p.nz * d;
+    const portee = { bouee: 1.5, croix: 4.2, anneau: 7.5, ilot: 4, plaque: 4.5, barriere: p.largeur + 1.5, rondin: p.largeur }[o.type] || 6;
+    const extra = {};
+    if (o.type === 'ilot') {
+      // Îlot : forme ronde un peu irrégulière (tirée de s, toujours la même), faite de cercles pour pousser le radeau.
+      const ronds = [];
+      const n = 5;
+      for (let k = 0; k < n; k++) {
+        const f = (k / (n - 1)) * 2 - 1, u = f * (o.long / 2 - o.large * 0.22), r = (o.large / 2) * Math.sqrt(Math.max(0.35, 1 - f * f * 0.55));
+        ronds.push({ x: x + p.tx * u, z: z + p.tz * u, r });
+      }
+      extra.ronds = ronds;
+      extra.forme = Array.from({ length: 14 }, (_, k) => 1 + Math.sin(o.s * 3.1 + k * 2.3) * 0.08);
+    }
+    if (o.type === 'rondin') extra.amplitude = Math.max(0, p.largeur / 2 - o.longueur / 2);
+    // Porte de barrières : un rondin de chaque côté, qui s'ouvrent comme deux battants (vers l'aval).
+    if (o.type === 'barriere') extra.longueur = p.largeur / 2 + TAILLES.barriere.recul + 0.05;
+    return { ...base, ...extra, x, z, tx: p.tx, tz: p.tz, nx: p.nx, nz: p.nz, largeur: p.largeur, smin: o.s - portee, smax: o.s + portee };
+  });
+  // Décor (dessin seulement) : arbres, rochers, plateaux, posés au hasard (toujours les mêmes) loin de l'eau.
+  let graine = 7;
+  const hasard = () => { graine = (graine * 16807) % 2147483647; return graine / 2147483647; };
+  const decor = [];
+  for (let s = -10; s < chemin.longueur + 20; s += 2.2) {
+    for (const cote of [1, -1]) {
+      if (hasard() < 0.35) continue;
+      const p = chemin.a(Math.max(0, Math.min(chemin.longueur, s))), loin = p.largeur / 2 + 1.6 + hasard() * 9;
+      const d = p.dc + cote * loin, x = p.x + p.nx * d, z = p.z + p.nz * d + (s < 0 ? s : s > chemin.longueur ? s - chemin.longueur : 0);
+      if (chemin.distanceEau(x, z) < 1.4) continue;
+      const k = hasard();
+      decor.push({ x, z, type: k < 0.45 ? 'arbre' : k < 0.7 ? 'rocher' : k < 0.85 ? 'buisson' : 'plateau', taille: 0.7 + hasard() * 0.9, a: hasard() * TOUR });
+    }
+  }
+  COURSE = { chemin, longueur: chemin.longueur, depart: DEPART, points: POINTS, arrivee: ARRIVEE, obstacles, decor, S };
+  return COURSE;
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Les obstacles à un instant t : formes qui tuent (piques) et formes qui poussent. Les mêmes pour la physique et le dessin.
+
+/** Va-et-vient régulier (cosinus) entre 0 et 1 sur une période ; phase en degrés. */
+const vaEtVient = (t, periode, phase = 0) => (1 - Math.cos((TOUR * t) / periode + (phase || 0) * RAD)) / 2;
+
+/**
+ * État d'un obstacle qui bouge à l'instant t → { angle (rad) } : croix et anneau (angle tourné), plaque et barrière
+ * (angle d'ouverture), rondin (décalage `d` en m).
+ */
+export function etatObstacle(o, t) {
+  switch (o.type) {
+    case 'croix': return { angle: (o.phase || 0) * RAD + o.sens * o.vitesse * RAD * t };
+    case 'anneau': return { angle: (o.phase || 0) * RAD + o.sens * o.vitesse * RAD * t };
+    case 'plaque': { const T = TAILLES.plaque; return { angle: (T.ferme + (T.ouvert - T.ferme) * vaEtVient(t, T.periode, o.phase)) * RAD }; }
+    case 'barriere': { const T = TAILLES.barriere; return { angle: T.ouvert * vaEtVient(t, T.periode, o.phase) * RAD }; }
+    case 'rondin': return { d: o.amplitude * Math.sin((TOUR * t) / o.periode + (o.phase || 0) * RAD) };
+    default: return {};
+  }
+}
+
+/** Point (u le long du chenal vers l'avant, v en travers vers la gauche) autour du centre de l'obstacle → monde. */
+const versMondeO = (o, u, v, out) => { out.x = o.x + o.tx * u + o.nx * v; out.z = o.z + o.tz * u + o.nz * v; return out; };
+const A = { x: 0, z: 0 }, B = { x: 0, z: 0 };
+
+/**
+ * Formes de l'obstacle à l'instant t, données à `f(type, ax, az, bx, bz, r, tue)` : type 'c' (cercle en a, rayon r)
+ * ou 's' (segment a-b épaissi de r) ; tue = piques (sinon il pousse seulement).
+ */
+export function formes(o, t, f) {
+  switch (o.type) {
+    case 'bouee': { const T = TAILLES.bouee; f('c', o.x, o.z, 0, 0, T.rayon + T.piques, true); break; }
+    case 'rouleaux': { const T = TAILLES.rouleau; for (const p of o.rouleaux) f('s', p.x - p.tx * T.long / 2, p.z - p.tz * T.long / 2, p.x + p.tx * T.long / 2, p.z + p.tz * T.long / 2, T.rayon + T.piques * 0.7, true); break; }
+    case 'croix': {
+      const T = TAILLES.croix, a = etatObstacle(o, t).angle;
+      f('c', o.x, o.z, 0, 0, T.moyeu, false);
+      for (let k = 0; k < 4; k++) {
+        const c = Math.cos(a + (k * Math.PI) / 2), s = Math.sin(a + (k * Math.PI) / 2);
+        versMondeO(o, c * T.debut, s * T.debut, A); versMondeO(o, c * T.bras, s * T.bras, B);
+        f('s', A.x, A.z, B.x, B.z, T.rayon + T.piques * 0.8, true);
+      }
+      break;
+    }
+    case 'anneau': {
+      // Demi-anneau : l'arc va de angle - 90° à angle + 90° (angle = son milieu ; 0 = vers l'avant du chenal).
+      const T = TAILLES.anneau, a = etatObstacle(o, t).angle, n = T.segments;
+      for (let k = 0; k < n; k++) {
+        const a0 = a - Math.PI / 2 + (k / n) * Math.PI, a1 = a - Math.PI / 2 + ((k + 1) / n) * Math.PI;
+        versMondeO(o, Math.cos(a0) * T.rayon, Math.sin(a0) * T.rayon, A); versMondeO(o, Math.cos(a1) * T.rayon, Math.sin(a1) * T.rayon, B);
+        f('s', A.x, A.z, B.x, B.z, T.epaisseur + T.piques * 0.8, true);
+      }
+      break;
+    }
+    case 'plaque': {
+      // Planche accrochée au poteau (au bord de l'eau) : de `ferme` (le long de la berge, vers l'aval) à `ouvert` (en travers).
+      const T = TAILLES.plaque, a = etatObstacle(o, t).angle, v = -o.cote; // vers le milieu du chenal
+      f('c', o.x, o.z, 0, 0, T.poteau, false);
+      versMondeO(o, Math.cos(a) * 0.3, v * Math.sin(a) * 0.3, A); versMondeO(o, Math.cos(a) * T.longueur, v * Math.sin(a) * T.longueur, B);
+      f('s', A.x, A.z, B.x, B.z, T.epaisseur / 2 + T.clou, true);
+      break;
+    }
+    case 'barriere': {
+      // Deux rondins qui pivotent chacun à un bout (au-delà de la berge) : 0 = en travers ; ils s'ouvrent en se
+      // rabattant vers l'aval.
+      const T = TAILLES.barriere, a = etatObstacle(o, t).angle, b = o.largeur / 2 + T.recul;
+      for (const v of [1, -1]) {
+        versMondeO(o, 0, v * b, A); versMondeO(o, Math.sin(a) * o.longueur, v * (b - Math.cos(a) * o.longueur), B);
+        f('s', A.x, A.z, B.x, B.z, T.rayon + T.piques * 0.8, true);
+      }
+      break;
+    }
+    case 'rondin': {
+      const T = TAILLES.rondin, d = etatObstacle(o, t).d;
+      versMondeO(o, 0, d - o.longueur / 2, A); versMondeO(o, 0, d + o.longueur / 2, B);
+      f('s', A.x, A.z, B.x, B.z, T.rayon + T.piques * 0.8, true);
+      break;
+    }
+    case 'ilot': for (const r of o.ronds) f('c', r.x, r.z, 0, 0, r.r, false); break;
+    default: break;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Les équipes et les radeaux.
+
+/** Équipes par défaut pour n joueurs : chacun sur son radeau jusqu'à 4, sinon des équipes de 2 à 4 (4 lignes au plus). */
+export function equipesParDefaut(n) {
+  if (n <= 4) return n;
+  return Math.min(4, Math.max(Math.ceil(n / 4), Math.ceil(n / 2)));
+}
+/** Nombre d'équipes possible pour n joueurs (4 joueurs par radeau, 4 lignes au plus). */
+export const equipesPossibles = (n) => [1, 2, 3, 4].filter((k) => k <= Math.max(1, n) && k * R.joueurs.max >= n);
+
+/** Joueurs répartis en k équipes, dans l'ordre (la 1re reçoit le premier, la 2e le suivant…). */
+export function repartir(pids, k) {
+  const eq = Array.from({ length: k }, () => []);
+  pids.forEach((p, i) => eq[i % k].push(p));
+  return eq;
+}
+
+/** Un radeau (une ligne de course) : l'équipe `k`, ses joueurs (pids). Hippos : un de chaque sur un radeau, et le premier
+ * change d'un radeau à l'autre (4 joueurs seuls = 4 hippos différents) : hippoDe(k, i). */
+export const hippoDe = (k, i) => (i + k) % 4;
+
+export function creerRadeau(k, pids) {
+  const c = course(), p = c.chemin.a(c.depart);
+  const n = Math.max(1, pids.length);
+  return {
+    k, x: p.x, z: p.z, vx: 0, vz: 0, a: p.cap, w: 0, idx: p.i, s: c.depart, cp: 0, morts: 0,
+    // Répartis autour du bord : le premier à l'arrière (il pousse vers l'avant), comme dans le radeau 3D.
+    joueurs: pids.map((pid, i) => ({ pid, hippo: hippoDe(k, i), angle: Math.PI + (i * TOUR) / n, rouge: 0, bloque: false, pete: false, attend: false, appuis: 0, glisse: 0 })),
+    boom: null, retombe: -10, fin: null, place: 0, chocT: -10, contre: false,
+  };
+}
+
+/** Le monde d'une course : une ligne par équipe. */
+export function creerMonde(equipes) {
+  return { t: 0, acc: 0, goAt: null, lanes: equipes.map((pids, k) => creerRadeau(k, pids)), ev: [], evn: 0 };
+}
+
+const evenement = (w, k, lane, f = 0) => { w.evn++; w.ev.push({ n: w.evn, k, lane, f }); if (w.ev.length > 40) w.ev.shift(); };
+
+/** Position d'un point du radeau (repère du radeau : lx vers sa gauche, lz vers son avant) dans le monde. */
+export function versMonde(l, lx, lz, out) {
+  const s = Math.sin(l.a), c = Math.cos(l.a);
+  out.x = l.x + lx * c + lz * s; out.z = l.z - lx * s + lz * c;
+  return out;
+}
+
+// Distance d'un point à une forme ('c' ou 's').
+function distForme(type, ax, az, bx, bz, px, pz) {
+  if (type === 'c') return Math.hypot(px - ax, pz - az);
+  const ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez || 1e-9;
+  const f = Math.max(0, Math.min(1, ((px - ax) * ex + (pz - az) * ez) / l2));
+  return Math.hypot(px - (ax + ex * f), pz - (az + ez * f));
+}
+
+const LOC = {}, PT = { x: 0, z: 0 }, H = { x: 0, z: 0 };
+
+/** Remet le radeau au dernier point de passage (ou au départ), immobile, tourné dans le sens du chenal. */
+function replacer(w, l) {
+  const c = course(), s = l.cp > 0 ? c.points[l.cp - 1] : c.depart, p = c.chemin.a(s);
+  l.x = p.x; l.z = p.z; l.vx = 0; l.vz = 0; l.a = p.cap; l.w = 0; l.idx = p.i; l.s = s;
+  l.boom = null; l.retombe = w.t; l.contre = false;
+  evenement(w, 'plouf', l.k, 1);
+}
+
+/**
+ * Un pas de physique pour une ligne. cmd(pid) → { x: -1…1, pete, appuis } (commandes du joueur, déjà relâchées si
+ * périmées). go = la course est lancée (sinon on peut glisser, pas péter).
+ */
+export function pasRadeau(w, l, dt, cmd, go) {
+  const c = course(), P = R.pets, J = R.joueurs;
+  if (l.boom) {
+    for (const j of l.joueurs) { j.pete = false; j.rouge = Math.max(0, j.rouge - dt / P.dureeRecuperation); if (j.rouge <= 0) j.bloque = false; }
+    if (w.t - l.boom.t >= R.explosion) replacer(w, l);
+    return;
+  }
+  const libre = l.fin == null;
+  // Joueurs : glisse le long du bord, pet, jauge (mêmes règles que majJoueur du radeau 3D).
+  let M = R.radeau.masse, cx = 0, cz = 0;
+  for (const j of l.joueurs) {
+    const k = libre ? cmd(j.pid) : null;
+    const x = k ? Math.max(-1, Math.min(1, k.x || 0)) : 0;
+    j.glisse = Math.abs(x) > J.zoneMorte ? x : 0;
+    if (j.glisse) j.angle = ecart(j.angle + ((J.vitesseGlisse * j.glisse) / J.place) * dt);
+    const veut = !!(k && k.pete) && go;
+    // Appui pas encore vu (appui court arrivé entre deux pas) : il pète au moins ce pas-ci.
+    const pouce = !!(k && go && k.appuis > j.appuis);
+    if (k) j.appuis = Math.max(j.appuis, k.appuis || 0);
+    if (!veut) j.attend = false;
+    j.pete = (veut || pouce) && !j.bloque && !j.attend;
+    if (j.pete) {
+      j.rouge = Math.min(1, j.rouge + dt / P.dureeVidange);
+      if (j.rouge >= 1) { j.bloque = true; j.pete = false; }
+    } else {
+      j.rouge = Math.max(0, j.rouge - dt / P.dureeRecuperation);
+      if (j.rouge <= 0 && j.bloque) { j.bloque = false; if (!P.repartSiMaintenu && veut) j.attend = true; }
+    }
+    // Poids du joueur à sa place (repère du radeau).
+    M += J.masse; cx += J.masse * Math.sin(j.angle) * J.place; cz += J.masse * Math.cos(j.angle) * J.place;
+  }
+  cx /= M; cz /= M; // centre de gravité (repère du radeau)
+  let I = 0.5 * R.radeau.masse * R.radeau.rayonMasse ** 2 + R.radeau.masse * (cx * cx + cz * cz);
+  // Forces des pets (vers le centre du radeau, à la place du joueur) et couple autour du centre de gravité.
+  const sa = Math.sin(l.a), ca = Math.cos(l.a);
+  let fx = 0, fz = 0, tau = 0;
+  const f = P.force * P.puissance;
+  for (const j of l.joueurs) {
+    const lx = Math.sin(j.angle) * J.place, lz = Math.cos(j.angle) * J.place;
+    I += J.masse * ((lx - cx) ** 2 + (lz - cz) ** 2);
+    if (!j.pete) continue;
+    const dlx = -Math.sin(j.angle) * f, dlz = -Math.cos(j.angle) * f; // vers le centre
+    const Fx = dlx * ca + dlz * sa, Fz = -dlx * sa + dlz * ca;
+    const rlx = lx - cx, rlz = lz - cz, rx = rlx * ca + rlz * sa, rz = -rlx * sa + rlz * ca;
+    fx += Fx; fz += Fz; tau += Fx * rz - Fz * rx;
+  }
+  // L'eau : freinage par rapport à l'eau ; sur un toboggan, le courant emporte le radeau.
+  c.chemin.localiser(l.x, l.z, l.idx, 12, LOC);
+  l.idx = LOC.indice;
+  const ici = c.chemin.a(LOC.s, 0, PT);
+  const k = ici.courant, E = R.eau;
+  const wx = ici.tx * E.courant * k, wz = ici.tz * E.courant * k, fr = E.trainee + E.entrainement * k;
+  // Centre de gravité dans le monde (la vitesse suivie est celle du centre du radeau, assez proche).
+  l.vx += (fx / M - fr * (l.vx - wx)) * dt;
+  l.vz += (fz / M - fr * (l.vz - wz)) * dt;
+  l.w += (tau / I - E.traineeRotation * l.w) * dt;
+  l.x += l.vx * dt; l.z += l.vz * dt; l.a += l.w * dt;
+
+  // Berges : le tube touche le bord de l'eau ; la vitesse vers la berge s'annule (petit rebond).
+  c.chemin.localiser(l.x, l.z, l.idx, 12, LOC);
+  l.idx = LOC.indice; l.s = LOC.s;
+  const rr = R.radeau.rayon, lim = LOC.largeur / 2 - rr, dd = LOC.d - LOC.dc;
+  let touche = false;
+  if (Math.abs(dd) > lim) {
+    const sg = Math.sign(dd), nx = Math.cos(LOC.cap) * sg, nz = -Math.sin(LOC.cap) * sg, pen = Math.abs(dd) - lim;
+    l.x -= nx * pen; l.z -= nz * pen;
+    const vn = l.vx * nx + l.vz * nz;
+    if (vn > 0) { l.vx -= (1 + R.murs.rebond) * vn * nx; l.vz -= (1 + R.murs.rebond) * vn * nz; if (vn > R.choc.vitesseMin && w.t - l.chocT > R.choc.pause && !l.contre) { l.chocT = w.t; evenement(w, 'choc', l.k, vn); } }
+    touche = true;
+  }
+  // Début et fin du chenal : un mur.
+  for (const [s0, sg] of [[rr, 1], [c.longueur - rr, -1]]) {
+    if ((l.s - s0) * sg >= 0) continue;
+    const p = c.chemin.a(s0), pen = (s0 - l.s) * sg;
+    l.x += p.tx * pen * sg; l.z += p.tz * pen * sg;
+    const vn = -(l.vx * p.tx + l.vz * p.tz) * sg;
+    if (vn > 0) { l.vx += p.tx * vn * sg; l.vz += p.tz * vn * sg; }
+    touche = true;
+  }
+  l.contre = touche;
+
+  // Obstacles proches : ceux qui poussent écartent le radeau, les piques le font éclater (radeau ou hippo).
+  let tue = null;
+  for (const o of c.obstacles) {
+    if (l.s < o.smin - 3 || l.s > o.smax + 3) continue;
+    formes(o, w.t, (type, ax, az, bx, bz, r, piques) => {
+      if (tue) return;
+      const d = distForme(type, ax, az, bx, bz, l.x, l.z);
+      if (piques) {
+        if (d < r + rr) { tue = o; return; }
+        for (const j of l.joueurs) {
+          versMonde(l, Math.sin(j.angle) * R.hippo.bord, Math.cos(j.angle) * R.hippo.bord, H);
+          if (distForme(type, ax, az, bx, bz, H.x, H.z) < r + R.hippo.rayon) { tue = o; return; }
+        }
+      } else if (d < r + rr) {
+        // Pousse : le radeau sort de la forme, sa vitesse vers elle s'annule.
+        let nx, nz;
+        if (type === 'c') { nx = l.x - ax; nz = l.z - az; } else {
+          const ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez || 1e-9, q = Math.max(0, Math.min(1, ((l.x - ax) * ex + (l.z - az) * ez) / l2));
+          nx = l.x - (ax + ex * q); nz = l.z - (az + ez * q);
+        }
+        const m = Math.hypot(nx, nz) || 1; nx /= m; nz /= m;
+        const pen = r + rr - d;
+        l.x += nx * pen; l.z += nz * pen;
+        const vn = l.vx * nx + l.vz * nz;
+        if (vn < 0) { l.vx -= (1 + R.murs.rebond) * vn * nx; l.vz -= (1 + R.murs.rebond) * vn * nz; if (-vn > R.choc.vitesseMin && w.t - l.chocT > R.choc.pause) { l.chocT = w.t; evenement(w, 'choc', l.k, -vn); } }
+      }
+    });
+    if (tue) break;
+  }
+  if (tue && libre) {
+    l.boom = { t: w.t, x: l.x, z: l.z, a: l.a, vx: l.vx, vz: l.vz, type: tue.type, graine: (w.evn * 7 + l.k * 13) % 97 };
+    l.morts++;
+    for (const j of l.joueurs) j.pete = false;
+    evenement(w, 'boom', l.k, 1);
+    return;
+  }
+  // Points de passage et arrivée.
+  if (l.cp < c.points.length && l.s >= c.points[l.cp]) { l.cp++; evenement(w, 'point', l.k, l.cp); }
+  if (libre && go && l.s >= c.arrivee) { l.fin = w.t - (w.goAt || 0); for (const j of l.joueurs) j.pete = false; evenement(w, 'arrivee', l.k, 1); }
+}
+
+/** Avancée d'une ligne (0 → 1) pour la barre de progression et le classement en direct. */
+export function avancee(l) {
+  const c = course();
+  if (l.fin != null) return 1;
+  return Math.max(0, Math.min(1, (l.s - c.depart) / (c.arrivee - c.depart)));
+}

@@ -242,6 +242,20 @@ const GAMES = [
     await W(3000);
     await see('partez', /Les passants ne poussent jamais/);
   }],
+  // La course des radeaux (TV Mode seulement, temps réel) : équipes, puis la course ; partie complète dans online/radeaux.test.cjs.
+  ['/js/online/radeaux.js', 'radeauxOnline', {}, 3, async (t, see) => {
+    await see('équipes', /Le chef forme les équipes/, '.rdx-tv-team');
+    await t.act('A', { type: 'go' });
+    await W(4000);
+    await see('course', /\d:\d\d/, '.rdx-tv:not(.hidden) canvas.rdx-cv'); // chrono de la course
+    check(await t.page.locator('.rdx-tv-eq.hidden').count() === 1, 'radeaux (course) : les équipes laissent la place aux colonnes');
+  }],
+  // La Grande Course (TV Mode seulement, temps réel) : un couloir par joueur ; partie complète dans online/course.test.cjs.
+  ['/js/online/course.js', 'courseOnline', { rounds: 1 }, 3, async (t, see) => {
+    await see('compte à rebours', /Manche 1 \/ 1/);
+    await W(3200);
+    await see('partez', /Tapez, tapez, tapez/);
+  }],
 ];
 
 run(async () => {

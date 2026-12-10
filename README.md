@@ -1,6 +1,6 @@
 # 🎉 Ambiance — jeux de soirée (PWA)
 
-Une application web installable (PWA) avec **62 jeux de soirée** en français, **tous jouables en ligne, chacun sur son téléphone** (ou sur un seul téléphone qu'on se passe).
+Une application web installable (PWA) avec **64 jeux de soirée** en français, **tous jouables en ligne, chacun sur son téléphone** (ou sur un seul téléphone qu'on se passe).
 Aucun framework, aucune étape de build : ce sont des fichiers statiques à héberger n'importe où.
 
 ## L'accueil : 3 modes
@@ -18,6 +18,8 @@ Aucun framework, aucune étape de build : ce sont des fichiers statiques à héb
 | | Jeu | Principe |
 |---|---|---|
 | 👥 | **Dans la foule** | La télé montre une place pleine de bonshommes en gelée, tous pareils. Chacun pilote le sien en secret (joystick + bouton « Pousser » sur le téléphone) et doit toucher ses 4 fontaines dans l'ordre sans se faire repérer. Les passants ne poussent jamais : pousser te démasque ! Faire tomber un joueur l'élimine de la manche, le dernier debout gagne. Révélation de qui était qui à la fin de chaque manche. Se joue uniquement en TV Mode (la télé fait tourner la partie en temps réel). |
+| 🛶 | **La course des radeaux** | Le radeau du jeu 3D, en 2D vu de dessus et en course : une colonne par radeau sur la télé. Le chef forme les équipes (1 à 4 radeaux, jusqu'à 4 joueurs chacun, ou « Mélanger au hasard »). Chaque joueur est un hippo sur le bord : il glisse autour (gauche / droite) et maintient « Péter » pour pousser le radeau ; ses fesses rougissent, toutes rouges il est bloqué. Piques touchées = le radeau éclate et revient au dernier point de passage. Le premier à l'arrivée gagne, les autres ont encore 45 s, puis podium des équipes. Mêmes sons que le radeau 3D. |
+| 🏃 | **La Grande Course** | Un couloir par joueur, avec les bonshommes de Dans la foule : tape le plus vite possible sur ton téléphone pour faire courir le tien. Taper avant « Partez ! » = faux départ. 3 manches, points 3-2-1, podium. |
 
 ### 🌐 En ligne : tous les jeux (chacun sur son téléphone)
 
@@ -81,7 +83,7 @@ Pour jouer à distance (sans appel) ou en silence. Il s'active d'un geste avec l
   - **Confidences** : réponses écrites.
   - **Histoire folle** : chacun écrit sa phrase, le mot imposé est vérifié.
   - **Loup-garou** : l'appli est le meneur, messages et votes sur le téléphone.
-- Les **40 autres** se jouent déjà sans parler (47 jeux en tout, dont 39 dans « Local »).
+- Les **42 autres** se jouent déjà sans parler (49 jeux en tout, dont 39 dans « Local »).
 
 ### 🃏 Questions et cartes (on touche la carte pour passer à la suivante)
 
@@ -185,7 +187,7 @@ Le script liste tous les fichiers et calcule un numéro de version. Les utilisat
 - Code à 4 lettres + QR code + lien de partage. Reconnexion automatique si un joueur perd le réseau ou recharge la page (le dessin en cours est restauré).
 - **Partie coupée, partie reprise** (`js/online/save.js`) : le téléphone de l'hôte enregistre la partie en continu (joueurs, scores, jeu en cours). S'il ferme l'appli, si son téléphone se verrouille ou si la page se recharge, l'accueil propose « 🔁 Reprendre la partie » : même code, mêmes scores, le jeu repart au même point (les minuteurs sont mis en pause). Les autres sont prévenus (« Alice a quitté l'appli un instant… »), patientent jusqu'à 5 minutes et reviennent tout seuls.
 - **Un joueur qui revient retrouve sa place et ses points** : bandeau « 🔌 Revenir dans la partie » sur l'accueil, et l'hôte reconnaît aussi un joueur parti qui revient avec le même prénom depuis un autre navigateur.
-- 📺 **Mode télé** (`js/online/tv.js`) : accueil → **TV Mode** → « ▶ Lancer la télé » (la télé crée le salon, les téléphones scannent le QR code, le premier arrivé est le chef 👑), ou « Afficher un salon déjà créé » (code, ou `#/tv/CODE`). La partie s'affiche en grand pour tout le monde (code et QR pour rejoindre, classement en direct, podium) et les téléphones servent de manettes. **57 jeux sur 62 ont un vrai écran télé**, pensé pour le grand écran : le Quiz et les jeux de rapidité (question et 4 grandes réponses), Je dessine (le dessin en direct, mot caché), les votes (barres qui s'allongent), les cartes à tour de rôle (Action ou vérité, Cap…), la Bouteille et la Roue qui tournent en grand, Le Roi, Plus ou moins et Le Bus (cartes qui se retournent), Memory, Yam's, Bataille navale, Morpion et 4 en ligne, le Pendu, le Petit bac, les jeux par équipes (scores, chrono), Le Bon Mot (saisie en direct), Loup-garou, le Téléphone dessiné (la révélation en grand, dessins retracés)… Dans la foule n'existe qu'en TV Mode : la télé fait tourner la partie en temps réel et chaque téléphone devient une manette. Les autres (Réflexes, Couleurs pièges, Undercover, Menteur, Qui suis-je) gardent l'écran commun, car tout s'y joue sur les téléphones ou en secret. La télé ne reçoit jamais de secret (mot, rôle, réponse pas encore révélée).
+- 📺 **Mode télé** (`js/online/tv.js`) : accueil → **TV Mode** → « ▶ Lancer la télé » (la télé crée le salon, les téléphones scannent le QR code, le premier arrivé est le chef 👑), ou « Afficher un salon déjà créé » (code, ou `#/tv/CODE`). La partie s'affiche en grand pour tout le monde (code et QR pour rejoindre, classement en direct, podium) et les téléphones servent de manettes. **59 jeux sur 64 ont un vrai écran télé**, pensé pour le grand écran : le Quiz et les jeux de rapidité (question et 4 grandes réponses), Je dessine (le dessin en direct, mot caché), les votes (barres qui s'allongent), les cartes à tour de rôle (Action ou vérité, Cap…), la Bouteille et la Roue qui tournent en grand, Le Roi, Plus ou moins et Le Bus (cartes qui se retournent), Memory, Yam's, Bataille navale, Morpion et 4 en ligne, le Pendu, le Petit bac, les jeux par équipes (scores, chrono), Le Bon Mot (saisie en direct), Loup-garou, le Téléphone dessiné (la révélation en grand, dessins retracés)… Dans la foule, La course des radeaux et La Grande Course n'existent qu'en TV Mode : la télé fait tourner la partie en temps réel et chaque téléphone devient une manette. Les autres (Réflexes, Couleurs pièges, Undercover, Menteur, Qui suis-je) gardent l'écran commun, car tout s'y joue sur les téléphones ou en secret. La télé ne reçoit jamais de secret (mot, rôle, réponse pas encore révélée).
 - Ça marche en Wi-Fi comme en 4G/5G, même à distance (relais automatique, voir ci-dessous).
 
 ### En 4G/5G ou sur des Wi-Fi différents
@@ -229,6 +231,10 @@ js/online/relay.js   relais MQTT de secours, messages chiffrés
 js/online/foule.js   Dans la foule (TV Mode seulement) : règles, manette du téléphone, écran télé
 js/foule-core.js     Dans la foule : la place, les passants, les poussées, les fontaines (sans interface)
 js/foule-art.js      Dans la foule : dessin animé des bonshommes, de la place et des fontaines
+js/online/radeaux.js La course des radeaux (TV Mode seulement) : équipes, manette, écran télé
+js/radeaux-core.js   La course des radeaux : parcours, obstacles, physique du radeau 2D (sans interface)
+js/radeaux-art.js    La course des radeaux : dessin vu de dessus (eau, décor, obstacles, hippos, nuages)
+js/online/course.js  La Grande Course (TV Mode seulement) : couloirs, tapes, manches
 js/local.js          écran Local : rangées par envie, fiche du jeu, « Choisis pour nous »
 js/rangees.js        rangées par envie, « Tout voir », flèches (écran Local et salon en ligne)
 js/finder.js         nombre de joueurs, recherche, joués récemment

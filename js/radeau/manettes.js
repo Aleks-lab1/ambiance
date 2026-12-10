@@ -83,18 +83,8 @@ export function nouvelleIdentite() {
   return [...t].map((n) => n.toString(36)).join('').slice(0, 24).padEnd(8, '0');
 }
 
-// Couleur de la jauge (bouton « Péter » du téléphone) : EXACTEMENT le calcul des fesses (rougir() de joueurs.js) :
-// couleur du corps → teinte intermédiaire (fessesMilieu) à personnages.milieuFesses → rouge (pets.rougeFesses), mélangés
-// en couleurs linéaires comme Three.js, puis rendus en sRGB comme getHexString().
-const versLin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-const versSrgb = (c) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
-const lin = (hex) => { const n = parseInt(hex.slice(1), 16); return [versLin(((n >> 16) & 255) / 255), versLin(((n >> 8) & 255) / 255), versLin((n & 255) / 255)]; };
-export function couleurJauge(cfg, hippo, k) {
-  const t = Math.max(0, Math.min(1, Number(k) || 0)), m = cfg.personnages.milieuFesses;
-  const a = lin(hippo.corps), b = lin(hippo.fessesMilieu), c = lin(cfg.pets.rougeFesses);
-  const [x, y, f] = t <= m ? [a, b, t / m] : [b, c, (t - m) / (1 - m)];
-  return '#' + [0, 1, 2].map((i) => Math.round(Math.max(0, Math.min(1, versSrgb(x[i] + (y[i] - x[i]) * f))) * 255).toString(16).padStart(2, '0')).join('');
-}
+// Couleur de la jauge (bouton « Péter » du téléphone) : dans hippos.js (sans réseau), gardée ici pour les anciens imports.
+export { couleurJauge } from './hippos.js';
 
 // Diagnostic du transport en mots (SPEC.md §46) : petit bloc toujours visible sur le téléphone et sur la télé.
 export const MOTS = {

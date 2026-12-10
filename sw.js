@@ -1,8 +1,8 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '27d8ed2120';
+const VERSION = '7e4f21052d';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
-const IMG_CACHE = 'ambiance-img-93197d7a48';
+const IMG_CACHE = 'ambiance-img-ab26b56804';
 // Moteur 3D et sons du radeau : rempli seulement quand on ouvre le jeu 3D, gardé tant que ces fichiers ne changent pas.
 const LIB_CACHE = 'ambiance-3d-6f15fc42f9';
 const ASSETS = [
@@ -113,6 +113,7 @@ const ASSETS = [
   "./js/online/bonmot.js",
   "./js/online/cartes.js",
   "./js/online/catalogue.js",
+  "./js/online/course.js",
   "./js/online/dessin.js",
   "./js/online/equipes.js",
   "./js/online/foule.js",
@@ -128,6 +129,7 @@ const ASSETS = [
   "./js/online/paquet.js",
   "./js/online/plateau.js",
   "./js/online/race.js",
+  "./js/online/radeaux.js",
   "./js/online/relay.js",
   "./js/online/room.js",
   "./js/online/save.js",
@@ -149,6 +151,7 @@ const ASSETS = [
   "./js/radeau/ecume.js",
   "./js/radeau/fenetre.js",
   "./js/radeau/groupes.js",
+  "./js/radeau/hippos.js",
   "./js/radeau/hud.js",
   "./js/radeau/jeu.js",
   "./js/radeau/joueurs.js",
@@ -165,6 +168,8 @@ const ASSETS = [
   "./js/radeau/rendu.js",
   "./js/radeau/transport.js",
   "./js/radeau/ui.js",
+  "./js/radeaux-art.js",
+  "./js/radeaux-core.js",
   "./js/rangees.js",
   "./js/sfx.js",
   "./js/silent.js",
@@ -192,6 +197,7 @@ const IMAGES = [
   "./img/jeux/cinq.webp",
   "./img/jeux/confidences.webp",
   "./img/jeux/couleurs.webp",
+  "./img/jeux/course.webp",
   "./img/jeux/curseur.webp",
   "./img/jeux/danssatete.webp",
   "./img/jeux/debats.webp",
@@ -232,6 +238,7 @@ const IMAGES = [
   "./img/jeux/quiaecrit.webp",
   "./img/jeux/quisuisje.webp",
   "./img/jeux/quiz.webp",
+  "./img/jeux/radeaux.webp",
   "./img/jeux/roi.webp",
   "./img/jeux/roue.webp",
   "./img/jeux/sequence.webp",

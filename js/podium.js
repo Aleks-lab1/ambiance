@@ -24,6 +24,7 @@ let show = null; // spectacle en cours : { sig, t0, reveal, end, els, stopSound,
 
 /**
  * Podium + classement à partir de [{ name, score, me }] (me : c'est le joueur de ce téléphone).
+ * label (facultatif) : texte affiché à la place du score (ex. un temps « 1:42 », course des radeaux), sans défilement.
  * live : tableau des scores qui bouge pendant la partie (compteur de points) → pas de spectacle.
  */
 export function podium(list, { live = false } = {}) {
@@ -47,7 +48,7 @@ export function podium(list, { live = false } = {}) {
   const places = order.map((i) => {
     const p = top[i];
     const r = Math.min(p.rank, 3);
-    return h('div', { class: `st r${r}` + (p.rank === 1 ? ' win' : '') + (p.me ? ' me' : ''), 'data-at': p.at, 'data-score': p.score },
+    return h('div', { class: `st r${r}` + (p.rank === 1 ? ' win' : '') + (p.me ? ' me' : ''), 'data-at': p.at, 'data-score': p.score, 'data-label': p.label },
       h('div', { class: 'pod-who' },
         p.rank === 1 ? h('div', { class: 'pod-crown' }, '👑') : null,
         h('div', { class: 'pod-av', style: { '--av': colorOf(p.name) } },
@@ -56,10 +57,10 @@ export function podium(list, { live = false } = {}) {
         h('div', { class: 'nm' }, p.me ? `${p.name} (toi)` : p.name)),
       h('div', { class: 'blk' },
         h('span', { class: 'pod-medal' }, String(p.rank)),
-        h('b', { class: 'pod-score' }, live ? String(p.score) : '0')));
+        h('b', { class: 'pod-score' }, live ? String(p.label ?? p.score) : p.label != null ? '' : '0')));
   });
   const rows = rest.map((p, i) => h('div', { class: 'score-row' + (p.me ? ' me' : ''), 'data-at': reveal + 650 + Math.min(i, 12) * 90 },
-    h('span', null, `${rankOf(p)}.`), h('span', { class: 'n' }, p.me ? `${p.name} (toi)` : p.name), h('span', { class: 's' }, String(p.score))));
+    h('span', null, `${rankOf(p)}.`), h('span', { class: 'n' }, p.me ? `${p.name} (toi)` : p.name), h('span', { class: 's' }, String(p.label ?? p.score))));
 
   const names = winners.slice().sort((a, b) => !!a.me - !!b.me).map((p) => (p.me ? 'toi' : p.name));
   const ribbon = winners.length > 1 ? `Égalité : ${joinNames(names)} !` : winners[0].me ? 'Bravo, tu as gagné !' : `Bravo ${winners[0].name} !`;
@@ -72,7 +73,7 @@ export function podium(list, { live = false } = {}) {
     rows.length ? h('div', { class: 'scoreboard pod-rest' }, rows) : null);
 
   if (live) { apply(el, Infinity, true); return el; }
-  const sig = JSON.stringify(top.map((p) => [p.name, p.score]));
+  const sig = JSON.stringify(top.map((p) => [p.name, p.score, p.label]));
   const now = performance.now();
   const joining = show && show.sig === sig && (show.raf || [...show.els.keys()].some((n) => n.isConnected));
   if (joining) {
@@ -152,7 +153,8 @@ function apply(el, e, still) {
     // Le score défile de 0 à sa valeur quand la marche est arrivée (au dévoilement pour le gagnant).
     const from = win ? reveal : at + RISE;
     const k = Math.max(0, Math.min(1, (e - from) / COUNT));
-    const v = win && e < reveal ? '?' : String(Math.round(Number(st.dataset.score) * ease(k)));
+    const lab = st.dataset.label;
+    const v = win && e < reveal ? '?' : lab != null ? (k > 0 ? lab : '') : String(Math.round(Number(st.dataset.score) * ease(k)));
     const sc = st.querySelector('.pod-score');
     if (sc.textContent !== v) sc.textContent = v;
   }

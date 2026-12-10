@@ -1,7 +1,7 @@
 # Ambiance : mémo pour Claude
 
 ## Le projet
-**Ambiance** est une appli web installable (PWA) de jeux de soirée en français : 62 jeux, **tous jouables en
+**Ambiance** est une appli web installable (PWA) de jeux de soirée en français : 64 jeux, **tous jouables en
 ligne** (chacun sur son téléphone) et aussi sur un seul téléphone. Elle est écrite en JavaScript simple (modules ES), **sans compilation ni dépendance
 npm**. Il suffit d'ouvrir `index.html`. Elle est publiée sur **GitHub Pages depuis la branche `gh-pages`**, à l'adresse **https://ambiance.cheff.ch** (fichier `CNAME` à la racine,
 DNS chez Infomaniak : enregistrement CNAME `ambiance` → `aleks-lab1.github.io`). Ne pas supprimer `CNAME`.
@@ -12,13 +12,14 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 |---|---|
 | `index.html`, `manifest.webmanifest`, `sw.js` | Page unique, manifeste PWA, service worker (**généré**, ne pas modifier à la main) |
 | `js/` | Cœur : `app.js` (accueil 3 modes, écran Local `#/local`, routes `#/…`, réglages), `modes-art.js` (cases des 3 modes de l'accueil : scènes de pions en SVG animées, bouton qui s'enfonce), `local.js` (écran Local : rangées par envie, fiche du jeu, « Choisis pour nous »), `rangees.js` (rangées par envie, « Tout voir », flèches, fiche du jeu `ficheVue` / `montrerFiche` / `cacherFiche` : partagé par Local et le salon), `finder.js` (nombre de joueurs, recherche, joués récemment), `ui.js` (helper DOM `h()`, `topbar`, `shuffle`…), `common.js` (`onlineBanner`, dés…), `themes.js`, `config.js` (PeerJS, relais), `store.js`, `players.js`, `sfx.js`, `silent.js` (mode « Sans parler ») |
-| `js/*-core.js` | Logique sans interface, partagée entre jeu local et en ligne : `bonmot-core.js`, `plateau-core.js`, `race-core.js`, `bingo-core.js`, `foule-core.js` (Dans la foule : place, passants, poussées, fontaines) |
-| `js/foule-art.js` | Dans la foule : dessin animé des bonshommes (formes `SHAPE_D` / `EYE_D`), de la place et des fontaines (`createScene`, `drawGuy`, `drawAvatar`) |
+| `js/*-core.js` | Logique sans interface, partagée entre jeu local et en ligne : `bonmot-core.js`, `plateau-core.js`, `race-core.js`, `bingo-core.js`, `foule-core.js` (Dans la foule : place, passants, poussées, fontaines), `radeaux-core.js` (La course des radeaux : parcours, obstacles, physique du radeau 2D) |
+| `js/foule-art.js` | Dans la foule : dessin animé des bonshommes (formes `SHAPE_D` / `EYE_D`), de la place et des fontaines (`createScene`, `drawGuy`, `drawAvatar`) ; aussi utilisé par La Grande Course (`tint`, `palette` d'une couleur) |
+| `js/radeaux-art.js` | La course des radeaux : dessin vu de dessus sur un canvas (`createPiste`, couleurs des équipes `EQUIPES`, `dessinerHippo`, `temps2`) |
 | `js/icons.js`, `js/icons-data.js` | **Icônes de l'interface à la place des emojis** (voir « Icônes, pas d'emojis ») ; `icons-data.js` est **généré** par `scripts/gen-icons.mjs` |
 | `js/podium.js` | **Podium de fin de partie** (spectacle, confettis, sons de fête) : voir « Podium et fête de fin de partie » |
 | `js/sortable.js`, `js/morpion-vue.js` | Composants animés partagés local + en ligne : liste à classer en glissant (`sortList`), plateaux du Morpion et du 4 en ligne (`tttView`, `c4View`) |
-| `js/games/` | Jeux sur un seul téléphone + **catalogue `js/games/index.js`** (les 62 jeux) |
-| `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `catalogue.js` (catalogue des jeux chargé en fond), `save.js` (partie enregistrée chez l'hôte, place du joueur), `tv.js` (écran télé), `relay.js` (relais MQTT chiffré), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Confidences, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non, Histoire folle), `foule.js` (Dans la foule, TV Mode seulement), `loupmuet.js` (Loup-garou sans parler)…) |
+| `js/games/` | Jeux sur un seul téléphone + **catalogue `js/games/index.js`** (les 64 jeux) |
+| `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `catalogue.js` (catalogue des jeux chargé en fond), `save.js` (partie enregistrée chez l'hôte, place du joueur), `tv.js` (écran télé), `relay.js` (relais MQTT chiffré), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Confidences, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non, Histoire folle), `foule.js` (Dans la foule, TV Mode seulement), `radeaux.js` (La course des radeaux, TV Mode seulement), `course.js` (La Grande Course, TV Mode seulement), `loupmuet.js` (Loup-garou sans parler)…) |
 | `js/data/` | Contenu des jeux (questions, mots, défis…) : `ordre.js`, `quiaecrit.js`, `curseur.js`… et le dictionnaire généré `mots.js` |
 | `img/jeux/` | Image de chaque jeu pour l'accueil (`<id>.webp`), **générée** par `scripts/gen-images.mjs` : ne pas modifier à la main |
 | `img/ui/` | Images de l'interface : `main.webp` (main du 4 en ligne, emoji Fluent 3D 🫳 `1faf3`, recadré, compressé par Pillow) |
@@ -34,7 +35,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 ## Règles obligatoires après chaque modification
 1. **`node scripts/gen-sw.mjs`** : régénère `sw.js` (liste des fichiers + version). Sans ça, les téléphones gardent l'ancienne version.
 2. Si un jeu est ajouté ou retiré, **mettre à jour le nombre de jeux** dans `README.md`, `index.html` (meta description) et
-   `manifest.webmanifest` (description). `js/app.js` utilise `GAMES.length`. Vérifier avec `grep -n "62"` (ancien nombre).
+   `manifest.webmanifest` (description). `js/app.js` utilise `GAMES.length`. Vérifier avec `grep -n "64"` (ancien nombre).
    Un jeu ajouté a besoin de **son image** (voir « Accueil : images des jeux »).
 3. **Tester** (`cd tests && node run-all.cjs`), puis **publier sur les trois branches** : `main`, `gh-pages` et la branche de travail
    de la session (`claude/…`). Les trois pointent sur le même commit, par exemple : `git push origin HEAD:main HEAD:gh-pages HEAD:<branche-de-travail>`.
@@ -103,9 +104,9 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
     Grand écran paysage (≥ 860 px, ordinateur, télé) : les 3 cases **côte à côte** ; la face devient portrait et
     `@container (orientation: portrait)` met la scène en haut, le texte en bas. Case étroite (≤ 345 px) : scène plus petite.
   Accès aux modes :
-  - **Local** → `#/local` (`js/local.js`, `LOCAL_META`) : les jeux à un seul téléphone = `LOCAL_GAMES` (`GAMES` sans les 8 jeux
-    `onlineOnly: true` : Qui a écrit ça, Dans sa tête, Qui suis-je, Punchlines, Téléphone dessiné, Dico bluff, Menteur, et Dans la foule
-    qui est en plus `tvOnly`).
+  - **Local** → `#/local` (`js/local.js`, `LOCAL_META`) : les jeux à un seul téléphone = `LOCAL_GAMES` (`GAMES` sans les 10 jeux
+    `onlineOnly: true` : Qui a écrit ça, Dans sa tête, Qui suis-je, Punchlines, Téléphone dessiné, Dico bluff, Menteur, et les 3 jeux
+    qui sont en plus `tvOnly` : Dans la foule, La course des radeaux, La Grande Course).
   - **Online** → `#/online` : prénom, puis « Créer le salon » / « Rejoindre le salon » (code).
   - **TV Mode** → `#/tv` : « ▶ Lancer la télé » (la télé crée le salon), « Je suis un joueur » (code), « Afficher un salon déjà créé ».
 - Les écrans `local` et `online` sont des « menus » pour `openScreen` (pas de « joué récemment », pas d'étoile favori).
@@ -214,7 +215,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 - **15 jeux cachés** (`SILENT_HIDDEN` / `SILENT_HIDDEN_ONLINE`) dans Local (`localGames()`, favoris, joués récemment, au hasard), dans
   le nombre de jeux de la case Local, et dans le salon (cases cachées par `updatePicker`, votes ignorés, `startGame` refuse) :
   Sur le front, Ni oui ni non, Fredonne, Dis-le comme, Mime, Chapeau, Patate chaude, 3 en 5 s, Pour ou contre, Roi, Bouteille, Roue,
-  Cap, Action ou vérité, Bingo. Il reste 47 jeux sur 62 (39 dans Local).
+  Cap, Action ou vérité, Bingo. Il reste 49 jeux sur 64 (39 dans Local).
 - **7 jeux adaptés** (`SILENT_ADAPTED`) : `startGame` (`room.js`) ajoute `silent` aux réglages, le jeu lit `st.silent` et le renvoie
   dans `view` (`v.silent`). Undercover, ex-L'Imposteur (indices écrits à tour de rôle), Qui suis-je (question écrite + boutons Oui/Non),
   Mots interdits (`eq-mi` : indices filtrés par `usesWord`, réponses vérifiées par `matches`), Et si / Confidences (`cartes.js` : réponses
@@ -280,11 +281,11 @@ export const monJeuOnline = {
   `players`, `badges`, `rules`, `load: () => import('./fichier.js').then((m) => m.monjeu)`. Le module exporte `{ start(ctx) }`
   (`ctx.root`, `ctx.meta`, `ctx.open(...)`).
 - **Badge « Nouveau »** (`new: true` + `'Nouveau'` dans `badges`) : **uniquement sur le dernier lot ajouté**. Il faut l'enlever du lot précédent.
-  Dernier lot : Dans la foule (jeu TV Mode, absent de Local) : le filtre « Nouveaux » de Local n'est alors pas proposé (aucun jeu local nouveau).
+  Dernier lot : La course des radeaux et La Grande Course (jeux TV Mode, absents de Local ; le badge a été retiré de Dans la foule) : le filtre « Nouveaux » de Local n'est alors pas proposé (aucun jeu local nouveau).
 - **Règles repliées, sur tous les jeux** : `rulesInfo(meta, titre, ...enPlus)` (`js/common.js`) = petit bouton « ℹ️ Info »
   qui affiche les règles seulement si on le touche (demande de l'utilisateur). Ne plus mettre de panneau `.panel.rules`
   ouvert sur l'écran de réglages d'un jeu (les panneaux pendant la partie, Petit bac ou Imposteur, restent).
-  `local/jeux-locaux.test.cjs` vérifie que chacun des 62 écrans a un seul bouton « Info » et aucune règle affichée d'office.
+  `local/jeux-locaux.test.cjs` vérifie que chacun des 64 écrans a un seul bouton « Info » et aucune règle affichée d'office.
 - Mettre `onlineBanner(ctx, 'idEnLigne')` (`js/common.js`) sur l'écran de réglages (bandeau « 🌐 En ligne (recommandé) »). Jeux de cartes
   (`cardGame` dans `js/games/cartes.js`) : `online: 'idEnLigne'` (+ `onlineLabel` pour le texte du bouton). Ajouter une règle « <b>En ligne :</b> … ».
   S'il n'existe **qu'en ligne** : `load: () => import('./enligne.js').then((m) => m.launcher('idEnLigne'))`.
@@ -317,6 +318,43 @@ export const monJeuOnline = {
 - Les bonshommes viennent des dessins fournis par l'utilisateur (faits avec Gemini) : tête, corps, bras, jambe, yeux (ouverts, contents,
   en colère, sonnés) dans `SHAPE_D` / `EYE_D`. Ne pas les redessiner : animer les morceaux (ressorts = effet gélatine). Style voulu :
   bonshommes mous et dodus « genre Gang Beasts », **sans copier** les personnages de ce jeu.
+- **La course des radeaux** (`js/online/radeaux.js`, `js/radeaux-core.js`, `js/radeaux-art.js`, décembre 2026) : le radeau 3D
+  (« Jeu du radeau en 3D » plus bas) en **2D vu de dessus et en course**. Demande de l'utilisateur : une ligne de course par
+  équipe, **colonnes côte à côte qui montent** sur la télé, chacune suit son radeau (le classement de côté de la télé est caché :
+  `.tv-main:has(.rdx-tv-root)`) ; parcours court (≈ 320 m, 2 à 3 min) le même pour tous ; obstacles lisibles de dessus ;
+  **mêmes commandes que le 3D** (glisser à gauche / droite autour du bord, maintenir « Péter », fesses qui rougissent = jauge,
+  bloqué toutes rouges) ; piques = le radeau éclate et revient au **dernier point de passage** ; après le 1er arrivé, les autres
+  ont encore 45 s (`REGLAGES.apres`), puis podium des équipes (temps, ou % du parcours fait : option `label` du podium) et 3-2-1
+  points à chaque joueur des 3 premiers radeaux (s'il y en a plusieurs, et pas à un radeau resté au départ).
+  - **Équipes** (phase `equipes`) : le chef choisit le nombre de radeaux (`nb` : 1 à 4, 4 joueurs par radeau au plus,
+    `equipesPossibles`), touche un joueur pour le passer à l'équipe suivante (`move`), « Mélanger au hasard » (`mix`), « C'est
+    parti ! » (`go`, refusé si un radeau est vide). Par défaut chacun seul jusqu'à 4 joueurs (`equipesParDefaut`). Équipes
+    gardées pour « Rejouer » dans `room.game.settings.equipes`. Nom d'une équipe : le prénom si le joueur est seul, sinon
+    « Équipe rouge / violette / jaune / rose » (`EQUIPES`). Un joueur qui part pendant le choix des équipes : son radeau vide
+    disparaît (`onLeave`) ; un nouveau venu va sur le radeau le moins rempli (`ranger`). Hippos : un de chaque sur un radeau, le premier change d'un radeau à
+    l'autre (`hippoDe(k, i)`).
+  - **Physique** (`pasRadeau`, pas fixe 1/60 s, au plus 5 pas par image) : mêmes chiffres que le radeau 3D, lus dans
+    `js/radeau/config.js` (`REGLAGES` : pets, poids des joueurs, glisse, masse, résistance de l'eau 0,30, courant des toboggans,
+    durée de l'éclatement) ; rotation par le poids décalé des joueurs, comme en 3D. Chiffres propres à la 2D : rebond des berges,
+    `stale` (manette sans nouvelles 2,6 s = relâchée), `apres`, `max` (10 min). Événements de la course dans `w.ev` (`boom`,
+    `plouf`, `point`, `arrivee`, `choc`), lus par le module (`s.evLu`, messages aux téléphones) et par la télé (sons).
+  - **Parcours** (`MORCEAUX`, `OBSTACLES` de `radeaux-core.js`, chemin de `js/radeau/chemin.js`) : slalom de bouées, couloir de
+    rouleaux, toboggan au courant (point 1), bassin à la croix, lagune aux îlots et plaques à clous, rondin qui va et vient (le
+    pendule du 3D vu de dessus), demi-anneau qui tourne, 2 portes de barrières (une de chaque berge), toboggan final, arrivée.
+    Tout est PROVISOIRE : réglé au pilote automatique (≈ 1 min 40 à 2 min 40 seul, selon les morts) ; le rondin est le plus dur.
+  - **Téléphone** : choix des équipes, puis manette : rail horizontal (joystick qui apparaît sous le doigt, seule la part
+    horizontale compte, largeur adaptée à l'écran) et gros bouton « Péter » maintenu (couleur = `couleurJauge` des fesses, « Bloqué ! ») ;
+    clavier flèches/A/Q/D + Espace. Envoi `{ type: 'c', x, p, n }` (n = nombre d'appuis : coup de pouce), au plus ~14/s, redit
+    chaque seconde. La jauge arrive en message privé (`api.sendTo` → `{ t: 'rdx', j, b }`, par douzièmes).
+  - **Télé** : canvas (`createPiste`) redessiné à chaque image depuis `s.world` ; bandeau par colonne (équipe, point de passage,
+    joueurs, éclatés, barre de progression avec tous les radeaux), chrono, « Fin dans … s », « Éclaté ! ». **Sons du radeau 3D**
+    (`js/radeau/audio.js`, chargé à la demande : pets des fichiers de l'utilisateur, plouf, chocs, musique), éclatement silencieux
+    tant que l'utilisateur n'a pas fourni de fichier.
+  - `js/radeau/hippos.js` : `couleurJauge` et `teteHippo` (déplacés de `manettes.js` / `manette.js`, partagés avec la course).
+- **La Grande Course** (`js/online/course.js`, décembre 2026) : un couloir par joueur (16 couleurs `COULEURS_COURSE`), avec les
+  bonshommes de Dans la foule ; chacun **tape** le plus vite possible sur son téléphone (`{ type: 'tap', r, n }` : nombre de tapes
+  de la manche, au plus 20 tapes/s comptées) ; taper avant « Partez ! » = faux départ (il repart 1,4 s en retard). Piste de 50 m,
+  après le 1er arrivé les autres ont encore 10 s ; points 3-2-1 (rien pour qui n'a pas couru) ; 3 manches (réglable 1/3/5), podium.
 
 ## Jeu du radeau en 3D (`js/radeau/`, page `#/radeau`) : en construction
 - But : recréer le jeu « Fart Together » (Steam) **sans rien inventer** : tout vient de `docs/fart-together/SPEC.md` (captures et
@@ -437,7 +475,7 @@ export const monJeuOnline = {
   et panneau des mesures des manettes `.r3d-mesures`), `fenetre.js` (`Fenetre` : mesures sur une fenêtre glissante de
   deux moitiés, sans rien créer : dernier, moyenne, pire, écart type),
   `transport.js` (TOUT le réseau des manettes-téléphones : PeerJS + relais WebSocket de secours, ou `canal` / `panne` pour les tests), `manettes.js`
-  (protocole, salle côté télé `creerSalleTele`, `couleurJauge`, `nettoyerNom`), `manette.js` (page `#/manette` du
+  (protocole, salle côté télé `creerSalleTele`, `couleurJauge` (de `hippos.js`), `nettoyerNom`), `manette.js` (page `#/manette` du
   téléphone), `hud.js`
   (affichage pendant la partie), `page.js` (écran du site, enchaînement des écrans, charge `jeu.js` à la demande dès
   l'écran titre : `window.__radeauMoteur` dès le titre, `window.__radeau` pendant une partie, pour les tests et pour
@@ -683,7 +721,7 @@ export const monJeuOnline = {
   `requestAnimationFrame` en `translate3d`, zone mesurée seulement à l'appui (aucune remise en page en glissant).
   **Toute la moitié droite = « Péter »** (`.mnt-cote-pet`, le rond `.mnt-pet` n'a pas d'événements) : vert au repos,
   mélangé à la couleur de la jauge à mesure qu'elle monte (`--mnt-p1…p4`, `--mnt-pt` ; `--mnt-jauge` = couleur exacte
-  des fesses). Têtes d'hippos en SVG (`teteHippo` de `manette.js`, d'après les traits de `personnages.hippos`).
+  des fesses). Têtes d'hippos en SVG (`teteHippo` de `hippos.js`, d'après les traits de `personnages.hippos`).
   « Tourne le téléphone » (`.mnt-tourne`) à la verticale pendant la partie (tout relâché) ; un changement de taille en
   paysage (plein écran) ne relâche rien. Viewport `user-scalable=no` tant que la page est ouverte.
   **Relais WebSocket (§47, `manettes.relais`)** : la télé écoute AUSSI sur le relais MQTT chiffré des jeux en ligne
@@ -813,7 +851,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   - `card()` de `kit.js` : la carte ne rejoue son entrée (`.anim`) que si elle est nouvelle (même contenu encore affiché = pas de rebond).
 
 ## Podium et fête de fin de partie (`js/podium.js`)
-- `podium(liste, { live })` (réexporté par `js/common.js`) : liste `[{ name, score, me, rank? }]` (`rank` donné à tous = classement imposé, ex. Bon Mot : dernier en vie ; sinon par score). C'est un **spectacle** : la marche du 3e
+- `podium(liste, { live })` (réexporté par `js/common.js`) : liste `[{ name, score, me, rank?, label? }]` (`rank` donné à tous = classement imposé, ex. Bon Mot : dernier en vie ; sinon par score ; `label` = texte affiché à la place du score qui défile, ex. un temps « 1:42 » ou « 51 % » de La course des radeaux). C'est un **spectacle** : la marche du 3e
   sort du sol (clochette + petite gerbe de confettis bronze), puis le 2e, puis **roulement de tambour** pendant que la marche du
   gagnant monte (avatar « ? » qui tremble, score « ? »), puis le gagnant est dévoilé : cymbale, couronne, rayons qui tournent,
   flash, ruban « Bravo Alice ! » (« Bravo, tu as gagné ! », « Égalité : Léa et toi ! »), canons à confettis (canvas `.confetti`
@@ -845,19 +883,19 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   pas un joueur** (ni dans `room.players`, ni dans les scores), ses actions sont ignorées. Elle reçoit `viewForTv()` :
   - jeu avec écran télé : `mod.tv(room, s)` = **`view(room, s, TV_PID)`** (un spectateur qui ne connaît aucun secret) ;
   - autres jeux : seulement `{ ended }` → écran commun (« 📱 À vous de jouer sur vos téléphones ! », podium à la fin).
-  **Ne jamais envoyer à la télé la vue d'un vrai joueur**, ni `settings`. `online/tele-secrets.test.cjs` vérifie, pour les 62 jeux,
+  **Ne jamais envoyer à la télé la vue d'un vrai joueur**, ni `settings`. `online/tele-secrets.test.cjs` vérifie, pour les 64 jeux,
   que la télé ne reçoit aucun texte visible seulement par certains joueurs.
 - Traits de dessin (`api.relay`) et `onSync` : envoyés à la télé **seulement si le module a `tvRelay: true`** (Je dessine,
   Téléphone dessiné). Le Téléphone dessiné ne relaie **que les réactions** de la révélation (`{ k: 'tel-r' }`) : ses phrases
   et dessins passent en messages privés (`api.sendTo`), jamais par `relay`.
-- **Écrans spéciaux : 57 jeux sur 62**, pensés pour un écran paysage (tout tient dans l'écran, rien ne défile) : jeux de rapidité
+- **Écrans spéciaux : 59 jeux sur 64**, pensés pour un écran paysage (tout tient dans l'écran, rien ne défile) : jeux de rapidité
   (`makeRace`), Je dessine, Qui a écrit ça ?, Punchlines, Dico bluff, Loup-garou, les 5 votes (question, puis barres qui
   s'allongent), Et si / Confidences / Cap / Action ou vérité (à qui le tour, la carte en grand), Bouteille et Roue (elles
   tournent en grand, `spinTicks`), Qui commence ?, Boîte à outils, Le Roi / Plus ou moins / Le Bus (cartes qui se retournent),
   Memory, Yam's, Bataille navale (les tirs seulement, bateaux cachés), Morpion & 4 en ligne, Pendu, Mot mystère (couleurs
   seulement, aucune lettre), Petit bac, Paranoïa, Pour ou contre, 3 en 5 s, Deux vérités, Curseur, Dans sa tête, Dans l'ordre,
   Chifoumi, les 5 jeux par équipes (scores des équipes, jamais le mot), Unisson, Bon Mot (la saisie en direct), Bingo,
-  Sur le front, Ni oui ni non, Histoire folle, Patate chaude, La Séquence, Dans la foule (la place en temps réel, TV Mode seulement), Téléphone dessiné (manche et défi,
+  Sur le front, Ni oui ni non, Histoire folle, Patate chaude, La Séquence, Dans la foule (la place en temps réel, TV Mode seulement), La course des radeaux et La Grande Course (TV Mode seulement), Téléphone dessiné (manche et défi,
   puis la révélation en grand). **Sans écran spécial** (écran commun) : Réflexes,
   Couleurs pièges, Undercover, Menteur, Qui suis-je (le jeu se passe sur les téléphones ou tout y est secret).
 - Outils dans `kit.js` : `tvTimer(g)` (compte à rebours), `tvEnd(room)` (podium), `tvWho()` (pastilles « ✓ a répondu », gardées
@@ -885,7 +923,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   de classe (sinon la partie reprend au salon). Ce qui vit hors de l'état (dictionnaire, pioche `questionSource` dans une WeakMap)
   se recrée dans un crochet **`restore(room, s, api)`** du module (exemples : `race.js`, `bonmot.js`, Mot mystère, Pendu).
   Le dictionnaire peut être encore en chargement juste après la reprise : protéger chaque `dico.…` (`if (!dico)`).
-  `online/reprise-jeux.test.cjs` recharge chacun des 62 jeux et compare la vue de chaque joueur.
+  `online/reprise-jeux.test.cjs` recharge chacun des 64 jeux et compare la vue de chaque joueur.
 - Côté joueur : attente de l'hôte jusqu'à `CONFIG.hostWait` (5 min) ; après 2 échecs en direct, il passe au relais (un hôte
   qui reprend n'a parfois que le relais). L'hôte prévient en partant (`{ t: 'away', gone }` → « Alice a quitté l'appli un instant… »).
 - Place du joueur (`seat` : code + pid) : il revient avec le même identifiant (bandeau « Revenir dans la partie »). L'hôte rend
@@ -937,7 +975,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 
 ## Chargement rapide (télé, vieux téléphones)
 - **Catalogue des jeux en ligne chargé en fond** (`js/online/catalogue.js` : `loadGames()`, `cat`, `onlineGame`, `localIdOf`) :
-  `room.js` et `tv.js` n'importent plus `games.js` (62 jeux + contenu ≈ 1,6 Mo). L'écran Online / TV Mode s'affiche tout de
+  `room.js` et `tv.js` n'importent plus `games.js` (64 jeux + contenu ≈ 1,6 Mo). L'écran Online / TV Mode s'affiche tout de
   suite ; `createRoom`, `joinRoom` et `resumeRoom` attendent `loadGames()`. **Ne pas réimporter `./games.js` directement** dans
   `room.js` ou `tv.js`.
 - Service worker enregistré **6 s après le chargement, au calme** (`whenCalm` de `app.js`), tout de suite s'il contrôle déjà la
@@ -1223,7 +1261,13 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   l'enveloppe) : sur des enregistrements, l'autocorrélation du son ou le nombre de passages par zéro ne donnent pas la
   hauteur. `debutPet(i, t, f)` : f = numéro du pet court (sinon au hasard).
 - `tests/online/foule.test.cjs` : Dans la foule (logique de la place, partie complète sur la télé simulée, manette des téléphones :
-  joystick à la souris, clavier, bouton « Pousser »). `relay/tvmode.test.cjs` lance aussi Dans la foule par le réseau (joystick → télé).
+  joystick à la souris, clavier, bouton « Pousser »). `relay/tvmode.test.cjs` lance aussi Dans la foule par le réseau (joystick → télé) et La course des radeaux (équipes, course,
+  jauge revenue de la télé en message privé).
+- `tests/online/radeaux.test.cjs` : La course des radeaux (logique : pet, jauge, glisse, piques, retour au point, berges, coup de
+  pouce, équipes ; course sur la télé simulée : équipes formées par le chef, éclatement, arrivée, 45 s, podium, points ; téléphones :
+  équipes, joystick, « Péter » et sa jauge, « Bloqué ! », fin, équipes gardées pour « Rejouer »).
+- `tests/online/course.test.cjs` : La Grande Course (télé : faux départ, rythmes de tapes → classement, points, manche suivante,
+  podium ; téléphones : bouton, faux départ, compteur, arrivée).
 - `tests/online/bonmot.test.cjs` : Le Bon Mot en ligne (saisie dans le cadre vue en direct, au début / à la fin / n'importe où /
   mélangé, mot refusé −3 s, tampon, BOUM, cœur brisé, temps qui raccourcit, thèmes, chaîne, seul, podium).
 - `tests/demo/` : pages de test avec faux joueurs (hors tests automatiques, voir `tests/demo/README.md`).

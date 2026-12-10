@@ -1,0 +1,252 @@
+// La course des radeaux (TV Mode seulement, js/online/radeaux.js + js/radeaux-core.js + js/radeaux-art.js) :
+// 1. la logique (parcours, pet, jauge, glisse, piques, berges, équipes) ;
+// 2. une course sur l'écran télé simulé (tests/lib/tv-sim.cjs) : équipes formées par le chef, compte à rebours,
+//    commandes, éclatement et retour au point, arrivée, délai pour les autres, podium des équipes, points ;
+// 3. les téléphones (tests/lib/mp.cjs) : équipes (le chef les forme, les autres voient), joystick, bouton « Péter »
+//    et sa jauge, fin de la course, équipes gardées pour « Rejouer ».
+// Avec SHOTS=1 : captures dans tests/out/.
+const { tvSim } = require('../lib/tv-sim.cjs');
+const { mp } = require('../lib/mp.cjs');
+const { check, run } = require('../lib/check.cjs');
+
+const W = (ms) => new Promise((r) => setTimeout(r, ms));
+
+run(async () => {
+  const t = await tvSim();
+
+  // ---------- 1. Logique ----------
+  const core = await t.get(async () => {
+    const K = await import('/js/radeaux-core.js');
+    const c = K.course(), R = K.REGLAGES, out = {};
+    out.longueur = c.longueur; out.depart = c.depart; out.points = c.points; out.arrivee = c.arrivee;
+    out.types = [...new Set(c.obstacles.map((o) => o.type))].sort();
+    // Un monde, un pas de physique « à la main ».
+    const pas = (w, n, cmds, go = true) => { for (let k = 0; k < n; k++) { for (const l of w.lanes) K.pasRadeau(w, l, R.pas, (pid) => cmds[pid] || { x: 0, pete: false, appuis: 0 }, go); w.t += R.pas; } };
+    // Joueur seul à l'arrière : pas de pet avant le départ, puis il pousse le radeau vers l'avant.
+    let w = K.creerMonde([['A']]); w.goAt = 0;
+    const l = w.lanes[0];
+    out.angle0 = l.joueurs[0].angle;
+    pas(w, 60, { A: { x: 0, pete: true, appuis: 1 } }, false);
+    const p0 = c.chemin.a(c.depart);
+    out.avantGo = Math.hypot(l.x - p0.x, l.z - p0.z);
+    out.rougeAvantGo = l.joueurs[0].rouge;
+    const s0 = l.s;
+    pas(w, 120, { A: { x: 0, pete: true, appuis: 1 } });
+    out.avance2s = l.s - s0; out.rouge2s = l.joueurs[0].rouge; out.tourne = Math.abs(l.w);
+    pas(w, 70, { A: { x: 0, pete: true, appuis: 1 } });
+    out.bloque = l.joueurs[0].bloque;
+    pas(w, 100, { A: { x: 0, pete: false, appuis: 1 } });
+    out.debloque = !l.joueurs[0].bloque && l.joueurs[0].rouge === 0;
+    // Glisse : 1 s vers la droite = vitesseGlisse / place radians.
+    const a0 = l.joueurs[0].angle;
+    pas(w, 60, { A: { x: 1, pete: false, appuis: 1 } });
+    out.glisse = Math.abs(Math.atan2(Math.sin(l.joueurs[0].angle - a0), Math.cos(l.joueurs[0].angle - a0)));
+    out.glisseAttendue = R.joueurs.vitesseGlisse / R.joueurs.place;
+    // Piques : radeau posé sur une bouée → il éclate, puis revient au dernier point de passage (ici le 1er).
+    w = K.creerMonde([['A']]); w.goAt = 0;
+    const l2 = w.lanes[0], b = c.obstacles.find((o) => o.type === 'bouee' && o.s > c.points[0]);
+    l2.cp = 1; Object.assign(l2, { x: b.x, z: b.z, idx: c.chemin.a(b.s).i, s: b.s });
+    pas(w, 1, {});
+    out.boom = l2.boom && l2.boom.type; out.morts = l2.morts;
+    out.evBoom = w.ev.some((e) => e.k === 'boom');
+    pas(w, Math.ceil(R.explosion / R.pas) + 2, {});
+    out.revenu = !l2.boom && Math.abs(l2.s - c.points[0]) < 0.6 && Math.hypot(l2.vx, l2.vz) < 0.01;
+    out.plouf = w.ev.some((e) => e.k === 'plouf');
+    // Berge : radeau lancé vers le côté, il reste dans l'eau (sans éclater).
+    w = K.creerMonde([['A']]); w.goAt = 0;
+    const l3 = w.lanes[0], p3 = c.chemin.a(c.depart + 5);
+    Object.assign(l3, { x: p3.x, z: p3.z, vx: p3.nx * 6, vz: p3.nz * 6 });
+    pas(w, 120, {});
+    const L = c.chemin.localiser(l3.x, l3.z, l3.idx, 12, {});
+    out.berge = Math.abs(L.d - L.dc) <= L.largeur / 2 - R.radeau.rayon + 0.05 && !l3.boom;
+    out.choc = w.ev.some((e) => e.k === 'choc');
+    // Deux joueurs face à face qui pètent ensemble : les poussées s'annulent.
+    w = K.creerMonde([['A', 'B']]); w.goAt = 0;
+    const l4 = w.lanes[0], x4 = l4.x, z4 = l4.z;
+    pas(w, 90, { A: { x: 0, pete: true, appuis: 1 }, B: { x: 0, pete: true, appuis: 1 } });
+    out.faceAFace = Math.hypot(l4.x - x4, l4.z - z4);
+    // Un appui très court (entre deux pas) compte quand même : coup de pouce.
+    w = K.creerMonde([['A']]); w.goAt = 0;
+    pas(w, 1, { A: { x: 0, pete: false, appuis: 1 } });
+    out.pouce = w.lanes[0].joueurs[0].rouge > 0;
+    // Équipes.
+    out.possibles = [K.equipesPossibles(1), K.equipesPossibles(5), K.equipesPossibles(16)];
+    out.defaut = [1, 3, 4, 6, 16].map(K.equipesParDefaut);
+    out.repartir = K.repartir(['a', 'b', 'c', 'd', 'e'], 2);
+    return out;
+  });
+  check(core.longueur > 280 && core.longueur < 360 && core.points.length === 3 && core.depart < core.points[0] && core.points[0] < core.points[1] && core.points[1] < core.points[2] && core.points[2] < core.arrivee && core.arrivee < core.longueur,
+    `parcours : ${Math.round(core.longueur)} m, 3 points de passage dans l'ordre, puis l'arrivée`, core);
+  check(['anneau', 'barriere', 'bouee', 'croix', 'ilot', 'plaque', 'rondin', 'rouleaux'].every((k) => core.types.includes(k)), 'obstacles : bouées, rouleaux, croix, îlots, plaques, rondin, demi-anneau, barrières', core.types);
+  check(core.avantGo < 0.01 && core.rougeAvantGo === 0, 'avant « Partez ! » : pas de pet (le radeau ne bouge pas, les fesses restent normales)', core);
+  check(core.avance2s > 1.5 && core.tourne < 0.05, `joueur seul à l'arrière : le pet pousse le radeau vers l'avant (${core.avance2s.toFixed(1)} m en 2 s) sans le faire tourner`, core);
+  check(Math.abs(core.rouge2s - 2 / 3) < 0.03 && core.bloque && core.debloque, 'jauge : les fesses rougissent (2/3 en 2 s), bloqué à fond, puis débloqué une fois revenues', core);
+  check(Math.abs(core.glisse - core.glisseAttendue) < 0.06, 'glisse : le hippo fait le tour du bord à la vitesse du radeau 3D', core);
+  check(core.boom === 'bouee' && core.morts === 1 && core.evBoom, 'piques : le radeau éclate sur une bouée (une mort)', core);
+  check(core.revenu && core.plouf, 'éclaté : il revient au dernier point de passage, immobile (plouf)', core);
+  check(core.berge && core.choc, 'berge : le radeau rebondit et reste dans l\'eau, sans éclater (choc)', core);
+  check(core.faceAFace < 0.1, 'deux joueurs face à face qui pètent : les poussées s\'annulent', core.faceAFace);
+  check(core.pouce, 'appui très court : il compte quand même (coup de pouce)');
+  check(JSON.stringify(core.possibles) === '[[1],[2,3,4],[4]]' && JSON.stringify(core.defaut) === '[1,3,4,3,4]' && JSON.stringify(core.repartir) === '[["a","c","e"],["b","d"]]',
+    'équipes : 4 joueurs par radeau et 4 radeaux au plus, chacun seul jusqu\'à 4 joueurs', core);
+
+  // Un joueur part pendant le choix des équipes : son radeau vide disparaît ; un nouveau venu rejoint le radeau le moins rempli.
+  const depart = await t.get(async () => {
+    const { radeauxOnline: G } = await import('/js/online/radeaux.js');
+    const room = { host: 'A', players: ['A', 'B', 'C'].map((pid) => ({ pid, name: pid, score: 0, on: true })) };
+    const s = G.init(room, {});
+    const out = { avant: JSON.stringify(s.equipes) };
+    room.players[2].on = false; G.onLeave(room, s, 'C');
+    out.apres = JSON.stringify(s.equipes);
+    room.players.push({ pid: 'D', name: 'D', score: 0, on: true }); G.onJoin(room, s, 'D');
+    out.arrive = JSON.stringify(s.equipes);
+    return out;
+  });
+  check(depart.avant === '[["A"],["B"],["C"]]' && depart.apres === '[["A"],["B"]]' && depart.arrive === '[["A","D"],["B"]]',
+    'équipes : un joueur parti ne laisse pas de radeau vide, un nouveau venu trouve une place', depart);
+
+  // ---------- 2. Une course sur la télé ----------
+  await t.load('/js/online/radeaux.js', 'radeauxOnline', {}, 3);
+  await W(500);
+  check(/Le chef forme les équipes/.test(await t.txt()) && await t.page.locator('.rdx-tv-team').count() === 3, 'télé : les équipes (un radeau chacun à 3)', await t.txt());
+  await t.shot('radeaux-equipes');
+  await t.act('B', { type: 'nb', n: 1 });
+  check(await t.get(() => window.__tv.s.equipes.length) === 3, 'seul le chef forme les équipes');
+  await t.act('A', { type: 'nb', n: 2 });
+  let eq = await t.get(() => window.__tv.s.equipes);
+  check(eq.length === 2 && eq.flat().length === 3, '2 radeaux pour 3 joueurs', eq);
+  await t.act('A', { type: 'move', pid: eq[1][0] });
+  eq = await t.get(() => window.__tv.s.equipes);
+  check(eq[0].length === 3 && eq[1].length === 0, 'le chef déplace un joueur d\'une équipe à l\'autre', eq);
+  await t.act('A', { type: 'go' });
+  check(await t.get(() => window.__tv.s.phase) === 'equipes', 'pas de départ avec un radeau vide');
+  await t.act('A', { type: 'move', pid: 'C' });
+  await t.act('A', { type: 'mix' });
+  eq = await t.get(() => window.__tv.s.equipes);
+  check(eq.length === 2 && eq.every((e) => e.length) && eq.flat().sort().join() === 'A,B,C', '« Mélanger au hasard » : 2 radeaux, personne d\'oublié', eq);
+  await t.act('A', { type: 'go' });
+  await W(400);
+  check(await t.get(() => window.__tv.s.phase) === 'ready' && await t.page.locator('.rdx-tv:not(.hidden) canvas.rdx-cv').count() === 1, 'départ : compte à rebours, les colonnes des radeaux');
+  // Chaque joueur glisse vers l'arrière de son radeau et pète (commandes comme celles des téléphones) : à 2 sur un
+  // radeau, ils sont face à face au départ, leurs pets s'annulent tant qu'ils ne sont pas tous les deux derrière.
+  for (let k = 0; k < 40 && await t.get(() => window.__tv.s.phase) !== 'course'; k++) await W(150);
+  check(await t.get(() => window.__tv.s.phase) === 'course', '« Partez ! » : la course commence');
+  const hold = await t.get(() => {
+    const H = window.__tv;
+    return setInterval(() => {
+      const w = H.s.world;
+      for (const l of w.lanes) {
+        for (const j of l.joueurs) {
+          const e = Math.atan2(Math.sin(Math.PI - j.angle), Math.cos(Math.PI - j.angle));
+          H.G.action(H.room, H.s, j.pid, { type: 'c', x: Math.abs(e) > 0.15 ? Math.sign(e) : 0, p: 1, n: 1 });
+        }
+      }
+    }, 100);
+  });
+  await W(4500);
+  const run1 = await t.get(() => window.__tv.s.world.lanes.map((l) => ({ s: l.s, rouge: l.joueurs.map((j) => j.rouge) })));
+  check(run1.every((l) => l.s > 6.5), 'les radeaux avancent quand on pète', run1);
+  await t.shot('radeaux-course');
+  check(await t.fits(), 'télé : tout tient dans l\'écran');
+  // Le radeau 0 éclate sur une bouée : il revient au départ (aucun point passé).
+  await t.get(async () => {
+    const K = await import('/js/radeaux-core.js');
+    const c = K.course(), l = window.__tv.s.world.lanes[0], b = c.obstacles.find((o) => o.type === 'bouee');
+    Object.assign(l, { x: b.x, z: b.z, idx: c.chemin.a(b.s).i });
+  });
+  await W(400);
+  const boom = await t.get(() => { const l = window.__tv.s.world.lanes[0]; return { boom: !!l.boom, morts: l.morts }; });
+  check(boom.boom && boom.morts === 1, 'éclatement sur la télé (une mort)', boom);
+  await t.shot('radeaux-eclate');
+  await W(2200);
+  const back = await t.get(async () => { const K = await import('/js/radeaux-core.js'); const l = window.__tv.s.world.lanes[0]; return { boom: !!l.boom, d: Math.abs(l.s - K.course().depart) }; });
+  check(!back.boom && back.d < 8, 'retour au départ après l\'éclatement', back);
+  // Le radeau 1 franchit la ligne : il est 1er, les autres ont encore 45 s.
+  await t.get(async () => {
+    const K = await import('/js/radeaux-core.js');
+    const c = K.course(), l = window.__tv.s.world.lanes[1], p = c.chemin.a(c.arrivee - 1.2, 0, {});
+    Object.assign(l, { x: p.x, z: p.z, vx: p.tx * 3, vz: p.tz * 3, a: p.cap, w: 0, idx: p.i, cp: 3, boom: null });
+  });
+  await W(800);
+  const arr = await t.get(() => { const s = window.__tv.s; return { fin: s.world.lanes[1].fin, place: s.places[1], reste: s.limit - s.world.t, say: s.say && s.say.text }; });
+  check(arr.fin > 0 && arr.place === 1 && arr.reste > 40 && arr.reste <= 45 && /arrive en premier/.test(arr.say), 'arrivée du 1er radeau : 1er, encore 45 s pour les autres', arr);
+  await W(400);
+  check(/Fin dans \d+ s/.test(await t.txt()), 'télé : « Fin dans … s »', await t.txt());
+  await t.page.evaluate((id) => clearInterval(id), hold);
+  // L'autre radeau, à mi-parcours : il sera 2e d'après son avancée.
+  await t.get(async () => {
+    const K = await import('/js/radeaux-core.js');
+    const c = K.course(), l = window.__tv.s.world.lanes[0], p = c.chemin.a(c.points[1] + 3, 0, {});
+    Object.assign(l, { x: p.x, z: p.z, vx: 0, vz: 0, idx: p.i, cp: 2 });
+    window.__tv.s.limit = window.__tv.s.world.t + 0.3;
+  });
+  for (let k = 0; k < 30 && await t.get(() => window.__tv.s.phase) !== 'end'; k++) await W(150);
+  await W(5500);
+  const fin = await t.get(() => ({ res: window.__tv.s.results.map((r) => [r.k, r.place, r.fin != null]), scores: window.__tv.room.players.map((p) => [p.pid, p.score]), eq: window.__tv.s.equipes }));
+  check(JSON.stringify(fin.res) === '[[1,1,true],[0,2,false]]', 'classement : le radeau arrivé 1er, l\'autre 2e (à l\'avancée)', fin);
+  check(fin.scores.every(([pid, sc]) => sc === (fin.eq[1].includes(pid) ? 3 : 2)), 'points : 3 pour chaque joueur du 1er radeau, 2 pour le 2e', fin);
+  check(/Fin de la course/.test(await t.txt()) && await t.page.locator('.tv-end:not(.hidden) .podium').count() === 1, 'télé : podium des équipes', await t.txt());
+  await t.shot('radeaux-fin');
+  const st = await t.state();
+  check(!st.log.length, 'aucune erreur du jeu (télé)', st.log);
+  check(!t.errors.length, 'aucune erreur JS (télé)', t.errors);
+  await t.browser.close();
+
+  // ---------- 3. Les téléphones ----------
+  const m = await mp('/js/online/radeaux.js', 'radeauxOnline', {}, 4);
+  const M = (fn, arg) => m.get(fn, arg);
+  await W(500);
+  check(/Forme les équipes/.test(await m.txt('A')) && await m.at('A').getByRole('button', { name: "C'est parti !" }).count() === 1, 'chef : il forme les équipes');
+  check(/Tu es dans l'équipe violette/.test(await m.txt('B')) && !(await m.at('B').getByRole('button').count()), 'les autres : leur équipe, aucun bouton', await m.txt('B'));
+  check(!/\p{Extended_Pictographic}/u.test(await m.txt('A') + await m.txt('B')), 'aucun emoji affiché (icônes)', await m.txt('B'));
+  await m.at('A').getByRole('radio', { name: '2', exact: true }).click(); await W(200);
+  check(JSON.stringify(await M(() => window.__h.s.equipes)) === '[["A","C"],["B","D"]]', 'chef : 2 radeaux');
+  await m.at('A').getByRole('button', { name: "Changer Bob d'équipe" }).click(); await W(200);
+  check(JSON.stringify(await M(() => window.__h.s.equipes)) === '[["A","C","B"],["D"]]', 'chef : il touche Bob, qui change d\'équipe');
+  await m.at('A').getByRole('button', { name: "Changer Bob d'équipe" }).click(); await W(200);
+  await m.at('A').getByRole('button', { name: "C'est parti !" }).click(); await W(300);
+  const parti = await M(() => window.__h.s.equipes);
+  check((await m.state()).phase === 'ready' && /Prépare-toi/.test(await m.txt('B')), 'départ : la manette s\'affiche (« Prépare-toi »)', await m.txt('B'));
+  // Joystick : seule la part horizontale compte.
+  const box = await m.at('A').locator('.rdx-stick').boundingBox();
+  const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+  await m.page.mouse.move(cx, cy); await m.page.mouse.down();
+  await m.page.mouse.move(cx + 70, cy + 40, { steps: 4 }); await W(200);
+  const x1 = await M(() => window.__h.s.input.A.x);
+  await m.page.mouse.move(cx - 70, cy, { steps: 4 }); await W(200);
+  const x2 = await M(() => window.__h.s.input.A.x);
+  await m.page.mouse.up(); await W(200);
+  const x3 = await M(() => window.__h.s.input.A.x);
+  check(x1 === 1 && x2 === -1 && x3 === 0, 'joystick : droite, gauche, lâché', [x1, x2, x3]);
+  const r = await m.at('A').locator('.rdx-stick').evaluate((el) => { const a = el.getBoundingClientRect(), b = el.querySelector('.rdx-base').getBoundingClientRect(); return b.left >= a.left - 1 && b.right <= a.right + 1; });
+  check(r, 'joystick : le rail tient dans sa zone (écran étroit)');
+  for (let k = 0; k < 40 && (await m.state()).phase !== 'course'; k++) await W(150);
+  // « Péter » maintenu : la jauge du téléphone suit les fesses, puis « Bloqué ! ».
+  const pb = await m.at('B').locator('.rdx-pet').boundingBox();
+  await m.page.mouse.move(pb.x + pb.width / 2, pb.y + pb.height / 2); await m.page.mouse.down(); await W(1600);
+  const inB = await M(() => window.__h.s.input.B);
+  const k1 = Number(await m.at('B').locator('.rdx-pet').evaluate((e) => e.style.getPropertyValue('--rdx-k')));
+  check(inB.p && inB.n === 1 && k1 > 0.2 && k1 < 0.8, 'bouton « Péter » maintenu : la jauge monte sur le téléphone', { inB, k1 });
+  await W(2200);
+  check(await m.at('B').locator('.rdx-pet.bloque').count() === 1 && /Bloqué/.test(await m.at('B').locator('.rdx-pet-l').innerText()), 'fesses toutes rouges : « Bloqué ! »');
+  await m.page.mouse.up(); await W(300);
+  check(!(await M(() => window.__h.s.input.B.p)), 'bouton lâché : il ne pète plus');
+  // Fin de la course.
+  await M(async () => {
+    const K = await import('/js/radeaux-core.js');
+    const c = K.course(), l = window.__h.s.world.lanes[1], p = c.chemin.a(c.arrivee - 1.2, 0, {});
+    Object.assign(l, { x: p.x, z: p.z, vx: p.tx * 3, vz: p.tz * 3, idx: p.i, cp: 3 });
+  });
+  await W(1200);
+  check(/Arrivés 1re/.test(await m.txt('B')), 'Bob : « Arrivés 1re en … »', await m.txt('B'));
+  await M(() => { window.__h.s.limit = window.__h.s.world.t; });
+  for (let k = 0; k < 30 && (await m.state()).phase !== 'end'; k++) await W(150);
+  await W(500);
+  check(/Fin de la course/.test(await m.txt('A')) && /HOSTBAR/.test(await m.txt('A')), 'fin : podium des équipes et boutons du chef', await m.txt('A'));
+  const keep = await M(() => window.__h.s.st.equipes);
+  check(JSON.stringify(keep) === JSON.stringify(parti) && parti.length === 2, 'équipes gardées pour « Rejouer »', [keep, parti]);
+  const st2 = await m.state();
+  check(!st2.log.length, 'aucune erreur du jeu (téléphones)', st2.log);
+  check(!m.errors.length, 'aucune erreur JS (téléphones)', m.errors);
+  await m.browser.close();
+});

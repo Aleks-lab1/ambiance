@@ -14,7 +14,7 @@ export const MAP = {
   '💥': 'gi:bright-explosion', '✏️': 'pencil-simple', '✏': 'pencil-simple', '🐺': 'gi:wolf-head', '🚌': 'bus', '🔤': 'text-aa', '🪙': 'coin',
   '💨': 'wind', '🫘': 'gi:jelly-beans', '🛟': 'lifebuoy', '💬': 'chat-circle', '🤔': 'gi:think', '💡': 'lightbulb', '🏁': 'flag-checkered', '⚡': 'lightning', '😇': 'smiley', '🏅': 'medal',
   '✨': 'sparkle', '🚫': 'prohibit', '🕵️': 'detective', '🕵': 'detective', '🕵️‍♀️': 'detective', '🤐': 'microphone-slash', '👍': 'thumbs-up',
-  '👎': 'thumbs-down', '🎚️': 'sliders-horizontal', '🎚': 'sliders-horizontal', '🚢': 'boat', '🔄': 'arrows-clockwise', '🧠': 'brain',
+  '👎': 'thumbs-down', '🎚️': 'sliders-horizontal', '🎚': 'sliders-horizontal', '🚢': 'boat', '🛶': 'gi:canoe', '🏃': 'person-simple-run', '🔄': 'arrows-clockwise', '🧠': 'brain',
   '🧩': 'puzzle-piece', '🔒': 'lock-simple', '🤥': 'gi:liar', '🎮': 'game-controller', '📜': 'scroll', '✋': 'hand-palm', '📺': 'television-simple',
   '👆': 'hand-tap', '😱': 'smiley-nervous', '📚': 'books', '🔢': 'list-numbers', '📅': 'calendar', '✂️': 'scissors', '✂': 'scissors',
   '💪': 'gi:muscle-up', '😵': 'smiley-x-eyes', '🌊': 'waves', '🌈': 'rainbow', '🎩': 'gi:top-hat', '🎙️': 'microphone', '🎙': 'microphone',
