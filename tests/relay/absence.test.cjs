@@ -9,6 +9,7 @@
 //     toucher « Reprendre ».
 const { relayWorld } = require('../lib/mock-relay.cjs');
 const { check, run } = require('../lib/check.cjs');
+const salon = require('../lib/salon.cjs');
 
 const URL = 'https://app.test/';
 const W = (p, ms) => p.waitForTimeout(ms);
@@ -49,8 +50,7 @@ run(async () => {
   await host.waitForFunction(() => /Bob/.test(document.body.innerText) && /Chloé/.test(document.body.innerText), null, { timeout: 45000 });
 
   // Quiz : 60 s par question, pour mesurer la pause du minuteur.
-  await host.locator('.sal-jeux .pick-tile', { hasText: 'Le Quiz' }).first().click(); await W(host, 200);
-  await host.locator('.sal-jeux .pick-tile', { hasText: 'Le Quiz' }).first().click();
+  await salon.lancer(host, 'Le Quiz');
   await host.locator('.modal .theme-tile', { hasText: 'Tout mélanger' }).click();
   await bob.waitForSelector('.quiz-opt', { timeout: 15000 });
   await chloe.waitForSelector('.quiz-opt', { timeout: 15000 });

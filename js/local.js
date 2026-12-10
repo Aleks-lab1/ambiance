@@ -17,8 +17,8 @@ import { editPlayers } from './players.js';
 import { sfx, buzz } from './sfx.js';
 import { loadGames, cat } from './online/catalogue.js';
 import {
-  RANGEES, DUREE, rangeeActive, jeuxRangee, rangeesDe, dureeText, joueursText, calm, vt, occupe, visible, ligne,
-  teteRangee, teteGroupe, versGroupe, depuisGroupe,
+  RANGEES, DUREE, rangeeActive, jeuxRangee, rangeesDe, dureeText, joueursText, calm, occupe, ligne,
+  teteRangee, teteGroupe, versGroupe, depuisGroupe, imageJeu, ficheVue, rangeeMemes, montrerFiche, cacherFiche,
 } from './rangees.js';
 
 // « Choisis pour nous » : envies proposées → rangées où chercher.
@@ -37,15 +37,10 @@ const ENVIES = [
 const shownGame = (g) => !!g && !g.onlineOnly && (!isSilent() || !hiddenWhenSilent(g.id));
 export const localList = () => LOCAL_GAMES.filter(shownGame);
 
-function art(g, eager) {
-  const img = h('img', { class: 'tile-art', src: `img/jeux/${g.id}.webp`, alt: '', loading: eager ? 'eager' : 'lazy', decoding: 'async', draggable: 'false' });
-  img.addEventListener('error', () => img.replaceWith(h('span', { class: 'tile-emo', 'aria-hidden': 'true' }, g.emoji)), { once: true });
-  return img;
-}
 function caseJeu(g, onclick) {
   const [c1, c2] = gameColors(g.id, g.colors);
   const t = h('button', { class: 'tile rg-t', 'data-id': g.id, style: { '--g1': c1, '--g2': c2 }, onclick: () => onclick(g, t) },
-    art(g),
+    imageJeu(g),
     h('div', { class: 'badges' }, g.new ? h('span', { class: 'badge new' }, 'Nouveau') : null, h('span', { class: 'badge' }, '👤 ' + g.players)),
     h('div', { class: 'name' }, g.name));
   return t;
@@ -62,7 +57,7 @@ export function start(ctx, outils) {
   root.classList.add('local-screen');
   let count = countChoice() ?? autoCount(); // choisi (même « Peu importe »), sinon deviné d'après les prénoms
   let query = '';
-  let fiche = null; // { g, el, hero, origine }
+  let fiche = null; // { id, el, hero, origine }
   let favsChanges = false; // une étoile touchée dans la fiche : les favoris sont à refaire en la fermant
   let toutVoir = false;
   let groupe = o.groupe || null; // rangée affichée en grand (« Tout voir »)
@@ -247,36 +242,15 @@ export function start(ctx, outils) {
     sfx.unlock(); sfx.pop();
     const precedente = fiche;
     const vue = ficheJeu(g);
-    if (el) el.style.viewTransitionName = 'loc-hero';
-    if (precedente) precedente.hero.style.viewTransitionName = '';
-    vt(() => {
-      if (avant) avant();
-      if (el) el.style.viewTransitionName = '';
-      if (precedente) precedente.el.remove();
-      vue.hero.style.viewTransitionName = 'loc-hero';
-      document.body.append(vue.el);
-      document.documentElement.classList.add('loc-lock');
-      vue.el.scrollTop = 0;
-    }).then(() => { vue.hero.style.viewTransitionName = ''; });
-    fiche = { g, el: vue.el, hero: vue.hero, origine: precedente ? precedente.origine : el };
+    montrerFiche(vue, el, precedente, avant);
+    fiche = { id: g.id, el: vue.el, hero: vue.hero, origine: precedente ? precedente.origine : el };
   }
   function fermer() {
     if (!fiche || occupe()) return;
-    const { g, el, hero, origine } = fiche;
+    const f = fiche;
     fiche = null;
     sauverEtat();
-    hero.style.viewTransitionName = 'loc-hero';
-    let cible = null;
-    vt(() => {
-      hero.style.viewTransitionName = '';
-      el.remove();
-      document.documentElement.classList.remove('loc-lock');
-      if (favsChanges) { favsChanges = false; rendre(); }
-      // Retour vers la case d'où on vient, sinon la première case visible de ce jeu.
-      cible = origine && visible(origine) && origine.dataset.id === g.id ? origine : null;
-      if (!cible) cible = [...root.querySelectorAll(`.rg-t[data-id="${g.id}"]`)].find((t) => { const r = t.getBoundingClientRect(); return visible(t) && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; }) || null;
-      if (cible) cible.style.viewTransitionName = 'loc-hero';
-    }).then(() => { if (cible) cible.style.viewTransitionName = ''; });
+    cacherFiche(f, root, () => { if (favsChanges) { favsChanges = false; rendre(); } });
   }
   function fermerOuQuitter() { if (fiche) fermer(); else if (groupe) quitterGroupe(); else ctx.exit(); }
 
@@ -296,8 +270,6 @@ export function start(ctx, outils) {
   }
 
   function ficheJeu(g) {
-    const [c1, c2] = gameColors(g.id, g.colors);
-    const hero = h('div', { class: 'tile loc-hero', style: { '--g1': c1, '--g2': c2 } }, art(g, true), h('div', { class: 'name' }, g.name));
     const envies = rangeesDe(g.id);
     const memes = [];
     for (const r of envies) for (const id of r.jeux || []) { const x = gameById(id); if (x && x.id !== g.id && shownGame(x) && fitsCount(x, count) && !memes.includes(x)) memes.push(x); }
@@ -310,25 +282,14 @@ export function start(ctx, outils) {
         if (og) ctx.open('online', { create: true, game: og.id }); else toast('Pas de version en ligne trouvée');
       } catch { toast('Impossible de charger les jeux en ligne'); }
     };
-    const regles = g.rules && g.rules.length ? g.rules : [g.desc];
-    const el = h('div', { class: 'loc-fiche', style: { '--g1': c1, '--g2': c2 }, role: 'dialog', 'aria-label': g.name },
-      h('div', { class: 'loc-fiche-in' },
-        h('div', { class: 'loc-fiche-top' },
-          h('button', { class: 'icon-btn', 'aria-label': 'Retour', onclick: fermer }, '←'), h('div', { class: 'grow' }), etoile(g)),
-        hero,
-        h('div', { class: 'loc-fiche-body col' },
-          h('p', { class: 'loc-pitch' }, g.desc),
-          h('div', { class: 'loc-facts' },
-            h('span', { class: 'loc-fact' }, '👥 ' + joueursText(g)),
-            dureeText(g.id) ? h('span', { class: 'loc-fact' }, '⏱️ ' + dureeText(g.id)) : null,
-            envies.slice(0, 2).map((r) => h('span', { class: 'loc-fact' }, r.titre))),
-          h('button', { class: 'btn btn-big btn-block loc-play', onclick: jouer }, '▶ Jouer sur ce téléphone'),
-          h('button', { class: 'btn btn-soft btn-block', onclick: enLigne }, '🌐 En ligne : chacun sur son téléphone'),
-          h('details', { class: 'panel loc-rules' }, h('summary', null, '📖 Comment on joue'), h('div', { class: 'rules' }, regles.map((r) => h('p', { html: r })))),
-          memes.length ? h('section', { class: 'rg-rangee small' },
-            h('div', { class: 'rg-head' }, h('span', { class: 'section-title' }, 'Dans le même esprit')),
-            ligne(memes.slice(0, 8).map((x) => caseJeu(x, ouvrir)))) : null)));
-    return { el, hero };
+    return ficheVue(g, {
+      fermer, haut: etoile(g),
+      faits: ['👥 ' + joueursText(g), dureeText(g.id) && '⏱️ ' + dureeText(g.id), ...envies.slice(0, 2).map((r) => r.titre)],
+      actions: [
+        h('button', { class: 'btn btn-big btn-block loc-play', onclick: jouer }, '▶ Jouer sur ce téléphone'),
+        h('button', { class: 'btn btn-soft btn-block', onclick: enLigne }, '🌐 En ligne : chacun sur son téléphone')],
+      suite: rangeeMemes(memes.slice(0, 8).map((x) => caseJeu(x, ouvrir))),
+    });
   }
 
   // ---- Petite feuille qui monte du bas (nombre de joueurs, « Choisis pour nous ») ----
@@ -369,7 +330,7 @@ export function start(ctx, outils) {
     const g = gameById(o.fiche);
     const vue = ficheJeu(g);
     document.body.append(vue.el); document.documentElement.classList.add('loc-lock');
-    fiche = { g, el: vue.el, hero: vue.hero, origine: null };
+    fiche = { id: g.id, el: vue.el, hero: vue.hero, origine: null };
   }
   return () => {
     if (feuilleOuverte) feuilleOuverte.fermer(true);

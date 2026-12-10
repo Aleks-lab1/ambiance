@@ -1,8 +1,10 @@
 // Jeux rangés par envie (écran Local et salon en ligne) : rangées qu'on fait glisser de côté, flèches sur ordinateur,
-// bouton « Tout voir » (le groupe seul, en grand), et transitions « View Transitions » du navigateur
-// (Safari 18+, Chrome ; sans elles, ou en animations réduites / mode allégé, l'écran change tout de suite).
+// bouton « Tout voir » (le groupe seul, en grand), fiche du jeu (la case touchée s'ouvre en grand), et transitions
+// « View Transitions » du navigateur (Safari 18+, Chrome ; sans elles, ou en animations réduites / mode allégé, l'écran
+// change tout de suite).
 import { h } from './ui.js';
 import { settings } from './store.js';
+import { gameColors } from './themes.js';
 import { gameById } from './games/index.js';
 import { playersRange } from './finder.js';
 import { sfx } from './sfx.js';
@@ -165,4 +167,73 @@ export function depuisGroupe(zone, id, appliquer) {
       poserNoms(nommerCases(section, [...cases.keys()]), true);
     }
   }).then(() => nettoyerNoms(zone));
+}
+
+// ---- Fiche du jeu : la case touchée grandit et devient l'image du haut d'une page posée par-dessus l'écran ----
+/** Image d'un jeu (`img/jeux/<id>.webp`) ; si elle manque, son emoji. */
+export function imageJeu(g, eager) {
+  const img = h('img', { class: 'tile-art', src: `img/jeux/${g.id}.webp`, alt: '', loading: eager ? 'eager' : 'lazy', decoding: 'async', draggable: 'false' });
+  img.addEventListener('error', () => img.replaceWith(h('span', { class: 'tile-emo', 'aria-hidden': 'true' }, g.emoji)), { once: true });
+  return img;
+}
+/**
+ * Fiche d'un jeu. `g` : { id (image, couleurs), name, colors, desc, rules, emoji } (jeu du catalogue js/games/index.js).
+ * fermer : bouton ←, haut : à droite en haut (étoile favori), faits : pastilles d'infos (textes), actions : sous les
+ * infos (boutons), suite : sous les règles (« Dans le même esprit »). → { el, hero }, à montrer avec `montrerFiche`.
+ */
+export function ficheVue(g, { fermer, haut = null, faits = [], actions = [], suite = null }) {
+  const [c1, c2] = gameColors(g.id, g.colors);
+  const hero = h('div', { class: 'tile loc-hero', style: { '--g1': c1, '--g2': c2 } }, imageJeu(g, true), h('div', { class: 'name' }, g.name));
+  const regles = g.rules && g.rules.length ? g.rules : [g.desc];
+  const el = h('div', { class: 'loc-fiche', style: { '--g1': c1, '--g2': c2 }, role: 'dialog', 'aria-label': g.name },
+    h('div', { class: 'loc-fiche-in' },
+      h('div', { class: 'loc-fiche-top' },
+        h('button', { class: 'icon-btn', 'aria-label': 'Retour', onclick: fermer }, '←'), h('div', { class: 'grow' }), haut),
+      hero,
+      h('div', { class: 'loc-fiche-body col' },
+        h('p', { class: 'loc-pitch' }, g.desc),
+        h('div', { class: 'loc-facts' }, faits.filter(Boolean).map((f) => h('span', { class: 'loc-fact' }, f))),
+        actions,
+        h('details', { class: 'panel loc-rules' }, h('summary', null, '📖 Comment on joue'), h('div', { class: 'rules' }, regles.map((r) => h('p', { html: r })))),
+        suite)));
+  return { el, hero };
+}
+/** Petite rangée « Dans le même esprit » d'une fiche (cases déjà faites). */
+export const rangeeMemes = (cases) => (cases.length ? h('section', { class: 'rg-rangee small' },
+  h('div', { class: 'rg-head' }, h('span', { class: 'section-title' }, 'Dans le même esprit')), ligne(cases)) : null);
+/**
+ * Montre la fiche `vue` : la case `depuis` s'agrandit jusqu'à elle (View Transition). `precedente` : fiche déjà ouverte
+ * (on passe d'une fiche à l'autre par « Dans le même esprit »), retirée en même temps ; `avant` : à faire pendant le
+ * changement (fermer une feuille).
+ */
+export function montrerFiche(vue, depuis, precedente, avant) {
+  if (depuis) depuis.style.viewTransitionName = 'loc-hero';
+  if (precedente) precedente.hero.style.viewTransitionName = '';
+  return vt(() => {
+    if (avant) avant();
+    if (depuis) depuis.style.viewTransitionName = '';
+    if (precedente) precedente.el.remove();
+    vue.hero.style.viewTransitionName = 'loc-hero';
+    document.body.append(vue.el);
+    document.documentElement.classList.add('loc-lock');
+    vue.el.scrollTop = 0;
+  }).then(() => { vue.hero.style.viewTransitionName = ''; });
+}
+/**
+ * Referme la fiche `f` ({ id, el, hero, origine }) : elle rétrécit jusqu'à la case d'où on vient (`origine`), sinon
+ * jusqu'à la première case visible de ce jeu dans `zone` (`.rg-t[data-id]`). `pendant` : à faire pendant le changement.
+ * `vite` : sans animation (partie lancée, écran quitté).
+ */
+export function cacherFiche(f, zone, pendant, vite) {
+  const fin = () => { f.el.remove(); document.documentElement.classList.remove('loc-lock'); if (pendant) pendant(); };
+  if (vite) { fin(); return Promise.resolve(); }
+  f.hero.style.viewTransitionName = 'loc-hero';
+  let cible = null;
+  return vt(() => {
+    f.hero.style.viewTransitionName = '';
+    fin();
+    cible = f.origine && visible(f.origine) && f.origine.dataset.id === f.id ? f.origine : null;
+    if (!cible) cible = [...zone.querySelectorAll(`.rg-t[data-id="${f.id}"]`)].find((t) => { const r = t.getBoundingClientRect(); return visible(t) && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; }) || null;
+    if (cible) cible.style.viewTransitionName = 'loc-hero';
+  }).then(() => { if (cible) cible.style.viewTransitionName = ''; });
 }

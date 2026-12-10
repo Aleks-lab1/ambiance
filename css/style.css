@@ -684,10 +684,8 @@ html.drawing-full, html.drawing-full body { overflow: hidden; }
 .pick-tile .badges { position: absolute; top: 5px; left: 5px; z-index: 1; }
 .pick-tile .badge { font-size: 9.5px; padding: 1px 6px; }
 .pick-tile.on { border-color: #fff; box-shadow: 0 0 0 3px var(--accent), 0 6px 16px rgba(30, 10, 80, .3); }
-.pick-tile.armed { border-color: #fff; box-shadow: 0 0 0 3px var(--ok), 0 6px 16px rgba(30, 10, 80, .3); }
 .pick-tile.few { opacity: .55; }
 .pick-tile.few.on { opacity: 1; }
-.pick-tile .go { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; text-align: center; padding: 6px; background: rgba(12, 150, 100, .93); color: #fff; font-size: 12px; font-weight: 900; line-height: 1.15; text-shadow: 0 1px 2px rgba(0, 0, 0, .3); animation: fade .2s ease; }
 .pick-info { color: var(--muted); font-size: 13.5px; font-weight: 700; }
 .lobby-bar { position: sticky; bottom: calc(var(--sb) + 10px); z-index: 5; display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 14px; border-radius: 18px; background: var(--bg2); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(20, 5, 50, .35); }
 .lobby-bar .lb-name { flex: 1; font-weight: 800; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2639,6 +2637,15 @@ html.loc-lock, html.loc-lock body { overflow: hidden; }
 .sal-votes { position: absolute; top: 5px; right: 5px; z-index: 2; display: flex; flex-direction: row-reverse; }
 .sal-votes .sal-av + .sal-av { margin-right: -7px; }
 .sal-jeux .pick-tile .nm, .sal-demandes .pick-tile .nm { font-size: 13px; left: 9px; bottom: 7px; }
-.pick-tile.voted:not(.on):not(.armed) { border-color: rgba(255, 255, 255, .85); }
+.pick-tile.voted:not(.on) { border-color: rgba(255, 255, 255, .85); }
+/* Fiche du jeu dans le salon (même fiche que Local) : votes, phrase du chef, boutons Lancer / Voter. */
+.sal-fiche-votes { display: flex; align-items: center; gap: 10px; font-weight: 800; }
+.sal-fiche-votes .sal-votes { position: static; flex-direction: row; padding-left: 7px; }
+.sal-fiche-votes .sal-av { width: 30px; height: 30px; font-size: 14px; margin-left: -7px; }
+.sal-fiche-votes .sal-votes .sal-av + .sal-av { margin-right: 0; }
+.sal-fiche-note { font-weight: 700; color: rgba(255, 255, 255, .92); }
+.sal-fiche-act { gap: 10px; }
+.sal-fiche-ok { font-weight: 800; font-size: 17px; text-align: center; }
+.loc-fiche .loc-play:disabled { opacity: .6; }
 .pick-tile.arrive { animation: pop .4s ease; }
 @media (prefers-reduced-motion: reduce) { .sal-av.pop, .pick-tile.arrive { animation: none; } }

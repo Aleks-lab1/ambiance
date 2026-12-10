@@ -6,6 +6,7 @@
 const { chromium, devices } = require('playwright');
 const { serveRepo, collectErrors, SETTINGS } = require('../lib/pw-helper.cjs');
 const { check, run } = require('../lib/check.cjs');
+const salon = require('../lib/salon.cjs');
 
 const APP = process.env.PLAIN ? 'http://app.test/' : 'https://app.test/';
 
@@ -37,8 +38,7 @@ run(async () => {
   await cli.getByRole('button', { name: 'Rejoindre le salon' }).click();
   await host.waitForFunction(() => /Bob/.test(document.body.innerText), null, { timeout: 45000 });
   check(true, `Bob a rejoint en ${Date.now() - t1} ms`);
-  await host.locator('.sal-jeux .pick-tile', { hasText: 'Le Bon Mot' }).first().click(); await host.waitForTimeout(300);
-  await host.getByRole('button', { name: /Lancer Le Bon Mot/ }).click();
+  await salon.lancer(host, 'Le Bon Mot');
   await cli.waitForSelector('.bm-card', { timeout: 20000 });
   await host.waitForFunction(() => document.querySelector('.bm-tiles'), null, { timeout: 20000 });
   // Celui dont c'est le tour a un champ de saisie actif.

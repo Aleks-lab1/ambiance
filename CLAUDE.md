@@ -11,7 +11,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | Dossier | Rôle |
 |---|---|
 | `index.html`, `manifest.webmanifest`, `sw.js` | Page unique, manifeste PWA, service worker (**généré**, ne pas modifier à la main) |
-| `js/` | Cœur : `app.js` (accueil 3 modes, écran Local `#/local`, routes `#/…`, réglages), `modes-art.js` (cases des 3 modes de l'accueil : scènes de pions en SVG animées, bouton qui s'enfonce), `local.js` (écran Local : rangées par envie, fiche du jeu, « Choisis pour nous »), `rangees.js` (rangées par envie, « Tout voir », flèches : partagé par Local et le salon), `finder.js` (nombre de joueurs, recherche, joués récemment), `ui.js` (helper DOM `h()`, `topbar`, `shuffle`…), `common.js` (`onlineBanner`, dés…), `themes.js`, `config.js` (PeerJS, relais), `store.js`, `players.js`, `sfx.js`, `silent.js` (mode « Sans parler ») |
+| `js/` | Cœur : `app.js` (accueil 3 modes, écran Local `#/local`, routes `#/…`, réglages), `modes-art.js` (cases des 3 modes de l'accueil : scènes de pions en SVG animées, bouton qui s'enfonce), `local.js` (écran Local : rangées par envie, fiche du jeu, « Choisis pour nous »), `rangees.js` (rangées par envie, « Tout voir », flèches, fiche du jeu `ficheVue` / `montrerFiche` / `cacherFiche` : partagé par Local et le salon), `finder.js` (nombre de joueurs, recherche, joués récemment), `ui.js` (helper DOM `h()`, `topbar`, `shuffle`…), `common.js` (`onlineBanner`, dés…), `themes.js`, `config.js` (PeerJS, relais), `store.js`, `players.js`, `sfx.js`, `silent.js` (mode « Sans parler ») |
 | `js/*-core.js` | Logique sans interface, partagée entre jeu local et en ligne : `bonmot-core.js`, `plateau-core.js`, `race-core.js`, `bingo-core.js`, `foule-core.js` (Dans la foule : place, passants, poussées, fontaines) |
 | `js/foule-art.js` | Dans la foule : dessin animé des bonshommes (formes `SHAPE_D` / `EYE_D`), de la place et des fontaines (`createScene`, `drawGuy`, `drawAvatar`) |
 | `js/icons.js`, `js/icons-data.js` | **Icônes de l'interface à la place des emojis** (voir « Icônes, pas d'emojis ») ; `icons-data.js` est **généré** par `scripts/gen-icons.mjs` |
@@ -115,15 +115,23 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   Mode seulement), « 🌐 Seulement en ligne », puis les `RANGEES` (`groupesSalon`, `pickList`), dans `.rg-rows.sal-jeux`.
   Cases `.pick-tile.rg-t[data-id]` (image du jeu du catalogue via `localIdOf` de `js/online/games.js`). « Tout voir » et
   flèches sur ordinateur comme dans Local (groupe en grand : `.grid.sal-grille`, Retour referme le groupe).
-- **Le chef** (`room.host`) touche un jeu pour le choisir, une 2e fois pour le lancer (barre du bas : ⚙️ réglages dans une
-  fenêtre, « ▶ Lancer … »). **Les autres votent** (`lobby:vote`, toucher encore = retirer) : `room.votes` { pid: jeu },
+- **Un jeu touché s'ouvre d'abord en grand, en fiche, comme dans Local** (demande de l'utilisateur, aussi en TV Mode) :
+  même fiche (`ficheVue`, `montrerFiche`, `cacherFiche` de `js/rangees.js` : la case grandit, View Transitions), avec les
+  votes (« 🗳️ Demandé par » + pastilles), le nombre de joueurs **en ligne** (`joueursEnLigne` : minimum du module), les
+  règles repliées et « Dans le même esprit » (cases du salon). `ficheSalon`, `paintFiche` (appelé par `updatePicker` :
+  boutons refaits seulement si leur contenu change, `cle`), `fermerFiche(vite)` (sans animation quand la partie commence
+  ou qu'on quitte ; touche Retour : fiche, puis groupe en grand).
+- **Le chef** (`room.host`) : le jeu dont il ouvre la fiche devient le jeu choisi (`lobby:pick` : barre du bas, « prochain
+  jeu » à la télé) ; il le lance par « ▶ Lancer … » de la fiche (grisé s'il manque des joueurs) ou de la barre du bas,
+  ⚙️ « Réglages du jeu » dans une fenêtre. **Les autres votent** dans la fiche (`lobby:vote` : « 🗳️ Voter pour ce jeu »,
+  puis « Retirer mon vote ») : `room.votes` { pid: jeu },
   **pastilles avec l'initiale du joueur** sur les cases (`.sal-votes` > `.sal-av`, couleur = place du joueur, `pastille`), rangée
   « 🗳️ Demandés » en haut (`.sal-demandes`), votes effacés au lancement. Jeux qui demandent plus de joueurs que de connectés :
   case pâlie « 👥 n+ ». Les joueurs de la liste ont aussi leur pastille.
 - **Code du salon** (chef, hors TV Mode) : grand QR au début, qui **se replie en bandeau** (`.sal-code-band` : mini QR + code,
   bouton 🔗 partager) 1,2 s après l'arrivée d'un 2e joueur (une seule fois) ; toucher le bandeau le déplie (`plierCode`).
 - **Règle d'or** : les cases sont gardées d'un `update` à l'autre ; `updatePicker` ne fait que les peindre (`paintTile` :
-  choisi, armé, pâli, votes ; seules les nouvelles pastilles s'animent). Les rangées ne sont refaites qu'à la création du
+  choisi, pâli, votes ; seules les nouvelles pastilles s'animent, `paintVotes`). Les rangées ne sont refaites qu'à la création du
   salon, quand le chef change, quand le mode « Sans parler » change et pour « Tout voir ».
 - `g.isHost` (dans `mount` des jeux) = **est le chef** (`room.host === me.pid`), pas « cet appareil fait tourner la partie ».
 
@@ -142,7 +150,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   (souris : `@media (hover: hover) and (pointer: fine)`), **flèches transparentes** à gauche et à droite des rangées (`ligne`,
   classes `can-prev` / `can-next` : seulement s'il reste des jeux de ce côté) ; pas de flèches au doigt.
   **Durées estimées** `DUREE` (minutes, 60 = toute la soirée, 0 = outil).
-- **Fiche du jeu** : la case s'agrandit en fiche (View Transitions, `view-transition-name: loc-hero` ; changement instantané
+- **Fiche du jeu** (`ficheVue` de `rangees.js`, la même que dans le salon en ligne) : la case s'agrandit en fiche (View Transitions, `view-transition-name: loc-hero` ; changement instantané
   sans l'API, en animations réduites ou en `html.lite`) : étoile favori (`.loc-star`), nom, phrase, joueurs, durée,
   « Jouer sur ce téléphone » (`.loc-play`, ouvre l'écran du jeu), « En ligne » (crée le salon avec ce jeu), règles repliées,
   « Dans le même esprit ». Par-dessus la liste (`.loc-fiche`, `html.loc-lock`).
@@ -171,8 +179,11 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   (jusqu'à x ≈ 160 avec « 4 niveaux ») et le coin en haut à droite (x > 262, y < 36 : badge des votes dans le salon)) :
   silhouettes de **game-icons.net** (CC BY 3.0, copiées dans `scripts/images/icons/<nom>.svg`, crédits dans `CREDITS.md`,
   dans les réglages et le README) et dessins faits dans `gen-images.mjs` (liste ci-dessous).
-  **Couleurs** (constantes en tête de `scenes.mjs`) : choisir une couleur qui ressort sur la case, et **jamais blanc pour un dessin
-  qui a des détails** (dés, carte, livre…) : ses trous sont remplis de blanc par le liseré, les détails disparaîtraient. Puis
+  **Couleurs** (constantes en tête de `scenes.mjs`) : choisir une couleur **vive** qui ressort sur la case, **jamais de beige ni
+  de gris clair** (l'utilisateur, décembre 2026 : « évite le beige avec du blanc, on voit à peine l'icône » : le dessin se fond
+  dans son liseré blanc), et **jamais blanc pour une silhouette** ni pour un dessin qui a des détails (dés, livre…) : ses trous
+  sont remplis de blanc par le liseré, les détails disparaîtraient. Le blanc seulement pour un objet blanc dessiné avec ses
+  détails en couleur (carte, feuille du Petit bac, curseur, classement, bulle). Puis
   `node scripts/gen-images.mjs <id>` : dessin dans Chromium (Playwright), compression WebP par Pillow (~20 Ko par image).
 - **Chaque jeu a ses propres dessins** (demande de l'utilisateur, décembre 2026 : « trop de designs qui se répètent », tuiles
   de lettres sur 5 jeux, cartes sur 3, flamme, bulle, pouces, coches, couronne, cerveau, chrono sur plusieurs) : une
@@ -1233,6 +1244,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - `tests/local/sw.test.cjs` : service worker et mode hors ligne, avec un vrai serveur web sur localhost.
 - `tests/unit/images.test.mjs` : une image (et une composition) par jeu.
 - `tests/lib/sort.cjs` : glisser-déposer à la souris dans une liste `sortList` (`sortByDrag(page, zone, ordreVoulu)`).
+- `tests/lib/salon.cjs` : salon en ligne (un jeu touché s'ouvre en fiche) : `ouvrirFiche(page, nom)`, `fermerFiche(page)`,
+  `lancer(page, nom)` (le chef : case → fiche → « Lancer »), `voter(page, nom)` (vote ou retire son vote, puis referme).
 - `tests/online/silent.test.cjs` : les 7 jeux en version écrite ; `tests/online/silent-tele.test.cjs` : leurs écrans télé
   (Et si, Mots interdits, Histoire folle, Loup-garou : affichage, tout tient dans l'écran, aucun secret) ;
   `tests/local/silent.test.cjs` : bouton rond (accueil, Local), réglage, case Local, écran Local et bandeau ; `relay/lobby-relay.test.cjs` vérifie aussi le mode

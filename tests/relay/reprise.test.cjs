@@ -8,6 +8,7 @@
 //     prénom : il retrouve sa place (pas de « Bob 2 »).
 const { relayWorld } = require('../lib/mock-relay.cjs');
 const { check, run } = require('../lib/check.cjs');
+const salon = require('../lib/salon.cjs');
 
 const URL = 'https://app.test/';
 const W = (p, ms) => p.waitForTimeout(ms);
@@ -60,8 +61,7 @@ run(async () => {
   check(!(await bob.locator('.conn-banner.live').count()), 'l\'hôte revient : le message disparaît');
 
   // ---- Quiz : 1re question, Alice et Bob trouvent, Chloé se trompe ; puis la 2e question commence ----
-  await host.locator('.sal-jeux .pick-tile', { hasText: 'Le Quiz' }).first().click(); await W(host, 200);
-  await host.locator('.sal-jeux .pick-tile', { hasText: 'Le Quiz' }).first().click();
+  await salon.lancer(host, 'Le Quiz');
   await host.locator('.modal .theme-tile', { hasText: 'Tout mélanger' }).click(); // choix du thème
   await bob.waitForSelector('.quiz-opt', { timeout: 15000 });
   await W(host, 1200);

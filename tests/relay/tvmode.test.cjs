@@ -5,6 +5,7 @@
 // est prévenu.
 const { relayWorld } = require('../lib/mock-relay.cjs');
 const { check, run } = require('../lib/check.cjs');
+const salon = require('../lib/salon.cjs');
 
 const URL = 'https://app.test/';
 const W = (p, ms) => p.waitForTimeout(ms);
@@ -43,19 +44,25 @@ run(async () => {
   check(await bob.locator('.sal-jeux .rg-rangee').first().getAttribute('data-groupe') === 'tele' && /Dans la foule/.test(await bob.locator('.sal-jeux .pick-tile').first().innerText()) && /Spécial télé/.test(await bob.locator('.sal-jeux .pick-tile').first().innerText()), 'salon de la télé : « Dans la foule » (spécial télé) en premier');
 
   // ---- Votes ----
-  await chloe.locator('.sal-jeux .pick-tile', { hasText: 'Le Quiz' }).first().click();
-  await david.locator('.sal-jeux .pick-tile', { hasText: 'Le Quiz' }).first().click();
+  // Le jeu touché s'ouvre en fiche (comme dans Local) : on y vote.
+  await salon.ouvrirFiche(chloe, 'Le Quiz');
+  check(/Voter pour ce jeu/.test(await chloe.locator('.loc-fiche .loc-play').innerText()), 'TV Mode : la case touchée s\'ouvre en fiche avec « Voter pour ce jeu »');
+  await chloe.locator('.loc-fiche .loc-play').click(); await W(chloe, 300);
+  await salon.fermerFiche(chloe);
+  await salon.voter(david, 'Le Quiz');
   await W(bob, 800);
   check(await bob.locator('.sal-jeux .pick-tile', { hasText: 'Le Quiz' }).first().locator('.sal-av').count() === 2, 'chez le chef : 2 pastilles (Chloé, David) sur Le Quiz');
   check(/Le Quiz/.test(await tv.locator('.tv-votes').innerText()) && /2/.test(await tv.locator('.tv-vote').first().innerText()), 'télé : les votes s\'affichent (Le Quiz : 2)');
-  await david.locator('.sal-jeux .pick-tile', { hasText: 'Le Quiz' }).first().click(); await W(bob, 600);
-  check(await bob.locator('.sal-jeux .pick-tile', { hasText: 'Le Quiz' }).first().locator('.sal-av').count() === 1, 'toucher encore = retirer son vote');
+  await salon.voter(david, 'Le Quiz'); await W(bob, 600);
+  check(await bob.locator('.sal-jeux .pick-tile', { hasText: 'Le Quiz' }).first().locator('.sal-av').count() === 1, '« Retirer mon vote » dans la fiche');
   check(/Ton vote : .*Le Quiz/.test(await chloe.locator('.lobby-bar').innerText()), 'Chloé voit son vote en bas de l\'écran');
 
-  // ---- Le chef lance (double appui) ----
-  await bob.locator('.sal-jeux .pick-tile', { hasText: 'Le Quiz' }).first().click(); await W(bob, 200);
-  check(/Touche encore pour lancer/.test(await bob.locator('.sal-jeux .pick-tile.armed').first().innerText()), 'chef : 1er appui = jeu choisi');
-  await bob.locator('.sal-jeux .pick-tile', { hasText: 'Le Quiz' }).first().click(); await W(bob, 300);
+  // ---- Le chef ouvre la fiche du jeu et le lance ----
+  await salon.ouvrirFiche(bob, 'Le Quiz');
+  check(/Lancer Le Quiz/.test(await bob.locator('.loc-fiche .loc-play').innerText()) && await bob.locator('.loc-fiche .sal-fiche-votes .sal-av').count() === 1, 'chef : fiche avec « Lancer Le Quiz » et le vote de Chloé');
+  await tv.waitForFunction(() => /Le Quiz/.test(document.querySelector('.tv-next')?.innerText || ''), null, { timeout: 10000 })
+    .then(() => check(true, 'télé : le jeu ouvert par le chef est annoncé'), () => check(false, 'télé : le jeu ouvert par le chef est annoncé'));
+  await bob.locator('.loc-fiche .loc-play').click(); await W(bob, 300);
   // Le chef choisit le thème (ou « Tout mélanger ») avant que le Quiz ne commence.
   check(/Quel thème/.test(await bob.locator('.modal').innerText().catch(() => '')) && await bob.locator('.modal .theme-tile').count() === 10, 'Quiz : le chef choisit le thème (Tout mélanger + 9 thèmes)');
   await bob.locator('.modal .theme-tile', { hasText: 'Histoire' }).click();
@@ -87,8 +94,7 @@ run(async () => {
   await chloe.getByRole('button', { name: 'Menu de la partie' }).click(); await W(chloe, 300);
   await chloe.getByRole('button', { name: 'Retour au salon' }).click();
   await chloe.waitForSelector('.sal-jeux', { timeout: 15000 });
-  await chloe.locator('.sal-jeux .pick-tile', { hasText: 'Dans la foule' }).first().click(); await W(chloe, 200);
-  await chloe.locator('.sal-jeux .pick-tile', { hasText: 'Dans la foule' }).first().click();
+  await salon.lancer(chloe, 'Dans la foule');
   await chloe.waitForSelector('.fp-stick', { timeout: 15000 });
   await david.waitForSelector('.fp-stick', { timeout: 15000 });
   await tv2.waitForSelector('.foule-cv', { timeout: 15000 });

@@ -429,7 +429,7 @@ function draw({ items, W, H }) {
     shape: (x, S, it) => { const k = '#000'; guy(x, S, it, { head: k, body: k, arm: k, armR: k, leg: k, legR: k, line: k }); },
     detail: (x, S, it) => guy(x, S, it, window.FOULE.palette(x, it.pal || 0)),
   };
-  const DEF = { tile: '#fff1d6', card: '#ffffff', wheel: '#ffffff', gallows: '#b07a45', arcs: '#ffffff' };
+  const DEF = { tile: '#ffd23f', card: '#ffffff', wheel: '#ffffff', gallows: '#b07a45', arcs: '#4cc9f0' };
 
   for (const it of items) {
     const K = KINDS[it.k];

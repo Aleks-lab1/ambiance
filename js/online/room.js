@@ -7,8 +7,12 @@ import { getName, setName, get, set } from '../store.js';
 import { CONFIG } from '../config.js';
 import { cat, loadGames, onlineGame, localIdOf } from './catalogue.js';
 import { gameById } from '../games/index.js';
-import { RANGEES, rangeeActive, jeuxRangee, ligne, majFleches, teteRangee, teteGroupe, versGroupe, depuisGroupe, vt, occupe } from '../rangees.js';
+import {
+  RANGEES, rangeeActive, jeuxRangee, rangeesDe, dureeText, joueursText, ligne, majFleches, teteRangee, teteGroupe, versGroupe,
+  depuisGroupe, vt, occupe, ficheVue, rangeeMemes, montrerFiche, cacherFiche,
+} from '../rangees.js';
 import { gameColors } from '../themes.js';
+import { playersRange } from '../finder.js';
 import { RelayHub, relayConnect } from './relay.js';
 import { pack, unpack, shiftTimes, saveHost, loadHost, clearHost, saveSeat, loadSeat, clearSeat, resumeText } from './save.js';
 import { sfx, buzz } from '../sfx.js';
@@ -1062,7 +1066,7 @@ export function start(ctx) {
       if (net) { net.destroy(); net = null; }
       room = null;
       destroyView();
-      lobby = null;
+      lobby = null; fermerFiche(true);
       ctx.setGuard(null);
       modal({ title: 'Partie terminée', content: h('p', null, reason || 'La connexion a été perdue.'), actions: [{ label: 'OK', value: true, primary: true }] });
       entry();
@@ -1154,7 +1158,7 @@ export function start(ctx) {
     if (body && body.isConnected) return;
     // Nouvelle coquille : on oublie l'ancien salon / la vue de jeu.
     destroyView();
-    lobby = null;
+    lobby = null; fermerFiche(true);
     headCount = h('span', { class: 'pill' });
     const menu = h('button', { class: 'icon-btn', 'aria-label': 'Menu de la partie', onclick: roomMenu }, '⋯');
     body = h('div', { class: 'col grow', style: { gap: '14px' } });
@@ -1180,7 +1184,7 @@ export function start(ctx) {
       destroyView();
       renderLobby(prevPlayers);
     } else {
-      lobby = null;
+      lobby = null; fermerFiche(true); // la partie commence : la fiche ouverte se ferme
       if (viewType !== r.game.type || !view) {
         destroyView();
         const mod = onlineGame(r.game.type);
@@ -1206,12 +1210,12 @@ export function start(ctx) {
 
   // ---------- Salon ----------
   // Tout le monde voit les jeux en ligne (avec leur image), rangés par envie comme dans l'écran Local (js/rangees.js :
-  // rangées à faire glisser, flèches sur ordinateur, « Tout voir » = le groupe seul en grand). Le chef touche un jeu
-  // pour le choisir, une 2e fois pour le lancer ; les autres touchent celui qu'ils veulent pour voter : la pastille
-  // (initiale) de chaque joueur s'affiche sur le jeu, et la rangée « Demandés » montre les jeux votés. Le code du
-  // salon (QR) se replie en bandeau quand les joueurs sont là.
+  // rangées à faire glisser, flèches sur ordinateur, « Tout voir » = le groupe seul en grand). Un jeu touché s'ouvre
+  // en grand, en fiche, comme dans Local : le chef y lance le jeu (le jeu touché est aussi « choisi » : barre du bas,
+  // télé), les autres y votent : la pastille (initiale) de chaque joueur s'affiche sur le jeu, et la rangée « Demandés »
+  // montre les jeux votés. Le code du salon (QR) se replie en bandeau quand les joueurs sont là.
   let lobbyPick = null;
-  let lobbyArmed = null; // jeu déjà touché une fois par le chef : un 2e appui le lance
+  let fiche = null;      // fiche ouverte : { id, g, el, hero, origine, votes, note, act, tiles, cle }
   let pickGroupe = null; // rangée affichée en grand (« Tout voir »)
   let hautAvant = 0;     // hauteur de défilement avant d'ouvrir un groupe
   let codeFolded = false; // QR code replié en bandeau
@@ -1236,10 +1240,11 @@ export function start(ctx) {
     const name = i >= 0 ? room.players[i].name : '?';
     return h('span', { class: 'sal-av ' + cls, style: { '--c': AV_COLORS[Math.max(0, i) % AV_COLORS.length] }, title: name, 'data-pid': pid }, ([...name.trim()][0] || '?').toUpperCase());
   }
-  // Touche Retour : un groupe ouvert en grand revient d'abord aux rangées.
+  // Touche Retour : la fiche ouverte se ferme, puis un groupe ouvert en grand revient aux rangées.
   if (ctx.setBack) ctx.setBack(() => {
     if (!lobby || !room || room.game) return false;
     if (occupe()) return true;
+    if (fiche) { fermerFiche(); return true; }
     if (pickGroupe) { quitterGroupe(); return true; }
     return false;
   });
@@ -1267,7 +1272,6 @@ export function start(ctx) {
         silentBox, info, demandes, rows, bar,
       ].filter(Boolean));
       lobby = { lead, code, codeKey: '', players, info, demandes, topWrap: null, top: new Map(), rows, entries: [], silentShown: null, bar, tvLine, silentBox, silentSw };
-      lobbyArmed = null;
       renderRows();
     }
     // Code du salon : grand avec le QR code, puis replié en bandeau quand les joueurs sont là.
@@ -1355,10 +1359,9 @@ export function start(ctx) {
     img.addEventListener('error', () => img.replaceWith(h('span', { class: 'tile-emo', 'aria-hidden': 'true' }, g.emoji)), { once: true });
     const votes = h('span', { class: 'sal-votes' });
     const lock = h('span', { class: 'badge lock hidden' });
-    const go = h('span', { class: 'go hidden' }, '▶ Touche encore pour lancer');
-    const el = h('button', { class: 'pick-tile rg-t', 'data-id': g.id, style: { '--g1': c1, '--g2': c2 }, onclick: () => onTile(g) },
-      img, h('span', { class: 'badges' }, g.tvOnly ? h('span', { class: 'badge tvonly' }, '📺 Spécial télé') : null, lock), votes, h('span', { class: 'nm' }, g.name), go);
-    return { el, votes, lock, go, g };
+    const el = h('button', { class: 'pick-tile rg-t', 'data-id': g.id, style: { '--g1': c1, '--g2': c2 }, onclick: () => ouvrirFiche(g, el) },
+      img, h('span', { class: 'badges' }, g.tvOnly ? h('span', { class: 'badge tvonly' }, '📺 Spécial télé') : null, lock), votes, h('span', { class: 'nm' }, g.name));
+    return { el, votes, lock, g };
   }
   /** Refait les rangées (à l'ouverture du salon, quand le mode sans parler change, « Tout voir »). */
   function renderRows() {
@@ -1395,39 +1398,109 @@ export function start(ctx) {
     const id = pickGroupe;
     depuisGroupe(lobby.rows, id, () => { pickGroupe = null; renderRows(); updatePicker(); window.scrollTo(0, hautAvant); });
   }
-  /** Met une case à jour (choisie, prête à lancer, trop peu de joueurs, votes) sans la recréer. */
+  /** Met une case à jour (choisie, trop peu de joueurs, votes) sans la recréer. */
   function paintTile(t, s) {
     const id = t.g.id;
     const pids = s.votes[id] || [];
     const tooFew = t.g.minPlayers > s.n;
-    const armed = s.lead && id === lobbyPick && lobbyArmed === id;
     t.el.classList.toggle('on', s.lead ? id === lobbyPick : id === s.myVote);
-    t.el.classList.toggle('armed', armed);
     t.el.classList.toggle('few', tooFew);
     t.el.classList.toggle('voted', pids.length > 0);
-    t.go.classList.toggle('hidden', !armed);
     t.lock.classList.toggle('hidden', !tooFew);
     if (tooFew) setText(t.lock, `👥 ${t.g.minPlayers}+`);
-    // Pastilles des votes : seules les nouvelles arrivent en sautant.
+    paintVotes(t.votes, pids);
+  }
+  /** Pastilles des votes dans `box` : seules les nouvelles arrivent en sautant. */
+  function paintVotes(box, pids) {
     const want = new Set(pids);
-    for (const c of [...t.votes.children]) if (!want.has(c.dataset.pid)) c.remove();
-    const have = new Set([...t.votes.children].map((c) => c.dataset.pid));
-    for (const pid of pids) if (!have.has(pid)) t.votes.append(pastille(pid, 'pop'));
+    for (const c of [...box.children]) if (!want.has(c.dataset.pid)) c.remove();
+    const have = new Set([...box.children].map((c) => c.dataset.pid));
+    for (const pid of pids) if (!have.has(pid)) box.append(pastille(pid, 'pop'));
   }
 
-  function onTile(g) {
-    if (!isLeader()) {
-      // Vote (toucher encore = retirer son vote).
-      send({ type: 'lobby:vote', game: g.id });
-      sfx.pop(); buzz(15);
-      return;
-    }
-    const armed = lobbyPick === g.id && lobbyArmed === g.id;
-    if (armed) { sfx.go(); launch(); return; }
-    lobbyPick = g.id; lobbyArmed = g.id;
-    send({ type: 'lobby:pick', game: g.id });
-    sfx.pop();
+  // ---- Fiche du jeu : la case touchée s'ouvre en grand (comme dans Local). Le chef y lance le jeu, les autres votent. ----
+  function ouvrirFiche(g, el) {
+    if (occupe() || !lobby) return;
+    sfx.unlock(); sfx.pop();
+    // Chez le chef, le jeu ouvert devient le jeu choisi (barre du bas, « prochain jeu » à la télé).
+    if (lobby.lead && lobbyPick !== g.id) { lobbyPick = g.id; send({ type: 'lobby:pick', game: g.id }); }
+    const precedente = fiche;
+    const vue = ficheSalon(g);
+    montrerFiche(vue, el, precedente);
+    fiche = { ...vue, id: g.id, origine: precedente ? precedente.origine : el };
     updatePicker();
+  }
+  function fermerFiche(vite) {
+    if (!fiche || (!vite && occupe())) return;
+    const f = fiche;
+    fiche = null;
+    cacherFiche(f, body || document.body, null, vite || !body || !body.isConnected);
+  }
+  function ficheSalon(g) {
+    const m = metaOf(g);
+    const auCatalogue = !!gameById(m.id);
+    const envies = auCatalogue ? rangeesDe(m.id) : [];
+    // « Dans le même esprit » : jeux des mêmes rangées, présents dans ce salon.
+    const liste = pickList();
+    const memes = [];
+    for (const r of envies) for (const id of r.jeux || []) {
+      const x = liste.find((o) => metaOf(o).id === id);
+      if (x && x.id !== g.id && !memes.includes(x)) memes.push(x);
+    }
+    const tiles = memes.slice(0, 8).map(makeTile);
+    const votes = h('span', { class: 'sal-votes' });
+    const votesLine = h('div', { class: 'sal-fiche-votes hidden' }, h('span', null, '🗳️ Demandé par'), votes);
+    const note = h('p', { class: 'sal-fiche-note hidden' });
+    const act = h('div', { class: 'col sal-fiche-act' });
+    const vue = ficheVue({ id: m.id, name: g.name, colors: m.colors, desc: m.desc || g.short, rules: m.rules, emoji: g.emoji }, {
+      fermer: () => fermerFiche(),
+      faits: [
+        g.tvOnly ? '📺 Spécial télé' : null,
+        '👥 ' + joueursEnLigne(g, m),
+        dureeText(m.id) && '⏱️ ' + dureeText(m.id),
+        ...envies.slice(0, 2).map((r) => r.titre)],
+      actions: [votesLine, note, act],
+      suite: rangeeMemes(tiles.map((t) => t.el)),
+    });
+    return { ...vue, g, votes, votesLine, note, act, tiles, cle: '' };
+  }
+  /** Nombre de joueurs du jeu en ligne : celui du catalogue, avec le minimum du module en ligne. */
+  function joueursEnLigne(g, m) {
+    const [a, b] = m.players ? playersRange(m.players) : [g.minPlayers, Infinity];
+    const min = Math.max(a, g.minPlayers || 1);
+    return joueursText({ players: b === Infinity ? `${min}+` : `${min}-${Math.max(min, b)}` });
+  }
+  /** Met la fiche ouverte à jour (votes, boutons) ; les boutons ne sont refaits que si leur contenu change. */
+  function paintFiche(s, chef) {
+    const f = fiche;
+    const g = f.g;
+    if (!pickList().includes(g)) { fermerFiche(); return; } // caché par le mode « Sans parler »
+    for (const t of f.tiles) paintTile(t, s);
+    const pids = s.votes[g.id] || [];
+    f.votesLine.classList.toggle('hidden', !pids.length);
+    paintVotes(f.votes, pids);
+    const voted = s.myVote === g.id;
+    const tooFew = g.minPlayers > s.n;
+    const chefName = chef ? chef.name : 'Le chef';
+    const cle = [s.lead, voted, tooFew, s.n, room.pick === g.id, chefName].join('|');
+    if (cle === f.cle) return;
+    f.cle = cle;
+    const notes = [];
+    if (!s.lead) notes.push(room.pick === g.id ? `👑 ${chefName} a choisi ce jeu.` : `👑 ${chefName} lance le jeu.`);
+    if (tooFew) notes.push(`👥 Il faut au moins ${g.minPlayers} joueurs connectés (${s.n} pour l'instant).`);
+    setText(f.note, notes.join(' '));
+    f.note.classList.toggle('hidden', !notes.length);
+    if (s.lead) {
+      f.act.replaceChildren(
+        h('button', { class: 'btn btn-big btn-block loc-play', disabled: tooFew, onclick: () => { lobbyPick = g.id; sfx.go(); launch(); } }, `▶ Lancer ${g.name}`),
+        h('button', { class: 'btn btn-soft btn-block', onclick: () => { lobbyPick = g.id; openSettings(); } }, '⚙️ Réglages du jeu'));
+    } else {
+      // Vote (toucher encore = retirer son vote).
+      const voter = () => { send({ type: 'lobby:vote', game: g.id }); sfx.pop(); buzz(15); };
+      f.act.replaceChildren(...(voted
+        ? [h('p', { class: 'sal-fiche-ok' }, '✅ Tu as voté pour ce jeu'), h('button', { class: 'btn btn-soft btn-block', onclick: voter }, 'Retirer mon vote')]
+        : [h('button', { class: 'btn btn-big btn-block loc-play', onclick: voter }, '🗳️ Voter pour ce jeu')]));
+    }
   }
 
   // skipChoose : lancé depuis la fenêtre des réglages (le choix y est déjà). Un jeu avec choose(st, set) (ex. le Quiz :
@@ -1462,7 +1535,7 @@ export function start(ctx) {
     const votes = voteMap();
     const myVote = room.votes && room.votes[me.pid];
     if (lead && !lobbyPick) lobbyPick = room.pick || null;
-    if (lobbyPick && hideGame(lobbyPick)) { lobbyPick = null; lobbyArmed = null; }
+    if (lobbyPick && hideGame(lobbyPick)) lobbyPick = null;
     const s = { lead, votes, n: onCount(), myVote };
     for (const t of lobby.entries) paintTile(t, s);
     if (lobby.silentSw) {
@@ -1493,8 +1566,9 @@ export function start(ctx) {
     for (const t of top.values()) paintTile(t, s);
     const chef = room.players.find((p) => p.pid === room.host);
     const picked = room.pick && onlineGame(room.pick);
+    if (fiche) paintFiche(s, chef);
     if (lead) {
-      setText(lobby.info, '👆 Touche un jeu pour le choisir, une 2e fois pour le lancer. Les pastilles sur les jeux = votes des joueurs.');
+      setText(lobby.info, '👆 Touche un jeu pour le voir en grand et le lancer. Les pastilles sur les jeux = votes des joueurs.');
       const mod = lobbyPick && onlineGame(lobbyPick);
       lobby.bar.replaceChildren(...(mod
         ? [h('span', { class: 'lb-name' }, h('span', null, mod.emoji), ' ', mod.name, mod.minPlayers > s.n ? h('small', null, ` · ${mod.minPlayers} joueurs min.`) : null),
@@ -1502,7 +1576,7 @@ export function start(ctx) {
           h('button', { class: 'btn btn-primary', onclick: () => { sfx.go(); launch(); } }, `▶ Lancer ${mod.name}`)]
         : [h('span', { class: 'lb-name muted' }, 'Choisis un jeu pour le lancer')]));
     } else {
-      setText(lobby.info, `👑 ${chef ? chef.name : 'Le chef'} lance le jeu.${picked ? ` Il a choisi : ${picked.emoji} ${picked.name}.` : ''} Touche un jeu pour voter !`);
+      setText(lobby.info, `👑 ${chef ? chef.name : 'Le chef'} lance le jeu.${picked ? ` Il a choisi : ${picked.emoji} ${picked.name}.` : ''} Touche un jeu pour le voir en grand et voter !`);
       const mine = myVote && onlineGame(myVote);
       lobby.bar.replaceChildren(h('span', { class: 'lb-name' }, mine ? `🗳️ Ton vote : ${mine.emoji} ${mine.name}` : '🗳️ Touche le jeu que tu veux pour voter'));
     }
@@ -1552,6 +1626,7 @@ export function start(ctx) {
     document.removeEventListener('pointerup', onUp, true);
     document.removeEventListener('pointercancel', onUp, true);
     clearTimeout(heldT); held = null;
+    fermerFiche(true);
     if (tvUi) { tvUi.destroy(); tvUi = null; }
     destroyView();
     // On quitte l'écran de la partie (bouton retour confirmé) : rien à reprendre.
