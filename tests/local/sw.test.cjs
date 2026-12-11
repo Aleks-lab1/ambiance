@@ -44,19 +44,27 @@ run(async () => {
   check(await until(async () => (await navigator.serviceWorker.getRegistration())?.active?.state === 'activated'), 'service worker installé et actif');
 
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  const fs_ui = fs.readFileSync(path.join(ROOT, 'js/ui.js'), 'utf8');
   const IMAGES = JSON.parse(sw.match(/const IMAGES = (\[[\s\S]*?\]);/)[1]);
   const nImages = IMAGES.length;
   const nTiles = IMAGES.filter((u) => u.startsWith('./img/jeux/')).length; // images des cases (+ img/ui/ : main du 4 en ligne…)
-  const nAssets = JSON.parse(sw.match(/const ASSETS = (\[[\s\S]*?\]);/)[1]).length;
+  const ASSETS = JSON.parse(sw.match(/const ASSETS = (\{[\s\S]*?\});/)[1]);
+  const nAssets = Object.keys(ASSETS).length;
   const caches1 = await page.evaluate(async () => Object.fromEntries(await Promise.all((await caches.keys()).map(async (k) => [k, (await (await caches.open(k)).keys()).length]))));
   const imgCache = Object.keys(caches1).find((k) => k.startsWith('ambiance-img-'));
   const mainCache = Object.keys(caches1).find((k) => k.startsWith('ambiance-') && k !== imgCache);
   check(imgCache && caches1[imgCache] === nImages, `images des jeux en cache (${caches1[imgCache]}/${nImages})`, caches1);
   check(mainCache && caches1[mainCache] >= nAssets, `fichiers de l'appli en cache (${caches1[mainCache]}/${nAssets})`, caches1);
 
-  // Nouvelle version de l'appli (le code change, pas les images) : les images ne sont pas retéléchargées.
+  // Empreintes notées dans le cache : toutes justes (fichiers servis tels quels).
+  const notes1 = await page.evaluate(async (k) => (await (await caches.open(k)).match('./__empreintes__.json')).json(), mainCache);
+  check(Object.keys(ASSETS).every((u) => notes1[u] === ASSETS[u]), `empreintes des ${nAssets} fichiers notées dans le cache`);
+
+  // Nouvelle version de l'appli : seul js/app.js change (empreinte différente). Les images et les fichiers
+  // inchangés ne sont pas retéléchargés, seulement app.js (et sw.js).
   hits.length = 0;
-  swPatch = (t) => t.replace(/const VERSION = '([0-9a-f]+)'/, "const VERSION = 'test0update'");
+  swPatch = (t) => t.replace(/const VERSION = '([0-9a-f]+)'/, "const VERSION = 'test0update'")
+    .replace(/("\.\/js\/app\.js": ")[0-9a-f]+"/, '$1' + '0000000000000000"');
   await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
   await until(async () => {
     const reg = await navigator.serviceWorker.getRegistration();
@@ -66,8 +74,16 @@ run(async () => {
   await page.waitForSelector('.mode-card');
   const caches2 = await page.evaluate(async () => (await caches.keys()).sort());
   check(caches2.includes('ambiance-test0update') && caches2.includes(imgCache) && !caches2.includes(mainCache), 'mise à jour : nouveau cache, ancien supprimé, cache d\'images gardé', caches2);
+  const n2 = await page.evaluate(async () => (await (await caches.open('ambiance-test0update')).keys()).length);
+  check(n2 >= nAssets + 1, `mise à jour : tous les fichiers dans le nouveau cache (${n2})`);
+  const telecharges = hits.filter((p) => p !== '/sw.js' && !p.startsWith('/img/') && !(p === '/' || p.endsWith('.html')));
   const imgHits = hits.filter((p) => p.startsWith('/img/'));
-  check(hits.includes('/js/app.js') && imgHits.length === 0, `mise à jour : fichiers retéléchargés sauf les images (${hits.length} fichiers, ${imgHits.length} image)`, imgHits.slice(0, 5));
+  check(telecharges.length === 1 && telecharges[0] === '/js/app.js' && imgHits.length === 0, `mise à jour : seul le fichier changé est retéléchargé (${telecharges.join(', ')})`, hits.slice(0, 10));
+  // L'empreinte annoncée (fausse) ne correspond pas au fichier reçu : il n'est pas noté, il sera retéléchargé la fois suivante.
+  const notes2 = await page.evaluate(async () => (await (await caches.open('ambiance-test0update')).match('./__empreintes__.json')).json());
+  check(notes2['./js/app.js'] === null && notes2['./js/ui.js'] === ASSETS['./js/ui.js'], 'mise à jour : fichier qui ne correspond pas à son empreinte non noté', notes2['./js/app.js']);
+  const uiJs = await page.evaluate(async () => (await (await caches.open('ambiance-test0update')).match('./js/ui.js')).text());
+  check(uiJs === fs_ui, 'mise à jour : fichier inchangé recopié de l\'ancien cache, identique');
 
   // Réglages : numéro de la version installée, et « Chercher une mise à jour » (ici, déjà la dernière).
   await page.getByRole('button', { name: 'Réglages' }).click();

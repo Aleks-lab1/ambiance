@@ -202,6 +202,12 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 - Silhouette pas encore copiée : récupérer le paquet `@iconify-json/game-icons` (commande en tête de `gen-images.mjs`) et relancer
   avec `ICONS_JSON=…` : le dessin manquant est copié dans `scripts/images/icons/`.
 - **Regarder le résultat** (capture d'écran de l'écran Local) avant de publier. `unit/images.test.mjs` vérifie une image par jeu.
+- **Mise à jour légère** : `gen-sw.mjs` met dans `ASSETS` de `sw.js` l'**empreinte de chaque fichier** (`{ url: SHA-256 sur 16
+  caractères }`). À l'installation d'une nouvelle version (`installApp`), un fichier dont l'empreinte n'a pas changé est
+  **recopié de l'ancien cache** ; seuls les fichiers modifiés sont retéléchargés (avant : les ~5,7 Mo à chaque mise à jour).
+  Les empreintes réellement en cache sont notées dans le cache lui-même (`./__empreintes__.json`) ; un fichier reçu qui ne
+  correspond pas à son empreinte (site en cours de publication) est gardé mais noté `null`, donc retéléchargé la fois suivante.
+  Testé par `local/sw.test.cjs`.
 - Service worker : `img/` a son propre cache (`IMG_CACHE`, versionné sur les images seulement ; `vendor/3d/` et `assets/sons/` aussi, `LIB_CACHE`), les images ne sont donc pas
   retéléchargées à chaque mise à jour de l'appli. Testé par `local/sw.test.cjs`.
 
