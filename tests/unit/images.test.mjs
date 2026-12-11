@@ -55,7 +55,8 @@ check(!unused.length, 'aucune silhouette inutilisée dans scripts/images/icons/'
 check(have.has('CREDITS.md'), 'crédits des silhouettes game-icons.net (CC BY 3.0) présents');
 check(existsSync(new URL('scripts/images/emoji/LICENSE', ROOT)), 'licence de l\'emoji Fluent de la main du 4 en ligne (MIT) présente');
 // Icônes de l'interface : chaque emoji de la table a son dessin.
-const { ICONS, EMOJI } = await import('../../js/icons-data.js');
+const { EMOJI, PREMIERES } = await import('../../js/icons-emoji.js');
+const ICONS = { ...PREMIERES, ...(await import('../../js/icons-data.js')).ICONS };
 const noIcon = Object.entries(EMOJI).filter(([, v]) => !ICONS[v.split('#')[0]]).map(([k]) => k);
 check(!noIcon.length && Object.keys(EMOJI).length > 300, `icônes de l'interface : ${Object.keys(EMOJI).length} emojis remplacés, chacun a son dessin`, noIcon);
 // Les 3 cases de l'accueil : scènes dessinées en SVG (js/modes-art.js), titres en Fredoka : la police et sa licence.

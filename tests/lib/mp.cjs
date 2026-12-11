@@ -14,6 +14,8 @@ async function mp(modPath, exportName, settings = {}, n = 3) {
     const mod = await import(modPath);
     const G = exportName === 'default' ? mod.default : mod[exportName];
     const { h } = await import('/js/ui.js');
+    // Comme dans l'appli : un jeu en ligne s'ouvre par l'écran Online, qui charge ces styles (js/css.js).
+    await (await import('/js/css.js')).loadCss('jeux', 'tele');
     const ids = ['A', 'B', 'C', 'D', 'E'].slice(0, n);
     const names = { A: 'Alice', B: 'Bob', C: 'Chloé', D: 'David', E: 'Emma' };
     const room = { host: 'A', players: ids.map((pid) => ({ pid, name: names[pid], score: 0, on: true })) };

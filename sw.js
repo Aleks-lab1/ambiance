@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '7e4f21052d';
+const VERSION = '0252ba357d';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-ab26b56804';
@@ -7,7 +7,10 @@ const IMG_CACHE = 'ambiance-img-ab26b56804';
 const LIB_CACHE = 'ambiance-3d-6f15fc42f9';
 const ASSETS = [
   "./",
+  "./css/jeux.css",
+  "./css/radeau.css",
   "./css/style.css",
+  "./css/tele.css",
   "./fonts/OFL.txt",
   "./fonts/fredoka-600.woff2",
   "./fonts/fredoka-700.woff2",
@@ -23,6 +26,7 @@ const ASSETS = [
   "./js/canvas.js",
   "./js/common.js",
   "./js/config.js",
+  "./js/css.js",
   "./js/data/action.js",
   "./js/data/anagrammes.js",
   "./js/data/bingo.js",
@@ -105,6 +109,7 @@ const ASSETS = [
   "./js/games/soiree.js",
   "./js/games/teamwords.js",
   "./js/icons-data.js",
+  "./js/icons-emoji.js",
   "./js/icons.js",
   "./js/local.js",
   "./js/modes-art.js",

@@ -1,0 +1,392 @@
+/* ========== Ambiance — jeu du radeau en 3D et manette-téléphone : chargé par js/css.js ========== */
+/* ---------- Jeu du radeau en 3D (js/radeau/, page #/radeau) ---------- */
+/* L'écran prend toute la largeur et toute la hauteur : la 3D dessous, l'en-tête et les mesures par-dessus. */
+.screen.r3d-screen { max-width: none; padding: calc(var(--st) + 10px) 12px calc(var(--sb) + 12px); gap: 10px; min-height: 100vh; min-height: 100dvh; }
+.r3d { position: relative; flex: 1 1 0px; min-height: 60vh; border-radius: 18px; overflow: hidden; background: #c6dcf7; box-shadow: var(--shadow); container-type: size; }
+/* flex-basis 0px (et non « 1 » = 0 %) : sinon la hauteur de .r3d reste « indéfinie » pour les unités cqh (elles valaient 0). */
+.r3d-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.r3d-msg { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: #2b1f45; font-weight: 800; font-size: 18px; }
+.r3d-panneau { position: absolute; top: 10px; right: 10px; display: grid; gap: 2px; min-width: 190px; padding: 8px 12px; border-radius: 14px;
+  background: rgba(255, 255, 255, .86); color: #2b1f45; font-size: 12px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.r3d-ligne { display: flex; justify-content: space-between; gap: 12px; }
+/* Outils de réglage (?debug=1) : compteur d'images par seconde, en grand en haut du panneau, et le mode d'affichage. */
+.r3d-fps { display: grid; gap: 1px; padding-bottom: 4px; margin-bottom: 2px; border-bottom: 1px solid rgba(43, 31, 69, .15); }
+.r3d-fps b { font-size: 28px; font-weight: 900; line-height: 1; }
+.r3d-fps small { font-size: 13px; font-weight: 800; opacity: .7; }
+.r3d-fps span { font-size: 11px; font-weight: 700; opacity: .75; }
+.r3d-ligne span { opacity: .7; font-weight: 700; }
+/* Curseurs de calibration (?debug=1, SPEC.md §34) : seuls éléments du panneau qu'on touche. */
+.r3d-curseurs { display: grid; gap: 4px; margin-top: 4px; padding-top: 6px; border-top: 1px solid rgba(43, 31, 69, .15); pointer-events: auto; }
+.r3d-curseur { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 10px; cursor: pointer; }
+.r3d-curseur span { opacity: .7; font-weight: 700; }
+.r3d-curseur b { font-size: 13px; }
+.r3d-curseur input { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: #2b1f45; touch-action: pan-x; }
+.r3d-curseur select { grid-column: 1 / -1; width: 100%; margin: 2px 0 0; font: inherit; font-size: 13px; padding: 3px 6px; border-radius: 8px; }
+.r3d-lacher { position: absolute; left: 12px; top: 12px; }
+/* Commandes du joueur : joystick en bas à gauche, gros bouton (péter, à maintenir) en bas à droite. */
+.r3d-stick { position: absolute; left: 18px; bottom: 18px; width: 132px; height: 132px; border-radius: 50%; touch-action: none; cursor: grab;
+  background: radial-gradient(circle, rgba(255, 255, 255, .55), rgba(255, 255, 255, .25)); border: 3px solid rgba(255, 255, 255, .8); box-shadow: 0 4px 14px rgba(20, 40, 80, .25); }
+.r3d-stick.on { cursor: grabbing; }
+.r3d-knob { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; pointer-events: none;
+  background: linear-gradient(145deg, #ffffff, #dfe9f5); box-shadow: 0 4px 10px rgba(20, 40, 80, .35); transition: transform .1s ease-out; }
+.r3d-stick.on .r3d-knob { transition: none; }
+.r3d-pet { position: absolute; right: 18px; bottom: 18px; width: 128px; height: 128px; border-radius: 50%; border: 0; touch-action: none; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #2b3a10; font-weight: 900; font-size: 17px;
+  -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+  background: radial-gradient(circle at 35% 28%, #f2ffb5, #b5e04f 55%, #86b82f); box-shadow: 0 8px 0 #5f8a1c, 0 12px 20px rgba(40, 70, 20, .35); }
+.r3d-pet .ic { font-size: 34px; }
+.r3d-pet.on { transform: translateY(6px) scale(.97); box-shadow: 0 2px 0 #5f8a1c, 0 4px 10px rgba(40, 70, 20, .3); }
+
+/* ---------- Radeau 3D : écrans et affichage de la partie (js/radeau/menus.js, hud.js ; SPEC.md §27) ----------
+   Style du jeu : lettres blanches épaisses et arrondies (Fredoka) avec un contour sombre, panneaux gris foncé à moitié
+   transparents coupés en biais, la scène 3D en fond. Couleurs : config.couleurs.interface (variables --r3d-…, posées par
+   menus.js). Tailles en cqh / cqw (.r3d est le repère : container-type). */
+.r3d { --r3d-f: 'Fredoka', var(--font, ui-rounded, system-ui, sans-serif); }
+.r3d-charge { position: absolute; left: 50%; bottom: 4cqh; transform: translateX(-50%); z-index: 4; padding: .4em 1em; border-radius: 999px;
+  background: rgba(255, 255, 255, .8); color: #2b1f45; font-weight: 800; font-size: 14px; pointer-events: none; }
+.r3d-charge.erreur { bottom: auto; top: 50%; }
+.r3d-menu { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 3cqh; padding: 0 4cqw 4cqh;
+  font-family: var(--r3d-f); font-weight: 700; color: var(--r3d-texte); -webkit-user-select: none; user-select: none; }
+.r3d-menu.r3d-voile { background: rgba(14, 16, 24, .38); }
+/* Contour sombre des lettres (anneau d'ombres : marche partout, même sur les vieux navigateurs) + petit relief dessous. */
+.r3d-menu, .r3d-titre { --c: var(--r3d-contour);
+  text-shadow: -.06em -.06em 0 var(--c), .06em -.06em 0 var(--c), -.06em .06em 0 var(--c), .06em .06em 0 var(--c),
+    0 -.075em 0 var(--c), 0 .075em 0 var(--c), -.075em 0 0 var(--c), .075em 0 0 var(--c), 0 .14em 0 var(--c); }
+/* Bandeau du titre de chaque écran : bleu nuit, en trapèze, collé en haut au centre (image « SALON »). */
+.r3d-bandeau { margin: 0; padding: .35em 1.6em .45em; font: inherit; font-size: clamp(20px, 6cqh, 46px); letter-spacing: .02em; text-transform: uppercase;
+  background: var(--r3d-bandeau); clip-path: polygon(0 0, 100% 0, calc(100% - .9em) 100%, .9em 100%); text-align: center; line-height: 1.1; }
+/* Boutons penchés (coupés en biais), le texte redressé à l'intérieur. */
+.r3d-bouton { border: 0; cursor: pointer; padding: .42em 1.5em .5em; font: inherit; font-size: clamp(18px, 5cqh, 36px); color: inherit; text-shadow: inherit;
+  background: var(--r3d-panneau-menu); transform: skewX(-12deg); border-radius: 6px; box-shadow: 0 6px 14px rgba(0, 0, 0, .22);
+  transition: transform .12s ease, background .12s ease, box-shadow .12s ease; -webkit-tap-highlight-color: transparent; }
+.r3d-bouton > span { display: inline-block; transform: skewX(12deg); }
+.r3d-bouton:hover, .r3d-bouton:focus-visible { outline: none; transform: skewX(-12deg) scale(1.06); background: var(--r3d-bandeau); box-shadow: 0 0 0 3px var(--r3d-texte), 0 8px 18px rgba(0, 0, 0, .28); }
+.r3d-bouton:active { transform: skewX(-12deg) scale(.97); }
+.r3d-retour { position: absolute; left: 3cqw; bottom: 3cqh; border: 0; cursor: pointer; padding: .35em 1.1em; font: inherit; font-size: clamp(14px, 3.4cqh, 22px);
+  color: inherit; text-shadow: inherit; background: var(--r3d-panneau); clip-path: polygon(0 0, 100% 0, calc(100% - .6em) 100%, 0 100%); }
+.r3d-retour:hover, .r3d-retour:focus-visible { outline: none; background: var(--r3d-panneau-menu); }
+
+/* Écran titre : le titre en haut à gauche (comme le logo de la vidéo), le bouton « Jouer » dessous ; le radeau à droite. */
+.r3d-ecran-titre { align-items: flex-start; justify-content: center; padding: 6cqh 5cqw; gap: 6cqh; }
+.r3d-titre { margin: 0; font-family: var(--r3d-f); font-weight: 700; font-size: clamp(40px, min(9.5cqw, 17cqh), 130px); line-height: 1; letter-spacing: .01em;
+  text-transform: uppercase; color: var(--r3d-texte); white-space: nowrap; filter: drop-shadow(0 .06em .08em rgba(0, 0, 0, .25)); }
+.r3d-lettre { display: inline-block; animation: r3dVague 2.6s ease-in-out infinite; animation-delay: calc(var(--i) * -.21s); }
+@keyframes r3dVague { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-.07em) rotate(3deg); } }
+.r3d-jouer { font-size: clamp(22px, 7cqh, 48px); margin-left: .4em; }
+@container (max-aspect-ratio: 1 / 1) {
+  .r3d-ecran-titre { align-items: center; justify-content: space-between; padding: 7cqh 4cqw 9cqh; }
+  .r3d-titre { font-size: clamp(30px, 12.5cqw, 90px); }
+  .r3d-jouer { margin-left: 0; }
+}
+html.lite .r3d-lettre { animation: none; }
+@media (prefers-reduced-motion: reduce) { .r3d-lettre { animation: none; } }
+
+/* Nombre de joueurs : 4 boutons penchés, en ligne (2 × 2 sur un écran étroit). */
+.r3d-ecran-nombre { justify-content: flex-start; }
+.r3d-nombre { flex: 1; display: grid; grid-template-columns: repeat(4, auto); align-content: center; gap: 3cqh 2.5cqw; }
+@container (max-width: 640px) { .r3d-nombre { grid-template-columns: repeat(2, auto); } }
+
+/* Choix de l'animal : les 4 hippos côte à côte, chacun dans sa case penchée au bord blanc ; la case d'un joueur a son
+   étiquette (« Joueur 1 », drapeau bleu clair) et un bord rose ; prêt = bord vert et « Prêt ! ». */
+.r3d-ecran-choix { justify-content: flex-start; }
+.r3d-cases { flex: 1; min-height: 0; width: 100%; display: flex; justify-content: center; align-items: center; gap: 2.2cqw; }
+.r3d-case { position: relative; flex: 0 1 19cqw; max-width: 30cqh; aspect-ratio: 3 / 4; padding: 0; border: 0; cursor: pointer; background: none; font: inherit; color: inherit;
+  transform: skewX(-8deg); -webkit-tap-highlight-color: transparent; transition: transform .15s ease; }
+.r3d-case-fond { position: absolute; inset: 0; overflow: hidden; border-radius: 10px; border: max(3px, .8cqh) solid var(--r3d-carte);
+  background: var(--r3d-panneau); box-shadow: 0 6px 16px rgba(0, 0, 0, .25); transition: border-color .15s ease; }
+.r3d-portrait { position: absolute; inset: -4% -14%; transform: skewX(8deg); }
+.r3d-portrait img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.r3d-case:hover, .r3d-case:focus-visible { outline: none; transform: skewX(-8deg) translateY(-1cqh); }
+.r3d-case.prise .r3d-case-fond { border-color: var(--r3d-choisie); }
+.r3d-case.prise { transform: skewX(-8deg) translateY(-2cqh) scale(1.04); }
+.r3d-case.pret .r3d-case-fond { border-color: var(--r3d-pret); }
+.r3d-etiquette { position: absolute; left: 50%; bottom: 100%; z-index: 1; margin-bottom: 1.2cqh; transform: translateX(-50%) skewX(8deg); white-space: nowrap;
+  padding: .25em .8em .55em; font-size: clamp(12px, 3.2cqh, 24px); background: var(--r3d-etiquette);
+  clip-path: polygon(0 0, 100% 0, 100% 72%, 50% 100%, 0 72%); }
+.r3d-etiquette:empty { display: none; }
+.r3d-case-pret { position: absolute; left: 50%; bottom: -1.5cqh; z-index: 1; transform: translateX(-50%) skewX(8deg); padding: .15em .7em; white-space: nowrap;
+  font-size: clamp(12px, 3.2cqh, 24px); background: var(--r3d-pret); border-radius: 6px; opacity: 0; transition: opacity .15s ease; }
+.r3d-case.pret .r3d-case-pret { opacity: 1; }
+.r3d-case.non { animation: r3dNon .32s ease; }
+@keyframes r3dNon { 0%, 100% { translate: 0; } 25% { translate: -1.2cqw; } 75% { translate: 1.2cqw; } }
+.r3d-aide { display: grid; gap: .3em; justify-items: center; padding: .5em 1.2em; font-size: clamp(12px, 3cqh, 20px); background: var(--r3d-panneau);
+  clip-path: polygon(.8em 0, 100% 0, calc(100% - .8em) 100%, 0 100%); text-align: center; }
+.r3d-aide-ligne.pret { color: var(--r3d-pret); }
+.r3d-ecran-choix.fini .r3d-cases { animation: r3dPret .45s ease; }
+@keyframes r3dPret { 50% { transform: scale(1.03); } }
+@container (max-aspect-ratio: 1 / 1) {
+  .r3d-cases { flex-wrap: wrap; align-content: center; gap: 6cqh 6cqw; }
+  .r3d-case { flex: 0 0 34cqw; max-width: none; }
+  /* Écran étroit : l'aide passe au-dessus du bouton « Retour » (sinon ils se chevauchent). */
+  .r3d-ecran-choix { padding-bottom: calc(5cqh + 2.4 * clamp(14px, 3.4cqh, 22px)); }
+}
+
+/* Pause et victoire : voile sombre léger, bandeau, boutons empilés. */
+.r3d-ecran-pause, .r3d-ecran-victoire { justify-content: flex-start; }
+.r3d-pile { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2.6cqh; }
+.r3d-pile .r3d-bouton { min-width: 9em; }
+.r3d-pile-ligne { flex: 0 0 auto; flex-direction: row; flex-wrap: wrap; }
+.r3d-panneau-fin { margin-top: auto; display: grid; gap: 1.2cqh; justify-items: center; padding: 1.4cqh 3em 2cqh; background: var(--r3d-panneau-menu);
+  clip-path: polygon(1.2em 0, 100% 0, calc(100% - 1.2em) 100%, 0 100%); }
+.r3d-temps, .r3d-record { display: grid; justify-items: center; line-height: 1.05; }
+.r3d-temps span, .r3d-record span { font-size: clamp(13px, 3.2cqh, 22px); opacity: .9; }
+.r3d-temps b { font-size: clamp(34px, 12cqh, 96px); font-variant-numeric: tabular-nums; }
+.r3d-record b { font-size: clamp(20px, 6cqh, 44px); font-variant-numeric: tabular-nums; }
+.r3d-nouveau { padding: .15em .8em; font-size: clamp(14px, 3.6cqh, 26px); background: var(--r3d-choisie); border-radius: 6px; transform: rotate(-3deg); }
+.r3d-ecran-victoire .r3d-pile-ligne { margin-bottom: auto; }
+
+/* Affichage pendant la partie (vidéo, captures Steam) : barre de progression, chrono, pseudos, « ESC Quitter ». */
+.r3d-hud { position: absolute; inset: 0; z-index: 2; pointer-events: none; font-family: var(--r3d-f); font-weight: 700; color: var(--r3d-texte); }
+.r3d-barre { position: absolute; top: 1.2cqh; left: 4.7%; right: 3.5%; height: max(6px, .95cqh); box-sizing: border-box; background: var(--r3d-barre);
+  border: max(1.5px, .22cqh) solid var(--r3d-barre-contour); }
+.r3d-coche { position: absolute; top: -1px; bottom: -1px; width: max(2px, .28cqh); margin-left: max(-1px, -.14cqh); background: var(--r3d-barre-contour); }
+.r3d-repere { position: absolute; left: 0; top: 50%; width: max(12px, 1.9cqh); height: max(12px, 1.9cqh); box-sizing: border-box; border-radius: 50%;
+  transform: translate(-50%, -50%); background: var(--r3d-barre); border: max(3px, .5cqh) solid var(--r3d-pion); z-index: 1; }
+.r3d-drapeau { position: absolute; left: 100%; bottom: 0; width: max(12px, 2.1cqh); transform: translateX(-30%); line-height: 0; }
+.r3d-drapeau svg { width: 100%; height: auto; display: block; }
+.r3d-chrono { position: absolute; left: 50%; top: calc(1.2cqh + max(6px, .95cqh) + .9cqh); transform: translateX(-50%); display: flex; align-items: center; gap: .55em;
+  padding: .3em 1.4em .3em 1.1em; font-size: clamp(14px, 2.6cqh, 34px); background: var(--r3d-panneau); white-space: nowrap;
+  clip-path: polygon(.7em 0, 100% 0, calc(100% - .7em) 100%, 0 100%); }
+.r3d-chrono b { font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.r3d-chrono-ic .ic { font-size: 1.15em; }
+.r3d-noms { position: absolute; inset: 0; overflow: hidden; }
+.r3d-nom { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: clamp(11px, 2.1cqh, 24px); text-shadow: 0 1px 3px rgba(0, 0, 0, .55), 0 0 2px rgba(0, 0, 0, .35); will-change: transform; }
+/* « ESC Quitter » et « R Retour au dernier point » : en bas à gauche, côte à côte, sur un ordinateur seulement (panneaux gris
+   coupés en biais à droite, touche blanche). */
+.r3d-bas { position: absolute; left: 4.7%; bottom: 0; display: flex; gap: .5em; font-size: clamp(12px, 2.2cqh, 26px); }
+.r3d-echap { display: flex; align-items: center; gap: .45em; padding: .35em 1.6em .35em .45em;
+  background: var(--r3d-panneau); clip-path: polygon(0 0, 100% 0, calc(100% - .9em) 100%, 0 100%); }
+/* Compteur de morts : en haut à droite sous le bout de la barre (vidéo), panneau coupé en biais à gauche comme le chrono. */
+.r3d-morts { position: absolute; right: 3.5%; top: calc(1.2cqh + max(6px, .95cqh) + .9cqh); display: flex; align-items: center; gap: .6em;
+  padding: .3em 1.1em .3em 1.4em; font-size: clamp(14px, 2.6cqh, 34px); background: var(--r3d-panneau); white-space: nowrap;
+  clip-path: polygon(.7em 0, 100% 0, 100% 100%, 0 100%); }
+.r3d-morts b { font-variant-numeric: tabular-nums; min-width: 1ch; text-align: right; }
+.r3d-morts-ic .ic { font-size: 1.15em; }
+.r3d.r3d-tactile .r3d-morts { right: 64px; }
+/* « Retour au dernier point » sur un écran tactile : bouton en haut à gauche, sous la barre. */
+.r3d-retour-tactile { position: absolute; z-index: 3; left: 10px; top: calc(1.2cqh + 14px); min-height: 44px; padding: 0 14px; border: 0; border-radius: 22px;
+  background: var(--r3d-panneau); color: var(--r3d-texte); font: 700 14px/1 var(--r3d-f); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.r3d-retour-tactile[hidden] { display: none; }
+.r3d-echap kbd { display: inline-grid; place-items: center; min-width: 1.7em; height: 1.55em; padding: 0 .2em; border-radius: .3em; background: var(--r3d-texte);
+  color: var(--r3d-panneau); font: inherit; font-size: .7em; line-height: 1; }
+.r3d.r3d-pc .r3d-stick { bottom: calc(18px + 5cqh); }
+/* Pause sur un écran tactile : petit bouton en haut à droite, sous la barre. */
+.r3d-pause { position: absolute; z-index: 3; right: 10px; top: calc(1.2cqh + 14px); width: 44px; height: 44px; border: 0; border-radius: 50%; display: grid; place-items: center;
+  background: var(--r3d-panneau); color: var(--r3d-texte); font-size: 20px; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.r3d-pause[hidden] { display: none; }
+.r3d-panneau { z-index: 3; }
+.r3d-panneau ~ .r3d-pause { top: auto; bottom: 170px; }
+
+/* ---------- Radeau 3D : profil télé (?tv=1, SPEC.md §44) ----------
+   Plein écran (la barre du haut de l'appli disparaît : la télécommande ne l'atteint pas), rien d'important dans les 5 %
+   du bord (overscan : --r3d-tv-mh / --r3d-tv-mw, config.tv.marge), textes d'au moins --r3d-tv-texte (config.tv.texte)
+   pour être lus à 3 m, focus de la télécommande très visible. Le décor 3D, lui, remplit tout l'écran. */
+.screen.r3d-screen.r3d-tv { padding: 0; gap: 0; }
+.r3d-screen.r3d-tv > .topbar { display: none; }
+.r3d.r3d-tv { position: fixed; inset: 0; z-index: 5; min-height: 0; border-radius: 0; box-shadow: none; }
+.r3d-tv .r3d-hud { inset: var(--r3d-tv-mh) var(--r3d-tv-mw); }
+.r3d-tv .r3d-noms { inset: calc(-1 * var(--r3d-tv-mh)) calc(-1 * var(--r3d-tv-mw)); } /* les pseudos suivent l'image 3D entière */
+.r3d-tv .r3d-barre { top: 2.2cqh; left: 0; right: 2.5cqw; height: 1.3cqh; } /* le drapeau dépasse au-dessus de la barre */
+.r3d-tv .r3d-repere { width: 2.6cqh; height: 2.6cqh; }
+.r3d-tv .r3d-drapeau { width: 2.8cqh; }
+.r3d-tv .r3d-chrono, .r3d-tv .r3d-morts { top: 4.8cqh; font-size: max(var(--r3d-tv-texte), 3.6cqh); }
+.r3d-tv .r3d-morts { right: 0; }
+.r3d-tv .r3d-nom { font-size: max(var(--r3d-tv-texte), 2.8cqh); }
+.r3d-tv .r3d-menu { padding: var(--r3d-tv-mh) var(--r3d-tv-mw); }
+.r3d-tv .r3d-ecran-titre { padding: max(6cqh, var(--r3d-tv-mh)) max(6cqw, var(--r3d-tv-mw)); }
+.r3d-tv .r3d-titre { font-size: min(9.5cqw, 17cqh); }
+.r3d-tv .r3d-bandeau { font-size: 6cqh; }
+.r3d-tv .r3d-bouton { font-size: max(var(--r3d-tv-texte), 5cqh); }
+.r3d-tv .r3d-jouer { font-size: 7cqh; }
+.r3d-tv .r3d-retour { left: var(--r3d-tv-mw); bottom: var(--r3d-tv-mh); font-size: max(var(--r3d-tv-texte), 3.4cqh); }
+.r3d-tv .r3d-aide { font-size: max(var(--r3d-tv-texte), 3cqh); }
+.r3d-tv .r3d-etiquette, .r3d-tv .r3d-case-pret { font-size: max(var(--r3d-tv-texte), 3.2cqh); }
+.r3d-tv .r3d-temps span, .r3d-tv .r3d-record span, .r3d-tv .r3d-nouveau { font-size: max(var(--r3d-tv-texte), 3.2cqh); }
+.r3d-tv .r3d-temps b { font-size: 12cqh; }
+.r3d-tv .r3d-record b { font-size: 6cqh; }
+/* Focus de la télécommande : contour blanc épais + bord sombre, bouton agrandi (aussi quand le focus vient du code). */
+.r3d-tv .r3d-bouton:focus { outline: none; transform: skewX(-12deg) scale(1.12); background: var(--r3d-bandeau);
+  box-shadow: 0 0 0 .7cqh var(--r3d-texte), 0 0 0 1.3cqh var(--r3d-contour), 0 1cqh 2.4cqh rgba(0, 0, 0, .35); }
+.r3d-tv .r3d-retour:focus { outline: .6cqh solid var(--r3d-texte); outline-offset: .4cqh; background: var(--r3d-panneau-menu); }
+/* Pas de doigt ni de souris à la télé : ni joystick ni bouton « Péter » à l'écran (télécommande, clavier, manettes).
+   Outils de réglage (?debug=1) dans la zone de sécurité, sous le compteur de morts. */
+.r3d-tv .r3d-stick, .r3d-tv .r3d-pet { display: none; }
+.r3d-tv .r3d-lacher { left: var(--r3d-tv-mw); top: calc(var(--r3d-tv-mh) + 11cqh); }
+.r3d-tv .r3d-panneau { top: calc(var(--r3d-tv-mh) + 11cqh); right: var(--r3d-tv-mw); max-height: calc(100cqh - 2 * var(--r3d-tv-mh) - 11cqh); overflow: auto; }
+/* Diagnostic (?tv=1&debug=1) : en gros, en bas à gauche, dans la zone de sécurité. */
+.r3d-diag { position: absolute; left: var(--r3d-tv-mw, 12px); bottom: var(--r3d-tv-mh, 12px); z-index: 8; max-width: 50cqw; display: grid; gap: .2em;
+  padding: 1.2cqh 1.8cqw; border-radius: 1cqh; background: var(--r3d-panneau-menu, rgba(30, 32, 38, .78)); color: var(--r3d-texte, #fff);
+  font: 700 max(13px, 2.6cqh)/1.25 var(--r3d-f, system-ui, sans-serif); pointer-events: none; }
+.r3d-diag b { font-size: 2.4em; line-height: 1; font-variant-numeric: tabular-nums; }
+.r3d-diag small { font-size: .62em; font-weight: 500; opacity: .85; overflow-wrap: anywhere; }
+/* Mesures du retard des manettes (?tv=1&debug=1, SPEC.md §50) : en haut à gauche, sous la barre et « Relâcher le radeau »,
+   entre le diagnostic (en bas à gauche) et le panneau des réglages (à droite) ; un groupe par téléphone, 2 colonnes au-delà
+   de 2 téléphones. */
+.r3d-mesures { position: absolute; left: var(--r3d-tv-mw, 12px); top: calc(var(--r3d-tv-mh, 12px) + 16cqh); z-index: 8; max-width: 68cqw;
+  padding: 1cqh 1.4cqw; border-radius: 1cqh; background: var(--r3d-panneau-menu, rgba(30, 32, 38, .78)); color: var(--r3d-texte, #fff);
+  font: 600 max(11px, 1.8cqh)/1.2 var(--r3d-f, system-ui, sans-serif); font-variant-numeric: tabular-nums; pointer-events: none; column-gap: 2.4cqw; }
+.r3d-mesures.deux { column-count: 2; font-size: max(10px, 1.55cqh); }
+.r3d-mesures > div { break-inside: avoid; }
+.r3d-mesures > div:not(.r3d-mesures-tel) { column-span: all; }
+.r3d-mesures-tel { padding-top: .35em; }
+.r3d-mesures-tel > div + div { padding-left: .9em; }
+.r3d-mesures[hidden], .r3d-mesures [hidden] { display: none; }
+
+/* ---------- Radeau 3D : manettes-téléphones, côté télé (?tv=1, SPEC.md §45) ----------
+   Écran titre : « Jouer » et « Jouer avec des téléphones » l'un sous l'autre. Salle d'attente : QR code à gauche, adresse
+   et code en grand à droite, les 4 places (portrait du hippo, nom, état), « Lancer la partie ». Messages de la salle
+   (déconnexion, retour, place libérée) en haut au centre, dans la zone de sécurité, par-dessus la partie et les menus. */
+.r3d-titre-boutons { display: flex; flex-direction: column; align-items: flex-start; gap: 3cqh; }
+.r3d-telephones { margin-left: .4em; }
+@container (max-aspect-ratio: 1 / 1) { .r3d-titre-boutons { align-items: center; } .r3d-telephones { margin-left: 0; } }
+.r3d-ecran-salle { justify-content: flex-start; gap: 2.4cqh; }
+.r3d-salle { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; gap: 4cqw; }
+.r3d-salle-qr { flex: 0 0 auto; width: 36cqh; height: 36cqh; padding: 1.6cqh; box-sizing: border-box; border-radius: 1.6cqh; background: #fff;
+  box-shadow: 0 1cqh 2.4cqh rgba(0, 0, 0, .3); }
+.r3d-qr, .r3d-qr svg { display: block; width: 100%; height: 100%; }
+.r3d-salle-txt { display: grid; justify-items: start; gap: .9cqh; font-size: max(var(--r3d-tv-texte, 14px), 3cqh); line-height: 1.2; }
+.r3d-salle-txt > b { font-size: 1.2em; }
+.r3d-salle-code { font-size: 10cqh !important; line-height: 1; letter-spacing: .14em; padding: .08em .3em .1em .44em; background: var(--r3d-bandeau); border-radius: 1.2cqh; }
+.r3d-places { display: flex; gap: 1.6cqw; margin-top: 1.2cqh; }
+.r3d-place { width: 17cqh; display: grid; justify-items: center; gap: .6cqh; }
+.r3d-place-carte { position: relative; width: 100%; height: 20cqh; display: grid; align-content: end; justify-items: center; padding: 0 .4cqh .6cqh; box-sizing: border-box; }
+.r3d-place .r3d-case-fond { border-width: max(2px, .5cqh); border-color: var(--r3d-hippo, var(--r3d-carte)); }
+.r3d-place-nom { position: relative; z-index: 1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: max(var(--r3d-tv-texte, 13px), 2.6cqh); }
+.r3d-place-etat { min-height: 2.3em; white-space: pre-line; text-align: center; line-height: 1.15; font-size: max(var(--r3d-tv-texte, 12px), 2.6cqh); }
+.r3d-place.vide { opacity: .5; }
+.r3d-place.vide .r3d-case-fond { border-style: dashed; border-color: var(--r3d-carte); }
+.r3d-place.absent .r3d-case-fond { opacity: .55; }
+.r3d-place.absent .r3d-place-etat { color: var(--r3d-choisie); }
+.r3d-salle-info { margin: 0; font-size: max(var(--r3d-tv-texte, 14px), 3cqh); text-align: center; max-width: 80cqw; }
+.r3d-salle-boutons { margin-bottom: 1cqh; }
+/* Diagnostic de la liaison (SPEC.md §46), en petit en bas à droite (le « Retour » est en bas à gauche). */
+.r3d-salle-diag { position: absolute; right: 3cqw; bottom: 3cqh; max-width: 26cqw; padding: .5em .8em; border-radius: 1cqh; background: var(--r3d-bandeau); color: var(--r3d-texte);
+  font: 500 1.9cqh/1.3 ui-monospace, Menlo, Consolas, monospace; text-align: left; opacity: .85; pointer-events: none; overflow-wrap: anywhere; }
+.r3d-salle-diag:empty { display: none; }
+.r3d-tv .r3d-salle-diag { right: var(--r3d-tv-mw); bottom: var(--r3d-tv-mh); }
+.r3d-lancer[aria-disabled="true"] { opacity: .55; }
+.r3d-lancer.non { animation: r3dNon .32s ease; }
+.r3d-annonces { position: absolute; z-index: 7; top: calc(var(--r3d-tv-mh, 1cqh) + 10cqh); left: 50%; transform: translateX(-50%); width: max-content; max-width: 80cqw;
+  display: grid; gap: 1cqh; justify-items: center; pointer-events: none; }
+.r3d-annonce { padding: .35em 1.1em .4em; border-radius: 1cqh; background: var(--r3d-bandeau); color: var(--r3d-texte); text-align: center;
+  font: 700 max(var(--r3d-tv-texte, 14px), 3cqh)/1.25 var(--r3d-f); box-shadow: 0 .8cqh 2cqh rgba(0, 0, 0, .3); animation: r3dAnnonce .3s ease; }
+@keyframes r3dAnnonce { from { opacity: 0; transform: translateY(-1.5cqh); } }
+@media (prefers-reduced-motion: reduce) { .r3d-annonce { animation: none; } }
+
+/* ---------- Radeau 3D : page manette du téléphone (#/manette, js/radeau/manette.js, SPEC.md §45, refaite au §48) ----------
+   Le style du jeu sur téléphone : fond de l'appli (thème, violet-rose en haut), police Fredoka, joystick pêche à boule
+   blanche (.r3d-stick), bouton vert « Péter » avec son icône et sa tranche foncée (.r3d-pet), boutons en verre clair comme la
+   barre du haut. En paysage : joystick flottant dans la moitié gauche, « Péter » sur toute la moitié droite. Ni zoom, ni
+   défilement, ni rebond, ni sélection, ni menu au doigt appuyé. Couleurs : config.couleurs.manette (--mnt-…). */
+html.mnt-page, html.mnt-page body { overflow: hidden; overscroll-behavior: none; }
+html.mnt-page body { position: fixed; inset: 0; }
+.screen.mnt-screen { padding: 0; }
+.mnt { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: var(--page-bg, var(--mnt-fond)); color: var(--mnt-texte);
+  font-family: 'Fredoka', var(--font, ui-rounded, system-ui, sans-serif); font-weight: 600; touch-action: none; overscroll-behavior: none;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.mnt-corps { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: clamp(8px, 2.6vmin, 16px); padding: clamp(10px, 3vmin, 24px) 64px 64px; text-align: center; }
+.mnt-titre { margin: 0; font-weight: 700; font-size: clamp(24px, 7.6vmin, 42px); line-height: 1.08; letter-spacing: .01em;
+  text-shadow: 0 .07em 0 var(--mnt-ombre), 0 .14em .3em var(--mnt-ombre); }
+.mnt-texte { margin: 0; max-width: 32em; font-weight: 600; font-size: clamp(15px, 4.3vmin, 21px); line-height: 1.3; text-shadow: 0 1px 2px var(--mnt-ombre); }
+.mnt-conseil { max-width: 36em; padding: .55em 1em; border-radius: 16px; background: var(--mnt-panneau); font-weight: 500; font-size: clamp(13px, 3.7vmin, 17px); text-shadow: none; }
+.mnt-erreur { margin: 0; min-height: 1.3em; font-weight: 600; font-size: 16px; color: var(--mnt-erreur); text-shadow: 0 1px 2px var(--mnt-ombre); }
+.mnt-ligne { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; }
+/* Boutons : verre clair avec une petite tranche (comme les boutons de la barre du haut) ; le principal = le vert du bouton « Péter » du jeu. */
+.mnt-bouton { min-height: 50px; padding: 0 24px; border: 2px solid var(--mnt-panneauBord); border-radius: 999px; background: var(--mnt-panneau); color: var(--mnt-texte);
+  font: inherit; font-weight: 700; font-size: clamp(16px, 4.4vmin, 20px); cursor: pointer; touch-action: manipulation; box-shadow: 0 4px 0 var(--mnt-ombre);
+  transition: transform .06s ease, box-shadow .06s ease; }
+.mnt-bouton:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--mnt-ombre); }
+.mnt-principal { border: 0; color: var(--mnt-pet-texte); background: radial-gradient(circle at 35% 28%, var(--mnt-pet-clair), var(--mnt-pet-milieu) 55%, var(--mnt-pet-fonce));
+  box-shadow: 0 5px 0 var(--mnt-pet-tranche), 0 8px 16px var(--mnt-ombre); }
+.mnt-principal:active { box-shadow: 0 2px 0 var(--mnt-pet-tranche), 0 3px 8px var(--mnt-ombre); }
+.mnt-petit { min-height: 42px; padding: 0 18px; font-size: 15px; font-weight: 600; }
+.mnt-bouton:focus-visible, .mnt-animal:focus-visible { outline: 3px solid var(--mnt-texte); outline-offset: 3px; }
+/* Champs blancs (code, nom) */
+.mnt-code, .mnt-nom { box-sizing: border-box; border: 0; border-radius: 16px; background: var(--mnt-champ); color: var(--mnt-champTexte); font: inherit; font-weight: 700;
+  -webkit-user-select: text; user-select: text; touch-action: manipulation; box-shadow: 0 4px 0 var(--mnt-ombre); }
+.mnt-code { width: 6.2em; min-height: 56px; padding: 4px 0 4px .32em; font-size: clamp(28px, 8.5vmin, 36px); letter-spacing: .32em; text-align: center; text-transform: uppercase; }
+.mnt-nom { width: min(100%, 300px); min-height: 46px; padding: 8px 16px; font-size: 17px; font-weight: 600; text-align: center; }
+.mnt-code::placeholder, .mnt-nom::placeholder { color: var(--mnt-champTexte); opacity: .4; }
+.mnt-code:focus, .mnt-nom:focus { outline: 3px solid var(--mnt-pet-milieu); outline-offset: 2px; }
+/* Grosse icône ronde en tête d'écran ; orange (pêche) pour un problème ; points qui sautent pendant la connexion. */
+.mnt-pastille { display: grid; place-items: center; flex: none; width: clamp(48px, 15vmin, 76px); aspect-ratio: 1; border-radius: 50%; background: var(--mnt-panneau);
+  border: 3px solid var(--mnt-panneauBord); font-size: clamp(22px, 7vmin, 36px); box-shadow: 0 4px 0 var(--mnt-ombre); }
+.mnt-pastille .ic { width: 1em; height: 1em; }
+.mnt-alerte { background: radial-gradient(circle, var(--mnt-stick-milieu), var(--mnt-stick-bord)); border-color: var(--mnt-stick-contour); color: var(--mnt-champTexte); }
+.mnt-roue .ic { animation: mntTourne 1.6s linear infinite; }
+@keyframes mntTourne { to { transform: rotate(360deg); } }
+.mnt-attente { display: flex; gap: 10px; padding: 8px 0; }
+.mnt-attente i { width: clamp(14px, 4vmin, 20px); aspect-ratio: 1; border-radius: 50%; background: var(--mnt-texte); box-shadow: 0 3px 0 var(--mnt-ombre); animation: mntSaut 1s ease-in-out infinite; }
+.mnt-attente i:nth-child(2) { animation-delay: .15s; }
+.mnt-attente i:nth-child(3) { animation-delay: .3s; }
+@keyframes mntSaut { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-12px); } }
+.mnt-salle { display: flex; align-items: center; gap: 12px; font-size: clamp(15px, 4.3vmin, 20px); }
+.mnt-tuiles { display: flex; gap: 6px; }
+.mnt-tuiles span { display: grid; place-items: center; width: 1.6em; height: 1.8em; border-radius: 10px; background: var(--mnt-champ); color: var(--mnt-champTexte);
+  font-weight: 700; font-size: clamp(18px, 5.4vmin, 26px); box-shadow: 0 4px 0 var(--mnt-ombre); }
+/* Choix de l'hippo : les 4 têtes, bien visibles ; le sien entouré de rose ; ceux des autres grisés. */
+.mnt-animaux { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(8px, 2.4vmin, 14px); width: min(100%, 600px); }
+.mnt-animal { position: relative; padding: clamp(6px, 1.8vmin, 12px) 4px clamp(6px, 1.6vmin, 10px); display: grid; justify-items: center; align-content: center; gap: 2px;
+  border: 3px solid var(--mnt-panneauBord); border-radius: 20px; background: var(--mnt-panneau); color: var(--mnt-texte); font: inherit; font-weight: 700;
+  font-size: clamp(14px, 4vmin, 18px); cursor: pointer; touch-action: manipulation; box-shadow: 0 4px 0 var(--mnt-ombre); transition: transform .1s ease, opacity .2s ease; }
+.mnt-tete { display: block; width: clamp(54px, 19vmin, 104px); aspect-ratio: 1; filter: drop-shadow(0 3px 0 var(--mnt-ombre)); }
+.mnt-tete svg { display: block; width: 100%; height: 100%; }
+.mnt-animal.mien { border-color: var(--mnt-choisie); background: rgba(255, 255, 255, .3); transform: translateY(-3px); box-shadow: 0 7px 0 var(--mnt-ombre), 0 0 0 4px var(--mnt-choisie) inset; }
+.mnt-animal.pris { opacity: .42; filter: grayscale(1); cursor: default; box-shadow: none; }
+.mnt-pris { display: none; font-size: 13px; font-weight: 600; }
+.mnt-animal.pris .mnt-pris { display: block; }
+/* Le joueur, en petit : couleur de son hippo (accent discret) et son nom */
+.mnt-moi { display: inline-flex; align-items: center; gap: 7px; max-width: 46vw; padding: 4px 12px 4px 5px; border-radius: 999px; background: var(--mnt-panneau);
+  border: 2px solid var(--mnt-panneauBord); font-size: 14px; font-weight: 700; white-space: nowrap; }
+.mnt-moi i { flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--mnt-hippo); border: 2px solid var(--mnt-texte); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .2); }
+.mnt-moi b { overflow: hidden; text-overflow: ellipsis; }
+.mnt-quitter { position: absolute; z-index: 4; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); width: 42px; height: 42px;
+  display: grid; place-items: center; border: 0; border-radius: 14px; background: var(--mnt-panneau); color: var(--mnt-texte); font: inherit; font-size: 18px;
+  cursor: pointer; touch-action: manipulation; }
+.mnt-rtt { position: absolute; z-index: 4; top: max(12px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); font-size: 14px; opacity: .85; pointer-events: none; }
+.mnt-rtt[hidden] { display: none; }
+/* Diagnostic de la liaison (SPEC.md §46) : petit, toujours visible en bas, ne gêne jamais le doigt. */
+.mnt-diag { position: absolute; z-index: 1; left: 50%; bottom: max(6px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: 96vw;
+  font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; font-weight: 500; line-height: 1.35; text-align: center; opacity: .7; pointer-events: none;
+  overflow-wrap: anywhere; text-shadow: 0 1px 2px var(--mnt-ombre); }
+.mnt[data-ecran="jeu"] .mnt-diag { font-size: 9.5px; opacity: .45; }
+/* La manette */
+.mnt[data-ecran="jeu"] .mnt-corps { padding: 0; overflow: hidden; touch-action: none; }
+.mnt-manette { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; --mnt-d: min(46vh, 34vw); --mnt-pd: min(78vh, 42vw); }
+.mnt-stick { position: relative; overflow: hidden; touch-action: none; }
+.mnt-base { position: absolute; left: 0; top: 0; box-sizing: border-box; width: var(--mnt-d); height: var(--mnt-d); border-radius: 50%; will-change: transform;
+  background: radial-gradient(circle, var(--mnt-stick-milieu), var(--mnt-stick-bord)); border: 3px solid var(--mnt-stick-contour); box-shadow: 0 4px 14px var(--mnt-stick-ombre);
+  opacity: .9; transition: opacity .15s ease; }
+.mnt-stick.actif .mnt-base { opacity: 1; }
+.mnt-boule { position: absolute; left: 30%; top: 30%; width: 40%; height: 40%; border-radius: 50%; will-change: transform; pointer-events: none;
+  background: linear-gradient(145deg, var(--mnt-boule-clair), var(--mnt-boule-fonce)); box-shadow: 0 4px 10px var(--mnt-boule-ombre); }
+.mnt-aide { position: absolute; left: 50%; top: 100%; margin-top: 8px; transform: translateX(-50%); white-space: nowrap; font-size: clamp(13px, 3.8vmin, 17px); font-weight: 700;
+  text-shadow: 0 1px 2px var(--mnt-ombre); pointer-events: none; transition: opacity .15s ease; }
+.mnt-stick.actif .mnt-aide { opacity: 0; }
+.mnt-cote-pet { position: relative; display: grid; place-items: center; touch-action: none; cursor: pointer; }
+.mnt-pet { box-sizing: border-box; width: var(--mnt-pd); height: var(--mnt-pd); border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2%; pointer-events: none; color: var(--mnt-pt, var(--mnt-pet-texte)); font-weight: 700; font-size: calc(var(--mnt-pd) * .15); line-height: 1;
+  background: radial-gradient(circle at 35% 28%, var(--mnt-p1, var(--mnt-pet-clair)), var(--mnt-p2, var(--mnt-pet-milieu)) 55%, var(--mnt-p3, var(--mnt-pet-fonce)));
+  box-shadow: 0 calc(var(--mnt-pd) * .045) 0 var(--mnt-p4, var(--mnt-pet-tranche)), 0 calc(var(--mnt-pd) * .07) calc(var(--mnt-pd) * .09) var(--mnt-ombre);
+  transform: translateY(calc(var(--mnt-pd) * -.02)); transition: transform .05s ease-out, box-shadow .05s ease-out; will-change: transform; }
+.mnt-pet-ic { font-size: calc(var(--mnt-pd) * .2); line-height: 1; }
+.mnt-pet.fonce b, .mnt-pet.fonce .mnt-pet-ic { filter: drop-shadow(0 .05em 0 rgba(0, 0, 0, .3)); }
+.mnt-pet.appui { transform: translateY(calc(var(--mnt-pd) * .025)) scale(.97); transition-duration: .03s;
+  box-shadow: 0 calc(var(--mnt-pd) * .012) 0 var(--mnt-p4, var(--mnt-pet-tranche)), 0 calc(var(--mnt-pd) * .03) calc(var(--mnt-pd) * .05) var(--mnt-ombre); }
+.mnt-entete { position: absolute; z-index: 2; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); pointer-events: none; }
+/* Téléphone à la verticale pendant la partie */
+.mnt-tourne { display: none; }
+@media (orientation: portrait) {
+  .mnt[data-ecran="jeu"] .mnt-tourne { position: absolute; z-index: 3; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+    background: var(--page-bg, var(--mnt-fond)); font-size: clamp(24px, 7vw, 34px); text-align: center; text-shadow: 0 .07em 0 var(--mnt-ombre); }
+  .mnt-tourne-ic { display: grid; place-items: center; width: 2.8em; aspect-ratio: 1; border-radius: 50%; background: var(--mnt-panneau); border: 3px solid var(--mnt-panneauBord);
+    font-size: 1.3em; animation: mntPivote 2.2s ease-in-out infinite; }
+  .mnt-animaux { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(100%, 360px); }
+  .mnt-corps { padding-left: 16px; padding-right: 16px; padding-top: 64px; }
+}
+@keyframes mntPivote { 0%, 25% { transform: rotate(0); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .mnt-roue .ic, .mnt-attente i, .mnt-tourne-ic { animation: none; }
+}
