@@ -29,14 +29,27 @@ run(async () => {
   const code = (await tv.locator('.tv-bigcode').innerText()).trim();
   check(/^[A-Z]{4}$/.test(code) && await tv.locator('.tv-bigqr svg').count() === 1, `télé : salon ${code} créé, grand QR code`);
   check(/premier joueur arrivé sera le chef/.test(await txt(tv)), 'télé : « le premier joueur arrivé sera le chef »');
+  // Le QR code de la télé mène à « #/join/CODE/tv » : le téléphone qui le scanne passe en plein écran.
+  const qrTv = await tv.evaluate((c) => {
+    const q = qrcode(0, 'M'); q.addData(location.origin + location.pathname + '#/join/' + c + '/tv'); q.make();
+    const d = document.createElement('div'); d.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+    return d.innerHTML === document.querySelector('.tv-bigqr').innerHTML;
+  }, code);
+  check(qrTv, 'télé : le QR code mène à « #/join/' + code + '/tv » (lien des manettes)');
 
-  // ---- Les téléphones scannent le QR code (lien #/join/CODE) ----
-  for (const [p, n] of [[bob, 'Bob'], [chloe, 'Chloé'], [david, 'David']]) {
-    await p.goto(URL + '#/join/' + code);
+  // ---- Les téléphones scannent le QR code (lien #/join/CODE/tv) ; David tape le code (lien #/join/CODE) ----
+  const plein = (p) => p.evaluate(() => !!document.fullscreenElement);
+  const enPlein = {};
+  for (const [p, n, lien] of [[bob, 'Bob', '/tv'], [chloe, 'Chloé', '/tv'], [david, 'David', '']]) {
+    await p.goto(URL + '#/join/' + code + lien);
     await p.getByPlaceholder('Ton prénom').fill(n);
+    check(!(await plein(p)), `${n} : pas de plein écran avant de toucher « Rejoindre »`);
     await p.getByRole('button', { name: 'Rejoindre le salon' }).click();
     await p.waitForSelector('.sal-jeux', { timeout: 40000 });
+    enPlein[n] = await plein(p);
   }
+  check(enPlein.Bob && enPlein.Chloé, 'QR code de la télé : « Rejoindre » passe le téléphone en plein écran (sans la barre du navigateur)', enPlein);
+  check(!enPlein.David && /#\/join\/[A-Z]{4}$/.test(david.url()) && /#\/join\/[A-Z]{4}\/tv$/.test(bob.url()), 'code tapé : pas encore de plein écran (on ne savait pas que c\'était la télé) ; le lien garde « /tv »', [enPlein.David, david.url()]);
   check(await until(tv, async () => /David/.test(await tv.locator('.tv-bubbles').innerText())), 'télé : les 3 joueurs apparaissent');
   check(/Bob choisit le jeu/.test(await txt(tv)), 'télé : Bob, premier arrivé, est le chef 👑');
   check(/Choisis le jeu/i.test(await txt(bob)) && /Vote pour ton jeu/i.test(await txt(chloe)), 'Bob choisit le jeu, Chloé et David votent');
@@ -50,6 +63,7 @@ run(async () => {
   await chloe.locator('.loc-fiche .loc-play').click(); await W(chloe, 300);
   await salon.fermerFiche(chloe);
   await salon.voter(david, 'Le Quiz');
+  check(await plein(david), 'salon du TV Mode : le premier toucher de David le passe en plein écran');
   await W(bob, 800);
   check(await bob.locator('.sal-jeux .pick-tile', { hasText: 'Le Quiz' }).first().locator('.sal-av').count() === 2, 'chez le chef : 2 pastilles (Chloé, David) sur Le Quiz');
   check(/Le Quiz/.test(await tv.locator('.tv-votes').innerText()) && /2/.test(await tv.locator('.tv-vote').first().innerText()), 'télé : les votes s\'affichent (Le Quiz : 2)');
@@ -132,6 +146,10 @@ run(async () => {
   await tv2.locator('.tv-head button[aria-label="Fermer la télé"]').click(); await W(tv2, 300);
   await tv2.locator('.modal .btn', { hasText: 'Quitter' }).click();
   check(await until(chloe, async () => /L'hôte a fermé la partie/.test(await txt(chloe)), 10000), 'télé fermée : les joueurs sont prévenus');
+  await chloe.locator('.modal .btn', { hasText: 'OK' }).click(); await W(chloe, 200);
+  const avant = await plein(chloe);
+  await chloe.getByRole('button', { name: 'Retour' }).click(); await W(chloe, 500);
+  check(avant && !(await plein(chloe)) && await chloe.locator('.mode-card').count() === 3, 'Chloé quitte (←) : retour à l\'accueil, fin du plein écran', avant);
   const real = errors.filter((e) => !/PeerJS|ERR_FAILED|peer/.test(e));
   check(!real.length, 'aucune erreur JS', real);
   await browser.close();

@@ -69,6 +69,8 @@ function tvPid() {
 }
 
 const joinUrl = (code) => location.origin + location.pathname + location.search + '#/join/' + code;
+// QR code affiché par une télé : « /tv » à la fin = le téléphone qui le scanne passe en plein écran (manette).
+const tvJoinUrl = (code) => joinUrl(code) + '/tv';
 /** Dessine le QR code d'un lien dans `el` (SVG qui suit la taille de l'élément). */
 function drawQr(el, url) {
   loadScript('vendor/qrcode.js', 'qrcode').then((qrcode) => {
@@ -880,7 +882,7 @@ export function start(ctx) {
       const showIn = codeBox(opts.tv && opts.tv !== true ? opts.tv : '', () => doShow(), 'Code du salon à afficher');
       const doShow = () => { const c = readCode(showIn); if (c) { sfx.unlock(); ctx.open('online', { tv: c }); } };
       const playIn = codeBox('', () => doPlay(), 'Code affiché sur la télé');
-      const doPlay = () => { const c = readCode(playIn); if (c) ctx.open('online', { join: c }); };
+      const doPlay = () => { const c = readCode(playIn); if (c) ctx.open('online', { join: c, viaTv: true }); };
       const narrow = matchMedia('(max-width: 700px)').matches;
       root.replaceChildren(header(), banner, resumePanel,
         narrow ? h('p', { class: 'conn-banner soft' }, '📱 Tu es sur un téléphone ? Lance la télé depuis l\'ordinateur ou la télé, ou rejoins comme joueur plus bas.') : null,
@@ -907,6 +909,7 @@ export function start(ctx) {
     // ---------- Online : créer ou rejoindre un salon ----------
     const codeIn = codeBox(opts.join || '', () => doJoin(), 'Code du salon');
     const doJoin = () => {
+      goFull(); // touche Entrée du clavier (le toucher du bouton passe par onTapFull)
       if (!getNameOk()) return;
       const code = readCode(codeIn);
       if (code) joinRoom(code);
@@ -1130,6 +1133,32 @@ export function start(ctx) {
   document.addEventListener('pointerup', onUp, true);
   document.addEventListener('pointercancel', onUp, true);
 
+  // ---------- Téléphone d'un salon de la télé : plein écran, sans la barre du navigateur ----------
+  // Arrivé par le QR code d'une télé (opts.viaTv), par « Je suis un joueur » du TV Mode, ou dans un salon du TV Mode
+  // (room.tvHost). Le navigateur ne l'accorde que pendant un toucher : au toucher de « Rejoindre », sinon au premier
+  // toucher suivant (arrivé sans toucher avec un prénom connu, sorti du plein écran par le geste Retour…).
+  // Pas sur iPhone (Safari n'a pas de plein écran pour une page) ni sur ordinateur (pas d'écran tactile).
+  const canFull = !tvMode && !!document.documentElement.requestFullscreen && matchMedia('(pointer: coarse)').matches;
+  let wantFull = !!opts.viaTv;
+  let fullAsked = false; // demande en cours (le toucher et la touche Entrée peuvent arriver ensemble)
+  let closed = false;
+  function goFull() {
+    if (!canFull || !wantFull || tvHostMode || closed || fullAsked || document.fullscreenElement) return;
+    fullAsked = true;
+    let p;
+    try { p = document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { fullAsked = false; return; }
+    Promise.resolve(p).then(() => { if (closed && document.fullscreenElement) document.exitFullscreen().catch(() => {}); }, () => { /* refusé */ })
+      .finally(() => { fullAsked = false; });
+  }
+  // Après le clic (pas au moment où le doigt se lève) : la page qui s'agrandit ne déplace pas le bouton touché.
+  // Ni pour un champ de texte (le clavier s'ouvre), ni pour « Retour » et les fenêtres (on est peut-être en train de partir).
+  const onTapFull = (e) => {
+    const t = e.target;
+    if (t && t.closest && t.closest('input, textarea, select, [aria-label="Retour"], .modal-overlay')) return;
+    goFull();
+  };
+  document.addEventListener('click', onTapFull, true);
+
   const hostDeliver = (m) => queueMicrotask(() => onMessage(m));
   let seatAt = 0;
   const send = (a) => { if (net) net.send(a); };
@@ -1171,13 +1200,14 @@ export function start(ctx) {
       room = r;
       if (!tvUi || !root.querySelector('.tv')) {
         if (tvUi) tvUi.destroy();
-        tvUi = createTvUi(root, { now: () => Date.now() + offset, joinUrl, qr: drawQr, host: tvHostMode, leave });
+        tvUi = createTvUi(root, { now: () => Date.now() + offset, joinUrl: tvJoinUrl, qr: drawQr, host: tvHostMode, leave });
       }
       tvUi.render(r);
       return;
     }
     const prevPlayers = room ? room.players.length : 0;
     room = r;
+    if (r.tvHost) wantFull = true; // salon du TV Mode (arrivé par le code tapé) : manette en plein écran aussi
     ensureShell();
     setText(headCount, `👤 ${r.players.filter((p) => p.on).length}`);
     if (!r.game) {
@@ -1622,6 +1652,9 @@ export function start(ctx) {
   else entry();
 
   return () => {
+    closed = true;
+    document.removeEventListener('click', onTapFull, true);
+    if (canFull && document.fullscreenElement) document.exitFullscreen().catch(() => {});
     document.removeEventListener('pointerdown', onDown, true);
     document.removeEventListener('pointerup', onUp, true);
     document.removeEventListener('pointercancel', onUp, true);

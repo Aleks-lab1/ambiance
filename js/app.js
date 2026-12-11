@@ -70,7 +70,7 @@ function urlFor(id, opts) {
     return '#/radeau' + (q ? '?' + q : '');
   }
   if (id === 'manette') return '#/manette' + (opts?.salle ? '?salle=' + opts.salle : '') + (opts?.debug ? (opts?.salle ? '&' : '?') + 'debug=1' : '');
-  if (id === 'online') return opts?.join ? '#/join/' + opts.join : opts?.tv ? '#/tv' + (typeof opts.tv === 'string' ? '/' + opts.tv : '') : '#/online';
+  if (id === 'online') return opts?.join ? '#/join/' + opts.join + (opts.viaTv ? '/tv' : '') : opts?.tv ? '#/tv' + (typeof opts.tv === 'string' ? '/' + opts.tv : '') : '#/online';
   return '#/' + id + (opts?.online ? '/online' : '');
 }
 
@@ -158,8 +158,9 @@ window.addEventListener('popstate', async (e) => {
 function parseHash() {
   const raw = location.hash.replace(/^#\/?/, '').split('?')[0]; // « #/radeau?debug=1 » : la partie « ?… » n'est pas une page
   if (!raw) return null;
-  const [a, b] = raw.split('/');
-  if (a === 'join') return { id: 'online', opts: { join: (b || '').toUpperCase().slice(0, 4) } };
+  const [a, b, c] = raw.split('/');
+  // « #/join/ABCD/tv » : lien du QR code d'une télé (le téléphone y passe en plein écran : manette sans barre du navigateur)
+  if (a === 'join') return { id: 'online', opts: { join: (b || '').toUpperCase().slice(0, 4), ...(c === 'tv' ? { viaTv: true } : {}) } };
   if (a === 'online') return { id: 'online', opts: {} };
   if (a === 'local') return { id: 'local', opts: {} };
   if (a === 'radeau') {

@@ -886,6 +886,14 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
     (`leaderGone`, par ex. après le rechargement de la télé), le suivant prend la relève (« 👑 Chloé est le chef »). La télé affiche
     `viewForTv()` en local (`deliver`), les traits de dessin seulement si `tvRelay`. Reprise : la sauvegarde garde `tvHost`.
   - **Afficher un salon déjà créé** (TV Mode → code, ou `#/tv/CODE`) : un téléphone a créé le salon (Online), la télé s'y branche.
+- **Téléphones en plein écran, sans la barre du navigateur** (`room.js`, demande de l'utilisateur) : le QR code d'une télé
+  mène à `#/join/CODE/tv` (`tvJoinUrl` ; option `viaTv` de `parseHash` / `urlFor`, aussi donnée par « Je suis un joueur »
+  du TV Mode). Toucher « Rejoindre » (ou Entrée) passe le téléphone en plein écran (`goFull` : `requestFullscreen({
+  navigationUI: 'hide' })`). Dans un salon du TV Mode (`room.tvHost`) pas encore en plein écran (prénom connu = rejoint
+  sans toucher, code tapé, sorti par le geste Retour), au premier `click` suivant (`onTapFull`, après le clic pour ne pas
+  déplacer le bouton touché ; pas sur un champ de texte, ← ni une fenêtre). Seulement au doigt (`pointer: coarse`) ; rien
+  sur iPhone (Safari n'a pas de plein écran pour une page : seule l'appli ajoutée à l'écran d'accueil est sans barre) ;
+  rien en Online sans télé. Quitter l'écran en sort. Testé par `relay/tvmode.test.cjs` et `relay/lobby-relay.test.cjs`.
 - Dans `Host`, ne pas confondre `this.self` (joueur de l'appareil, `null` pour la télé) et `room.host` (le chef).
 - La télé se connecte comme un joueur (`Client`, `hello` avec `tv: true`) mais l'hôte la range à part (`Host.tvs`) : **elle n'est
   pas un joueur** (ni dans `room.players`, ni dans les scores), ses actions sont ignorées. Elle reçoit `viewForTv()` :
@@ -1288,7 +1296,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   `relay/lobby-relay.test.cjs` fait une vraie partie par le salon ; `relay/reprise.test.cjs` coupe l'hôte en plein Quiz et reprend
   (en **https://app.test/**, nécessaire pour `crypto.subtle` : `serveRepo` sert les deux). `phone(options)` crée aussi un écran
   télé (`{ viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false }`) : `relay/tele.test.cjs` (télé branchée sur
-  un salon Online) et `relay/tvmode.test.cjs` (la télé crée le salon, chef, votes, rechargement de la télé, relève du chef).
+  un salon Online) et `relay/tvmode.test.cjs` (la télé crée le salon, QR code en `/tv` et plein écran des téléphones, chef, votes, rechargement de la télé, relève du chef).
 - `tests/relay/absence.test.cjs` : l'hôte s'absente 25 s en plein Quiz (page bloquée, connexions au relais coupées par
   `broker.kill(/\/h$/)` du faux relais) : personne déconnecté, minuteur en pause ; joueurs qui perdent leur serveur relais ;
   page de l'hôte rechargée → reprise automatique.

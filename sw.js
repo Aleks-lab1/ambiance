@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '083349584a';
+const VERSION = 'a650e38e88';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-ab26b56804';
@@ -18,7 +18,7 @@ const ASSETS = {
   "./icons/icon-maskable-512.png": "087a4a21649112ad",
   "./icons/icon.svg": "cc8e85ccc698f341",
   "./index.html": "b5038899a656542d",
-  "./js/app.js": "c8b62cf41c1dff59",
+  "./js/app.js": "888452e298fca33e",
   "./js/bingo-core.js": "e8af37d29ad3252d",
   "./js/bonmot-core.js": "84d6a873785fd56d",
   "./js/canvas.js": "1f2250f9b192dca1",
@@ -132,7 +132,7 @@ const ASSETS = {
   "./js/online/race.js": "aae9af17c9c09d89",
   "./js/online/radeaux.js": "a8c9df7ad7a0939c",
   "./js/online/relay.js": "13bff5eff7be509e",
-  "./js/online/room.js": "256eee1eb59204ea",
+  "./js/online/room.js": "305ea53c5a168bfa",
   "./js/online/save.js": "9895c36e88684304",
   "./js/online/soiree.js": "95d8caeba4b215e5",
   "./js/online/telephone.js": "ac9aa925d0ec43f3",

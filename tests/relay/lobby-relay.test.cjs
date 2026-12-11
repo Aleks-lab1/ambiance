@@ -47,6 +47,7 @@ run(async () => {
   check(!(await c1.locator('.sal-jeux .pick-tile', { hasText: 'Bataille navale' }).first().locator('.sal-av').count()), 'ouvrir la fiche ne vote pas encore');
   await c1.locator('.loc-fiche .loc-play').click();
   await c1.waitForSelector('.loc-fiche .sal-fiche-ok', { timeout: 10000 }).then(() => check(true, 'Bob vote depuis la fiche : « Tu as voté pour ce jeu »'), () => check(false, 'Bob vote depuis la fiche'));
+  check(!(await c1.evaluate(() => !!document.fullscreenElement)) && !(await host.evaluate(() => !!document.fullscreenElement)), 'salon Online (sans télé) : pas de plein écran, même après des touchers');
   await c1.waitForSelector('.loc-fiche .sal-fiche-votes:not(.hidden) .sal-av', { timeout: 10000 }).then(() => check(true, 'fiche : « Demandé par » avec la pastille de Bob'), () => check(false, 'fiche : pastille de Bob'));
   check(/2 à 16 joueurs|2 joueurs et plus/.test(await c1.locator('.loc-fiche .loc-facts').innerText()), 'fiche : nombre de joueurs en ligne (au moins 2)', await c1.locator('.loc-fiche .loc-facts').innerText());
   await shot(c1, 'salon-fiche-vote');
