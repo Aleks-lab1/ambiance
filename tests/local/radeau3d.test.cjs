@@ -1541,7 +1541,7 @@ run(async () => {
   const credits = fs.readFileSync(path.join(dossierSons, 'CREDITS.md'), 'utf8');
   check(nomsFichiers.every((f) => credits.includes(`\`${f}\``)), 'assets/sons/CREDITS.md : une ligne par fichier audio (nom, source, licence)');
   const swTexte = fs.readFileSync(path.join(__dirname, '..', '..', 'sw.js'), 'utf8');
-  check(!/['"]\.\/assets\/sons\//.test(swTexte.split('const ASSETS')[1].split('];')[0]) && swTexte.includes("'/assets/sons/'"),
+  check(!/['"]\.\/assets\/sons\//.test(swTexte.split('const ASSETS')[1].split('};')[0]) && swTexte.includes("'/assets/sons/'"),
     'service worker : les pets ne sont pas téléchargés par tous les visiteurs, mais gardés (cache du moteur 3D) dès qu\'on ouvre le radeau');
   // Son activé (les autres tests l'ont coupé), et on note chaque création de contexte audio : pendant un appui ou non.
   const avecSon = async (n, choix = choisir, sonEclatement = '') => {

@@ -1,0 +1,7 @@
+# Ambiance : tout le site peut être exploré, sauf les outils de test et les documents de travail.
+User-agent: *
+Disallow: /tests/
+Disallow: /docs/
+Disallow: /scripts/
+
+Sitemap: https://ambiance.cheff.ch/sitemap.xml

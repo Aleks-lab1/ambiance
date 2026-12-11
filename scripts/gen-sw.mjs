@@ -7,7 +7,9 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const SKIP = new Set(['scripts', 'sw.js', 'README.md', 'CLAUDE.md', '.git', 'node_modules', 'tests', 'docs', '.github', '.nojekyll', 'netlify.toml', 'vercel.json', 'CNAME', 'CREDITS.md']);
+const SKIP = new Set(['scripts', 'sw.js', 'README.md', 'CLAUDE.md', '.git', 'node_modules', 'tests', 'docs', '.github', '.nojekyll', 'netlify.toml', 'vercel.json', 'CNAME', 'CREDITS.md',
+  // Pour les moteurs de recherche et les aperçus de liens, pas pour l'appli : '404.html', 'robots.txt', 'sitemap.xml', 'partage'.
+  '404.html', 'robots.txt', 'sitemap.xml', 'partage']);
 
 function walk(dir, out = []) {
   for (const name of readdirSync(dir).sort()) {
@@ -35,7 +37,13 @@ const is3d = (f) => rel(f).startsWith('./vendor/3d/') || rel(f).startsWith('./as
 const version = digest(files);
 const imgVersion = digest(files.filter(isImage));
 const libVersion = digest(files.filter(is3d));
-const assets = ['./', ...files.filter((f) => !isImage(f) && !is3d(f)).map(rel)];
+// Empreinte de chaque fichier (16 premiers caractères du SHA-256 de son contenu, comme le calcule le service worker) :
+// à la mise à jour, un fichier dont l'empreinte n'a pas changé est recopié depuis l'ancien cache au lieu d'être
+// retéléchargé (le dictionnaire js/data/mots.js fait à lui seul 1,7 Mo).
+const empreinte = (f) => createHash('sha256').update(readFileSync(f)).digest('hex').slice(0, 16);
+const appFiles = files.filter((f) => !isImage(f) && !is3d(f));
+const assets = { './': empreinte(join(root, 'index.html')) };
+for (const f of appFiles) assets[rel(f)] = empreinte(f);
 const images = files.filter(isImage).map(rel);
 
 const sw = `// Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
@@ -45,15 +53,51 @@ const CACHE = 'ambiance-' + VERSION;
 const IMG_CACHE = 'ambiance-img-${imgVersion}';
 // Moteur 3D et sons du radeau : rempli seulement quand on ouvre le jeu 3D, gardé tant que ces fichiers ne changent pas.
 const LIB_CACHE = 'ambiance-3d-${libVersion}';
+// Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = ${JSON.stringify(assets, null, 2)};
 const IMAGES = ${JSON.stringify(images, null, 2)};
 
+// Liste des empreintes des fichiers vraiment enregistrés dans un cache de l'appli (rangée dans ce cache même).
+const EMPREINTES = './__empreintes__.json';
+// cache: 'reload' : on télécharge les fichiers neufs, sans passer par le cache HTTP du navigateur
+// (sinon la nouvelle version pouvait embarquer d'anciens fichiers).
+const fresh = (u) => new Request(u, { cache: 'reload' });
+const hex = (buf) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
+
+// Fichiers de l'appli : ceux qui n'ont pas changé depuis la version installée sont recopiés de l'ancien cache,
+// les autres sont téléchargés. L'empreinte d'un fichier téléchargé est vérifiée : s'il ne correspond pas à
+// cette version (site en cours de publication), il est gardé quand même mais pas noté, donc retéléchargé
+// à la prochaine mise à jour.
+async function installApp() {
+  const cache = await caches.open(CACHE);
+  const anciens = new Map(); // url → { h, c } : empreinte notée et cache où se trouve le fichier
+  for (const k of await caches.keys()) {
+    if (!k.startsWith('ambiance-') || k === CACHE || k.startsWith('ambiance-img-') || k.startsWith('ambiance-3d-')) continue;
+    const c = await caches.open(k);
+    const liste = await c.match(EMPREINTES).then((r) => r && r.json()).catch(() => null);
+    if (liste) for (const [u, h] of Object.entries(liste)) if (h) anciens.set(u, { h, c });
+  }
+  const notes = {};
+  await Promise.all(Object.entries(ASSETS).map(async ([u, h]) => {
+    const ancien = anciens.get(u);
+    if (ancien && ancien.h === h) {
+      const res = await ancien.c.match(u);
+      if (res) { await cache.put(u, res); notes[u] = h; return; }
+    }
+    const res = await fetch(fresh(u));
+    if (!res.ok) throw new Error('Téléchargement impossible : ' + u + ' (' + res.status + ')');
+    const corps = await res.arrayBuffer();
+    const vrai = hex(await crypto.subtle.digest('SHA-256', corps)).slice(0, 16);
+    await cache.put(u, new Response(corps, { status: res.status, statusText: res.statusText, headers: res.headers }));
+    notes[u] = vrai === h ? h : null;
+  }));
+  await cache.put(EMPREINTES, new Response(JSON.stringify(notes), { headers: { 'Content-Type': 'application/json' } }));
+}
+
 self.addEventListener('install', (event) => {
-  // cache: 'reload' : on télécharge les fichiers neufs, sans passer par le cache HTTP du navigateur
-  // (sinon la nouvelle version pouvait embarquer d'anciens fichiers). Puis on s'active tout de suite.
-  const fresh = (u) => new Request(u, { cache: 'reload' });
+  // Puis on s'active tout de suite.
   event.waitUntil(Promise.all([
-    caches.open(CACHE).then((cache) => cache.addAll(ASSETS.map(fresh))),
+    installApp(),
     caches.open(IMG_CACHE).then(async (cache) => {
       const have = new Set((await cache.keys()).map((r) => r.url));
       await cache.addAll(IMAGES.filter((u) => !have.has(new URL(u, self.location.href).href)).map(fresh));
@@ -100,4 +144,4 @@ self.addEventListener('fetch', (event) => {
 });
 `;
 writeFileSync(join(root, 'sw.js'), sw);
-console.log(`sw.js généré : version ${version}, ${assets.length} fichiers + ${images.length} images (cache ${imgVersion}), moteur 3D et sons du radeau à la demande (cache ${libVersion}).`);
+console.log(`sw.js généré : version ${version}, ${Object.keys(assets).length} fichiers + ${images.length} images (cache ${imgVersion}), moteur 3D et sons du radeau à la demande (cache ${libVersion}).`);
