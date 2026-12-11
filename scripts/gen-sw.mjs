@@ -7,7 +7,9 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const SKIP = new Set(['scripts', 'sw.js', 'README.md', 'CLAUDE.md', '.git', 'node_modules', 'tests', 'docs', '.github', '.nojekyll', 'netlify.toml', 'vercel.json', 'CNAME', 'CREDITS.md']);
+const SKIP = new Set(['scripts', 'sw.js', 'README.md', 'CLAUDE.md', '.git', 'node_modules', 'tests', 'docs', '.github', '.nojekyll', 'netlify.toml', 'vercel.json', 'CNAME', 'CREDITS.md',
+  // Pour les moteurs de recherche et les aperçus de liens, pas pour l'appli : '404.html', 'robots.txt', 'sitemap.xml', 'partage'.
+  '404.html', 'robots.txt', 'sitemap.xml', 'partage']);
 
 function walk(dir, out = []) {
   for (const name of readdirSync(dir).sort()) {
