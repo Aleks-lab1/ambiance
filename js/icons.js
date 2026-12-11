@@ -1,8 +1,25 @@
-// Icônes de l'interface, à la place des emojis. Les dessins sont dans icons-data.js (généré par
+// Icônes de l'interface, à la place des emojis. Table emoji → icône dans icons-emoji.js, dessins dans icons-data.js (générés par
 // scripts/gen-icons.mjs d'après la table scripts/icons-map.mjs : Phosphor Icons, MIT, et game-icons.net, CC BY 3.0).
 // Les textes de l'interface gardent leurs emojis dans le code (« 🎯 Au tour de Bob ») : h(), append(),
 // replaceChildren() (js/ui.js) et setText() les remplacent par l'icône correspondante au moment de l'affichage.
-import { ICONS, EMOJI } from './icons-data.js';
+import { EMOJI, PREMIERES } from './icons-emoji.js';
+
+// Les dessins de toutes les icônes (icons-data.js, ~140 Ko) ne retardent pas l'accueil : seules celles du premier
+// écran (PREMIERES) sont livrées tout de suite, le reste se charge en fond dès le démarrage. Une icône demandée avant
+// la fin du chargement est créée vide (même taille) et dessinée dès que les dessins arrivent.
+let ICONS = PREMIERES;
+let attente = []; // [élément svg, nom] des icônes créées avant le chargement
+/** Promesse résolue quand tous les dessins sont chargés. */
+export const iconsReady = import('./icons-data.js').then((m) => {
+  ICONS = { ...PREMIERES, ...m.ICONS };
+  for (const [t, name] of attente) dessiner(t, ICONS[name]);
+  attente = null;
+}, (e) => { console.warn('Icônes', e); attente = null; });
+
+function dessiner(t, d) {
+  t.setAttribute('viewBox', `0 0 ${d ? d[0] : 256} ${d ? d[0] : 256}`);
+  if (d) t.innerHTML = d[1];
+}
 
 const SVG = 'http://www.w3.org/2000/svg';
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -23,11 +40,11 @@ export function icon(name, color = null, cls = '') {
     const d = ICONS[name];
     t = document.createElementNS(SVG, 'svg');
     t.setAttribute('class', 'ic' + (cls ? ' ' + cls : ''));
-    t.setAttribute('viewBox', `0 0 ${d ? d[0] : 256} ${d ? d[0] : 256}`);
     t.setAttribute('aria-hidden', 'true');
     t.setAttribute('fill', 'currentColor');
     if (color) t.style.color = color;
-    if (d) t.innerHTML = d[1];
+    dessiner(t, d);
+    if (!d && attente) { attente.push([t, name]); return t; } // pas encore chargée : dessinée à l'arrivée, pas gardée en cache
     cache.set(key, t);
   }
   return t.cloneNode(true);

@@ -8,12 +8,14 @@ import { sfx } from '../sfx.js';
 import { gameColors } from '../themes.js';
 import { onlineGame } from './catalogue.js';
 import { tvEnd } from './kit.js';
+import { loadCss } from '../css.js';
 
 /**
  * g : { now(), joinUrl(code), qr(el, url) }.
  * Renvoie { render(room), onDraw(op), destroy() }.
  */
 export function createTvUi(root, g) {
+  loadCss('jeux', 'tele'); // déjà chargées par l'ouverture de l'écran Online / TV Mode (js/app.js), sauf dans les tests
   document.body.classList.add('tv-mode');
   const title = h('div', { class: 'tv-title' });
   const code = h('div', { class: 'tv-code' });

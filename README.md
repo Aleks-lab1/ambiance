@@ -219,7 +219,7 @@ Les niveaux d'intensité sont définis dans `js/data/levels.js`.
 
 ```
 index.html, manifest.webmanifest, sw.js (généré)
-css/style.css
+css/style.css        styles de l'accueil ; jeux.css, tele.css, radeau.css chargés à la demande (js/css.js)
 js/app.js            accueil (Local, Online, TV Mode), écran Local, navigation, réglages, installation
 js/silent.js         mode « Sans parler » (jeux cachés, jeux adaptés)
 js/games/index.js    catalogue des jeux
@@ -248,7 +248,7 @@ js/bonmot-core.js    dictionnaire et tirage des lettres du Bon Mot
 js/canvas.js         planche à dessin synchronisable
 js/turn.js           moteur des jeux en équipes
 js/data/*.js         tout le contenu
-js/icons.js          icônes de l'interface à la place des emojis (dessins dans js/icons-data.js, généré)
+js/icons.js          icônes de l'interface à la place des emojis (table dans js/icons-emoji.js, dessins dans js/icons-data.js : générés)
 img/jeux/            image de chaque jeu pour l'accueil (générée par scripts/gen-images.mjs)
 img/ui/              images utilisées pendant les jeux (main du 4 en ligne, emoji Fluent 3D)
 scripts/             gen-sw.mjs (service worker), gen-mots.mjs (dictionnaire), gen-images.mjs (images des jeux,

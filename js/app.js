@@ -10,6 +10,7 @@ import { THEMES, THEME_CATS, themeById, applyTheme, setTheme, themeSwatch, gameC
 import { pushRecent } from './finder.js';
 import { loadHost, clearHost, loadSeat, clearSeat, resumeText } from './online/save.js';
 import { modeScene, pressable, calm } from './modes-art.js';
+import { loadCss } from './css.js';
 
 // Jeu du radeau en 3D (en construction) : page #/radeau, moteur 3D chargé seulement à l'ouverture.
 const RADEAU_META = { id: 'radeau', name: 'Radeau 3D', emoji: '🚢', colors: ['#36a6e5', '#97ce2d'], load: () => import('./radeau/page.js') };
@@ -89,8 +90,10 @@ async function openScreen(id, opts = {}, push = true) {
   mount(root);
   document.title = `${meta.name} — Ambiance`;
   if (id !== 'local') document.body.classList.add('in-game');
+  // Feuilles de style de l'écran (js/css.js) : chargées en même temps que son code.
+  const css = loadCss('jeux', ...(id === 'radeau' || id === 'manette' ? ['radeau'] : id === 'online' || opts.online ? ['tele'] : []));
   let mod;
-  try { mod = await meta.load(); } catch (e) {
+  try { [mod] = await Promise.all([meta.load(), css]); } catch (e) {
     console.error(e);
     root.replaceChildren(h('div', { class: 'big-center' }, h('div', { class: 'hero-emo' }, '😵'), h('p', null, 'Impossible de charger le jeu.'), h('button', { class: 'btn', onclick: goHome }, 'Retour')));
     return;
@@ -485,6 +488,8 @@ const target = parseHash();
 history.replaceState({ screen: 'home' }, '', location.pathname + location.search);
 renderHome();
 if (target) openScreen(target.id, target.opts, true);
+// Styles des autres écrans (Local, jeux, salon) : chargés juste après le premier affichage de l'accueil, sans le retarder.
+requestAnimationFrame(() => setTimeout(() => loadCss('jeux'), 0));
 
 // Appareil qui n'arrive pas à suivre (télé, vieux téléphone : moins de 30 images par seconde) : mode allégé
 // pour cette visite (pas de décorations animées ni de flous, voir index.html et « html.lite » dans style.css).

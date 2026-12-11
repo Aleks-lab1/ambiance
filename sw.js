@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = 'a650e38e88';
+const VERSION = 'dfdb34fa64';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-ab26b56804';
@@ -8,7 +8,10 @@ const LIB_CACHE = 'ambiance-3d-6f15fc42f9';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
   "./": "b5038899a656542d",
-  "./css/style.css": "2739aef847547751",
+  "./css/jeux.css": "86423aaf7b6c6b25",
+  "./css/radeau.css": "f0fb3913b0287db6",
+  "./css/style.css": "c4d6a95440a7b515",
+  "./css/tele.css": "6d70aa2890727258",
   "./fonts/OFL.txt": "9bbd4f5f107895d5",
   "./fonts/fredoka-600.woff2": "b62f2898de150f01",
   "./fonts/fredoka-700.woff2": "ee61b48acab42fcf",
@@ -18,12 +21,13 @@ const ASSETS = {
   "./icons/icon-maskable-512.png": "087a4a21649112ad",
   "./icons/icon.svg": "cc8e85ccc698f341",
   "./index.html": "b5038899a656542d",
-  "./js/app.js": "888452e298fca33e",
+  "./js/app.js": "598b1031f6235a3b",
   "./js/bingo-core.js": "e8af37d29ad3252d",
   "./js/bonmot-core.js": "84d6a873785fd56d",
   "./js/canvas.js": "1f2250f9b192dca1",
   "./js/common.js": "4275e6929e28256e",
   "./js/config.js": "1b51ceb73c4e7769",
+  "./js/css.js": "4a246cfe212ebe24",
   "./js/data/action.js": "d902c2ef673ac572",
   "./js/data/anagrammes.js": "5c83de79c3496a8a",
   "./js/data/bingo.js": "d0072e4cca332843",
@@ -105,8 +109,9 @@ const ASSETS = {
   "./js/games/sequence.js": "c1bdc47a0c46e6d6",
   "./js/games/soiree.js": "f349b95ecf84745e",
   "./js/games/teamwords.js": "67183a36859e4a34",
-  "./js/icons-data.js": "032bc5aa91340969",
-  "./js/icons.js": "aa8221d5d3d9232a",
+  "./js/icons-data.js": "e2e974dd654e4d8a",
+  "./js/icons-emoji.js": "551433b5a48baf15",
+  "./js/icons.js": "cd5ec31949496b9d",
   "./js/local.js": "4f902a107d8d3d53",
   "./js/modes-art.js": "7fb795feccbc3584",
   "./js/morpion-vue.js": "bc21ed2b8438a52e",
@@ -137,7 +142,7 @@ const ASSETS = {
   "./js/online/soiree.js": "95d8caeba4b215e5",
   "./js/online/telephone.js": "ac9aa925d0ec43f3",
   "./js/online/tour.js": "fdf516ea7e9053ba",
-  "./js/online/tv.js": "81af741b50a902ad",
+  "./js/online/tv.js": "a1bcdba270acb419",
   "./js/online/unisson.js": "f693914965997b11",
   "./js/online/vote.js": "087e1a934c7a145c",
   "./js/online/write.js": "d19ab091390f24f9",

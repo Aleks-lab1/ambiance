@@ -15,7 +15,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/*-core.js` | Logique sans interface, partagée entre jeu local et en ligne : `bonmot-core.js`, `plateau-core.js`, `race-core.js`, `bingo-core.js`, `foule-core.js` (Dans la foule : place, passants, poussées, fontaines), `radeaux-core.js` (La course des radeaux : parcours, obstacles, physique du radeau 2D) |
 | `js/foule-art.js` | Dans la foule : dessin animé des bonshommes (formes `SHAPE_D` / `EYE_D`), de la place et des fontaines (`createScene`, `drawGuy`, `drawAvatar`) ; aussi utilisé par La Grande Course (`tint`, `palette` d'une couleur) |
 | `js/radeaux-art.js` | La course des radeaux : dessin vu de dessus sur un canvas (`createPiste`, couleurs des équipes `EQUIPES`, `dessinerHippo`, `temps2`) |
-| `js/icons.js`, `js/icons-data.js` | **Icônes de l'interface à la place des emojis** (voir « Icônes, pas d'emojis ») ; `icons-data.js` est **généré** par `scripts/gen-icons.mjs` |
+| `js/icons.js`, `js/icons-emoji.js`, `js/icons-data.js` | **Icônes de l'interface à la place des emojis** (voir « Icônes, pas d'emojis ») ; `icons-emoji.js` et `icons-data.js` sont **générés** par `scripts/gen-icons.mjs` |
 | `js/podium.js` | **Podium de fin de partie** (spectacle, confettis, sons de fête) : voir « Podium et fête de fin de partie » |
 | `js/sortable.js`, `js/morpion-vue.js` | Composants animés partagés local + en ligne : liste à classer en glissant (`sortList`), plateaux du Morpion et du 4 en ligne (`tttView`, `c4View`) |
 | `js/games/` | Jeux sur un seul téléphone + **catalogue `js/games/index.js`** (les 64 jeux) |
@@ -30,7 +30,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `docs/` | Documents de travail (pas dans l'appli, ni dans le service worker) : `docs/fart-together/SPEC.md` (spec validée du jeu du radeau), `docs/fart-together/PARCOURS.md` (analyse du parcours de la démo, section par section, questions) |
 | `fonts/` | Police **Fredoka** (600, 700, licence OFL dans `OFL.txt`) pour les titres des cases de l'accueil |
 | `scripts/` | `gen-sw.mjs` (service worker), `gen-mots.mjs` (dictionnaire), `argot.txt` (argot/verlan ajoutés à la main), `gen-images.mjs` (images des jeux, compositions dans `images/scenes.mjs`, silhouettes game-icons.net dans `images/icons/` + `CREDITS.md`), `gen-icons.mjs` + `icons-map.mjs` (icônes de l'interface : table emoji → icône) |
-| `css/style.css` | Toute la feuille de style |
+| `css/` | Feuilles de style, **découpées par écran** (voir « Chargement rapide ») : `style.css` (thèmes, boutons, accueil, fenêtres : seule chargée par `index.html`), `jeux.css` (Local, salon, jeux, podium), `tele.css` (écran télé), `radeau.css` (radeau 3D, manette), chargées par `js/css.js` |
 | `tests/` | Outils de test, hors appli (voir plus bas et `tests/README.md`) ; `tests/demo/` : pages de test avec faux joueurs (lien de test privé) |
 
 ## Règles obligatoires après chaque modification
@@ -245,7 +245,9 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   garder la dernière valeur dans une variable (exemple : `tvSay`).
 - Table emoji → icône : `scripts/icons-map.mjs` (« nom#couleur » pour une icône colorée : équipes 🔴🔵, médailles). Un emoji absent de
   la table reste un emoji : l'y ajouter, puis `node scripts/gen-icons.mjs` (paquets à récupérer : commande en tête du script) →
-  `js/icons-data.js`. `icon('nom')` crée une icône directement.
+  `js/icons-emoji.js` (table + dessins des icônes de l'accueil, `PREMIERES` du script) et `js/icons-data.js` (tous les autres dessins,
+  chargé en fond par `icons.js` : une icône demandée avant est créée vide puis dessinée à l'arrivée, `iconsReady`). Une icône
+  ajoutée à l'accueil : l'ajouter à `PREMIERES`. `icon('nom')` crée une icône directement.
 - **Emojis qui font partie du jeu = gardés** : conteneurs `KEEP` de `js/icons.js` (`.keep-emo`, `.emoji-big` des Émojis mystères,
   `.mc-front` du Memory, mains du Chifoumi…). Pour du contenu fait d'emojis, mettre la classe `keep-emo`.
 - Tests : le texte d'un bouton n'a plus d'emoji (`getByRole('button', { name: 'Lancer la télé' })`, pas `'▶ Lancer la télé'`), ni
@@ -503,7 +505,7 @@ export const monJeuOnline = {
   `radeau:record:<niveau>` = `radeau:record:demo`, le parcours complet depuis le §43 ; `demo-1` = ancienne clé des
   arrivées provisoires, pas reprise), `celebrate()` du podium, Rejouer / Quitter. Couleurs :
   `COULEURS.interface` (passées au CSS en `--r3d-…`), `COULEURS.parcours`, `COULEURS.obstacles`. Styles « Radeau 3D :
-  écrans et affichage de la partie » de `css/style.css` (tailles en `cqh`/`cqw` de `.r3d`, mise en colonne en portrait).
+  écrans et affichage de la partie » de `css/radeau.css` (tailles en `cqh`/`cqw` de `.r3d`, mise en colonne en portrait).
 - **Parcours de la démo** (SPEC.md §29 et §30, tout PROVISOIRE) : `config.parcours.niveau` = `demo`. Repère du chemin : s = distance
   le long du milieu du chenal, d = décalage (+ = gauche), cap 0 = +z. Bassin de départ 12 m (portique « DÉPART », poteaux
   de bambou), couloirs de 7,5 m, ligne droite du pendule de 16 m (axe à 8,5 m de son début : on attend avant), ligne
@@ -919,7 +921,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   le jeu à gauche, les textes à droite), `tvBars(lignes, total)` (barres de résultats animées), `tvSay()` (grande phrase d'état
   qui saute quand elle change), **`tvStage(root, ...éléments)`** (pour un jeu qui a une fin : `end(room, fini)` affiche le podium
   et remet les éléments si la partie recommence avec le même jeu : ne jamais faire `root.replaceChildren` dans `tvMount`).
-  Styles « Écrans télé des jeux » de `css/style.css` (classes `.tv-…`, tailles en `em`).
+  Styles « Écrans télé des jeux » de `css/tele.css` (classes `.tv-…`, tailles en `em`).
 - Morpion & 4 en ligne : la télé monte **l'écran du téléphone en spectateur** (`this.mount(…, { ...g, me: TV_PID, isHost: false })`)
   avec une mise en page télé (`.tv-morpion`) : même animation des coups, sans la recopier.
 - La télé est vue **par tout le monde** : dans `view(room, s, pid)`, `TV_PID` n'est ni dans une équipe ni « celui qui devine »
@@ -990,6 +992,16 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   serveur et le tableau de bord sont dans le dépôt cheff.ch (`supabase/`, `dashboard/`).
 
 ## Chargement rapide (télé, vieux téléphones)
+- **CSS découpé par écran** (`js/css.js`, `loadCss('jeux' | 'tele' | 'radeau')`) : `index.html` ne charge que `css/style.css`
+  (thèmes, boutons, champs, panneaux, accueil, barre du haut, fenêtres, toasts, réglages, animations communes `@keyframes`,
+  mode allégé, mode « Sans parler »). `jeux.css` est chargée juste après le premier affichage de l'accueil (`app.js`) et
+  attendue par `openScreen` avec le code de l'écran ; `tele.css` pour Online / TV Mode (et `createTvUi`), `radeau.css`
+  pour `#/radeau` et `#/manette`. Les `<link>` sont toujours rangés style → jeux → tele → radeau (même cascade qu'avant).
+  **Où mettre un style** : un écran de jeu, Local ou le salon → `jeux.css` ; une classe `.tv-…` de l'écran télé →
+  `tele.css` ; `.r3d-…` / `.mnt-…` → `radeau.css` ; seulement ce qui sert à l'accueil ou aux réglages → `style.css`.
+  Un test qui monte un écran directement sur la page d'accueil (`mp.cjs`, `tv-sim.cjs`…) a besoin de `jeux.css` : elle est
+  chargée tout de suite après l'accueil, `createTvUi` charge `tele.css` lui-même.
+- **Icônes chargées en fond** : voir « Icônes, pas d'emojis » (`icons-data.js` n'est plus dans les imports de l'accueil).
 - **Catalogue des jeux en ligne chargé en fond** (`js/online/catalogue.js` : `loadGames()`, `cat`, `onlineGame`, `localIdOf`) :
   `room.js` et `tv.js` n'importent plus `games.js` (64 jeux + contenu ≈ 1,6 Mo). L'écran Online / TV Mode s'affiche tout de
   suite ; `createRoom`, `joinRoom` et `resumeRoom` attendent `loadGames()`. **Ne pas réimporter `./games.js` directement** dans
@@ -1090,7 +1102,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   suivante partait du dernier point passé (fondu de 4 s au lieu de 0,15 s). Créer un
   `AudioContext` seulement pendant un appui de l'utilisateur.
 - **`el.textContent = '🎯 …'` affiche l'emoji** (l'utilisateur n'en veut pas) : utiliser `setText(el, …)` de `js/ui.js`.
-- **Une parenthèse manquante dans `css/style.css`** (ex. `var(--font, …` non fermé) casse **toute** la feuille de style. Relire chaque `var(…)`.
+- **Une parenthèse manquante dans une feuille de `css/`** (ex. `var(--font, …` non fermé) casse **toute** la feuille de style. Relire chaque `var(…)`.
 - **`makeDico()` doit toujours renvoyer `has`** (sinon Mot mystère et le Bon Mot plantent). Le test `unit/dico.test.mjs` le vérifie.
 - **Grammaire avec « Toi »** : ne jamais écrire `${nom} a…` quand le nom peut être « Toi » (« Toi a désigné », « Toi prend »). Écrire « Tu as… » ou adapter la phrase.
   Même chose pour « 1 passes » (pluriel), « Flotte de Alice » (→ « d'Alice »), « Le classement de Toi » (→ « Ton classement »).
