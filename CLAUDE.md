@@ -19,7 +19,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/podium.js` | **Podium de fin de partie** (spectacle, confettis, sons de fête) : voir « Podium et fête de fin de partie » |
 | `js/sortable.js`, `js/morpion-vue.js` | Composants animés partagés local + en ligne : liste à classer en glissant (`sortList`), plateaux du Morpion et du 4 en ligne (`tttView`, `c4View`) |
 | `js/games/` | Jeux sur un seul téléphone + **catalogue `js/games/index.js`** (les 64 jeux) |
-| `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `catalogue.js` (catalogue des jeux chargé en fond), `save.js` (partie enregistrée chez l'hôte, place du joueur), `tv.js` (écran télé), `relay.js` (relais MQTT chiffré), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Confidences, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non, Histoire folle), `foule.js` (Dans la foule, TV Mode seulement), `radeaux.js` (La course des radeaux, TV Mode seulement), `course.js` (La Grande Course, TV Mode seulement), `loupmuet.js` (Loup-garou sans parler)…) |
+| `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `catalogue.js` (catalogue des jeux chargé en fond), `save.js` (partie enregistrée chez l'hôte, place du joueur), `tv.js` (écran télé), `relay.js` (relais MQTT chiffré), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Confidences, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non, Histoire folle), `foule.js` (Dans la foule, TV Mode seulement), `radeaux.js` (La course des radeaux, TV Mode seulement), `manette.js` (**manette plein écran façon jeu mobile** des jeux du TV Mode, voir « Manette plein écran »), `course.js` (La Grande Course, TV Mode seulement), `loupmuet.js` (Loup-garou sans parler)…) |
 | `js/data/` | Contenu des jeux (questions, mots, défis…) : `ordre.js`, `quiaecrit.js`, `curseur.js`… et le dictionnaire généré `mots.js` |
 | `img/jeux/` | Image de chaque jeu pour l'accueil (`<id>.webp`), **générée** par `scripts/gen-images.mjs` : ne pas modifier à la main |
 | `img/ui/` | Images de l'interface : `main.webp` (main du 4 en ligne, emoji Fluent 3D 🫳 `1faf3`, recadré, compressé par Pillow) |
@@ -275,7 +275,7 @@ export const monJeuOnline = {
 ```
 - **L'hôte fait autorité** : `init`, `action`, `tick` ne tournent que chez l'hôte. Les autres reçoivent `view(...)` et l'affichent dans `update`.
 - `api` = `{ now, relay, sendTo, toastAll }`. Les scores sont dans `room.players[].score` (`addScore`).
-- Objet `g` passé à `mount` : `me` (pid du joueur), `isHost`, `send(action)`, `now()`, `nameOf(pid)`, `hostBar()` (boutons de l'hôte en fin de partie),
+- Objet `g` passé à `mount` : `me` (pid du joueur), `isHost`, `send(action)`, `now()`, `nameOf(pid)`, `hostBar()` (boutons de l'hôte en fin de partie), `menu()` (menu de la partie : retour au salon, quitter), `pleinEcran()` (plein écran au toucher, promesse : accordé ?),
   `hotseat` (vrai quand on se passe un seul téléphone : afficher le prénom au lieu de « Toi »).
 - `js/online/kit.js` : `activePids`, `playerOf`, `addScore`, `isOn`, `nextOn` (joueur suivant connecté), `card`, `endScreen` (podium final, avec ses sons),
   `ranking(room, g)` (scores pour `podium`),
@@ -352,9 +352,11 @@ export const monJeuOnline = {
     rouleaux, toboggan au courant (point 1), bassin à la croix, lagune aux îlots et plaques à clous, rondin qui va et vient (le
     pendule du 3D vu de dessus), demi-anneau qui tourne, 2 portes de barrières (une de chaque berge), toboggan final, arrivée.
     Tout est PROVISOIRE : réglé au pilote automatique (≈ 1 min 40 à 2 min 40 seul, selon les morts) ; le rondin est le plus dur.
-  - **Téléphone** : choix des équipes, puis manette : rail horizontal (joystick qui apparaît sous le doigt, seule la part
-    horizontale compte, largeur adaptée à l'écran) et gros bouton « Péter » maintenu (couleur = `couleurJauge` des fesses, « Bloqué ! ») ;
-    clavier flèches/A/Q/D + Espace. Envoi `{ type: 'c', x, p, n }` (n = nombre d'appuis : coup de pouce), au plus ~14/s, redit
+  - **Téléphone** : choix des équipes, puis la **manette plein écran** (`manette()` de `js/online/manette.js`, voir
+    « Manette plein écran ») : joystick à gauche (glisser), « Péter » maintenu à droite (couleur du bouton = `couleurJauge`
+    des fesses, anneau de jauge `--mt-k`, « Bloqué ! » qui tremble) ; pastille de l'équipe en haut (hippo `dessinerHippo`,
+    point de passage, éclatés) ; « Prépare-toi » au départ, « Partez ! », messages de la course au milieu ; commandes pâlies
+    une fois arrivés. Spectateur (pas dans une équipe) : pas de manette, une phrase. Envoi `{ type: 'c', x, p, n }` (n = nombre d'appuis : coup de pouce), au plus ~14/s, redit
     chaque seconde. La jauge arrive en message privé (`api.sendTo` → `{ t: 'rdx', j, b }`, par douzièmes).
   - **Télé** : canvas (`createPiste`) redessiné à chaque image depuis `s.world` ; bandeau par colonne (équipe, point de passage,
     joueurs, éclatés, barre de progression avec tous les radeaux), chrono, « Fin dans … s », « Éclaté ! ». **Sons du radeau 3D**
@@ -896,6 +898,27 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   déplacer le bouton touché ; pas sur un champ de texte, ← ni une fenêtre). Seulement au doigt (`pointer: coarse`) ; rien
   sur iPhone (Safari n'a pas de plein écran pour une page : seule l'appli ajoutée à l'écran d'accueil est sans barre) ;
   rien en Online sans télé. Quitter l'écran en sort. Testé par `relay/tvmode.test.cjs` et `relay/lobby-relay.test.cjs`.
+- **Manette plein écran** (`js/online/manette.js`, décembre 2026, La course des radeaux pour l'instant) : demande de
+  l'utilisateur (« le design de la manette est horrible, on doit se concentrer dessus », barre du navigateur qui revient en
+  faisant défiler, bandes blanches sur les côtés, « seulement à l'horizontale », « comme Brawl Stars ») : on joue en
+  regardant la télé, sans regarder le téléphone. `manette(g, { bouton: { ic, texte, aria }, onX, onBouton, peutJouer })` →
+  `{ el, infos, bouton, montrer(oui), etat('' | 'attente' | 'fini'), centre(texte), message(texte, ton), texteBouton(t),
+  maj(), relacher(), destroy() }`. `.mt` en `position: fixed` couvre tout l'écran (barre du salon comprise, z-index 40 :
+  sous les fenêtres et les toasts), `html.manette-on` = la page ne défile plus (ni « tirer pour rafraîchir »). **Moitié
+  gauche** = joystick qui apparaît sous le pouce, n'importe où ; la boule ne va qu'à gauche ou à droite (`COURSE` 0,36 du
+  diamètre, zone morte 0,15) ; il suit le pouce de haut en bas, et de côté quand il va trop loin ; au lâcher il revient en
+  bas à gauche ; petit tic de vibration quand la glisse commence ou change de côté. **Moitié droite** = toute la moitié
+  appuie sur le gros bouton rond (en bas à droite). En haut : ⋯ (`g.menu()`), ce que le jeu met dans `infos` (`.mt-chip`),
+  ⛶ (seulement si le plein écran est possible et pas encore là). Messages et texte du milieu dans la colonne entre les deux
+  (`.mt-milieu`). **Paysage seulement** : à la verticale (`(orientation: portrait)` de la fenêtre), « Tourne ton téléphone »
+  couvre tout et relâche les commandes. **Plein écran** demandé au lâcher d'un doigt sur la manette (`g.pleinEcran()` =
+  `goFull` de `room.js`, au plus une fois toutes les 1,5 s), puis **paysage verrouillé** (`screen.orientation.lock`,
+  Android, seulement en plein écran ; tout de suite si le téléphone y est déjà : il se couche tout seul) ; déverrouillé
+  quand la manette disparaît. Bords : `env(safe-area-inset-*)` (caméra du téléphone couché). Clavier : flèches / A / D / Q,
+  Espace. Style (`css/tele.css`, « Manette plein écran ») : eau claire à trame de points, traits encre `--mt-ink`, Fredoka
+  cerclé ; tailles en `cqh` / `cqw` de `.mt`. Dans `mp.cjs`, les colonnes des joueurs ont besoin de `contain: layout` et
+  de toute la hauteur pour garder chacune sa manette (fait dans `online/radeaux.test.cjs`). Dans la foule et La Grande
+  Course ont encore leur ancienne manette (dans la page du salon).
 - Dans `Host`, ne pas confondre `this.self` (joueur de l'appareil, `null` pour la télé) et `room.host` (le chef).
 - La télé se connecte comme un joueur (`Client`, `hello` avec `tv: true`) mais l'hôte la range à part (`Host.tvs`) : **elle n'est
   pas un joueur** (ni dans `room.players`, ni dans les scores), ses actions sont ignorées. Elle reçoit `viewForTv()` :
@@ -1293,7 +1316,10 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   jauge revenue de la télé en message privé).
 - `tests/online/radeaux.test.cjs` : La course des radeaux (logique : pet, jauge, glisse, piques, retour au point, berges, coup de
   pouce, équipes ; course sur la télé simulée : équipes formées par le chef, éclatement, arrivée, 45 s, podium, points ; téléphones :
-  équipes, joystick, « Péter » et sa jauge, « Bloqué ! », fin, équipes gardées pour « Rejouer »).
+  équipes, manette plein écran : elle couvre la colonne, menu, joystick sous le pouce (droite, toujours à droite en
+  descendant le pouce, gauche, revenu en bas), « Péter » n'importe où à droite et sa jauge, « Bloqué ! », à la verticale
+  « Tourne ton téléphone » et commandes relâchées, clavier, fin (la manette disparaît), équipes gardées pour « Rejouer »).
+  `relay/tvmode.test.cjs` : téléphone debout → « Tourne ton téléphone », couché → la manette, pet par le réseau.
 - `tests/online/course.test.cjs` : La Grande Course (télé : faux départ, rythmes de tapes → classement, points, manche suivante,
   podium ; téléphones : bouton, faux départ, compteur, arrivée).
 - `tests/online/bonmot.test.cjs` : Le Bon Mot en ligne (saisie dans le cadre vue en direct, au début / à la fin / n'importe où /

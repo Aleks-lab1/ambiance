@@ -1142,12 +1142,14 @@ export function start(ctx) {
   let wantFull = !!opts.viaTv;
   let fullAsked = false; // demande en cours (le toucher et la touche Entrée peuvent arriver ensemble)
   let closed = false;
+  /** Demande le plein écran ; la promesse dit s'il est accordé (false : refusé, impossible, ou demande déjà en cours). */
   function goFull() {
-    if (!canFull || !wantFull || tvHostMode || closed || fullAsked || document.fullscreenElement) return;
+    if (document.fullscreenElement) return Promise.resolve(true);
+    if (!canFull || !wantFull || tvHostMode || closed || fullAsked) return Promise.resolve(false);
     fullAsked = true;
     let p;
-    try { p = document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { fullAsked = false; return; }
-    Promise.resolve(p).then(() => { if (closed && document.fullscreenElement) document.exitFullscreen().catch(() => {}); }, () => { /* refusé */ })
+    try { p = document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { fullAsked = false; return Promise.resolve(false); }
+    return Promise.resolve(p).then(() => { if (closed && document.fullscreenElement) document.exitFullscreen().catch(() => {}); return !closed; }, () => false /* refusé */)
       .finally(() => { fullAsked = false; });
   }
   // Après le clic (pas au moment où le doigt se lève) : la page qui s'agrandit ne déplace pas le bouton touché.
@@ -1170,6 +1172,8 @@ export function start(ctx) {
     get room() { return room; },
     nameOf: (pid) => (room && room.players.find((p) => p.pid === pid)?.name) || '?',
     hostBar: () => hostBar(),
+    menu: () => roomMenu(),     // manette plein écran (barre du salon cachée) : menu de la partie (retour au salon, quitter)
+    pleinEcran: () => goFull(), // manette : plein écran au toucher (promesse : accordé ?)
   };
 
   function hostBar() {

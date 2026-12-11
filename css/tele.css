@@ -468,36 +468,89 @@ button.rdx-chip:active { transform: scale(.97); }
 .rdx-tete { width: 32px; height: 32px; flex: none; display: block; }
 .rdx-tete svg { width: 100%; height: 100%; display: block; }
 .rdx-ttools { display: flex; flex-direction: column; gap: 10px; }
-/* Manette (téléphone) : à gauche on glisse autour du radeau, à droite on pète (le bouton rougit avec la jauge). */
-.rdx-pad { --eq: #ef4b4b; display: flex; flex-direction: column; gap: 10px; min-height: calc(100dvh - 120px); user-select: none; -webkit-user-select: none; }
-.rdx-top { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 18px; background: color-mix(in srgb, var(--eq) 14%, var(--card)); border: 2px solid color-mix(in srgb, var(--eq) 40%, transparent); }
-.rdx-face { width: 60px; height: 60px; flex: none; }
-.rdx-who { font-weight: 900; font-size: 15px; line-height: 1.25; }
-.rdx-status { margin: 0; font-weight: 700; font-size: 14px; line-height: 1.3; color: var(--muted); }
-.rdx-ctrl { margin-top: auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding-bottom: 6px; touch-action: none; }
-.rdx-ctrl.wait .rdx-pet { filter: grayscale(.7); opacity: .6; }
-.rdx-ctrl.done { opacity: .45; pointer-events: none; }
-.rdx-stick { position: relative; height: min(48vh, 280px); min-height: 170px; border-radius: 26px; touch-action: none; cursor: grab;
-  background: repeating-linear-gradient(90deg, rgba(42, 167, 232, .07) 0 16px, transparent 16px 32px), var(--card2); border: 2px dashed var(--line); }
-.rdx-base { position: absolute; left: 50%; top: 50%; width: min(150px, calc(100% - 8px)); height: 70px; transform: translate(-50%, -50%); border-radius: 999px; pointer-events: none;
-  background: linear-gradient(90deg, rgba(42, 167, 232, .22), rgba(255, 255, 255, .9) 50%, rgba(42, 167, 232, .22)); border: 3px solid rgba(42, 167, 232, .4); }
-.rdx-knob { position: absolute; left: calc(50% - 29px); top: 3px; width: 58px; height: 58px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #ffd9bf 40%, #f5a97a);
-  box-shadow: 0 5px 12px rgba(160, 80, 30, .35); transition: transform .12s ease-out; }
-.rdx-stick.on .rdx-knob { transition: none; }
-.rdx-hint { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 13px; font-weight: 800; color: var(--muted); pointer-events: none; }
-.rdx-stick.on .rdx-hint { opacity: 0; }
-.rdx-pet { --rdx-j: #86b030; --rdx-k: 0; position: relative; height: min(48vh, 280px); min-height: 170px; border: 0; border-radius: 26px; color: #fff; font: inherit; touch-action: none; cursor: pointer;
-  background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, .5), transparent 45%), linear-gradient(160deg, color-mix(in srgb, var(--rdx-j) 70%, #9de111), var(--rdx-j));
-  box-shadow: 0 9px 0 color-mix(in srgb, var(--rdx-j) 60%, #1d2a10), 0 14px 22px rgba(30, 40, 20, .25); transition: transform .06s, box-shadow .06s; -webkit-tap-highlight-color: transparent; }
-.rdx-pet.on { transform: translateY(7px); box-shadow: 0 2px 0 color-mix(in srgb, var(--rdx-j) 60%, #1d2a10), 0 4px 10px rgba(30, 40, 20, .25); }
-.rdx-pet.bloque { animation: rdx-bloque .35s ease-in-out infinite alternate; }
-@keyframes rdx-bloque { to { transform: translateX(4px); } }
-.rdx-pet-in { display: flex; flex-direction: column; align-items: center; gap: 4px; font-family: Fredoka, system-ui, sans-serif; font-weight: 700; font-size: clamp(26px, 8vw, 40px);
-  -webkit-text-stroke: 1.5px rgba(30, 40, 20, .45); paint-order: stroke fill; }
-.rdx-pet-in .ic { font-size: 1.3em; }
-@media (orientation: landscape) and (max-height: 520px) {
-  .rdx-pad { min-height: calc(100dvh - 80px); }
-  .rdx-stick, .rdx-pet { height: 52vh; min-height: 140px; }
+/* ---------- Manette plein écran des jeux du TV Mode (js/online/manette.js), façon jeu mobile ----------
+   Le téléphone couché : moitié gauche = joystick qui apparaît sous le pouce, moitié droite = gros bouton rond (toute la
+   moitié répond). Fond d'eau clair à trame de points, traits épais encre, textes en Fredoka cerclés (style « jeu mobile »).
+   Tailles en cqh / cqw de .mt (repère : tout l'écran). */
+html.manette-on, html.manette-on body { overflow: hidden; overscroll-behavior: none; }
+.mt { --mt-ink: #1b2647; --mt-c: #86b030; --mt-k: 0; --mt-eq: #ef4b4b;
+  position: fixed; inset: 0; z-index: 40; container-type: size; overflow: hidden; color: #fff;
+  font-family: 'Fredoka', var(--font, ui-rounded, system-ui, sans-serif); font-weight: 700;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; -webkit-tap-highlight-color: transparent;
+  background:
+    radial-gradient(circle, rgba(255, 255, 255, .2) 0 1.6px, transparent 2.4px) 0 0 / 24px 24px,
+    radial-gradient(120% 85% at 50% 0%, rgba(255, 255, 255, .32), transparent 62%),
+    linear-gradient(180deg, #5cc8f5, #34a0e3 55%, #2789d6); }
+.mt-gauche, .mt-droite { position: absolute; top: 0; bottom: 0; touch-action: none; }
+.mt-gauche { left: env(safe-area-inset-left, 0px); right: 50%; }
+.mt-droite { left: 50%; right: env(safe-area-inset-right, 0px); cursor: pointer; }
+/* Joystick : cercle translucide cerclé de blanc, flèches ‹ › (seul le côté compte), boule blanche cerclée d'encre */
+.mt-base { position: absolute; left: 0; top: 0; box-sizing: border-box; width: clamp(104px, min(46cqh, 27cqw), 210px); aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle, rgba(16, 38, 86, .14), rgba(16, 38, 86, .32)); border: 3px solid rgba(255, 255, 255, .78);
+  box-shadow: inset 0 0 0 7px rgba(255, 255, 255, .12), 0 6px 18px rgba(10, 30, 70, .22); will-change: transform; pointer-events: none; opacity: .82; transition: opacity .15s; }
+.mt-gauche.actif .mt-base { opacity: 1; }
+.mt-gauche.revient .mt-base, .mt-gauche.revient .mt-boule { transition: transform .24s cubic-bezier(.2, .8, .3, 1.15), opacity .15s; }
+.mt-base::before, .mt-base::after { content: ''; position: absolute; top: 50%; width: 10%; height: 16%; margin-top: -8%; background: rgba(255, 255, 255, .85); }
+.mt-base::before { left: 6%; clip-path: polygon(0 50%, 100% 0, 100% 100%); }
+.mt-base::after { right: 6%; clip-path: polygon(100% 50%, 0 0, 0 100%); }
+.mt-boule { position: absolute; left: 29%; top: 29%; width: 42%; height: 42%; box-sizing: border-box; border-radius: 50%; will-change: transform; pointer-events: none;
+  background: radial-gradient(circle at 38% 30%, #fff, #eef6ff 52%, #bcd6f2); border: 3px solid var(--mt-ink); box-shadow: 0 4px 0 rgba(27, 38, 71, .45), 0 8px 14px rgba(10, 30, 70, .28); }
+/* Bouton : rond, couleur donnée par le jeu (--mt-c), anneau de jauge autour (--mt-k : 0 à 1) */
+.mt-bouton { --d: clamp(112px, min(62cqh, 31cqw), 250px);
+  position: absolute; right: 11%; bottom: 11%; width: var(--d); height: var(--d); box-sizing: border-box; border-radius: 50%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3%; pointer-events: none;
+  font-size: calc(var(--d) * .17); line-height: 1; color: #fff;
+  background: radial-gradient(circle at 36% 28%, color-mix(in srgb, var(--mt-c) 40%, #fff), var(--mt-c) 58%, color-mix(in srgb, var(--mt-c) 76%, #000));
+  border: 4px solid var(--mt-ink); box-shadow: 0 calc(var(--d) * .055) 0 var(--mt-ink), 0 calc(var(--d) * .09) calc(var(--d) * .1) rgba(10, 30, 70, .32);
+  transform: translateY(calc(var(--d) * -.025)); transition: transform .05s ease-out, box-shadow .05s ease-out, filter .2s, opacity .2s; }
+.mt-bouton::before { content: ''; position: absolute; inset: calc(var(--d) * -.085); border-radius: 50%;
+  background: conic-gradient(#ff3d2e calc(var(--mt-k) * 360deg), rgba(255, 255, 255, .3) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - var(--d) * .05), #000 calc(100% - var(--d) * .05 + 1px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - var(--d) * .05), #000 calc(100% - var(--d) * .05 + 1px)); }
+.mt-bouton.appui { transform: translateY(calc(var(--d) * .03)) scale(.96);
+  box-shadow: 0 calc(var(--d) * .012) 0 var(--mt-ink), 0 calc(var(--d) * .03) calc(var(--d) * .05) rgba(10, 30, 70, .32); transition-duration: .03s; }
+.mt-bouton.bloque { animation: mt-tremble .3s ease-in-out infinite alternate; filter: saturate(.85); }
+@keyframes mt-tremble { from { translate: -3px 0; } to { translate: 3px 0; } }
+.mt-bouton-ic { font-size: 1.35em; filter: drop-shadow(0 .07em 0 var(--mt-ink)); }
+.mt-bouton-t, .mt-centre, .mt-msg, .mt-tourne b, .mt-chip-t b { -webkit-text-stroke: .13em var(--mt-ink); paint-order: stroke fill; text-shadow: 0 .09em 0 var(--mt-ink); }
+.mt-bouton-t { letter-spacing: .01em; white-space: nowrap; }
+.mt[data-etat="attente"] .mt-bouton { filter: grayscale(.65); opacity: .72; }
+.mt[data-etat="fini"] .mt-base, .mt[data-etat="fini"] .mt-bouton { opacity: .3; filter: grayscale(.7); }
+/* En haut : menu, ce que le jeu y met (pastille), plein écran */
+.mt-haut { position: absolute; z-index: 3; top: max(8px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right));
+  display: flex; align-items: flex-start; gap: 10px; pointer-events: none; }
+.mt-infos { flex: 1; min-width: 0; display: flex; justify-content: center; }
+.mt-rond { pointer-events: auto; flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 3px solid var(--mt-ink);
+  background: rgba(255, 255, 255, .92); color: var(--mt-ink); font: inherit; font-size: 22px; line-height: 1; box-shadow: 0 3px 0 var(--mt-ink); cursor: pointer; touch-action: manipulation; }
+.mt-rond:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--mt-ink); }
+.mt-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 3px 16px 3px 4px; border-radius: 999px; background: var(--mt-eq);
+  border: 3px solid var(--mt-ink); box-shadow: 0 3px 0 var(--mt-ink); }
+.mt-face { flex: none; width: 36px; height: 36px; border-radius: 50%; background: rgba(255, 255, 255, .4); }
+.mt-chip-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.12; }
+.mt-chip-t b { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt-chip-t small { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt-chip-t small:empty { display: none; }
+/* Au milieu (entre le joystick et le bouton) : texte qui reste (départ, arrivée) et grands messages qui sautent */
+.mt-milieu { position: absolute; z-index: 2; left: 50%; top: max(64px, 19cqh); width: min(31cqw, 300px); transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; pointer-events: none; line-height: 1.15; }
+.mt-centre { font-size: clamp(15px, 5.4cqh, 23px); }
+.mt-msg { font-size: clamp(20px, 8cqh, 36px); }
+.mt-msg.good { color: #a6ffbf; }
+.mt-msg.bad { color: #ffb0a6; }
+.mt-msg.pop { animation: mt-pop .45s cubic-bezier(.2, .9, .3, 1.3); }
+@keyframes mt-pop { from { scale: .5; opacity: 0; } to { scale: 1; opacity: 1; } }
+/* À la verticale : « Tourne ton téléphone » couvre tout */
+.mt-tourne { display: none; }
+@media (orientation: portrait) {
+  .mt-tourne { position: absolute; z-index: 5; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px;
+    text-align: center; background: inherit; font-size: clamp(24px, 7.5vw, 34px); }
+  .mt-tourne small { max-width: 18em; font-size: 16px; font-weight: 600; opacity: .95; }
+  .mt-tourne-ic { display: grid; place-items: center; width: 2.6em; aspect-ratio: 1; border-radius: 50%; background: rgba(255, 255, 255, .92); color: var(--mt-ink);
+    border: 4px solid var(--mt-ink); box-shadow: 0 5px 0 var(--mt-ink); font-size: 1.15em; animation: mt-pivote 2.2s ease-in-out infinite; }
+}
+@keyframes mt-pivote { 0%, 25% { rotate: 0deg; } 55%, 85% { rotate: -90deg; } 100% { rotate: 0deg; } }
+@media (prefers-reduced-motion: reduce) {
+  .mt-tourne-ic, .mt-bouton.bloque, .mt-msg.pop { animation: none; }
 }
 /* Télé : une colonne par radeau (le classement de côté est caché : toute la largeur pour les colonnes). */
 .tv-main:has(.rdx-tv-root) { grid-template-columns: minmax(0, 1fr); }

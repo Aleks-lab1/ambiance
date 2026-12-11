@@ -207,30 +207,62 @@ run(async () => {
   await m.at('A').getByRole('button', { name: "C'est parti !" }).click(); await W(300);
   const parti = await M(() => window.__h.s.equipes);
   check((await m.state()).phase === 'ready' && /Prépare-toi/.test(await m.txt('B')), 'départ : la manette s\'affiche (« Prépare-toi »)', await m.txt('B'));
-  // Joystick : seule la part horizontale compte.
-  const box = await m.at('A').locator('.rdx-stick').boundingBox();
-  const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
-  await m.page.mouse.move(cx, cy); await m.page.mouse.down();
-  await m.page.mouse.move(cx + 70, cy + 40, { steps: 4 }); await W(200);
+  // Manette plein écran (js/online/manette.js) : elle couvre tout l'écran du téléphone. Dans le simulateur, chaque
+  // joueur a sa colonne : `contain: layout` y garde la manette (position: fixed) comme le ferait un vrai téléphone.
+  await m.page.addStyleTag({ content: '#app > div { min-height: 100dvh; box-sizing: border-box; } .screen.game-screen { contain: layout; }' }); await W(100);
+  const couvre = await m.at('A').evaluate((col) => {
+    const mt = col.querySelector('.mt'), a = col.getBoundingClientRect(), b = mt.getBoundingClientRect();
+    return !mt.classList.contains('hidden') && b.height > 600 && Math.abs(a.width - b.width) < 3 && Math.abs(a.height - b.height) < 3 && document.documentElement.classList.contains('manette-on');
+  });
+  check(couvre, 'manette : elle couvre tout l\'écran du joueur, la page ne défile plus');
+  check(await m.at('A').getByRole('button', { name: 'Menu de la partie' }).count() === 1, 'manette : bouton du menu de la partie (la barre du salon est cachée)');
+  check(!/\p{Extended_Pictographic}/u.test(await m.txt('A') + await m.txt('B')) && /Équipe/.test(await m.txt('B')), 'manette : l\'équipe en haut, aucun emoji affiché (icônes)', await m.txt('B'));
+  // Joystick (moitié gauche) : il apparaît sous le pouce, n'importe où ; seule la part gauche / droite compte.
+  const zone = await m.at('A').locator('.mt-gauche').boundingBox();
+  const px = zone.x + zone.width * 0.5, py = zone.y + zone.height * 0.25; // en haut de la moitié gauche, loin du joystick au repos
+  await m.page.mouse.move(px, py); await m.page.mouse.down(); await W(100);
+  const sous = await m.at('A').locator('.mt-base').evaluate((b, p) => { const r = b.getBoundingClientRect(); return Math.hypot(r.left + r.width / 2 - p[0], r.top + r.height / 2 - p[1]) < 4; }, [px, py]);
+  check(sous, 'joystick : il apparaît sous le pouce', await m.at('A').locator('.mt-base').evaluate((b) => [b.getBoundingClientRect().toJSON(), b.parentElement.getBoundingClientRect().toJSON()]));
+  await m.page.mouse.move(px + 70, py, { steps: 4 }); await W(200);
   const x1 = await M(() => window.__h.s.input.A.x);
-  await m.page.mouse.move(cx - 70, cy, { steps: 4 }); await W(200);
+  await m.page.mouse.move(px + 70, py + 90, { steps: 4 }); await W(200);
+  const x1b = await M(() => window.__h.s.input.A.x);
+  await m.page.mouse.move(px - 40, py + 90, { steps: 6 }); await W(200);
   const x2 = await M(() => window.__h.s.input.A.x);
   await m.page.mouse.up(); await W(200);
   const x3 = await M(() => window.__h.s.input.A.x);
-  check(x1 === 1 && x2 === -1 && x3 === 0, 'joystick : droite, gauche, lâché', [x1, x2, x3]);
-  const r = await m.at('A').locator('.rdx-stick').evaluate((el) => { const a = el.getBoundingClientRect(), b = el.querySelector('.rdx-base').getBoundingClientRect(); return b.left >= a.left - 1 && b.right <= a.right + 1; });
-  check(r, 'joystick : le rail tient dans sa zone (écran étroit)');
+  check(x1 === 1 && x1b === 1 && x2 === -1 && x3 === 0, 'joystick : droite, toujours à droite en descendant le pouce, gauche, lâché', [x1, x1b, x2, x3]);
+  await W(300);
+  const r = await m.at('A').locator('.mt-gauche').evaluate((el) => { const a = el.getBoundingClientRect(), b = el.querySelector('.mt-base').getBoundingClientRect(); return b.left >= a.left - 1 && b.right <= a.right + 1 && b.bottom <= a.bottom + 1 && b.top > a.top + a.height / 2; });
+  check(r, 'joystick : revenu en bas, il tient dans sa moitié (écran étroit)', await m.at('A').locator('.mt-base').evaluate((b) => [b.getBoundingClientRect().toJSON(), b.parentElement.getBoundingClientRect().toJSON(), b.style.transform]));
   for (let k = 0; k < 40 && (await m.state()).phase !== 'course'; k++) await W(150);
-  // « Péter » maintenu : la jauge du téléphone suit les fesses, puis « Bloqué ! ».
-  const pb = await m.at('B').locator('.rdx-pet').boundingBox();
-  await m.page.mouse.move(pb.x + pb.width / 2, pb.y + pb.height / 2); await m.page.mouse.down(); await W(1600);
+  // « Péter » maintenu (toute la moitié droite répond : ici tout en haut, loin du bouton rond) : la jauge du
+  // téléphone suit les fesses, puis « Bloqué ! ».
+  const pz = await m.at('B').locator('.mt-droite').boundingBox();
+  await m.page.mouse.move(pz.x + pz.width * 0.3, pz.y + pz.height * 0.15); await m.page.mouse.down(); await W(1600);
   const inB = await M(() => window.__h.s.input.B);
-  const k1 = Number(await m.at('B').locator('.rdx-pet').evaluate((e) => e.style.getPropertyValue('--rdx-k')));
-  check(inB.p && inB.n === 1 && k1 > 0.2 && k1 < 0.8, 'bouton « Péter » maintenu : la jauge monte sur le téléphone', { inB, k1 });
+  const k1 = Number(await m.at('B').locator('.mt-bouton').evaluate((e) => e.style.getPropertyValue('--mt-k')));
+  check(inB.p && inB.n === 1 && k1 > 0.2 && k1 < 0.8, 'bouton « Péter » maintenu (n\'importe où à droite) : la jauge monte sur le téléphone', { inB, k1 });
+  check(await m.at('B').locator('.mt-bouton.appui').count() === 1, 'bouton « Péter » : enfoncé pendant l\'appui');
   await W(2200);
-  check(await m.at('B').locator('.rdx-pet.bloque').count() === 1 && /Bloqué/.test(await m.at('B').locator('.rdx-pet-l').innerText()), 'fesses toutes rouges : « Bloqué ! »');
+  check(await m.at('B').locator('.mt-bouton.bloque').count() === 1 && /Bloqué/.test(await m.at('B').locator('.mt-bouton-t').innerText()), 'fesses toutes rouges : « Bloqué ! »');
   await m.page.mouse.up(); await W(300);
   check(!(await M(() => window.__h.s.input.B.p)), 'bouton lâché : il ne pète plus');
+  // À la verticale : « Tourne ton téléphone » couvre la manette, et ce qu'on tenait est relâché.
+  await m.page.mouse.move(pz.x + pz.width * 0.5, pz.y + pz.height * 0.5); await m.page.mouse.down(); await W(300);
+  const tenu = await M(() => window.__h.s.input.B.p);
+  await m.page.setViewportSize({ width: 700, height: 1000 }); await W(400);
+  const tourne = await m.at('B').locator('.mt-tourne').isVisible();
+  const lache = !(await M(() => window.__h.s.input.B.p));
+  await m.page.mouse.up();
+  await m.page.setViewportSize({ width: 1200, height: 900 }); await W(400);
+  check(tenu && tourne && lache && /Tourne ton téléphone/.test(await m.at('B').locator('.mt-tourne').innerText().catch(() => 'Tourne ton téléphone')), 'à la verticale : « Tourne ton téléphone », commandes relâchées', { tenu, tourne, lache });
+  check(!(await m.at('B').locator('.mt-tourne').isVisible()), 'à l\'horizontale : la manette revient');
+  // Clavier (ordinateur) : flèche droite = glisser à droite.
+  await m.page.keyboard.down('ArrowRight'); await W(200);
+  const kx = await M(() => window.__h.s.input.A.x);
+  await m.page.keyboard.up('ArrowRight'); await W(200);
+  check(kx === 1 && await M(() => window.__h.s.input.A.x) === 0, 'clavier : flèche droite tenue puis lâchée', kx);
   // Fin de la course.
   await M(async () => {
     const K = await import('/js/radeaux-core.js');
@@ -243,6 +275,7 @@ run(async () => {
   for (let k = 0; k < 30 && (await m.state()).phase !== 'end'; k++) await W(150);
   await W(500);
   check(/Fin de la course/.test(await m.txt('A')) && /HOSTBAR/.test(await m.txt('A')), 'fin : podium des équipes et boutons du chef', await m.txt('A'));
+  check(await m.page.locator('.mt:not(.hidden)').count() === 0 && !(await m.page.evaluate(() => document.documentElement.classList.contains('manette-on'))), 'fin : la manette disparaît, la page défile de nouveau');
   const keep = await M(() => window.__h.s.st.equipes);
   check(JSON.stringify(keep) === JSON.stringify(parti) && parti.length === 2, 'équipes gardées pour « Rejouer »', [keep, parti]);
   const st2 = await m.state();

@@ -16,6 +16,7 @@ import { REGLAGES, course, creerMonde, pasRadeau, avancee, equipesPossibles, equ
 import { createPiste, EQUIPES, temps2, dessinerHippo } from '../radeaux-art.js';
 import { CONFIG as C3D } from '../radeau/config.js';
 import { couleurJauge, teteHippo } from '../radeau/hippos.js';
+import { manette } from './manette.js';
 
 const READY = 3.2;   // compte à rebours (3, 2, 1, Partez !) : on peut déjà glisser, pas péter
 const FIN = 2.5;     // tous arrivés : encore 2,5 s avant le podium
@@ -222,6 +223,9 @@ export const radeauxOnline = {
   tv(room, s) { return this.view(room, s, TV_PID); },
 
   // ---------- Téléphone : équipes, puis la manette ----------
+  // Pendant la course, la manette couvre tout l'écran du téléphone couché (js/online/manette.js, façon jeu mobile) :
+  // moitié gauche = joystick qui apparaît sous le pouce (glisser autour du radeau), moitié droite = « Péter » maintenu
+  // (le bouton prend la couleur des fesses, l'anneau autour se remplit avec la jauge). En haut : l'équipe et la course.
   mount(root, g) {
     // Équipes
     const teamsBox = h('div', { class: 'rdx-teams' });
@@ -229,23 +233,25 @@ export const radeauxOnline = {
     const teamsTools = h('div', { class: 'rdx-ttools' });
     const teamsView = h('div', { class: 'rdx-equipes' }, teamsHead, teamsBox, teamsTools);
     // Manette
-    const face = h('canvas', { class: 'rdx-face', width: 120, height: 120, 'aria-hidden': 'true' });
-    const who = h('div', { class: 'rdx-who' });
-    const status = h('p', { class: 'rdx-status' });
-    const msg = h('div', { class: 'fp-msg hidden', role: 'status' });
-    const knob = h('div', { class: 'rdx-knob' });
-    const base = h('div', { class: 'rdx-base' }, knob);
-    const stick = h('div', { class: 'rdx-stick', role: 'application', 'aria-label': 'Glisser autour du radeau : doigt à gauche ou à droite (ou flèches du clavier)' },
-      base, h('span', { class: 'rdx-hint' }, '← Glisse →'));
-    const petLabel = h('span', { class: 'rdx-pet-l' }, 'Péter');
-    const pet = h('button', { class: 'rdx-pet', 'aria-label': 'Péter (maintenir)' }, h('span', { class: 'rdx-pet-in' }, '💨', petLabel));
-    const ctrl = h('div', { class: 'rdx-ctrl' }, stick, pet);
-    const pad = h('div', { class: 'rdx-pad' }, h('div', { class: 'rdx-top' }, face, h('div', { class: 'col', style: { gap: '4px', minWidth: 0 } }, who, status)), msg, ctrl);
+    const face = h('canvas', { class: 'mt-face', width: 96, height: 96, 'aria-hidden': 'true' });
+    const who = h('b');
+    const status = h('small');
+    const chip = h('div', { class: 'mt-chip' }, face, h('span', { class: 'mt-chip-t' }, who, status));
+    const m = manette(g, {
+      bouton: { ic: '💨', texte: 'Péter', aria: 'Péter (maintenir)' },
+      aideStick: 'Glisser autour du radeau : pouce à gauche ou à droite (ou flèches du clavier)',
+      peutJouer: () => playing(),
+      onX: (v) => { if (v !== x) { x = v; envoyer(); } },
+      onBouton: (b) => { if (b) { p = true; n++; buzz(15); } else p = false; envoyer(true); },
+    });
+    m.el.classList.add('rdx-manette');
+    m.infos.append(chip);
+    const spect = h('p', { class: 'status-line hidden' }, '👀 Tu joueras à la prochaine course. Regarde la télé !');
     const endBox = h('div', { class: 'col hidden' });
-    root.append(teamsView, pad, endBox);
+    root.append(teamsView, m.el, spect, endBox);
 
-    let view = null, lastMsg = 0, msgT = null, ended = '', hippo = -1, jauge = 0, bloque = false, faceK = -1;
-    let x = 0, p = false, n = 0, sentAt = 0, sendT = null, lastSent = '', active = null, cx = 0, keys = new Set(), keyX = 0;
+    let view = null, lastMsg = 0, ended = '', hippo = -1, jauge = 0, bloque = false, faceK = -1, phaseVue = '';
+    let x = 0, p = false, n = 0, sentAt = 0, sendT = null, lastSent = '';
     const playing = () => view && view.me && (view.phase === 'ready' || view.phase === 'course') && !(view.lane && view.lane.fin != null);
     const envoyer = (vite = false) => {
       const cle = `${x},${p ? 1 : 0},${n}`;
@@ -259,74 +265,20 @@ export const radeauxOnline = {
     };
     // Tant qu'on tient une commande, on la redit chaque seconde (la télé relâche une manette sans nouvelles).
     const keep = setInterval(() => { if (x || p) envoyer(true); }, 1000);
-    const setX = (v) => { const q = Math.round(Math.max(-1, Math.min(1, v)) * 10) / 10; if (q !== x) { x = q; envoyer(); } };
-
-    // Glisse : le joystick apparaît sous le doigt ; seule la part horizontale compte.
-    // Course de la boule (R) d'après la largeur du rail, qui rétrécit sur un écran étroit.
-    let R = 56;
-    stick.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      if (active != null || !playing()) return;
-      active = e.pointerId;
-      try { stick.setPointerCapture(e.pointerId); } catch { /* */ }
-      const r = stick.getBoundingClientRect(), bw = base.offsetWidth || 150, bh = base.offsetHeight || 70;
-      R = Math.max(24, Math.min(56, (bw - 64) / 2));
-      const mx = Math.min(r.width / 2, bw / 2 + 4), my = Math.min(r.height / 2, bh / 2 + 4);
-      const bx = Math.max(mx, Math.min(r.width - mx, e.clientX - r.left)), by = Math.max(my, Math.min(r.height - my, e.clientY - r.top));
-      base.style.left = bx + 'px'; base.style.top = by + 'px';
-      cx = r.left + bx;
-      stick.classList.add('on');
-    });
-    stick.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== active) return;
-      const dx = Math.max(-R, Math.min(R, e.clientX - cx));
-      knob.style.transform = `translateX(${dx}px)`;
-      setX(dx / R);
-    });
-    const lacher = () => { active = null; knob.style.transform = ''; stick.classList.remove('on'); setX(keyX); };
-    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) stick.addEventListener(ev, (e) => { if (e.pointerId === active) lacher(); });
-
-    // Péter : maintenir le bouton.
-    const appui = () => { if (!playing() || p) return; p = true; n++; pet.classList.add('on'); buzz(15); envoyer(true); };
-    const relache = () => { if (!p) return; p = false; pet.classList.remove('on'); envoyer(true); };
-    pet.addEventListener('pointerdown', (e) => { e.preventDefault(); try { pet.setPointerCapture(e.pointerId); } catch { /* */ } appui(); });
-    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) pet.addEventListener(ev, relache);
-    pet.addEventListener('contextmenu', (e) => e.preventDefault());
-
-    // Clavier (ordinateur) : flèches ou A/D (Q sur un AZERTY) pour glisser, Espace pour péter.
-    const KX = { ArrowLeft: -1, ArrowRight: 1, KeyA: -1, KeyQ: -1, KeyD: 1 };
-    const onKey = (e) => {
-      if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
-      if (e.code === 'Space' || e.key === ' ') { e.preventDefault(); if (e.type === 'keydown') { if (!e.repeat) appui(); } else relache(); return; }
-      if (KX[e.code] == null) return;
-      e.preventDefault();
-      if (e.type === 'keydown') keys.add(e.code); else keys.delete(e.code);
-      keyX = 0; for (const k of keys) keyX += KX[k];
-      keyX = Math.max(-1, Math.min(1, keyX));
-      if (active == null) setX(playing() ? keyX : 0);
-    };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('keyup', onKey);
-    const blur = () => { keys.clear(); keyX = 0; relache(); if (active == null) setX(0); };
-    window.addEventListener('blur', blur);
 
     function peindreJauge() {
       const hp = HIPPOS[Math.max(0, hippo) % 4];
-      const c = couleurJauge(C3D, hp, jauge);
-      pet.style.setProperty('--rdx-j', c);
-      pet.style.setProperty('--rdx-k', String(jauge));
-      pet.classList.toggle('bloque', bloque);
-      setText(petLabel, bloque ? 'Bloqué !' : 'Péter');
+      m.bouton.style.setProperty('--mt-c', couleurJauge(C3D, hp, jauge));
+      m.bouton.style.setProperty('--mt-k', String(jauge));
+      m.bouton.classList.toggle('bloque', bloque);
+      m.texteBouton(bloque ? 'Bloqué !' : 'Péter');
       if (faceK !== Math.round(jauge * 12)) { faceK = Math.round(jauge * 12); dessinerHippo(face, Math.max(0, hippo), jauge); }
     }
 
-    function showMsg(m) {
-      if (!m.text) return;
-      setText(msg, m.text);
-      msg.className = 'fp-msg pop-in ' + (m.tone || '');
-      clearTimeout(msgT);
-      msgT = setTimeout(() => msg.classList.add('hidden'), 3800);
-      if (m.tone === 'good') { sfx.ok(); buzz([30, 40, 30]); } else if (m.tone === 'bad') { sfx.bad(); buzz(220); }
+    function showMsg(msg) {
+      if (!msg.text) return;
+      m.message(msg.text, msg.tone);
+      if (msg.tone === 'good') { sfx.ok(); buzz([30, 40, 30]); } else if (msg.tone === 'bad') { sfx.bad(); buzz(220); }
     }
 
     function peindreEquipes(v) {
@@ -355,10 +307,10 @@ export const radeauxOnline = {
     }
 
     function finCourse(v) {
-      const n = v.equipes.length;
+      const nb = v.equipes.length;
       const liste = v.results.map((r) => {
         const e = v.equipes[r.k] || { titre: '?', joueurs: [] };
-        return { name: e.titre, score: n - r.place + 1, rank: r.place, label: r.fin != null ? temps2(r.fin) : `${r.pct} %`, me: !!v.me && v.me.k === r.k };
+        return { name: e.titre, score: nb - r.place + 1, rank: r.place, label: r.fin != null ? temps2(r.fin) : `${r.pct} %`, me: !!v.me && v.me.k === r.k };
       });
       return [
         h('div', { class: 'center' }, h('div', { class: 'hero-emo' }, '🏁'), h('h2', null, 'Fin de la course !')),
@@ -371,50 +323,50 @@ export const radeauxOnline = {
     return {
       update(r, v) {
         view = v; void r;
-        const phase = v.phase;
+        const phase = v.phase, me = v.me;
+        const course2 = (phase === 'ready' || phase === 'course') && !!me;
         teamsView.classList.toggle('hidden', phase !== 'equipes');
-        pad.classList.toggle('hidden', phase === 'equipes' || phase === 'end');
+        spect.classList.toggle('hidden', phase === 'equipes' || phase === 'end' || !!me);
         endBox.classList.toggle('hidden', phase !== 'end');
+        m.montrer(course2);
+        m.maj();
         if (phase === 'end') {
-          if (ended !== 'end') { ended = 'end'; blur(); endBox.replaceChildren(...finCourse(v)); }
+          if (ended !== 'end') { ended = 'end'; endBox.replaceChildren(...finCourse(v)); }
+          phaseVue = phase;
           return;
         }
         ended = '';
-        if (phase === 'equipes') { blur(); peindreEquipes(v); return; }
-        const me = v.me;
+        if (phase === 'equipes') { phaseVue = phase; peindreEquipes(v); return; }
         if (me && me.hippo !== hippo) { hippo = me.hippo; faceK = -1; peindreJauge(); }
-        if (me) {
-          const e = v.equipes[me.k];
-          const autres = e.joueurs.filter((j) => j.pid !== g.me).map((j) => j.nom);
-          setText(who, `Équipe ${EQUIPES[me.k].nom} · hippo ${HIPPOS[me.hippo].libelle.toLowerCase()}` + (autres.length ? ` · avec ${autres.join(', ')}` : ''));
-          pad.style.setProperty('--eq', EQUIPES[me.k].fond);
-        } else setText(who, '👀 Tu joueras à la prochaine course. Regarde la télé !');
         const l = v.lane;
-        let st = '';
-        if (!me) st = '';
-        else if (phase === 'ready') st = '🛶 Prépare-toi : glisse à l\'arrière du radeau pour pousser vers l\'avant !';
-        else if (l && l.fin != null) st = `🏁 Arrivés ${ordinal(l.place)} en ${temps2(l.fin)} ! Regarde les autres sur la télé.`;
-        else st = l ? `Point ${l.cp} / ${course().points.length}` + (l.morts ? ` · ${l.morts} ${l.morts > 1 ? 'éclatés' : 'éclaté'}` : '') : '';
-        setText(status, st);
-        ctrl.classList.toggle('hidden', !me);
-        ctrl.classList.toggle('wait', phase === 'ready');
-        ctrl.classList.toggle('done', !!(l && l.fin != null));
-        if (!playing()) { relache(); if (active != null) lacher(); }
+        if (me) {
+          m.el.style.setProperty('--mt-eq', EQUIPES[me.k].fond);
+          setText(who, `Équipe ${EQUIPES[me.k].nom}`);
+          let st = '';
+          if (phase === 'ready') st = 'Prépare-toi…';
+          else if (l && l.fin != null) st = `🏁 ${ordinal(l.place)} place`;
+          else if (l) st = `Point ${l.cp} / ${course().points.length}` + (l.morts ? ` · ${l.morts} ${l.morts > 1 ? 'éclatés' : 'éclaté'}` : '');
+          setText(status, st);
+        }
+        const fini = !!(l && l.fin != null);
+        m.etat(phase === 'ready' ? 'attente' : fini ? 'fini' : '');
+        m.centre(phase === 'ready' ? '🛶 Glisse à l\'arrière du radeau pour le pousser vers l\'avant'
+          : fini ? `🏁 Arrivés ${ordinal(l.place)} en ${temps2(l.fin)} ! Regarde la télé.` : null);
+        if (phase === 'course' && phaseVue === 'ready') { m.message('Partez !', 'good'); buzz(60); }
+        phaseVue = phase;
         if (v.msg && v.msg.n !== lastMsg) { const first = !lastMsg; lastMsg = v.msg.n; if (!first || phase === 'course') showMsg(v.msg); }
       },
-      onMessage(m) {
-        if (!m || m.t !== 'rdx') return;
-        jauge = Math.max(0, Math.min(1, Number(m.j) || 0));
-        const b = !!m.b;
+      onMessage(msg) {
+        if (!msg || msg.t !== 'rdx') return;
+        jauge = Math.max(0, Math.min(1, Number(msg.j) || 0));
+        const b = !!msg.b;
         if (b && !bloque) buzz([60, 40, 60]);
         bloque = b;
         peindreJauge();
       },
       destroy() {
-        clearInterval(keep); clearTimeout(msgT); clearTimeout(sendT);
-        document.removeEventListener('keydown', onKey);
-        document.removeEventListener('keyup', onKey);
-        window.removeEventListener('blur', blur);
+        clearInterval(keep); clearTimeout(sendT);
+        m.destroy();
         if (x || p) g.send({ type: 'c', x: 0, p: 0, n });
       },
     };

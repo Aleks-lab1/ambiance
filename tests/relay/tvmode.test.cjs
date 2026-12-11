@@ -134,11 +134,16 @@ run(async () => {
     'radeaux : la chef forme les équipes, David et la télé les voient', [vuDavid, await tv2.locator('.rdx-tv-team').count(), (await txt(david)).slice(0, 200)]);
   await chloe.getByRole('button', { name: "C'est parti !" }).click();
   await tv2.waitForSelector('.rdx-tv:not(.hidden) canvas.rdx-cv', { timeout: 15000 });
-  await david.waitForSelector('.rdx-pad:not(.hidden) .rdx-pet', { timeout: 15000 });
+  await david.waitForSelector('.mt:not(.hidden) .mt-droite', { timeout: 15000 });
   check(await until(tv2, async () => { const g = await hostGs(); return g && g.phase === 'course'; }, 15000), 'radeaux : la course part sur la télé');
-  const pet = await david.locator('.rdx-pet').boundingBox();
+  // Téléphone debout : « Tourne ton téléphone » couvre la manette (elle ne se joue qu'à l'horizontale) ; couché : la manette.
+  check(await david.locator('.mt-tourne').isVisible() && await david.evaluate(() => document.documentElement.classList.contains('manette-on')), 'radeaux : téléphone debout → « Tourne ton téléphone »');
+  await david.evaluate(() => document.fullscreenElement && document.exitFullscreen()); await W(david, 300);
+  await david.setViewportSize({ width: 664, height: 390 }); await W(david, 400);
+  check(!(await david.locator('.mt-tourne').isVisible()) && await david.locator('.mt-bouton').isVisible(), 'radeaux : téléphone couché → la manette (joystick, « Péter »)');
+  const pet = await david.locator('.mt-droite').boundingBox();
   await david.mouse.move(pet.x + pet.width / 2, pet.y + pet.height / 2); await david.mouse.down();
-  const jauge = () => david.locator('.rdx-pet').evaluate((e) => Number(e.style.getPropertyValue('--rdx-k')) || 0);
+  const jauge = () => david.locator('.mt-bouton').evaluate((e) => Number(e.style.getPropertyValue('--mt-k')) || 0);
   check(await until(david, async () => (await jauge()) > 0.2, 15000), 'radeaux : David pète, sa jauge revient de la télé sur son téléphone (message privé)', await jauge());
   await david.mouse.up();
 
