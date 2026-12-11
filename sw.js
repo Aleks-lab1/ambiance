@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '7e4f21052d';
+const VERSION = '083349584a';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-ab26b56804';
@@ -7,7 +7,7 @@ const IMG_CACHE = 'ambiance-img-ab26b56804';
 const LIB_CACHE = 'ambiance-3d-6f15fc42f9';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
-  "./": "520cdeb1b6a5194b",
+  "./": "b5038899a656542d",
   "./css/style.css": "2739aef847547751",
   "./fonts/OFL.txt": "9bbd4f5f107895d5",
   "./fonts/fredoka-600.woff2": "b62f2898de150f01",
@@ -17,7 +17,7 @@ const ASSETS = {
   "./icons/icon-512.png": "b13b40e086258d9f",
   "./icons/icon-maskable-512.png": "087a4a21649112ad",
   "./icons/icon.svg": "cc8e85ccc698f341",
-  "./index.html": "520cdeb1b6a5194b",
+  "./index.html": "b5038899a656542d",
   "./js/app.js": "c8b62cf41c1dff59",
   "./js/bingo-core.js": "e8af37d29ad3252d",
   "./js/bonmot-core.js": "84d6a873785fd56d",

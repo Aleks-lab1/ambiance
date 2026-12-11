@@ -26,6 +26,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/radeau/` | **Jeu du radeau en 3D** (en construction, page `#/radeau`) : voir « Jeu du radeau en 3D » |
 | `vendor/3d/` | Moteur 3D : Three.js 0.183.2 (`three.module.min.js` + `three.core.min.js`, MIT) et Rapier 3D 0.19.3 (`rapier.mjs`, WebAssembly inclus, Apache 2.0), licences à côté. Chargés seulement par la page du radeau |
 | `assets/sons/` | Sons des pets du radeau : **fichiers audio de l'utilisateur** (`shortfart1-3.wav`, `longfart.wav`, `pffffart.wav`, copiés sans modification), crédits dans `assets/sons/CREDITS.md` (source et licence « à compléter »). Chargés seulement par la page du radeau |
+| `partage/`, `404.html`, `robots.txt`, `sitemap.xml` | Hors appli (exclus du service worker, `SKIP` de `gen-sw.mjs`) : `partage/apercu.jpg` = **image d'aperçu des liens partagés** (1200 × 630, **générée** par `scripts/gen-partage.mjs`, citée par les balises Open Graph / Twitter d'`index.html`) ; `404.html` = page « introuvable » de GitHub Pages (une adresse sans `#` comme `/join/ABCD` est renvoyée vers `/#/join/ABCD`) ; `robots.txt` et `sitemap.xml` (une seule adresse : les écrans sont après le `#`) |
 | `docs/` | Documents de travail (pas dans l'appli, ni dans le service worker) : `docs/fart-together/SPEC.md` (spec validée du jeu du radeau), `docs/fart-together/PARCOURS.md` (analyse du parcours de la démo, section par section, questions) |
 | `fonts/` | Police **Fredoka** (600, 700, licence OFL dans `OFL.txt`) pour les titres des cases de l'accueil |
 | `scripts/` | `gen-sw.mjs` (service worker), `gen-mots.mjs` (dictionnaire), `argot.txt` (argot/verlan ajoutés à la main), `gen-images.mjs` (images des jeux, compositions dans `images/scenes.mjs`, silhouettes game-icons.net dans `images/icons/` + `CREDITS.md`), `gen-icons.mjs` + `icons-map.mjs` (icônes de l'interface : table emoji → icône) |
@@ -35,7 +36,8 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 ## Règles obligatoires après chaque modification
 1. **`node scripts/gen-sw.mjs`** : régénère `sw.js` (liste des fichiers + version). Sans ça, les téléphones gardent l'ancienne version.
 2. Si un jeu est ajouté ou retiré, **mettre à jour le nombre de jeux** dans `README.md`, `index.html` (meta description) et
-   `manifest.webmanifest` (description). `js/app.js` utilise `GAMES.length`. Vérifier avec `grep -n "64"` (ancien nombre).
+   `manifest.webmanifest` (description), ainsi que dans les balises `og:title` / `twitter:title` d'`index.html` ; puis
+   `node scripts/gen-partage.mjs` (le nombre est écrit dans l'image d'aperçu). `js/app.js` utilise `GAMES.length`. Vérifier avec `grep -n "64"` (ancien nombre).
    Un jeu ajouté a besoin de **son image** (voir « Accueil : images des jeux »).
 3. **Tester** (`cd tests && node run-all.cjs`), puis **publier sur les trois branches** : `main`, `gh-pages` et la branche de travail
    de la session (`claude/…`). Les trois pointent sur le même commit, par exemple : `git push origin HEAD:main HEAD:gh-pages HEAD:<branche-de-travail>`.
