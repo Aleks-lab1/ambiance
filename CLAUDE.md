@@ -356,8 +356,11 @@ export const monJeuOnline = {
     « Manette plein écran ») : joystick à gauche (glisser), « Péter » maintenu à droite (couleur du bouton = `couleurJauge`
     des fesses, anneau de jauge `--mt-k`, « Bloqué ! » qui tremble) ; pastille de l'équipe en haut (hippo `dessinerHippo`,
     point de passage, éclatés) ; « Prépare-toi » au départ, « Partez ! », messages de la course au milieu ; commandes pâlies
-    une fois arrivés. Spectateur (pas dans une équipe) : pas de manette, une phrase. Envoi `{ type: 'c', x, p, n }` (n = nombre d'appuis : coup de pouce), au plus ~14/s, redit
-    chaque seconde. La jauge arrive en message privé (`api.sendTo` → `{ t: 'rdx', j, b }`, par douzièmes).
+    une fois arrivés. Spectateur (pas dans une équipe) : pas de manette, une phrase. Envoi `{ type: 'c', x, p, n, q }` (n = nombre d'appuis : coup de pouce ;
+    q = numéro d'envoi, ordre) par `g.vite` (canal rapide), au plus ~40/s en direct et ~14/s par le relais, redit
+    chaque seconde. **Joystick progressif** (demande de l'utilisateur : « même quand je le bouge un peu, l'animal
+    glisse un petit peu ») : zone morte 0,06, puis 0,08 → 1 sur une courbe douce (`MINI`, `GAMMA` de `manette.js`,
+    pas de 0,02) ; plus de 2e zone morte dans `pasRadeau` (celle du radeau 3D, 0,2, s'y ajoutait). La jauge arrive en message privé (`api.sendTo` → `{ t: 'rdx', j, b }`, par douzièmes).
   - **Télé** : canvas (`createPiste`) redessiné à chaque image depuis `s.world` ; bandeau par colonne (équipe, point de passage,
     joueurs, éclatés, barre de progression avec tous les radeaux), chrono, « Fin dans … s », « Éclaté ! ». **Sons du radeau 3D**
     (`js/radeau/audio.js`, chargé à la demande : pets des fichiers de l'utilisateur, plouf, chocs, musique), éclatement silencieux
@@ -906,7 +909,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   maj(), relacher(), destroy() }`. `.mt` en `position: fixed` couvre tout l'écran (barre du salon comprise, z-index 40 :
   sous les fenêtres et les toasts), `html.manette-on` = la page ne défile plus (ni « tirer pour rafraîchir »). **Moitié
   gauche** = joystick qui apparaît sous le pouce, n'importe où ; la boule ne va qu'à gauche ou à droite (`COURSE` 0,36 du
-  diamètre, zone morte 0,15) ; il suit le pouce de haut en bas, et de côté quand il va trop loin ; au lâcher il revient en
+  diamètre, zone morte 0,06, glisse progressive) ; il suit le pouce de haut en bas, et de côté quand il va trop loin ; au lâcher il revient en
   bas à gauche ; petit tic de vibration quand la glisse commence ou change de côté. **Moitié droite** = toute la moitié
   appuie sur le gros bouton rond (en bas à droite). En haut : ⋯ (`g.menu()`), ce que le jeu met dans `infos` (`.mt-chip`),
   ⛶ (seulement si le plein écran est possible et pas encore là). Messages et texte du milieu dans la colonne entre les deux
@@ -973,9 +976,20 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 
 ## Jeu en ligne : connexions
 - `js/online/room.js` : l'hôte crée une partie avec un code. Les joueurs rejoignent via `#/join/CODE`.
-- On tente d'abord **PeerJS (WebRTC direct)** pendant `CONFIG.directTimeout` (8 s), puis **relais MQTT public** en secours
-  (`js/online/relay.js` : petit client MQTT 3.1.1 sur WebSocket, `RelayHub` / `relayConnect` imitent une connexion PeerJS).
-  Si PeerJS est injoignable, on passe directement par le relais. Indispensable quand les joueurs ne sont pas sur le même Wi-Fi.
+- **Relais et direct EN MÊME TEMPS** (décembre 2026 : « ça prend trop de temps à se connecter, sauf avec le relais ») :
+  le joueur (`Client`) ouvre tout de suite le **relais MQTT** (`js/online/relay.js` : petit client MQTT 3.1.1 sur WebSocket,
+  `RelayHub` / `relayConnect` imitent une connexion PeerJS ; `relayConnect` essaie **tous les serveurs à la fois**, un
+  identifiant par serveur, le premier qui répond gagne) ; `joinRoom` n'attend plus le serveur PeerJS (`setPeer` quand il
+  répond). **PeerJS (WebRTC direct)** est essayé en même temps (`tryDirect`, `CONFIG.directTimeout` 15 s) : la
+  première connexion accueillie par l'hôte (`welcome`) sert (`adopt`), et si la directe arrive après, le téléphone
+  **passe dessus** sans coupure. L'hôte garde la connexion du `hello` le plus récent (`n`, une date) : un `hello` plus
+  ancien qui arrive après (relais plus lent) est refusé. Avant : 4 s d'attente du serveur PeerJS + 8 s d'essai direct,
+  puis seulement le relais. `tries` = essais en cours ; `settle` = plus rien → reconnexion ou échec.
+- **Canal rapide** (`openFast`, une fois en direct) : 2e connexion PeerJS `reliable: false` (non ordonnée : un paquet
+  perdu ne bloque pas les suivants), `metadata: { fast: pid }`, rangée à part par l'hôte (`attachFast` : seulement les
+  `act`, du même appareil que la connexion principale, ne compte pas pour la présence). Jeux : `g.vite(action)` (canal
+  rapide, sinon `send`) et `g.rapide()`. Les messages peuvent arriver dans le désordre : numéro d'envoi `q` (La course
+  des radeaux : un `q` plus ancien que le dernier est ignoré).
 - Serveurs dans `CONFIG.relayBrokers` (`js/config.js`) : shiftr.io (port 443) d'abord, puis emqx, hivemq, mosquitto.
 - **Relais chiffré** : le joueur envoie `open` avec sa clé publique ECDH (`k`), l'hôte répond `ok` avec la sienne, puis tout passe en
   `{ t: 'e', i, d }` (AES-GCM, clé dérivée par HKDF, sel = code + identifiant de connexion). Chiffrer/déchiffrer est asynchrone :
@@ -1335,6 +1349,10 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   (en **https://app.test/**, nécessaire pour `crypto.subtle` : `serveRepo` sert les deux). `phone(options)` crée aussi un écran
   télé (`{ viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false }`) : `relay/tele.test.cjs` (télé branchée sur
   un salon Online) et `relay/tvmode.test.cjs` (la télé crée le salon, QR code en `/tv` et plein écran des téléphones, chef, votes, rechargement de la télé, relève du chef).
+- `tests/relay/direct.test.cjs` : **connexion directe réelle** entre les onglets (faux serveur PeerJS
+  `makePeerServer` de `mock-relay.cjs`, option `relayWorld({ peer: true, peerDelay })`) : entrée rapide, passage en
+  direct, canal rapide, commandes de La course des radeaux hors du relais, joystick progressif, serveur PeerJS lent
+  (entrée par le relais puis passage en direct sans coupure).
 - `tests/relay/absence.test.cjs` : l'hôte s'absente 25 s en plein Quiz (page bloquée, connexions au relais coupées par
   `broker.kill(/\/h$/)` du faux relais) : personne déconnecté, minuteur en pause ; joueurs qui perdent leur serveur relais ;
   page de l'hôte rechargée → reprise automatique.

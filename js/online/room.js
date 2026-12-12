@@ -240,10 +240,28 @@ class Host {
   }
 
   attach(conn) {
+    if (conn.metadata && conn.metadata.fast) { this.attachFast(conn); return; }
     conn._seen = Date.now();
     conn.on('data', (m) => { conn._seen = Date.now(); try { this.onData(conn, m); } catch (e) { console.error(e); } });
     conn.on('close', () => this.onClose(conn));
     conn.on('error', () => this.onClose(conn));
+  }
+
+  /**
+   * Canal rapide d'un joueur déjà connecté en direct (WebRTC non ordonné : un paquet perdu ne bloque pas les
+   * suivants) : seulement ses commandes de jeu en temps réel (g.vite). Il doit venir du même appareil que sa
+   * connexion principale (même adresse PeerJS) ; il ne compte ni pour la présence ni pour les départs.
+   */
+  attachFast(conn) {
+    const pid = String(conn.metadata.fast).slice(0, 40);
+    conn.on('data', (m) => {
+      if (!m || m.t !== 'act') return;
+      const main = this.conns.get(pid);
+      if (!main || main.relay || main.peer !== conn.peer) return;
+      main._seen = Date.now();
+      try { this.handle(pid, m.a); } catch (e) { console.error(e); }
+    });
+    conn.on('error', () => { /* */ });
   }
 
   onData(conn, m) {
@@ -252,6 +270,14 @@ class Host {
     if (m.t === 'hello') {
       let pid = String(m.pid || '').slice(0, 40);
       if (!pid || pid === this.self) return;
+      // Le joueur se présente par le relais ET en direct (essayés en même temps) : la connexion du « hello » le plus
+      // récent gagne (n), même si le relais, plus lent, arrive après. Sans n (ancienne version) : la dernière arrivée.
+      const prev = (m.tv ? this.tvs : this.conns).get(pid);
+      if (prev && prev !== conn && prev.open && !prev._closed && typeof m.n === 'number' && typeof prev._n === 'number' && m.n < prev._n) {
+        conn._replaced = true; try { conn.close(); } catch { /* */ }
+        return;
+      }
+      conn._n = typeof m.n === 'number' ? m.n : undefined;
       if (m.tv) { this.addTv(conn, pid); return; }
       let p = this.room.players.find((x) => x.pid === pid);
       if (!p) {
@@ -637,31 +663,26 @@ class Host {
 // CLIENT
 // =====================================================================
 class Client {
+  // peer : pair PeerJS déjà ouvert, ou null (il peut arriver plus tard : setPeer).
+  // Connexion : le relais et la connexion directe sont essayés EN MÊME TEMPS. Le relais répond en général en
+  // 1 à 2 s : on joue tout de suite avec lui. Si la connexion directe s'ouvre ensuite (même Wi-Fi…), on passe
+  // dessus sans rien couper (plus rapide). Avant : 4 s d'attente du serveur PeerJS + 8 s d'essai direct, puis
+  // seulement le relais (jusqu'à 12 s et plus en 4G).
   constructor(peer, code, me, deliver, onStatus) {
-    this.peer = peer;
+    this.peer = null;
     this.code = code;
     this.me = me;
     this.deliver = deliver;
     this.onStatus = onStatus;
-    this.conn = null;
+    this.conn = null;   // connexion en service (accueillie par l'hôte)
+    this.tries = new Set(); // essais en cours (relais, direct)
     this.dead = false;
     this.attempts = 0;
+    this.helloN = 0;
     this.lastMsg = Date.now();
     this.welcomed = false;
-    this.useRelay = !peer; // pas de serveur de connexion directe : on passe directement par le relais
-    if (peer) {
-      peer.on('error', (e) => {
-        if (this.dead || this.useRelay) return;
-        if (e && e.type === 'peer-unavailable') {
-          // Hôte introuvable en direct (ou connexion directe impossible) : on tente le relais.
-          if (!this.welcomed) this.toRelay();
-          else this.retryLater();
-        } else if (e && (e.type === 'network' || e.type === 'disconnected' || e.type === 'server-error')) {
-          if (!this.welcomed) this.toRelay(); else this.retryLater();
-        }
-      });
-      peer.on('disconnected', () => { if (!this.dead && !this.useRelay) setTimeout(() => { try { if (!this.dead && peer.disconnected) peer.reconnect(); } catch { /* */ } }, 1000); });
-    }
+    this.lastErr = null;
+    if (peer) this.setPeer(peer);
     this.ping = setInterval(() => {
       if (this.dead) return;
       if (this.conn && this.conn.open) { try { this.conn.send({ t: 'ping' }); } catch { /* */ } }
@@ -670,8 +691,8 @@ class Client {
       // connexion ouverte (elle repart souvent telle quelle à son retour) au lieu d'en ouvrir de nouvelles.
       const waitHost = this.hostAway && this.conn && this.conn.open && quiet < 75000;
       if (this.welcomed && quiet > 15000 && !this.rt && !waitHost) this.lost();
-      // Liaison au serveur de connexion directe perdue : on la rétablit (utile pour se reconnecter en direct).
-      if (this.peer && !this.useRelay && this.peer.disconnected && !this.peer.destroyed) { try { this.peer.reconnect(); } catch { /* */ } }
+      // Liaison au serveur de connexion directe perdue : on la rétablit (utile pour passer en direct).
+      if (this.peer && this.peer.disconnected && !this.peer.destroyed) { try { this.peer.reconnect(); } catch { /* */ } }
     }, 4000);
     // Retour dans l'appli (téléphone déverrouillé) ou retour du réseau : on vérifie tout de suite la connexion.
     this.onVis = () => {
@@ -684,11 +705,28 @@ class Client {
     window.addEventListener('online', this.onOnline);
   }
 
+  /** Le pair PeerJS est prêt (il peut arriver après le relais) : on essaie la connexion directe en fond. */
+  setPeer(peer) {
+    if (this.dead || this.peer) { if (peer !== this.peer) { try { peer.destroy(); } catch { /* */ } } return; }
+    this.peer = peer;
+    peer.on('error', (e) => {
+      if (this.dead) return;
+      const t = e && e.type;
+      // Hôte introuvable en direct, serveur coupé… : l'essai direct en cours échoue (le relais continue).
+      if (t === 'peer-unavailable' || t === 'network' || t === 'disconnected' || t === 'server-error' || t === 'socket-error' || t === 'webrtc') {
+        for (const c of [...this.tries]) if (c._kind === 'direct') this.giveUp(c, e);
+      }
+    });
+    peer.on('disconnected', () => { if (!this.dead) setTimeout(() => { try { if (!this.dead && peer.disconnected && !peer.destroyed) peer.reconnect(); } catch { /* */ } }, 1000); });
+    peer.on('open', () => { if (!this.dead && this.conn && this.conn.relay) this.tryDirect(); }); // serveur retrouvé
+    if (!this.conn || this.conn.relay || this.tries.size) this.tryDirect();
+  }
+
   /** Connexion encore vivante ? Un « ping » doit avoir une réponse en quelques secondes, sinon on se reconnecte. */
   check() {
     if (this.dead || this.rt) return;
     const conn = this.conn;
-    if (!(conn && conn.open)) { this.lost(); return; }
+    if (!(conn && conn.open)) { if (!this.tries.size) this.lost(); return; }
     if (this.hostAway) return; // l'hôte dort : il ne répondra pas, inutile de tout recommencer
     const sent = Date.now();
     try { conn.send({ t: 'ping' }); } catch { /* */ }
@@ -709,44 +747,73 @@ class Client {
     });
   }
 
-  // La connexion directe ne passe pas (4G, box différentes…) : on bascule sur le relais.
-  toRelay() {
-    if (this.dead || this.useRelay) return;
-    this.useRelay = true;
-    console.info('Connexion directe impossible : passage par le relais.');
-    if (!this.welcomed) this.onStatus('relay');
-    this.open();
-  }
-
+  /** (Re)connexion : relais tout de suite, et connexion directe en même temps si le pair PeerJS est prêt. */
   open() {
     if (this.dead) return;
+    this.closeFast();
     if (this.conn) { this.conn._stale = true; try { this.conn.close(); } catch { /* */ } }
+    this.conn = null;
+    for (const c of [...this.tries]) { c._stale = true; try { c.close(); } catch { /* */ } }
+    this.tries.clear();
     this.lastMsg = Date.now();
-    const relay = this.useRelay;
-    const conn = relay ? relayConnect(this.code) : this.peer.connect(CONFIG.idPrefix + this.code, { reliable: true, serialization: 'json' });
-    this.conn = conn;
-    const onTimeout = () => {
-      if (conn.open || this.conn !== conn) return;
-      conn._stale = true; try { conn.close(); } catch { /* */ }
-      if (!relay) this.toRelay();
-      else if (this.welcomed) this.retryLater();
-      else this.fail({ type: 'relay' });
-    };
-    const timeout = setTimeout(onTimeout, relay ? 30000 : (CONFIG.directTimeout || 8000));
+    this.wire(relayConnect(this.code), 'relay', 30000);
+    this.tryDirect();
+  }
+
+  tryDirect() {
+    if (this.dead || !this.peer || this.peer.destroyed || this.peer.disconnected) return;
+    if (this.conn && !this.conn.relay && this.conn.open) return; // déjà en direct
+    for (const c of this.tries) if (c._kind === 'direct') return; // essai déjà en cours
+    let conn;
+    try { conn = this.peer.connect(CONFIG.idPrefix + this.code, { reliable: true, serialization: 'json' }); } catch { return; }
+    if (conn) this.wire(conn, 'direct', CONFIG.directTimeout || 15000);
+  }
+
+  /** Un essai échoue (délai, fermeture, hôte introuvable) : on continue avec les autres, ou on abandonne. */
+  giveUp(conn, err) {
+    if (!this.tries.has(conn)) return;
+    this.tries.delete(conn);
+    clearTimeout(conn._t);
+    conn._stale = true; try { conn.close(); } catch { /* */ }
+    if (err && (!this.lastErr || err.type === 'peer-unavailable')) this.lastErr = err;
+    this.settle();
+  }
+
+  /** Plus aucun essai en cours et rien en service : reconnexion plus tard (déjà venu) ou échec (première fois). */
+  settle() {
+    if (this.dead || this.tries.size) return;
+    if (this.conn && this.conn.open && !this.conn._stale) return;
+    if (this.welcomed) this.retryLater();
+    else this.fail(this.lastErr || { type: 'relay' });
+  }
+
+  wire(conn, kind, ms) {
+    conn._kind = kind;
+    this.tries.add(conn);
+    conn._t = setTimeout(() => { if (!conn.open) this.giveUp(conn, { type: kind === 'relay' ? 'relay' : 'webrtc' }); }, ms);
     conn.on('open', () => {
-      if (conn._stale || this.conn !== conn) { try { conn.close(); } catch { /* */ } return; }
-      clearTimeout(timeout);
-      this.lastMsg = Date.now();
-      conn.send({ t: 'hello', pid: this.me.pid, name: this.me.name, ...(this.me.tv ? { tv: true } : {}) });
+      clearTimeout(conn._t);
+      if (this.dead || conn._stale) { try { conn.close(); } catch { /* */ } return; }
+      // Le relais s'ouvre alors qu'une connexion directe se présente déjà (ou est en service) : inutile.
+      if (kind === 'relay' && (this.conn && !this.conn.relay && this.conn.open || [...this.tries].some((c) => c._kind === 'direct' && c._hello))) { this.giveUp(conn); return; }
+      // Une connexion directe s'ouvre : les essais de relais pas encore présentés à l'hôte sont abandonnés.
+      if (kind === 'direct') for (const c of [...this.tries]) if (c._kind === 'relay' && !c._hello) { this.tries.delete(c); c._stale = true; try { c.close(); } catch { /* */ } }
+      conn._hello = true;
+      // n : l'hôte garde toujours la connexion du « hello » le plus récent (le relais est plus lent que le direct).
+      this.helloN = Math.max(this.helloN + 1, Date.now());
+      conn.send({ t: 'hello', pid: this.me.pid, name: this.me.name, n: this.helloN, ...(this.me.tv ? { tv: true } : {}) });
     });
     conn.on('data', (m) => {
+      if (conn._stale || this.dead) return;
       this.lastMsg = Date.now();
       if (!m || typeof m !== 'object') return;
+      if (m.t === 'welcome') this.adopt(conn);
+      if (conn !== this.conn) return; // pas (encore) la connexion en service
       this.hostAway = m.t === 'away';
       if (m.t === 'welcome') {
         this.welcomed = true; this.attempts = 0; this.lostAt = 0;
         this.onStatus('online');
-        if (this.firstResolve) { this.firstResolve(m); this.firstResolve = null; }
+        if (this.firstResolve) { this.firstResolve(m); this.firstResolve = null; this.firstReject = null; }
       }
       if (m.t === 'bye') { this.byeReason = m.reason; }
       if (m.t === 'away') {
@@ -758,14 +825,65 @@ class Client {
       this.deliver(m);
     });
     conn.on('close', () => {
-      clearTimeout(timeout);
-      if (conn._stale || this.conn !== conn || this.dead) return;
+      clearTimeout(conn._t);
+      if (conn._stale || this.dead) return;
+      if (conn !== this.conn) { this.giveUp(conn, { type: kind === 'relay' ? 'relay' : 'webrtc' }); return; }
       if (this.byeReason) this.onStatus('closed', this.byeReason);
-      else if (!this.welcomed) relay ? this.fail({ type: 'relay' }) : this.toRelay();
-      else this.lost();
+      else if (this.welcomed) this.lost();
+      else this.settle();
     });
     conn.on('error', () => { /* géré par close */ });
   }
+
+  /** L'hôte a accueilli cette connexion : elle passe en service (la précédente, s'il y en a une, est refermée). */
+  adopt(conn) {
+    if (conn === this.conn) return;
+    // Un relais accueilli alors qu'on est déjà en direct (ne devrait pas arriver) : on le laisse.
+    if (conn.relay && this.conn && !this.conn.relay && this.conn.open) { this.giveUp(conn); return; }
+    this.tries.delete(conn);
+    clearTimeout(conn._t);
+    const old = this.conn;
+    this.conn = conn;
+    if (old) { old._stale = true; setTimeout(() => { try { old.close(); } catch { /* */ } }, 500); }
+    // En direct : le relais encore en attente ne sert plus.
+    if (!conn.relay) for (const c of [...this.tries]) if (c._kind === 'relay') { this.tries.delete(c); c._stale = true; try { c.close(); } catch { /* */ } }
+    console.info(conn.relay ? 'Connexion par le relais.' : old ? 'Connexion directe établie : on quitte le relais.' : 'Connexion directe établie.');
+    if (conn.relay) this.closeFast(); else this.openFast();
+  }
+
+  /** Canal rapide (non ordonné) pour les commandes des jeux en temps réel, ouvert une fois en direct. */
+  openFast() {
+    if (this.dead || !this.peer || this.peer.destroyed || this.peer.disconnected || this.fastTry || (this.fast && this.fast.open)) return;
+    let f;
+    try { f = this.peer.connect(CONFIG.idPrefix + this.code, { reliable: false, serialization: 'json', metadata: { fast: this.me.pid } }); } catch { return; }
+    if (!f) return;
+    this.fastTry = f;
+    const t = setTimeout(() => { if (!f.open) { try { f.close(); } catch { /* */ } } }, 15000);
+    f.on('open', () => {
+      clearTimeout(t);
+      if (this.dead || this.fastTry !== f) { try { f.close(); } catch { /* */ } return; }
+      this.fast = f;
+      console.info('Canal rapide ouvert (commandes des manettes).');
+    });
+    f.on('close', () => { clearTimeout(t); if (this.fast === f) this.fast = null; if (this.fastTry === f) this.fastTry = null; });
+    f.on('error', () => { /* géré par close */ });
+  }
+
+  closeFast() {
+    const f = this.fastTry || this.fast;
+    this.fast = null; this.fastTry = null;
+    if (f) { try { f.close(); } catch { /* */ } }
+  }
+
+  /** Commande de jeu en temps réel : par le canal rapide s'il est ouvert, sinon comme d'habitude. */
+  sendFast(a) {
+    const f = this.fast;
+    if (f && f.open && this.conn && !this.conn.relay && this.conn.open) { try { f.send({ t: 'act', a }); return true; } catch { /* */ } }
+    if (this.conn && this.conn.open) { try { this.conn.send({ t: 'act', a }); return true; } catch { /* */ } }
+    return false;
+  }
+
+  get rapide() { return !!(this.fast && this.fast.open && this.conn && !this.conn.relay); }
 
   fail(e) {
     if (this.firstReject) { this.firstReject(e); this.firstReject = null; this.destroy(); }
@@ -787,13 +905,11 @@ class Client {
       this.onStatus('closed', `L'hôte ne répond plus. S'il reprend la partie, tu pourras la rejoindre avec le code ${this.code} : tu retrouveras tes points.`, true);
       return;
     }
-    // La connexion directe ne revient pas : l'hôte n'est peut-être plus joignable qu'en relais (partie reprise).
-    if (!this.useRelay && this.attempts >= 2) this.useRelay = true;
     this.onStatus('reconnecting');
     this.rt = setTimeout(() => {
       this.rt = null;
       if (this.dead) return;
-      try { if (this.peer && !this.useRelay && this.peer.disconnected) this.peer.reconnect(); } catch { /* */ }
+      try { if (this.peer && this.peer.disconnected && !this.peer.destroyed) this.peer.reconnect(); } catch { /* */ }
       this.open();
     }, Math.min(1000 * this.attempts, 5000));
   }
@@ -811,6 +927,9 @@ class Client {
     clearTimeout(this.checkT);
     document.removeEventListener('visibilitychange', this.onVis);
     window.removeEventListener('online', this.onOnline);
+    for (const c of this.tries) { clearTimeout(c._t); try { c.close(); } catch { /* */ } }
+    this.tries.clear();
+    this.closeFast();
     // On part exprès : l'hôte le sait tout de suite (sinon il attendrait notre retour quelques secondes).
     try { if (this.conn && this.conn.open) this.conn.send({ t: 'leave' }); } catch { /* */ }
     try { this.conn && this.conn.close(); } catch { /* */ }
@@ -1027,24 +1146,28 @@ export function start(ctx) {
     // Déjà venu dans cette partie avec ce téléphone : même identifiant, l'hôte nous rend notre place.
     const seat = !tvMode && loadSeat(code);
     if (seat) me.pid = seat.pid;
+    let client = null;
     try {
       const games = loadGames();
       games.catch(() => { /* attendu plus bas */ });
-      let peer = null;
-      // Serveur de connexion directe lent (plus de 4 s) : on passe directement par le relais.
-      try {
-        const r = await quickPeer(await getPeer(), null);
-        peer = r.peer || null;
-        if (r.late) r.late.then((p) => { try { p.destroy(); } catch { /* */ } }, () => { /* */ });
-      } catch (e) { console.warn('PeerJS indisponible, relais seul', e && e.type); }
-      await games;
+      // Messages arrivés avant la fin du chargement des jeux : gardés, puis livrés dans l'ordre.
+      let ready = false;
+      const early = [];
       isHost = false;
-      net = new Client(peer, code, me, (m) => onMessage(m), onStatus);
-      await net.connect();
+      // Connexion tout de suite par le relais ; le serveur PeerJS (connexion directe) est contacté en même temps,
+      // sans l'attendre : si la connexion directe s'ouvre ensuite, le téléphone passe dessus tout seul.
+      client = net = new Client(null, code, me, (m) => { if (ready) onMessage(m); else early.push(m); }, onStatus);
+      getPeer().then((Peer) => openPeer(Peer, null)).then(
+        (p) => { if (net === client && !client.dead) client.setPeer(p); else { try { p.destroy(); } catch { /* */ } } },
+        (e) => console.warn('PeerJS indisponible, relais seul', e && e.type));
+      await Promise.all([client.connect(), games]);
+      ready = true;
+      for (const m of early.splice(0)) onMessage(m);
       ctx.setGuard(tvMode ? 'Quitter l\'écran télé ?' : 'Quitter la partie ?');
     } catch (e) {
       console.warn(e);
-      net = null;
+      if (client && !client.dead) client.destroy();
+      if (net === client) net = null;
       entry(errText(e));
     }
   }
@@ -1168,6 +1291,9 @@ export function start(ctx) {
     get me() { return me.pid; },
     get isHost() { return isLeader(); }, // le chef a les boutons « hôte » des jeux (en TV Mode, ce n'est pas l'appareil hôte)
     send,
+    // Commandes en temps réel (manette) : canal rapide non ordonné si le téléphone est en direct, sinon comme send.
+    vite: (a) => { if (net) { if (net.sendFast) net.sendFast(a); else net.send(a); } },
+    rapide: () => !!(net && net.rapide),
     now: () => Date.now() + offset,
     get room() { return room; },
     nameOf: (pid) => (room && room.players.find((p) => p.pid === pid)?.name) || '?',

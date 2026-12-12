@@ -48,7 +48,9 @@ run(async () => {
   check(true, `Bob et Chloé ont rejoint la partie ${code} par le relais`);
 
   // ---- 1. Chiffrement : rien de lisible ne passe par le relais ----
-  const leaks = broker.stats.payloads.filter((t) => /Bob|Chlo|Alice|"state"|"hello"|"players"/.test(t));
+  // Le texte chiffré (base64 au hasard) peut contenir « Bob » par hasard : on ne regarde que ce qui est en clair.
+  const clair = (t) => { try { const m = JSON.parse(t); if (m && m.t === 'e') { delete m.d; delete m.i; } return JSON.stringify(m); } catch { return t; } };
+  const leaks = broker.stats.payloads.map(clair).filter((t) => /Bob|Chlo|Alice|"state"|"hello"|"players"/.test(t));
   const enc = broker.stats.payloads.filter((t) => /"t":"e"/.test(t)).length;
   check(enc > 3 && !leaks.length, `relais : ${enc} messages chiffrés, aucun prénom ni état lisible`, leaks.slice(0, 2));
 

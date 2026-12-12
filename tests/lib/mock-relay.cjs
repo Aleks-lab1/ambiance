@@ -43,24 +43,63 @@ function makeBroker({ down } = {}) {
   return { handle, stats, kill };
 }
 
-/** Navigateur + fabrique de « téléphones » reliés au faux relais. */
+/**
+ * Faux serveur PeerJS (signalisation seulement, via route / routeWebSocket de Playwright) : les connexions directes
+ * WebRTC passent alors vraiment entre les onglets (Chromium, adresses locales). Option `peer: true` de relayWorld.
+ */
+function makePeerServer({ delay = 0 } = {}) {
+  const clients = new Map(); // id -> ws
+  const stats = { offers: 0, expire: 0 };
+  let n = 0;
+  async function http(route) {
+    const u = route.request().url();
+    const headers = { 'access-control-allow-origin': '*' };
+    if (delay) await new Promise((ok) => setTimeout(ok, delay)); // serveur PeerJS lent
+    if (/\/id(\?|$)/.test(u)) return route.fulfill({ status: 200, contentType: 'text/plain', headers, body: 'auto-' + (++n) + '-' + Math.random().toString(36).slice(2, 8) });
+    return route.fulfill({ status: 200, contentType: 'application/json', headers, body: '[]' });
+  }
+  function ws(w) {
+    const id = new URL(w.url()).searchParams.get('id');
+    if (!id || clients.has(id)) { w.send(JSON.stringify({ type: 'ID-TAKEN', payload: { msg: 'ID is taken' } })); w.close(); return; }
+    clients.set(id, w);
+    w.send(JSON.stringify({ type: 'OPEN' }));
+    w.onMessage((m) => {
+      let x; try { x = JSON.parse(String(m)); } catch { return; }
+      if (!x || !x.dst || x.type === 'HEARTBEAT') return;
+      if (x.type === 'OFFER') stats.offers++;
+      const d = clients.get(x.dst);
+      if (d) d.send(JSON.stringify({ ...x, src: id }));
+      else if (x.type === 'OFFER') { stats.expire++; w.send(JSON.stringify({ type: 'EXPIRE', src: x.dst, dst: id })); }
+    });
+    w.onClose(() => { if (clients.get(id) === w) clients.delete(id); });
+  }
+  return { http, ws, stats, clients };
+}
+
+/** Navigateur + fabrique de « téléphones » reliés au faux relais (et au faux serveur PeerJS avec `peer: true`). */
 async function relayWorld(opts = {}) {
   const browser = await chromium.launch();
   const broker = makeBroker(opts);
   const errors = [];
+  const peerServer = opts.peer ? makePeerServer({ delay: opts.peerDelay }) : null;
   // ctxOpts : pour un autre appareil, ex. un écran télé { viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false }.
   async function phone(ctxOpts = {}) {
     const ctx = await browser.newContext({ ...devices['iPhone 13'], serviceWorkers: 'block', ...ctxOpts });
     await serveRepo(ctx);
-    await ctx.route(/peerjs\.com/, (r) => r.abort());
-    await ctx.routeWebSocket(/peerjs\.com/, (ws) => ws.close());
+    if (peerServer) {
+      await ctx.route(/peerjs\.com/, peerServer.http);
+      await ctx.routeWebSocket(/peerjs\.com/, peerServer.ws);
+    } else {
+      await ctx.route(/peerjs\.com/, (r) => r.abort());
+      await ctx.routeWebSocket(/peerjs\.com/, (ws) => ws.close());
+    }
     await ctx.routeWebSocket(BROKER_RE, broker.handle);
     const page = await ctx.newPage();
     collectErrors(page, errors);
     await page.addInitScript((s) => { try { localStorage.setItem('ambiance:settings', JSON.stringify(s)); } catch {} }, SETTINGS);
     return page;
   }
-  return { browser, phone, broker, errors };
+  return { browser, phone, broker, errors, peerServer };
 }
 
-module.exports = { makeBroker, relayWorld, BROKER_RE };
+module.exports = { makeBroker, makePeerServer, relayWorld, BROKER_RE };

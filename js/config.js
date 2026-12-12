@@ -24,7 +24,7 @@ export const CONFIG = {
     'wss://test.mosquitto.org:8081/mqtt',
   ],
   relayPrefix: 'ambiance-soiree-v1',
-  directTimeout: 8000,     // ms avant de basculer sur le relais si la connexion directe ne s'établit pas
+  directTimeout: 15000,    // ms laissées à la connexion directe, essayée en même temps que le relais (elle le remplace si elle s'ouvre)
   hostWait: 5 * 60 * 1000, // ms pendant lesquelles un joueur attend l'hôte disparu (téléphone verrouillé, partie reprise…)
   rejoinGrace: 45000,      // ms laissées aux joueurs pour revenir quand l'hôte reprend une partie enregistrée
   iceServers: [

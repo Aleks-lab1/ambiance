@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = 'b9c359cbd6';
+const VERSION = '5428e6e524';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-ab26b56804';
@@ -26,7 +26,7 @@ const ASSETS = {
   "./js/bonmot-core.js": "84d6a873785fd56d",
   "./js/canvas.js": "1f2250f9b192dca1",
   "./js/common.js": "4275e6929e28256e",
-  "./js/config.js": "1b51ceb73c4e7769",
+  "./js/config.js": "fcb0ef8f5fb2c6c0",
   "./js/css.js": "4a246cfe212ebe24",
   "./js/data/action.js": "d902c2ef673ac572",
   "./js/data/anagrammes.js": "5c83de79c3496a8a",
@@ -129,16 +129,16 @@ const ASSETS = {
   "./js/online/kit.js": "24ec1f0edf13195f",
   "./js/online/live.js": "32ab6728a1377530",
   "./js/online/loupmuet.js": "31dfcb2d385efc3b",
-  "./js/online/manette.js": "6ec923d4e57ecf3e",
+  "./js/online/manette.js": "8b105768d165419f",
   "./js/online/menteur.js": "d77005196991fc1c",
   "./js/online/mots.js": "4347077544c9d870",
   "./js/online/oral.js": "9b3f0addfe32b6bb",
   "./js/online/paquet.js": "94b27a04d8c9bfe0",
   "./js/online/plateau.js": "aa3901133a3d5660",
   "./js/online/race.js": "aae9af17c9c09d89",
-  "./js/online/radeaux.js": "0f460c46070ac061",
-  "./js/online/relay.js": "13bff5eff7be509e",
-  "./js/online/room.js": "13282768af7e9dfd",
+  "./js/online/radeaux.js": "96a27b32f1514412",
+  "./js/online/relay.js": "5cac07f5616c5da2",
+  "./js/online/room.js": "ce649286e5fd091c",
   "./js/online/save.js": "9895c36e88684304",
   "./js/online/soiree.js": "95d8caeba4b215e5",
   "./js/online/telephone.js": "ac9aa925d0ec43f3",
@@ -176,7 +176,7 @@ const ASSETS = {
   "./js/radeau/transport.js": "878ec3322a1b9f65",
   "./js/radeau/ui.js": "f4a8407368080620",
   "./js/radeaux-art.js": "39d76a44cef25020",
-  "./js/radeaux-core.js": "f6855cd256baa986",
+  "./js/radeaux-core.js": "78c2a3c9e3ffa913",
   "./js/rangees.js": "878855bbc7900dfb",
   "./js/sfx.js": "d27250b16342fe29",
   "./js/silent.js": "759b89dbc2de6373",

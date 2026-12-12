@@ -348,55 +348,73 @@ export class RelayHub {
 
 // Côté joueur : se connecte à l'hôte par le relais (premier serveur où l'hôte répond).
 export function relayConnect(code) {
-  const cid = rid() + rid();
-  const conn = new RelayConn(null, null, { c: cid });
+  const conn = new RelayConn(null, null, { c: rid() + rid() });
   conn.close = () => {
     const mq = conn.mq;
+    const cid = conn.head.c;
     if (mq) conn.later(() => { mq.publish(base(code) + '/h', JSON.stringify({ c: cid, t: 'x' })); setTimeout(() => mq.close(), 300); });
     conn.closeLocal();
   };
+  // Tous les serveurs relais en même temps (avant : l'un après l'autre, jusqu'à 11 s perdues par serveur
+  // injoignable). Un identifiant par serveur ; le premier où l'hôte répond gagne, les autres sont refermés.
   (async () => {
     const keys = await newKeys();
-    for (const url of brokers()) {
-      if (conn.closedOnce) return;
-      const mq = new Mqtt(url);
-      try { await mq.connect(5000); } catch { continue; }
-      let knock = null;
-      const ok = await new Promise((resolve) => {
-        const t = setTimeout(() => resolve(false), 6000);
-        let answered = false;
-        mq.subscribe(base(code) + '/c/' + cid, async (txt) => {
-          let m; try { m = JSON.parse(txt); } catch { return; }
-          if (m.t === 'ok') {
-            if (answered) return; // réponse répétée (on a frappé plusieurs fois)
-            answered = true;
-            clearTimeout(t);
-            if (keys && typeof m.k === 'string') {
-              try { conn.cipher = cipher(await sharedKey(keys, m.k, code + '/' + cid)); } catch { resolve(false); return; }
+    const list = brokers();
+    let left = list.length;
+    let won = false;
+    const lose = () => { if (--left === 0 && !won) { conn.emit('error', { type: 'relay' }); conn.closeLocal(); } };
+    if (!left) { left = 1; lose(); return; }
+    for (const url of list) {
+      (async () => {
+        const cid = rid() + rid();
+        const mq = new Mqtt(url);
+        try { await mq.connect(5000); } catch { lose(); return; }
+        if (won || conn.closedOnce) { mq.close(); lose(); return; }
+        let knock = null;
+        let ciph = null;
+        const ok = await new Promise((resolve) => {
+          const t = setTimeout(() => resolve(false), 8000);
+          let answered = false;
+          mq.subscribe(base(code) + '/c/' + cid, async (txt) => {
+            let m; try { m = JSON.parse(txt); } catch { return; }
+            if (m.t === 'ok') {
+              if (answered) return; // réponse répétée (on a frappé plusieurs fois)
+              answered = true;
+              clearTimeout(t);
+              if (keys && typeof m.k === 'string') {
+                try { ciph = cipher(await sharedKey(keys, m.k, code + '/' + cid)); } catch { resolve(false); return; }
+              }
+              resolve(true);
+              return;
             }
-            resolve(true);
-            return;
-          }
-          if (!conn.open) return;
-          if (m.t === 'x') conn.closeLocal(); else conn.receive(m);
+            if (!conn.open || conn.mq !== mq) return;
+            if (m.t === 'x') conn.closeLocal(); else conn.receive(m);
+          });
+          // On frappe à la porte (après la prise en compte de l'abonnement), puis toutes les 2 s : un hôte qui
+          // revient (partie reprise) n'entend que les demandes faites après son retour.
+          const hello = JSON.stringify({ c: cid, t: 'open', ...(keys ? { k: keys.pub } : {}) });
+          setTimeout(() => { if (!answered) mq.publish(base(code) + '/h', hello); }, 250);
+          knock = setInterval(() => { if (!answered) mq.publish(base(code) + '/h', hello); }, 2000);
         });
-        // On frappe à la porte (après la prise en compte de l'abonnement), puis toutes les 2 s : un hôte qui
-        // revient (partie reprise) n'entend que les demandes faites après son retour.
-        const hello = JSON.stringify({ c: cid, t: 'open', ...(keys ? { k: keys.pub } : {}) });
-        setTimeout(() => { if (!answered) mq.publish(base(code) + '/h', hello); }, 250);
-        knock = setInterval(() => { if (!answered) mq.publish(base(code) + '/h', hello); }, 2000);
-      });
-      clearInterval(knock);
-      if (!ok || conn.closedOnce) { mq.close(); continue; }
-      conn.mq = mq;
-      conn.topicOut = base(code) + '/h';
-      mq.onclose = () => conn.closeLocal();
-      conn.open = true;
-      conn.emit('open');
-      return;
+        clearInterval(knock);
+        if (!ok || won || conn.closedOnce) {
+          // Perdant : l'hôte oublie cette demande.
+          if (ok) mq.publish(base(code) + '/h', JSON.stringify({ c: cid, t: 'x' }));
+          setTimeout(() => mq.close(), ok ? 300 : 0);
+          lose();
+          return;
+        }
+        won = true;
+        conn.head = { c: cid };
+        conn.cipher = ciph;
+        conn.mq = mq;
+        conn.server = url;
+        conn.topicOut = base(code) + '/h';
+        mq.onclose = () => { if (conn.mq === mq) conn.closeLocal(); };
+        conn.open = true;
+        conn.emit('open');
+      })();
     }
-    conn.emit('error', { type: 'relay' });
-    conn.closeLocal();
   })();
   return conn;
 }

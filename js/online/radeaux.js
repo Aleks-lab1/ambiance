@@ -97,7 +97,11 @@ export const radeauxOnline = {
       // pas de physique compte quand même).
       if (!s.world || equipeDe(s, pid) < 0) return false;
       const x = Math.max(-1, Math.min(1, Number(a.x) || 0)), n = Math.max(0, Math.min(1e6, Math.floor(Number(a.n) || 0)));
-      s.input[pid] = { x, p: !!a.p, n, at: s.world.t };
+      // q : numéro d'envoi. Par le canal rapide, les messages peuvent arriver dans le désordre : un plus ancien
+      // que le dernier reçu est ignoré (sinon un « Péter » déjà relâché reviendrait).
+      const q = Number(a.q), avant = s.input[pid];
+      if (Number.isFinite(q) && avant && avant.q != null && q <= avant.q && q > avant.q - 1e7) return false;
+      s.input[pid] = { x, p: !!a.p, n: Math.max(n, avant && avant.n || 0), at: s.world.t, q: Number.isFinite(q) ? q : null };
       return false;
     }
     if (s.phase !== 'equipes' || !isChef(room, pid)) return false;
@@ -252,16 +256,20 @@ export const radeauxOnline = {
 
     let view = null, lastMsg = 0, ended = '', hippo = -1, jauge = 0, bloque = false, faceK = -1, phaseVue = '';
     let x = 0, p = false, n = 0, sentAt = 0, sendT = null, lastSent = '';
+    let q = Date.now(); // numéro d'envoi qui ne fait que monter (même après un rechargement de la page)
     const playing = () => view && view.me && (view.phase === 'ready' || view.phase === 'course') && !(view.lane && view.lane.fin != null);
     const envoyer = (vite = false) => {
       const cle = `${x},${p ? 1 : 0},${n}`;
       if (cle === lastSent && !vite) return;
       const t = performance.now();
-      // Au plus ~14 envois par seconde pour la glisse ; un appui ou un relâcher part tout de suite.
-      if (!vite && t - sentAt < 70) { if (!sendT) sendT = setTimeout(() => { sendT = null; envoyer(true); }, 70 - (t - sentAt)); return; }
+      // Glisse : au plus ~40 envois par seconde en direct (canal rapide), ~14 par le relais (serveurs publics) ;
+      // un appui ou un relâcher part toujours tout de suite.
+      const ecart = g.rapide && g.rapide() ? 25 : 70;
+      if (!vite && t - sentAt < ecart) { if (!sendT) sendT = setTimeout(() => { sendT = null; envoyer(true); }, ecart - (t - sentAt)); return; }
       clearTimeout(sendT); sendT = null;
       sentAt = t; lastSent = cle;
-      g.send({ type: 'c', x, p: p ? 1 : 0, n });
+      q = Math.max(q + 1, Date.now());
+      (g.vite || g.send)({ type: 'c', x, p: p ? 1 : 0, n, q });
     };
     // Tant qu'on tient une commande, on la redit chaque seconde (la télé relâche une manette sans nouvelles).
     const keep = setInterval(() => { if (x || p) envoyer(true); }, 1000);
@@ -367,7 +375,7 @@ export const radeauxOnline = {
       destroy() {
         clearInterval(keep); clearTimeout(sendT);
         m.destroy();
-        if (x || p) g.send({ type: 'c', x: 0, p: 0, n });
+        if (x || p) g.send({ type: 'c', x: 0, p: 0, n, q: Math.max(q + 1, Date.now()) });
       },
     };
   },

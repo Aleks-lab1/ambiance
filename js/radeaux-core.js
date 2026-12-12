@@ -346,7 +346,9 @@ export function pasRadeau(w, l, dt, cmd, go) {
   for (const j of l.joueurs) {
     const k = libre ? cmd(j.pid) : null;
     const x = k ? Math.max(-1, Math.min(1, k.x || 0)) : 0;
-    j.glisse = Math.abs(x) > J.zoneMorte ? x : 0;
+    // Pas de zone morte ici : la manette du téléphone a déjà la sienne (petite) et envoie une glisse progressive
+    // (un petit geste = une petite glisse). Avant, la zone morte du radeau 3D (0,2) s'ajoutait à la sienne.
+    j.glisse = Math.abs(x) >= 0.01 ? x : 0;
     if (j.glisse) j.angle = ecart(j.angle + ((J.vitesseGlisse * j.glisse) / J.place) * dt);
     const veut = !!(k && k.pete) && go;
     // Appui pas encore vu (appui court arrivé entre deux pas) : il pète au moins ce pas-ci.

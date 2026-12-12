@@ -13,7 +13,11 @@
 import { h, setText } from '../ui.js';
 import { buzz } from '../sfx.js';
 
-const ZONE_MORTE = 0.15; // part de la course de la boule sans effet, au milieu
+const ZONE_MORTE = 0.06; // part de la course de la boule sans effet, au milieu (petite : le joystick apparaît sous le pouce)
+// Réponse progressive : juste après la zone morte, l'animal glisse déjà un peu (MINI), puis de plus en plus vite
+// jusqu'au bord (courbe douce, GAMMA > 1 : plus de précision pour les petits gestes). Envoyé par pas de 0,02.
+const MINI = 0.08;
+const GAMMA = 1.2;
 const COURSE = 0.36;     // course de la boule de chaque côté, en part du diamètre du joystick
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -70,7 +74,8 @@ export function manette(g, o) {
     S.bx = clamp(X - S.cx, -S.R, S.R);
     demanderImage();
     const m = Math.abs(S.bx) / S.R;
-    xStick = m <= ZONE_MORTE ? 0 : Math.round(Math.sign(S.bx) * Math.min(1, (m - ZONE_MORTE) / (1 - ZONE_MORTE)) * 10) / 10;
+    const r = Math.min(1, (m - ZONE_MORTE) / (1 - ZONE_MORTE));
+    xStick = m <= ZONE_MORTE ? 0 : Math.sign(S.bx) * Math.round((MINI + (1 - MINI) * r ** GAMMA) * 50) / 50;
     majX();
   }
   gauche.addEventListener('pointerdown', (e) => {
