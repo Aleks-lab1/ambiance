@@ -1,5 +1,7 @@
 // Écran télé de bout en bout, par le faux relais en https (messages chiffrés) : 3 téléphones + 1 télé (1280 × 720).
 //  - la télé rejoint par #/tv/CODE : grand code + QR, les joueurs apparaissent ; elle n'est pas comptée comme joueur ;
+//  - chaque joueur a son personnage (couleur choisie sur son téléphone, réglage abîmé = couleur par défaut), au salon
+//    sur les téléphones et à la télé, petite tête dans le classement ;
 //  - Le Quiz : même question que sur les téléphones, 4 grandes réponses, puis qui a répondu quoi ;
 //  - Punchlines : rien de lisible pendant l'écriture, toutes les réponses au moment du vote, les auteurs à la fin ;
 //  - Je dessine : le dessin arrive à la télé, le mot reste caché ;
@@ -17,6 +19,9 @@ run(async () => {
   const host = await phone(), bob = await phone(), chloe = await phone();
   const tv = await phone({ viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
   await host.goto(URL); await W(host, 500);
+  // Personnages : Alice (l'hôte) ciel, Bob vert, Chloé un réglage abîmé (→ rouge, la couleur par défaut).
+  const persos = { Alice: '{"couleur":"ciel"}', Bob: '{"couleur":"vert"}', Chloé: '{"couleur":"noir"}' };
+  await host.evaluate((v) => localStorage.setItem('ambiance:perso', v), persos.Alice);
   await host.locator('.mode-card', { hasText: 'Online' }).click(); await W(host, 400);
   await host.getByPlaceholder('Ton prénom').fill('Alice');
   await host.getByRole('button', { name: 'Créer le salon' }).click();
@@ -32,6 +37,8 @@ run(async () => {
   check((await tv.locator('.tv-bigcode').innerText()).trim() === code && await tv.locator('.tv-bigqr svg').count() === 1, `télé : grand code ${code} et QR code pour rejoindre`);
   check(/#\/tv\//.test(tv.url()), 'télé : adresse #/tv/CODE (à recharger si besoin)', tv.url());
   for (const [p, n] of [[bob, 'Bob'], [chloe, 'Chloé']]) {
+    await p.goto(URL); await W(p, 200);
+    await p.evaluate((v) => localStorage.setItem('ambiance:perso', v), persos[n]);
     await p.goto(URL + '#/join/' + code);
     await p.getByPlaceholder('Ton prénom').fill(n);
     await p.getByRole('button', { name: 'Rejoindre le salon' }).click();
@@ -41,6 +48,21 @@ run(async () => {
   await W(host, 500);
   check(/1 écran télé branché/.test(await host.locator('.tv-hint').innerText()), 'hôte : « 📺 1 écran télé branché »');
   check((await host.locator('.topbar .pill').innerText()).trim() === '3' && await host.locator('.topbar .pill svg.ic').count() === 1 && (await host.locator('.lobby-players .lp').count()) === 3, 'la télé n\'est pas comptée comme joueur (3 joueurs)');
+  // Personnages : la couleur de chacun, chez tous et à la télé.
+  const couleurs = (p, sel) => p.evaluate((sel) => Object.fromEntries([...document.querySelectorAll(sel)].map((c) => [c.innerText.replace(/\s+/g, ' ').replace(/ ?toi$/i, '').trim(), c.querySelector('.perso-couleur')?.getAttribute('fill')])), sel);
+  const voulu = { Alice: '#45b8ff', Bob: '#5fce4b', 'Chloé': '#ef4647' };
+  await W(bob, 500);
+  const vus = { hôte: await couleurs(host, '.lobby-players .lp'), Bob: await couleurs(bob, '.lobby-players .lp'), télé: await couleurs(tv, '.tv-bubbles .tv-bubble') };
+  const bon = (v) => Object.keys(voulu).every((n) => Object.entries(v).some(([k, c]) => k.endsWith(n) && c === voulu[n]));
+  check(bon(vus.hôte) && bon(vus.Bob) && bon(vus.télé), 'salon : chaque joueur a son personnage à sa couleur (réglage abîmé de Chloé = rouge), sur les téléphones et à la télé', vus);
+  check(await bob.locator('.lobby-players .lp.moi').count() === 1 && /Bob/.test(await bob.locator('.lobby-players .lp.moi').innerText()) && /toi/i.test(await bob.locator('.lobby-players .lp.moi .pb-toi').innerText()), 'salon de Bob : son personnage est marqué « toi »');
+  check(await tv.locator('.tv-board .tv-row .tv-tete svg.perso').count() === 3, 'télé : petite tête du personnage de chaque joueur dans la liste de droite');
+  // Un vote met le salon à jour chez tous : les personnages restent les mêmes (leur animation ne repart pas).
+  const avant = await host.locator('.lobby-players .lp', { hasText: 'Bob' }).locator('svg.perso').elementHandle();
+  const avantTv = await tv.locator('.tv-bubbles .tv-bubble', { hasText: 'Bob' }).locator('svg.perso').elementHandle();
+  await salon.voter(chloe, 'Le Quiz'); await W(host, 600);
+  await salon.voter(chloe, 'Le Quiz'); await W(host, 600);
+  check(await avant.evaluate((e) => e.isConnected) && await avantTv.evaluate((e) => e.isConnected), 'salon : les personnages sont gardés d\'une mise à jour à l\'autre (téléphone et télé)');
 
   const launch = async (name) => {
     if (!(await host.locator('.sal-jeux').count())) {

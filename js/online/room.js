@@ -18,6 +18,8 @@ import { pack, unpack, shiftTimes, saveHost, loadHost, clearHost, saveSeat, load
 import { sfx, buzz } from '../sfx.js';
 import { createTvUi } from './tv.js';
 import { isSilent, setSilent, hiddenOnlineWhenSilent } from '../silent.js';
+import { lirePerso, nettoyerPerso } from '../perso.js';
+import { creerBande } from '../perso-bande.js';
 
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
 const makeCode = () => Array.from({ length: 4 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join('');
@@ -134,7 +136,7 @@ class Host {
     this.deliver = deliver; // livre un message à l'interface locale de l'hôte
     this.room = this.tvHost
       ? { code, host: null, pick: null, players: [], game: null, votes: {}, tvHost: true, silent: isSilent() }
-      : { code, host: me.pid, pick: null, players: [{ pid: me.pid, name: me.name, score: 0, on: true }], game: null, votes: {}, silent: isSilent() };
+      : { code, host: me.pid, pick: null, players: [{ pid: me.pid, name: me.name, score: 0, on: true, perso: nettoyerPerso(me.perso) }], game: null, votes: {}, silent: isSilent() };
     this.conns = new Map();
     this.tvs = new Map(); // écrans télé (pid → connexion) : ni joueurs, ni secrets, juste la vue publique
     this.mod = null;
@@ -191,7 +193,7 @@ class Host {
     r.code = this.code;
     if (this.self) r.host = this.self; // en TV Mode, le chef reste celui d'avant
     r.votes = r.votes || {};
-    for (const p of r.players) if (p.pid === this.self) p.on = true;
+    for (const p of r.players) if (p.pid === this.self) { p.on = true; p.perso = nettoyerPerso(this.me.perso); }
     this.room = r;
     // Les joueurs qui étaient là ont un moment pour revenir avant d'être comptés comme partis.
     this.graceUntil = Date.now() + (CONFIG.rejoinGrace || 45000);
@@ -306,6 +308,7 @@ class Host {
         if (!p.on) this.toastAll(`🔌 ${p.name} est de retour`, pid);
         p.on = true;
       }
+      p.perso = nettoyerPerso(m.perso); // son personnage (js/perso.js) : seulement des valeurs connues
       if (this.leaving.has(pid)) { clearTimeout(this.leaving.get(pid)); this.leaving.delete(pid); }
       const old = this.conns.get(pid);
       if (old && old !== conn) { old._replaced = true; try { old.close(); } catch { /* */ } }
@@ -572,7 +575,7 @@ class Host {
     const r = this.room;
     return {
       code: r.code, host: r.host, pick: r.pick, tvs: this.tvs.size, tvHost: !!r.tvHost, votes: r.votes || {}, silent: !!r.silent,
-      players: r.players.map((p) => ({ pid: p.pid, name: p.name, score: p.score, on: p.on })),
+      players: r.players.map((p) => ({ pid: p.pid, name: p.name, score: p.score, on: p.on, perso: p.perso })),
       game: r.game ? { type: r.game.type, settings: r.game.settings, v: this.mod.view(r, this.gs, pid) } : null,
     };
   }
@@ -589,7 +592,7 @@ class Host {
     }
     return {
       tv: true, code: r.code, host: r.host, pick: r.pick, tvs: this.tvs.size, tvHost: !!r.tvHost, votes: r.votes || {}, silent: !!r.silent,
-      players: r.players.map((p) => ({ pid: p.pid, name: p.name, score: p.score, on: p.on })),
+      players: r.players.map((p) => ({ pid: p.pid, name: p.name, score: p.score, on: p.on, perso: p.perso })),
       game: r.game ? { type: r.game.type, special: !!(this.mod && this.mod.tv), v } : null,
     };
   }
@@ -801,7 +804,7 @@ class Client {
       conn._hello = true;
       // n : l'hôte garde toujours la connexion du « hello » le plus récent (le relais est plus lent que le direct).
       this.helloN = Math.max(this.helloN + 1, Date.now());
-      conn.send({ t: 'hello', pid: this.me.pid, name: this.me.name, n: this.helloN, ...(this.me.tv ? { tv: true } : {}) });
+      conn.send({ t: 'hello', pid: this.me.pid, name: this.me.name, n: this.helloN, ...(this.me.tv ? { tv: true } : { perso: this.me.perso }) });
     });
     conn.on('data', (m) => {
       if (conn._stale || this.dead) return;
@@ -944,7 +947,7 @@ export function start(ctx) {
   const { root, opts } = ctx;
   // Écran télé : rejoint la partie comme un écran (pas comme un joueur), affiche la vue publique en grand.
   const tvMode = !!opts.tv;
-  const me = tvMode ? { pid: tvPid(), name: 'Écran télé', tv: true } : { pid: myPid(), name: getName() };
+  const me = tvMode ? { pid: tvPid(), name: 'Écran télé', tv: true } : { pid: myPid(), name: getName(), perso: lirePerso() };
   let tvUi = null;
   let tvHostMode = false; // cet appareil est la télé du TV Mode et fait tourner la partie
   const asTv = () => { tvHostMode = true; Object.assign(me, { pid: tvPid(), name: 'Écran télé', tv: true }); };
@@ -1416,7 +1419,9 @@ export function start(ctx) {
       const inTv = !!room.tvHost;
       const tvLine = h('p', { class: 'muted small center tv-hint' });
       const code = isHost && !inTv ? h('div', { class: 'sal-code' }) : null;
-      const players = h('div', { class: 'lobby-players' });
+      // Joueurs : chacun avec son personnage (js/perso-bande.js), gardé d'une mise à jour à l'autre.
+      const bande = creerBande({ classe: 'lobby-players', classeCase: 'lp' });
+      const players = bande.el;
       const info = h('p', { class: 'pick-info' });
       const demandes = h('section', { class: 'rg-rangee small sal-demandes hidden' });
       const rows = h('div', { class: 'rg-rows sal-jeux' });
@@ -1431,7 +1436,7 @@ export function start(ctx) {
         h('div', { class: 'section-title' }, lead ? '🎮 Choisis le jeu' : '🗳️ Vote pour ton jeu'),
         silentBox, info, demandes, rows, bar,
       ].filter(Boolean));
-      lobby = { lead, code, codeKey: '', players, info, demandes, topWrap: null, top: new Map(), rows, entries: [], silentShown: null, bar, tvLine, silentBox, silentSw };
+      lobby = { lead, code, codeKey: '', players, bande, info, demandes, topWrap: null, top: new Map(), rows, entries: [], silentShown: null, bar, tvLine, silentBox, silentSw };
       renderRows();
     }
     // Code du salon : grand avec le QR code, puis replié en bandeau quand les joueurs sont là.
@@ -1447,14 +1452,24 @@ export function start(ctx) {
     lobby.tvLine.replaceChildren(...(room.tvs
       ? [`📺 ${room.tvs} écran${room.tvs > 1 ? 's' : ''} télé branché${room.tvs > 1 ? 's' : ''}`]
       : ['📺 Une télé ? Ambiance → ', h('b', null, 'TV Mode'), ' → Afficher un salon déjà créé → code ', h('b', null, room.code)]));
-    // joueurs
-    lobby.players.replaceChildren(...room.players.map((p) => h('span', { class: 'lp' + (p.on ? '' : ' off') },
-      pastille(p.pid, 'sm'),
-      (p.pid === room.host ? '👑 ' : '') + p.name + (p.pid === me.pid ? ' (toi)' : ''),
-      lead && p.pid !== me.pid ? h('button', {
-        class: 'kick', 'aria-label': 'Retirer ' + p.name,
-        onclick: async () => { if (await confirmBox(`Retirer ${p.name} de la partie ?`)) send({ type: 'kick', pid: p.pid }); },
-      }, '✕') : null)));
+    // Joueurs : leur personnage, puis leur pastille (initiale, même couleur que sur les votes) et leur prénom.
+    lobby.bande.maj(room.players.map((p, i) => {
+      const kick = lead && p.pid !== me.pid;
+      const moi = p.pid === me.pid;
+      return {
+        pid: p.pid, perso: p.perso, off: !p.on, moi,
+        cle: [p.name, p.pid === room.host, i, kick, moi].join('|'),
+        libelle: () => [
+          pastille(p.pid, 'sm'),
+          h('span', { class: 'pb-txt' }, (p.pid === room.host ? '👑 ' : '') + p.name),
+          moi ? h('span', { class: 'pb-toi' }, 'toi') : null,
+          kick ? h('button', {
+            class: 'kick', 'aria-label': 'Retirer ' + p.name,
+            onclick: async () => { if (await confirmBox(`Retirer ${p.name} de la partie ?`)) send({ type: 'kick', pid: p.pid }); },
+          }, '✕') : null,
+        ].filter(Boolean),
+      };
+    }));
     if (room.players.length > prevCount && prevCount) { sfx.pop(); buzz(20); }
     updatePicker();
   }

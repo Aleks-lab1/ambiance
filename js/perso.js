@@ -30,13 +30,16 @@ export function couleurPerso(id) {
 /** Le personnage du joueur, gardé dans le téléphone (clé « perso ») : { couleur }. Une valeur inconnue ou abîmée donne
  * le personnage par défaut (jamais de plantage). */
 export function lirePerso() {
-  const p = get('perso', null);
-  const c = p && typeof p === 'object' && COULEURS_PERSO.find((x) => x.id === p.couleur);
-  return { couleur: c ? c.id : COULEURS_PERSO[0].id };
+  return nettoyerPerso(get('perso', null));
 }
 export function ecrirePerso(p) {
-  const c = COULEURS_PERSO.find((x) => x.id === p?.couleur);
-  set('perso', { couleur: c ? c.id : COULEURS_PERSO[0].id });
+  set('perso', nettoyerPerso(p));
+}
+/** Personnage reçu d'ailleurs (autre joueur, partie enregistrée…) : seulement des valeurs connues, sinon celui par
+ * défaut. Toujours un objet neuf, sans autre champ. */
+export function nettoyerPerso(p) {
+  const c = p && typeof p === 'object' && COULEURS_PERSO.find((x) => x.id === p.couleur);
+  return { couleur: c ? c.id : COULEURS_PERSO[0].id };
 }
 
 const HAUT = 30; // place gardée au-dessus de la tête pour le saut (unités du dessin)
@@ -59,7 +62,8 @@ function svgEl(tag, attrs = {}, ...kids) {
  * Crée un personnage. Options : couleur (#rrggbb), saut (place pour sauter au-dessus de la tête, oui par défaut),
  * toucher (sauter quand on le touche, oui par défaut), vivant (animé, oui par défaut), ombre (ombre au sol, qui
  * rapetisse quand il saute), tete (cadré sur la tête seulement : petit bouton rond).
- * Renvoie { el, couleur(c), sauter(), regarder(dx, dy) (vecteur de -1 à 1, null = il regarde seul), destroy() }.
+ * Renvoie { el, couleur(c), sauter(), regarder(dx, dy) (vecteur de -1 à 1, null = il regarde seul),
+ * dormir(oui) (yeux fermés, respiration lente : joueur déconnecté), destroy() }.
  */
 export function creerPerso({ couleur = PERSO.rouge, saut = true, toucher = true, vivant = true, ombre = false, tete = false } = {}) {
   const calme = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -96,7 +100,7 @@ export function creerPerso({ couleur = PERSO.rouge, saut = true, toucher = true,
   let hp = 0, vhp = 0; // hauteur des pieds (suivent le corps avec un peu de retard)
   let t = 0, clin = 0, prochainClin = 1.5 + Math.random() * 2, content = 0;
   let regard = null, balade = null, prochaineBalade = 2 + Math.random() * 2;
-  let ferme = false, raf = 0, vu = false, dernier = 0, fini = false;
+  let ferme = false, raf = 0, vu = false, dernier = 0, fini = false, dort = false;
 
   function peindre() {
     const sx = 1 + (1 - sy) * 0.7;
@@ -112,7 +116,7 @@ export function creerPerso({ couleur = PERSO.rouge, saut = true, toucher = true,
       sol.setAttribute('transform', `translate(${PERSO.milieuCorps} 0) scale(${k * sx} ${k}) translate(${-PERSO.milieuCorps} 0)`);
       sol.setAttribute('opacity', String(0.4 + 0.6 * k));
     }
-    const f = clin > 0 || content > 0;
+    const f = clin > 0 || content > 0 || dort;
     if (f !== ferme) {
       ferme = f;
       for (const o of yeux) {
@@ -130,7 +134,7 @@ export function creerPerso({ couleur = PERSO.rouge, saut = true, toucher = true,
       cible = 0.86;
       if (prep <= 0) { enLair = true; vh = Math.sqrt(2 * G * SAUT); vsy += 4.5; cible = 1; }
     } else {
-      cible = 1 + 0.012 * Math.sin(t * 2 * Math.PI / 2.8); // respiration
+      cible = dort ? 1 + 0.03 * Math.sin(t * 2 * Math.PI / 4.2) : 1 + 0.012 * Math.sin(t * 2 * Math.PI / 2.8); // respiration
     }
     if (enLair) {
       hy += vh * dt; vh -= G * dt;
@@ -216,6 +220,11 @@ export function creerPerso({ couleur = PERSO.rouge, saut = true, toucher = true,
       if (anime && !enLair && prep <= 0) { vsy -= 2.5; for (const o of yeux) o.vdy += 12; } // petit « boing »
     },
     sauter,
+    dormir(oui) {
+      if (dort === !!oui) return;
+      dort = !!oui;
+      if (!anime) peindre();
+    },
     regarder(dx, dy) {
       if (dx == null) { regard = null; return; }
       const d = Math.hypot(dx, dy);

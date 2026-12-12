@@ -9,6 +9,8 @@ import { gameColors } from '../themes.js';
 import { onlineGame } from './catalogue.js';
 import { tvEnd } from './kit.js';
 import { loadCss } from '../css.js';
+import { creerPerso, couleurPerso, nettoyerPerso } from '../perso.js';
+import { creerBande } from '../perso-bande.js';
 
 /**
  * g : { now(), joinUrl(code), qr(el, url) }.
@@ -40,6 +42,7 @@ export function createTvUi(root, g) {
   let generic = null;
   const shownScore = {}; // dernier score affiché, pour animer les points gagnés
   const pending = [];    // traits de dessin reçus avant le montage de l'écran
+  const tetes = new Map(); // pid → { couleur, el } : petite tête du personnage dans le classement (immobile)
 
   const nameOf = (pid) => (room && room.players.find((p) => p.pid === pid)?.name) || '?';
   const tvCtx = { now: () => g.now(), nameOf, get room() { return room; }, tv: true };
@@ -60,7 +63,9 @@ export function createTvUi(root, g) {
       const bigQr = h('div', { class: 'tv-bigqr' });
       const url = g.joinUrl(room.code);
       g.qr(bigQr, url);
-      lobby = { players: h('div', { class: 'tv-bubbles' }), next: h('div', { class: 'tv-next' }), votes: h('div', { class: 'tv-votes' }), seen: new Set() };
+      // Joueurs : chacun avec son personnage (js/perso-bande.js), gardé d'une mise à jour à l'autre.
+      const bande = creerBande({ classe: 'tv-bubbles', classeCase: 'tv-bubble' });
+      lobby = { bande, players: bande.el, next: h('div', { class: 'tv-next' }), votes: h('div', { class: 'tv-votes' }) };
       stage.append(
         h('div', { class: 'tv-invite' },
           h('div', { class: 'col' },
@@ -71,11 +76,11 @@ export function createTvUi(root, g) {
         lobby.next, lobby.players, lobby.votes);
     }
     const pl = room.players;
-    lobby.players.replaceChildren(...pl.map((p) => {
-      const fresh = !lobby.seen.has(p.pid);
-      lobby.seen.add(p.pid);
-      return h('span', { class: 'tv-bubble' + (p.on ? '' : ' off') + (fresh ? ' pop-in' : '') }, (p.pid === room.host ? '👑 ' : '') + p.name);
-    }));
+    lobby.bande.maj(pl.map((p) => ({
+      pid: p.pid, perso: p.perso, off: !p.on,
+      cle: p.name + '|' + (p.pid === room.host),
+      libelle: () => [h('span', { class: 'pb-txt' }, (p.pid === room.host ? '👑 ' : '') + p.name)],
+    })));
     const next = room.pick && onlineGame(room.pick);
     const chef = pl.find((p) => p.pid === room.host);
     lobby.next.replaceChildren(...(next
@@ -122,10 +127,23 @@ export function createTvUi(root, g) {
       shownScore[p.pid] = p.score;
       return h('div', { class: 'tv-row' + (p.on ? '' : ' off') },
         h('span', { class: 'rk' }, inGame ? String(i + 1) : (p.pid === room.host ? '👑' : '•')),
+        tete(p),
         h('span', { class: 'nm' }, p.name),
         inGame ? h('span', { class: 'sc' }, String(p.score)) : null,
         gain ? h('span', { class: 'gain' }, '+' + gain) : null);
     }));
+  }
+
+  // Petite tête immobile du personnage d'un joueur (gardée : refaite seulement si sa couleur change).
+  function tete(p) {
+    const coul = nettoyerPerso(p.perso).couleur;
+    let t = tetes.get(p.pid);
+    if (!t || t.couleur !== coul) {
+      const perso = creerPerso({ couleur: couleurPerso(coul), tete: true, saut: false, toucher: false, vivant: false });
+      t = { couleur: coul, el: h('span', { class: 'tv-tete', 'aria-hidden': 'true' }, perso.el) };
+      tetes.set(p.pid, t);
+    }
+    return t.el;
   }
 
   function shortUrl() { return (location.host + location.pathname).replace(/\/(index\.html)?$/, ''); }

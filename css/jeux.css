@@ -192,10 +192,33 @@ html.drawing-full, html.drawing-full body { overflow: hidden; }
 .room-code { font-size: 44px; font-weight: 900; letter-spacing: .2em; text-align: center; font-family: ui-monospace, monospace; }
 .qr { background: #fff; border-radius: 16px; padding: 10px; width: 170px; height: 170px; margin: 0 auto; }
 .qr svg, .qr img { width: 100%; height: 100%; display: block; }
-.lobby-players { display: flex; flex-wrap: wrap; gap: 8px; }
-.lp { background: var(--card2); border-radius: 999px; padding: 8px 14px; font-weight: 700; display: inline-flex; gap: 6px; align-items: center; }
-.lp.off { opacity: .45; }
-.lp .kick { border: 0; background: rgba(255, 255, 255, .12); border-radius: 50%; width: 24px; height: 24px; font-size: 13px; padding: 0; }
+/* Joueurs du salon : chacun avec son personnage (js/perso-bande.js), son prénom dessous, sa pastille (initiale, même
+   couleur que sur les votes) en haut à gauche ; « toi » ou ✕ (retirer, chez le chef) en haut à droite. */
+.lobby-players { display: flex; flex-wrap: wrap; gap: 4px 6px; justify-content: center; padding: 6px 4px 2px; border-radius: 22px; background: radial-gradient(120% 90% at 50% 100%, rgba(255, 255, 255, .55), rgba(255, 255, 255, .18) 70%); box-shadow: inset 0 0 0 1px var(--line); }
+.lp { position: relative; width: 74px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding-top: 6px; transition: opacity .3s; }
+.lp .pb-perso { position: relative; height: 74px; aspect-ratio: 74 / 218; }
+.lp .pb-perso .perso { position: relative; display: block; width: 100%; height: 100%; touch-action: manipulation; }
+.lp .pb-perso::before { content: ''; position: absolute; left: 50%; bottom: -3px; width: 40px; height: 8px; margin-left: -20px; border-radius: 50%; background: rgba(0, 0, 0, .13); }
+.lp .pb-nom { display: contents; }
+.lp .pb-txt { max-width: 100%; padding: 2px 8px; border-radius: 999px; background: var(--card2); font-weight: 800; font-size: 13px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lp.moi .pb-txt { background: linear-gradient(135deg, var(--g1), var(--g2)); color: #fff; }
+.lp .sal-av.sm { position: absolute; left: 6px; top: 4px; margin: 0; }
+.lp .pb-toi { position: absolute; right: 2px; top: 6px; padding: 1px 6px; border-radius: 999px; background: #fff; color: var(--ink, #222); font-size: 10.5px; font-weight: 900; text-transform: uppercase; letter-spacing: .04em; box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
+.lp .kick { position: absolute; right: 4px; top: 4px; border: 0; background: rgba(0, 0, 0, .12); color: inherit; border-radius: 50%; width: 22px; height: 22px; font-size: 12px; padding: 0; display: grid; place-items: center; }
+.lp.off { opacity: .5; }
+.lp.off .pb-perso { filter: saturate(.35); }
+/* Beaucoup de joueurs : des personnages plus petits (6 par rangée sur un iPhone). */
+.lobby-players:is([data-n="7"], [data-n="8"], [data-n="9"], [data-n="10"]) .lp { width: 60px; }
+.lobby-players:is([data-n="11"], [data-n="12"], [data-n="13"], [data-n="14"], [data-n="15"], [data-n="16"]) .lp { width: 54px; }
+.lobby-players:not([data-n="1"], [data-n="2"], [data-n="3"], [data-n="4"], [data-n="5"], [data-n="6"]) { gap: 2px 4px; }
+.lobby-players:not([data-n="1"], [data-n="2"], [data-n="3"], [data-n="4"], [data-n="5"], [data-n="6"]) .lp .pb-perso { height: 54px; }
+.lobby-players:not([data-n="1"], [data-n="2"], [data-n="3"], [data-n="4"], [data-n="5"], [data-n="6"]) .lp .pb-txt { font-size: 11px; padding: 1px 5px; }
+.lobby-players:not([data-n="1"], [data-n="2"], [data-n="3"], [data-n="4"], [data-n="5"], [data-n="6"]) .lp .sal-av.sm { left: 0; top: 2px; }
+.lobby-players:not([data-n="1"], [data-n="2"], [data-n="3"], [data-n="4"], [data-n="5"], [data-n="6"]) .lp :is(.kick, .pb-toi) { right: -2px; top: 2px; }
+/* Un nouveau venu tombe à sa place (puis saute, js/perso-bande.js). */
+.pb-case.arrive .pb-perso { animation: pb-tombe .42s cubic-bezier(.5, 0, .9, .5) both; }
+@keyframes pb-tombe { from { transform: translateY(-70px); opacity: 0; } 30% { opacity: 1; } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pb-case.arrive .pb-perso { animation: none; } }
 /* Salon : jeux en ligne illustrés (même image que l'accueil), 3 par ligne ; le chef choisit, les autres votent. */
 .game-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 @media (min-width: 560px) { .game-pick { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

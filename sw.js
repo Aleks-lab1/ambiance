@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '12ac086c8a';
+const VERSION = '403e81846f';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-ab26b56804';
@@ -8,10 +8,10 @@ const LIB_CACHE = 'ambiance-3d-6f15fc42f9';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
   "./": "b5038899a656542d",
-  "./css/jeux.css": "d881c5f990a86e33",
+  "./css/jeux.css": "42c017dc592eda17",
   "./css/radeau.css": "f0fb3913b0287db6",
   "./css/style.css": "40b6db7b87fb19ca",
-  "./css/tele.css": "0198d3a1c4ccc47c",
+  "./css/tele.css": "b7091cdaed5f186c",
   "./fonts/OFL.txt": "9bbd4f5f107895d5",
   "./fonts/fredoka-600.woff2": "b62f2898de150f01",
   "./fonts/fredoka-700.woff2": "ee61b48acab42fcf",
@@ -138,18 +138,19 @@ const ASSETS = {
   "./js/online/race.js": "aae9af17c9c09d89",
   "./js/online/radeaux.js": "96a27b32f1514412",
   "./js/online/relay.js": "5cac07f5616c5da2",
-  "./js/online/room.js": "ce649286e5fd091c",
+  "./js/online/room.js": "544079938124931d",
   "./js/online/save.js": "9895c36e88684304",
   "./js/online/soiree.js": "95d8caeba4b215e5",
   "./js/online/telephone.js": "ac9aa925d0ec43f3",
   "./js/online/tour.js": "fdf516ea7e9053ba",
-  "./js/online/tv.js": "a1bcdba270acb419",
+  "./js/online/tv.js": "2a0f4849b1c84984",
   "./js/online/unisson.js": "f693914965997b11",
   "./js/online/vote.js": "087e1a934c7a145c",
   "./js/online/write.js": "d19ab091390f24f9",
+  "./js/perso-bande.js": "ab39e5f6ca00885c",
   "./js/perso-data.js": "366c7e3b377aac23",
   "./js/perso-ecran.js": "74e45de676b1817c",
-  "./js/perso.js": "630038b297e0d4fe",
+  "./js/perso.js": "e9f20cad66c2c066",
   "./js/plateau-core.js": "3d62acbc16cf9d18",
   "./js/players.js": "296022148221adf1",
   "./js/podium.js": "21b0dd3bb4bb4463",
