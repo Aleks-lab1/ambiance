@@ -8,6 +8,7 @@ l'appli ni dans le service worker (`tests/` est exclu par `scripts/gen-sw.mjs`).
 | `bonmot.html` + `bonmot-demo.js` | Le Bon Mot en ligne : ce téléphone est le chef (il fait tourner la logique de l'hôte de `js/online/bonmot.js`) et joue contre 0 à 4 faux joueurs (débutants, moyens, forts) qui écrivent **lettre par lettre**, font de fausses pistes, proposent parfois un mot qui n'existe pas, choisissent la lettre de départ des chaînes. Si la page est dans un cadre, la vue télé (`G.tv`) est envoyée au cadre parent par `postMessage`. |
 | `tele.html` | L'écran télé de l'appli (`createTvUi` de `js/online/tv.js`) qui affiche la vue télé reçue du cadre parent. Seul le Bon Mot y est branché (`cat.onlineGame` de `js/online/catalogue.js`), pas tout le catalogue. |
 | `local.html` | Le Bon Mot sur un seul téléphone (`start` de `js/games/bonmot.js`), lancé comme le fait `openScreen` d'`app.js`, sans le reste de l'appli. « Créer une partie » demande au cadre parent l'onglet en ligne. |
+| `perso.html` | Personnage des joueurs (`js/perso.js`) : il saute quand on le touche, suit le doigt des yeux, choix de la couleur, et comparaison avec l'image d'origine (`scripts/perso/entier.webp`). |
 | `lanceur.html` | Page d'accueil du **lien de test privé** (artifact claude.ai) : onglets « En ligne + télé » (téléphone + télé côte à côte, il relaie la vue télé du téléphone vers `tele.html`) et « Sur un seul téléphone » (`local.html`). |
 
 La police Fredoka vient de Google Fonts dans ces pages (le dossier `fonts/` n'est pas publié dans le lien).

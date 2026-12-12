@@ -17,6 +17,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/radeaux-art.js` | La course des radeaux : dessin vu de dessus sur un canvas (`createPiste`, couleurs des équipes `EQUIPES`, `dessinerHippo`, `temps2`) |
 | `js/icons.js`, `js/icons-emoji.js`, `js/icons-data.js` | **Icônes de l'interface à la place des emojis** (voir « Icônes, pas d'emojis ») ; `icons-emoji.js` et `icons-data.js` sont **générés** par `scripts/gen-icons.mjs` |
 | `js/podium.js` | **Podium de fin de partie** (spectacle, confettis, sons de fête) : voir « Podium et fête de fin de partie » |
+| `js/perso.js`, `js/perso-data.js` | **Personnage des joueurs** (en construction) : voir « Personnage des joueurs » ; `perso-data.js` est **généré** par `scripts/gen-perso.py` |
 | `js/sortable.js`, `js/morpion-vue.js` | Composants animés partagés local + en ligne : liste à classer en glissant (`sortList`), plateaux du Morpion et du 4 en ligne (`tttView`, `c4View`) |
 | `js/games/` | Jeux sur un seul téléphone + **catalogue `js/games/index.js`** (les 64 jeux) |
 | `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `catalogue.js` (catalogue des jeux chargé en fond), `save.js` (partie enregistrée chez l'hôte, place du joueur), `tv.js` (écran télé), `relay.js` (relais MQTT chiffré), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Confidences, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non, Histoire folle), `foule.js` (Dans la foule, TV Mode seulement), `radeaux.js` (La course des radeaux, TV Mode seulement), `manette.js` (**manette plein écran façon jeu mobile** des jeux du TV Mode, voir « Manette plein écran »), `course.js` (La Grande Course, TV Mode seulement), `loupmuet.js` (Loup-garou sans parler)…) |
@@ -29,7 +30,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `partage/`, `404.html`, `robots.txt`, `sitemap.xml` | Hors appli (exclus du service worker, `SKIP` de `gen-sw.mjs`) : `partage/apercu.jpg` = **image d'aperçu des liens partagés** (1200 × 630, **générée** par `scripts/gen-partage.mjs`, citée par les balises Open Graph / Twitter d'`index.html`) ; `404.html` = page « introuvable » de GitHub Pages (une adresse sans `#` comme `/join/ABCD` est renvoyée vers `/#/join/ABCD`) ; `robots.txt` et `sitemap.xml` (une seule adresse : les écrans sont après le `#`) |
 | `docs/` | Documents de travail (pas dans l'appli, ni dans le service worker) : `docs/fart-together/SPEC.md` (spec validée du jeu du radeau), `docs/fart-together/PARCOURS.md` (analyse du parcours de la démo, section par section, questions) |
 | `fonts/` | Police **Fredoka** (600, 700, licence OFL dans `OFL.txt`) pour les titres des cases de l'accueil |
-| `scripts/` | `gen-sw.mjs` (service worker), `gen-mots.mjs` (dictionnaire), `argot.txt` (argot/verlan ajoutés à la main), `gen-images.mjs` (images des jeux, compositions dans `images/scenes.mjs`, silhouettes game-icons.net dans `images/icons/` + `CREDITS.md`), `gen-icons.mjs` + `icons-map.mjs` (icônes de l'interface : table emoji → icône) |
+| `scripts/` | `gen-sw.mjs` (service worker), `gen-mots.mjs` (dictionnaire), `argot.txt` (argot/verlan ajoutés à la main), `gen-images.mjs` (images des jeux, compositions dans `images/scenes.mjs`, silhouettes game-icons.net dans `images/icons/` + `CREDITS.md`), `gen-icons.mjs` + `icons-map.mjs` (icônes de l'interface : table emoji → icône), `gen-perso.py` + `perso/` (personnage des joueurs : dessins de l'utilisateur) |
 | `css/` | Feuilles de style, **découpées par écran** (voir « Chargement rapide ») : `style.css` (thèmes, boutons, accueil, fenêtres : seule chargée par `index.html`), `jeux.css` (Local, salon, jeux, podium), `tele.css` (écran télé), `radeau.css` (radeau 3D, manette), chargées par `js/css.js` |
 | `tests/` | Outils de test, hors appli (voir plus bas et `tests/README.md`) ; `tests/demo/` : pages de test avec faux joueurs (lien de test privé) |
 
@@ -864,6 +865,24 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   - **Doigt posé** (`show` de `room.js`) : une vue qui arrive pendant un appui attend qu'il se lève (au plus `HOLD` = 600 ms), sinon le
     bouton touché était recréé entre l'appui et le relâcher et l'appui perdu. Pas à la télé ni pour les jeux en temps réel.
   - `card()` de `kit.js` : la carte ne rejoue son entrée (`.anim`) que si elle est nouvelle (même contenu encore affiché = pas de rebond).
+
+## Personnage des joueurs (`js/perso.js`) : en construction
+- Demande de l'utilisateur (décembre 2026) : un petit personnage que chaque joueur personnalise. Étape en cours : **un seul
+  personnage** (une saucisse rouge aux gros yeux, deux pieds) et **l'écran pour le créer** ; le reste (autres pièces,
+  salon, podium, télé, jeux) viendra après, par étapes. Rien n'est encore branché dans l'appli : page de test
+  `tests/demo/perso.html`.
+- **Le dessin est celui de l'utilisateur**, fait avec ChatGPT (il craignait un dessin « horrible » de Claude) :
+  `scripts/perso/entier.webp` (le personnage entier) et `scripts/perso/morceaux.webp` (corps, œil ouvert, œil fermé, un
+  pied, fond transparent). **Ne pas le redessiner** : `python3 -I scripts/gen-perso.py` (≈ 1 min) le décalque en courbes
+  (contour à mi-transparence, courbes de Bézier à moins de 0,6 px), cherche la place de chaque morceau sur l'image entière
+  (même échelle pour tous ; ressemblance 99,8 % pour le corps) et écrit `js/perso-data.js` (≈ 2,4 Ko de dessin). Seule
+  retouche : l'œil fermé est réduit à 72 % et descendu de 1,5 (`FERME` de `perso.js` : à sa taille, il dépassait du corps).
+- `creerPerso({ couleur, saut, toucher, vivant })` → `{ el, couleur(c), sauter(), regarder(dx, dy), destroy() }` : SVG
+  animé morceau par morceau (corps qui respire et s'écrase, yeux qui suivent avec retard, clignements avec l'œil fermé,
+  regard qui se balade ou suit le doigt, saut quand on le touche avec les yeux fermés contents). Seule la couleur du corps
+  change (`COULEURS_PERSO`, jamais de noir) ; contour toujours noir comme le dessin. Rien en animations réduites.
+- À venir (même règle que partout) : le personnage d'un joueur = **quelques réglages** (couleur…), gardés dans le
+  téléphone comme le prénom ; une valeur inconnue donne le personnage par défaut (jamais de plantage).
 
 ## Podium et fête de fin de partie (`js/podium.js`)
 - `podium(liste, { live })` (réexporté par `js/common.js`) : liste `[{ name, score, me, rank?, label? }]` (`rank` donné à tous = classement imposé, ex. Bon Mot : dernier en vie ; sinon par score ; `label` = texte affiché à la place du score qui défile, ex. un temps « 1:42 » ou « 51 % » de La course des radeaux). C'est un **spectacle** : la marche du 3e

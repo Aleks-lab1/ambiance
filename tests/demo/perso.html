@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Personnage · page de test</title>
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: #2a1d2b;
+      background: linear-gradient(160deg, #fff6ec, #ffe9f1 55%, #eaf4ff); display: flex; flex-direction: column; align-items: center;
+      padding: 18px 14px 40px; gap: 14px; }
+    h1 { font-size: 20px; margin: 4px 0 0; }
+    .aide { margin: 0; font-size: 14px; opacity: .7; text-align: center; }
+    .scene { width: min(78vw, 300px); aspect-ratio: 74 / 218; position: relative; }
+    .scene .perso { width: 100%; height: 100%; display: block; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+    .sol { width: min(70vw, 260px); height: 14px; margin-top: -16px; border-radius: 50%; background: radial-gradient(closest-side, rgba(42,29,43,.16), transparent); }
+    .couleurs { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 340px; }
+    .couleurs button { width: 46px; height: 46px; border-radius: 50%; border: 4px solid #000; background: var(--c); cursor: pointer;
+      box-shadow: 0 3px 0 rgba(0,0,0,.18); transition: transform .15s; }
+    .couleurs button[aria-pressed="true"] { outline: 4px solid #2a1d2b; outline-offset: 3px; transform: scale(1.08); }
+    .couleurs button:active { transform: scale(.92); }
+    h2 { font-size: 16px; margin: 26px 0 0; }
+    .compare { display: flex; gap: 18px; justify-content: center; align-items: flex-end; }
+    .compare figure { margin: 0; text-align: center; font-size: 13px; }
+    .compare img, .compare .perso { height: 220px; width: auto; display: block; margin: 0 auto 6px; }
+  </style>
+</head>
+<body>
+  <h1>Ton personnage</h1>
+  <p class="aide">Touche-le pour le faire sauter. Il suit ton doigt du regard.</p>
+  <div class="scene" id="scene"></div>
+  <div class="sol"></div>
+  <div class="couleurs" id="couleurs"></div>
+  <h2>Vérification</h2>
+  <div class="compare">
+    <figure><img id="original" alt="Image de ChatGPT"><figcaption>Ton image (ChatGPT)</figcaption></figure>
+    <figure id="remonte"><figcaption>Remonté en morceaux</figcaption></figure>
+  </div>
+  <script type="module">
+    // Page de test du personnage (js/perso.js) : animation, couleurs, et comparaison avec l'image d'origine.
+    import { creerPerso, COULEURS_PERSO } from '../../js/perso.js';
+    const perso = creerPerso();
+    document.getElementById('scene').append(perso.el);
+    const zone = document.getElementById('couleurs');
+    for (const c of COULEURS_PERSO) {
+      const b = document.createElement('button');
+      b.style.setProperty('--c', c.c);
+      b.setAttribute('aria-label', c.nom);
+      b.setAttribute('aria-pressed', String(c.id === 'rouge'));
+      b.onclick = () => {
+        for (const x of zone.children) x.setAttribute('aria-pressed', String(x === b));
+        perso.couleur(c.c);
+      };
+      zone.append(b);
+    }
+    // Il suit le doigt (ou la souris) des yeux, puis reprend son regard au bout d'un moment.
+    let fin = 0;
+    addEventListener('pointermove', (e) => {
+      const r = perso.el.getBoundingClientRect();
+      const ex = r.left + r.width * 0.49, ey = r.top + r.height * 0.33;
+      const dx = (e.clientX - ex) / 160, dy = (e.clientY - ey) / 160;
+      perso.regarder(dx, dy);
+      clearTimeout(fin); fin = setTimeout(() => perso.regarder(null), 1500);
+    });
+    const img = document.getElementById('original');
+    img.src = window.ORIGINAL || '../../scripts/perso/entier.webp';
+    const fixe = creerPerso({ saut: false, toucher: false, vivant: false });
+    document.getElementById('remonte').prepend(fixe.el);
+    window.__perso = perso;
+  </script>
+</body>
+</html>
