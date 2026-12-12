@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '403e81846f';
+const VERSION = '76d72df747';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-ab26b56804';
@@ -8,7 +8,7 @@ const LIB_CACHE = 'ambiance-3d-6f15fc42f9';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
   "./": "b5038899a656542d",
-  "./css/jeux.css": "42c017dc592eda17",
+  "./css/jeux.css": "fe4fbaedf9cf159f",
   "./css/radeau.css": "f0fb3913b0287db6",
   "./css/style.css": "40b6db7b87fb19ca",
   "./css/tele.css": "b7091cdaed5f186c",
@@ -116,7 +116,7 @@ const ASSETS = {
   "./js/modes-art.js": "7fb795feccbc3584",
   "./js/morpion-vue.js": "bc21ed2b8438a52e",
   "./js/online/bingo.js": "6601e1b59a746265",
-  "./js/online/bonmot.js": "dd4bb180dbc9c3d0",
+  "./js/online/bonmot.js": "673fcac90c794a85",
   "./js/online/cartes.js": "c93796c357d28c89",
   "./js/online/catalogue.js": "2bc2e459fec94d94",
   "./js/online/course.js": "8e9da46d0a16c507",
@@ -126,7 +126,7 @@ const ASSETS = {
   "./js/online/games.js": "e126707dd0626f83",
   "./js/online/hasard.js": "e0db1d1fdda79d74",
   "./js/online/imposteur.js": "e69ef07c6de8ea04",
-  "./js/online/kit.js": "24ec1f0edf13195f",
+  "./js/online/kit.js": "20fdf5d0ec284f41",
   "./js/online/live.js": "32ab6728a1377530",
   "./js/online/loupmuet.js": "31dfcb2d385efc3b",
   "./js/online/manette.js": "8b105768d165419f",
@@ -153,7 +153,7 @@ const ASSETS = {
   "./js/perso.js": "e9f20cad66c2c066",
   "./js/plateau-core.js": "3d62acbc16cf9d18",
   "./js/players.js": "296022148221adf1",
-  "./js/podium.js": "21b0dd3bb4bb4463",
+  "./js/podium.js": "53267dffe12fdc77",
   "./js/race-core.js": "06b47d8c6d866b99",
   "./js/radeau/audio.js": "8d7df71f1a6f07b3",
   "./js/radeau/chemin.js": "17ef7082f15adc24",

@@ -5,6 +5,10 @@
 // Règle d'or : beaucoup d'écrans de fin refont leur podium à chaque mise à jour (un joueur qui se reconnecte…).
 // Le spectacle est donc tenu ici, hors des éléments : un podium identique (mêmes 3 premiers, mêmes scores) créé
 // pendant que le précédent est encore affiché reprend le spectacle là où il en est, sans rejouer sons et confettis.
+//
+// Personnages (js/perso.js) : quand la liste en donne (`perso` des joueurs en ligne), chacun est debout sur sa marche à
+// la place de la pastille ; le gagnant reste une silhouette grise « ? » jusqu'au dévoilement, puis saute de joie, et
+// les deux autres le regardent. perso.js est chargé à la demande (il n'est pas sur l'accueil).
 import { h } from './ui.js';
 import { sfx, buzz } from './sfx.js';
 
@@ -19,11 +23,22 @@ const colorOf = (name) => { let x = 0; for (const ch of String(name)) x = (x * 3
 const initial = (name) => { const m = String(name).trim().match(/\p{L}|\p{N}/u); return m ? m[0].toUpperCase() : '?'; };
 const ease = (k) => 1 - Math.pow(1 - k, 3);
 const joinNames = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' et ' + a[a.length - 1] : a[0]);
+const SILHOUETTE = '#5b5675'; // le gagnant avant le dévoilement
+const SAUT = 900;              // un saut de joie toutes les 0,9 s…
+const SAUTS = 6;               // … 6 fois
+const PERSOS = new WeakMap();  // marche (.st) → personnage qui y est debout
+let persoMod = null, persoCharge = null;
+/** fn(module perso.js) : tout de suite s'il est déjà chargé, sinon dès qu'il arrive. */
+function avecPerso(fn) {
+  if (persoMod) return fn(persoMod);
+  (persoCharge ||= import('./perso.js').then((m) => (persoMod = m))).then(fn, (e) => console.error(e));
+}
 
 let show = null; // spectacle en cours : { sig, t0, reveal, end, els, stopSound, confetti, revealed, raf }
 
 /**
- * Podium + classement à partir de [{ name, score, me }] (me : c'est le joueur de ce téléphone).
+ * Podium + classement à partir de [{ name, score, me, perso }] (me : c'est le joueur de ce téléphone ; perso : réglages
+ * de son personnage, facultatif : voir js/perso.js).
  * label (facultatif) : texte affiché à la place du score (ex. un temps « 1:42 », course des radeaux), sans défilement.
  * live : tableau des scores qui bouge pendant la partie (compteur de points) → pas de spectacle.
  */
@@ -45,22 +60,39 @@ export function podium(list, { live = false } = {}) {
   const end = reveal + 700 + Math.min(rest.length, 12) * 90;
 
   const order = top.length >= 3 ? [1, 0, 2] : top.length === 2 ? [1, 0] : [0];
+  // Personnages : seulement si la liste en donne (joueurs en ligne). Un joueur sans réglage a le personnage par défaut.
+  const avec = !live && sorted.some((p) => p.perso);
+  const lite = typeof document !== 'undefined' && document.documentElement.classList.contains('lite');
   const places = order.map((i) => {
     const p = top[i];
     const r = Math.min(p.rank, 3);
-    return h('div', { class: `st r${r}` + (p.rank === 1 ? ' win' : '') + (p.me ? ' me' : ''), 'data-at': p.at, 'data-score': p.score, 'data-label': p.label },
-      h('div', { class: 'pod-who' },
+    const perso = avec ? h('div', { class: 'pod-perso' }, p.rank === 1 ? h('span', { class: 'pod-q' }, '?') : null) : null;
+    const st = h('div', { class: `st r${r}` + (p.rank === 1 ? ' win' : '') + (p.me ? ' me' : ''), 'data-at': p.at, 'data-score': p.score, 'data-label': p.label },
+      h('div', { class: 'pod-who' + (avec ? ' avec-perso' : '') },
         p.rank === 1 ? h('div', { class: 'pod-crown' }, '👑') : null,
-        h('div', { class: 'pod-av', style: { '--av': colorOf(p.name) } },
+        perso || h('div', { class: 'pod-av', style: { '--av': colorOf(p.name) } },
           h('span', { class: 'pod-l' }, initial(p.name)),
           p.rank === 1 ? h('span', { class: 'pod-q' }, '?') : null),
         h('div', { class: 'nm' }, p.me ? `${p.name} (toi)` : p.name)),
       h('div', { class: 'blk' },
         h('span', { class: 'pod-medal' }, String(p.rank)),
         h('b', { class: 'pod-score' }, live ? String(p.label ?? p.score) : p.label != null ? '' : '0')));
+    if (perso) avecPerso((m) => {
+      const vraie = m.couleurPerso(m.nettoyerPerso(p.perso).couleur);
+      const cache = st.classList.contains('win') && !st.classList.contains('shown');
+      const pa = m.creerPerso({ couleur: cache ? SILHOUETTE : vraie, vivant: !lite });
+      pa.vraie = vraie;
+      perso.prepend(pa.el);
+      PERSOS.set(st, pa);
+    });
+    return st;
   });
-  const rows = rest.map((p, i) => h('div', { class: 'score-row' + (p.me ? ' me' : ''), 'data-at': reveal + 650 + Math.min(i, 12) * 90 },
-    h('span', null, `${rankOf(p)}.`), h('span', { class: 'n' }, p.me ? `${p.name} (toi)` : p.name), h('span', { class: 's' }, String(p.label ?? p.score))));
+  const rows = rest.map((p, i) => {
+    const tete = avec ? h('span', { class: 'pod-tete', 'aria-hidden': 'true' }) : null;
+    if (tete) avecPerso((m) => tete.append(m.creerPerso({ couleur: m.couleurPerso(m.nettoyerPerso(p.perso).couleur), tete: true, saut: false, toucher: false, vivant: false }).el));
+    return h('div', { class: 'score-row' + (p.me ? ' me' : ''), 'data-at': reveal + 650 + Math.min(i, 12) * 90 },
+      h('span', null, `${rankOf(p)}.`), tete, h('span', { class: 'n' }, p.me ? `${p.name} (toi)` : p.name), h('span', { class: 's' }, String(p.label ?? p.score)));
+  });
 
   const names = winners.slice().sort((a, b) => !!a.me - !!b.me).map((p) => (p.me ? 'toi' : p.name));
   const ribbon = winners.length > 1 ? `Égalité : ${joinNames(names)} !` : winners[0].me ? 'Bravo, tu as gagné !' : `Bravo ${winners[0].name} !`;
@@ -149,7 +181,23 @@ function apply(el, e, still) {
     const at = Number(st.dataset.at), win = st.classList.contains('win');
     if (e >= at && !st.classList.contains('up')) { st.classList.add('up'); if (still && e - at > 150) st.classList.add('still'); }
     const showAt = win ? reveal : at + RISE * 0.55;
-    if (e >= showAt && !st.classList.contains('shown')) { st.classList.add('shown'); if (still && e - showAt > 150) st.classList.add('still-who'); }
+    if (e >= showAt && !st.classList.contains('shown')) {
+      st.classList.add('shown');
+      const late = still && e - showAt > 150;
+      if (late) st.classList.add('still-who');
+      // Personnage : le gagnant prend sa couleur ; les autres sautent en arrivant sur leur marche.
+      const pa = PERSOS.get(st);
+      if (pa && win) pa.couleur(pa.vraie);
+      else if (pa && !late) pa.sauter();
+    }
+    // Le gagnant saute de joie (SAUTS fois) ; un podium refait en cours de route continue là où en sont les sauts.
+    const pa = win && PERSOS.get(st);
+    if (pa && e >= reveal) {
+      const k = Math.floor((e - reveal - 250) / SAUT);
+      const fait = st.dataset.saut != null ? Number(st.dataset.saut) : still ? k : -1;
+      if (k > fait && k < SAUTS) pa.sauter();
+      st.dataset.saut = String(Math.max(fait, k));
+    }
     // Le score défile de 0 à sa valeur quand la marche est arrivée (au dévoilement pour le gagnant).
     const from = win ? reveal : at + RISE;
     const k = Math.max(0, Math.min(1, (e - from) / COUNT));
@@ -158,10 +206,24 @@ function apply(el, e, still) {
     const sc = st.querySelector('.pod-score');
     if (sc.textContent !== v) sc.textContent = v;
   }
-  if (e >= reveal && !el.classList.contains('revealed')) { el.classList.add('revealed'); if (still && e - reveal > 150) el.classList.add('still'); }
+  if (e >= reveal && !el.classList.contains('revealed')) {
+    el.classList.add('revealed');
+    if (still && e - reveal > 150) el.classList.add('still');
+    else regarderGagnant(el);
+  }
   for (const row of el.querySelectorAll('.pod-rest .score-row')) {
     if (e >= Number(row.dataset.at) && !row.classList.contains('on')) { row.classList.add('on'); if (still) row.classList.add('still'); }
   }
+}
+
+/** Au dévoilement, les personnages des deux autres marches tournent les yeux vers le gagnant, un moment. */
+function regarderGagnant(el) {
+  const sts = [...el.querySelectorAll('.st')];
+  const w = sts.findIndex((st) => st.classList.contains('win'));
+  const autres = sts.filter((st, i) => i !== w && PERSOS.get(st) && !st.classList.contains('win'));
+  if (w < 0 || !autres.length) return;
+  for (const st of autres) PERSOS.get(st).regarder(sts.indexOf(st) < w ? 1 : -1, -0.35);
+  setTimeout(() => { for (const st of autres) PERSOS.get(st)?.regarder(null); }, 2600);
 }
 
 /** Fête sans podium (fin des jeux par équipes) : canons à confettis, fanfare et applaudissements. */

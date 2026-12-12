@@ -324,6 +324,17 @@ html.drawing-full, html.drawing-full body { overflow: hidden; }
 .pod-q { position: absolute; inset: -3px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(135deg, #7c5cff, #ff4d8d);
   border: 3px solid #fff; transition: transform .45s cubic-bezier(.2, .9, .3, 1.3), opacity .3s; }
 .st.win.up:not(.shown) .pod-av { animation: podShake .16s linear infinite; }
+/* Personnages debout sur les marches (js/podium.js) à la place des pastilles. */
+.pod-perso { position: relative; height: 86px; aspect-ratio: 74 / 218; }
+.st.r1 .pod-perso { height: 106px; }
+.pod-perso .perso { position: relative; display: block; width: 100%; height: 100%; touch-action: manipulation; }
+.pod-perso .pod-q { inset: auto; left: 50%; top: 46%; z-index: 1; width: 38px; height: 38px; margin: -19px 0 0 -19px;
+  color: #fff; font-family: 'Fredoka', var(--font, ui-rounded, system-ui, sans-serif); font-weight: 700; font-size: 24px; }
+.st.win.up:not(.shown) .pod-perso { animation: podShake .16s linear infinite; }
+.pod-who.avec-perso .pod-crown { top: -22px; }
+.st.me .pod-who.avec-perso .nm { background: rgba(255, 255, 255, .92); color: #2b1d5c; text-shadow: none; border-radius: 999px; padding: 1px 9px; }
+.pod-tete { flex: none; width: 26px; height: 26px; margin: -4px 0; border-radius: 50%; overflow: hidden; background: rgba(255, 255, 255, .85); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .5); }
+.pod-tete .perso { display: block; width: 100%; height: 100%; }
 .st.win:not(.shown) .nm { visibility: hidden; }
 .st.shown .pod-q { transform: scale(0) rotate(180deg); opacity: 0; }
 .podium .nm { max-width: 100%; font-weight: 800; text-align: center; font-size: 14px; line-height: 1.2; overflow-wrap: anywhere; text-shadow: 0 1px 4px rgba(30, 10, 80, .35); }

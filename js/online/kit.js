@@ -52,9 +52,10 @@ export function card(colors, kicker, big, ...extra) {
   return el;
 }
 
-/** Scores pour le podium ; me = le joueur de ce téléphone (pas quand on se passe un seul téléphone). */
+/** Scores pour le podium ; me = le joueur de ce téléphone (pas quand on se passe un seul téléphone) ; perso = son
+ *  personnage (js/perso.js), seulement en ligne (en se passant un téléphone, les joueurs n'en ont pas). */
 export function ranking(r, g = null) {
-  return r.players.map((p) => ({ name: p.name, score: p.score, me: !!g && !g.hotseat && p.pid === g.me }));
+  return r.players.map((p) => ({ name: p.name, score: p.score, me: !!g && !g.hotseat && p.pid === g.me, perso: p.perso }));
 }
 
 /** Écran de fin standard : podium des scores (spectacle, sons, confettis : js/podium.js) + boutons de l'hôte. */

@@ -22,6 +22,11 @@ run(async () => {
   check(!(await t.at('B').getByRole('button', { name: /Terminer/ }).count()), 'seul l\'hôte peut terminer');
   await t.at('A').getByRole('button', { name: /Terminer la partie/ }).click(); await W(150);
   check((await t.state()).phase === 'end' && /Fin de la partie/.test(await t.txt('C')), '« Terminer » : classement final chez tout le monde');
+  // Podium : le personnage de chacun debout sur sa marche, à sa couleur.
+  await W(400);
+  const persos = await t.page.evaluate(() => [...document.querySelectorAll('.podium .st:not(.win)')].map((st) => [st.querySelector('.nm').textContent, st.querySelector('.pod-perso .perso-couleur')?.getAttribute('fill')]));
+  const voulu = { Alice: '#5fce4b', Bob: '#45b8ff', 'Chloé': '#ffd02e' };
+  check(persos.length >= 3 && persos.every(([n, c]) => c === voulu[n.replace(/ \(toi\)$/, '')]), 'podium : le personnage de chaque joueur sur sa marche, à sa couleur', persos);
   await clean(t, 'Quiz ∞'); await t.browser.close();
 
   console.log('À vue de nez, 5 questions');

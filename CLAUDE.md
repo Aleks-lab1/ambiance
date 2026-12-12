@@ -869,9 +869,9 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 
 ## Personnage des joueurs (`js/perso.js`) : en construction
 - Demande de l'utilisateur (décembre 2026) : un petit personnage que chaque joueur personnalise, ajouté par étapes : **un
-  seul personnage** (une saucisse aux gros yeux, deux pieds, 10 couleurs), **l'écran pour le créer**, puis **le salon en
-  ligne** (téléphones et télé) ; prochaine étape : le podium de fin de partie ; plus tard : autres pièces, jeux. Page de
-  test `tests/demo/perso.html`.
+  seul personnage** (une saucisse aux gros yeux, deux pieds, 10 couleurs), **l'écran pour le créer**, **le salon en
+  ligne** (téléphones et télé) et **le podium de fin de partie** ; plus tard (au choix de l'utilisateur) : autres pièces,
+  réactions dans les jeux. Page de test `tests/demo/perso.html`.
 - **Le dessin est celui de l'utilisateur**, fait avec ChatGPT (il craignait un dessin « horrible » de Claude) :
   `scripts/perso/entier.webp` (le personnage entier) et `scripts/perso/morceaux.webp` (corps, œil ouvert, œil fermé, un
   pied, fond transparent). **Ne pas le redessiner** : `python3 -I scripts/gen-perso.py` (≈ 1 min) le décalque en courbes
@@ -911,12 +911,14 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   `.tv-bubble`, tailles en `em`, plus petits à partir de 7 et de 11 joueurs) ; classement de droite : petite tête
   immobile (`.tv-tete`, refaite seulement si la couleur change). Styles « Joueurs du salon » de `css/jeux.css` et
   `css/tele.css`.
+- **Podium** (`js/podium.js`) : voir « Podium et fête de fin de partie » (`perso` des joueurs : `ranking` de `kit.js`,
+  liste du Bon Mot).
 - Tests : `local/perso.test.cjs` (bouton de l'accueil, écran, saut, regard, prénom et couleur gardés, Retour, valeurs
-  abîmées, 320 px, animations réduites) ; `relay/tele.test.cjs` (couleur de chacun au salon chez tous et à la télé,
+  abîmées, 320 px, animations réduites) ; `local/podium.test.cjs` (personnages sur les marches) ; `relay/tele.test.cjs` (couleur de chacun au salon chez tous et à la télé,
   réglage abîmé = rouge, « toi », têtes du classement, personnages gardés quand le salon se met à jour).
 
 ## Podium et fête de fin de partie (`js/podium.js`)
-- `podium(liste, { live })` (réexporté par `js/common.js`) : liste `[{ name, score, me, rank?, label? }]` (`rank` donné à tous = classement imposé, ex. Bon Mot : dernier en vie ; sinon par score ; `label` = texte affiché à la place du score qui défile, ex. un temps « 1:42 » ou « 51 % » de La course des radeaux). C'est un **spectacle** : la marche du 3e
+- `podium(liste, { live })` (réexporté par `js/common.js`) : liste `[{ name, score, me, rank?, label?, perso? }]` (`rank` donné à tous = classement imposé, ex. Bon Mot : dernier en vie ; sinon par score ; `label` = texte affiché à la place du score qui défile, ex. un temps « 1:42 » ou « 51 % » de La course des radeaux). C'est un **spectacle** : la marche du 3e
   sort du sol (clochette + petite gerbe de confettis bronze), puis le 2e, puis **roulement de tambour** pendant que la marche du
   gagnant monte (avatar « ? » qui tremble, score « ? »), puis le gagnant est dévoilé : cymbale, couronne, rayons qui tournent,
   flash, ruban « Bravo Alice ! » (« Bravo, tu as gagné ! », « Égalité : Léa et toi ! »), canons à confettis (canvas `.confetti`
@@ -925,6 +927,13 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - **Le podium joue lui-même les sons** : ne plus appeler `sfx.fanfare()` à côté d'un `endScreen`, `tvEnd` ou `podium`.
   Fin sans podium mais avec un gagnant (jeux par équipes) : `celebrate()` (confettis + fanfare + applaudissements).
 - `me` : `ranking(room, g)` de `kit.js` (jamais en mode « on se passe le téléphone ») → « (toi) », avatar entouré.
+- **Personnages** (`perso` : réglages du personnage d'un joueur en ligne, `ranking` le donne) : si la liste en a, chacun
+  est **debout sur sa marche** (`.pod-perso`) à la place de la pastille ; le gagnant est une **silhouette grise « ? »**
+  (`SILHOUETTE`) qui tremble jusqu'au dévoilement, puis prend sa couleur et **saute de joie** (`SAUTS` sauts, un toutes les
+  `SAUT` ms, sous la couronne) ; les 2e et 3e sautent en arrivant sur leur marche et regardent le gagnant au dévoilement ;
+  petite tête immobile dans le reste du classement (`.pod-tete`). Sauts tenus par le spectacle (`apply`, compteur
+  `data-saut` sur la marche : un podium refait continue les sauts). `perso.js` est chargé à la demande (`avecPerso` :
+  `podium.js` est sur l'accueil, `perso.js` non). Jeux sur un seul téléphone (pas de `perso`) : pastilles comme avant.
 - `{ live: true }` : tableau des scores qui change pendant la partie (compteur de points de la Boîte à outils) : pas de spectacle.
 - **Règle d'or** : beaucoup d'écrans de fin refont le podium à chaque `update`. Le spectacle est tenu par le module (`show`) : un
   podium identique (mêmes 3 premiers, mêmes scores) créé pendant que l'ancien est affiché **reprend où en est le spectacle**
@@ -1266,7 +1275,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - Tout lancer : `cd tests && node run-all.cjs` (ou `node run-all.cjs online|local|unit|relay`).
 - `tests/lib/pw-helper.cjs` : ouvre l'appli dans un iPhone simulé, en servant le dépôt sur `http://app.test/` (pas de serveur web).
 - `tests/lib/mp.cjs` : simulateur multijoueur, n joueurs côte à côte branchés sur la logique de l'hôte. C'est l'outil pour tester un jeu en ligne.
-  `mp.cjs` et `tv-sim.cjs` appellent aussi `frame()` à chaque image (jeux en temps réel). `mp.cjs` donne un vrai `api` :
+  `mp.cjs` et `tv-sim.cjs` appellent aussi `frame()` à chaque image (jeux en temps réel). Les joueurs de `mp.cjs` ont
+  chacun un personnage (`perso` : Alice vert, Bob ciel, Chloé jaune, David rose, Emma violet). `mp.cjs` donne un vrai `api` :
   `sendTo` → `onMessage` du joueur, `relay` → `onDraw` des autres (`window.__h.api`) ; `tv-sim.cjs` : `relay` → télé si `tvRelay`.
 - `tests/online/bingo.test.cjs` : Bingo en ligne (grille gardée quand les autres cochent, case cochée tout de suite, ligne allumée et
   annoncée, nouvelles grilles). `online/mots.test.cjs` vérifie aussi le Mot mystère (essai sur sa ligne, ligne suivante vide, double OK

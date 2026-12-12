@@ -72,6 +72,8 @@ run(async () => {
   check(s.phase === 'end', 'dernier en vie : fin de la partie');
   await W(600);
   check(await t.at('A').locator('.podium').count() === 1 && /dernier en vie gagne/i.test(await t.txt('B')), 'podium à la fin');
+  await W(300);
+  check(await t.at('A').locator('.podium .pod-perso svg.perso').count() >= 2, 'podium : les personnages des joueurs sur les marches');
   await clean(t, 'Au début'); await t.browser.close();
 
   console.log('À la fin : on écrit devant les tuiles');

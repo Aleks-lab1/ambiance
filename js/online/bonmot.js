@@ -755,7 +755,8 @@ function createUI(g, { tv = false } = {}) {
         h('p', null, 'Tu as trouvé ', h('b', null, `${n} mot${n > 1 ? 's' : ''}`), '.'))];
       sfx.end();
     } else {
-      const list = ranked.map((pid, i) => ({ name: g.nameOf(pid), score: v.words[pid] || 0, me: !tv && !g.hotseat && pid === g.me, rank: i + 1 }));
+      const list = ranked.map((pid, i) => ({ name: g.nameOf(pid), score: v.words[pid] || 0, me: !tv && !g.hotseat && pid === g.me, rank: i + 1,
+        perso: g.hotseat ? undefined : room?.players.find((p) => p.pid === pid)?.perso }));
       const title = v.winner ? (!tv && !g.hotseat && v.winner === g.me ? 'Tu as gagné !' : `${g.nameOf(v.winner)} gagne !`) : 'Fin de la partie !';
       show = tv
         ? [h('div', { class: 'tv-end' }, h('h1', null, '🏆 ' + title), h('div', { class: 'tv-podium' }, podium(list)))]

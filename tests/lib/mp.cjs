@@ -18,7 +18,9 @@ async function mp(modPath, exportName, settings = {}, n = 3) {
     await (await import('/js/css.js')).loadCss('jeux', 'tele');
     const ids = ['A', 'B', 'C', 'D', 'E'].slice(0, n);
     const names = { A: 'Alice', B: 'Bob', C: 'Chloé', D: 'David', E: 'Emma' };
-    const room = { host: 'A', players: ids.map((pid) => ({ pid, name: names[pid], score: 0, on: true })) };
+    // Chacun avec son personnage (js/perso.js), comme les vrais joueurs en ligne (room.js le reçoit dans « hello »).
+    const persos = { A: 'vert', B: 'ciel', C: 'jaune', D: 'rose', E: 'violet' };
+    const room = { host: 'A', players: ids.map((pid) => ({ pid, name: names[pid], score: 0, on: true, perso: { couleur: persos[pid] } })) };
     const st = { ...G.defaults, ...settings };
     const wrap = h('div', { style: { display: 'grid', gridTemplateColumns: `repeat(${n}, 1fr)`, gap: '8px', padding: '8px' } });
     document.getElementById('app').replaceChildren(wrap);
