@@ -3,6 +3,7 @@
 // il respire, cligne des yeux (l'œil fermé de la planche), regarde autour de lui et saute quand on le touche.
 // Seule la couleur du corps change. Rien n'est créé au chargement du module.
 import { PERSO } from './perso-data.js';
+import { get, set } from './store.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const NOIR = '#000';
@@ -21,6 +22,23 @@ export const COULEURS_PERSO = [
   { id: 'blanc', nom: 'Blanc', c: '#ffffff' },
 ];
 
+/** Couleur (#rrggbb) d'un numéro de couleur ; inconnu = celle du dessin. */
+export function couleurPerso(id) {
+  return (COULEURS_PERSO.find((x) => x.id === id) || COULEURS_PERSO[0]).c;
+}
+
+/** Le personnage du joueur, gardé dans le téléphone (clé « perso ») : { couleur }. Une valeur inconnue ou abîmée donne
+ * le personnage par défaut (jamais de plantage). */
+export function lirePerso() {
+  const p = get('perso', null);
+  const c = p && typeof p === 'object' && COULEURS_PERSO.find((x) => x.id === p.couleur);
+  return { couleur: c ? c.id : COULEURS_PERSO[0].id };
+}
+export function ecrirePerso(p) {
+  const c = COULEURS_PERSO.find((x) => x.id === p?.couleur);
+  set('perso', { couleur: c ? c.id : COULEURS_PERSO[0].id });
+}
+
 const HAUT = 30; // place gardée au-dessus de la tête pour le saut (unités du dessin)
 const SAUT = 26; // hauteur du saut
 const G = 950; // pesanteur (unités/s²)
@@ -28,6 +46,7 @@ const R_REGARD = PERSO.rayonOeil - PERSO.rayonPupille - 1.4; // jusqu'où la pup
 // L'œil fermé de la planche est aussi large que l'œil ouvert : à cette taille, il dépassait du corps et les deux arcs se
 // touchaient (on aurait dit un sourcil). Il est seulement réduit et un peu descendu, sa forme ne change pas.
 const FERME = 'translate(0 1.5) scale(0.72)';
+const TETE = '-35 -190 72 72'; // cadre de la tête (option tete)
 
 function svgEl(tag, attrs = {}, ...kids) {
   const e = document.createElementNS(NS, tag);
@@ -38,16 +57,18 @@ function svgEl(tag, attrs = {}, ...kids) {
 
 /**
  * Crée un personnage. Options : couleur (#rrggbb), saut (place pour sauter au-dessus de la tête, oui par défaut),
- * toucher (sauter quand on le touche, oui par défaut), vivant (animé, oui par défaut).
+ * toucher (sauter quand on le touche, oui par défaut), vivant (animé, oui par défaut), ombre (ombre au sol, qui
+ * rapetisse quand il saute), tete (cadré sur la tête seulement : petit bouton rond).
  * Renvoie { el, couleur(c), sauter(), regarder(dx, dy) (vecteur de -1 à 1, null = il regarde seul), destroy() }.
  */
-export function creerPerso({ couleur = PERSO.rouge, saut = true, toucher = true, vivant = true } = {}) {
+export function creerPerso({ couleur = PERSO.rouge, saut = true, toucher = true, vivant = true, ombre = false, tete = false } = {}) {
   const calme = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const anime = vivant && !calme;
-  const haut = saut ? HAUT : 0;
+  const haut = saut && !tete ? HAUT : 0;
   const svg = svgEl('svg', {
-    class: 'perso', viewBox: `-37 ${-186 - haut} 74 ${188 + haut}`, 'aria-hidden': 'true', overflow: 'visible',
+    class: 'perso', viewBox: tete ? TETE : `-37 ${-186 - haut} 74 ${188 + haut}`, 'aria-hidden': 'true', overflow: tete ? 'hidden' : 'visible',
   });
+  const sol = ombre ? svgEl('ellipse', { cx: PERSO.milieuCorps, cy: 0, rx: 25, ry: 3.6, fill: 'rgba(0,0,0,.2)' }) : null;
   // Pieds (derrière le corps) : le gauche est le pied du dessin retourné.
   const pieds = PERSO.pieds.map(([x, y, a], i) => {
     const g = svgEl('g', {}, svgEl('path', { d: PERSO.pied, fill: NOIR, transform: i === 0 ? 'scale(-1 1)' : '' }));
@@ -65,6 +86,7 @@ export function creerPerso({ couleur = PERSO.rouge, saut = true, toucher = true,
     const [px, py] = PERSO.pupilles[i];
     return { g, ouvert, ferme, pupille, x, y, a, bx: px, by: py, px, py, vx: 0, vy: 0, dy: 0, vdy: 0 };
   });
+  if (sol) svg.append(sol);
   svg.append(...pieds, corps, ...yeux.map((o) => o.g));
 
   // --- état de l'animation (unités du dessin, secondes) ---
@@ -85,6 +107,11 @@ export function creerPerso({ couleur = PERSO.rouge, saut = true, toucher = true,
       o.pupille.setAttribute('transform', `translate(${o.px} ${o.py})`);
     }
     PERSO.pieds.forEach(([x, y, a], i) => pieds[i].setAttribute('transform', `translate(${x} ${y - hp}) rotate(${a})`));
+    if (sol) { // plus il est haut, plus l'ombre est petite et pâle
+      const k = 1 / (1 + Math.max(0, hp) / 22);
+      sol.setAttribute('transform', `translate(${PERSO.milieuCorps} 0) scale(${k * sx} ${k}) translate(${-PERSO.milieuCorps} 0)`);
+      sol.setAttribute('opacity', String(0.4 + 0.6 * k));
+    }
     const f = clin > 0 || content > 0;
     if (f !== ferme) {
       ferme = f;

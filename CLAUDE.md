@@ -17,7 +17,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/radeaux-art.js` | La course des radeaux : dessin vu de dessus sur un canvas (`createPiste`, couleurs des équipes `EQUIPES`, `dessinerHippo`, `temps2`) |
 | `js/icons.js`, `js/icons-emoji.js`, `js/icons-data.js` | **Icônes de l'interface à la place des emojis** (voir « Icônes, pas d'emojis ») ; `icons-emoji.js` et `icons-data.js` sont **générés** par `scripts/gen-icons.mjs` |
 | `js/podium.js` | **Podium de fin de partie** (spectacle, confettis, sons de fête) : voir « Podium et fête de fin de partie » |
-| `js/perso.js`, `js/perso-data.js` | **Personnage des joueurs** (en construction) : voir « Personnage des joueurs » ; `perso-data.js` est **généré** par `scripts/gen-perso.py` |
+| `js/perso.js`, `js/perso-data.js`, `js/perso-ecran.js` | **Personnage des joueurs** (en construction) : dessin animé, réglages gardés, écran « Ton personnage » (`#/perso`) : voir « Personnage des joueurs » ; `perso-data.js` est **généré** par `scripts/gen-perso.py` |
 | `js/sortable.js`, `js/morpion-vue.js` | Composants animés partagés local + en ligne : liste à classer en glissant (`sortList`), plateaux du Morpion et du 4 en ligne (`tttView`, `c4View`) |
 | `js/games/` | Jeux sur un seul téléphone + **catalogue `js/games/index.js`** (les 64 jeux) |
 | `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `catalogue.js` (catalogue des jeux chargé en fond), `save.js` (partie enregistrée chez l'hôte, place du joueur), `tv.js` (écran télé), `relay.js` (relais MQTT chiffré), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Confidences, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non, Histoire folle), `foule.js` (Dans la foule, TV Mode seulement), `radeaux.js` (La course des radeaux, TV Mode seulement), `manette.js` (**manette plein écran façon jeu mobile** des jeux du TV Mode, voir « Manette plein écran »), `course.js` (La Grande Course, TV Mode seulement), `loupmuet.js` (Loup-garou sans parler)…) |
@@ -869,7 +869,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 ## Personnage des joueurs (`js/perso.js`) : en construction
 - Demande de l'utilisateur (décembre 2026) : un petit personnage que chaque joueur personnalise. Étape en cours : **un seul
   personnage** (une saucisse rouge aux gros yeux, deux pieds) et **l'écran pour le créer** ; le reste (autres pièces,
-  salon, podium, télé, jeux) viendra après, par étapes. Rien n'est encore branché dans l'appli : page de test
+  salon, podium, télé, jeux) viendra après, par étapes. Pas encore utilisé dans les jeux ; page de test
   `tests/demo/perso.html`.
 - **Le dessin est celui de l'utilisateur**, fait avec ChatGPT (il craignait un dessin « horrible » de Claude) :
   `scripts/perso/entier.webp` (le personnage entier) et `scripts/perso/morceaux.webp` (corps, œil ouvert, œil fermé, un
@@ -877,12 +877,25 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   (contour à mi-transparence, courbes de Bézier à moins de 0,6 px), cherche la place de chaque morceau sur l'image entière
   (même échelle pour tous ; ressemblance 99,8 % pour le corps) et écrit `js/perso-data.js` (≈ 2,4 Ko de dessin). Seule
   retouche : l'œil fermé est réduit à 72 % et descendu de 1,5 (`FERME` de `perso.js` : à sa taille, il dépassait du corps).
-- `creerPerso({ couleur, saut, toucher, vivant })` → `{ el, couleur(c), sauter(), regarder(dx, dy), destroy() }` : SVG
+- `creerPerso({ couleur, saut, toucher, vivant, ombre, tete })` → `{ el, couleur(c), sauter(), regarder(dx, dy), destroy() }` : SVG
   animé morceau par morceau (corps qui respire et s'écrase, yeux qui suivent avec retard, clignements avec l'œil fermé,
   regard qui se balade ou suit le doigt, saut quand on le touche avec les yeux fermés contents). Seule la couleur du corps
   change (`COULEURS_PERSO`, jamais de noir) ; contour toujours noir comme le dessin. Rien en animations réduites.
-- À venir (même règle que partout) : le personnage d'un joueur = **quelques réglages** (couleur…), gardés dans le
-  téléphone comme le prénom ; une valeur inconnue donne le personnage par défaut (jamais de plantage).
+  `ombre` : ombre au sol qui rapetisse pendant le saut ; `tete` : cadré sur la tête (cadre `TETE`, pour un petit bouton rond).
+- **Le personnage d'un joueur = quelques réglages**, gardés dans le téléphone (`lirePerso()` / `ecrirePerso(p)`, clé
+  `perso` = `{ couleur: 'ciel' }` : le **numéro** de la couleur, jamais le code couleur ; `couleurPerso(id)` → #rrggbb).
+  Une valeur inconnue ou abîmée donne le personnage par défaut (jamais de plantage). Un réglage ajouté plus tard (autre
+  pièce…) suit la même règle.
+- **Écran « Ton personnage »** (`js/perso-ecran.js`, route `#/perso`, `PERSO_META` d'`app.js` : écran « menu » comme
+  Local) : le grand personnage (il saute quand on le touche, `sfx.boing` ; ses yeux suivent le doigt ; il regarde le champ
+  pendant qu'on écrit), son prénom sur une étiquette (« ??? » sans prénom), le champ du prénom (**le même que le jeu en
+  ligne** : `getName` / `setName`, nettoyé comme `cleanName` de `room.js`, 16 caractères), 10 pastilles de couleur
+  (`.pe-coul`), « C'est moi ! ». Tout est gardé à chaque changement. Tient sans défiler sur un iPhone (390 × 664).
+  Styles « Ton personnage » de `css/jeux.css` (`.pe-…`).
+- **Accueil** : bouton rond avec la tête du personnage (`persoBtn` d'`app.js`, `.perso-btn` de `style.css`), à gauche
+  du bouton « Sans parler » ; `perso.js` est chargé à la demande, la tête cligne des yeux (immobile en mode allégé).
+- Test : `local/perso.test.cjs` (bouton de l'accueil, écran, saut, regard, prénom et couleur gardés, Retour, valeurs
+  abîmées, 320 px, animations réduites).
 
 ## Podium et fête de fin de partie (`js/podium.js`)
 - `podium(liste, { live })` (réexporté par `js/common.js`) : liste `[{ name, score, me, rank?, label? }]` (`rank` donné à tous = classement imposé, ex. Bon Mot : dernier en vie ; sinon par score ; `label` = texte affiché à la place du score qui défile, ex. un temps « 1:42 » ou « 51 % » de La course des radeaux). C'est un **spectacle** : la marche du 3e
@@ -1245,6 +1258,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - `tests/local/local.test.cjs` : écran Local (chaque jeu dans une rangée avec une durée, barre collée, « Tout voir » et
   Retour, fiche, étoile → favoris, recherche, nombre de joueurs, « Choisis pour nous », Jouer puis Retour : fiche puis groupe
   retrouvés, et le dernier Retour ramène à l'accueil ; 320 px ; flèches des rangées sur ordinateur, absentes au doigt).
+- `tests/local/perso.test.cjs` : personnage des joueurs (bouton de l'accueil, écran « Ton personnage », prénom et couleur
+  gardés, valeurs abîmées, 320 px, animations réduites).
 - `tests/local/podium.test.cjs` : podium de fin (déroulé du spectacle, podium refait par une mise à jour, sortie de l'écran,
   égalités, « toi », tableau en direct, animations réduites).
 - `tests/local/radeau-tv.test.cjs` : profil télé du radeau (`?tv=1`, écran 1280 × 720 sans tactile) : décor découpé

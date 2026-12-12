@@ -15,6 +15,8 @@ import { loadCss } from './css.js';
 // Jeu du radeau en 3D (en construction) : page #/radeau, moteur 3D chargé seulement à l'ouverture.
 const RADEAU_META = { id: 'radeau', name: 'Radeau 3D', emoji: '🚢', colors: ['#36a6e5', '#97ce2d'], load: () => import('./radeau/page.js') };
 // Manette-téléphone du radeau (SPEC.md §45) : page #/manette?salle=CODE ouverte par le QR code de la télé.
+// Personnage des joueurs (en construction) : écran « Ton personnage » (#/perso, js/perso-ecran.js).
+const PERSO_META = { id: 'perso', name: 'Ton personnage', emoji: '🙂', colors: ['#ff4d8d', '#7c5cff'], load: () => import('./perso-ecran.js') };
 const MANETTE_META = { id: 'manette', name: 'Manette', emoji: '🎮', colors: ['#36a6e5', '#97ce2d'], load: () => import('./radeau/manette.js') };
 
 const ONLINE_META = {
@@ -76,8 +78,8 @@ function urlFor(id, opts) {
 }
 
 async function openScreen(id, opts = {}, push = true) {
-  const menu = id === 'online' || id === 'local' || id === 'radeau' || id === 'manette'; // écrans de mode (et les pages du radeau), pas des jeux
-  const meta = id === 'online' ? ONLINE_META : id === 'local' ? LOCAL_META : id === 'radeau' ? RADEAU_META : id === 'manette' ? MANETTE_META : gameById(id);
+  const menu = id === 'online' || id === 'local' || id === 'radeau' || id === 'manette' || id === 'perso'; // écrans de mode (et les pages du radeau, du personnage), pas des jeux
+  const meta = id === 'online' ? ONLINE_META : id === 'local' ? LOCAL_META : id === 'radeau' ? RADEAU_META : id === 'manette' ? MANETTE_META : id === 'perso' ? PERSO_META : gameById(id);
   if (!meta) { renderHome(); return; }
   if (!menu) pushRecent(id);
   teardown();
@@ -166,6 +168,7 @@ function parseHash() {
   if (a === 'join') return { id: 'online', opts: { join: (b || '').toUpperCase().slice(0, 4), ...(c === 'tv' ? { viaTv: true } : {}) } };
   if (a === 'online') return { id: 'online', opts: {} };
   if (a === 'local') return { id: 'local', opts: {} };
+  if (a === 'perso') return { id: 'perso', opts: {} };
   if (a === 'radeau') {
     const o = {};
     if (/[?&]debug=1\b/.test(location.hash)) o.debug = true;
@@ -314,6 +317,7 @@ function renderHome() {
     h('div', { class: 'home-head' },
       h('div', null, bouncyLogo(), h('div', { class: 'tagline' }, TAGLINES[Math.floor(Math.random() * TAGLINES.length)](GAMES.length))),
       h('div', { class: 'head-btns' },
+        persoBtn(),
         silentBtn(renderHome),
         h('button', { class: 'icon-btn gear-btn', 'aria-label': 'Réglages', onclick: openSettings }, '⚙️'))),
     resumeSlot,
@@ -336,6 +340,17 @@ function renderHome() {
 }
 
 let homeInstallRefresh = null;
+
+/** Petit bouton rond avec la tête du personnage du joueur (accueil) : ouvre l'écran « Ton personnage ». */
+function persoBtn() {
+  const btn = h('button', { class: 'icon-btn perso-btn', 'aria-label': 'Ton personnage', title: 'Ton personnage', onclick: () => { sfx.unlock(); sfx.pop(); openScreen('perso'); } });
+  // Le dessin arrive avec son module (petit : ≈ 3 Ko) ; il cligne des yeux, sauf en mode allégé.
+  import('./perso.js').then(({ creerPerso, couleurPerso, lirePerso }) => {
+    const lite = document.documentElement.classList.contains('lite');
+    btn.append(creerPerso({ couleur: couleurPerso(lirePerso().couleur), tete: true, saut: false, toucher: false, vivant: !lite }).el);
+  }).catch(() => {});
+  return btn;
+}
 
 /** Petit bouton rond 🔕 (bulle barrée) (accueil à côté de ⚙️, écran Local) : active ou coupe le mode « Sans parler » d'un geste, puis redessine l'écran. */
 function silentBtn(redraw) {

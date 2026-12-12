@@ -510,6 +510,9 @@ html.lite *, html.lite *::before, html.lite *::after { -webkit-backdrop-filter: 
 }
 .silent-bar .emo { font-size: 22px; }
 .head-btns { display: flex; gap: 8px; flex: none; }
+/* Bouton de l'accueil avec la tête du personnage du joueur (js/perso.js, écran #/perso). */
+.perso-btn { padding: 0; overflow: hidden; border-radius: 50%; background: rgba(255, 255, 255, .85); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .5); }
+.perso-btn .perso { display: block; width: 100%; height: 100%; }
 .silent-btn { transition: background .2s, color .2s, box-shadow .2s; }
 .silent-btn.on { background: var(--accent); color: #fff; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
 .silent-pill { align-self: center; }

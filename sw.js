@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '573c71720d';
+const VERSION = '12ac086c8a';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-ab26b56804';
@@ -8,9 +8,9 @@ const LIB_CACHE = 'ambiance-3d-6f15fc42f9';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
   "./": "b5038899a656542d",
-  "./css/jeux.css": "86423aaf7b6c6b25",
+  "./css/jeux.css": "d881c5f990a86e33",
   "./css/radeau.css": "f0fb3913b0287db6",
-  "./css/style.css": "c4d6a95440a7b515",
+  "./css/style.css": "40b6db7b87fb19ca",
   "./css/tele.css": "0198d3a1c4ccc47c",
   "./fonts/OFL.txt": "9bbd4f5f107895d5",
   "./fonts/fredoka-600.woff2": "b62f2898de150f01",
@@ -21,7 +21,7 @@ const ASSETS = {
   "./icons/icon-maskable-512.png": "087a4a21649112ad",
   "./icons/icon.svg": "cc8e85ccc698f341",
   "./index.html": "b5038899a656542d",
-  "./js/app.js": "598b1031f6235a3b",
+  "./js/app.js": "9db526b098877bf5",
   "./js/bingo-core.js": "e8af37d29ad3252d",
   "./js/bonmot-core.js": "84d6a873785fd56d",
   "./js/canvas.js": "1f2250f9b192dca1",
@@ -148,7 +148,8 @@ const ASSETS = {
   "./js/online/vote.js": "087e1a934c7a145c",
   "./js/online/write.js": "d19ab091390f24f9",
   "./js/perso-data.js": "366c7e3b377aac23",
-  "./js/perso.js": "ebdd19c470f5175f",
+  "./js/perso-ecran.js": "74e45de676b1817c",
+  "./js/perso.js": "630038b297e0d4fe",
   "./js/plateau-core.js": "3d62acbc16cf9d18",
   "./js/players.js": "296022148221adf1",
   "./js/podium.js": "21b0dd3bb4bb4463",
