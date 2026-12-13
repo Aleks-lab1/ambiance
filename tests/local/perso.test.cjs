@@ -20,7 +20,7 @@ run(async () => {
   await page.waitForSelector('.pe-ecran .pe-perso .perso');
   await W(400);
   check(await page.evaluate(() => location.hash) === '#/perso', 'l\'écran s\'ouvre (#/perso)');
-  check(await page.locator('.pe-nom').innerText() === '???' && await page.locator('.pe-nom.vide').count() === 1, 'sans prénom, son étiquette dit « ??? »');
+  check(await page.inputValue('.pe-nom .pe-champ') === '' && await page.locator('.pe-champ').getAttribute('placeholder') === 'Ton prénom' && await page.locator('.pe-nom.vide').count() === 1, 'sans prénom, son étiquette invite à l\'écrire (« Ton prénom »)');
   check(await page.locator('.pe-coul').count() === 10 && await page.locator('.pe-coul[aria-pressed="true"]').getAttribute('aria-label') === 'Rouge', '10 couleurs, la rouge choisie');
   const ok = await page.locator('.pe-ok').boundingBox();
   check(ok && ok.y + ok.height <= 664, 'tout tient dans l\'écran d\'un iPhone (« C\'est moi ! » visible sans défiler)', ok);
@@ -49,7 +49,8 @@ run(async () => {
 
   // Prénom et couleur : gardés tout de suite dans le téléphone (même prénom que le jeu en ligne).
   await page.fill('.pe-champ', '  Léa   <b>  ');
-  check(await page.locator('.pe-nom').innerText() === 'Léa b' && !(await page.locator('.pe-nom.vide').count()), 'le prénom s\'affiche sur son étiquette (nettoyé comme en ligne)', await page.locator('.pe-nom').innerText());
+  await page.locator('.pe-champ').blur();
+  check(await page.inputValue('.pe-champ') === 'Léa b' && !(await page.locator('.pe-nom.vide').count()), 'le prénom s\'écrit sur son étiquette (nettoyé comme en ligne)', await page.inputValue('.pe-champ'));
   check(await page.evaluate(() => JSON.parse(localStorage.getItem('ambiance:name'))) === 'Léa b', 'prénom gardé (clé « name », celle du jeu en ligne)');
   await page.fill('.pe-champ', 'Léa');
   await page.locator('.pe-coul[aria-label="Bleu ciel"]').click(); await W(200);
@@ -78,7 +79,16 @@ run(async () => {
   await page.locator('.pe-onglet[data-onglet="barbe"]').click(); await W(300);
   await page.locator('.pe-piece[data-piece="moustache"]').click(); await W(200);
   await page.locator('.pe-onglet[data-onglet="tete"]').click(); await W(300);
-  check(await page.locator('.pe-piece[data-piece="bonnet"] [data-piece="barbe:moustache"]').count() === 1, 'les petites têtes des autres onglets portent aussi la moustache');
+  check(await page.locator('.pe-piece[data-piece="bonnet"] [data-piece="tete:bonnet"]').count() === 1 && !(await page.locator('.pe-piece [data-piece="barbe:moustache"]').count()), 'chaque vignette ne montre que sa pièce (pas la moustache des autres onglets)');
+  const vb = await page.locator('.pe-piece[data-piece="aureole"] .perso').getAttribute('viewBox');
+  const [, vy, vw, vh] = vb.split(' ').map(Number);
+  check(vw === vh && vw < 85 && vy < -206, 'vignette cadrée sur sa pièce (auréole en entier, de près)', vb);
+  const grille = await page.evaluate(() => { const c = document.querySelector('.pe-contenu'); return { h: c.scrollHeight > c.clientHeight, l: c.scrollWidth <= c.clientWidth + 1, colonnes: getComputedStyle(c.firstChild).gridTemplateColumns.split(' ').length }; });
+  check(grille.h && grille.l && grille.colonnes >= 4, 'la grille défile vers le bas (pas de côté), au moins 4 colonnes', grille);
+  // Une pièce posée : petites étoiles autour du personnage, coche sur la vignette.
+  await page.locator('.pe-piece[data-piece="cornes"]').click(); await W(120);
+  check(await page.locator('.pe-scene .pe-eclat').count() > 0 && await porte('.pe-perso', 'tete:cornes') === 1, 'pièce posée : des étoiles jaillissent, il porte les cornes');
+  await page.locator('.pe-piece[data-piece="bonnet"]').click(); await W(200);
   await page.locator('.pe-piece[data-piece="aucune"]').click(); await W(300);
   check(!(await porte('.pe-perso', 'tete:casquette')) && await porte('.pe-perso', 'barbe:moustache') === 1, '« Rien » retire la casquette, la moustache reste');
   await page.locator('.pe-piece[data-piece="chapeau"]').click(); await W(300);
@@ -123,6 +133,10 @@ run(async () => {
   check(t1 === t2, 'animations réduites : il ne bouge pas tout seul');
   await n.page.locator('.pe-coul[aria-label="Vert"]').click();
   check(await n.page.locator('.pe-perso .perso-couleur').getAttribute('fill') === '#5fce4b', 'la couleur change quand même');
+  await n.page.locator('.pe-hasard').click(); await W(200);
+  const auHasard = await n.page.evaluate(() => JSON.parse(localStorage.getItem('ambiance:perso')));
+  check(auHasard.couleur !== 'vert' && await n.page.locator('.pe-perso .perso-couleur').getAttribute('fill') !== '#5fce4b', '« Au hasard » : nouvelle couleur (et pièces tirées au sort), gardée', auHasard);
+  check(await n.page.evaluate(() => document.documentElement.scrollWidth) <= 320, '320 px : le bouton « Au hasard » ne fait rien dépasser');
   await shot(n.page, 'perso-320');
   check(!n.errors.length, 'aucune erreur (320 px)', n.errors);
   await n.browser.close();

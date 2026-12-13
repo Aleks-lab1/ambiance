@@ -1373,44 +1373,162 @@ html.loc-lock, html.loc-lock body { overflow: hidden; }
 .pick-tile.arrive { animation: pop .4s ease; }
 @media (prefers-reduced-motion: reduce) { .sal-av.pop, .pick-tile.arrive { animation: none; } }
 
-/* ---------- Ton personnage (#/perso, js/perso-ecran.js) : le grand personnage, son prénom, sa couleur et ses pièces ---------- */
-.pe-scene { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.pe-scene::before { /* petit halo de lumière derrière lui */
-  content: ''; position: absolute; left: 50%; top: 44%; width: min(84vw, 360px); aspect-ratio: 1; translate: -50% -50%;
-  border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 255, 255, .3), rgba(255, 255, 255, 0)); pointer-events: none;
+/* ---------- Ton personnage (#/perso, js/perso-ecran.js) : le grand personnage, son prénom, sa couleur et ses pièces ----------
+   Téléphone : l'écran tient dans la hauteur, le personnage reste en vue et seule la grille des choix défile vers le bas.
+   Grand écran : le personnage à gauche, la feuille des choix à droite. */
+.screen.pe-ecran { height: 100vh; height: 100dvh; min-height: 0; gap: 12px; overflow: hidden; padding-bottom: calc(var(--sb) + 14px); }
+.pe-hasard {
+  display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 8px 14px 8px 11px; border: 0; border-radius: 999px;
+  background: #fff; color: #3a1f78; font-weight: 800; font-size: 14px; box-shadow: 0 3px 0 rgba(28, 8, 64, .22); cursor: pointer;
+  transition: transform .18s cubic-bezier(.3, 1.6, .5, 1);
 }
-.pe-perso { position: relative; height: clamp(120px, 23dvh, 320px); aspect-ratio: 74 / 218; }
+.pe-hasard .ic { width: 1.35em; height: 1.35em; color: #7c5cff; }
+@media (max-width: 459px) { .pe-hasard { padding: 10px; } .pe-hasard span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+.pe-hasard:active { transform: scale(.92) rotate(-4deg); }
+.pe-hasard:active .ic { animation: pe-de .4s ease; }
+@keyframes pe-de { 50% { transform: rotate(-120deg) scale(1.2); } 100% { transform: rotate(-360deg); } }
+
+.pe-scene { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.pe-scene::before { /* lumière douce derrière lui */
+  content: ''; position: absolute; left: 50%; top: 42%; width: min(88vw, 380px); aspect-ratio: 1; translate: -50% -50%;
+  border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 255, 255, .38), rgba(255, 255, 255, 0)); pointer-events: none;
+}
+.pe-socle { /* petite estrade sous ses pieds */
+  position: absolute; left: 50%; top: calc(clamp(100px, 21dvh, 300px) - 12px); width: clamp(100px, 15dvh, 200px); height: 26px;
+  translate: -50% 0; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 255, 255, .55), rgba(255, 255, 255, .12));
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .25) inset; pointer-events: none;
+}
+.pe-perso { position: relative; height: clamp(100px, 21dvh, 300px); aspect-ratio: 74 / 218; }
 .pe-perso .perso { display: block; width: 100%; height: 100%; touch-action: manipulation; }
+/* Étiquette du prénom : on écrit dessus. */
 .pe-nom {
-  position: relative; max-width: 90%; padding: 4px 20px 5px; border-radius: 999px; background: #fff; color: #1d1230;
-  font-family: 'Fredoka', var(--font, ui-rounded, system-ui, sans-serif); font-weight: 700; font-size: 24px; line-height: 1.2;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; rotate: -2deg; box-shadow: 0 4px 0 rgba(28, 8, 64, .25);
+  position: relative; display: inline-flex; align-items: center; gap: 6px; max-width: 92%; padding: 3px 14px 4px 18px; border-radius: 999px;
+  background: #fff; color: #1d1230; rotate: -2deg; box-shadow: 0 4px 0 rgba(28, 8, 64, .25); cursor: text;
+  transition: rotate .25s cubic-bezier(.3, 1.6, .5, 1), box-shadow .2s;
 }
-.pe-nom.vide { color: #8f86a6; }
-.pe-panel { display: flex; flex-direction: column; gap: 10px; }
-.pe-titre { font-weight: 600; font-size: 14px; color: var(--muted); }
-.pe-couleurs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; justify-items: center; }
-.pe-coul {
-  width: 100%; max-width: 48px; aspect-ratio: 1; padding: 0; border-radius: 50%; border: 3.5px solid #000; background: var(--c);
-  box-shadow: 0 3px 0 rgba(28, 8, 64, .3); cursor: pointer; transition: transform .18s cubic-bezier(.3, 1.6, .5, 1);
+.pe-nom:focus-within { rotate: 0deg; box-shadow: 0 4px 0 rgba(28, 8, 64, .25), 0 0 0 4px rgba(255, 255, 255, .45); }
+.pe-champ {
+  width: calc(var(--n, 10) * .62em + 6px); max-width: 100%; min-width: 2.5em; padding: 0; border: 0; outline: 0; background: none;
+  color: inherit; text-align: center; font-family: 'Fredoka', var(--font, ui-rounded, system-ui, sans-serif); font-weight: 700;
+  font-size: 24px; line-height: 1.25;
 }
-.pe-coul[aria-pressed="true"] { outline: 3.5px solid #fff; outline-offset: 3px; transform: scale(1.1); }
-.pe-coul:active { transform: scale(.9); }
-.pe-ok { font-size: 18px; }
-/* Onglets (Couleur, Yeux, Tête, Barbe, Oreilles) et rangée de petites têtes, sur deux lignes, qui défile de côté. */
-.pe-onglets button { padding: 8px 2px; font-size: 13.5px; min-width: 0; }
-.pe-contenu { min-height: 122px; display: flex; flex-direction: column; justify-content: center; }
-.pe-pieces {
-  display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, 56px); grid-auto-columns: 56px; gap: 8px 10px;
-  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 3px 4px 5px; margin: 0 -4px;
-  scroll-snap-type: x proximity;
+@supports (field-sizing: content) { .pe-champ { field-sizing: content; width: auto; } }
+.pe-champ::placeholder { color: #a79fbb; opacity: 1; }
+.pe-crayon { display: inline-flex; color: #8a78bd; font-size: 16px; }
+.pe-nom:focus-within .pe-crayon { color: #7c5cff; }
+
+/* Étoiles qui jaillissent quand une pièce est posée. */
+.pe-eclat {
+  position: absolute; z-index: 3; width: 15px; height: 15px; background: var(--c); pointer-events: none;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
 }
-.pe-pieces::-webkit-scrollbar { display: none; }
-.pe-piece {
-  padding: 0; border-radius: 50%; border: 3px solid rgba(28, 8, 64, .12); background: #fff; overflow: hidden; cursor: pointer;
-  scroll-snap-align: start; transition: transform .18s cubic-bezier(.3, 1.6, .5, 1);
+.pe-eclat.rond { width: 10px; height: 10px; border-radius: 50%; clip-path: none; }
+
+/* Feuille blanche des choix : onglets, puis la grille qui défile vers le bas. */
+.pe-feuille {
+  flex: 1 1 0px; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 10px 10px 0; border-radius: 26px;
+  background: #fff; color: #2a1856; box-shadow: 0 10px 30px rgba(30, 10, 80, .18), 0 2px 0 rgba(255, 255, 255, .6) inset;
 }
-.pe-piece .perso { display: block; width: 100%; height: 100%; pointer-events: none; }
-.pe-piece[aria-pressed="true"] { border-color: #000; box-shadow: 0 0 0 3px #fff; transform: scale(1.04); }
-.pe-piece:active { transform: scale(.9); }
-.pe-piece[data-piece="aucune"] { background: #f1edf7; }
+.pe-onglets {
+  position: relative; flex: none; display: flex; gap: 2px; padding: 4px; border-radius: 16px; background: #f2eefa;
+  overflow-x: auto; scrollbar-width: none;
+}
+.pe-onglets::-webkit-scrollbar { display: none; }
+.pe-onglet {
+  position: relative; z-index: 1; flex: 1 0 auto; min-width: 0; padding: 9px 10px; border: 0; border-radius: 12px; background: none;
+  color: #6b5a98; font-weight: 800; font-size: 14px; cursor: pointer; transition: color .2s;
+}
+.pe-onglet.on { color: #fff; }
+@media (max-width: 359px) { .pe-onglet { padding: 9px 6px; font-size: 13px; } }
+.pe-onglet:not(.on):active { color: #3a1f78; }
+.pe-curseur { /* pastille de l'onglet choisi, qui glisse */
+  position: absolute; left: 0; top: 4px; bottom: 4px; width: var(--w, 0); transform: translateX(var(--x, 0));
+  border-radius: 12px; background: linear-gradient(135deg, var(--g1), var(--g2)); box-shadow: 0 3px 10px rgba(124, 92, 255, .35);
+  transition: transform .32s cubic-bezier(.3, 1.3, .5, 1), width .32s cubic-bezier(.3, 1.3, .5, 1);
+}
+.pe-contenu {
+  flex: 1 1 0px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -10px; padding: 4px 12px 14px;
+  -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: #d9d0ef transparent;
+  mask-image: linear-gradient(transparent, #000 8px, #000 calc(100% - 18px), transparent);
+}
+.pe-pieces, .pe-couleurs { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 12px 10px; }
+.pe-couleurs { grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); }
+.pe-piece, .pe-coul {
+  display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; padding: 0; border: 0; background: none;
+  color: #4b3a78; font: inherit; cursor: pointer;
+}
+.pe-etiq {
+  max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  text-align: center; font-size: 12px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere;
+}
+.pe-piece[aria-pressed="true"] .pe-etiq, .pe-coul[aria-pressed="true"] .pe-etiq { color: #2a1856; font-weight: 800; }
+/* Vignette : le dessin cadré sur la pièce, sur un fond clair. */
+.pe-vignette {
+  position: relative; display: block; width: 100%; aspect-ratio: 1; border-radius: 22px; overflow: hidden;
+  background: radial-gradient(circle at 50% 30%, #fff 0, #f4f0fc 55%, #e9e2f8 100%);
+  box-shadow: 0 0 0 2px #ece6f8 inset, 0 3px 0 #e1d8f3; transition: transform .2s cubic-bezier(.3, 1.6, .5, 1), box-shadow .2s;
+}
+.pe-vignette .perso { display: block; width: 100%; height: 100%; pointer-events: none; shape-rendering: geometricPrecision; }
+.pe-piece[data-piece="aucune"] .pe-vignette { background: repeating-linear-gradient(-45deg, #f6f3fc 0 8px, #efeaf9 8px 16px); }
+@media (hover: hover) and (pointer: fine) {
+  .pe-piece:hover .pe-vignette { transform: translateY(-2px); box-shadow: 0 0 0 2px #d9cdf5 inset, 0 5px 0 #d9cdf5; }
+  .pe-coul:hover .pe-rond { transform: translateY(-2px); }
+}
+.pe-piece:active .pe-vignette { transform: scale(.92); }
+.pe-piece[aria-pressed="true"] .pe-vignette {
+  box-shadow: 0 0 0 3px var(--g2) inset, 0 0 0 6px rgba(124, 92, 255, .16) inset, 0 3px 0 #cbbcf2;
+  background: radial-gradient(circle at 50% 30%, #fff 0, #f1ebff 60%, #e4d9ff 100%);
+}
+/* Coche du choix, qui arrive en sautant. */
+.pe-piece[aria-pressed="true"] .pe-vignette::after, .pe-coul[aria-pressed="true"] .pe-rond::after {
+  content: ''; position: absolute; top: 5px; right: 5px; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--g2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 15px no-repeat;
+  box-shadow: 0 0 0 2.5px #fff; animation: pe-coche .38s cubic-bezier(.3, 1.7, .5, 1) both;
+}
+@keyframes pe-coche { 0% { transform: scale(0) rotate(-40deg); } 100% { transform: scale(1) rotate(0); } }
+/* Couleurs : de grosses pastilles rondes. */
+.pe-rond {
+  position: relative; display: block; width: 100%; max-width: 58px; aspect-ratio: 1; border-radius: 50%; background: var(--c);
+  border: 3.5px solid #1d1230; box-shadow: 0 3px 0 rgba(28, 8, 64, .22), 0 -6px 0 rgba(0, 0, 0, .1) inset;
+  transition: transform .2s cubic-bezier(.3, 1.6, .5, 1), box-shadow .2s;
+}
+.pe-coul[aria-pressed="true"] .pe-rond { box-shadow: 0 0 0 4px #fff, 0 0 0 7px var(--g2), 0 -6px 0 rgba(0, 0, 0, .1) inset; }
+.pe-coul[aria-pressed="true"] .pe-rond::after { top: -6px; right: -8px; }
+.pe-coul:active .pe-rond { transform: scale(.88); }
+/* Rebond de ce qu'on vient de toucher, et arrivée des vignettes à l'ouverture d'un onglet. */
+.pe-hop { animation: pe-hop .42s cubic-bezier(.3, 1.6, .5, 1); }
+.pe-coul.pe-hop { animation: none; }
+.pe-coul.pe-hop .pe-rond { animation: pe-hop .42s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes pe-hop { 0% { transform: scale(.86); } 55% { transform: scale(1.08); } 100% { transform: scale(1); } }
+.pe-contenu.entre .pe-piece, .pe-contenu.entre .pe-coul { animation: pe-entre .34s cubic-bezier(.3, 1.4, .5, 1) backwards; animation-delay: calc(min(var(--i, 0), 16) * 16ms); }
+@keyframes pe-entre { 0% { opacity: 0; transform: translateY(10px) scale(.9); } }
+.pe-ok { flex: none; font-size: 18px; }
+html.lite .pe-contenu.entre .pe-piece, html.lite .pe-contenu.entre .pe-coul { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .pe-contenu.entre .pe-piece, .pe-contenu.entre .pe-coul, .pe-hop, .pe-coul.pe-hop .pe-rond,
+  .pe-piece[aria-pressed="true"] .pe-vignette::after, .pe-coul[aria-pressed="true"] .pe-rond::after { animation: none; }
+  .pe-curseur { transition: none; }
+}
+/* Écran bas (téléphone couché) : la page défile, la grille garde une hauteur raisonnable. */
+@media (max-height: 520px) {
+  .screen.pe-ecran { height: auto; overflow: visible; }
+  .pe-feuille { flex: none; }
+  .pe-contenu { flex: none; height: 280px; }
+}
+/* Grand écran : le personnage à gauche, les choix à droite. */
+@media (min-width: 860px) and (min-height: 521px) {
+  .screen.pe-ecran {
+    max-width: 1120px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+    grid-template-rows: auto minmax(0, 1fr) auto; column-gap: 36px; row-gap: 16px; padding-left: 32px; padding-right: 32px;
+  }
+  .pe-ecran > .topbar { grid-column: 1 / -1; }
+  .pe-scene { grid-column: 1; grid-row: 2 / 4; align-self: center; gap: 12px; }
+  .pe-perso { height: min(54dvh, 480px); }
+  .pe-socle { top: calc(min(54dvh, 480px) - 16px); width: min(30dvh, 260px); height: 34px; }
+  .pe-scene::before { width: min(60dvh, 560px); }
+  .pe-feuille { grid-column: 2; grid-row: 2; padding: 14px 14px 0; }
+  .pe-contenu { margin: 0 -14px; padding: 6px 16px 16px; }
+  .pe-pieces { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 16px 14px; }
+  .pe-etiq { font-size: 13px; }
+  .pe-ok { grid-column: 2; grid-row: 3; }
+}
