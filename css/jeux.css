@@ -1447,7 +1447,8 @@ html.loc-lock, html.loc-lock body { overflow: hidden; }
   transition: transform .32s cubic-bezier(.3, 1.3, .5, 1), width .32s cubic-bezier(.3, 1.3, .5, 1);
 }
 .pe-contenu {
-  flex: 1 1 0px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -10px; padding: 4px 12px 14px;
+  flex: 1 1 0px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -10px;
+  --pe-px: 12px; --pe-bas: 14px; padding: 4px var(--pe-px) var(--pe-bas);
   -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: #d9d0ef transparent;
   mask-image: linear-gradient(transparent, #000 8px, #000 calc(100% - 18px), transparent);
 }
@@ -1495,6 +1496,28 @@ html.loc-lock, html.loc-lock body { overflow: hidden; }
 .pe-coul[aria-pressed="true"] .pe-rond { box-shadow: 0 0 0 4px #fff, 0 0 0 7px var(--g2), 0 -6px 0 rgba(0, 0, 0, .1) inset; }
 .pe-coul[aria-pressed="true"] .pe-rond::after { top: -6px; right: -8px; }
 .pe-coul:active .pe-rond { transform: scale(.88); }
+/* « Sa couleur » de la pièce portée (casquette, gilet…) : sous la grille, collé en bas quand la grille défile.
+   Il descend dans la marge du bas de la grille (--pe-bas) : collé au bord, rien ne passe dessous. */
+.pe-teintes {
+  position: sticky; bottom: calc(-1 * var(--pe-bas)); z-index: 2; display: flex; flex-direction: column; gap: 4px;
+  margin: 14px calc(-1 * var(--pe-px)) calc(-1 * var(--pe-bas)); padding: 8px 0 calc(4px + var(--pe-bas)); background: #fff; border-top: 2px solid #f0ebfa; box-shadow: 0 -10px 14px -12px rgba(40, 16, 90, .3);
+  animation: pe-entre .3s cubic-bezier(.3, 1.4, .5, 1);
+}
+.pe-teintes[hidden] { display: none; }
+.pe-teintes-titre { padding: 0 14px; font-size: 13px; font-weight: 800; color: #6b5a98; }
+/* Une seule rangée, qui défile de côté si elle ne tient pas (téléphone). */
+.pe-teintes-liste {
+  display: flex; gap: 8px; padding: 8px 14px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+  mask-image: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 22px), transparent);
+}
+.pe-teintes-liste::-webkit-scrollbar { display: none; }
+.pe-teinte { flex: none; width: 36px; padding: 0; border: 0; background: none; cursor: pointer; }
+.pe-teinte .pe-rond { border-width: 3px; box-shadow: 0 2px 0 rgba(28, 8, 64, .22), 0 -4px 0 rgba(0, 0, 0, .1) inset; }
+.pe-teinte[aria-pressed="true"] .pe-rond { box-shadow: 0 0 0 3px #fff, 0 0 0 5.5px var(--g2), 0 -4px 0 rgba(0, 0, 0, .1) inset; }
+.pe-teinte:active .pe-rond { transform: scale(.88); }
+.pe-teinte.pe-hop { animation: none; }
+.pe-teinte.pe-hop .pe-rond { animation: pe-hop .42s cubic-bezier(.3, 1.6, .5, 1); }
+@media (hover: hover) and (pointer: fine) { .pe-teinte:hover .pe-rond { transform: translateY(-2px); } }
 /* Rebond de ce qu'on vient de toucher, et arrivée des vignettes à l'ouverture d'un onglet. */
 .pe-hop { animation: pe-hop .42s cubic-bezier(.3, 1.6, .5, 1); }
 .pe-coul.pe-hop { animation: none; }
@@ -1503,9 +1526,9 @@ html.loc-lock, html.loc-lock body { overflow: hidden; }
 .pe-contenu.entre .pe-piece, .pe-contenu.entre .pe-coul { animation: pe-entre .34s cubic-bezier(.3, 1.4, .5, 1) backwards; animation-delay: calc(min(var(--i, 0), 16) * 16ms); }
 @keyframes pe-entre { 0% { opacity: 0; transform: translateY(10px) scale(.9); } }
 .pe-ok { flex: none; font-size: 18px; }
-html.lite .pe-contenu.entre .pe-piece, html.lite .pe-contenu.entre .pe-coul { animation: none; }
+html.lite .pe-contenu.entre .pe-piece, html.lite .pe-contenu.entre .pe-coul, html.lite .pe-teintes { animation: none; }
 @media (prefers-reduced-motion: reduce) {
-  .pe-contenu.entre .pe-piece, .pe-contenu.entre .pe-coul, .pe-hop, .pe-coul.pe-hop .pe-rond,
+  .pe-contenu.entre .pe-piece, .pe-contenu.entre .pe-coul, .pe-hop, .pe-coul.pe-hop .pe-rond, .pe-teintes, .pe-teinte.pe-hop .pe-rond,
   .pe-piece[aria-pressed="true"] .pe-vignette::after, .pe-coul[aria-pressed="true"] .pe-rond::after { animation: none; }
   .pe-curseur { transition: none; }
 }
@@ -1527,7 +1550,7 @@ html.lite .pe-contenu.entre .pe-piece, html.lite .pe-contenu.entre .pe-coul { an
   .pe-socle { top: calc(min(54dvh, 480px) - 16px); width: min(30dvh, 260px); height: 34px; }
   .pe-scene::before { width: min(60dvh, 560px); }
   .pe-feuille { grid-column: 2; grid-row: 2; padding: 14px 14px 0; }
-  .pe-contenu { margin: 0 -14px; padding: 6px 16px 16px; }
+  .pe-contenu { margin: 0 -14px; --pe-px: 16px; --pe-bas: 16px; padding: 6px var(--pe-px) var(--pe-bas); }
   .pe-pieces { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 16px 14px; }
   .pe-etiq { font-size: 13px; }
   .pe-ok { grid-column: 2; grid-row: 3; }

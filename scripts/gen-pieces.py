@@ -1,16 +1,18 @@
-# Personnage des joueurs : décalque les pièces dessinées par l'utilisateur (yeux, barbes, chapeaux… faits avec ChatGPT,
-# dans scripts/perso/) en courbes nettes, sans rien redessiner, et cherche leur place sur le personnage.
+# Personnage des joueurs : les pièces dessinées par l'utilisateur (yeux, barbes, chapeaux… faites avec ChatGPT, dans
+# scripts/perso/), gardées telles quelles en images (rien n'est redessiné), et leur place sur le personnage.
 #   python3 -I scripts/gen-pieces.py [id…]  (≈ 3 min ; Pillow et numpy, déjà installés ; avec des ids : essai, rien n'est écrit)
 # Chaque planche va par deux : les pièces seules (fond transparent) et, au même endroit, le personnage qui les porte.
 # - Place : le personnage de la planche « portée » est recalé sur le dessin entier (entier.webp) en comparant le rouge
 #   du corps hors de la pièce (échelle en largeur et en hauteur, position) ; la pièce suit le même recalage.
-# - Couleurs : contour noir = toute la silhouette de la pièce ; par-dessus, chaque couleur (regroupées, la texture
-#   d'aquarelle est lissée) ; les parties à moitié transparentes (barbe de 3 jours, duvet) en dessous, transparentes.
-#   Une couleur égale au rouge du corps prend la couleur du joueur (« j »), les autres rouges de la même pièce une
-#   nuance plus sombre ou plus claire de sa couleur (« j0.62 »).
+# - Image : la pièce découpée dans sa planche, en WebP, à sa taille (au plus PX_UNITE pixels par unité du dessin).
+#   Décembre 2026 : avant, chaque pièce était décalquée en courbes ; à 100-200 pixels de large, les dégradés partaient
+#   en taches et le noir débordait (« on dirait que de la peinture a débordé », couronne, diadème, yeux).
+# - Couleurs : les couleurs sont encore regroupées (calques(), ancien décalque) pour savoir si la pièce prend la couleur
+#   du joueur : c'est le cas si le rouge du corps y domine (yeux : les cernes, d'un rouge sombre). Le téléphone refait
+#   alors ses rouges à la bonne couleur, pixel par pixel (teindre() de js/perso.js).
 # - Devant ou derrière les yeux : d'après le dessin porté (les yeux passent-ils devant la pièce ?).
 # Écrit js/perso-pieces.js (les dessins, chargés à la demande) et js/perso-choix.js (la liste des pièces, petit).
-import os, sys, json, math, importlib.util
+import os, sys, io, json, math, base64, importlib.util
 import numpy as np
 from PIL import Image, ImageFilter
 
@@ -53,11 +55,12 @@ PLANCHES = [
     ('barbe-rouge.webp', 'barbe-rouge-portee.webp', [0, 1500], [0, 2000], [('barbe', 'touffue', 'Barbe touffue')]),
     ('chapeau-fete.webp', 'chapeau-fete-porte.webp', [0, 1500], [0, 2000], [('tete', 'fete', 'Chapeau de fête')]),
     # Accessoires : le cache-œil se pose PAR-DESSUS les yeux du dessin (« pardessus » : ils restent, clignent et bougent
-    # dessous), colliers et habits suivent le corps (voir CORPS de js/perso.js).
+    # dessous), colliers et habits suivent le corps (voir CORPS de js/perso.js). « bas » : placé d'après le bas du corps,
+    # puis descendu de ce nombre d'unités (le caleçon : l'utilisateur le voulait plus bas, « vers les jambes »).
     ('accessoires.webp', 'accessoires-portes.webp', [0, 500, 1000, 1500], [0, 495, 995, 1495, 2000], [
         (OEIL, 'pirate', 'Cache-œil', {'pardessus': True}), ('cou', 'chaine', 'Chaîne en or'), ('cou', 'pendentif', 'Pendentif'),
         ('cou', 'clous', 'Collier à piques'), ('tete', 'fourchette', 'Fourchette'), ('habits', 'debardeur', 'Débardeur'),
-        ('habits', 'gilet', 'Gilet'), ('habits', 'calecon', 'Caleçon à pois'), ('tete', 'couronne', 'Couronne'),
+        ('habits', 'gilet', 'Gilet'), ('habits', 'calecon', 'Caleçon à pois', {'bas': 7}), ('tete', 'couronne', 'Couronne'),
         ('tete', 'diademe', 'Diadème'), ('tete', 'licorne', 'Corne de licorne'), ('tete', 'belier', 'Cornes de bélier'),
     ]),
 ]
@@ -282,6 +285,35 @@ def couleur_joueur(cs, cat):
     return cs
 
 
+PX_UNITE = 4  # au plus 4 pixels d'image par unité du dessin (les grandes images, au cadrage d'entier.webp, sont réduites)
+
+
+def image(P, box, T):
+    """La pièce telle que l'utilisateur l'a dessinée (pas de décalque : à cette taille, 100 à 200 pixels, le décalque
+    abîmait les dégradés et les petits détails) : image WebP (data: URL) et sa place [x, y, largeur, hauteur] dans le
+    repère du personnage."""
+    x0, y0, x1, y1 = box
+    ys, xs = np.nonzero(P[y0:y1, x0:x1, 3] > 0.02)
+    a, b = max(x0, x0 + xs.min() - 1), max(y0, y0 + ys.min() - 1)
+    c, d = min(x1, x0 + xs.max() + 2), min(y1, y0 + ys.max() + 2)
+    im = Image.fromarray((P[b:d, a:c] * 255 + 0.5).astype(np.uint8), 'RGBA')
+    f = min(1, PX_UNITE * T[0] / K)
+    if f < 1: im = im.resize((max(1, round(im.width * f)), max(1, round(im.height * f))), Image.LANCZOS)
+    buf = io.BytesIO()
+    im.save(buf, 'WEBP', quality=90, method=6)
+    sx, sy, tx, ty = T
+    place = [(sx * (a - 0.5) + tx - OX) / K, (sy * (b - 0.5) + ty - OY) / K, sx * (c - a) / K, sy * (d - b) / K]
+    return 'data:image/webp;base64,' + base64.b64encode(buf.getvalue()).decode(), [round(v, 2) for v in place], buf.tell()
+
+
+def aligner_bas(C, box, T, Fr):
+    """Place en hauteur d'après le bas du corps (le rouge le plus bas : les pieds sont noirs) au lieu de la tête."""
+    x0, y0, x1, y1 = box
+    ys, _ = np.nonzero(rouge(C[y0:y1, x0:x1]) > 0.5)
+    ybF = np.nonzero(Fr.any(axis=1))[0].max()
+    return [T[0], T[1], T[2], ybF - T[1] * (y0 + ys.max())]
+
+
 def devant(C, P, box):
     """La pièce passe-t-elle devant les yeux ? Non si, sur le dessin porté, du blanc ou du noir la recouvre."""
     x0, y0, x1, y1 = box
@@ -320,32 +352,44 @@ def main():
         for box, (cat, pid, libelle, *opts) in cases:
             if only and pid not in only: continue
             T, v = recaler(C, P, box, Fr, roiF, echelle)
+            opts = dict(opts[0]) if opts else {}
+            bas = opts.pop('bas', None)
+            if bas is not None:
+                T = aligner_bas(C, box, T, Fr)
+                T[3] += bas * K
             fine = T[0] > 2
+            # Les calques (décalque) ne servent plus qu'à reconnaître les couleurs : à la couleur du joueur ? yeux ouverts ?
             cs = couleur_joueur(calques(P, box, T, fine), cat)
             dv, k = devant(C, P, box)
             x0, y0, x1, y1 = box
             ys, xs = np.nonzero(P[y0:y1, x0:x1, 3] > 0.3)
             bx = [(T[0] * (xs.min() + x0) + T[2] - OX) / K, (T[1] * (ys.min() + y0) + T[3] - OY) / K,
                   (T[0] * (xs.max() + x0) + T[2] - OX) / K, (T[1] * (ys.max() + y0) + T[3] - OY) / K]
-            piece = {'boite': [round(b, 1) for b in bx], 'calques': [{k2: v2 for k2, v2 in c.items() if k2 != 'n'} for c in cs]}
+            img, place, poids = image(P, box, T)
+            piece = {'boite': [round(b, 1) for b in bx], 'place': place}
+            # À la couleur du joueur : « peau » (yeux : les cernes, toujours la couleur du corps) ou « piece » (sa couleur se
+            # choisit, la couleur du corps sinon). La teinte est refaite dans le téléphone, pixel par pixel (js/perso.js).
+            if any(c['c'][0] == 'j' for c in cs): piece['joueur'] = 'peau' if cat == 'yeux' else 'piece'
             if not dv: piece['derriere'] = True
-            if opts: piece.update(opts[0])
+            piece.update(opts)
             if cat == 'yeux' and not piece.get('pardessus'):
                 clair = lambda x: len(x) == 7 and x[0] == '#' and hsl([int(x[i:i + 2], 16) / 255 for i in (1, 3, 5)])[2] > 0.75
                 blanc = sum(c.get('n', 0) for c in cs if 'o' not in c and clair(c['c']))
                 piece['cligne'] = blanc > 0.18 * sum(c.get('n', 0) for c in cs)
+            piece['img'] = img
             pieces[cat][pid] = piece
-            taille = sum(len(c['d']) for c in cs)
-            rapport.append('%-9s %-11s ressemblance %.1f %%  échelle %.3f × %.3f  %s  %d calques  %5d car.%s' % (
+            taille = poids
+            rapport.append('%-9s %-11s ressemblance %.1f %%  échelle %.3f × %.3f  %s  %d couleurs  %5d octets%s' % (
                 cat, pid, 100 * v, T[0], T[1], 'devant' if dv else 'derrière (%.3f)' % k, len(cs), taille,
                 '  ' + ' '.join(c['c'] for c in cs)))
             print(rapport[-1], flush=True)
     if only: return
     lignes = ['// Généré par scripts/gen-pieces.py à partir des dessins de l\'utilisateur (scripts/perso/) : ne pas modifier à la main.',
-              '// Pièces du personnage (repère de js/perso-data.js) : calques du dessous au dessus, d = chemin (règle evenodd),',
-              '// c = couleur (#rrggbb, « j » = couleur du joueur, « j0.62 » = sa couleur plus sombre / plus claire), o = opacité ;',
-              '// boite = [x0, y0, x1, y1] ; derriere = les yeux passent devant ; cligne = yeux ouverts (ils clignent) ;',
-              '// pardessus = pièce des yeux posée par-dessus les yeux du dessin (cache-œil).',
+              '// Pièces du personnage (repère de js/perso-data.js) : img = le dessin (WebP), place = [x, y, largeur, hauteur] de',
+              '// l\'image ; boite = [x0, y0, x1, y1] (la pièce, sans la marge transparente) ; joueur = ses rouges prennent une autre',
+              '// couleur (« peau » : celle du corps ; « piece » : celle choisie pour la pièce, celle du corps sinon) ; derriere = les',
+              '// yeux passent devant ; cligne = yeux ouverts (ils clignent) ; pardessus = pièce des yeux posée par-dessus les yeux',
+              '// du dessin (cache-œil).',
               'export const PIECES = {']
     for cat, _ in CATEGORIES:
         lignes.append('  %s: {' % cat)
@@ -354,11 +398,13 @@ def main():
         lignes.append('  },')
     lignes.append('};\n')
     open(OUT, 'w').write('\n'.join(lignes))
-    choix = ['// Généré par scripts/gen-pieces.py : la liste des pièces du personnage (les dessins sont dans js/perso-pieces.js).',
+    choix = ['// Généré par scripts/gen-pieces.py : la liste des pièces du personnage (les dessins sont dans js/perso-pieces.js) ;',
+             '// [id, nom, 1] = sa couleur se choisit.',
              'export const CHOIX = [']
     for cat, nom in CATEGORIES:
         choix.append('  { id: %s, nom: %s, pieces: [%s] },' % (json.dumps(cat), json.dumps(nom, ensure_ascii=False), ', '.join(
-            '[%s, %s]' % (json.dumps(p), json.dumps(l, ensure_ascii=False)) for p, l in ordre[cat])))
+            '[%s, %s%s]' % (json.dumps(p), json.dumps(l, ensure_ascii=False), ', 1' if pieces[cat][p].get('joueur') == 'piece' else '')
+            for p, l in ordre[cat])))
     choix.append('];\n')
     open(OUT_CHOIX, 'w').write('\n'.join(choix))
     print('écrit :', os.path.relpath(OUT, ROOT), os.path.getsize(OUT), 'octets ;', os.path.relpath(OUT_CHOIX, ROOT))

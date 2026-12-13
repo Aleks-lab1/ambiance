@@ -26,9 +26,18 @@ export const COULEURS_PERSO = [
   { id: 'blanc', nom: 'Blanc', c: '#ffffff' },
 ];
 
+/** Couleurs proposées pour les pièces qui se colorent (casquette, gilet…) : celles du corps, et le noir. */
+export const COULEURS_PIECES = [...COULEURS_PERSO, { id: 'noir', nom: 'Noir', c: '#3a3a44' }];
+
 /** Couleur (#rrggbb) d'un numéro de couleur ; inconnu = celle du dessin. */
 export function couleurPerso(id) {
-  return (COULEURS_PERSO.find((x) => x.id === id) || COULEURS_PERSO[0]).c;
+  return (COULEURS_PIECES.find((x) => x.id === id) || COULEURS_PERSO[0]).c;
+}
+
+/** La pièce de cette catégorie a-t-elle une couleur qui se choisit ? (CHOIX : [id, nom, 1]) */
+export function pieceColorable(cat, id) {
+  const c = CHOIX.find((x) => x.id === cat);
+  return !!(c && id && c.pieces.some((p) => p[0] === id && p[2]));
 }
 
 /** Pièces que le personnage peut porter, par catégorie : [{ id, nom, pieces: [[id, nom]] }] (yeux, tete, barbe, oreilles,
@@ -36,8 +45,9 @@ export function couleurPerso(id) {
 export const PIECES_PERSO = CHOIX;
 
 /** Le personnage du joueur, gardé dans le téléphone (clé « perso ») : { couleur, yeux?, tete?, barbe?, oreilles?, cou?,
- * habits? } (numéros
- * de couleur et de pièces). Une valeur inconnue ou abîmée donne le personnage par défaut (jamais de plantage). */
+ * habits?, teintes? } (numéros de couleur et de pièces ; teintes = { catégorie: couleur } : couleur choisie pour la pièce
+ * de cette catégorie, si elle se colore ; sinon celle du corps). Une valeur inconnue ou abîmée donne le personnage par
+ * défaut (jamais de plantage). */
 export function lirePerso() {
   return nettoyerPerso(get('perso', null));
 }
@@ -55,6 +65,15 @@ export function nettoyerPerso(p) {
       const v = p[cat.id];
       if (typeof v === 'string' && cat.pieces.some(([id]) => id === v)) out[cat.id] = v;
     }
+    // Couleurs des pièces : gardées pour chaque catégorie qui a une pièce à colorer (même si on porte une autre pièce
+    // pour l'instant : en y revenant, elle a gardé sa couleur).
+    const t = p.teintes;
+    if (t && typeof t === 'object') {
+      for (const cat of CHOIX) {
+        const v = t[cat.id];
+        if (typeof v === 'string' && cat.pieces.some((x) => x[2]) && COULEURS_PIECES.some((x) => x.id === v)) (out.teintes ??= {})[cat.id] = v;
+      }
+    }
   }
   return out;
 }
@@ -70,29 +89,97 @@ export function chargerPieces() {
   return chargement;
 }
 
-// « j » = la couleur du joueur ; « j0.62 » = sa couleur, plus sombre (ou plus claire) dans ce rapport.
-function teinte(code, couleur) {
-  if (code[0] !== 'j') return code;
-  const k = code.length > 1 ? +code.slice(1) : 1;
-  if (k === 1) return couleur;
-  const n = parseInt(couleur.slice(1), 16);
-  let r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+// --- Pièces à la couleur du joueur : leurs rouges (ceux du corps du dessin) sont refaits à la couleur voulue, pixel par
+// pixel, dans un canvas (une fois par pièce et par couleur, gardé). La pièce garde ses ombres, ses reflets et son contour.
+const IMAGES = new Map(); // pièce -> promesse des pixels du dessin (ImageData)
+const TEINTES = new Map(); // pièce -> Map(couleur -> adresse de l'image teinte, ou promesse)
+
+function hsl(r, g, b) {
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
-  let h = 0, s = 0;
-  if (mx !== mn) {
-    const d = mx - mn;
-    s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
-    h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
-    h /= 6;
-  }
-  const l2 = Math.min(0.97, l * k);
-  const q = l2 < 0.5 ? l2 * (1 + s) : l2 + s - l2 * s, p = 2 * l2 - q;
+  if (mx === mn) return [0, 0, l];
+  const d = mx - mn, s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+  const h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+function rgb(h, s, l, out) {
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
   const f = (t) => {
-    t = (t + 1) % 1;
-    const v = t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p;
-    return Math.round(v * 255).toString(16).padStart(2, '0');
+    t = ((t % 1) + 1) % 1;
+    return t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p;
   };
-  return '#' + f(h + 1 / 3) + f(h) + f(h - 1 / 3);
+  h /= 360;
+  out[0] = f(h + 1 / 3); out[1] = f(h); out[2] = f(h - 1 / 3);
+  return out;
+}
+const hslDe = (c) => { const n = parseInt(c.slice(1), 16); return hsl((n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255); };
+const lisse = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+/** Pixels refaits à la couleur c. mode « piece » : tous les rouges assez vifs ; « peau » (yeux) : les rouges sombres
+ * (cernes, paupières), pas le blanc ni le rose des yeux. Teinte décalée, saturation et clarté mises à l'échelle de
+ * celles de la couleur voulue (une ombre reste une ombre, un reflet un reflet). */
+export function recolorer(src, c, mode) {
+  const out = new Uint8ClampedArray(src);
+  const [hr, sr, lr] = hslDe(PERSO.rouge), [hp, sp, lp] = hslDe(c);
+  const v = [0, 0, 0];
+  for (let i = 0; i < out.length; i += 4) {
+    if (!out[i + 3]) continue;
+    const r = out[i] / 255, g = out[i + 1] / 255, b = out[i + 2] / 255;
+    const [h, s, l] = hsl(r, g, b);
+    let dh = Math.abs(h - hr); if (dh > 180) dh = 360 - dh;
+    const w = mode === 'peau' ? lisse(0.1, 0.18, s) * (1 - lisse(16, 26, dh)) * (1 - lisse(0.52, 0.62, l))
+      : lisse(0.14, 0.28, s) * (1 - lisse(18, 30, dh));
+    if (w <= 0) continue;
+    const l2 = l <= lr ? l * lp / lr : lp + (l - lr) * (1 - lp) / (1 - lr);
+    rgb(hp + (h - hr), Math.min(1, sr ? s * sp / sr : 0), Math.min(1, l2), v);
+    out[i] = (r + (v[0] - r) * w) * 255 + 0.5;
+    out[i + 1] = (g + (v[1] - g) * w) * 255 + 0.5;
+    out[i + 2] = (b + (v[2] - b) * w) * 255 + 0.5;
+  }
+  return out;
+}
+
+function pixelsDe(piece) {
+  let p = IMAGES.get(piece);
+  if (!p) {
+    p = new Promise((ok, ko) => { const im = new Image(); im.onload = () => ok(im); im.onerror = ko; im.src = piece.img; }).then((im) => {
+      const cv = document.createElement('canvas');
+      cv.width = im.naturalWidth; cv.height = im.naturalHeight;
+      const x = cv.getContext('2d', { willReadFrequently: true });
+      x.drawImage(im, 0, 0);
+      return x.getImageData(0, 0, cv.width, cv.height);
+    });
+    p.catch(() => IMAGES.delete(piece));
+    IMAGES.set(piece, p);
+  }
+  return p;
+}
+
+/** Adresse de l'image de la pièce à la couleur c : tout de suite si elle est prête, sinon une promesse. */
+function imageTeinte(piece, c) {
+  if (!piece.joueur || c.toLowerCase() === PERSO.rouge.toLowerCase()) return piece.img;
+  let m = TEINTES.get(piece);
+  if (!m) TEINTES.set(piece, (m = new Map()));
+  let u = m.get(c);
+  if (!u) {
+    u = pixelsDe(piece).then((src) => {
+      const cv = document.createElement('canvas');
+      cv.width = src.width; cv.height = src.height;
+      cv.getContext('2d').putImageData(new ImageData(recolorer(src.data, c, piece.joueur), src.width, src.height), 0, 0);
+      return new Promise((ok) => (cv.toBlob ? cv.toBlob((b) => ok(b ? URL.createObjectURL(b) : cv.toDataURL()), 'image/png') : ok(cv.toDataURL())));
+    });
+    u.then((x) => m.set(c, x), () => m.delete(c));
+    m.set(c, u);
+  }
+  return u;
+}
+
+/** Pose l'image de la pièce à la couleur c sur l'élément <image> (caché le temps de la teindre). */
+function teindre(el, piece, c) {
+  el.__teinte = c;
+  const u = imageTeinte(piece, c);
+  if (typeof u === 'string') { el.setAttribute('href', u); el.removeAttribute('visibility'); return; }
+  if (!el.getAttribute('href')) el.setAttribute('visibility', 'hidden');
+  u.then((x) => { if (el.__teinte === c) { el.setAttribute('href', x); el.removeAttribute('visibility'); } }, () => {});
 }
 
 const HAUT = 30; // place gardée au-dessus de la tête pour le saut (unités du dessin)
@@ -133,6 +220,7 @@ function svgEl(tag, attrs = {}, ...kids) {
 export function creerPerso({ perso = null, couleur = null, saut = true, toucher = true, vivant = true, ombre = false, tete = false, repos = false } = {}) {
   let reglages = nettoyerPerso(perso);
   let teinteCorps = couleur || couleurPerso(reglages.couleur);
+  let impose = !!couleur; // couleur imposée (silhouette du podium) : les pièces aussi, jusqu'à habiller()
   const calme = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const anime = vivant && !calme;
   const hauteurSaut = tete ? SAUT_TETE : SAUT;
@@ -164,7 +252,7 @@ export function creerPerso({ perso = null, couleur = null, saut = true, toucher 
   const gDerriere = svgEl('g'), gYeux = svgEl('g', { visibility: 'hidden' }), gTriste = svgEl('g', { visibility: 'hidden' }), gDevant = svgEl('g');
   let portees = []; // [{ g, ax, ay, corps }] : pièces posées, ancrées au milieu de leur boîte (corps : suit le corps)
   let yeuxPiece = null, tristePiece = null; // { g, ax, ay, cligne }
-  let couleurs = []; // [[chemin, code]] : calques à la couleur du joueur
+  let couleurs = []; // [[image, pièce, catégorie]] : pièces à la couleur du joueur (ou à celle choisie)
   if (sol) svg.append(sol);
   svg.append(...pieds, corps, gDerriere, ...yeux.map((o) => o.g), gYeux, gTriste, gDevant);
 
@@ -223,6 +311,9 @@ export function creerPerso({ perso = null, couleur = null, saut = true, toucher 
     }
   }
 
+  // Couleur d'une pièce : celle choisie pour sa catégorie (pièce qui se colore), sinon celle du corps.
+  const couleurDe = (piece, cat) => (piece.joueur === 'piece' && !impose && reglages.teintes && reglages.teintes[cat] ? couleurPerso(reglages.teintes[cat]) : teinteCorps);
+
   // Pose les pièces de reglages (dessins chargés à la demande) ; cadre de la tête agrandi pour un chapeau.
   function poser() {
     for (const g of [gDerriere, gYeux, gTriste, gDevant]) g.replaceChildren();
@@ -234,15 +325,12 @@ export function creerPerso({ perso = null, couleur = null, saut = true, toucher 
       cadrer([]);
       return;
     }
-    const dessiner = (piece, nom) => {
+    const dessiner = (piece, nom, cat) => {
       const g = svgEl('g', { 'data-piece': nom }); // « tete:casquette » (lu par les tests)
-      for (const c of piece.calques) {
-        const a = { d: c.d, fill: teinte(c.c, teinteCorps), 'fill-rule': 'evenodd' };
-        if (c.o) a['fill-opacity'] = c.o;
-        const el = svgEl('path', a);
-        if (c.c[0] === 'j') couleurs.push([el, c.c]);
-        g.append(el);
-      }
+      const [x, y, w, hh] = piece.place;
+      const im = svgEl('image', { x, y, width: w, height: hh, preserveAspectRatio: 'none' });
+      if (piece.joueur) { couleurs.push([im, piece, cat]); teindre(im, piece, couleurDe(piece, cat)); } else im.setAttribute('href', piece.img);
+      g.append(im);
       const [x0, y0, x1, y1] = piece.boite;
       return { g, ax: (x0 + x1) / 2, ay: (y0 + y1) / 2, cligne: !!piece.cligne, boite: piece.boite };
     };
@@ -250,7 +338,7 @@ export function creerPerso({ perso = null, couleur = null, saut = true, toucher 
     for (const [cat, id] of tous) {
       const piece = PIECES[cat] && PIECES[cat][id];
       if (!piece) continue;
-      const q = dessiner(piece, cat + ':' + id);
+      const q = dessiner(piece, cat + ':' + id, cat);
       q.corps = CORPS.includes(cat);
       if (cat === 'yeux' && !piece.pardessus) { yeuxPiece = q; gYeux.append(q.g); } else {
         portees.push(q);
@@ -258,7 +346,7 @@ export function creerPerso({ perso = null, couleur = null, saut = true, toucher 
       }
       if (cat !== 'barbe' && !q.corps && !piece.pardessus) boites.push(q.boite); // le cache-œil ne dépasse pas de la tête
     }
-    if (PIECES.yeux.triste) { tristePiece = dessiner(PIECES.yeux.triste, 'triste'); gTriste.append(tristePiece.g); }
+    if (PIECES.yeux.triste) { tristePiece = dessiner(PIECES.yeux.triste, 'triste', 'yeux'); gTriste.append(tristePiece.g); }
     ferme = null; // les yeux à montrer sont recalculés
     cadrer(boites);
   }
@@ -400,11 +488,15 @@ export function creerPerso({ perso = null, couleur = null, saut = true, toucher 
     reveiller();
   }
 
+  function recolorerPieces() {
+    for (const [el, piece, cat] of couleurs) { const c = couleurDe(piece, cat); if (el.__teinte !== c) teindre(el, piece, c); }
+  }
+
   // Nouvelle couleur du corps (et des pièces à sa couleur), avec un petit « boing ».
   function changerCouleur(c) {
     teinteCorps = c;
     coul.setAttribute('fill', c);
-    for (const [el, code] of couleurs) el.setAttribute('fill', teinte(code, c));
+    recolorerPieces();
     if (anime && !enLair && prep <= 0) { vsy -= 2.5; for (const o of yeux) o.vdy += 12; reveiller(); }
     else if (!anime) peindre();
   }
@@ -435,10 +527,13 @@ export function creerPerso({ perso = null, couleur = null, saut = true, toucher 
     habiller(p) {
       const r = nettoyerPerso(p);
       const memes = CHOIX.every((cat) => r[cat.id] === reglages[cat.id]);
+      const memesTeintes = JSON.stringify(r.teintes || {}) === JSON.stringify(reglages.teintes || {});
       reglages = r;
+      impose = false;
       if (!memes) { poser(); peindre(); }
       const c = couleurPerso(r.couleur);
       if (c !== teinteCorps || !memes) changerCouleur(c);
+      else if (!memesTeintes) { recolorerPieces(); if (anime) { vsy -= 1.5; reveiller(); } }
     },
     sauter,
     triste: triste_,

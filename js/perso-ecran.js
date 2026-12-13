@@ -3,11 +3,11 @@
 // changement : le prénom est le même que celui du jeu en ligne (getName).
 // Mise en page : le grand personnage en haut (à gauche sur un grand écran), son prénom écrit sur son étiquette, puis une
 // feuille blanche avec les onglets et une grille de vignettes qui défile vers le bas. Chaque vignette est cadrée sur sa
-// pièce (dessin vectoriel, net à toutes les tailles) et ne montre que cette pièce.
+// pièce et ne montre que cette pièce. Sous la grille, « Sa couleur » (pièces qui se colorent : casquette, gilet…).
 import { h, topbar, setText } from './ui.js';
 import { getName, setName } from './store.js';
 import { sfx, buzz } from './sfx.js';
-import { creerPerso, COULEURS_PERSO, PIECES_PERSO, lirePerso, ecrirePerso, chargerPieces } from './perso.js';
+import { creerPerso, COULEURS_PERSO, COULEURS_PIECES, PIECES_PERSO, lirePerso, ecrirePerso, chargerPieces, pieceColorable } from './perso.js';
 import { PIECES } from './perso-pieces.js';
 
 const SANS = { yeux: 'Normaux', tete: 'Rien', barbe: 'Rien', oreilles: 'Rien', cou: 'Rien', habits: 'Rien' };
@@ -121,11 +121,21 @@ export function start(ctx) {
   });
 
   // --- Pièces : une grille de vignettes par catégorie, créée quand on ouvre son onglet ---
-  const petites = []; // { cat, id, perso, el }
+  const petites = []; // { cat, id, perso, el, cle }
+  const blocs = []; // { cat, el, boutons } : « Sa couleur », sous la grille des catégories qui ont des pièces à colorer
+  // Réglages d'une vignette : sa pièce seule, avec la couleur du corps et celle choisie pour la catégorie.
+  const miniReglages = (cat, id) => {
+    const r = { couleur: choix.couleur };
+    if (id) r[cat] = id;
+    if (choix.teintes && choix.teintes[cat]) r.teintes = { [cat]: choix.teintes[cat] };
+    return r;
+  };
+  const teinteDe = (cat) => (choix.teintes && choix.teintes[cat]) || choix.couleur;
   function choixDe(cat) {
     const liste = [['', SANS[cat.id] || 'Rien'], ...cat.pieces];
-    return h('div', { class: 'pe-pieces', role: 'group', 'aria-label': cat.nom }, liste.map(([id, nom], i) => {
-      const mini = creerPerso({ perso: { couleur: choix.couleur, [cat.id]: id || undefined }, tete: cadreVignette(cat.id, id), saut: false, toucher: false, vivant: false });
+    const grille = h('div', { class: 'pe-pieces', role: 'group', 'aria-label': cat.nom }, liste.map(([id, nom], i) => {
+      const r = miniReglages(cat.id, id);
+      const mini = creerPerso({ perso: r, tete: cadreVignette(cat.id, id), saut: false, toucher: false, vivant: false });
       const vignette = h('span', { class: 'pe-vignette' }, mini.el);
       const b = h('button', {
         class: 'pe-piece', 'aria-label': nom, title: nom, 'data-piece': id || 'aucune', style: { '--i': i },
@@ -139,31 +149,71 @@ export function start(ctx) {
           sfx.pop(); buzz(8);
         },
       }, vignette, h('span', { class: 'pe-etiq' }, nom));
-      petites.push({ cat: cat.id, id, perso: mini, el: b });
+      petites.push({ cat: cat.id, id, perso: mini, el: b, cle: JSON.stringify(r) });
       return b;
     }));
+    if (!cat.pieces.some((x) => x[2])) return grille;
+    // « Sa couleur » : montré quand la pièce portée se colore ; la couleur vaut pour toute la catégorie.
+    const boutons = COULEURS_PIECES.map((c) => {
+      const b = h('button', {
+        class: 'pe-teinte', style: { '--c': c.c }, 'aria-label': c.nom, title: c.nom, 'data-couleur': c.id,
+        onclick: () => {
+          rebond(b);
+          if (teinteDe(cat.id) === c.id) { perso.sauter(); sfx.boing(); return; }
+          choix.teintes = { ...(choix.teintes || {}), [cat.id]: c.id };
+          appliquer();
+          eclats(pieceVue(cat.id));
+          sfx.pop(); buzz(8);
+        },
+      }, h('span', { class: 'pe-rond' }));
+      return b;
+    });
+    const rangee = h('div', { class: 'pe-teintes-liste' }, boutons);
+    const bloc = h('div', { class: 'pe-teintes', role: 'group', 'aria-label': 'Couleur de la pièce' },
+      h('span', { class: 'pe-teintes-titre' }, 'Sa couleur'), rangee);
+    blocs.push({ cat: cat.id, el: bloc, boutons, liste: rangee });
+    peindreTeintes();
+    return h('div', { class: 'pe-vue' }, grille, bloc);
+  }
+  function peindreTeintes() {
+    for (const o of blocs) {
+      o.el.hidden = !pieceColorable(o.cat, choix[o.cat]);
+      const t = teinteDe(o.cat);
+      for (const b of o.boutons) b.setAttribute('aria-pressed', b.dataset.couleur === t ? 'true' : 'false');
+      // La couleur choisie bien en vue dans la rangée (elle défile de côté sur un téléphone).
+      const b = o.boutons.find((x) => x.dataset.couleur === t);
+      if (!o.el.hidden && b && o.liste.clientWidth) {
+        const g = b.offsetLeft - o.liste.offsetLeft, l = o.liste;
+        if (g < l.scrollLeft + 10 || g + b.offsetWidth > l.scrollLeft + l.clientWidth - 22) l.scrollLeft = g - (l.clientWidth - b.offsetWidth) / 2;
+      }
+    }
   }
 
-  // Le choix est gardé et tout l'écran le montre : grand personnage, boutons choisis, couleur des vignettes.
-  let couleurVue = choix.couleur;
+  // Le choix est gardé et tout l'écran le montre : grand personnage, boutons choisis, couleurs des vignettes.
   function appliquer() {
     ecrirePerso(choix);
     perso.habiller(choix);
     for (const b of pastilles) b.setAttribute('aria-pressed', b.dataset.couleur === choix.couleur ? 'true' : 'false');
-    for (const t of petites) t.el.setAttribute('aria-pressed', (choix[t.cat] || '') === t.id ? 'true' : 'false');
-    if (couleurVue !== choix.couleur) {
-      couleurVue = choix.couleur;
-      for (const t of petites) t.perso.habiller({ couleur: choix.couleur, [t.cat]: t.id || undefined });
+    for (const t of petites) {
+      t.el.setAttribute('aria-pressed', (choix[t.cat] || '') === t.id ? 'true' : 'false');
+      const r = miniReglages(t.cat, t.id), cle = JSON.stringify(r);
+      if (cle !== t.cle) { t.cle = cle; t.perso.habiller(r); }
     }
+    peindreTeintes();
   }
 
   // « Au hasard » : une couleur et des pièces tirées au sort.
   function hasard() {
     const autres = COULEURS_PERSO.filter((c) => c.id !== choix.couleur);
     choix.couleur = auHasardDans(autres).id;
+    delete choix.teintes;
     for (const cat of PIECES_PERSO) {
       if (Math.random() < (CHANCE[cat.id] ?? 0.4)) choix[cat.id] = auHasardDans(cat.pieces)[0];
       else delete choix[cat.id];
+      // Une pièce qui se colore : une fois sur deux, une autre couleur que celle du corps.
+      if (pieceColorable(cat.id, choix[cat.id]) && Math.random() < 0.5) {
+        choix.teintes = { ...(choix.teintes || {}), [cat.id]: auHasardDans(COULEURS_PIECES.filter((c) => c.id !== choix.couleur)).id };
+      }
     }
     appliquer();
     sfx.unlock(); sfx.rattle(); setTimeout(() => sfx.boing(), 120); buzz(15);
@@ -194,7 +244,7 @@ export function start(ctx) {
   // Le bouton choisi bien en vue dans la grille (sans faire défiler la page).
   function voirChoisi(haut) {
     const v = vues[contenu.dataset.onglet];
-    const choisi = v && v.querySelector('[aria-pressed="true"]');
+    const choisi = v && v.querySelector('.pe-piece[aria-pressed="true"], .pe-coul[aria-pressed="true"]');
     if (haut) contenu.scrollTop = 0;
     if (!choisi) return;
     const rc = contenu.getBoundingClientRect(), r = choisi.getBoundingClientRect();
@@ -207,6 +257,7 @@ export function start(ctx) {
     contenu.dataset.onglet = id;
     vues[id] = vues[id] || o.vue();
     contenu.replaceChildren(vues[id]);
+    peindreTeintes();
     for (const b of boutons) {
       b.setAttribute('aria-selected', b.dataset.onglet === id ? 'true' : 'false');
       b.classList.toggle('on', b.dataset.onglet === id);
