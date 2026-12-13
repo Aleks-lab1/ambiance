@@ -52,8 +52,16 @@ PLANCHES = [
     ('tetes.webp', 'tetes-portees.webp', [0, 1500], [1510, 2000], [('tete', 'cornes', 'Cornes')]),
     ('barbe-rouge.webp', 'barbe-rouge-portee.webp', [0, 1500], [0, 2000], [('barbe', 'touffue', 'Barbe touffue')]),
     ('chapeau-fete.webp', 'chapeau-fete-porte.webp', [0, 1500], [0, 2000], [('tete', 'fete', 'Chapeau de fête')]),
+    # Accessoires : le cache-œil se pose PAR-DESSUS les yeux du dessin (« pardessus » : ils restent, clignent et bougent
+    # dessous), colliers et habits suivent le corps (voir CORPS de js/perso.js).
+    ('accessoires.webp', 'accessoires-portes.webp', [0, 500, 1000, 1500], [0, 495, 995, 1495, 2000], [
+        (OEIL, 'pirate', 'Cache-œil', {'pardessus': True}), ('cou', 'chaine', 'Chaîne en or'), ('cou', 'pendentif', 'Pendentif'),
+        ('cou', 'clous', 'Collier à piques'), ('tete', 'fourchette', 'Fourchette'), ('habits', 'debardeur', 'Débardeur'),
+        ('habits', 'gilet', 'Gilet'), ('habits', 'calecon', 'Caleçon à pois'), ('tete', 'couronne', 'Couronne'),
+        ('tete', 'diademe', 'Diadème'), ('tete', 'licorne', 'Corne de licorne'), ('tete', 'belier', 'Cornes de bélier'),
+    ]),
 ]
-CATEGORIES = [('yeux', 'Yeux'), ('tete', 'Tête'), ('barbe', 'Barbe'), ('oreilles', 'Oreilles')]
+CATEGORIES = [('yeux', 'Yeux'), ('tete', 'Tête'), ('barbe', 'Barbe'), ('oreilles', 'Oreilles'), ('cou', 'Cou'), ('habits', 'Habits')]
 
 
 def load(path):
@@ -187,13 +195,22 @@ def boucles(f, aire_min):
     return [p for p in G.contours(G.blur(f, 0.7)) if abs(G.area(p)) >= aire_min]
 
 
+def sage(c):
+    """Une courbe dont un point de contrôle part très loin (ajustement raté sur une toute petite boucle : il traçait
+    un long trait en travers du caleçon) devient une ligne droite."""
+    p0, c1, c2, p3 = c
+    L = np.linalg.norm(p3 - p0)
+    if max(np.linalg.norm(c1 - p0), np.linalg.norm(c2 - p3)) <= 2 * L + 3: return c
+    return np.array([p0, p0 + (p3 - p0) / 3, p0 + (p3 - p0) * 2 / 3, p3])
+
+
 def decalquer(loops, T, pas, err, sigma, x0=0, y0=0):
     sx, sy, tx, ty = T
     vers = lambda p: ((sx * (p[0] + x0) + tx - OX) / K, (sy * (p[1] + y0) + ty - OY) / K)
     out = ''
     for lp in loops:
         sm = G.smooth_loop(lp, sigma) if len(lp) > 8 else lp
-        curves = G.fit_closed(sm, err, pas)
+        curves = [sage(c) for c in G.fit_closed(sm, err, pas)]
         out += G.chemin(curves, vers)
     return out
 
@@ -291,7 +308,7 @@ def main():
         P, C = load(fp), load(fc)
         cases = [(cols[i], rows[j], cols[i + 1], rows[j + 1]) for j in range(len(rows) - 1) for i in range(len(cols) - 1)]
         cases = [(case(C, b), n) for b, n in zip(cases, noms) if n]
-        for b, (cat, pid, libelle) in cases: ordre[cat].append((pid, libelle))
+        for b, (cat, pid, libelle, *_) in cases: ordre[cat].append((pid, libelle))
         # Tous les personnages d'une planche ont la même taille : échelle commune (médiane des cases bien reconnues),
         # puis seulement la position de chacun.
         echelle = None
@@ -300,7 +317,7 @@ def main():
             bons = [T for T, v in essais if v > 0.95] or [T for T, v in essais]
             echelle = (float(np.median([T[0] for T in bons])), float(np.median([T[1] for T in bons])))
             print('%s : échelle commune %.3f × %.3f (%d cases sur %d)' % (fc, echelle[0], echelle[1], len(bons), len(cases)), flush=True)
-        for box, (cat, pid, libelle) in cases:
+        for box, (cat, pid, libelle, *opts) in cases:
             if only and pid not in only: continue
             T, v = recaler(C, P, box, Fr, roiF, echelle)
             fine = T[0] > 2
@@ -312,7 +329,8 @@ def main():
                   (T[0] * (xs.max() + x0) + T[2] - OX) / K, (T[1] * (ys.max() + y0) + T[3] - OY) / K]
             piece = {'boite': [round(b, 1) for b in bx], 'calques': [{k2: v2 for k2, v2 in c.items() if k2 != 'n'} for c in cs]}
             if not dv: piece['derriere'] = True
-            if cat == 'yeux':
+            if opts: piece.update(opts[0])
+            if cat == 'yeux' and not piece.get('pardessus'):
                 clair = lambda x: len(x) == 7 and x[0] == '#' and hsl([int(x[i:i + 2], 16) / 255 for i in (1, 3, 5)])[2] > 0.75
                 blanc = sum(c.get('n', 0) for c in cs if 'o' not in c and clair(c['c']))
                 piece['cligne'] = blanc > 0.18 * sum(c.get('n', 0) for c in cs)
@@ -326,7 +344,8 @@ def main():
     lignes = ['// Généré par scripts/gen-pieces.py à partir des dessins de l\'utilisateur (scripts/perso/) : ne pas modifier à la main.',
               '// Pièces du personnage (repère de js/perso-data.js) : calques du dessous au dessus, d = chemin (règle evenodd),',
               '// c = couleur (#rrggbb, « j » = couleur du joueur, « j0.62 » = sa couleur plus sombre / plus claire), o = opacité ;',
-              '// boite = [x0, y0, x1, y1] ; derriere = les yeux passent devant ; cligne = yeux ouverts (ils clignent).',
+              '// boite = [x0, y0, x1, y1] ; derriere = les yeux passent devant ; cligne = yeux ouverts (ils clignent) ;',
+              '// pardessus = pièce des yeux posée par-dessus les yeux du dessin (cache-œil).',
               'export const PIECES = {']
     for cat, _ in CATEGORIES:
         lignes.append('  %s: {' % cat)

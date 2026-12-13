@@ -14,10 +14,12 @@ check(nettoyerPerso({ tete: 'casquette', couleur: 'ciel' }).tete === 'casquette'
 check(clePerso({ couleur: 'ciel' }) !== clePerso({ couleur: 'ciel', tete: 'casquette' }), 'clePerso : une pièce de plus change la clé');
 check(couleurPerso('ciel') === '#45b8ff' && couleurPerso('???') === COULEURS_PERSO[0].c, 'couleurPerso : code couleur, rouge par défaut');
 
-// Liste des pièces : 4 catégories, ids uniques.
-check(PIECES_PERSO.map((c) => c.id).join() === 'yeux,tete,barbe,oreilles', '4 catégories : yeux, tête, barbe, oreilles');
+// Liste des pièces : 6 catégories, ids uniques.
+check(PIECES_PERSO.map((c) => c.id).join() === 'yeux,tete,barbe,oreilles,cou,habits', '6 catégories : yeux, tête, barbe, oreilles, cou, habits');
 const nb = Object.fromEntries(PIECES_PERSO.map((c) => [c.id, c.pieces.length]));
-check(nb.yeux === 18 && nb.tete === 11 && nb.barbe === 7 && nb.oreilles === 3, '18 yeux, 11 pour la tête, 7 barbes, 3 pour les oreilles', nb);
+check(nb.yeux === 19 && nb.tete === 16 && nb.barbe === 7 && nb.oreilles === 3 && nb.cou === 3 && nb.habits === 3,
+  '19 yeux (cache-œil compris), 16 pour la tête, 7 barbes, 3 pour les oreilles, 3 pour le cou, 3 habits', nb);
+check(JSON.stringify(nettoyerPerso({ cou: 'chaine', habits: 'gilet', yeux: 'pirate' })) === '{"couleur":"rouge","yeux":"pirate","cou":"chaine","habits":"gilet"}', 'cou, habits et cache-œil gardés');
 for (const c of PIECES_PERSO) {
   const ids = c.pieces.map(([id]) => id);
   check(new Set(ids).size === ids.length && c.pieces.every(([id, nom]) => /^[a-z]+$/.test(id) && nom && nom.length <= 20), `${c.nom} : ids uniques et courts, un nom chacun`);
@@ -43,7 +45,10 @@ for (const c of PIECES_PERSO) {
 check(!mal.length, 'chaque pièce est dessinée : boîte autour du personnage, couleurs et tracés valides', mal.slice(0, 8));
 check(!!PIECES.yeux.triste, 'les yeux « triste » existent (il fait la tête avec eux)');
 const total = Object.values(PIECES).reduce((n, cat) => n + Object.keys(cat).length, 0);
-check(total === 39, '39 pièces dessinées, ni plus ni moins que dans la liste', total);
+check(total === 51, '51 pièces dessinées, ni plus ni moins que dans la liste', total);
+check(PIECES.yeux.pirate.pardessus === true && !PIECES.yeux.pirate.cligne && Object.values(PIECES.yeux).filter((p) => p.pardessus).length === 1,
+  'le cache-œil (et lui seul) se pose par-dessus les yeux du dessin');
 const rouges = Object.entries(PIECES).flatMap(([cat, l]) => Object.entries(l).filter(([, p]) => p.calques.some((q) => q.c[0] === 'j')).map(([id]) => cat + ':' + id));
-check(rouges.includes('tete:casquette') && rouges.includes('barbe:touffue') && !rouges.includes('tete:fete'), 'les pièces rouges (casquette, barbe rousse…) prennent la couleur du joueur, pas le chapeau de fête', rouges);
+check(rouges.includes('tete:casquette') && rouges.includes('barbe:touffue') && rouges.includes('habits:gilet') && !rouges.includes('tete:fete') && !rouges.includes('habits:calecon'),
+  'les pièces rouges (casquette, barbe rousse, gilet…) prennent la couleur du joueur, pas le chapeau de fête ni les pois du caleçon', rouges);
 done();

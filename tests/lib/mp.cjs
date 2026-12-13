@@ -20,7 +20,7 @@ async function mp(modPath, exportName, settings = {}, n = 3) {
     const names = { A: 'Alice', B: 'Bob', C: 'Chloé', D: 'David', E: 'Emma' };
     // Chacun avec son personnage (js/perso.js), comme les vrais joueurs en ligne (room.js le reçoit dans « hello »).
     const persos = { A: 'vert', B: 'ciel', C: 'jaune', D: 'rose', E: 'violet' };
-    const PIECES_SIM = { B: { tete: 'casquette' }, C: { yeux: 'heureux', barbe: 'moustache' } }; // pièces du personnage
+    const PIECES_SIM = { B: { tete: 'casquette' }, C: { yeux: 'heureux', barbe: 'moustache' }, D: { yeux: 'pirate', cou: 'chaine', habits: 'gilet' } }; // pièces du personnage
     const room = { host: 'A', players: ids.map((pid) => ({ pid, name: names[pid], score: 0, on: true, perso: { couleur: persos[pid], ...PIECES_SIM[pid] } })) };
     const st = { ...G.defaults, ...settings };
     const wrap = h('div', { style: { display: 'grid', gridTemplateColumns: `repeat(${n}, 1fr)`, gap: '8px', padding: '8px' } });

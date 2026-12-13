@@ -17,7 +17,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/radeaux-art.js` | La course des radeaux : dessin vu de dessus sur un canvas (`createPiste`, couleurs des équipes `EQUIPES`, `dessinerHippo`, `temps2`) |
 | `js/icons.js`, `js/icons-emoji.js`, `js/icons-data.js` | **Icônes de l'interface à la place des emojis** (voir « Icônes, pas d'emojis ») ; `icons-emoji.js` et `icons-data.js` sont **générés** par `scripts/gen-icons.mjs` |
 | `js/podium.js` | **Podium de fin de partie** (spectacle, confettis, sons de fête) : voir « Podium et fête de fin de partie » |
-| `js/perso.js`, `js/perso-data.js`, `js/perso-pieces.js`, `js/perso-choix.js`, `js/perso-ecran.js`, `js/perso-place.js`, `js/balade.js` | **Personnage des joueurs** (en construction) : dessin animé, réglages gardés, pièces (yeux, tête, barbe, oreilles), écran « Ton personnage » (`#/perso`), **le salon = une pièce où se promènent les personnages** (`creerPlace` ; où est chacun : `js/balade.js`, sans DOM), réactions pendant les parties : voir « Personnage des joueurs » ; `perso-data.js` est **généré** par `scripts/gen-perso.py`, `perso-pieces.js` (dessins des pièces, chargé à la demande) et `perso-choix.js` (liste des pièces) par `scripts/gen-pieces.py` |
+| `js/perso.js`, `js/perso-data.js`, `js/perso-pieces.js`, `js/perso-choix.js`, `js/perso-ecran.js`, `js/perso-place.js`, `js/balade.js` | **Personnage des joueurs** (en construction) : dessin animé, réglages gardés, pièces (yeux, tête, barbe, oreilles, cou, habits), écran « Ton personnage » (`#/perso`), **le salon = une pièce où se promènent les personnages** (`creerPlace` ; où est chacun : `js/balade.js`, sans DOM), réactions pendant les parties : voir « Personnage des joueurs » ; `perso-data.js` est **généré** par `scripts/gen-perso.py`, `perso-pieces.js` (dessins des pièces, chargé à la demande) et `perso-choix.js` (liste des pièces) par `scripts/gen-pieces.py` |
 | `js/sortable.js`, `js/morpion-vue.js` | Composants animés partagés local + en ligne : liste à classer en glissant (`sortList`), plateaux du Morpion et du 4 en ligne (`tttView`, `c4View`) |
 | `js/games/` | Jeux sur un seul téléphone + **catalogue `js/games/index.js`** (les 64 jeux) |
 | `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `catalogue.js` (catalogue des jeux chargé en fond), `save.js` (partie enregistrée chez l'hôte, place du joueur), `tv.js` (écran télé), `relay.js` (relais MQTT chiffré), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Confidences, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non, Histoire folle), `foule.js` (Dans la foule, TV Mode seulement), `radeaux.js` (La course des radeaux, TV Mode seulement), `manette.js` (**manette plein écran façon jeu mobile** des jeux du TV Mode, voir « Manette plein écran »), `course.js` (La Grande Course, TV Mode seulement), `loupmuet.js` (Loup-garou sans parler)…) |
@@ -872,7 +872,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - Demande de l'utilisateur (décembre 2026) : un petit personnage que chaque joueur personnalise, ajouté par étapes : **un
   seul personnage** (une saucisse aux gros yeux, deux pieds, 10 couleurs), **l'écran pour le créer**, **le salon en
   ligne** (téléphones et télé), **le podium de fin de partie**, **les réactions pendant les parties** et **les pièces**
-  (yeux, chapeaux, barbes, oreilles : voir « Pièces » plus bas). Pages de test `tests/demo/perso.html` et
+  (yeux, chapeaux, barbes, oreilles, colliers, habits : voir « Pièces » plus bas). Pages de test `tests/demo/perso.html` et
   `tests/demo/pieces.html` (toutes les pièces portées, en entier et en tête ; `?vivant=1` animé, `#ciel` = couleur).
 - **Le dessin est celui de l'utilisateur**, fait avec ChatGPT (il craignait un dessin « horrible » de Claude) :
   `scripts/perso/entier.webp` (le personnage entier) et `scripts/perso/morceaux.webp` (corps, œil ouvert, œil fermé, un
@@ -900,16 +900,18 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - **Le personnage d'un joueur = quelques réglages**, gardés dans le téléphone (`lirePerso()` / `ecrirePerso(p)`, clé
   `perso` = `{ couleur: 'ciel' }` : le **numéro** de la couleur, jamais le code couleur ; `couleurPerso(id)` → #rrggbb).
   Une valeur inconnue ou abîmée donne le personnage par défaut (jamais de plantage) : `nettoyerPerso(p)`. Pièces :
-  `{ couleur, yeux, tete, barbe, oreilles }` (ids de `PIECES_PERSO`), une pièce inconnue est retirée, les autres
+  `{ couleur, yeux, tete, barbe, oreilles, cou, habits }` (ids de `PIECES_PERSO`), une pièce inconnue est retirée, les autres
   restent. Un réglage ajouté plus tard suit la même règle.
 - **Écran « Ton personnage »** (`js/perso-ecran.js`, route `#/perso`, `PERSO_META` d'`app.js` : écran « menu » comme
   Local) : le grand personnage (il saute quand on le touche, `sfx.boing` ; ses yeux suivent le doigt ; il regarde le champ
   pendant qu'on écrit), son prénom sur une étiquette (« ??? » sans prénom), le champ du prénom (**le même que le jeu en
   ligne** : `getName` / `setName`, nettoyé comme `cleanName` de `room.js`, 16 caractères, placeholder « Ton prénom »),
-  **onglets** Couleur / Yeux / Tête / Barbe / Oreilles (`.pe-onglet[data-onglet]`, vue créée à la première ouverture) :
+  **onglets** Couleur / Yeux / Tête / Barbe / Oreilles / Cou / Habits (`.pe-onglet[data-onglet]`, sur deux lignes :
+  4 puis 3, ils ne tiennent pas sur une ligne ; vue créée à la première ouverture) :
   10 pastilles de couleur (`.pe-coul`), puis pour chaque catégorie une rangée de **petites têtes** sur 2 lignes qui
   défile de côté (`.pe-piece[data-piece]`, « Rien » / « Normaux » en premier ; chacune montre le personnage avec cette
-  pièce, cadre plus bas pour les barbes, `CADRES`), « C'est moi ! ». Tout est gardé à chaque changement. Tient sans
+  pièce, cadre plus bas pour les barbes et le cou, presque tout le personnage pour les habits, `CADRES` ; petites têtes
+  du cou et des habits sans chapeau ni oreilles, `miniPerso`), « C'est moi ! ». Tout est gardé à chaque changement. Tient sans
   défiler sur un iPhone (390 × 664). Styles « Ton personnage » de `css/jeux.css` (`.pe-…`).
 - **Accueil** : bouton rond avec la tête du personnage (`persoBtn` d'`app.js`, `.perso-btn` de `style.css`), à gauche
   du bouton « Sans parler » ; `perso.js` est chargé à la demande, la tête cligne des yeux (immobile en mode allégé).
@@ -980,20 +982,28 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - **Pièces** (décembre 2026) : **dessins de l'utilisateur** (ChatGPT), jamais redessinés. Pour chaque planche, deux
   images de 1500 × 2000 alignées : les pièces seules et les personnages qui les portent (`scripts/perso/yeux.webp` +
   `yeux-portes.webp` : 18 yeux ; `barbes.webp` + `barbes-portees.webp` : 6 barbes ; `tetes.webp` + `tetes-portees.webp` :
-  13 pièces, chapeaux, casques, auréole, cornes, écouteurs, boucles d'oreilles) ; et pièces en grand, au cadrage
+  13 pièces, chapeaux, casques, auréole, cornes, écouteurs, boucles d'oreilles ; `accessoires.webp` +
+  `accessoires-portes.webp` : 12 pièces, cache-œil, 3 colliers, fourchette, débardeur, gilet, caleçon à pois, couronne,
+  diadème, corne de licorne, cornes de bélier) ; et pièces en grand, au cadrage
   d'`entier.webp` (`barbe-rouge.webp` + `-portee`, `chapeau-fete.webp` + `-porte`). `python3 -I scripts/gen-pieces.py`
   (≈ 3 min ; avec des ids = essai, rien n'est écrit) : cases de chaque planche (`PLANCHES`, ids et noms) ; place de
   chaque case retrouvée en recalant le corps rouge du personnage qui porte la pièce sur `entier.webp` (échelle commune à
   la planche, pièce exclue) ; décalque en calques (zones translucides avec `fill-opacity`, contour noir, couleurs
   regroupées) ; **couleur du joueur** : si la couleur principale est le rouge du corps (#ef4647), ces calques prennent la
   couleur du joueur (`'j'`, `'j0.62'` = plus foncé, `teinte` de `perso.js`) : casquette, bonnet, bandana, bandeau,
-  casque de moto, barbe rousse, poches sous les yeux ; `derriere` (les yeux passent devant : visière, heaume), `cligne`
-  (yeux dessinés avec du blanc). Écrit `js/perso-pieces.js` (≈ 137 Ko, `PIECES[catégorie][id] = { boite, calques:
-  [{ d, c, o? }], derriere?, cligne? }`) et `js/perso-choix.js` (`CHOIX` = `PIECES_PERSO` : catégories, ids, noms).
+  casque de moto, barbe rousse, poches sous les yeux, gilet ; `derriere` (les yeux passent devant : visière, heaume),
+  `cligne` (yeux dessinés avec du blanc), `pardessus` (pièce des yeux posée PAR-DESSUS les yeux du dessin, qui restent,
+  clignent et bougent dessous : le cache-œil, dans l'onglet Yeux ; option donnée dans `PLANCHES`). Une courbe dont un
+  point de contrôle part très loin devient une ligne droite (`sage` : elle traçait un long trait en travers du
+  caleçon). Écrit `js/perso-pieces.js` (≈ 200 Ko, `PIECES[catégorie][id] = { boite, calques: [{ d, c, o? }],
+  derriere?, cligne?, pardessus? }`) et `js/perso-choix.js` (`CHOIX` = `PIECES_PERSO` : catégories, ids, noms).
   Ajouter une pièce : une case de plus dans `PLANCHES` (ou une image en grand au cadrage d'`entier.webp`), relancer.
   - Dans `creerPerso` : `chargerPieces()` charge `perso-pieces.js` à la demande (le salon et la télé le préchargent) ;
     un personnage qui porte des pièces les pose à l'arrivée du fichier. Pièces = groupes rigides qui suivent la tête
-    (tassement du corps + retard des yeux), ordre `ORDRE` (barbe, tête, oreilles), devant ou derrière les yeux. **Yeux
+    (tassement du corps + retard des yeux), ordre `ORDRE` (habits, cou, barbe, tête, oreilles ; le cache-œil avant :
+    sous un chapeau), devant ou derrière les yeux. **Cou et habits** (`CORPS`) : collés au corps (même transformation
+    que lui : ils se tassent et s'étirent avec lui, sans le retard des yeux), toujours sous les yeux, et le cadre de la
+    tête ne grandit pas pour eux (ni pour le cache-œil). **Yeux
     dessinés** : remplacent ceux du dessin, bougent un peu en entier vers le regard (`REGARD_PIECE`), clignent en
     s'écrasant (si `cligne`) ; joie, saut et dodo = les yeux fermés du dessin ; **il fait la tête avec les yeux
     « Triste »** de la planche (`gTriste`). Groupes `[data-piece="tete:casquette"]`, yeux du dessin `.perso-oeil`.
@@ -1001,8 +1011,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
     classement de la télé, ma tête dans la barre, tête de l'accueil, podium : **la silhouette grise du gagnant n'a pas
     ses pièces** (elles le trahiraient) ; au dévoilement, `habiller(perso)`.
 - Tests : `local/perso.test.cjs` (bouton de l'accueil, écran, saut, regard, prénom et couleur gardés, onglets et pièces
-  portées et gardées, tête de l'accueil habillée, Retour, valeurs et pièces abîmées, 320 px, animations réduites) ;
-  `unit/perso.test.mjs` (nettoyage des réglages, `clePerso`, liste et dessins des 39 pièces) ;
+  portées et gardées, onglets 4 puis 3, cache-œil par-dessus les yeux, habits sous les yeux qui suivent le corps pendant le saut, tête de l'accueil habillée, Retour, valeurs et pièces abîmées, 320 px, animations réduites) ;
+  `unit/perso.test.mjs` (nettoyage des réglages, `clePerso`, liste et dessins des 51 pièces, cache-œil `pardessus`) ;
   `local/podium.test.cjs` (personnages sur les marches, pièces cachées sur la silhouette puis portées) ; `relay/tele.test.cjs` (couleur de chacun au salon chez tous et à la télé, casquette de Bob partout et pièces inventées retirées,
   réglage abîmé = rouge, « toi », têtes du classement, personnages gardés quand le salon se met à jour ; ma tête dans
   la barre du téléphone pendant le Quiz, joie ou tête à la révélation) ; `online/reactions.test.cjs` (télé : personnage
@@ -1372,7 +1382,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - `tests/lib/mp.cjs` : simulateur multijoueur, n joueurs côte à côte branchés sur la logique de l'hôte. C'est l'outil pour tester un jeu en ligne.
   `mp.cjs` et `tv-sim.cjs` appellent aussi `frame()` à chaque image (jeux en temps réel). Les joueurs de `mp.cjs` ont
   chacun un personnage (`perso` : Alice vert, Bob ciel en casquette, Chloé jaune avec des yeux heureux et une moustache,
-  David rose, Emma violet ; `PIECES_SIM`, pareil dans `tv-sim.cjs`). `mp.cjs` donne un vrai `api` :
+  David rose en gilet avec une chaîne et un cache-œil, Emma violet ; `PIECES_SIM`, pareil dans `tv-sim.cjs`). `mp.cjs` donne un vrai `api` :
   `sendTo` → `onMessage` du joueur, `relay` → `onDraw` des autres (`window.__h.api`) ; `tv-sim.cjs` : `relay` → télé si `tvRelay`.
 - `tests/online/bingo.test.cjs` : Bingo en ligne (grille gardée quand les autres cochent, case cochée tout de suite, ligne allumée et
   annoncée, nouvelles grilles). `online/mots.test.cjs` vérifie aussi le Mot mystère (essai sur sa ligne, ligne suivante vide, double OK

@@ -36,8 +36,9 @@ run(async () => {
   check(tr && tr.couleur === COUL[cur], 'à qui le tour : le personnage du joueur, à sa couleur', [cur, tr]);
   check(tr && tr.badge, 'à qui le tour : l\'emoji du jeu en pastille à ses pieds');
   check(await t.fits(), 'tout tient dans l\'écran avec le personnage');
-  // Pièces du personnage (tv-sim.cjs : Bob en casquette, Chloé avec des yeux heureux et une moustache).
-  const PIECES = { A: '', B: 'tete:casquette', C: 'barbe:moustache,yeux:heureux' };
+  // Pièces du personnage (tv-sim.cjs : Bob en casquette, Chloé avec des yeux heureux et une moustache, David en gilet
+  // avec une chaîne et un cache-œil).
+  const PIECES = { A: '', B: 'tete:casquette', C: 'barbe:moustache,yeux:heureux', D: 'habits:gilet,cou:chaine,yeux:pirate' };
   check(tr && tr.pieces === PIECES[cur], 'à qui le tour : le personnage porte ses pièces', [cur, tr && tr.pieces]);
   const teteBob = await t.get(() => [...document.querySelectorAll('.tv-row')].find((r) => r.querySelector('.nm').textContent === 'Bob')?.querySelector('.tv-tete [data-piece="tete:casquette"]') != null);
   check(teteBob, 'classement : la tête de Bob porte sa casquette');

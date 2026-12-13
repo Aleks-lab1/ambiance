@@ -1,13 +1,20 @@
 // Écran « Ton personnage » (#/perso) : le joueur choisit le prénom, la couleur et les pièces de son personnage
-// (js/perso.js) : yeux, tête, barbe, oreilles, dans des onglets. Tout est gardé dans le téléphone à chaque changement :
+// (js/perso.js) : yeux, tête, barbe, oreilles, cou, habits, dans des onglets. Tout est gardé dans le téléphone à chaque changement :
 // le prénom est le même que celui du jeu en ligne (getName).
 import { h, topbar, setText } from './ui.js';
 import { getName, setName } from './store.js';
 import { sfx, buzz } from './sfx.js';
 import { creerPerso, COULEURS_PERSO, PIECES_PERSO, lirePerso, ecrirePerso, chargerPieces } from './perso.js';
 
-// Cadre des petites têtes des choix : plus bas pour les barbes.
-const CADRES = { barbe: [-44, -178, 88, 88] };
+// Cadre des petites têtes des choix : plus bas pour les barbes et le cou, presque tout le personnage pour les habits.
+const CADRES = { barbe: [-44, -178, 88, 88], cou: [-50, -172, 100, 100], habits: [-80, -178, 160, 160] };
+// Petites têtes du cou et des habits : sans chapeau ni oreilles (hors du cadre, ils le feraient grandir).
+const SANS_CHAPEAU = ['cou', 'habits'];
+function miniPerso(choix, cat, id) {
+  const p = { ...choix, [cat]: id || undefined };
+  if (SANS_CHAPEAU.includes(cat)) { delete p.tete; delete p.oreilles; }
+  return p;
+}
 const SANS = { yeux: 'Normaux', tete: 'Rien', barbe: 'Rien', oreilles: 'Rien' };
 
 // Même nettoyage que le prénom du salon en ligne (cleanName de js/online/room.js), sans le « Joueur » par défaut.
@@ -46,7 +53,7 @@ export function start(ctx) {
       ecrirePerso(choix);
       for (const b of pastilles) b.setAttribute('aria-pressed', b === pastilleDe(c.id) ? 'true' : 'false');
       perso.habiller(choix);
-      for (const t of petites) t.perso.habiller({ ...choix, [t.cat]: t.id || undefined });
+      for (const t of petites) t.perso.habiller(miniPerso(choix, t.cat, t.id));
       sfx.pop(); buzz(8);
     },
   }));
@@ -58,7 +65,7 @@ export function start(ctx) {
   function choixDe(cat) {
     const liste = [['', SANS[cat.id] || 'Rien'], ...cat.pieces];
     return h('div', { class: 'pe-pieces', role: 'group', 'aria-label': cat.nom }, liste.map(([id, nom]) => {
-      const mini = creerPerso({ perso: { ...choix, [cat.id]: id || undefined }, tete: CADRES[cat.id] || true, saut: false, toucher: false, vivant: false });
+      const mini = creerPerso({ perso: miniPerso(choix, cat.id, id), tete: CADRES[cat.id] || true, saut: false, toucher: false, vivant: false });
       const b = h('button', {
         class: 'pe-piece', 'aria-label': nom, title: nom, 'data-piece': id || 'aucune',
         'aria-pressed': (choix[cat.id] || '') === id ? 'true' : 'false',
@@ -68,7 +75,7 @@ export function start(ctx) {
           ecrirePerso(choix);
           for (const t of petites) {
             if (t.cat === cat.id) t.el.setAttribute('aria-pressed', t.id === id ? 'true' : 'false');
-            else t.perso.habiller({ ...choix, [t.cat]: t.id || undefined });
+            else t.perso.habiller(miniPerso(choix, t.cat, t.id));
           }
           perso.habiller(choix);
           sfx.pop(); buzz(8);

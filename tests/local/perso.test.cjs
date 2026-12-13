@@ -1,5 +1,5 @@
 // Personnage des joueurs (js/perso.js, écran « Ton personnage » js/perso-ecran.js) : bouton de l'accueil avec sa tête,
-// prénom, couleur et pièces (yeux, tête, barbe, oreilles) gardés dans le téléphone, saut quand on le touche, regard qui
+// prénom, couleur et pièces (yeux, tête, barbe, oreilles, cou, habits) gardés dans le téléphone, saut quand on le touche, regard qui
 // suit le doigt, valeurs abîmées, écran étroit, animations réduites.
 const { open, shot } = require('../lib/pw-helper.cjs');
 const { check, wait: W, run } = require('../lib/check.cjs');
@@ -58,9 +58,12 @@ run(async () => {
 
   // Pièces : un onglet par catégorie, une petite tête par pièce ; la pièce touchée est portée et gardée.
   const onglets = await page.locator('.pe-onglet').allInnerTexts();
-  check(onglets.join(',') === 'Couleur,Yeux,Tête,Barbe,Oreilles' && await page.locator('.pe-onglet[aria-selected="true"]').innerText() === 'Couleur', '5 onglets, « Couleur » ouvert', onglets);
+  check(onglets.join(',') === 'Couleur,Yeux,Tête,Barbe,Oreilles,Cou,Habits' && await page.locator('.pe-onglet[aria-selected="true"]').innerText() === 'Couleur', '7 onglets, « Couleur » ouvert', onglets);
+  const rangs = await page.locator('.pe-onglet').evaluateAll((l) => l.map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.top), b.scrollWidth <= b.clientWidth + 1]; }));
+  check(rangs.slice(0, 4).every(([y]) => y === rangs[0][0]) && rangs.slice(4).every(([y]) => y === rangs[4][0]) && rangs[4][0] > rangs[0][0] && rangs.every(([, ok]) => ok),
+    'onglets sur deux lignes (4 puis 3), aucun nom coupé', rangs);
   await page.locator('.pe-onglet[data-onglet="tete"]').click(); await W(300);
-  check(await page.locator('.pe-piece').count() === 12 && await page.locator('.pe-piece[aria-pressed="true"]').getAttribute('aria-label') === 'Rien', 'onglet Tête : « Rien » + 11 pièces, « Rien » choisi');
+  check(await page.locator('.pe-piece').count() === 17 && await page.locator('.pe-piece[aria-pressed="true"]').getAttribute('aria-label') === 'Rien', 'onglet Tête : « Rien » + 16 pièces, « Rien » choisi');
   check(await page.locator('.pe-piece[data-piece="casquette"] [data-piece="tete:casquette"]').count() === 1, 'chaque petite tête porte sa pièce');
   const porte = (sel, piece) => page.locator(`${sel} .perso [data-piece="${piece}"]`).count();
   await page.locator('.pe-piece[data-piece="casquette"]').click(); await W(300);
@@ -68,13 +71,45 @@ run(async () => {
   const teintes = await page.locator('.pe-perso [data-piece="tete:casquette"] path').evaluateAll((l) => l.map((p) => p.getAttribute('fill')));
   check(teintes.includes(CIEL), 'la casquette rouge prend la couleur du joueur', teintes);
   await page.locator('.pe-onglet[data-onglet="yeux"]').click(); await W(300);
-  check(await page.locator('.pe-piece').count() === 19, 'onglet Yeux : « Normaux » + 18 yeux');
+  check(await page.locator('.pe-piece').count() === 20, 'onglet Yeux : « Normaux » + 18 yeux + le cache-œil');
+  // Le cache-œil se pose par-dessus les yeux du dessin, qui restent.
+  await page.locator('.pe-piece[aria-label="Cache-œil"]').click(); await W(300);
+  const pirate = await page.evaluate(() => {
+    const s = document.querySelector('.pe-perso .perso'), g = s.querySelector('[data-piece="yeux:pirate"]');
+    return { patch: !!g && g.parentNode.getAttribute('visibility') !== 'hidden', normaux: getComputedStyle(s.querySelector('.perso-oeil path')).visibility,
+      dessus: !!g && !!(s.querySelectorAll('.perso-oeil')[1].compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING) };
+  });
+  check(pirate.patch && pirate.normaux === 'visible' && pirate.dessus, 'cache-œil : posé par-dessus, les yeux du dessin restent', pirate);
   await page.locator('.pe-piece[aria-label="Heureux"]').click(); await W(300);
   const yeuxVus = await page.evaluate(() => {
     const s = document.querySelector('.pe-perso .perso');
     return { piece: !!s.querySelector('[data-piece="yeux:heureux"]') && s.querySelector('[data-piece="yeux:heureux"]').parentNode.getAttribute('visibility') !== 'hidden', normaux: getComputedStyle(s.querySelector('.perso-oeil path')).visibility };
   });
-  check(yeuxVus.piece && yeuxVus.normaux === 'hidden', 'les yeux choisis remplacent les yeux du dessin', yeuxVus);
+  check(yeuxVus.piece && yeuxVus.normaux === 'hidden' && !(await porte('.pe-perso', 'yeux:pirate')), 'les yeux choisis remplacent les yeux du dessin (et le cache-œil)', yeuxVus);
+  // Cou et habits : portés sur le corps, sous les yeux ; ils se tassent avec lui quand il saute.
+  await page.locator('.pe-onglet[data-onglet="cou"]').click(); await W(300);
+  check(await page.locator('.pe-piece').count() === 4 && await page.locator('.pe-piece[data-piece="chaine"] [data-piece="cou:chaine"]').count() === 1, 'onglet Cou : « Rien » + 3 colliers');
+  await page.locator('.pe-piece[data-piece="chaine"]').click(); await W(200);
+  await page.locator('.pe-onglet[data-onglet="habits"]').click(); await W(300);
+  check(await page.locator('.pe-piece').count() === 4 && await page.locator('.pe-piece[data-piece="gilet"] [data-piece="habits:gilet"]').count() === 1, 'onglet Habits : « Rien » + 3 habits');
+  const cadreHabits = await page.locator('.pe-piece[data-piece="calecon"] .perso').getAttribute('viewBox');
+  check(cadreHabits === '-80.0 -178.0 160.0 160.0', 'petites têtes des habits : presque tout le personnage, sans grandir pour un chapeau', cadreHabits);
+  await page.locator('.pe-piece[data-piece="calecon"]').click(); await W(300);
+  check(await porte('.pe-perso', 'habits:calecon') === 1 && await porte('.pe-perso', 'cou:chaine') === 1, 'chaîne et caleçon portés');
+  const corpsSuivi = await page.evaluate(async () => {
+    const s = document.querySelector('.pe-perso .perso'), corps = s.querySelector('.perso-couleur').parentNode;
+    const g = s.querySelector('[data-piece="habits:calecon"]'), yeux = s.querySelector('.perso-oeil');
+    const sous = !!(g.compareDocumentPosition(yeux) & Node.DOCUMENT_POSITION_FOLLOWING);
+    s.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    const vus = [];
+    for (let i = 0; i < 12; i++) { await new Promise((r) => setTimeout(r, 40)); vus.push([g.getAttribute('transform'), corps.getAttribute('transform')]); }
+    return { sous, pareils: vus.every(([a, b]) => a === b), bouge: new Set(vus.map(([a]) => a)).size > 2 };
+  });
+  check(corpsSuivi.sous && corpsSuivi.pareils && corpsSuivi.bouge, 'les habits passent sous les yeux et suivent exactement le corps pendant le saut', corpsSuivi);
+  await page.locator('.pe-piece[data-piece="aucune"]').click(); await W(200);
+  await page.locator('.pe-onglet[data-onglet="cou"]').click(); await W(200);
+  await page.locator('.pe-piece[data-piece="aucune"]').click(); await W(200);
+  check(!(await porte('.pe-perso', 'habits:calecon')) && !(await porte('.pe-perso', 'cou:chaine')), '« Rien » les retire');
   await page.locator('.pe-onglet[data-onglet="barbe"]').click(); await W(300);
   await page.locator('.pe-piece[data-piece="moustache"]').click(); await W(200);
   await page.locator('.pe-onglet[data-onglet="tete"]').click(); await W(300);
@@ -105,7 +140,7 @@ run(async () => {
     check(await fill('.pe-perso') === ROUGE && await page.locator('.pe-coul[aria-pressed="true"]').getAttribute('aria-label') === 'Rouge', 'valeur inconnue → personnage par défaut : ' + v);
   }
   // Pièces inconnues ou abîmées : retirées, les bonnes gardées.
-  await page.evaluate(() => localStorage.setItem('ambiance:perso', '{"couleur":"ciel","tete":"couronne","yeux":42,"barbe":"moustache","nez":"clown"}'));
+  await page.evaluate(() => localStorage.setItem('ambiance:perso', '{"couleur":"ciel","tete":"sombrero","yeux":42,"barbe":"moustache","habits":{},"nez":"clown"}'));
   await page.goto('http://app.test/#/perso'); await page.waitForSelector('.pe-ecran .perso'); await W(300);
   const pieces = await page.locator('.pe-perso .perso [data-piece]').evaluateAll((l) => l.map((g) => g.dataset.piece).filter((x) => x !== 'triste'));
   check(await fill('.pe-perso') === CIEL && pieces.join() === 'barbe:moustache', 'pièces inconnues retirées, couleur et moustache gardées', pieces);

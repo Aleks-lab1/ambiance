@@ -1379,7 +1379,7 @@ html.loc-lock, html.loc-lock body { overflow: hidden; }
   content: ''; position: absolute; left: 50%; top: 44%; width: min(84vw, 360px); aspect-ratio: 1; translate: -50% -50%;
   border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 255, 255, .3), rgba(255, 255, 255, 0)); pointer-events: none;
 }
-.pe-perso { position: relative; height: clamp(120px, 23dvh, 320px); aspect-ratio: 74 / 218; }
+.pe-perso { position: relative; height: clamp(112px, 19dvh, 320px); aspect-ratio: 74 / 218; }
 .pe-perso .perso { display: block; width: 100%; height: 100%; touch-action: manipulation; }
 .pe-nom {
   position: relative; max-width: 90%; padding: 4px 20px 5px; border-radius: 999px; background: #fff; color: #1d1230;
@@ -1397,8 +1397,10 @@ html.loc-lock, html.loc-lock body { overflow: hidden; }
 .pe-coul[aria-pressed="true"] { outline: 3.5px solid #fff; outline-offset: 3px; transform: scale(1.1); }
 .pe-coul:active { transform: scale(.9); }
 .pe-ok { font-size: 18px; }
-/* Onglets (Couleur, Yeux, Tête, Barbe, Oreilles) et rangée de petites têtes, sur deux lignes, qui défile de côté. */
-.pe-onglets button { padding: 8px 2px; font-size: 13.5px; min-width: 0; }
+/* Onglets (Couleur, Yeux, Tête, Barbe / Oreilles, Cou, Habits : 4 puis 3, ils ne tiennent pas sur une ligne) et rangée
+   de petites têtes, sur deux lignes, qui défile de côté. */
+.pe-onglets { flex-wrap: wrap; gap: 3px 4px; }
+.pe-onglets button { flex: 1 1 22%; padding: 7px 2px; font-size: 13.5px; min-width: 0; white-space: nowrap; }
 .pe-contenu { min-height: 122px; display: flex; flex-direction: column; justify-content: center; }
 .pe-pieces {
   display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, 56px); grid-auto-columns: 56px; gap: 8px 10px;
