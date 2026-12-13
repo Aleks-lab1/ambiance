@@ -2,7 +2,7 @@
 // scripts/gen-perso.py à partir de ses images), monté en SVG et animé morceau par morceau, sans rien redessiner :
 // il respire, cligne des yeux (l'œil fermé de la planche), regarde autour de lui et saute quand on le touche.
 // Réactions des parties : sauter() (joie), triste() (il fait la tête : il se tasse et regarde par terre, de côté),
-// dormir() (joueur déconnecté).
+// dormir() (joueur déconnecté). Dans le salon (js/perso-place.js), il marche : marcher() (pieds levés l'un après l'autre).
 // La couleur du corps change, et il peut porter des pièces dessinées par l'utilisateur (yeux, tête, barbe, oreilles :
 // js/perso-pieces.js, décalqué par scripts/gen-pieces.py, chargé à la demande). Rien n'est créé au chargement du module.
 import { PERSO } from './perso-data.js';
@@ -122,7 +122,8 @@ function svgEl(tag, attrs = {}, ...kids) {
  * ni clignement ni regard qui se balade : il ne bouge que pour réagir, et son animation s'arrête dès qu'il est revenu
  * au calme ; pour les petites têtes des classements).
  * Renvoie { el, couleur(c), habiller(perso) (couleur et pièces), sauter(), triste(), regarder(dx, dy) (vecteur de -1 à 1,
- * null = il regarde seul), dormir(oui) (yeux fermés, respiration lente : joueur déconnecté), destroy() }.
+ * null = il regarde seul), dormir(oui) (yeux fermés, respiration lente : joueur déconnecté), marcher(cadence, sens)
+ * (pas par seconde, 0 = arrêté ; sens -1 / 1 : côté où il va), destroy() }.
  */
 export function creerPerso({ perso = null, couleur = null, saut = true, toucher = true, vivant = true, ombre = false, tete = false, repos = false } = {}) {
   let reglages = nettoyerPerso(perso);
@@ -171,16 +172,22 @@ export function creerPerso({ perso = null, couleur = null, saut = true, toucher 
   let regard = null, balade = null, prochaineBalade = repos ? Infinity : 2 + Math.random() * 2;
   let ferme = null, raf = 0, vu = false, dernier = 0, fini = false, dort = false;
   let triste = 0, cote = 1; // il fait la tête : temps qui reste, côté où il regarde
+  let mv = 0, cadence = 0, phaseM = 0, sensM = 0, hb = 0; // marche : force (0…1), pas par seconde, phase, côté, rebond du corps
 
   function peindre() {
     const sx = 1 + (1 - sy) * 0.7;
-    corps.setAttribute('transform', `matrix(${sx} 0 0 ${sy} ${cx - sx * cx} ${by - sy * by - hy})`);
+    const hc = hy + hb; // hauteur du corps : saut et rebond de la marche
+    corps.setAttribute('transform', `matrix(${sx} 0 0 ${sy} ${cx - sx * cx} ${by - sy * by - hc})`);
     for (const o of yeux) {
-      const x = cx + sx * (o.x - cx), y = by + sy * (o.y - by) - hy + o.dy;
+      const x = cx + sx * (o.x - cx), y = by + sy * (o.y - by) - hc + o.dy;
       o.g.setAttribute('transform', `translate(${x} ${y}) rotate(${o.a})`);
       o.pupille.setAttribute('transform', `translate(${o.px} ${o.py})`);
     }
-    PERSO.pieds.forEach(([x, y, a], i) => pieds[i].setAttribute('transform', `translate(${x} ${y - hp}) rotate(${a})`));
+    // Pieds : en marchant, l'un puis l'autre se lève et avance un peu du côté où il va.
+    PERSO.pieds.forEach(([x, y, a], i) => {
+      const lev = mv ? Math.sin(phaseM + i * Math.PI) : 0;
+      pieds[i].setAttribute('transform', `translate(${x + sensM * mv * 2.6 * lev} ${y - hp - mv * 6 * Math.max(0, lev)}) rotate(${a})`);
+    });
     if (sol) { // plus il est haut, plus l'ombre est petite et pâle
       const k = 1 / (1 + Math.max(0, hp) / 22);
       sol.setAttribute('transform', `translate(${PERSO.milieuCorps} 0) scale(${k * sx} ${k}) translate(${-PERSO.milieuCorps} 0)`);
@@ -188,7 +195,7 @@ export function creerPerso({ perso = null, couleur = null, saut = true, toucher 
     }
     // Pièces : elles suivent la tête (place étirée avec le corps, retard des yeux), sans se déformer.
     const jd = (yeux[0].dy + yeux[1].dy) / 2;
-    const place = (q, ex = 0, ey = 0) => `translate(${(sx - 1) * (q.ax - cx) + ex} ${(sy - 1) * (q.ay - by) - hy + jd + ey})`;
+    const place = (q, ex = 0, ey = 0) => `translate(${(sx - 1) * (q.ax - cx) + ex} ${(sy - 1) * (q.ay - by) - hc + jd + ey})`;
     for (const q of portees) q.g.setAttribute('transform', place(q));
     const mode = triste > 0.25 && tristePiece ? 'triste' : content > 0 || dort ? 'ferme' : yeuxPiece ? 'piece' : clin > 0 ? 'ferme' : 'ouvert';
     if (yeuxPiece) {
@@ -277,6 +284,16 @@ export function creerPerso({ perso = null, couleur = null, saut = true, toucher 
     } else {
       cible = dort ? 1 + 0.03 * Math.sin(t * 2 * Math.PI / 4.2) : 1 + 0.012 * Math.sin(t * 2 * Math.PI / 2.8); // respiration
     }
+    // Marche : un pas après l'autre, le corps rebondit (il monte quand un pied est levé, se tasse quand il se pose).
+    mv += ((cadence > 0 && !dort ? 1 : 0) - mv) * Math.min(1, dt * 7);
+    if (mv > 0.01) {
+      const avant = Math.sin(phaseM);
+      phaseM += dt * Math.max(cadence, 1.6) * Math.PI;
+      const lev = Math.abs(Math.sin(phaseM));
+      hb = mv * 3 * lev;
+      if (!enLair && prep <= 0 && triste <= 0) cible -= mv * 0.035 * (1 - lev);
+      if ((Math.sin(phaseM) < 0) !== (avant < 0)) for (const o of yeux) o.vdy += 6 * mv; // le pied se pose : les yeux tremblent
+    } else { mv = 0; hb = 0; phaseM = 0; }
     if (enLair) {
       hy += vh * dt; vh -= G * dt;
       if (hy <= 0) { hy = 0; enLair = false; vsy -= 6 * ressort; content = 0.35; }
@@ -330,7 +347,7 @@ export function creerPerso({ perso = null, couleur = null, saut = true, toucher 
 
   // Mode repos : tout est revenu à sa place (corps, pieds, yeux, pupilles) ?
   function auCalme() {
-    if (prep > 0 || enLair || content > 0 || triste > 0 || clin > 0) return false;
+    if (prep > 0 || enLair || content > 0 || triste > 0 || clin > 0 || mv > 0 || cadence > 0) return false;
     if (Math.abs(sy - cible) > 0.002 || Math.abs(vsy) > 0.02 || Math.abs(hp - hy) > 0.05 || Math.abs(vhp) > 0.1) return false;
     for (const o of yeux) {
       const tx = regard ? regard[0] * R_REGARD : o.bx, ty = regard ? regard[1] * R_REGARD : o.by;
@@ -423,6 +440,12 @@ export function creerPerso({ perso = null, couleur = null, saut = true, toucher 
       if (dort) svg.dataset.dort = '1'; else delete svg.dataset.dort;
       if (!anime || repos) peindre();
       reveiller();
+    },
+    // Marche (salon) : cadence = pas par seconde (0 = il s'arrête), sens = côté où il va (-1 à gauche, 1 à droite).
+    marcher(c, sens = 0) {
+      cadence = c > 0 ? c : 0;
+      if (sens) sensM = sens < 0 ? -1 : 1;
+      if (cadence) reveiller();
     },
     regarder(dx, dy) {
       if (dx == null) regard = null;

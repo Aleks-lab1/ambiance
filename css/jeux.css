@@ -192,33 +192,55 @@ html.drawing-full, html.drawing-full body { overflow: hidden; }
 .room-code { font-size: 44px; font-weight: 900; letter-spacing: .2em; text-align: center; font-family: ui-monospace, monospace; }
 .qr { background: #fff; border-radius: 16px; padding: 10px; width: 170px; height: 170px; margin: 0 auto; }
 .qr svg, .qr img { width: 100%; height: 100%; display: block; }
-/* Joueurs du salon : chacun avec son personnage (js/perso-bande.js), son prénom dessous, sa pastille (initiale, même
-   couleur que sur les votes) en haut à gauche ; « toi » ou ✕ (retirer, chez le chef) en haut à droite. */
-.lobby-players { display: flex; flex-wrap: wrap; gap: 4px 6px; justify-content: center; padding: 6px 4px 2px; border-radius: 22px; background: radial-gradient(120% 90% at 50% 100%, rgba(255, 255, 255, .55), rgba(255, 255, 255, .18) 70%); box-shadow: inset 0 0 0 1px var(--line); }
-.lp { position: relative; width: 74px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding-top: 6px; transition: opacity .3s; }
-.lp .pb-perso { position: relative; height: 74px; aspect-ratio: 74 / 218; }
-.lp .pb-perso .perso { position: relative; display: block; width: 100%; height: 100%; touch-action: manipulation; }
-.lp .pb-perso::before { content: ''; position: absolute; left: 50%; bottom: -3px; width: 40px; height: 8px; margin-left: -20px; border-radius: 50%; background: rgba(0, 0, 0, .13); }
-.lp .pb-nom { display: contents; }
-.lp .pb-txt { max-width: 100%; padding: 2px 8px; border-radius: 999px; background: var(--card2); font-weight: 800; font-size: 13px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lp.moi .pb-txt { background: linear-gradient(135deg, var(--g1), var(--g2)); color: #fff; }
-.lp .sal-av.sm { position: absolute; left: 6px; top: 4px; margin: 0; }
-.lp .pb-toi { position: absolute; right: 2px; top: 6px; padding: 1px 6px; border-radius: 999px; background: #fff; color: var(--ink, #222); font-size: 10.5px; font-weight: 900; text-transform: uppercase; letter-spacing: .04em; box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
-.lp .kick { position: absolute; right: 4px; top: 4px; border: 0; background: rgba(0, 0, 0, .12); color: inherit; border-radius: 50%; width: 22px; height: 22px; font-size: 12px; padding: 0; display: grid; place-items: center; }
-.lp.off { opacity: .5; }
-.lp.off .pb-perso { filter: saturate(.35); }
-/* Beaucoup de joueurs : des personnages plus petits (6 par rangée sur un iPhone). */
-.lobby-players:is([data-n="7"], [data-n="8"], [data-n="9"], [data-n="10"]) .lp { width: 60px; }
-.lobby-players:is([data-n="11"], [data-n="12"], [data-n="13"], [data-n="14"], [data-n="15"], [data-n="16"]) .lp { width: 54px; }
-.lobby-players:not([data-n="1"], [data-n="2"], [data-n="3"], [data-n="4"], [data-n="5"], [data-n="6"]) { gap: 2px 4px; }
-.lobby-players:not([data-n="1"], [data-n="2"], [data-n="3"], [data-n="4"], [data-n="5"], [data-n="6"]) .lp .pb-perso { height: 54px; }
-.lobby-players:not([data-n="1"], [data-n="2"], [data-n="3"], [data-n="4"], [data-n="5"], [data-n="6"]) .lp .pb-txt { font-size: 11px; padding: 1px 5px; }
-.lobby-players:not([data-n="1"], [data-n="2"], [data-n="3"], [data-n="4"], [data-n="5"], [data-n="6"]) .lp .sal-av.sm { left: 0; top: 2px; }
-.lobby-players:not([data-n="1"], [data-n="2"], [data-n="3"], [data-n="4"], [data-n="5"], [data-n="6"]) .lp :is(.kick, .pb-toi) { right: -2px; top: 2px; }
-/* Un nouveau venu tombe à sa place (puis saute, js/perso-bande.js). */
-.pb-case.arrive .pb-perso { animation: pb-tombe .42s cubic-bezier(.5, 0, .9, .5) both; }
-@keyframes pb-tombe { from { transform: translateY(-70px); opacity: 0; } 30% { opacity: 1; } to { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .pb-case.arrive .pb-perso { animation: none; } }
+/* ---- Le salon : la pièce (js/perso-place.js) ----
+   Mur à pois (fenêtre, portrait), parquet vu en perspective, tapis, plante et lampe au fond ; les personnages s'y
+   promènent (position, profondeur et ordre d'affichage posés par le script : .pl-j). Pas de lampe sur pied : le mur est
+   trop bas pour elle (elle sortait de la pièce). Toucher le sol (.pl-touche) :
+   son personnage y va ; toucher un personnage : il saute. --pl-t = taille d'un personnage, --pl-mur = hauteur du mur. */
+.pl { --pl-t: 64px; --pl-mur: 31%; --pl-encre: #26114f; position: relative; height: 220px; border-radius: 22px; overflow: hidden; isolation: isolate; background: #f6c983; box-shadow: inset 0 0 0 2px rgba(38, 17, 79, .14), 0 6px 18px rgba(38, 17, 79, .08); user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.pl-touche { cursor: pointer; touch-action: manipulation; }
+.pl-mur { position: absolute; left: 0; right: 0; top: 0; height: var(--pl-mur); background: radial-gradient(circle, rgba(19, 154, 132, .2) 1.3px, transparent 1.9px) 0 0 / 11px 11px, linear-gradient(#e6fbf5, #cff4ea); }
+.pl-mur::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 7%; min-height: 6px; background: #fff; border-top: 2px solid rgba(38, 17, 79, .45); } /* plinthe */
+.pl-fenetre { position: absolute; left: 7%; bottom: 14%; height: 80%; width: auto; max-width: 34%; overflow: visible; }
+.pl-portrait { position: absolute; right: 25%; top: 17%; height: 50%; aspect-ratio: .84; box-sizing: border-box; border: 3px solid #ffc22e; border-radius: 4px; background: #fff7dc; box-shadow: 0 0 0 1.5px var(--pl-encre), 0 3px 0 rgba(38, 17, 79, .1); overflow: hidden; }
+.pl-portrait .perso { display: block; width: 100%; height: 100%; }
+.pl-sol { position: absolute; left: 0; right: 0; top: var(--pl-mur); bottom: 0; background: linear-gradient(#e9b064, #f5c67f 26%, #f8d398); }
+.pl-parquet { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pl-tapis { position: absolute; left: 19%; width: 62%; top: 20%; height: 60%; }
+.pl-horloge { position: absolute; right: 8%; top: 15%; height: 50%; width: auto; overflow: visible; }
+.pl-plante, .pl-jeux { position: absolute; z-index: 5; width: auto; overflow: visible; }
+.pl-plante { left: 1.5%; height: 38%; bottom: calc(100% - var(--pl-mur) - 8px); }
+.pl-jeux { right: 2.5%; height: 19%; bottom: calc(100% - var(--pl-mur) - 9%); }
+.pl-joueurs { position: absolute; inset: 0; z-index: 6; }
+.pl-j { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; will-change: transform; }
+.pl-corps { position: absolute; left: 0; bottom: 0; height: calc(var(--pl-t) * 218 / 186); aspect-ratio: 74 / 218; transform: translate(-50%, 0); transform-origin: 50% 100%; }
+.pl-chute { position: relative; width: 100%; height: 100%; }
+.pl-chute .perso { display: block; width: 100%; height: 100%; }
+.pl-nom { position: absolute; left: 0; top: 3px; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; white-space: nowrap; }
+.pl-nom .pb-txt { max-width: 8.5em; padding: 1px 7px; border-radius: 999px; background: rgba(255, 255, 255, .94); color: var(--pl-encre); font-weight: 800; font-size: 12px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 1px 3px rgba(38, 17, 79, .18); }
+.pl-j.moi .pb-txt { background: linear-gradient(135deg, var(--g1), var(--g2)); color: #fff; }
+.pl-nom .sal-av.sm { width: 19px; height: 19px; font-size: 10px; margin: 0 -1px 0 0; }
+.pl-nom .pb-toi { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* lu, pas affiché : l'étiquette en couleur suffit */
+.pl-j.off { opacity: .62; }
+.pl-j.off .pl-chute .perso { filter: saturate(.35); }
+/* Joueur déconnecté : il dort (des « z » s'envolent). */
+.pl-z { display: none; position: absolute; right: -14%; top: 12%; color: var(--pl-encre); font: 900 calc(var(--pl-t) * .2) / 1 'Fredoka', var(--font, system-ui), sans-serif; pointer-events: none; }
+.pl-z i { position: absolute; left: 70%; bottom: 80%; font-style: normal; font-size: .75em; }
+.pl-j.off .pl-z { display: block; animation: pl-z 2.6s ease-in-out infinite; }
+@keyframes pl-z { 0%, 100% { transform: translate(0, 0); opacity: .45; } 50% { transform: translate(3px, -5px); opacity: 1; } }
+/* Un nouveau venu tombe du ciel (puis saute). */
+.pl-j.arrive .pl-chute { animation: pl-tombe .42s cubic-bezier(.5, 0, .9, .5) both; }
+@keyframes pl-tombe { from { transform: translateY(-160%); opacity: 0; } 30% { opacity: 1; } to { transform: none; } }
+/* Là où le doigt a touché le sol. */
+.pl-rond { position: absolute; z-index: 4; width: 34px; height: 13px; margin: -6px 0 0 -17px; border-radius: 50%; border: 2.5px solid #fff; pointer-events: none; animation: pl-rond .65s ease-out forwards; }
+@keyframes pl-rond { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pl-j.arrive .pl-chute, .pl-j.off .pl-z, .pl-rond { animation: none; } }
+/* Beaucoup de joueurs : des personnages plus petits. */
+.pl:is([data-n="7"], [data-n="8"], [data-n="9"], [data-n="10"]) { --pl-t: 54px; }
+.pl:is([data-n="11"], [data-n="12"], [data-n="13"], [data-n="14"], [data-n="15"], [data-n="16"]) { --pl-t: 46px; }
+.pl:not([data-n="1"], [data-n="2"], [data-n="3"], [data-n="4"], [data-n="5"], [data-n="6"]) .pl-nom .pb-txt { font-size: 10.5px; padding: 0 5px; }
+.pl-boite .pl-aide { margin: 2px 0 0; transition: opacity .4s; }
+.pl-boite .pl-aide.vu { opacity: .55; }
 /* Salon : jeux en ligne illustrés (même image que l'accueil), 3 par ligne ; le chef choisit, les autres votent. */
 .game-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 @media (min-width: 560px) { .game-pick { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
@@ -1329,6 +1351,7 @@ html.loc-lock, html.loc-lock body { overflow: hidden; }
 .sal-code-band { display: flex; align-items: center; gap: 8px; }
 .sal-band { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; text-align: left; color: inherit; border: 1px solid var(--line); background: var(--card); border-radius: 18px; padding: 8px 10px; }
 .sal-band .room-code { font-size: 22px; letter-spacing: .14em; text-align: left; }
+@media (max-width: 360px) { .sal-band .chip { display: none; } } /* petit téléphone : la puce « QR code » passait sur le bouton partager */
 .qr.sal-qr.mini { width: 46px; height: 46px; padding: 3px; border-radius: 9px; margin: 0; flex: none; }
 ::view-transition-group(sal-code), ::view-transition-group(sal-qr) { animation-duration: .38s; animation-timing-function: cubic-bezier(.2, .85, .25, 1); }
 .sal-av { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--c); color: #fff; font-size: 12px; font-weight: 900; line-height: 1; border: 2px solid #fff; box-shadow: 0 2px 5px rgba(0, 0, 0, .25); text-shadow: 0 1px 1px rgba(0, 0, 0, .3); flex: none; }

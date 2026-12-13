@@ -10,7 +10,7 @@ import { onlineGame } from './catalogue.js';
 import { tvEnd, reactionTour } from './kit.js';
 import { loadCss } from '../css.js';
 import { creerPerso, clePerso, chargerPieces } from '../perso.js';
-import { creerBande } from '../perso-bande.js';
+import { creerPlace } from '../perso-place.js';
 
 /**
  * g : { now(), joinUrl(code), qr(el, url) }.
@@ -65,8 +65,9 @@ export function createTvUi(root, g) {
       const bigQr = h('div', { class: 'tv-bigqr' });
       const url = g.joinUrl(room.code);
       g.qr(bigQr, url);
-      // Joueurs : chacun avec son personnage (js/perso-bande.js), gardé d'une mise à jour à l'autre.
-      const bande = creerBande({ classe: 'tv-bubbles', classeCase: 'tv-bubble' });
+      // Joueurs : la pièce où se promènent leurs personnages (js/perso-place.js), comme sur les téléphones (mêmes
+      // endroits au même moment), gardée d'une mise à jour à l'autre.
+      const bande = creerPlace({ classe: 'tv-bubbles', classeCase: 'tv-bubble', now: g.now });
       lobby = { bande, players: bande.el, next: h('div', { class: 'tv-next' }), votes: h('div', { class: 'tv-votes' }) };
       stage.append(
         h('div', { class: 'tv-invite' },
@@ -78,11 +79,11 @@ export function createTvUi(root, g) {
         lobby.next, lobby.players, lobby.votes);
     }
     const pl = room.players;
-    lobby.bande.maj(pl.map((p) => ({
+    lobby.bande.maj({ balade: room.balade, sauts: room.sauts, joueurs: pl.map((p) => ({
       pid: p.pid, perso: p.perso, off: !p.on,
       cle: p.name + '|' + (p.pid === room.host),
       libelle: () => [h('span', { class: 'pb-txt' }, (p.pid === room.host ? '👑 ' : '') + p.name)],
-    })));
+    })) });
     const next = room.pick && onlineGame(room.pick);
     const chef = pl.find((p) => p.pid === room.host);
     lobby.next.replaceChildren(...(next

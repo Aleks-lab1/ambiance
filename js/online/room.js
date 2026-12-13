@@ -19,7 +19,8 @@ import { sfx, buzz } from '../sfx.js';
 import { createTvUi } from './tv.js';
 import { isSilent, setSilent, hiddenOnlineWhenSilent } from '../silent.js';
 import { lirePerso, nettoyerPerso, creerPerso, clePerso, chargerPieces } from '../perso.js';
-import { creerBande } from '../perso-bande.js';
+import { creerPlace } from '../perso-place.js';
+import { nouvelOrdre } from '../balade.js';
 
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
 const makeCode = () => Array.from({ length: 4 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join('');
@@ -460,6 +461,15 @@ class Host {
     if (now - (this.lastSave || 0) > (this.room.game ? 4000 : 30000)) this.saveNow();
   }
 
+  /** Même action du même joueur moins de `ms` après la précédente ? (salon : balade, sauts) */
+  tropVite(pid, quoi, ms) {
+    const k = pid + ':' + quoi, now = Date.now();
+    const freins = this.freins || (this.freins = new Map());
+    if (now - (freins.get(k) || 0) < ms) return true;
+    freins.set(k, now);
+    return false;
+  }
+
   handle(pid, a) {
     if (!a || typeof a !== 'object') return;
     const isHost = pid === this.room.host;
@@ -486,6 +496,24 @@ class Host {
           this.broadcast();
         }
         return;
+      case 'lobby:go': {
+        // Salon : le joueur a touché le sol, son personnage y va (js/balade.js : tout le monde le voit au même endroit).
+        const p = this.room.players.find((x) => x.pid === pid);
+        const n = (v) => typeof v === 'number' && Number.isFinite(v);
+        if (this.room.game || !p || !n(a.x) || !n(a.y) || this.tropVite(pid, 'go', 250)) return;
+        const balade = this.room.balade || (this.room.balade = {});
+        balade[pid] = nouvelOrdre(pid, balade[pid], a.x, a.y, Date.now());
+        this.broadcast();
+        return;
+      }
+      case 'lobby:hop': {
+        // Salon : un joueur a touché un personnage (le sien ou un autre) : il saute, chez tout le monde.
+        if (this.room.game || !this.room.players.some((x) => x.pid === pid) || !this.room.players.some((x) => x.pid === a.pid && x.on) || this.tropVite(pid, 'hop', 300)) return;
+        const sauts = this.room.sauts || (this.room.sauts = {});
+        sauts[a.pid] = (sauts[a.pid] || 0) + 1;
+        this.broadcast();
+        return;
+      }
       case 'lobby:start':
         if (isHost) this.startGame(a.game, a.settings);
         return;
@@ -502,6 +530,7 @@ class Host {
           this.conns.delete(a.pid);
           this.room.players = this.room.players.filter((p) => p.pid !== a.pid);
           delete this.room.votes[a.pid];
+          if (this.room.balade) delete this.room.balade[a.pid];
           if (this.room.game && this.mod.onLeave) this.mod.onLeave(this.room, this.gs, a.pid, this.api);
           this.broadcast();
         }
@@ -575,6 +604,7 @@ class Host {
     const r = this.room;
     return {
       code: r.code, host: r.host, pick: r.pick, tvs: this.tvs.size, tvHost: !!r.tvHost, votes: r.votes || {}, silent: !!r.silent,
+      balade: r.game ? {} : r.balade || {}, sauts: r.sauts || {},
       players: r.players.map((p) => ({ pid: p.pid, name: p.name, score: p.score, on: p.on, perso: p.perso, oups: p.oups || 0 })),
       game: r.game ? { type: r.game.type, settings: r.game.settings, v: this.mod.view(r, this.gs, pid) } : null,
     };
@@ -592,6 +622,7 @@ class Host {
     }
     return {
       tv: true, code: r.code, host: r.host, pick: r.pick, tvs: this.tvs.size, tvHost: !!r.tvHost, votes: r.votes || {}, silent: !!r.silent,
+      balade: r.game ? {} : r.balade || {}, sauts: r.sauts || {},
       players: r.players.map((p) => ({ pid: p.pid, name: p.name, score: p.score, on: p.on, perso: p.perso, oups: p.oups || 0 })),
       game: r.game ? { type: r.game.type, special: !!(this.mod && this.mod.tv), v } : null,
     };
@@ -1449,9 +1480,15 @@ export function start(ctx) {
       const inTv = !!room.tvHost;
       const tvLine = h('p', { class: 'muted small center tv-hint' });
       const code = isHost && !inTv ? h('div', { class: 'sal-code' }) : null;
-      // Joueurs : chacun avec son personnage (js/perso-bande.js), gardé d'une mise à jour à l'autre.
-      const bande = creerBande({ classe: 'lobby-players', classeCase: 'lp' });
+      // Joueurs : la pièce où se promènent leurs personnages (js/perso-place.js), gardée d'une mise à jour à l'autre.
+      // Toucher le sol : mon personnage y va ; toucher un personnage : il saute (chez tout le monde).
+      const bande = creerPlace({
+        classe: 'lobby-players', classeCase: 'lp', interactif: true, now: gctx.now,
+        onGo: (x, y) => { send({ type: 'lobby:go', x, y }); if (lobby && lobby.aide) lobby.aide.classList.add('vu'); },
+        onHop: (pid) => { send({ type: 'lobby:hop', pid }); sfx.boing(); buzz(10); },
+      });
       const players = bande.el;
+      const aide = h('p', { class: 'pl-aide muted tiny center' }, 'Touche le sol pour te promener, et un personnage pour le faire sauter.');
       const info = h('p', { class: 'pick-info' });
       const demandes = h('section', { class: 'rg-rangee small sal-demandes hidden' });
       const rows = h('div', { class: 'rg-rows sal-jeux' });
@@ -1462,11 +1499,11 @@ export function start(ctx) {
       body.append(...[
         code, code ? tvLine : null,
         inTv ? h('p', { class: 'conn-banner soft' }, '📺 Le code, les votes et les jeux s\'affichent en grand sur la télé.') : null,
-        h('div', { class: 'col' }, h('div', { class: 'section-title' }, 'Joueurs'), players),
+        h('div', { class: 'col pl-boite' }, h('div', { class: 'section-title' }, 'Le salon'), players, aide),
         h('div', { class: 'section-title' }, lead ? '🎮 Choisis le jeu' : '🗳️ Vote pour ton jeu'),
         silentBox, info, demandes, rows, bar,
       ].filter(Boolean));
-      lobby = { lead, code, codeKey: '', players, bande, info, demandes, topWrap: null, top: new Map(), rows, entries: [], silentShown: null, bar, tvLine, silentBox, silentSw };
+      lobby = { lead, code, codeKey: '', players, bande, aide, info, demandes, topWrap: null, top: new Map(), rows, entries: [], silentShown: null, bar, tvLine, silentBox, silentSw };
       renderRows();
     }
     // Code du salon : grand avec le QR code, puis replié en bandeau quand les joueurs sont là.
@@ -1483,23 +1520,19 @@ export function start(ctx) {
       ? [`📺 ${room.tvs} écran${room.tvs > 1 ? 's' : ''} télé branché${room.tvs > 1 ? 's' : ''}`]
       : ['📺 Une télé ? Ambiance → ', h('b', null, 'TV Mode'), ' → Afficher un salon déjà créé → code ', h('b', null, room.code)]));
     // Joueurs : leur personnage, puis leur pastille (initiale, même couleur que sur les votes) et leur prénom.
-    lobby.bande.maj(room.players.map((p, i) => {
-      const kick = lead && p.pid !== me.pid;
+    // (Retirer un joueur : menu ⋯ du chef, roomMenu : un ✕ sur chaque étiquette chargeait trop la pièce.)
+    lobby.bande.maj({ balade: room.balade, sauts: room.sauts, joueurs: room.players.map((p, i) => {
       const moi = p.pid === me.pid;
       return {
         pid: p.pid, perso: p.perso, off: !p.on, moi,
-        cle: [p.name, p.pid === room.host, i, kick, moi].join('|'),
+        cle: [p.name, p.pid === room.host, i, moi].join('|'),
         libelle: () => [
           pastille(p.pid, 'sm'),
           h('span', { class: 'pb-txt' }, (p.pid === room.host ? '👑 ' : '') + p.name),
           moi ? h('span', { class: 'pb-toi' }, 'toi') : null,
-          kick ? h('button', {
-            class: 'kick', 'aria-label': 'Retirer ' + p.name,
-            onclick: async () => { if (await confirmBox(`Retirer ${p.name} de la partie ?`)) send({ type: 'kick', pid: p.pid }); },
-          }, '✕') : null,
         ].filter(Boolean),
       };
-    }));
+    }) });
     if (room.players.length > prevCount && prevCount) { sfx.pop(); buzz(20); }
     updatePicker();
   }
@@ -1790,6 +1823,7 @@ export function start(ctx) {
   async function roomMenu() {
     const actions = [];
     if (isLeader() && room && room.game) actions.push({ label: '🎮 Retour au salon', value: 'lobby' });
+    if (isLeader() && room && room.players.some((p) => p.pid !== me.pid)) actions.push({ label: '👋 Retirer un joueur', value: 'kick' });
     actions.push({ label: '🚪 Quitter', value: 'leave', cls: 'btn-bad' });
     const share = room ? location.origin + location.pathname + location.search + '#/join/' + room.code : '';
     const v = await modal({
@@ -1802,6 +1836,14 @@ export function start(ctx) {
     });
     if (v === 'lobby') send({ type: 'lobby:end' });
     if (v === 'leave') leave();
+    if (v === 'kick') { // le chef : qui retirer ?
+      const pid = await modal({
+        title: 'Retirer qui ?', content: h('p', { class: 'muted small' }, 'Il sortira du salon (il pourra revenir avec le code).'),
+        actions: [...room.players.filter((p) => p.pid !== me.pid).map((p) => ({ label: p.name, value: p.pid })), { label: 'Annuler', value: null }],
+      });
+      const p = pid && room && room.players.find((x) => x.pid === pid);
+      if (p && await confirmBox(`Retirer ${p.name} de la partie ?`)) send({ type: 'kick', pid: p.pid });
+    }
   }
 
   async function leave() {

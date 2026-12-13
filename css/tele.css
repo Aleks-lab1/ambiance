@@ -34,21 +34,19 @@ body.tv-mode .screen > .conn-banner { position: fixed; top: 12px; left: 50%; tra
 .tv-bigcode { font-size: 5.5em; font-weight: 900; letter-spacing: .16em; line-height: 1; }
 .tv-bigqr { width: 12em; height: 12em; padding: .5em; border-radius: 1em; }
 .tv-next { display: flex; gap: .7em; align-items: baseline; justify-content: center; flex-wrap: wrap; font-size: 1.35em; }
-/* Joueurs du salon : chacun avec son personnage (js/perso-bande.js), son prénom dessous. Plus petits quand ils sont nombreux. */
-.tv-bubbles { --pb: 6.6em; display: flex; flex-wrap: wrap; gap: .2em 1.1em; justify-content: center; align-items: flex-end; min-height: calc(var(--pb) + 2.4em); }
-.tv-bubbles:is([data-n="7"], [data-n="8"], [data-n="9"], [data-n="10"]) { --pb: 5em; gap: .2em .8em; }
-.tv-bubbles:is([data-n="11"], [data-n="12"], [data-n="13"], [data-n="14"], [data-n="15"], [data-n="16"]) { --pb: 3.9em; gap: .1em .55em; }
-.tv-bubble { display: flex; flex-direction: column; align-items: center; gap: .25em; max-width: 10em; transition: opacity .3s; }
-.tv-bubble .pb-perso { position: relative; height: var(--pb); aspect-ratio: 74 / 218; }
-.tv-bubble .pb-perso .perso { position: relative; display: block; width: 100%; height: 100%; }
-.tv-bubble .pb-perso::before { content: ''; position: absolute; left: 50%; bottom: -.2em; width: 3em; height: .5em; margin-left: -1.5em; border-radius: 50%; background: rgba(0, 0, 0, .15); }
-.tv-bubble .pb-nom { max-width: 100%; }
-.tv-bubble .pb-txt { display: block; background: var(--card2); border: 1px solid var(--line); border-radius: 999px; padding: .2em .8em; font-weight: 900; font-size: 1.15em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tv-bubble.off { opacity: .5; }
-.tv-bubble.off .pb-perso { filter: saturate(.35); }
-.tv-bubble.arrive .pb-perso { animation: tv-pb-tombe .42s cubic-bezier(.5, 0, .9, .5) both; }
-@keyframes tv-pb-tombe { from { transform: translateY(-4em); opacity: 0; } 30% { opacity: 1; } to { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .tv-bubble.arrive .pb-perso { animation: none; } }
+/* Le salon : la pièce où se promènent les personnages (js/perso-place.js, styles de base dans jeux.css), en grand. */
+.tv-stage.tv-lobby .tv-invite { padding: 1.1em 1.8em; gap: 1.5em; }
+.tv-stage.tv-lobby .tv-invite h1 { font-size: 2.1em; }
+.tv-stage.tv-lobby .tv-invite p { font-size: 1em; }
+.tv-stage.tv-lobby .tv-bigcode { font-size: 4em; }
+.tv-stage.tv-lobby .tv-bigqr { width: 8.6em; height: 8.6em; }
+.tv-bubbles.pl { --pl-t: 7.4em; --pl-mur: 30%; flex: 1 1 0px; height: auto; min-height: 15em; border-radius: 1.3em; }
+.tv-bubbles.pl:is([data-n="7"], [data-n="8"], [data-n="9"], [data-n="10"]) { --pl-t: 6em; }
+.tv-bubbles.pl:is([data-n="11"], [data-n="12"], [data-n="13"], [data-n="14"], [data-n="15"], [data-n="16"]) { --pl-t: 4.8em; }
+.tv-bubbles .pl-nom { top: .2em; }
+.tv-bubbles .pl-nom .pb-txt { font-size: 1.05em; padding: .1em .7em; max-width: 9em; }
+.tv-bubbles:not([data-n="1"], [data-n="2"], [data-n="3"], [data-n="4"], [data-n="5"], [data-n="6"]) .pl-nom .pb-txt { font-size: .9em; padding: 0 .5em; }
+.tv-bubbles .pl-portrait { border-width: .2em; }
 /* Écran commun */
 .tv-generic { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: .5em; }
 .tv-hero { font-size: 6.5em; line-height: 1; animation: pop .6s ease; }
