@@ -73,6 +73,7 @@ et sort avec le code 1 en cas d'échec.
 | `unit/accueil.test.mjs` | `js/finder.js` : nombre de joueurs de chaque jeu, filtre « On est combien ? », recherche (accents, « dés »), tirage au hasard. |
 | `relay/absence.test.cjs` | L'hôte quitte l'appli 25 s en plein Quiz (page qui dort + connexions au relais coupées, `broker.kill`) : « Alice a quitté l'appli un instant… », puis retour sans aucun « s'est déconnecté », 3 joueurs toujours là, même question, minuteur en pause ; les joueurs perdent leur serveur relais et reviennent seuls ; page de l'hôte rechargée → la partie reprend sans « Reprendre ». |
 | `relay/relay-real.manual.cjs` | **Manuel**, avec Internet : les vrais serveurs relais publics. Pas lancé par `run-all`. |
+| `local/radeau3d`, `local/radeau-tv`, `local/radeau-manettes`, `relay/manettes-relais` | Radeau 3D (en construction) : **pas lancés par `run-all`** (`HORS_SUITE`), à lancer seuls si on travaille dessus. |
 
 ## Outils réutilisables (`lib/`)
 
