@@ -3,7 +3,7 @@
 import { h, uid, shuffle, seg } from '../ui.js';
 import { settings, sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
-import { activePids, addScore, nextOn, endScreen, TV_PID, tvTurn, tvSplit, tvSay, tvStage } from './kit.js';
+import { activePids, addScore, oups, nextOn, playerOf, endScreen, TV_PID, tvTurn, tvSplit, tvSay, tvStage } from './kit.js';
 import { rule, RANKS as ROI_RANKS, SUITS as ROI_SUITS } from '../games/roi.js';
 import { cardEl, newDeck, STEPS, stepOk, flip3, revealCard } from '../games/paquet.js';
 
@@ -74,7 +74,7 @@ export const roiOnline = {
         }
         info.replaceChildren(
           x ? h('div', { class: 'tv-card anim-late' }, h('div', { class: 'kicker' }, `${v.card.r} · ${x.emoji}`), h('div', { class: 'q' }, x.t), h('div', { class: 'foot' }, x.d)) : null,
-          tvTurn('🎯', `Au tour de ${g.nameOf(v.who)}`, 'de piocher une carte'));
+          tvTurn('🎯', `Au tour de ${g.nameOf(v.who)}`, 'de piocher une carte', playerOf(r, v.who)));
         if (v.card) { sfx.swoosh(); if (v.card.r === 'R') sfx.fanfare(); }
       },
       destroy() {},
@@ -151,6 +151,7 @@ export const plusmoinsOnline = {
       s.until = Date.now() + (ok ? 900 : 2400);
       s.n++;
       if (ok) s.streak++;
+      else oups(room, s.who); // raté : son personnage fait la tête
       return true;
     }
     if (a.type === 'bank' && s.phase === 'guess' && s.streak >= 3) {
@@ -191,7 +192,7 @@ export const plusmoinsOnline = {
         if (key === lastKey) return;
         const N = g.nameOf(v.who);
         bar.replaceChildren(h('span', { class: 'pill' }, `🃏 Tour ${Math.min(v.turn, v.total)}/${v.total}`), h('div', { class: 'grow' }), v.streak ? h('span', { class: 'pill' }, `🔥 Série : ${v.streak}`) : null);
-        if (whoKey !== v.who + ':' + v.turn) { whoKey = v.who + ':' + v.turn; turn.replaceChildren(tvTurn('🎯', `${N} joue`, 'Plus haute ou plus basse ?')); }
+        if (whoKey !== v.who + ':' + v.turn) { whoKey = v.who + ':' + v.turn; turn.replaceChildren(tvTurn('🎯', `${N} joue`, 'Plus haute ou plus basse ?', playerOf(r, v.who))); }
         const L = v.last;
         table.replaceChildren(cardEl(v.cur, 'tvc'), L ? revealCard(L.next, 'tvc ' + (L.ok ? 'good' : 'bad')) : cardEl(null, 'tvc'));
         trail.replaceChildren(...v.trail.map((c) => cardEl(c, 'tvc-mini')));
@@ -284,7 +285,7 @@ export const busOnline = {
         addScore(room, s.who, s.pts);
         s.phase = 'won';
       } else if (ok) s.step++;
-      else { s.phase = 'show'; s.until = Date.now() + 2400; }
+      else { s.phase = 'show'; s.until = Date.now() + 2400; oups(room, s.who); }
       return true;
     }
     if (a.type === 'next' && s.phase === 'won') {
@@ -328,7 +329,7 @@ export const busOnline = {
         const shownStep = v.phase === 'show' ? v.last.step : v.step;
         const fresh = v.last && lastKey ? v.last.step : -1;
         bar.replaceChildren(h('span', { class: 'pill' }, `🚌 Passage ${Math.min(v.turn, v.total)}/${v.total}`), h('div', { class: 'grow' }), h('span', { class: 'pill' }, `Essai n°${v.tries}`));
-        if (whoKey !== v.who + ':' + v.turn) { whoKey = v.who + ':' + v.turn; turn.replaceChildren(tvTurn('🚌', `${N} est dans le bus`, '4 cartes d\'affilée pour descendre')); }
+        if (whoKey !== v.who + ':' + v.turn) { whoKey = v.who + ':' + v.turn; turn.replaceChildren(tvTurn('🚌', `${N} est dans le bus`, '4 cartes d\'affilée pour descendre', playerOf(r, v.who))); }
         steps.replaceChildren(...STEPS.map((x, i) => h('span', { class: 'bus-step' + (i < v.step || v.phase === 'won' ? ' done' : i === v.step ? ' cur' : '') }, String(i + 1))));
         table.replaceChildren(...[0, 1, 2, 3].map((i) => (v.cards[i] ? (i === fresh ? revealCard(v.cards[i], 'tvc') : cardEl(v.cards[i], 'tvc')) : cardEl(null, 'tvc' + (i === v.step && v.phase === 'play' ? ' next' : '')))));
         if (v.phase === 'show') say.set(`❌ Raté ! ${N} prend ${sip(v.last.step + 1)} et repart de zéro…`);

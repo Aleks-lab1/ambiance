@@ -150,6 +150,12 @@ body.tv-mode #toasts { top: auto; bottom: 24px; font-size: clamp(15px, 1.2vw, 26
 .tv-turn .e { font-size: 1.7em; line-height: 1; }
 .tv-turn b { display: block; font-size: 1.15em; font-weight: 900; line-height: 1.05; }
 .tv-turn .sub { display: block; font-size: .62em; font-weight: 800; color: var(--muted); }
+/* « À qui le tour » avec le personnage du joueur (tvTurn de kit.js) : debout, l'emoji du jeu en pastille à ses pieds. */
+.tv-turn.avec-perso { gap: .7em; }
+.tv-turn-perso { position: relative; flex: none; height: 3.7em; aspect-ratio: 74 / 218; margin: -.6em .15em -.2em 0; }
+.tv-turn-perso .perso { display: block; width: 100%; height: 100%; }
+.tv-turn .tv-turn-perso .e { position: absolute; right: -.95em; bottom: -.05em; display: grid; place-items: center;
+  width: 1.5em; height: 1.5em; border-radius: 50%; font-size: .6em; line-height: 1; color: #2a1d2b; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.18); }
 .tv-split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.4em; align-items: center; }
 .tv-split > * { min-width: 0; }
 .tv-split.wide-l { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }

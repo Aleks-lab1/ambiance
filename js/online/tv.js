@@ -7,7 +7,7 @@ import { h, setText } from '../ui.js';
 import { sfx } from '../sfx.js';
 import { gameColors } from '../themes.js';
 import { onlineGame } from './catalogue.js';
-import { tvEnd } from './kit.js';
+import { tvEnd, reactionTour } from './kit.js';
 import { loadCss } from '../css.js';
 import { creerPerso, couleurPerso, nettoyerPerso } from '../perso.js';
 import { creerBande } from '../perso-bande.js';
@@ -41,8 +41,9 @@ export function createTvUi(root, g) {
   let lobby = null;
   let generic = null;
   const shownScore = {}; // dernier score affiché, pour animer les points gagnés
+  const shownOups = {};  // dernier compteur d'erreurs vu (players[].oups) : le personnage fait la tête quand il monte
   const pending = [];    // traits de dessin reçus avant le montage de l'écran
-  const tetes = new Map(); // pid → { couleur, el } : petite tête du personnage dans le classement (immobile)
+  const tetes = new Map(); // pid → { couleur, el, perso } : petite tête du personnage dans le classement
 
   const nameOf = (pid) => (room && room.players.find((p) => p.pid === pid)?.name) || '?';
   const tvCtx = { now: () => g.now(), nameOf, get room() { return room; }, tv: true };
@@ -121,10 +122,15 @@ export function createTvUi(root, g) {
     const inGame = !!room.game;
     setText(sideTitle, inGame ? '🏆 Classement' : `👥 ${room.players.length} joueur${room.players.length > 1 ? 's' : ''}`);
     const list = room.players.slice().sort((a, b) => (inGame ? b.score - a.score : 0));
+    const reactions = [];
     board.replaceChildren(...list.map((p, i) => {
       const before = shownScore[p.pid];
       const gain = inGame && before != null && p.score > before ? p.score - before : 0;
       shownScore[p.pid] = p.score;
+      const o = p.oups || 0, avant = shownOups[p.pid];
+      shownOups[p.pid] = o;
+      if (gain) reactions.push([p.pid, 'joie']);
+      else if (inGame && avant != null && o > avant) reactions.push([p.pid, 'oups']);
       return h('div', { class: 'tv-row' + (p.on ? '' : ' off') },
         h('span', { class: 'rk' }, inGame ? String(i + 1) : (p.pid === room.host ? '👑' : '•')),
         tete(p),
@@ -132,15 +138,31 @@ export function createTvUi(root, g) {
         inGame ? h('span', { class: 'sc' }, String(p.score)) : null,
         gain ? h('span', { class: 'gain' }, '+' + gain) : null);
     }));
+    // Têtes des joueurs partis : oubliées (un joueur qui revient aura une tête neuve).
+    for (const pid of tetes.keys()) if (!room.players.some((p) => p.pid === pid)) { tetes.get(pid).perso.destroy(); tetes.delete(pid); }
+    // Réactions (après la mise en place : les têtes sont dans la page) : saute de joie quand il marque, fait la tête
+    // quand il se trompe, dort quand il est déconnecté. Le personnage de « à qui le tour » réagit avec lui.
+    for (const p of room.players) {
+      const t = tetes.get(p.pid);
+      if (t.dort !== !p.on) { t.dort = !p.on; t.perso.dormir(!p.on); reactionTour(p.pid, p.on ? 'reveil' : 'dort'); }
+    }
+    for (const [pid, k] of reactions) {
+      const t = tetes.get(pid);
+      if (k === 'joie') t.perso.sauter(); else t.perso.triste();
+      reactionTour(pid, k);
+    }
   }
 
-  // Petite tête immobile du personnage d'un joueur (gardée : refaite seulement si sa couleur change).
+  // Petite tête du personnage d'un joueur (gardée : refaite seulement si sa couleur change). Immobile au repos : elle ne
+  // bouge que pour réagir (mode repos de creerPerso), rien en mode allégé.
   function tete(p) {
     const coul = nettoyerPerso(p.perso).couleur;
     let t = tetes.get(p.pid);
     if (!t || t.couleur !== coul) {
-      const perso = creerPerso({ couleur: couleurPerso(coul), tete: true, saut: false, toucher: false, vivant: false });
-      t = { couleur: coul, el: h('span', { class: 'tv-tete', 'aria-hidden': 'true' }, perso.el) };
+      if (t) t.perso.destroy();
+      const lite = document.documentElement.classList.contains('lite');
+      const perso = creerPerso({ couleur: couleurPerso(coul), tete: true, saut: false, toucher: false, vivant: !lite, repos: true });
+      t = { couleur: coul, perso, dort: false, el: h('span', { class: 'tv-tete', 'aria-hidden': 'true' }, perso.el) };
       tetes.set(p.pid, t);
     }
     return t.el;

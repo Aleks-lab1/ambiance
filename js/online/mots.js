@@ -2,7 +2,7 @@
 import { h, uid, shuffle, seg, pick, norm, toast, setText } from '../ui.js';
 import { sfx, buzz } from '../sfx.js';
 import { sip } from '../store.js';
-import { activePids, addScore, playerOf, nextOn, timerPill, endScreen, actBtn, TV_PID, tvTurn, tvSplit, tvSay, tvStage, tvTimer } from './kit.js';
+import { activePids, addScore, oups, playerOf, nextOn, timerPill, endScreen, actBtn, TV_PID, tvTurn, tvSplit, tvSay, tvStage, tvTimer } from './kit.js';
 import { softNorm } from '../race-core.js';
 import { loadDico, normWord } from '../bonmot-core.js';
 import { score as mmScore } from '../games/motmystere.js';
@@ -560,7 +560,7 @@ export const penduOnline = {
       const good = s.target.includes(k.toLowerCase());
       s.last = { k, good, by: pid };
       if (good) addScore(room, pid, 1);
-      else { s.errors++; s.cur = penduNext(room, s, pid); }
+      else { s.errors++; oups(room, pid); s.cur = penduNext(room, s, pid); }
       if ([...new Set(s.target)].every((c) => s.tried.includes(c.toUpperCase()))) { s.phase = 'over'; s.won = pid; addScore(room, pid, 2); }
       else if (s.errors >= PENDU_MAX) { s.phase = 'over'; s.won = null; if (s.chooser) addScore(room, s.chooser, 3); }
       return true;
@@ -633,7 +633,7 @@ export const penduOnline = {
           say.set(v.won ? `🎉 ${g.nameOf(v.won)} a trouvé le mot ! +2` : `💀 Pendu ! ${v.chooser ? `${g.nameOf(v.chooser)} gagne 3 points.` : `Tout le monde prend ${sip(1)}.`}`);
           v.won ? sfx.fanfare() : sfx.boom();
         } else {
-          turn.replaceChildren(tvTurn('👉', `À ${g.nameOf(v.cur)}`, 'de proposer une lettre'));
+          turn.replaceChildren(tvTurn('👉', `À ${g.nameOf(v.cur)}`, 'de proposer une lettre', playerOf(r, v.cur)));
           say.set(L ? (L.good ? `✅ ${g.nameOf(L.by)} a trouvé le ${L.k} (+1)` : `❌ Pas de ${L.k} dans le mot`) : (v.chooser ? `🤫 Le mot de ${g.nameOf(v.chooser)}` : '🎲 Un mot au hasard'));
           if (L) (L.good ? sfx.ok() : sfx.bad());
         }

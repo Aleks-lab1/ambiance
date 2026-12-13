@@ -18,7 +18,7 @@ import { pack, unpack, shiftTimes, saveHost, loadHost, clearHost, saveSeat, load
 import { sfx, buzz } from '../sfx.js';
 import { createTvUi } from './tv.js';
 import { isSilent, setSilent, hiddenOnlineWhenSilent } from '../silent.js';
-import { lirePerso, nettoyerPerso } from '../perso.js';
+import { lirePerso, nettoyerPerso, creerPerso, couleurPerso } from '../perso.js';
 import { creerBande } from '../perso-bande.js';
 
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
@@ -575,7 +575,7 @@ class Host {
     const r = this.room;
     return {
       code: r.code, host: r.host, pick: r.pick, tvs: this.tvs.size, tvHost: !!r.tvHost, votes: r.votes || {}, silent: !!r.silent,
-      players: r.players.map((p) => ({ pid: p.pid, name: p.name, score: p.score, on: p.on, perso: p.perso })),
+      players: r.players.map((p) => ({ pid: p.pid, name: p.name, score: p.score, on: p.on, perso: p.perso, oups: p.oups || 0 })),
       game: r.game ? { type: r.game.type, settings: r.game.settings, v: this.mod.view(r, this.gs, pid) } : null,
     };
   }
@@ -592,7 +592,7 @@ class Host {
     }
     return {
       tv: true, code: r.code, host: r.host, pick: r.pick, tvs: this.tvs.size, tvHost: !!r.tvHost, votes: r.votes || {}, silent: !!r.silent,
-      players: r.players.map((p) => ({ pid: p.pid, name: p.name, score: p.score, on: p.on, perso: p.perso })),
+      players: r.players.map((p) => ({ pid: p.pid, name: p.name, score: p.score, on: p.on, perso: p.perso, oups: p.oups || 0 })),
       game: r.game ? { type: r.game.type, special: !!(this.mod && this.mod.tv), v } : null,
     };
   }
@@ -1316,16 +1316,45 @@ export function start(ctx) {
   let shell = null;
   let body = null;
   let headCount = null;
+  let moiBtn = null, moi = null, suivi = null; // ma tête dans la barre pendant une partie ; score et erreurs déjà vus
   function ensureShell() {
     if (body && body.isConnected) return;
     // Nouvelle coquille : on oublie l'ancien salon / la vue de jeu.
     destroyView();
     lobby = null; fermerFiche(true);
     headCount = h('span', { class: 'pill' });
+    moiBtn = h('button', { class: 'icon-btn perso-btn moi-tete', 'aria-label': 'Ton personnage', title: 'Ton personnage', hidden: true, onclick: () => moi && moi.perso.sauter() });
+    moi = null; suivi = null;
     const menu = h('button', { class: 'icon-btn', 'aria-label': 'Menu de la partie', onclick: roomMenu }, '⋯');
     body = h('div', { class: 'col grow', style: { gap: '14px' } });
-    shell = [header(h('div', { class: 'row' }, headCount, menu)), body];
+    const barre = header(h('div', { class: 'row' }, headCount, menu));
+    barre.querySelector('.emo').after(moiBtn); // pendant une partie, ma tête prend la place de l'icône 🌐
+    shell = [barre, body];
     root.replaceChildren(...shell);
+  }
+
+  // Pendant une partie, la tête de mon personnage est dans la barre du haut : elle saute de joie quand je marque des
+  // points et fait la tête quand je me trompe (players[].oups, kit.js), comme à la télé. Elle saute aussi au toucher.
+  function maTete(r) {
+    const p = r.game && r.players.find((x) => x.pid === me.pid);
+    moiBtn.hidden = !p;
+    moiBtn.parentNode.classList.toggle('avec-moi', !!p);
+    if (!p) { // hors partie : tête retirée (elle ne s'anime pas cachée)
+      suivi = null;
+      if (moi) { moi.perso.destroy(); moi = null; moiBtn.replaceChildren(); }
+      return;
+    }
+    const coul = nettoyerPerso(p.perso).couleur;
+    if (!moi || moi.couleur !== coul) {
+      if (moi) moi.perso.destroy();
+      const lite = document.documentElement.classList.contains('lite');
+      moi = { couleur: coul, perso: creerPerso({ couleur: couleurPerso(coul), tete: true, saut: false, toucher: false, vivant: !lite }) };
+      moiBtn.replaceChildren(moi.perso.el);
+    }
+    const o = p.oups || 0;
+    if (suivi && p.score > suivi.score) moi.perso.sauter();
+    else if (suivi && o > suivi.oups) moi.perso.triste();
+    suivi = { score: p.score, oups: o };
   }
 
   function render(r) {
@@ -1343,6 +1372,7 @@ export function start(ctx) {
     if (r.tvHost) wantFull = true; // salon du TV Mode (arrivé par le code tapé) : manette en plein écran aussi
     ensureShell();
     setText(headCount, `👤 ${r.players.filter((p) => p.on).length}`);
+    maTete(r);
     if (!r.game) {
       destroyView();
       renderLobby(prevPlayers);

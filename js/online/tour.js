@@ -4,7 +4,7 @@ import { gameColors } from '../themes.js';
 import { levelPicker } from '../common.js';
 import { sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
-import { activePids, addScore, nextOn, card, endScreen, timerPill, actBtn, drawNew, TV_PID, tvTurn, tvSay, tvStage, tvTimer, tvWho } from './kit.js';
+import { activePids, addScore, oups, nextOn, playerOf, card, endScreen, timerPill, actBtn, drawNew, TV_PID, tvTurn, tvSay, tvStage, tvTimer, tvWho } from './kit.js';
 import { LEVELS as PARA_LEVELS } from '../games/paranoia.js';
 import PARA from '../data/paranoia.js';
 import DEBATS from '../data/debats.js';
@@ -73,7 +73,7 @@ export const paranoiaOnline = {
         if (key === lastKey) return;
         const A = g.nameOf(v.asker), T = v.target ? g.nameOf(v.target) : '';
         if (v.phase === 'ask') {
-          main.replaceChildren(h('div', { class: 'tv-big-emo' }, '🤫'), tvTurn('📱', `${A} lit une question en secret…`, '… et va désigner quelqu\'un parmi vous. Qui ? Et pourquoi ? 😈'));
+          main.replaceChildren(h('div', { class: 'tv-big-emo' }, '🤫'), tvTurn('📱', `${A} lit une question en secret…`, '… et va désigner quelqu\'un parmi vous. Qui ? Et pourquoi ? 😈', playerOf(r, v.asker)));
         } else if (v.phase === 'flip') {
           main.replaceChildren(h('div', { class: 'tv-say' }, `${A} désigne… 👉 ${T} !`), h('div', { class: 'coin spin tv-coin' }, '🪙'), h('p', { class: 'tv-status' }, 'Pile ou face : la question va-t-elle être révélée ?'));
           sfx.swoosh();
@@ -320,7 +320,7 @@ export const cinqOnline = {
         const N = g.nameOf(v.player);
         bar.replaceChildren(h('span', { class: 'pill' }, `⏱️ Tour ${v.round}/${v.rounds}`), h('div', { class: 'grow' }), v.phase === 'judge' ? h('span', { class: 'pill' }, `🗳️ ${v.nv} avis`) : null);
         if (key !== lastKey) {
-          turn.replaceChildren(tvTurn('🎯', N, 'doit citer 3…'));
+          turn.replaceChildren(tvTurn('🎯', N, 'doit citer 3…', playerOf(r, v.player)));
           cardSlot.replaceChildren(h('div', { class: 'tv-card tv-bigcard', style: { '--g1': colors[0], '--g2': colors[1] } }, h('div', { class: 'kicker' }, 'Cite 3…'), h('div', { class: 'q' }, v.prompt)));
           if (v.phase === 'run') sfx.go(); if (v.phase === 'judge') sfx.end(); if (v.phase === 'result') v.ok ? sfx.ok() : sfx.bad();
         }
@@ -386,6 +386,7 @@ function judgeEnd(room, s) {
   const vals = Object.values(s.votes);
   s.ok = vals.filter(Boolean).length >= vals.length / 2;
   if (s.ok) addScore(room, s.player, 1);
+  else oups(room, s.player); // les autres ont dit « raté »
   s.phase = 'result';
 }
 
@@ -522,6 +523,6 @@ export const deuxOnline = {
 };
 function startDeux(s) { s.n++; s.phase = 'write'; s.items = null; s.lie = null; s.votes = {}; s.theme = drawNew(s, 'on:deuxverites:' + lvOf(DEUX, s.st.levels), () => flat(DEUX, s.st.levels)); }
 function deuxResult(room, s) {
-  for (const [p, x] of Object.entries(s.votes)) { if (x === s.lie) addScore(room, p, 1); else addScore(room, s.teller, 1); }
+  for (const [p, x] of Object.entries(s.votes)) { if (x === s.lie) addScore(room, p, 1); else { addScore(room, s.teller, 1); oups(room, p); } }
   s.phase = 'result';
 }

@@ -2,7 +2,7 @@
 import { h, uid, seg, setText, modal } from '../ui.js';
 import { gameColors } from '../themes.js';
 import { podium, themeGrid } from '../common.js';
-import { TV_PID, tvTimer, tvEnd, tvWho, ranking } from './kit.js';
+import { TV_PID, tvTimer, tvEnd, tvWho, ranking, oups } from './kit.js';
 import { sfx, buzz } from '../sfx.js';
 import { RACE_MODES, questionSource, matches, estimPoints, formatNumber, isQcm, isText, CALC_LEVELS, COUNT_LABEL, quizThemes, themeChoice, themesOf } from '../race-core.js';
 import VF from '../data/vraifaux.js';
@@ -47,7 +47,10 @@ function makeRace(mode) {
     for (const [pid, a] of Object.entries(s.answers)) {
       const p = player(room, pid);
       if (p && a.pts) p.score += a.pts;
+      if (qcm && !a.ok) oups(room, pid); // mauvaise réponse : son personnage fait la tête (à la révélation, pas avant)
     }
+    // Réponse écrite : ceux qui ont essayé sans trouver.
+    if (!qcm && mode !== 'estim') for (const pid of Object.keys(s.wrong)) if (!(s.answers[pid] && s.answers[pid].ok)) oups(room, pid);
     s.phase = 'reveal';
     s.revealUntil = Date.now() + REVEAL_MS;
   }

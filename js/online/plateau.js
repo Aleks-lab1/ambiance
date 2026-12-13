@@ -288,7 +288,7 @@ export const memoryOnline = {
         board.update(v, false);
         const key = `${v.gid}:${v.cur}:${v.phase}:${Object.keys(v.owners).length}:${v.flipped}`;
         if (key === lastKey) return;
-        turn.replaceChildren(tvTurn('👆', `À ${g.nameOf(v.cur)}`, 'de retourner deux cartes'));
+        turn.replaceChildren(tvTurn('👆', `À ${g.nameOf(v.cur)}`, 'de retourner deux cartes', playerOf(r, v.cur)));
         say.set(v.phase === 'show' ? '❌ Pas une paire…' : v.lastPair ? `✅ Paire pour ${g.nameOf(v.lastPair)} : rejoue !` : 'Une paire = un point');
         const found = {};
         for (const p of Object.values(v.owners)) found[p] = (found[p] || 0) + 0.5;
@@ -382,7 +382,7 @@ export const yamsOnline = {
       update(r, v) {
         const players = v.order.map((p) => playerOf(r, p) || { pid: p, name: g.nameOf(p) });
         if (st.end(r, v.phase === 'end')) { lastCur = 'end'; return; }
-        if (v.cur !== lastCur) turn.replaceChildren(tvTurn('🎲', `À ${g.nameOf(v.cur)}`, 'jusqu\'à 3 lancers'));
+        if (v.cur !== lastCur) turn.replaceChildren(tvTurn('🎲', `À ${g.nameOf(v.cur)}`, 'jusqu\'à 3 lancers', playerOf(r, v.cur)));
         dice.replaceChildren(v.rolls ? diceRow(v.dice, v.held, null) : h('div', { class: 'tv-say' }, `${g.nameOf(v.cur)} va lancer les dés…`),
           h('div', { class: 'tv-pills' }, h('span', { class: 'pill' }, `Lancer ${v.rolls}/3`)));
         say.set(v.last ? `${g.nameOf(v.last.pid)} : ${YAMS_CATS.find((c) => c.id === v.last.c).name} → ${v.last.v}` : '');

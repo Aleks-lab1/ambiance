@@ -1,6 +1,8 @@
 // Personnage des joueurs (en construction) : le dessin de l'utilisateur (js/perso-data.js, décalqué par
 // scripts/gen-perso.py à partir de ses images), monté en SVG et animé morceau par morceau, sans rien redessiner :
 // il respire, cligne des yeux (l'œil fermé de la planche), regarde autour de lui et saute quand on le touche.
+// Réactions des parties : sauter() (joie), triste() (il fait la tête : il se tasse et regarde par terre, de côté),
+// dormir() (joueur déconnecté).
 // Seule la couleur du corps change. Rien n'est créé au chargement du module.
 import { PERSO } from './perso-data.js';
 import { get, set } from './store.js';
@@ -44,6 +46,8 @@ export function nettoyerPerso(p) {
 
 const HAUT = 30; // place gardée au-dessus de la tête pour le saut (unités du dessin)
 const SAUT = 26; // hauteur du saut
+const SAUT_TETE = 5; // cadré sur la tête : petit saut, moins tassé et moins étiré (la tête ne sort pas du cadre)
+const TRISTE = 1.9; // « il fait la tête » : durée (s)
 const G = 950; // pesanteur (unités/s²)
 const R_REGARD = PERSO.rayonOeil - PERSO.rayonPupille - 1.4; // jusqu'où la pupille peut aller dans l'œil
 // L'œil fermé de la planche est aussi large que l'œil ouvert : à cette taille, il dépassait du corps et les deux arcs se
@@ -61,13 +65,17 @@ function svgEl(tag, attrs = {}, ...kids) {
 /**
  * Crée un personnage. Options : couleur (#rrggbb), saut (place pour sauter au-dessus de la tête, oui par défaut),
  * toucher (sauter quand on le touche, oui par défaut), vivant (animé, oui par défaut), ombre (ombre au sol, qui
- * rapetisse quand il saute), tete (cadré sur la tête seulement : petit bouton rond).
- * Renvoie { el, couleur(c), sauter(), regarder(dx, dy) (vecteur de -1 à 1, null = il regarde seul),
+ * rapetisse quand il saute), tete (cadré sur la tête seulement : petit bouton rond), repos (immobile, ni respiration
+ * ni clignement ni regard qui se balade : il ne bouge que pour réagir, et son animation s'arrête dès qu'il est revenu
+ * au calme ; pour les petites têtes des classements).
+ * Renvoie { el, couleur(c), sauter(), triste(), regarder(dx, dy) (vecteur de -1 à 1, null = il regarde seul),
  * dormir(oui) (yeux fermés, respiration lente : joueur déconnecté), destroy() }.
  */
-export function creerPerso({ couleur = PERSO.rouge, saut = true, toucher = true, vivant = true, ombre = false, tete = false } = {}) {
+export function creerPerso({ couleur = PERSO.rouge, saut = true, toucher = true, vivant = true, ombre = false, tete = false, repos = false } = {}) {
   const calme = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const anime = vivant && !calme;
+  const hauteurSaut = tete ? SAUT_TETE : SAUT;
+  const ressort = tete ? 0.4 : 1; // force du tassement et de l'étirement du saut
   const haut = saut && !tete ? HAUT : 0;
   const svg = svgEl('svg', {
     class: 'perso', viewBox: tete ? TETE : `-37 ${-186 - haut} 74 ${188 + haut}`, 'aria-hidden': 'true', overflow: tete ? 'hidden' : 'visible',
@@ -98,9 +106,10 @@ export function creerPerso({ couleur = PERSO.rouge, saut = true, toucher = true,
   let sy = 1, vsy = 0, cible = 1; // écrasement du corps (ressort)
   let hy = 0, vh = 0, enLair = false, prep = 0; // saut
   let hp = 0, vhp = 0; // hauteur des pieds (suivent le corps avec un peu de retard)
-  let t = 0, clin = 0, prochainClin = 1.5 + Math.random() * 2, content = 0;
-  let regard = null, balade = null, prochaineBalade = 2 + Math.random() * 2;
+  let t = 0, clin = 0, prochainClin = repos ? Infinity : 1.5 + Math.random() * 2, content = 0;
+  let regard = null, balade = null, prochaineBalade = repos ? Infinity : 2 + Math.random() * 2;
   let ferme = false, raf = 0, vu = false, dernier = 0, fini = false, dort = false;
+  let triste = 0, cote = 1; // il fait la tête : temps qui reste, côté où il regarde
 
   function peindre() {
     const sx = 1 + (1 - sy) * 0.7;
@@ -131,14 +140,22 @@ export function creerPerso({ couleur = PERSO.rouge, saut = true, toucher = true,
     // Saut : il se tasse, part, retombe et s'écrase sur ses pieds.
     if (prep > 0) {
       prep -= dt;
-      cible = 0.86;
-      if (prep <= 0) { enLair = true; vh = Math.sqrt(2 * G * SAUT); vsy += 4.5; cible = 1; }
+      cible = 1 - 0.14 * ressort;
+      if (prep <= 0) { enLair = true; vh = Math.sqrt(2 * G * hauteurSaut); vsy += 4.5 * ressort; cible = 1; }
+    } else if (triste > 0) {
+      // Il fait la tête : il se tasse (vite), puis un long soupir, et se redresse à la fin.
+      triste -= dt;
+      const e = TRISTE - triste;
+      const k = tete ? 0.5 : 1; // cadré sur la tête : la tête ne descend pas hors du cadre
+      cible = triste <= 0.25 ? 1 : 1 - k * (0.085 * Math.min(1, e / 0.25) - 0.02 * Math.sin(Math.max(0, e - 0.5) * 2 * Math.PI / 1.3));
+    } else if (repos) {
+      cible = dort ? 1.02 : 1; // immobile
     } else {
       cible = dort ? 1 + 0.03 * Math.sin(t * 2 * Math.PI / 4.2) : 1 + 0.012 * Math.sin(t * 2 * Math.PI / 2.8); // respiration
     }
     if (enLair) {
       hy += vh * dt; vh -= G * dt;
-      if (hy <= 0) { hy = 0; enLair = false; vsy -= 6; content = 0.35; }
+      if (hy <= 0) { hy = 0; enLair = false; vsy -= 6 * ressort; content = 0.35; }
     } else if (content > 0 && prep <= 0) content -= dt;
     vsy += (260 * (cible - sy) - 11 * vsy) * dt; sy += vsy * dt;
     vhp += (700 * (hy - hp) - 40 * vhp) * dt; hp += vhp * dt;
@@ -161,7 +178,7 @@ export function creerPerso({ couleur = PERSO.rouge, saut = true, toucher = true,
       else { const a = Math.random() * 2 * Math.PI, r = 0.5 + Math.random() * 0.5; balade = [Math.cos(a) * r, Math.sin(a) * r * 0.8]; }
       prochaineBalade = t + (balade ? 0.8 + Math.random() * 1.4 : 1.5 + Math.random() * 3);
     }
-    const r = regard || balade;
+    const r = triste > 0.25 ? [cote * 0.62, 0.78] : regard || balade; // fâché : par terre, de côté
     for (const o of yeux) {
       let tx = o.bx, ty = o.by;
       if (r) {
@@ -183,15 +200,54 @@ export function creerPerso({ couleur = PERSO.rouge, saut = true, toucher = true,
     dernier = now;
     pas(dt);
     peindre();
+    if (repos && auCalme()) { dernier = 0; return; } // revenu au calme : l'animation s'arrête jusqu'à la prochaine réaction
     raf = requestAnimationFrame(image);
   }
 
+  // Mode repos : tout est revenu à sa place (corps, pieds, yeux, pupilles) ?
+  function auCalme() {
+    if (prep > 0 || enLair || content > 0 || triste > 0 || clin > 0) return false;
+    if (Math.abs(sy - cible) > 0.002 || Math.abs(vsy) > 0.02 || Math.abs(hp - hy) > 0.05 || Math.abs(vhp) > 0.1) return false;
+    for (const o of yeux) {
+      const tx = regard ? regard[0] * R_REGARD : o.bx, ty = regard ? regard[1] * R_REGARD : o.by;
+      if (Math.abs(o.dy) > 0.03 || Math.abs(o.vdy) > 0.1 || Math.hypot(o.px - tx, o.py - ty) > 0.03 || Math.hypot(o.vx, o.vy) > 0.1) return false;
+    }
+    return true;
+  }
+
+  // Relance l'animation (mode repos, ou après une pause).
+  function reveiller() {
+    if (anime && !fini && !raf) raf = requestAnimationFrame(image);
+  }
+
+  // Réactions comptées sur le dessin (data-joie, data-triste ; data-dort pendant qu'il dort) : pour les tests.
+  const compter = (k) => { svg.dataset[k] = String((+svg.dataset[k] || 0) + 1); };
+
   function sauter() {
+    compter('joie');
     if (!anime) { content = 0.5; peindre(); setTimeout(() => { content = 0; peindre(); }, 500); return; }
     if (enLair || prep > 0) return;
-    prep = 0.09; content = 1;
+    prep = 0.09; content = 1; triste = 0;
     // Les yeux restent un instant en bas quand il part : petit coup vers le bas.
     for (const o of yeux) o.vdy += 30;
+    reveiller();
+  }
+
+  // Il fait la tête (son joueur s'est trompé) : il se tasse d'un coup, regarde par terre, de côté, et soupire.
+  function triste_() {
+    compter('triste');
+    cote = Math.random() < 0.5 ? -1 : 1;
+    if (!anime) { // immobile : il regarde seulement par terre un moment
+      for (const o of yeux) { o.px = cote * 0.62 * R_REGARD; o.py = 0.78 * R_REGARD; }
+      peindre();
+      setTimeout(() => { if (fini) return; for (const o of yeux) { o.px = o.bx; o.py = o.by; } peindre(); }, 1400);
+      return;
+    }
+    if (enLair || prep > 0) return;
+    triste = TRISTE; content = 0;
+    vsy -= 3.5; // petit « plof »
+    for (const o of yeux) o.vdy += 18;
+    reveiller();
   }
 
   function onDown(e) {
@@ -217,18 +273,25 @@ export function creerPerso({ couleur = PERSO.rouge, saut = true, toucher = true,
     el: svg,
     couleur(c) {
       coul.setAttribute('fill', c);
-      if (anime && !enLair && prep <= 0) { vsy -= 2.5; for (const o of yeux) o.vdy += 12; } // petit « boing »
+      if (anime && !enLair && prep <= 0) { vsy -= 2.5; for (const o of yeux) o.vdy += 12; reveiller(); } // petit « boing »
+      else if (!anime) peindre();
     },
     sauter,
+    triste: triste_,
     dormir(oui) {
       if (dort === !!oui) return;
       dort = !!oui;
-      if (!anime) peindre();
+      if (dort) svg.dataset.dort = '1'; else delete svg.dataset.dort;
+      if (!anime || repos) peindre();
+      reveiller();
     },
     regarder(dx, dy) {
-      if (dx == null) { regard = null; return; }
-      const d = Math.hypot(dx, dy);
-      regard = d > 1 ? [dx / d, dy / d] : [dx, dy];
+      if (dx == null) regard = null;
+      else {
+        const d = Math.hypot(dx, dy);
+        regard = d > 1 ? [dx / d, dy / d] : [dx, dy];
+      }
+      reveiller();
     },
     destroy,
   };

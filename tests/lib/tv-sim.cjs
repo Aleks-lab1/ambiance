@@ -23,7 +23,8 @@ async function tvSim({ width = 1280, height = 720 } = {}) {
     await (await import('/js/online/catalogue.js')).loadGames(); // comme dans l'appli : catalogue chargé avant le salon
     const ids = ['A', 'B', 'C', 'D', 'E', 'F'].slice(0, n);
     const names = { A: 'Alice', B: 'Bob', C: 'Chloé', D: 'David', E: 'Emma', F: 'Farid' };
-    const room = { host: 'A', code: 'ABCD', tvHost: true, players: ids.map((pid) => ({ pid, name: names[pid], score: 0, on: true })) };
+    const persos = { A: 'vert', B: 'ciel', C: 'jaune', D: 'rose', E: 'violet', F: 'orange' }; // comme mp.cjs
+    const room = { host: 'A', code: 'ABCD', tvHost: true, players: ids.map((pid) => ({ pid, name: names[pid], score: 0, on: true, perso: { couleur: persos[pid] } })) };
     const H = { G, room, s: null, log: [] };
     // Comme Host.relay : la télé ne reçoit ce qui est relayé que si le module a tvRelay (ex. réactions du Téléphone dessiné).
     const api = { now: () => Date.now(), relay(op) { if (G.tvRelay) queueMicrotask(() => { try { H.ui.onDraw(op); } catch (e) { H.log.push('DRAW ' + e.message); } }); }, sendTo() {}, toastAll() {} };
@@ -35,7 +36,7 @@ async function tvSim({ width = 1280, height = 720 } = {}) {
       try { v = G.tv ? G.tv(room, H.s) : { ended: H.s.phase === 'end' || H.s.over === true }; } catch (e) { H.log.push('TV ' + e.message); return; }
       try {
         H.ui.render({ tv: true, code: room.code, host: room.host, pick: null, tvs: 0, tvHost: true, votes: {},
-          players: room.players.map((p) => ({ pid: p.pid, name: p.name, score: p.score, on: p.on })),
+          players: room.players.map((p) => ({ pid: p.pid, name: p.name, score: p.score, on: p.on, perso: p.perso, oups: p.oups || 0 })),
           game: { type: G.id, special: !!G.tv, v } });
       } catch (e) { H.log.push('RENDER ' + e.message); console.error(e); }
     };

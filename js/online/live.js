@@ -3,7 +3,7 @@ import { h, uid, shuffle, seg, pick, rand, setText } from '../ui.js';
 import { gameColors } from '../themes.js';
 import { sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
-import { activePids, addScore, nextOn, card, endScreen, actBtn, timerPill, drawNew, TV_PID, tvSay, tvStage, tvTimer, tvSplit } from './kit.js';
+import { activePids, addScore, oups, nextOn, card, endScreen, actBtn, timerPill, drawNew, TV_PID, tvSay, tvStage, tvTimer, tvSplit } from './kit.js';
 import PATATE from '../data/patate.js';
 import { COLORS } from '../games/couleurs.js';
 import { PADS } from '../games/sequence.js';
@@ -49,7 +49,7 @@ export const patateOnline = {
   },
   tick(room, s) {
     if (s.phase === 'play' && Date.now() >= s.end) {
-      s.phase = 'boom'; s.loser = s.holder;
+      s.phase = 'boom'; s.loser = s.holder; oups(room, s.loser);
       for (const p of activePids(room)) if (p !== s.loser) addScore(room, p, 1);
       return true;
     }
@@ -230,6 +230,7 @@ function reflexResult(room, s) {
   for (const x of list) {
     x.pts = x.fs ? -1 : x.rt == null ? 0 : (pts[k++] || 0);
     if (x.pts) addScore(room, x.pid, x.pts);
+    if (x.fs) oups(room, x.pid); // faux départ
   }
   s.ranking = list;
   s.phase = 'result';
@@ -553,6 +554,7 @@ function seqRound(s) {
 function seqResult(room, s) {
   s.res = {};
   for (const p of s.alive) s.res[p] = !!(s.ans[p] && s.ans[p].ok);
+  for (const p of s.alive) if (!s.res[p]) oups(room, p); // suite ratée
   const still = s.alive.filter((p) => s.res[p]);
   still.forEach((p) => addScore(room, p, 1));
   // Tout le monde rate en même temps : personne n'est éliminé, sauf en solo.

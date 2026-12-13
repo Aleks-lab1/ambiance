@@ -183,7 +183,7 @@ function makeCardGame(id) {
           if (tk !== turnKey) {
             turnKey = tk;
             turn.replaceChildren(tvTurn('🎯', `Au tour de ${N}`, v.phase === 'choose' ? 'Action ou vérité ? Choix sur son téléphone…'
-              : M.challenge ? (v.phase === 'result' ? '' : M.choose ? `Refus = ${sip(2)}` : `Cap ou pas cap ? Refus = ${sip(2)}`) : (v.silent && M.silentFoot ? M.silentFoot(false, N) : M.foot ? M.foot(false, N) : '')));
+              : M.challenge ? (v.phase === 'result' ? '' : M.choose ? `Refus = ${sip(2)}` : `Cap ou pas cap ? Refus = ${sip(2)}`) : (v.silent && M.silentFoot ? M.silentFoot(false, N) : M.foot ? M.foot(false, N) : ''), playerOf(r, v.who)));
           }
           const ck = `${v.gid}:${v.n}:${v.phase === 'choose' ? 'c' : v.card ? v.card.t : ''}`;
           if (ck !== cardKey) {

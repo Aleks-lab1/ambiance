@@ -17,7 +17,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/radeaux-art.js` | La course des radeaux : dessin vu de dessus sur un canvas (`createPiste`, couleurs des équipes `EQUIPES`, `dessinerHippo`, `temps2`) |
 | `js/icons.js`, `js/icons-emoji.js`, `js/icons-data.js` | **Icônes de l'interface à la place des emojis** (voir « Icônes, pas d'emojis ») ; `icons-emoji.js` et `icons-data.js` sont **générés** par `scripts/gen-icons.mjs` |
 | `js/podium.js` | **Podium de fin de partie** (spectacle, confettis, sons de fête) : voir « Podium et fête de fin de partie » |
-| `js/perso.js`, `js/perso-data.js`, `js/perso-ecran.js`, `js/perso-bande.js` | **Personnage des joueurs** (en construction) : dessin animé, réglages gardés, écran « Ton personnage » (`#/perso`), joueurs du salon avec leur personnage (`creerBande`) : voir « Personnage des joueurs » ; `perso-data.js` est **généré** par `scripts/gen-perso.py` |
+| `js/perso.js`, `js/perso-data.js`, `js/perso-ecran.js`, `js/perso-bande.js` | **Personnage des joueurs** (en construction) : dessin animé, réglages gardés, écran « Ton personnage » (`#/perso`), joueurs du salon avec leur personnage (`creerBande`), réactions pendant les parties : voir « Personnage des joueurs » ; `perso-data.js` est **généré** par `scripts/gen-perso.py` |
 | `js/sortable.js`, `js/morpion-vue.js` | Composants animés partagés local + en ligne : liste à classer en glissant (`sortList`), plateaux du Morpion et du 4 en ligne (`tttView`, `c4View`) |
 | `js/games/` | Jeux sur un seul téléphone + **catalogue `js/games/index.js`** (les 64 jeux) |
 | `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `catalogue.js` (catalogue des jeux chargé en fond), `save.js` (partie enregistrée chez l'hôte, place du joueur), `tv.js` (écran télé), `relay.js` (relais MQTT chiffré), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Confidences, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non, Histoire folle), `foule.js` (Dans la foule, TV Mode seulement), `radeaux.js` (La course des radeaux, TV Mode seulement), `manette.js` (**manette plein écran façon jeu mobile** des jeux du TV Mode, voir « Manette plein écran »), `course.js` (La Grande Course, TV Mode seulement), `loupmuet.js` (Loup-garou sans parler)…) |
@@ -279,7 +279,7 @@ export const monJeuOnline = {
 - `api` = `{ now, relay, sendTo, toastAll }`. Les scores sont dans `room.players[].score` (`addScore`).
 - Objet `g` passé à `mount` : `me` (pid du joueur), `isHost`, `send(action)`, `now()`, `nameOf(pid)`, `hostBar()` (boutons de l'hôte en fin de partie), `menu()` (menu de la partie : retour au salon, quitter), `pleinEcran()` (plein écran au toucher, promesse : accordé ?),
   `hotseat` (vrai quand on se passe un seul téléphone : afficher le prénom au lieu de « Toi »).
-- `js/online/kit.js` : `activePids`, `playerOf`, `addScore`, `isOn`, `nextOn` (joueur suivant connecté), `card`, `endScreen` (podium final, avec ses sons),
+- `js/online/kit.js` : `activePids`, `playerOf`, `addScore`, `oups` (le joueur s'est trompé : son personnage fait la tête), `isOn`, `nextOn` (joueur suivant connecté), `card`, `endScreen` (podium final, avec ses sons),
   `ranking(room, g)` (scores pour `podium`),
   `timerPill` (minuteur), `actBtn`, `waitHost`, **`drawNew(s, clé, éléments)`** : pioche une carte sans répétition d'une partie à l'autre
   (mémoire dans le téléphone de l'hôte). Toujours l'utiliser pour tirer du contenu en ligne, avec la même clé et la même forme d'éléments
@@ -870,21 +870,28 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 ## Personnage des joueurs (`js/perso.js`) : en construction
 - Demande de l'utilisateur (décembre 2026) : un petit personnage que chaque joueur personnalise, ajouté par étapes : **un
   seul personnage** (une saucisse aux gros yeux, deux pieds, 10 couleurs), **l'écran pour le créer**, **le salon en
-  ligne** (téléphones et télé) et **le podium de fin de partie** ; plus tard (au choix de l'utilisateur) : autres pièces,
-  réactions dans les jeux. Page de test `tests/demo/perso.html`.
+  ligne** (téléphones et télé), **le podium de fin de partie** et **les réactions pendant les parties** (voir plus bas) ;
+  plus tard (au choix de l'utilisateur) : autres pièces (chapeaux, lunettes… : il fournira les dessins, voir « Autres
+  pièces »). Page de test `tests/demo/perso.html`.
 - **Le dessin est celui de l'utilisateur**, fait avec ChatGPT (il craignait un dessin « horrible » de Claude) :
   `scripts/perso/entier.webp` (le personnage entier) et `scripts/perso/morceaux.webp` (corps, œil ouvert, œil fermé, un
   pied, fond transparent). **Ne pas le redessiner** : `python3 -I scripts/gen-perso.py` (≈ 1 min) le décalque en courbes
   (contour à mi-transparence, courbes de Bézier à moins de 0,6 px), cherche la place de chaque morceau sur l'image entière
   (même échelle pour tous ; ressemblance 99,8 % pour le corps) et écrit `js/perso-data.js` (≈ 2,4 Ko de dessin). Seule
   retouche : l'œil fermé est réduit à 72 % et descendu de 1,5 (`FERME` de `perso.js` : à sa taille, il dépassait du corps).
-- `creerPerso({ couleur, saut, toucher, vivant, ombre, tete })` → `{ el, couleur(c), sauter(), dormir(oui), regarder(dx, dy), destroy() }` : SVG
+- `creerPerso({ couleur, saut, toucher, vivant, ombre, tete, repos })` → `{ el, couleur(c), sauter(), triste(), dormir(oui), regarder(dx, dy), destroy() }` : SVG
   animé morceau par morceau (corps qui respire et s'écrase, yeux qui suivent avec retard, clignements avec l'œil fermé,
   regard qui se balade ou suit le doigt, saut quand on le touche avec les yeux fermés contents). Seule la couleur du corps
   change (`COULEURS_PERSO`, jamais de noir) ; contour toujours noir comme le dessin. Rien en animations réduites.
   `ombre` : ombre au sol qui rapetisse pendant le saut ; `tete` : cadré sur la tête (cadre `TETE`, pour un petit bouton rond) ;
-  `dormir(true)` : yeux fermés, respiration lente (joueur déconnecté). La boucle d'animation s'arrête toute seule quand le
-  dessin est retiré de la page (après y avoir été) : ne pas retirer puis remettre un personnage vivant.
+  `dormir(true)` : yeux fermés, respiration lente (joueur déconnecté). `triste()` : **il fait la tête** (son joueur s'est
+  trompé) **sans nouveau dessin** : il se tasse d'un coup, regarde par terre de côté, soupire, se redresse (`TRISTE` =
+  1,9 s). Cadré sur la tête : petit saut (`SAUT_TETE`, ressort moins fort) et tassement moitié moins fort (la tête ne
+  sort pas du cadre). `repos` : immobile (ni respiration, ni clignement, ni regard qui se balade), l'animation ne tourne
+  que pendant une réaction et s'arrête dès que tout est revenu en place (`auCalme`, `reveiller`) : petites têtes des
+  classements. Réactions comptées sur le dessin pour les tests : `data-joie`, `data-triste`, `data-dort`. La boucle
+  d'animation s'arrête toute seule quand le dessin est retiré de la page (après y avoir été) : ne pas retirer puis
+  remettre un personnage vivant.
 - **Le personnage d'un joueur = quelques réglages**, gardés dans le téléphone (`lirePerso()` / `ecrirePerso(p)`, clé
   `perso` = `{ couleur: 'ciel' }` : le **numéro** de la couleur, jamais le code couleur ; `couleurPerso(id)` → #rrggbb).
   Une valeur inconnue ou abîmée donne le personnage par défaut (jamais de plantage) : `nettoyerPerso(p)`. Un réglage
@@ -913,9 +920,34 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   `css/tele.css`.
 - **Podium** (`js/podium.js`) : voir « Podium et fête de fin de partie » (`perso` des joueurs : `ranking` de `kit.js`,
   liste du Bon Mot).
+- **Réactions pendant les parties** (décembre 2026) : le personnage **saute de joie** quand son joueur marque des points
+  (score qui monte, rien à faire dans les jeux), **fait la tête** quand il se trompe et **dort** quand il est déconnecté.
+  - Erreur = `oups(room, pid)` de `kit.js` chez l'hôte (compteur `players[].oups`, envoyé dans `viewFor` / `viewForTv` ;
+    les écrans comparent avec la dernière valeur vue, jamais au premier affichage). **Seulement quand l'erreur est
+    publique** : jeux de rapidité à la révélation (`reveal` de `race.js` : mauvaise réponse en QCM, réponse écrite
+    essayée sans trouver ; rien pour À vue de nez), jamais au moment où le joueur répond. Branché dans 16 jeux : les 6
+    de rapidité sauf À vue de nez (5), Bon Mot (BOUM), Pendu (lettre ratée), Plus ou moins, Le Bus, Ni oui ni non
+    (pris), Histoire folle (mot pas placé), Patate chaude (la bombe), Réflexes (faux départ), La Séquence (suite
+    ratée), 3 en 5 s (jugé raté), Deux vérités (trompé). Un jeu ajouté avec une erreur claire : appeler `oups`.
+  - **Télé** : têtes du classement (`tete` de `tv.js`, mode `repos`, réactions après `board.replaceChildren`, têtes des
+    joueurs partis oubliées) ; **« à qui le tour » avec le personnage** : `tvTurn(emoji, texte, sous-titre, joueur)`
+    (`joueur` = `playerOf(room, pid)`, les 14 appels des jeux) : le joueur debout, vivant, l'emoji du jeu en pastille
+    blanche à ses pieds (`.tv-turn-perso`) ; **le même personnage** tant que c'est le tour du même joueur (beaucoup
+    d'écrans refont `tvTurn` à chaque mise à jour), un nouveau arrive en sautant ; il réagit avec sa tête
+    (`reactionTour` de `kit.js`, appelé par `tv.js`).
+  - **Téléphone** : pendant une partie, **ma tête** dans la barre du salon, à la place de l'icône 🌐 (`.moi-tete`,
+    `maTete` de `room.js`, 36 px : le code du salon tient encore sur 390 px) ; saute au toucher.
+- **Autres pièces** (étape suivante possible) : l'utilisateur fera les dessins avec ChatGPT, comme le personnage :
+  le personnage qui porte la pièce (même pose, même cadrage que `entier.webp` : pour trouver sa place), la pièce seule sur
+  fond transparent (planche possible), même style (gros contour noir, 2-3 couleurs unies, ni dégradé ni ombre) ; une
+  pièce qui doit prendre la couleur choisie est dessinée en rouge uni comme le corps. `gen-perso.py` est écrit pour les
+  morceaux du personnage (zones fixes) : il faudra l'étendre.
 - Tests : `local/perso.test.cjs` (bouton de l'accueil, écran, saut, regard, prénom et couleur gardés, Retour, valeurs
   abîmées, 320 px, animations réduites) ; `local/podium.test.cjs` (personnages sur les marches) ; `relay/tele.test.cjs` (couleur de chacun au salon chez tous et à la télé,
-  réglage abîmé = rouge, « toi », têtes du classement, personnages gardés quand le salon se met à jour).
+  réglage abîmé = rouge, « toi », têtes du classement, personnages gardés quand le salon se met à jour ; ma tête dans
+  la barre du téléphone pendant le Quiz, joie ou tête à la révélation) ; `online/reactions.test.cjs` (télé : personnage
+  de « à qui le tour » gardé puis remplacé, joie, erreur, dodo, têtes immobiles au repos, rien avant la révélation du
+  Quiz, BOUM du Bon Mot).
 
 ## Podium et fête de fin de partie (`js/podium.js`)
 - `podium(liste, { live })` (réexporté par `js/common.js`) : liste `[{ name, score, me, rank?, label?, perso? }]` (`rank` donné à tous = classement imposé, ex. Bon Mot : dernier en vie ; sinon par score ; `label` = texte affiché à la place du score qui défile, ex. un temps « 1:42 » ou « 51 % » de La course des radeaux). C'est un **spectacle** : la marche du 3e
@@ -1002,7 +1034,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   puis la révélation en grand). **Sans écran spécial** (écran commun) : Réflexes,
   Couleurs pièges, Undercover, Menteur, Qui suis-je (le jeu se passe sur les téléphones ou tout y est secret).
 - Outils dans `kit.js` : `tvTimer(g)` (compte à rebours), `tvEnd(room)` (podium), `tvWho()` (pastilles « ✓ a répondu », gardées
-  d'une mise à jour à l'autre), `tvTurn(emoji, prénom, phrase)` (« à qui le tour »), `tvSplit(gauche, droite)` (deux colonnes :
+  d'une mise à jour à l'autre), `tvTurn(emoji, prénom, phrase, joueur)` (« à qui le tour », avec le personnage du joueur : voir
+  « Personnage des joueurs »), `tvSplit(gauche, droite)` (deux colonnes :
   le jeu à gauche, les textes à droite), `tvBars(lignes, total)` (barres de résultats animées), `tvSay()` (grande phrase d'état
   qui saute quand elle change), **`tvStage(root, ...éléments)`** (pour un jeu qui a une fin : `end(room, fini)` affiche le podium
   et remet les éléments si la partie recommence avec le même jeu : ne jamais faire `root.replaceChildren` dans `tvMount`).
@@ -1401,7 +1434,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - `tests/online/bonmot.test.cjs` : Le Bon Mot en ligne (saisie dans le cadre vue en direct, au début / à la fin / n'importe où /
   mélangé, mot refusé −3 s, tampon, BOUM, cœur brisé, temps qui raccourcit, thèmes, chaîne, seul, podium).
 - `tests/demo/` : pages de test avec faux joueurs (hors tests automatiques, voir `tests/demo/README.md`).
-- `tests/lib/tv-sim.cjs` : **écran télé simulé** (1280 × 720) branché sur la logique de l'hôte (`load(module, export, réglages, n)`,
+- `tests/lib/tv-sim.cjs` : **écran télé simulé** (1280 × 720, joueurs avec un personnage comme `mp.cjs`, Farid orange) branché sur la logique de l'hôte (`load(module, export, réglages, n)`,
   `act(joueur, action)`, `txt()`, `fits()` = rien ne dépasse de l'écran). `online/tele-jeux.test.cjs` joue chaque écran télé
   (sauf les 11 premiers) et vérifie l'affichage ; `SHOTS=1` enregistre une capture par étape dans `tests/out/`. Pour un nouvel
   écran télé : l'ajouter à ce test, et ajouter une étape dans `online/tele-secrets.test.cjs` s'il y a un secret (les secrets en

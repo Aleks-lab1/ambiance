@@ -3,6 +3,7 @@ import { h, norm, setText } from '../ui.js';
 import { podium } from '../common.js';
 import { sfx } from '../sfx.js';
 import { makeDeck } from '../store.js';
+import { creerPerso, couleurPerso, nettoyerPerso } from '../perso.js';
 
 const DECKS = new WeakMap();
 /**
@@ -21,6 +22,9 @@ export function drawNew(s, key, items) {
 export const activePids = (room) => room.players.filter((p) => p.on).map((p) => p.pid);
 export const playerOf = (room, pid) => room.players.find((p) => p.pid === pid);
 export const addScore = (room, pid, n) => { const p = playerOf(room, pid); if (p) p.score += n; };
+/** Le joueur s'est trompé (mauvaise réponse, vie perdue…) : son personnage fait la tête, à la télé et sur son téléphone
+ * (compteur players[].oups, envoyé avec les vues). À appeler seulement quand l'erreur est publique (sinon à la révélation). */
+export const oups = (room, pid) => { const p = playerOf(room, pid); if (p) p.oups = (p.oups || 0) + 1; };
 export const isOn = (room, pid) => room.players.some((p) => p.pid === pid && p.on);
 
 /** Prochain joueur connecté après `cur` dans `order` (en boucle). */
@@ -142,8 +146,34 @@ export function tvWho() {
 }
 
 /** Bandeau « à qui le tour » de la télé : grand emoji, prénom en gros et petite phrase dessous. */
-export function tvTurn(emoji, who, sub = '') {
-  return h('div', { class: 'tv-turn' }, h('span', { class: 'e' }, emoji), h('div', null, h('b', null, who), sub ? h('span', { class: 'sub' }, sub) : null));
+export function tvTurn(emoji, who, sub = '', joueur = null) {
+  const fig = joueur && joueur.pid ? persoTour(joueur, emoji) : h('span', { class: 'e' }, emoji);
+  return h('div', { class: 'tv-turn' + (joueur && joueur.pid ? ' avec-perso' : '') }, fig, h('div', null, h('b', null, who), sub ? h('span', { class: 'sub' }, sub) : null));
+}
+
+// Personnage du joueur dont c'est le tour (tvTurn avec `joueur` = { pid, perso } de room.players) : debout, vivant,
+// l'emoji du jeu en pastille à ses pieds. Beaucoup d'écrans refont tvTurn à chaque mise à jour : tant que c'est le tour
+// du même joueur, c'est le même personnage qui est remis en place (il ne repart pas de zéro) ; un nouveau joueur
+// arrive en sautant. Il réagit comme sa tête du classement (reactionTour, appelé par tv.js).
+let tour = null; // { pid, couleur, perso, el }
+function persoTour(joueur, emoji) {
+  const couleur = nettoyerPerso(joueur.perso).couleur;
+  if (!tour || tour.pid !== joueur.pid || tour.couleur !== couleur || !tour.el.isConnected) {
+    const lite = document.documentElement.classList.contains('lite');
+    const perso = creerPerso({ couleur: couleurPerso(couleur), toucher: false, vivant: !lite });
+    const neuf = !tour || tour.pid !== joueur.pid;
+    tour = { pid: joueur.pid, couleur, perso, el: perso.el };
+    if (neuf) setTimeout(() => { if (tour && tour.perso === perso) perso.sauter(); }, 280);
+  }
+  return h('span', { class: 'tv-turn-perso' }, tour.el, h('span', { class: 'e' }, emoji));
+}
+
+/** Réaction d'un joueur (tv.js, en même temps que sa tête du classement) : 'joie' | 'oups' | 'dort' | 'reveil'. */
+export function reactionTour(pid, k) {
+  if (!tour || tour.pid !== pid || !tour.el.isConnected) return;
+  if (k === 'joie') tour.perso.sauter();
+  else if (k === 'oups') tour.perso.triste();
+  else tour.perso.dormir(k === 'dort');
 }
 
 /** Deux colonnes à la télé : le jeu à gauche, les explications à droite (l'une sous l'autre sur petit écran). */

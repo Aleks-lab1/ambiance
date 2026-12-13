@@ -6,7 +6,7 @@ import { sfx, buzz } from '../sfx.js';
 import { sip } from '../store.js';
 import { themeGrid } from '../common.js';
 import { podium } from '../podium.js';
-import { TV_PID } from './kit.js';
+import { TV_PID, oups } from './kit.js';
 import { loadDico, normWord, fits, minLength, composeWord, LEVELS, levelOf, makeThemes } from '../bonmot-core.js';
 import THEMES from '../data/bonmot-themes.js';
 
@@ -355,6 +355,7 @@ function accept(room, s, raw) {
 function fail(room, s) {
   const pid = curPid(s);
   s.lives[pid] = Math.max(0, s.lives[pid] - 1);
+  oups(room, pid); // BOUM : son personnage fait la tête
   const dead = s.lives[pid] === 0;
   if (dead) s.out.push(pid);
   const ex = s.theme ? themes().examples(s.theme, s.letters, s.pos, s.used) : dico.examples(s.letters, s.pos, s.used);

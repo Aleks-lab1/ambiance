@@ -3,7 +3,7 @@ import { h, uid, shuffle, seg, pick } from '../ui.js';
 import { gameColors } from '../themes.js';
 import { sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
-import { activePids, addScore, nextOn, card, endScreen, timerPill, actBtn, patchChildren, textForm, usesWord, drawNew, TV_PID, tvTurn, tvSay, tvStage, tvTimer } from './kit.js';
+import { activePids, addScore, oups, nextOn, playerOf, card, endScreen, timerPill, actBtn, patchChildren, textForm, usesWord, drawNew, TV_PID, tvTurn, tvSay, tvStage, tvTimer } from './kit.js';
 import FRONT from '../data/front.js';
 import NIOUI from '../data/nioui.js';
 import HISTOIRE from '../data/histoire.js';
@@ -94,7 +94,7 @@ export const frontOnline = {
         const key = `${v.gid}:${v.turn}:${v.phase}:${v.found}:${v.wk}`;
         if (key === lastKey) return;
         const N = g.nameOf(v.guesser);
-        turn.replaceChildren(tvTurn('🤳', `${N} devine`, v.phase === 'play' ? 'Les autres font deviner le mot affiché sur leurs téléphones' : ''));
+        turn.replaceChildren(tvTurn('🤳', `${N} devine`, v.phase === 'play' ? 'Les autres font deviner le mot affiché sur leurs téléphones' : '', playerOf(r, v.guesser)));
         big.textContent = v.phase === 'play' ? String(v.found) : '';
         list.replaceChildren();
         if (v.phase === 'ready') say.set(`📱 ${N} met son téléphone sur le front… et lance le tour !`);
@@ -185,7 +185,7 @@ export const niouiOnline = {
       s.phase = 'play'; s.deadline = Date.now() + s.st.time * 1000; s.qn = 1; s.q = drawNew(s, 'nioui', NIOUI); s.by = null; return true;
     }
     if (a.type === 'q' && s.phase === 'play' && (pid === s.asker || host)) { s.q = drawNew(s, 'nioui', NIOUI); s.qn++; return true; }
-    if (a.type === 'fail' && s.phase === 'play' && pid !== s.victim) { s.phase = 'result'; s.won = false; s.by = pid; return true; }
+    if (a.type === 'fail' && s.phase === 'play' && pid !== s.victim) { s.phase = 'result'; s.won = false; s.by = pid; oups(room, s.victim); return true; }
     if (a.type === 'next' && s.phase === 'result' && (pid === s.victim || pid === s.asker || host)) {
       s.turn++;
       if (s.turn > s.total) { s.phase = 'end'; return true; }
@@ -226,7 +226,7 @@ export const niouiOnline = {
         const key = `${v.gid}:${v.turn}:${v.phase}:${v.qn}`;
         if (key === lastKey) return;
         const V = g.nameOf(v.victim), A = g.nameOf(v.asker);
-        turn.replaceChildren(tvTurn('🙅', `${V} doit tenir ${v.time} s`, `${A} pose les questions pièges`));
+        turn.replaceChildren(tvTurn('🙅', `${V} doit tenir ${v.time} s`, `${A} pose les questions pièges`, playerOf(r, v.victim)));
         if (v.phase === 'ready') {
           cardSlot.replaceChildren();
           say.set(`Ni oui, ni non, ni hochement de tête ! Si vous entendez un oui ou un non : buzzez sur vos téléphones !`);
@@ -373,7 +373,7 @@ export const histoireOnline = {
         word.replaceChildren();
         if (v.phase === 'end') { turn.replaceChildren(); say.set('📜 Fin de l\'histoire ! Bravo les conteurs'); sfx.fanfare(); }
         else if (v.phase === 'play') {
-          turn.replaceChildren(tvTurn(v.silent ? '✍️' : '🗣️', v.silent ? `${N} écrit la suite de l'histoire` : `${N} continue l'histoire`, 'en plaçant ce mot :'));
+          turn.replaceChildren(tvTurn(v.silent ? '✍️' : '🗣️', v.silent ? `${N} écrit la suite de l'histoire` : `${N} continue l'histoire`, 'en plaçant ce mot :', playerOf(r, v.who)));
           word.replaceChildren(h('div', { class: 'tv-quote' }, v.word));
           say.set(v.silent ? '✍️ Le mot va-t-il être placé dans la phrase ?' : '👂 Écoutez bien : le mot va-t-il être placé ?');
           sfx.go();
@@ -384,7 +384,7 @@ export const histoireOnline = {
           if (line) word.replaceChildren(h('div', { class: 'tv-line' }, `« ${line.t} »`));
           turn.replaceChildren(tvTurn(v.silent ? '✍️' : '🗣️', `Au tour de ${N}`, v.phase === 'intro'
             ? (v.silent ? 'de lire le début, puis d\'écrire la suite' : 'de lire le début à voix haute, puis de continuer')
-            : (v.silent ? 'd\'écrire la suite de l\'histoire' : 'de continuer l\'histoire')));
+            : (v.silent ? 'd\'écrire la suite de l\'histoire' : 'de continuer l\'histoire'), playerOf(r, v.who)));
           say.set(last ? (last.ok ? `✅ « ${last.w} » bien placé par ${g.nameOf(last.p)} !` : `❌ Raté ! ${g.nameOf(last.p)} prend ${sip(1)}.`) : '');
           if (last) (last.ok ? sfx.ok() : sfx.bad());
         }
@@ -458,6 +458,7 @@ export const histoireOnline = {
 function histoireDone(room, s, ok) {
   s.chain.push({ p: s.who, w: s.word, ok });
   if (ok) addScore(room, s.who, 1);
+  else oups(room, s.who); // mot pas placé : son personnage fait la tête
   s.turn++;
   if (s.turn >= s.total) { s.phase = 'end'; return; }
   s.who = nextOn(room, s.order, s.who);

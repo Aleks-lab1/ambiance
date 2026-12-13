@@ -74,9 +74,18 @@ run(async () => {
     if (await host.locator('.modal .theme-tile').count()) { await host.locator('.modal .theme-tile', { hasText: 'Tout mélanger' }).click(); await W(host, 700); }
   };
 
+  check(await bob.locator('.topbar .moi-tete:not([hidden])').count() === 0, 'salon : pas de tête dans la barre du téléphone (seulement pendant une partie)');
+
   // ---- Le Quiz ----
   await launch('Le Quiz');
   await tv.waitForSelector('.tv-opt', { timeout: 15000 });
+  // Ma tête dans la barre du téléphone pendant la partie, à ma couleur.
+  const maTete = (p) => p.evaluate(() => {
+    const svg = document.querySelector('.topbar .moi-tete:not([hidden]) svg.perso');
+    return svg && { couleur: svg.querySelector('.perso-couleur').getAttribute('fill'), joie: +svg.dataset.joie || 0, triste: +svg.dataset.triste || 0 };
+  });
+  const tetes0 = { Alice: await maTete(host), Bob: await maTete(bob) };
+  check(tetes0.Alice && tetes0.Alice.couleur === '#45b8ff' && tetes0.Bob && tetes0.Bob.couleur === '#5fce4b', 'partie : ma tête dans la barre du téléphone, à ma couleur', tetes0);
   const tvQ = (await tv.locator('.tv-card .q').innerText()).trim();
   check(tvQ.length > 10 && (await txt(bob)).includes(tvQ.split(' ').slice(0, 4).join(' ')), 'Quiz : la télé affiche la même question que les téléphones', tvQ);
   check(await tv.locator('.tv-opt').count() === 4 && await tv.locator('.tv-timer:not(.hidden)').count() === 1, 'Quiz : 4 grandes réponses et le compte à rebours');
@@ -87,6 +96,12 @@ run(async () => {
   await tv.waitForSelector('.tv-opt.good', { timeout: 8000 });
   const who = await tv.locator('.tv-opt .who').allInnerTexts();
   check(who.join('|').includes('Alice') && who.join('|').includes('Bob') && who.join('|').includes('Chloé'), 'Quiz : la bonne réponse s\'allume, avec qui a choisi quoi', who);
+  // Révélation : sur chaque téléphone, ma tête saute de joie si j'ai bon, fait la tête sinon (Alice 0, Bob 1, Chloé 2).
+  await W(host, 600);
+  const bonne = await bob.evaluate(() => [...document.querySelectorAll('.quiz-opt')].findIndex((b) => b.classList.contains('good')));
+  const reac = { 0: await maTete(host), 1: await maTete(bob), 2: await maTete(chloe) };
+  check(bonne >= 0 && [0, 1, 2].every((k) => (k === bonne ? reac[k].joie === 1 && !reac[k].triste : reac[k].triste === 1 && !reac[k].joie)),
+    'Quiz : sur chaque téléphone, ma tête saute de joie (bonne réponse) ou fait la tête (mauvaise)', { bonne, reac });
 
   // ---- Punchlines ----
   await launch('Punchlines');
