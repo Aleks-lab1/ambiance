@@ -903,16 +903,25 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   `{ couleur, yeux, tete, barbe, oreilles, cou, habits }` (ids de `PIECES_PERSO`), une pièce inconnue est retirée, les autres
   restent. Un réglage ajouté plus tard suit la même règle.
 - **Écran « Ton personnage »** (`js/perso-ecran.js`, route `#/perso`, `PERSO_META` d'`app.js` : écran « menu » comme
-  Local) : le grand personnage (il saute quand on le touche, `sfx.boing` ; ses yeux suivent le doigt ; il regarde le champ
-  pendant qu'on écrit), son prénom sur une étiquette (« ??? » sans prénom), le champ du prénom (**le même que le jeu en
-  ligne** : `getName` / `setName`, nettoyé comme `cleanName` de `room.js`, 16 caractères, placeholder « Ton prénom »),
-  **onglets** Couleur / Yeux / Tête / Barbe / Oreilles / Cou / Habits (`.pe-onglet[data-onglet]`, sur deux lignes :
-  4 puis 3, ils ne tiennent pas sur une ligne ; vue créée à la première ouverture) :
-  10 pastilles de couleur (`.pe-coul`), puis pour chaque catégorie une rangée de **petites têtes** sur 2 lignes qui
-  défile de côté (`.pe-piece[data-piece]`, « Rien » / « Normaux » en premier ; chacune montre le personnage avec cette
-  pièce, cadre plus bas pour les barbes et le cou, presque tout le personnage pour les habits, `CADRES` ; petites têtes
-  du cou et des habits sans chapeau ni oreilles, `miniPerso`), « C'est moi ! ». Tout est gardé à chaque changement. Tient sans
-  défiler sur un iPhone (390 × 664). Styles « Ton personnage » de `css/jeux.css` (`.pe-…`).
+  Local ; refait le 13 décembre 2026 : « les choix sont très mal présentés, images de mauvaise qualité, je préfère
+  défiler vers le bas ») : téléphone = l'écran tient dans la hauteur (`100dvh`), le grand personnage reste en vue et
+  **seule la grille des choix défile vers le bas** (`.pe-contenu`) ; grand écran (≥ 860 px) = personnage à gauche,
+  choix à droite ; écran bas (≤ 520 px de haut) = la page défile. Le grand personnage (il saute quand on le touche,
+  `sfx.boing` ; ses yeux suivent le doigt ; il regarde son étiquette pendant qu'on écrit) sur une petite estrade, **le
+  prénom s'écrit directement sur son étiquette** (`.pe-nom` > `input.pe-champ`, placeholder « Ton prénom », crayon ;
+  **le même prénom que le jeu en ligne** : `getName` / `setName`, nettoyé comme `cleanName` de `room.js`, 16
+  caractères). Feuille blanche (`.pe-feuille`) : **onglets** Couleur / Yeux / Tête / Barbe / Oreilles /
+  Cou / Habits (`.pe-onglet[data-onglet]`, pastille qui glisse `.pe-curseur`, la barre défile de côté si elle ne tient
+  pas, vue créée à la première ouverture), puis une **grille
+  de vignettes** avec leur nom (`.pe-piece[data-piece]` > `.pe-vignette`, « Rien » / « Normaux » en premier ; 10
+  pastilles `.pe-coul` pour la couleur). **Chaque vignette ne montre que sa pièce** (et la couleur du joueur), **cadrée
+  dessus** : `cadreVignette(cat, id)` = zone de la tête de la catégorie (`ZONE`) + boîte de la pièce (`boite` de
+  `perso-pieces.js`, importé directement) + marge, en carré ; dessin SVG, net à toute taille. Retours : coche qui
+  saute, rebond de la vignette (`.pe-hop`), étoiles qui jaillissent de la pièce posée sur le grand personnage
+  (`eclats`, Web Animations, rien en animations réduites ni en `html.lite`), vignettes qui arrivent l'une après
+  l'autre à l'ouverture d'un onglet (`.pe-contenu.entre`). Bouton **« Au hasard »** (dé, dans la barre du haut ; rond
+  sans texte sous 460 px) : couleur et pièces tirées au sort (`CHANCE`). Tout est gardé à chaque changement.
+  « C'est moi ! » toujours visible. Styles « Ton personnage » de `css/jeux.css` (`.pe-…`).
 - **Accueil** : bouton rond avec la tête du personnage (`persoBtn` d'`app.js`, `.perso-btn` de `style.css`), à gauche
   du bouton « Sans parler » ; `perso.js` est chargé à la demande, la tête cligne des yeux (immobile en mode allégé).
 - **Salon en ligne** (`room.js`) : le téléphone envoie son personnage dans `hello` (`perso: lirePerso()`, lu dans `me` au
@@ -1011,7 +1020,9 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
     classement de la télé, ma tête dans la barre, tête de l'accueil, podium : **la silhouette grise du gagnant n'a pas
     ses pièces** (elles le trahiraient) ; au dévoilement, `habiller(perso)`.
 - Tests : `local/perso.test.cjs` (bouton de l'accueil, écran, saut, regard, prénom et couleur gardés, onglets et pièces
-  portées et gardées, onglets 4 puis 3, cache-œil par-dessus les yeux, habits sous les yeux qui suivent le corps pendant le saut, tête de l'accueil habillée, Retour, valeurs et pièces abîmées, 320 px, animations réduites) ;
+  portées et gardées, vignettes cadrées sur leur seule pièce, grille qui défile vers le bas, étoiles, « Au hasard »,
+  cache-œil par-dessus les yeux, habits sous les yeux qui suivent le corps pendant le saut, tête de l'accueil habillée,
+  Retour, valeurs et pièces abîmées, 320 px, animations réduites) ;
   `unit/perso.test.mjs` (nettoyage des réglages, `clePerso`, liste et dessins des 51 pièces, cache-œil `pardessus`) ;
   `local/podium.test.cjs` (personnages sur les marches, pièces cachées sur la silhouette puis portées) ; `relay/tele.test.cjs` (couleur de chacun au salon chez tous et à la télé, casquette de Bob partout et pièces inventées retirées,
   réglage abîmé = rouge, « toi », têtes du classement, personnages gardés quand le salon se met à jour ; ma tête dans
