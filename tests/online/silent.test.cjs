@@ -14,9 +14,10 @@ run(async () => {
   const uw = await t.get(async () => {
     const { usesWord } = await import('/js/online/kit.js');
     return [usesWord('Une belle pomme rouge', ['Pomme']), usesWord('un pommier en fleurs', ['pomme']), usesWord('les vacances à la mer', ['Plage', 'Mer']),
-      usesWord('un chat noir', ['château']), usesWord('Le TÉLÉPHONE sonne', ['Téléphone']), usesWord('des chevaux', ['cheval']), usesWord('rien à voir', ['Pizza'])];
+      usesWord('un chat noir', ['château']), usesWord('Le TÉLÉPHONE sonne', ['Téléphone']), usesWord('des chevaux', ['cheval']), usesWord('rien à voir', ['Pizza']),
+      usesWord("c'est en or", ['Médaille', 'Or']), usesWord('un ordre', ['Or'])];
   });
-  check(uw[0] === 'Pomme' && uw[1] === 'pomme' && uw[2] === 'Mer' && uw[3] === null && uw[4] === 'Téléphone' && uw[5] === 'cheval' && uw[6] === null, 'usesWord : mot, famille, accents ; pas de faux positif', uw);
+  check(uw[0] === 'Pomme' && uw[1] === 'pomme' && uw[2] === 'Mer' && uw[3] === null && uw[4] === 'Téléphone' && uw[5] === 'cheval' && uw[6] === null && uw[7] === 'Or' && uw[8] === null, 'usesWord : mot, famille, accents, mot court (« Or ») ; pas de faux positif', uw);
   let s = await S(t);
   const first = s.cur;
   check(s.phase === 'words' && !!first, 'un joueur commence à écrire', s.cur);

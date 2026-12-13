@@ -274,7 +274,10 @@ const stem = (w) => w.replace(/(s|x)$/, '');
 export function usesWord(text, words) {
   const toks = norm(text).split(' ').filter(Boolean).map(stem);
   for (const w of words) {
-    const parts = norm(w).split(' ').filter((x) => x.length >= 3 && !STOP.has(x)).map(stem);
+    const mots = norm(w).split(' ').filter(Boolean);
+    const parts = mots.filter((x) => x.length >= 3 && !STOP.has(x)).map(stem);
+    // Mot court tout seul (« Or » de Médaille et Trésor, « BD ») : seulement le mot exact.
+    if (!parts.length && mots.length === 1 && mots[0].length === 2 && toks.includes(mots[0])) return w;
     for (const p of parts) {
       for (const t of toks) {
         if (t === p) return w;

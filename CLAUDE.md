@@ -237,7 +237,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   ou lui faire une version écrite (et l'ajouter à `SILENT_ADAPTED`), sans oublier les nombres dans `README.md` et les tests.
 - Outils (`kit.js`) : `textForm` (champ + bouton à créer **une fois** par écran), `patchChildren(parent, parts)` (remplace
   `replaceChildren` sans déplacer le champ : le texte tapé et le clavier restent ouverts quand l'écran se met à jour), `usesWord`
-  (mot ou mot de la même famille présent ?), `clueList` (bulles « Prénom : texte »).
+  (mot ou mot de la même famille présent ? un mot de 2 lettres, comme « Or » : seulement le mot exact), `clueList` (bulles « Prénom : texte »).
 
 ## Icônes, pas d'emojis (`js/icons.js`)
 - Le code garde ses emojis dans les textes (« 🎯 Au tour de Bob », `emoji: '🎲'` des jeux, niveaux, thèmes…), mais **à l'affichage
