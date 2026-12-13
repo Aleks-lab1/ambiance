@@ -25,9 +25,10 @@
   <div id="tout"></div>
   <script type="module">
     // Page de test des pièces (js/perso-pieces.js) : chaque pièce portée par le personnage, en entier et en petite tête.
-    // ?vivant=1 : animés ; #couleur : couleur du corps (ex. #ciel).
+    // ?vivant=1 : animés ; ?teinte=roux : couleur des cheveux ; #couleur : couleur du corps (ex. #ciel).
     import { creerPerso, COULEURS_PERSO, PIECES_PERSO, chargerPieces } from '../../js/perso.js';
     const vivant = new URLSearchParams(location.search).has('vivant');
+    const teinte = new URLSearchParams(location.search).get('teinte') || undefined;
     const persos = [];
     let couleur = location.hash.slice(1) || 'rouge';
     const tout = document.getElementById('tout');
@@ -37,7 +38,7 @@
       const t = document.createElement('div'); t.className = 'grille tetes'; tout.append(t);
       for (const [id, nom] of [['', 'Sans'], ...cat.pieces]) {
         for (const [zone, tete] of [[g, false], [t, true]]) {
-          const reglages = { couleur, [cat.id]: id || undefined };
+          const reglages = { couleur, teinte, [cat.id]: id || undefined };
           const p = creerPerso({ perso: reglages, vivant, toucher: vivant, tete, saut: !tete });
           persos.push([p, reglages]);
           const f = document.createElement('figure');

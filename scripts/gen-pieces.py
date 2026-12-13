@@ -30,6 +30,7 @@ ROUGE_CORPS = None  # lu dans perso-data.js
 # Planches : (pièces seules, personnage qui les porte, colonnes, rangées, pièces dans l'ordre de lecture).
 # Pièce : (catégorie, id, nom) ; None = case vide.
 OEIL = 'yeux'
+CH = 'cheveux'
 PLANCHES = [
     ('yeux.webp', 'yeux-portes.webp', [0, 500, 1000, 1500], [0, 336, 670, 1003, 1336, 1670, 2000], [
         (OEIL, 'fatigue', 'Fatigué'), (OEIL, 'blase', 'Blasé'), (OEIL, 'sceptique', 'Sceptique'),
@@ -52,8 +53,23 @@ PLANCHES = [
     ('tetes.webp', 'tetes-portees.webp', [0, 1500], [1510, 2000], [('tete', 'cornes', 'Cornes')]),
     ('barbe-rouge.webp', 'barbe-rouge-portee.webp', [0, 1500], [0, 2000], [('barbe', 'touffue', 'Barbe touffue')]),
     ('chapeau-fete.webp', 'chapeau-fete-porte.webp', [0, 1500], [0, 2000], [('tete', 'fete', 'Chapeau de fête')]),
+    # Cheveux (planches de Gemini sur fond gris : fond retiré avant, voir CHEVEUX plus bas).
+    ('cheveux.webp', 'cheveux-portes.webp', [0, 375, 750, 1125, 1500], [0, 345, 675, 1002, 1340, 1670, 2000], [
+        (CH, 'court', 'Court'), (CH, 'rase', 'Rasé'), (CH, 'bol', 'Coupe au bol'), (CH, 'raie', 'Raie au milieu'),
+        (CH, 'carre', 'Carré'), (CH, 'ebouriffe', 'Ébouriffés'), (CH, 'long', 'Longs'), (CH, 'boucles', 'Bouclés'),
+        (CH, 'queue', 'Queue de cheval'), (CH, 'cote', 'Queue sur le côté'), (CH, 'chignon', 'Chignon'), (CH, 'tresses', 'Tresses'),
+        (CH, 'pics', 'En pics'), (CH, 'herisse', 'Hérissés'), (CH, 'meche', 'Mèche sur l\'œil'), (CH, 'epi', 'Épi'),
+        (CH, 'iroquois', 'Iroquois'), (CH, 'chauve', 'Chauve'), (CH, 'bataille', 'En bataille'), (CH, 'gomines', 'Gominés'),
+        None, (CH, 'afro', 'Afro'), (CH, 'vent', 'Coup de vent'), None,
+    ]),
 ]
-CATEGORIES = [('yeux', 'Yeux'), ('tete', 'Tête'), ('barbe', 'Barbe'), ('oreilles', 'Oreilles')]
+CATEGORIES = [('cheveux', 'Cheveux'), ('yeux', 'Yeux'), ('tete', 'Tête'), ('barbe', 'Barbe'), ('oreilles', 'Oreilles')]
+# Cheveux : la couleur de chaque coiffure se change (« h » = couleur des cheveux, « h0.62 » = plus sombre / plus claire),
+# sauf le noir des contours, le rouge des élastiques et les reflets blancs. Coiffures à part : COULEUR_FIXE (crâne
+# chauve qui brille : rien à recolorer) ; DEVANT (la mèche cache un œil : la coiffure passe devant les yeux).
+COULEUR_FIXE = {'chauve'}
+DEVANT = {'meche', 'vent'}
+ELASTIQUES = {'queue', 'cote', 'tresses'}  # leurs petits élastiques rouges gardent leur couleur
 
 
 def load(path):
@@ -265,6 +281,31 @@ def couleur_joueur(cs, cat):
     return cs
 
 
+def couleur_cheveux(cs, pid):
+    """Cheveux : la couleur la plus présente (hors contour noir) devient « h », les autres couleurs des cheveux « h » plus
+    sombre / plus claire (même rapport de clarté). Restent tels quels : les élastiques rouges (ELASTIQUES) et les reflets
+    blancs ; les autres rouges (tempes où les cheveux se fondent dans la peau) prennent la couleur des cheveux. Crâne
+    chauve (COULEUR_FIXE) : seul le reflet blanc, à moitié transparent (il prend une teinte claire de la couleur du corps)."""
+    rgb = lambda c: np.array([int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)])
+    if pid in COULEUR_FIXE:
+        for x in cs:
+            if x['c'] != '#000' and 'o' not in x: x['o'] = 0.62
+        return cs, None
+    fonds = [x for x in cs if x['c'] != '#000' and 'o' not in x]
+    if not fonds: return cs, None
+    grand = max(fonds, key=lambda x: x.get('n', 0))
+    base = grand['c']
+    lb = max(0.03, hsl(rgb(base))[2])
+    for x in fonds:
+        h, s, l = hsl(rgb(x['c']))
+        if x is grand: x['c'] = 'h'
+        elif l > 0.8 and s < 0.3: pass  # reflet blanc
+        elif s > 0.25 and (h < 20 or h > 340):
+            if pid not in ELASTIQUES: x['c'] = 'h'
+        else: x['c'] = 'h%.2f' % min(4, l / lb)
+    return cs, base
+
+
 def devant(C, P, box):
     """La pièce passe-t-elle devant les yeux ? Non si, sur le dessin porté, du blanc ou du noir la recouvre."""
     x0, y0, x1, y1 = box
@@ -304,14 +345,18 @@ def main():
             if only and pid not in only: continue
             T, v = recaler(C, P, box, Fr, roiF, echelle)
             fine = T[0] > 2
-            cs = couleur_joueur(calques(P, box, T, fine), cat)
+            base = None
+            if cat == CH: cs, base = couleur_cheveux(calques(P, box, T, fine), pid)
+            else: cs = couleur_joueur(calques(P, box, T, fine), cat)
             dv, k = devant(C, P, box)
+            if pid in DEVANT: dv = True
             x0, y0, x1, y1 = box
             ys, xs = np.nonzero(P[y0:y1, x0:x1, 3] > 0.3)
             bx = [(T[0] * (xs.min() + x0) + T[2] - OX) / K, (T[1] * (ys.min() + y0) + T[3] - OY) / K,
                   (T[0] * (xs.max() + x0) + T[2] - OX) / K, (T[1] * (ys.max() + y0) + T[3] - OY) / K]
             piece = {'boite': [round(b, 1) for b in bx], 'calques': [{k2: v2 for k2, v2 in c.items() if k2 != 'n'} for c in cs]}
             if not dv: piece['derriere'] = True
+            if base: piece['base'] = base
             if cat == 'yeux':
                 clair = lambda x: len(x) == 7 and x[0] == '#' and hsl([int(x[i:i + 2], 16) / 255 for i in (1, 3, 5)])[2] > 0.75
                 blanc = sum(c.get('n', 0) for c in cs if 'o' not in c and clair(c['c']))
@@ -326,6 +371,7 @@ def main():
     lignes = ['// Généré par scripts/gen-pieces.py à partir des dessins de l\'utilisateur (scripts/perso/) : ne pas modifier à la main.',
               '// Pièces du personnage (repère de js/perso-data.js) : calques du dessous au dessus, d = chemin (règle evenodd),',
               '// c = couleur (#rrggbb, « j » = couleur du joueur, « j0.62 » = sa couleur plus sombre / plus claire), o = opacité ;',
+              '// « h » = couleur des cheveux (« h0.62 » : plus sombre / plus claire), base = couleur des cheveux du dessin ;',
               '// boite = [x0, y0, x1, y1] ; derriere = les yeux passent devant ; cligne = yeux ouverts (ils clignent).',
               'export const PIECES = {']
     for cat, _ in CATEGORIES:

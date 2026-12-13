@@ -1439,7 +1439,9 @@ html.loc-lock, html.loc-lock body { overflow: hidden; }
   color: #6b5a98; font-weight: 800; font-size: 14px; cursor: pointer; transition: color .2s;
 }
 .pe-onglet.on { color: #fff; }
-@media (max-width: 359px) { .pe-onglet { padding: 9px 6px; font-size: 13px; } }
+/* 6 onglets : ils doivent tenir sur la largeur d'un téléphone (sinon « Oreilles » restait caché à droite). */
+@media (max-width: 459px) { .pe-onglets { gap: 0; padding: 3px; } .pe-onglet { flex: 1 1 auto; padding: 9px 4px; font-size: 13px; letter-spacing: -.2px; } }
+@media (max-width: 359px) { .pe-onglet { padding: 8px 2px; font-size: 11.5px; } }
 .pe-onglet:not(.on):active { color: #3a1f78; }
 .pe-curseur { /* pastille de l'onglet choisi, qui glisse */
   position: absolute; left: 0; top: 4px; bottom: 4px; width: var(--w, 0); transform: translateX(var(--x, 0));
@@ -1495,6 +1497,15 @@ html.loc-lock, html.loc-lock body { overflow: hidden; }
 .pe-coul[aria-pressed="true"] .pe-rond { box-shadow: 0 0 0 4px #fff, 0 0 0 7px var(--g2), 0 -6px 0 rgba(0, 0, 0, .1) inset; }
 .pe-coul[aria-pressed="true"] .pe-rond::after { top: -6px; right: -8px; }
 .pe-coul:active .pe-rond { transform: scale(.88); }
+/* Cheveux : la rangée des couleurs des cheveux, au-dessus des coiffures (petites pastilles, sans nom). */
+.pe-teintes { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; margin: 4px 0 14px; padding-bottom: 12px; border-bottom: 2px dashed #ece6f8; }
+.pe-teinte { padding: 0; border: 0; background: none; cursor: pointer; width: 34px; }
+.pe-teinte .pe-rond { border-width: 3px; box-shadow: 0 2px 0 rgba(28, 8, 64, .22), 0 -4px 0 rgba(0, 0, 0, .12) inset; }
+.pe-teinte.naturels .pe-rond { background: linear-gradient(135deg, #252423 0 50%, #4a2f22 50% 100%); }
+.pe-teinte[aria-pressed="true"] .pe-rond { box-shadow: 0 0 0 3px #fff, 0 0 0 5.5px var(--g2); }
+.pe-teinte:active .pe-rond { transform: scale(.88); }
+.pe-teinte.pe-hop { animation: none; }
+.pe-teinte.pe-hop .pe-rond { animation: pe-hop .42s cubic-bezier(.3, 1.6, .5, 1); }
 /* Rebond de ce qu'on vient de toucher, et arrivée des vignettes à l'ouverture d'un onglet. */
 .pe-hop { animation: pe-hop .42s cubic-bezier(.3, 1.6, .5, 1); }
 .pe-coul.pe-hop { animation: none; }

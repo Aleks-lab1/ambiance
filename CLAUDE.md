@@ -17,7 +17,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/radeaux-art.js` | La course des radeaux : dessin vu de dessus sur un canvas (`createPiste`, couleurs des équipes `EQUIPES`, `dessinerHippo`, `temps2`) |
 | `js/icons.js`, `js/icons-emoji.js`, `js/icons-data.js` | **Icônes de l'interface à la place des emojis** (voir « Icônes, pas d'emojis ») ; `icons-emoji.js` et `icons-data.js` sont **générés** par `scripts/gen-icons.mjs` |
 | `js/podium.js` | **Podium de fin de partie** (spectacle, confettis, sons de fête) : voir « Podium et fête de fin de partie » |
-| `js/perso.js`, `js/perso-data.js`, `js/perso-pieces.js`, `js/perso-choix.js`, `js/perso-ecran.js`, `js/perso-place.js`, `js/balade.js` | **Personnage des joueurs** (en construction) : dessin animé, réglages gardés, pièces (yeux, tête, barbe, oreilles), écran « Ton personnage » (`#/perso`), **le salon = une pièce où se promènent les personnages** (`creerPlace` ; où est chacun : `js/balade.js`, sans DOM), réactions pendant les parties : voir « Personnage des joueurs » ; `perso-data.js` est **généré** par `scripts/gen-perso.py`, `perso-pieces.js` (dessins des pièces, chargé à la demande) et `perso-choix.js` (liste des pièces) par `scripts/gen-pieces.py` |
+| `js/perso.js`, `js/perso-data.js`, `js/perso-pieces.js`, `js/perso-choix.js`, `js/perso-ecran.js`, `js/perso-place.js`, `js/balade.js` | **Personnage des joueurs** (en construction) : dessin animé, réglages gardés, pièces (cheveux et leur couleur, yeux, tête, barbe, oreilles), écran « Ton personnage » (`#/perso`), **le salon = une pièce où se promènent les personnages** (`creerPlace` ; où est chacun : `js/balade.js`, sans DOM), réactions pendant les parties : voir « Personnage des joueurs » ; `perso-data.js` est **généré** par `scripts/gen-perso.py`, `perso-pieces.js` (dessins des pièces, chargé à la demande) et `perso-choix.js` (liste des pièces) par `scripts/gen-pieces.py` |
 | `js/sortable.js`, `js/morpion-vue.js` | Composants animés partagés local + en ligne : liste à classer en glissant (`sortList`), plateaux du Morpion et du 4 en ligne (`tttView`, `c4View`) |
 | `js/games/` | Jeux sur un seul téléphone + **catalogue `js/games/index.js`** (les 64 jeux) |
 | `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `catalogue.js` (catalogue des jeux chargé en fond), `save.js` (partie enregistrée chez l'hôte, place du joueur), `tv.js` (écran télé), `relay.js` (relais MQTT chiffré), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Confidences, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non, Histoire folle), `foule.js` (Dans la foule, TV Mode seulement), `radeaux.js` (La course des radeaux, TV Mode seulement), `manette.js` (**manette plein écran façon jeu mobile** des jeux du TV Mode, voir « Manette plein écran »), `course.js` (La Grande Course, TV Mode seulement), `loupmuet.js` (Loup-garou sans parler)…) |
@@ -910,7 +910,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   `sfx.boing` ; ses yeux suivent le doigt ; il regarde son étiquette pendant qu'on écrit) sur une petite estrade, **le
   prénom s'écrit directement sur son étiquette** (`.pe-nom` > `input.pe-champ`, placeholder « Ton prénom », crayon ;
   **le même prénom que le jeu en ligne** : `getName` / `setName`, nettoyé comme `cleanName` de `room.js`, 16
-  caractères). Feuille blanche (`.pe-feuille`) : **onglets** Couleur / Yeux / Tête / Barbe / Oreilles
+  caractères). Feuille blanche (`.pe-feuille`) : **onglets** Couleur / Cheveux / Yeux / Tête / Barbe / Oreilles
   (`.pe-onglet[data-onglet]`, pastille qui glisse `.pe-curseur`, vue créée à la première ouverture), puis une **grille
   de vignettes** avec leur nom (`.pe-piece[data-piece]` > `.pe-vignette`, « Rien » / « Normaux » en premier ; 10
   pastilles `.pe-coul` pour la couleur). **Chaque vignette ne montre que sa pièce** (et la couleur du joueur), **cadrée
@@ -1001,9 +1001,23 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   (yeux dessinés avec du blanc). Écrit `js/perso-pieces.js` (≈ 137 Ko, `PIECES[catégorie][id] = { boite, calques:
   [{ d, c, o? }], derriere?, cligne? }`) et `js/perso-choix.js` (`CHOIX` = `PIECES_PERSO` : catégories, ids, noms).
   Ajouter une pièce : une case de plus dans `PLANCHES` (ou une image en grand au cadrage d'`entier.webp`), relancer.
+  - **Cheveux** (13 décembre 2026, 22 coiffures, dessins de l'utilisateur faits avec **Gemini** sur fond gris tacheté) :
+    `scripts/perso/cheveux.webp` + `cheveux-portes.webp` = ses deux planches (1752 × 2336) **seulement détourées**
+    (fond gris et halo sombre rendus transparents par remplissage depuis les bords, puis ramenées à 1500 × 2000 ; les
+    deux planches sont alignées au pixel près) ; à refaire pareil si l'utilisateur en envoie d'autres. Couleur des
+    cheveux : le réglage `teinte` du personnage (`COULEURS_CHEVEUX` de `perso.js` : noirs, bruns, châtains, roux,
+    blonds, platine, gris, bleus, verts, roses, violets ; sans `teinte` = « Naturels », la couleur du dessin de chaque
+    coiffure, `base` de la pièce). Calques `'h'` / `'h1.48'` (`couleur_cheveux` de `gen-pieces.py`) : la couleur la plus
+    présente de la coiffure = `h`, les autres couleurs des cheveux dans le même rapport de clarté ; restent tels quels
+    le contour noir, les élastiques rouges (`ELASTIQUES`) et le reflet du crâne `chauve` (`COULEUR_FIXE`, blanc à
+    moitié transparent). Cheveux posés en premier (`ORDRE` : cheveux, barbe, tête, oreilles : chapeaux et casques
+    par-dessus) et devant les yeux (frange) ; `DEVANT` = la mèche qui cache un œil (`meche`, `vent`). Écran : onglet
+    « Cheveux » avec la rangée des couleurs (`.pe-teintes` > `.pe-teinte[data-teinte]`, « Naturels » =
+    `data-teinte="naturels"`) au-dessus des coiffures ; les vignettes prennent la couleur choisie. Les points de la
+    barbe du crâne `rase` sont trop petits pour le décalque (on voit une calotte unie).
   - Dans `creerPerso` : `chargerPieces()` charge `perso-pieces.js` à la demande (le salon et la télé le préchargent) ;
     un personnage qui porte des pièces les pose à l'arrivée du fichier. Pièces = groupes rigides qui suivent la tête
-    (tassement du corps + retard des yeux), ordre `ORDRE` (barbe, tête, oreilles), devant ou derrière les yeux. **Yeux
+    (tassement du corps + retard des yeux), ordre `ORDRE` (cheveux, barbe, tête, oreilles), devant ou derrière les yeux. **Yeux
     dessinés** : remplacent ceux du dessin, bougent un peu en entier vers le regard (`REGARD_PIECE`), clignent en
     s'écrasant (si `cligne`) ; joie, saut et dodo = les yeux fermés du dessin ; **il fait la tête avec les yeux
     « Triste »** de la planche (`gTriste`). Groupes `[data-piece="tete:casquette"]`, yeux du dessin `.perso-oeil`.
@@ -1012,7 +1026,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
     ses pièces** (elles le trahiraient) ; au dévoilement, `habiller(perso)`.
 - Tests : `local/perso.test.cjs` (bouton de l'accueil, écran, saut, regard, prénom et couleur gardés, onglets et pièces
   portées et gardées, vignettes cadrées sur leur seule pièce, grille qui défile vers le bas, étoiles, « Au hasard », tête de l'accueil habillée, Retour, valeurs et pièces abîmées, 320 px, animations réduites) ;
-  `unit/perso.test.mjs` (nettoyage des réglages, `clePerso`, liste et dessins des 39 pièces) ;
+  `unit/perso.test.mjs` (nettoyage des réglages, `clePerso`, liste et dessins des 61 pièces, couleur des cheveux) ;
   `local/podium.test.cjs` (personnages sur les marches, pièces cachées sur la silhouette puis portées) ; `relay/tele.test.cjs` (couleur de chacun au salon chez tous et à la télé, casquette de Bob partout et pièces inventées retirées,
   réglage abîmé = rouge, « toi », têtes du classement, personnages gardés quand le salon se met à jour ; ma tête dans
   la barre du téléphone pendant le Quiz, joie ou tête à la révélation) ; `online/reactions.test.cjs` (télé : personnage

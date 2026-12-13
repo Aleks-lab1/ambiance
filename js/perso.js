@@ -3,7 +3,7 @@
 // il respire, cligne des yeux (l'œil fermé de la planche), regarde autour de lui et saute quand on le touche.
 // Réactions des parties : sauter() (joie), triste() (il fait la tête : il se tasse et regarde par terre, de côté),
 // dormir() (joueur déconnecté). Dans le salon (js/perso-place.js), il marche : marcher() (pieds levés l'un après l'autre).
-// La couleur du corps change, et il peut porter des pièces dessinées par l'utilisateur (yeux, tête, barbe, oreilles :
+// La couleur du corps change, et il peut porter des pièces dessinées par l'utilisateur (cheveux, yeux, tête, barbe, oreilles :
 // js/perso-pieces.js, décalqué par scripts/gen-pieces.py, chargé à la demande). Rien n'est créé au chargement du module.
 import { PERSO } from './perso-data.js';
 import { CHOIX } from './perso-choix.js';
@@ -26,16 +26,34 @@ export const COULEURS_PERSO = [
   { id: 'blanc', nom: 'Blanc', c: '#ffffff' },
 ];
 
+/** Couleurs des cheveux proposées. Sans choix (« Naturels »), chaque coiffure garde la couleur de son dessin (noir ou
+ * brun). */
+export const COULEURS_CHEVEUX = [
+  { id: 'noir', nom: 'Noirs', c: '#252423' },
+  { id: 'brun', nom: 'Bruns', c: '#4a2f22' },
+  { id: 'chatain', nom: 'Châtains', c: '#8a5a35' },
+  { id: 'roux', nom: 'Roux', c: '#d0612a' },
+  { id: 'blond', nom: 'Blonds', c: '#f0c75e' },
+  { id: 'platine', nom: 'Platine', c: '#f6ecc9' },
+  { id: 'gris', nom: 'Gris', c: '#a9a9b2' },
+  { id: 'bleu', nom: 'Bleus', c: '#3f7bff' },
+  { id: 'vert', nom: 'Verts', c: '#3fbf5a' },
+  { id: 'rose', nom: 'Roses', c: '#ff70b6' },
+  { id: 'violet', nom: 'Violets', c: '#8e55e8' },
+];
+const couleurCheveux = (id) => { const c = COULEURS_CHEVEUX.find((x) => x.id === id); return c ? c.c : null; };
+
 /** Couleur (#rrggbb) d'un numéro de couleur ; inconnu = celle du dessin. */
 export function couleurPerso(id) {
   return (COULEURS_PERSO.find((x) => x.id === id) || COULEURS_PERSO[0]).c;
 }
 
-/** Pièces que le personnage peut porter, par catégorie : [{ id, nom, pieces: [[id, nom]] }] (yeux, tete, barbe, oreilles). */
+/** Pièces que le personnage peut porter, par catégorie : [{ id, nom, pieces: [[id, nom]] }] (cheveux, yeux, tete, barbe,
+ * oreilles). */
 export const PIECES_PERSO = CHOIX;
 
-/** Le personnage du joueur, gardé dans le téléphone (clé « perso ») : { couleur, yeux?, tete?, barbe?, oreilles? } (numéros
- * de couleur et de pièces). Une valeur inconnue ou abîmée donne le personnage par défaut (jamais de plantage). */
+/** Le personnage du joueur, gardé dans le téléphone (clé « perso ») : { couleur, cheveux?, teinte?, yeux?, tete?, barbe?,
+ * oreilles? } (numéros de couleur et de pièces ; teinte = couleur des cheveux, de COULEURS_CHEVEUX). Une valeur inconnue ou abîmée donne le personnage par défaut (jamais de plantage). */
 export function lirePerso() {
   return nettoyerPerso(get('perso', null));
 }
@@ -53,6 +71,7 @@ export function nettoyerPerso(p) {
       const v = p[cat.id];
       if (typeof v === 'string' && cat.pieces.some(([id]) => id === v)) out[cat.id] = v;
     }
+    if (COULEURS_CHEVEUX.some((x) => x.id === p.teinte)) out.teinte = p.teinte;
   }
   return out;
 }
@@ -68,9 +87,14 @@ export function chargerPieces() {
   return chargement;
 }
 
-// « j » = la couleur du joueur ; « j0.62 » = sa couleur, plus sombre (ou plus claire) dans ce rapport.
-function teinte(code, couleur) {
+// « j » = la couleur du joueur ; « j0.62 » = sa couleur, plus sombre (ou plus claire) dans ce rapport. « h » : pareil
+// avec la couleur des cheveux (cheveux, sinon celle du dessin de la coiffure).
+function teinte(code, couleur, cheveux) {
+  if (code[0] === 'h') return nuance(code, cheveux);
   if (code[0] !== 'j') return code;
+  return nuance(code, couleur);
+}
+function nuance(code, couleur) {
   const k = code.length > 1 ? +code.slice(1) : 1;
   if (k === 1) return couleur;
   const n = parseInt(couleur.slice(1), 16);
@@ -103,7 +127,7 @@ const R_REGARD = PERSO.rayonOeil - PERSO.rayonPupille - 1.4; // jusqu'où la pup
 // touchaient (on aurait dit un sourcil). Il est seulement réduit et un peu descendu, sa forme ne change pas.
 const FERME = 'translate(0 1.5) scale(0.72)';
 const TETE = [-35, -190, 72, 72]; // cadre de la tête (option tete) ; il grandit pour un chapeau
-const ORDRE = ['barbe', 'tete', 'oreilles']; // pièces posées les unes sur les autres dans cet ordre
+const ORDRE = ['cheveux', 'barbe', 'tete', 'oreilles']; // pièces posées les unes sur les autres dans cet ordre
 const REGARD_PIECE = [1.4, 1]; // yeux dessinés (pièce) : ils bougent un peu en entier dans le sens du regard
 
 function svgEl(tag, attrs = {}, ...kids) {
@@ -114,7 +138,7 @@ function svgEl(tag, attrs = {}, ...kids) {
 }
 
 /**
- * Crée un personnage. Options : perso (ses réglages : { couleur, yeux?, tete?, barbe?, oreilles? }, voir lirePerso),
+ * Crée un personnage. Options : perso (ses réglages : { couleur, cheveux?, teinte?, yeux?, tete?, barbe?, oreilles? }, voir lirePerso),
  * couleur (#rrggbb, à la place de celle de perso), saut (place pour sauter au-dessus de la tête, oui par défaut),
  * toucher (sauter quand on le touche, oui par défaut), vivant (animé, oui par défaut), ombre (ombre au sol, qui
  * rapetisse quand il saute), tete (cadré sur la tête seulement : petit bouton rond ; ou [x, y, largeur, hauteur] : autre
@@ -230,7 +254,7 @@ export function creerPerso({ perso = null, couleur = null, saut = true, toucher 
     const dessiner = (piece, nom) => {
       const g = svgEl('g', { 'data-piece': nom }); // « tete:casquette » (lu par les tests)
       for (const c of piece.calques) {
-        const a = { d: c.d, fill: teinte(c.c, teinteCorps), 'fill-rule': 'evenodd' };
+        const a = { d: c.d, fill: teinte(c.c, teinteCorps, couleurCheveux(reglages.teinte) || piece.base), 'fill-rule': 'evenodd' };
         if (c.o) a['fill-opacity'] = c.o;
         const el = svgEl('path', a);
         if (c.c[0] === 'j') couleurs.push([el, c.c]);
@@ -426,7 +450,7 @@ export function creerPerso({ perso = null, couleur = null, saut = true, toucher 
     couleur: changerCouleur,
     habiller(p) {
       const r = nettoyerPerso(p);
-      const memes = CHOIX.every((cat) => r[cat.id] === reglages[cat.id]);
+      const memes = CHOIX.every((cat) => r[cat.id] === reglages[cat.id]) && r.teinte === reglages.teinte;
       reglages = r;
       if (!memes) { poser(); peindre(); }
       const c = couleurPerso(r.couleur);

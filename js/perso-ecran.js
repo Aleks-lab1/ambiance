@@ -1,5 +1,5 @@
 // Écran « Ton personnage » (#/perso) : le joueur choisit le prénom, la couleur et les pièces de son personnage
-// (js/perso.js) : yeux, tête, barbe, oreilles, dans des onglets. Tout est gardé dans le téléphone à chaque changement :
+// (js/perso.js) : cheveux (et leur couleur), yeux, tête, barbe, oreilles, dans des onglets. Tout est gardé dans le téléphone à chaque changement :
 // le prénom est le même que celui du jeu en ligne (getName).
 // Mise en page : le grand personnage en haut (à gauche sur un grand écran), son prénom écrit sur son étiquette, puis une
 // feuille blanche avec les onglets et une grille de vignettes qui défile vers le bas. Chaque vignette est cadrée sur sa
@@ -7,13 +7,14 @@
 import { h, topbar, setText } from './ui.js';
 import { getName, setName } from './store.js';
 import { sfx, buzz } from './sfx.js';
-import { creerPerso, COULEURS_PERSO, PIECES_PERSO, lirePerso, ecrirePerso, chargerPieces } from './perso.js';
+import { creerPerso, COULEURS_PERSO, COULEURS_CHEVEUX, PIECES_PERSO, lirePerso, ecrirePerso, chargerPieces } from './perso.js';
 import { PIECES } from './perso-pieces.js';
 
-const SANS = { yeux: 'Normaux', tete: 'Rien', barbe: 'Rien', oreilles: 'Rien' };
+const SANS = { cheveux: 'Rien', yeux: 'Normaux', tete: 'Rien', barbe: 'Rien', oreilles: 'Rien' };
 // Zone de la tête toujours montrée dans les vignettes de chaque catégorie (unités du dessin : [x0, y0, x1, y1]) ; la
 // vignette s'agrandit pour contenir toute la pièce (chapeau haut, grande barbe…).
 const ZONE = {
+  cheveux: [-34, -188, 35, -140],
   yeux: [-28, -162, 29, -130],
   tete: [-30, -186, 33, -150],
   barbe: [-30, -150, 31, -106],
@@ -21,7 +22,7 @@ const ZONE = {
 };
 const MARGE = 6;
 // Probabilité de porter une pièce de chaque catégorie, pour « Au hasard ».
-const CHANCE = { yeux: 0.75, tete: 0.6, barbe: 0.45, oreilles: 0.3 };
+const CHANCE = { cheveux: 0.75, yeux: 0.75, tete: 0.5, barbe: 0.45, oreilles: 0.3 };
 const ECLATS = ['#ffd166', '#ff4d8d', '#7c5cff', '#2fd2b0', '#45b8ff', '#ffffff'];
 
 /** Cadre carré d'une vignette : la zone de la catégorie et toute la pièce, avec une marge. */
@@ -118,12 +119,30 @@ export function start(ctx) {
     return b;
   });
 
+  // --- Couleur des cheveux : « Naturels » (la couleur du dessin de chaque coiffure), puis COULEURS_CHEVEUX ---
+  const teintes = [{ id: '', nom: 'Naturels' }, ...COULEURS_CHEVEUX].map((c) => {
+    const b = h('button', {
+      class: 'pe-teinte' + (c.id ? '' : ' naturels'), style: c.id ? { '--c': c.c } : null, 'aria-label': 'Cheveux ' + c.nom.toLowerCase(),
+      title: c.nom, 'data-teinte': c.id || 'naturels', 'aria-pressed': (choix.teinte || '') === c.id ? 'true' : 'false',
+      onclick: () => {
+        rebond(b);
+        if ((choix.teinte || '') === c.id) { perso.sauter(); sfx.boing(); return; }
+        if (c.id) choix.teinte = c.id; else delete choix.teinte;
+        appliquer();
+        if (choix.cheveux) eclats(pieceVue('cheveux'));
+        sfx.pop(); buzz(8);
+      },
+    }, h('span', { class: 'pe-rond' }));
+    return b;
+  });
+
   // --- Pièces : une grille de vignettes par catégorie, créée quand on ouvre son onglet ---
   const petites = []; // { cat, id, perso, el }
+  const habitMini = (cat, id) => ({ couleur: choix.couleur, [cat]: id || undefined, teinte: cat === 'cheveux' ? choix.teinte : undefined });
   function choixDe(cat) {
     const liste = [['', SANS[cat.id] || 'Rien'], ...cat.pieces];
-    return h('div', { class: 'pe-pieces', role: 'group', 'aria-label': cat.nom }, liste.map(([id, nom], i) => {
-      const mini = creerPerso({ perso: { couleur: choix.couleur, [cat.id]: id || undefined }, tete: cadreVignette(cat.id, id), saut: false, toucher: false, vivant: false });
+    const grille = h('div', { class: 'pe-pieces', role: 'group', 'aria-label': cat.nom }, liste.map(([id, nom], i) => {
+      const mini = creerPerso({ perso: habitMini(cat.id, id), tete: cadreVignette(cat.id, id), saut: false, toucher: false, vivant: false });
       const vignette = h('span', { class: 'pe-vignette' }, mini.el);
       const b = h('button', {
         class: 'pe-piece', 'aria-label': nom, title: nom, 'data-piece': id || 'aucune', style: { '--i': i },
@@ -140,18 +159,23 @@ export function start(ctx) {
       petites.push({ cat: cat.id, id, perso: mini, el: b });
       return b;
     }));
+    if (cat.id !== 'cheveux') return grille;
+    // Cheveux : la rangée des couleurs au-dessus des coiffures.
+    return h('div', null, h('div', { class: 'pe-teintes', role: 'group', 'aria-label': 'Couleur des cheveux' }, teintes), grille);
   }
 
   // Le choix est gardé et tout l'écran le montre : grand personnage, boutons choisis, couleur des vignettes.
-  let couleurVue = choix.couleur;
+  let couleurVue = choix.couleur, teinteVue = choix.teinte;
   function appliquer() {
     ecrirePerso(choix);
     perso.habiller(choix);
     for (const b of pastilles) b.setAttribute('aria-pressed', b.dataset.couleur === choix.couleur ? 'true' : 'false');
+    for (const b of teintes) b.setAttribute('aria-pressed', b.dataset.teinte === (choix.teinte || 'naturels') ? 'true' : 'false');
     for (const t of petites) t.el.setAttribute('aria-pressed', (choix[t.cat] || '') === t.id ? 'true' : 'false');
-    if (couleurVue !== choix.couleur) {
-      couleurVue = choix.couleur;
-      for (const t of petites) t.perso.habiller({ couleur: choix.couleur, [t.cat]: t.id || undefined });
+    if (couleurVue !== choix.couleur || teinteVue !== choix.teinte) {
+      const tout = couleurVue !== choix.couleur;
+      couleurVue = choix.couleur; teinteVue = choix.teinte;
+      for (const t of petites) if (tout || t.cat === 'cheveux') t.perso.habiller(habitMini(t.cat, t.id));
     }
   }
 
@@ -163,6 +187,10 @@ export function start(ctx) {
       if (Math.random() < (CHANCE[cat.id] ?? 0.4)) choix[cat.id] = auHasardDans(cat.pieces)[0];
       else delete choix[cat.id];
     }
+    // Cheveux : le plus souvent une couleur de cheveux « vraie », parfois une couleur folle ou celle du dessin.
+    const r = Math.random();
+    if (r < 0.2) delete choix.teinte;
+    else choix.teinte = auHasardDans(r < 0.8 ? COULEURS_CHEVEUX.slice(0, 7) : COULEURS_CHEVEUX.slice(7)).id;
     appliquer();
     sfx.unlock(); sfx.rattle(); setTimeout(() => sfx.boing(), 120); buzz(15);
     perso.sauter();

@@ -59,7 +59,18 @@ run(async () => {
 
   // Pièces : un onglet par catégorie, une petite tête par pièce ; la pièce touchée est portée et gardée.
   const onglets = await page.locator('.pe-onglet').allInnerTexts();
-  check(onglets.join(',') === 'Couleur,Yeux,Tête,Barbe,Oreilles' && await page.locator('.pe-onglet[aria-selected="true"]').innerText() === 'Couleur', '5 onglets, « Couleur » ouvert', onglets);
+  check(onglets.join(',') === 'Couleur,Cheveux,Yeux,Tête,Barbe,Oreilles' && await page.locator('.pe-onglet[aria-selected="true"]').innerText() === 'Couleur', '6 onglets, « Couleur » ouvert', onglets);
+  // Cheveux : 22 coiffures et une rangée de couleurs ; la couleur choisie teint la coiffure portée et les vignettes.
+  await page.locator('.pe-onglet[data-onglet="cheveux"]').click(); await W(300);
+  check(await page.locator('.pe-piece').count() === 23 && await page.locator('.pe-teinte').count() === 12 && await page.locator('.pe-teinte[aria-pressed="true"]').getAttribute('data-teinte') === 'naturels', 'onglet Cheveux : « Rien » + 22 coiffures, 12 couleurs (« Naturels » choisi)');
+  await page.locator('.pe-piece[data-piece="long"]').click(); await W(300);
+  const fillH = (sel) => page.locator(`${sel} [data-piece="cheveux:long"] path`).evaluateAll((l) => l.map((p) => p.getAttribute('fill')));
+  const nat = await fillH('.pe-perso');
+  check(nat[0] === '#000' && nat.length === 2 && /^#[0-9a-f]{6}$/.test(nat[1]) && nat[1] !== '#d0612a', 'il porte les cheveux longs, dans la couleur du dessin, contour noir', nat);
+  await page.locator('.pe-teinte[data-teinte="roux"]').click(); await W(300);
+  const roux = await fillH('.pe-perso'), rouxMini = await fillH('.pe-piece[data-piece="long"]');
+  check(roux.includes('#d0612a') && roux[0] === '#000' && rouxMini.includes('#d0612a'), 'cheveux roux : la coiffure et sa vignette changent de couleur, le contour reste noir', roux);
+  check(await page.locator('.pe-piece[data-piece="queue"] [data-piece="cheveux:queue"] path[fill="#d0612a"]').count() === 1, 'les autres vignettes aussi');
   await page.locator('.pe-onglet[data-onglet="tete"]').click(); await W(300);
   check(await page.locator('.pe-piece').count() === 12 && await page.locator('.pe-piece[aria-pressed="true"]').getAttribute('aria-label') === 'Rien', 'onglet Tête : « Rien » + 11 pièces, « Rien » choisi');
   check(await page.locator('.pe-piece[data-piece="casquette"] [data-piece="tete:casquette"]').count() === 1, 'chaque petite tête porte sa pièce');
@@ -93,7 +104,7 @@ run(async () => {
   check(!(await porte('.pe-perso', 'tete:casquette')) && await porte('.pe-perso', 'barbe:moustache') === 1, '« Rien » retire la casquette, la moustache reste');
   await page.locator('.pe-piece[data-piece="chapeau"]').click(); await W(300);
   const garde = await page.evaluate(() => JSON.parse(localStorage.getItem('ambiance:perso')));
-  check(JSON.stringify(garde, Object.keys(garde).sort()) === '{"barbe":"moustache","couleur":"ciel","tete":"chapeau","yeux":"heureux"}', 'pièces gardées (clé « perso »)', garde);
+  check(JSON.stringify(garde, Object.keys(garde).sort()) === '{"barbe":"moustache","cheveux":"long","couleur":"ciel","teinte":"roux","tete":"chapeau","yeux":"heureux"}', 'pièces gardées (clé « perso »)', garde);
   const okBas = await page.locator('.pe-ok').boundingBox();
   check(okBas && okBas.y + okBas.height <= 664 && await page.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight + 1), 'onglet des pièces : tout tient encore dans l\'écran', okBas);
   await shot(page, 'perso-pieces');
