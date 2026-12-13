@@ -78,10 +78,10 @@ export function podium(list, { live = false } = {}) {
         h('span', { class: 'pod-medal' }, String(p.rank)),
         h('b', { class: 'pod-score' }, live ? String(p.label ?? p.score) : p.label != null ? '' : '0')));
     if (perso) avecPerso((m) => {
-      const vraie = m.couleurPerso(m.nettoyerPerso(p.perso).couleur);
+      // Le gagnant pas encore dévoilé est une silhouette grise sans ses pièces (elles le trahiraient).
       const cache = st.classList.contains('win') && !st.classList.contains('shown');
-      const pa = m.creerPerso({ couleur: cache ? SILHOUETTE : vraie, vivant: !lite });
-      pa.vraie = vraie;
+      const pa = m.creerPerso(cache ? { couleur: SILHOUETTE, vivant: !lite } : { perso: p.perso, vivant: !lite });
+      pa.reglages = p.perso;
       perso.prepend(pa.el);
       PERSOS.set(st, pa);
     });
@@ -89,7 +89,7 @@ export function podium(list, { live = false } = {}) {
   });
   const rows = rest.map((p, i) => {
     const tete = avec ? h('span', { class: 'pod-tete', 'aria-hidden': 'true' }) : null;
-    if (tete) avecPerso((m) => tete.append(m.creerPerso({ couleur: m.couleurPerso(m.nettoyerPerso(p.perso).couleur), tete: true, saut: false, toucher: false, vivant: false }).el));
+    if (tete) avecPerso((m) => tete.append(m.creerPerso({ perso: p.perso, tete: true, saut: false, toucher: false, vivant: false }).el));
     return h('div', { class: 'score-row' + (p.me ? ' me' : ''), 'data-at': reveal + 650 + Math.min(i, 12) * 90 },
       h('span', null, `${rankOf(p)}.`), tete, h('span', { class: 'n' }, p.me ? `${p.name} (toi)` : p.name), h('span', { class: 's' }, String(p.label ?? p.score)));
   });
@@ -185,9 +185,9 @@ function apply(el, e, still) {
       st.classList.add('shown');
       const late = still && e - showAt > 150;
       if (late) st.classList.add('still-who');
-      // Personnage : le gagnant prend sa couleur ; les autres sautent en arrivant sur leur marche.
+      // Personnage : le gagnant prend sa couleur et ses pièces ; les autres sautent en arrivant sur leur marche.
       const pa = PERSOS.get(st);
-      if (pa && win) pa.couleur(pa.vraie);
+      if (pa && win) pa.habiller(pa.reglages);
       else if (pa && !late) pa.sauter();
     }
     // Le gagnant saute de joie (SAUTS fois) ; un podium refait en cours de route continue là où en sont les sauts.

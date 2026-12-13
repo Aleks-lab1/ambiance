@@ -67,6 +67,7 @@ et sort avec le code 1 en cas d'échec.
 | `online/tele-secrets.test.cjs` | Pour les 61 jeux (et plusieurs étapes des 55 écrans spéciaux) : la télé ne reçoit aucun texte visible seulement par certains joueurs ; les jeux sans écran spécial n'envoient que « partie finie ou non ». |
 | `online/reprise-jeux.test.cjs` | Chacun des 61 jeux en ligne est enregistré puis rechargé comme chez l'hôte : chaque joueur voit la même chose ; le Quiz repris enchaîne les questions. |
 | `unit/sauvegarde.test.mjs` | `js/online/save.js` : Set/Map conservés, fonctions refusées, minuteurs décalés, texte du bandeau « Reprendre ». |
+| `unit/perso.test.mjs` | Personnage des joueurs (sans navigateur) : réglages nettoyés (couleur et pièces connues seulement), `clePerso`, liste des pièces (`js/perso-choix.js`) et dessins des 39 pièces (`js/perso-pieces.js` : boîte, couleurs, tracés). |
 | `unit/accueil.test.mjs` | `js/finder.js` : nombre de joueurs de chaque jeu, filtre « On est combien ? », recherche (accents, « dés »), tirage au hasard. |
 | `relay/absence.test.cjs` | L'hôte quitte l'appli 25 s en plein Quiz (page qui dort + connexions au relais coupées, `broker.kill`) : « Alice a quitté l'appli un instant… », puis retour sans aucun « s'est déconnecté », 3 joueurs toujours là, même question, minuteur en pause ; les joueurs perdent leur serveur relais et reviennent seuls ; page de l'hôte rechargée → la partie reprend sans « Reprendre ». |
 | `relay/relay-real.manual.cjs` | **Manuel**, avec Internet : les vrais serveurs relais publics. Pas lancé par `run-all`. |

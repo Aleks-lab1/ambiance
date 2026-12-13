@@ -24,7 +24,8 @@ async function tvSim({ width = 1280, height = 720 } = {}) {
     const ids = ['A', 'B', 'C', 'D', 'E', 'F'].slice(0, n);
     const names = { A: 'Alice', B: 'Bob', C: 'Chloé', D: 'David', E: 'Emma', F: 'Farid' };
     const persos = { A: 'vert', B: 'ciel', C: 'jaune', D: 'rose', E: 'violet', F: 'orange' }; // comme mp.cjs
-    const room = { host: 'A', code: 'ABCD', tvHost: true, players: ids.map((pid) => ({ pid, name: names[pid], score: 0, on: true, perso: { couleur: persos[pid] } })) };
+    const PIECES_SIM = { B: { tete: 'casquette' }, C: { yeux: 'heureux', barbe: 'moustache' } }; // pièces du personnage, comme mp.cjs
+    const room = { host: 'A', code: 'ABCD', tvHost: true, players: ids.map((pid) => ({ pid, name: names[pid], score: 0, on: true, perso: { couleur: persos[pid], ...PIECES_SIM[pid] } })) };
     const H = { G, room, s: null, log: [] };
     // Comme Host.relay : la télé ne reçoit ce qui est relayé que si le module a tvRelay (ex. réactions du Téléphone dessiné).
     const api = { now: () => Date.now(), relay(op) { if (G.tvRelay) queueMicrotask(() => { try { H.ui.onDraw(op); } catch (e) { H.log.push('DRAW ' + e.message); } }); }, sendTo() {}, toastAll() {} };

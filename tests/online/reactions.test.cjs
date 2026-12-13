@@ -24,6 +24,7 @@ run(async () => {
     window.__tourVu = window.__tourVu || [];
     if (!window.__tourVu.includes(svg)) window.__tourVu.push(svg);
     return { couleur: svg.querySelector('.perso-couleur').getAttribute('fill'), n: window.__tourVu.indexOf(svg),
+      pieces: [...svg.querySelectorAll('[data-piece]')].map((g) => g.dataset.piece).filter((x) => x !== 'triste').sort().join(),
       triste: +svg.dataset.triste || 0, joie: +svg.dataset.joie || 0, badge: !!document.querySelector('.tv-turn-perso .e svg, .tv-turn-perso .e') };
   });
 
@@ -35,6 +36,11 @@ run(async () => {
   check(tr && tr.couleur === COUL[cur], 'à qui le tour : le personnage du joueur, à sa couleur', [cur, tr]);
   check(tr && tr.badge, 'à qui le tour : l\'emoji du jeu en pastille à ses pieds');
   check(await t.fits(), 'tout tient dans l\'écran avec le personnage');
+  // Pièces du personnage (tv-sim.cjs : Bob en casquette, Chloé avec des yeux heureux et une moustache).
+  const PIECES = { A: '', B: 'tete:casquette', C: 'barbe:moustache,yeux:heureux' };
+  check(tr && tr.pieces === PIECES[cur], 'à qui le tour : le personnage porte ses pièces', [cur, tr && tr.pieces]);
+  const teteBob = await t.get(() => [...document.querySelectorAll('.tv-row')].find((r) => r.querySelector('.nm').textContent === 'Bob')?.querySelector('.tv-tete [data-piece="tete:casquette"]') != null);
+  check(teteBob, 'classement : la tête de Bob porte sa casquette');
   const target = await S('target');
   const bonne = target.replace(/[^a-z]/g, '')[0].toUpperCase();
   const mauvaise = [...'WXZKJQYVBH'].find((k) => !target.includes(k.toLowerCase()));

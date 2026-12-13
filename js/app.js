@@ -345,9 +345,9 @@ let homeInstallRefresh = null;
 function persoBtn() {
   const btn = h('button', { class: 'icon-btn perso-btn', 'aria-label': 'Ton personnage', title: 'Ton personnage', onclick: () => { sfx.unlock(); sfx.pop(); openScreen('perso'); } });
   // Le dessin arrive avec son module (petit : ≈ 3 Ko) ; il cligne des yeux, sauf en mode allégé.
-  import('./perso.js').then(({ creerPerso, couleurPerso, lirePerso }) => {
+  import('./perso.js').then(({ creerPerso, lirePerso }) => {
     const lite = document.documentElement.classList.contains('lite');
-    btn.append(creerPerso({ couleur: couleurPerso(lirePerso().couleur), tete: true, saut: false, toucher: false, vivant: !lite }).el);
+    btn.append(creerPerso({ perso: lirePerso(), tete: true, saut: false, toucher: false, vivant: !lite }).el);
   }).catch(() => {});
   return btn;
 }

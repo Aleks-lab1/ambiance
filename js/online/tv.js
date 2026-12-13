@@ -9,7 +9,7 @@ import { gameColors } from '../themes.js';
 import { onlineGame } from './catalogue.js';
 import { tvEnd, reactionTour } from './kit.js';
 import { loadCss } from '../css.js';
-import { creerPerso, couleurPerso, nettoyerPerso } from '../perso.js';
+import { creerPerso, clePerso, chargerPieces } from '../perso.js';
 import { creerBande } from '../perso-bande.js';
 
 /**
@@ -19,6 +19,7 @@ import { creerBande } from '../perso-bande.js';
 export function createTvUi(root, g) {
   loadCss('jeux', 'tele'); // déjà chargées par l'ouverture de l'écran Online / TV Mode (js/app.js), sauf dans les tests
   document.body.classList.add('tv-mode');
+  chargerPieces().catch(() => {}); // pièces des personnages : prêtes avant l'arrivée des joueurs
   const title = h('div', { class: 'tv-title' });
   const code = h('div', { class: 'tv-code' });
   const qr = h('div', { class: 'tv-qr', 'aria-hidden': 'true' });
@@ -153,18 +154,17 @@ export function createTvUi(root, g) {
     }
   }
 
-  // Petite tête du personnage d'un joueur (gardée : refaite seulement si sa couleur change). Immobile au repos : elle ne
-  // bouge que pour réagir (mode repos de creerPerso), rien en mode allégé.
+  // Petite tête du personnage d'un joueur (gardée : rhabillée si sa couleur ou ses pièces changent). Immobile au repos :
+  // elle ne bouge que pour réagir (mode repos de creerPerso), rien en mode allégé.
   function tete(p) {
-    const coul = nettoyerPerso(p.perso).couleur;
+    const habit = clePerso(p.perso);
     let t = tetes.get(p.pid);
-    if (!t || t.couleur !== coul) {
-      if (t) t.perso.destroy();
+    if (!t) {
       const lite = document.documentElement.classList.contains('lite');
-      const perso = creerPerso({ couleur: couleurPerso(coul), tete: true, saut: false, toucher: false, vivant: !lite, repos: true });
-      t = { couleur: coul, perso, dort: false, el: h('span', { class: 'tv-tete', 'aria-hidden': 'true' }, perso.el) };
+      const perso = creerPerso({ perso: p.perso, tete: true, saut: false, toucher: false, vivant: !lite, repos: true });
+      t = { habit, perso, dort: false, el: h('span', { class: 'tv-tete', 'aria-hidden': 'true' }, perso.el) };
       tetes.set(p.pid, t);
-    }
+    } else if (t.habit !== habit) { t.habit = habit; t.perso.habiller(p.perso); }
     return t.el;
   }
 

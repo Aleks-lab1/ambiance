@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = 'fe10f5cb40';
+const VERSION = '171f103e33';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-ab26b56804';
@@ -8,7 +8,7 @@ const LIB_CACHE = 'ambiance-3d-6f15fc42f9';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
   "./": "b5038899a656542d",
-  "./css/jeux.css": "fe4fbaedf9cf159f",
+  "./css/jeux.css": "4c970847454e00b9",
   "./css/radeau.css": "f0fb3913b0287db6",
   "./css/style.css": "02eb011af5c6f05e",
   "./css/tele.css": "acffc7c56fca5f4b",
@@ -21,7 +21,7 @@ const ASSETS = {
   "./icons/icon-maskable-512.png": "087a4a21649112ad",
   "./icons/icon.svg": "cc8e85ccc698f341",
   "./index.html": "b5038899a656542d",
-  "./js/app.js": "9db526b098877bf5",
+  "./js/app.js": "9ff1a2739f4a6491",
   "./js/bingo-core.js": "e8af37d29ad3252d",
   "./js/bonmot-core.js": "84d6a873785fd56d",
   "./js/canvas.js": "1f2250f9b192dca1",
@@ -126,7 +126,7 @@ const ASSETS = {
   "./js/online/games.js": "e126707dd0626f83",
   "./js/online/hasard.js": "e0db1d1fdda79d74",
   "./js/online/imposteur.js": "e69ef07c6de8ea04",
-  "./js/online/kit.js": "290cb01b9c7e2cb0",
+  "./js/online/kit.js": "2dd05607c41ae938",
   "./js/online/live.js": "d1e064427134aea1",
   "./js/online/loupmuet.js": "31dfcb2d385efc3b",
   "./js/online/manette.js": "8b105768d165419f",
@@ -138,22 +138,24 @@ const ASSETS = {
   "./js/online/race.js": "b216766f828681a0",
   "./js/online/radeaux.js": "96a27b32f1514412",
   "./js/online/relay.js": "5cac07f5616c5da2",
-  "./js/online/room.js": "5d17bf19f9df38be",
+  "./js/online/room.js": "0ce6369c86430ae1",
   "./js/online/save.js": "9895c36e88684304",
   "./js/online/soiree.js": "95d8caeba4b215e5",
   "./js/online/telephone.js": "ac9aa925d0ec43f3",
   "./js/online/tour.js": "d3e83a26f5804722",
-  "./js/online/tv.js": "0a727147d77cbfbe",
+  "./js/online/tv.js": "4fefffb9be381eda",
   "./js/online/unisson.js": "f693914965997b11",
   "./js/online/vote.js": "087e1a934c7a145c",
   "./js/online/write.js": "d19ab091390f24f9",
-  "./js/perso-bande.js": "ab39e5f6ca00885c",
+  "./js/perso-bande.js": "c4edf018df5f6715",
+  "./js/perso-choix.js": "98419e8529e66734",
   "./js/perso-data.js": "366c7e3b377aac23",
-  "./js/perso-ecran.js": "74e45de676b1817c",
-  "./js/perso.js": "0e82b06369006772",
+  "./js/perso-ecran.js": "0b957a76fb045ec4",
+  "./js/perso-pieces.js": "76efeeb016c0a773",
+  "./js/perso.js": "693739044d3c3c13",
   "./js/plateau-core.js": "3d62acbc16cf9d18",
   "./js/players.js": "296022148221adf1",
-  "./js/podium.js": "53267dffe12fdc77",
+  "./js/podium.js": "562fbc8b8fb8fa06",
   "./js/race-core.js": "06b47d8c6d866b99",
   "./js/radeau/audio.js": "8d7df71f1a6f07b3",
   "./js/radeau/chemin.js": "17ef7082f15adc24",

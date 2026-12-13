@@ -20,7 +20,7 @@ run(async () => {
   const tv = await phone({ viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
   await host.goto(URL); await W(host, 500);
   // Personnages : Alice (l'hôte) ciel, Bob vert, Chloé un réglage abîmé (→ rouge, la couleur par défaut).
-  const persos = { Alice: '{"couleur":"ciel"}', Bob: '{"couleur":"vert"}', Chloé: '{"couleur":"noir"}' };
+  const persos = { Alice: '{"couleur":"ciel"}', Bob: '{"couleur":"vert","tete":"casquette","nez":"<b>clown</b>","barbe":"inconnue"}', Chloé: '{"couleur":"noir"}' };
   await host.evaluate((v) => localStorage.setItem('ambiance:perso', v), persos.Alice);
   await host.locator('.mode-card', { hasText: 'Online' }).click(); await W(host, 400);
   await host.getByPlaceholder('Ton prénom').fill('Alice');
@@ -57,6 +57,10 @@ run(async () => {
   check(bon(vus.hôte) && bon(vus.Bob) && bon(vus.télé), 'salon : chaque joueur a son personnage à sa couleur (réglage abîmé de Chloé = rouge), sur les téléphones et à la télé', vus);
   check(await bob.locator('.lobby-players .lp.moi').count() === 1 && /Bob/.test(await bob.locator('.lobby-players .lp.moi').innerText()) && /toi/i.test(await bob.locator('.lobby-players .lp.moi .pb-toi').innerText()), 'salon de Bob : son personnage est marqué « toi »');
   check(await tv.locator('.tv-board .tv-row .tv-tete svg.perso').count() === 3, 'télé : petite tête du personnage de chaque joueur dans la liste de droite');
+  // Pièces : Bob porte sa casquette partout ; ses pièces inventées sont retirées par l'hôte (rien d'autre ne passe).
+  const piecesDe = (p, sel) => p.locator(sel, { hasText: 'Bob' }).first().locator('[data-piece]').evaluateAll((l) => l.map((g) => g.dataset.piece).filter((x) => x !== 'triste').join());
+  const casquettes = [await piecesDe(host, '.lobby-players .lp'), await piecesDe(bob, '.lobby-players .lp'), await piecesDe(tv, '.tv-bubbles .tv-bubble'), await piecesDe(tv, '.tv-board .tv-row')];
+  check(casquettes.every((x) => x === 'tete:casquette'), 'salon : Bob porte sa casquette sur les téléphones, à la télé et dans le classement', casquettes);
   // Un vote met le salon à jour chez tous : les personnages restent les mêmes (leur animation ne repart pas).
   const avant = await host.locator('.lobby-players .lp', { hasText: 'Bob' }).locator('svg.perso').elementHandle();
   const avantTv = await tv.locator('.tv-bubbles .tv-bubble', { hasText: 'Bob' }).locator('svg.perso').elementHandle();

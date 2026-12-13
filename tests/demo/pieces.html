@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pièces du personnage · page de test</title>
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: #2a1d2b;
+      background: linear-gradient(160deg, #fff6ec, #ffe9f1 55%, #eaf4ff); padding: 14px; }
+    h1 { font-size: 20px; margin: 4px 0 10px; }
+    h2 { font-size: 16px; margin: 18px 0 6px; }
+    .grille { display: flex; flex-wrap: wrap; gap: 8px; }
+    figure { margin: 0; width: 92px; text-align: center; font-size: 11px; }
+    figure .perso { width: 92px; height: 200px; display: block; }
+    .tetes figure .perso { width: 70px; height: 70px; margin: 0 auto; border-radius: 50%; background: #fff; }
+    .couleurs { display: flex; gap: 6px; margin-bottom: 6px; }
+    .couleurs button { width: 30px; height: 30px; border-radius: 50%; border: 3px solid #000; background: var(--c); }
+  </style>
+</head>
+<body>
+  <h1>Pièces du personnage</h1>
+  <div class="couleurs" id="couleurs"></div>
+  <div id="tout"></div>
+  <script type="module">
+    // Page de test des pièces (js/perso-pieces.js) : chaque pièce portée par le personnage, en entier et en petite tête.
+    // ?vivant=1 : animés ; #couleur : couleur du corps (ex. #ciel).
+    import { creerPerso, COULEURS_PERSO, PIECES_PERSO, chargerPieces } from '../../js/perso.js';
+    const vivant = new URLSearchParams(location.search).has('vivant');
+    const persos = [];
+    let couleur = location.hash.slice(1) || 'rouge';
+    const tout = document.getElementById('tout');
+    for (const cat of PIECES_PERSO) {
+      tout.insertAdjacentHTML('beforeend', `<h2>${cat.nom}</h2>`);
+      const g = document.createElement('div'); g.className = 'grille'; tout.append(g);
+      const t = document.createElement('div'); t.className = 'grille tetes'; tout.append(t);
+      for (const [id, nom] of [['', 'Sans'], ...cat.pieces]) {
+        for (const [zone, tete] of [[g, false], [t, true]]) {
+          const reglages = { couleur, [cat.id]: id || undefined };
+          const p = creerPerso({ perso: reglages, vivant, toucher: vivant, tete, saut: !tete });
+          persos.push([p, reglages]);
+          const f = document.createElement('figure');
+          f.dataset.piece = cat.id + ':' + id;
+          f.append(p.el);
+          if (!tete) f.append(nom);
+          zone.append(f);
+        }
+      }
+    }
+    const zone = document.getElementById('couleurs');
+    for (const c of COULEURS_PERSO) {
+      const b = document.createElement('button');
+      b.style.setProperty('--c', c.c);
+      b.setAttribute('aria-label', c.nom);
+      b.onclick = () => { couleur = c.id; for (const [p, r] of persos) p.habiller({ ...r, couleur: c.id }); };
+      zone.append(b);
+    }
+    window.__pret = chargerPieces().then(() => true);
+  </script>
+</body>
+</html>

@@ -1350,13 +1350,13 @@ html.loc-lock, html.loc-lock body { overflow: hidden; }
 .pick-tile.arrive { animation: pop .4s ease; }
 @media (prefers-reduced-motion: reduce) { .sal-av.pop, .pick-tile.arrive { animation: none; } }
 
-/* ---------- Ton personnage (#/perso, js/perso-ecran.js) : le grand personnage, son prénom et sa couleur ---------- */
+/* ---------- Ton personnage (#/perso, js/perso-ecran.js) : le grand personnage, son prénom, sa couleur et ses pièces ---------- */
 .pe-scene { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .pe-scene::before { /* petit halo de lumière derrière lui */
   content: ''; position: absolute; left: 50%; top: 44%; width: min(84vw, 360px); aspect-ratio: 1; translate: -50% -50%;
   border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 255, 255, .3), rgba(255, 255, 255, 0)); pointer-events: none;
 }
-.pe-perso { position: relative; height: clamp(160px, 28dvh, 320px); aspect-ratio: 74 / 218; }
+.pe-perso { position: relative; height: clamp(120px, 23dvh, 320px); aspect-ratio: 74 / 218; }
 .pe-perso .perso { display: block; width: 100%; height: 100%; touch-action: manipulation; }
 .pe-nom {
   position: relative; max-width: 90%; padding: 4px 20px 5px; border-radius: 999px; background: #fff; color: #1d1230;
@@ -1364,7 +1364,7 @@ html.loc-lock, html.loc-lock body { overflow: hidden; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; rotate: -2deg; box-shadow: 0 4px 0 rgba(28, 8, 64, .25);
 }
 .pe-nom.vide { color: #8f86a6; }
-.pe-panel { display: flex; flex-direction: column; gap: 12px; }
+.pe-panel { display: flex; flex-direction: column; gap: 10px; }
 .pe-titre { font-weight: 600; font-size: 14px; color: var(--muted); }
 .pe-couleurs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; justify-items: center; }
 .pe-coul {
@@ -1374,3 +1374,20 @@ html.loc-lock, html.loc-lock body { overflow: hidden; }
 .pe-coul[aria-pressed="true"] { outline: 3.5px solid #fff; outline-offset: 3px; transform: scale(1.1); }
 .pe-coul:active { transform: scale(.9); }
 .pe-ok { font-size: 18px; }
+/* Onglets (Couleur, Yeux, Tête, Barbe, Oreilles) et rangée de petites têtes, sur deux lignes, qui défile de côté. */
+.pe-onglets button { padding: 8px 2px; font-size: 13.5px; min-width: 0; }
+.pe-contenu { min-height: 122px; display: flex; flex-direction: column; justify-content: center; }
+.pe-pieces {
+  display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, 56px); grid-auto-columns: 56px; gap: 8px 10px;
+  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 3px 4px 5px; margin: 0 -4px;
+  scroll-snap-type: x proximity;
+}
+.pe-pieces::-webkit-scrollbar { display: none; }
+.pe-piece {
+  padding: 0; border-radius: 50%; border: 3px solid rgba(28, 8, 64, .12); background: #fff; overflow: hidden; cursor: pointer;
+  scroll-snap-align: start; transition: transform .18s cubic-bezier(.3, 1.6, .5, 1);
+}
+.pe-piece .perso { display: block; width: 100%; height: 100%; pointer-events: none; }
+.pe-piece[aria-pressed="true"] { border-color: #000; box-shadow: 0 0 0 3px #fff; transform: scale(1.04); }
+.pe-piece:active { transform: scale(.9); }
+.pe-piece[data-piece="aucune"] { background: #f1edf7; }

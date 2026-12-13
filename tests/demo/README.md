@@ -9,6 +9,7 @@ l'appli ni dans le service worker (`tests/` est exclu par `scripts/gen-sw.mjs`).
 | `tele.html` | L'écran télé de l'appli (`createTvUi` de `js/online/tv.js`) qui affiche la vue télé reçue du cadre parent. Seul le Bon Mot y est branché (`cat.onlineGame` de `js/online/catalogue.js`), pas tout le catalogue. |
 | `local.html` | Le Bon Mot sur un seul téléphone (`start` de `js/games/bonmot.js`), lancé comme le fait `openScreen` d'`app.js`, sans le reste de l'appli. « Créer une partie » demande au cadre parent l'onglet en ligne. |
 | `perso.html` | Personnage des joueurs (`js/perso.js`) : il saute quand on le touche, suit le doigt des yeux, choix de la couleur, et comparaison avec l'image d'origine (`scripts/perso/entier.webp`). |
+| `pieces.html` | Toutes les pièces du personnage (`js/perso-pieces.js`) portées par un personnage, en entier et en petite tête ; boutons de couleur ; `?vivant=1` = animés, `#ciel` = couleur au départ. |
 | `lanceur.html` | Page d'accueil du **lien de test privé** (artifact claude.ai) : onglets « En ligne + télé » (téléphone + télé côte à côte, il relaie la vue télé du téléphone vers `tele.html`) et « Sur un seul téléphone » (`local.html`). |
 
 La police Fredoka vient de Google Fonts dans ces pages (le dossier `fonts/` n'est pas publié dans le lien).

@@ -3,7 +3,7 @@ import { h, norm, setText } from '../ui.js';
 import { podium } from '../common.js';
 import { sfx } from '../sfx.js';
 import { makeDeck } from '../store.js';
-import { creerPerso, couleurPerso, nettoyerPerso } from '../perso.js';
+import { creerPerso, clePerso } from '../perso.js';
 
 const DECKS = new WeakMap();
 /**
@@ -155,16 +155,16 @@ export function tvTurn(emoji, who, sub = '', joueur = null) {
 // l'emoji du jeu en pastille à ses pieds. Beaucoup d'écrans refont tvTurn à chaque mise à jour : tant que c'est le tour
 // du même joueur, c'est le même personnage qui est remis en place (il ne repart pas de zéro) ; un nouveau joueur
 // arrive en sautant. Il réagit comme sa tête du classement (reactionTour, appelé par tv.js).
-let tour = null; // { pid, couleur, perso, el }
+let tour = null; // { pid, habit, perso, el }
 function persoTour(joueur, emoji) {
-  const couleur = nettoyerPerso(joueur.perso).couleur;
-  if (!tour || tour.pid !== joueur.pid || tour.couleur !== couleur || !tour.el.isConnected) {
+  const habit = clePerso(joueur.perso); // couleur et pièces
+  if (!tour || tour.pid !== joueur.pid || !tour.el.isConnected) {
     const lite = document.documentElement.classList.contains('lite');
-    const perso = creerPerso({ couleur: couleurPerso(couleur), toucher: false, vivant: !lite });
+    const perso = creerPerso({ perso: joueur.perso, toucher: false, vivant: !lite });
     const neuf = !tour || tour.pid !== joueur.pid;
-    tour = { pid: joueur.pid, couleur, perso, el: perso.el };
+    tour = { pid: joueur.pid, habit, perso, el: perso.el };
     if (neuf) setTimeout(() => { if (tour && tour.perso === perso) perso.sauter(); }, 280);
-  }
+  } else if (tour.habit !== habit) { tour.habit = habit; tour.perso.habiller(joueur.perso); }
   return h('span', { class: 'tv-turn-perso' }, tour.el, h('span', { class: 'e' }, emoji));
 }
 

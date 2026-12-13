@@ -1,0 +1,349 @@
+# Personnage des joueurs : décalque les pièces dessinées par l'utilisateur (yeux, barbes, chapeaux… faits avec ChatGPT,
+# dans scripts/perso/) en courbes nettes, sans rien redessiner, et cherche leur place sur le personnage.
+#   python3 -I scripts/gen-pieces.py [id…]  (≈ 3 min ; Pillow et numpy, déjà installés ; avec des ids : essai, rien n'est écrit)
+# Chaque planche va par deux : les pièces seules (fond transparent) et, au même endroit, le personnage qui les porte.
+# - Place : le personnage de la planche « portée » est recalé sur le dessin entier (entier.webp) en comparant le rouge
+#   du corps hors de la pièce (échelle en largeur et en hauteur, position) ; la pièce suit le même recalage.
+# - Couleurs : contour noir = toute la silhouette de la pièce ; par-dessus, chaque couleur (regroupées, la texture
+#   d'aquarelle est lissée) ; les parties à moitié transparentes (barbe de 3 jours, duvet) en dessous, transparentes.
+#   Une couleur égale au rouge du corps prend la couleur du joueur (« j »), les autres rouges de la même pièce une
+#   nuance plus sombre ou plus claire de sa couleur (« j0.62 »).
+# - Devant ou derrière les yeux : d'après le dessin porté (les yeux passent-ils devant la pièce ?).
+# Écrit js/perso-pieces.js (les dessins, chargés à la demande) et js/perso-choix.js (la liste des pièces, petit).
+import os, sys, json, math, importlib.util
+import numpy as np
+from PIL import Image, ImageFilter
+
+sys.dont_write_bytecode = True  # pas de scripts/__pycache__ en chargeant gen-perso.py
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+spec = importlib.util.spec_from_file_location('genperso', os.path.join(ROOT, 'scripts', 'gen-perso.py'))
+G = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(G)
+
+SRC = os.path.join(ROOT, 'scripts', 'perso')
+OUT = os.path.join(ROOT, 'js', 'perso-pieces.js')
+OUT_CHOIX = os.path.join(ROOT, 'js', 'perso-choix.js')
+OX, OY, K = G.OX, G.OY, G.K  # repère du personnage (voir gen-perso.py)
+R = 4  # réduction pendant la recherche des placements
+ROUGE_CORPS = None  # lu dans perso-data.js
+
+# Planches : (pièces seules, personnage qui les porte, colonnes, rangées, pièces dans l'ordre de lecture).
+# Pièce : (catégorie, id, nom) ; None = case vide.
+OEIL = 'yeux'
+PLANCHES = [
+    ('yeux.webp', 'yeux-portes.webp', [0, 500, 1000, 1500], [0, 336, 670, 1003, 1336, 1670, 2000], [
+        (OEIL, 'fatigue', 'Fatigué'), (OEIL, 'blase', 'Blasé'), (OEIL, 'sceptique', 'Sceptique'),
+        (OEIL, 'coin', 'En coin'), (OEIL, 'colere', 'En colère'), (OEIL, 'triste', 'Triste'),
+        (OEIL, 'inquiet', 'Inquiet'), (OEIL, 'injecte', 'Injecté'), (OEIL, 'ronds', 'Tout ronds'),
+        (OEIL, 'emu', 'Ému'), (OEIL, 'clin', 'Clin d\'œil'), (OEIL, 'peur', 'Effrayé'),
+        (OEIL, 'ennui', 'Ennuyé'), (OEIL, 'ko', 'K.-O.'), (OEIL, 'fou', 'Loufoque'),
+        (OEIL, 'mefiant', 'Méfiant'), (OEIL, 'mechant', 'Méchant'), (OEIL, 'heureux', 'Heureux'),
+    ]),
+    ('barbes.webp', 'barbes-portees.webp', [0, 750, 1500], [0, 672, 1340, 2000], [
+        ('barbe', 'moustache', 'Moustache'), ('barbe', 'bouc', 'Bouc'),
+        ('barbe', 'troisjours', 'Barbe de 3 jours'), ('barbe', 'taillee', 'Barbe taillée'),
+        ('barbe', 'grande', 'Grande barbe'), ('barbe', 'duvet', 'Duvet'),
+    ]),
+    ('tetes.webp', 'tetes-portees.webp', [0, 400, 750, 1130, 1500], [0, 520, 1003, 1510], [
+        ('tete', 'chapeau', 'Chapeau'), ('tete', 'casquette', 'Casquette'), ('tete', 'bonnet', 'Bonnet'), ('tete', 'bandana', 'Bandana'),
+        ('tete', 'bandeau', 'Bandeau'), ('tete', 'moto', 'Casque de moto'), ('oreilles', 'casque', 'Casque audio'), ('oreilles', 'ecouteurs', 'Écouteurs'),
+        ('oreilles', 'boucles', 'Boucles d\'oreilles'), ('tete', 'heaume', 'Heaume'), ('tete', 'tricorne', 'Tricorne'), ('tete', 'aureole', 'Auréole'),
+    ]),
+    ('tetes.webp', 'tetes-portees.webp', [0, 1500], [1510, 2000], [('tete', 'cornes', 'Cornes')]),
+    ('barbe-rouge.webp', 'barbe-rouge-portee.webp', [0, 1500], [0, 2000], [('barbe', 'touffue', 'Barbe touffue')]),
+    ('chapeau-fete.webp', 'chapeau-fete-porte.webp', [0, 1500], [0, 2000], [('tete', 'fete', 'Chapeau de fête')]),
+]
+CATEGORIES = [('yeux', 'Yeux'), ('tete', 'Tête'), ('barbe', 'Barbe'), ('oreilles', 'Oreilles')]
+
+
+def load(path):
+    return np.asarray(Image.open(os.path.join(SRC, path)).convert('RGBA')).astype(np.float64) / 255.0
+
+
+def rouge(X):
+    return ((X[..., 0] > 0.7) & (X[..., 1] < 0.5) & (X[..., 2] < 0.5) & (X[..., 3] > 0.5)) * 1.0
+
+
+def shift(m, dy, dx):
+    out = np.zeros_like(m)
+    H, W = m.shape
+    out[max(0, dy):H + min(0, dy), max(0, dx):W + min(0, dx)] = m[max(0, -dy):H + min(0, -dy), max(0, -dx):W + min(0, -dx)]
+    return out
+
+
+def dilate(m, r):
+    out = m.copy()
+    for dy in range(-r, r + 1):
+        for dx in range(-r, r + 1):
+            if dx * dx + dy * dy <= r * r: out = np.maximum(out, shift(m, dy, dx))
+    return out
+
+
+def erode(m, r):
+    return 1 - dilate(1 - m, r)
+
+
+def reduit(m, shape, x0, y0):
+    """Masque d'une case (x0, y0 = son coin sur la planche) posé sur le haut du dessin entier (shape, déjà réduit R
+    fois), selon T = (sx, sy, tx, ty) : planche -> entier."""
+    im = Image.fromarray((np.clip(m, 0, 1) * 255).astype(np.uint8))
+    def f(T):
+        sx, sy, tx, ty = T
+        coef = (R / sx, 0, -tx / sx - x0, 0, R / sy, -ty / sy - y0)
+        return np.asarray(im.transform((shape[1], shape[0]), Image.AFFINE, coef, resample=Image.BILINEAR)) / 255.0
+    return f
+
+
+def case(C, box, marge=24):
+    """La case réduite au dessin qu'elle contient (plus une marge)."""
+    x0, y0, x1, y1 = box
+    ys, xs = np.nonzero(C[y0:y1, x0:x1, 3] > 0.05)
+    return (max(x0, x0 + xs.min() - marge), max(y0, y0 + ys.min() - marge), min(x1, x0 + xs.max() + marge), min(y1, y0 + ys.max() + marge))
+
+
+def recaler(C, P, box, Fr, roiF, echelle=None):
+    """Recalage (sx, sy, tx, ty) du personnage de la case box (planche portée) sur le dessin entier : planche -> entier.
+    echelle = (sx, sy) donnée : seule la position est cherchée."""
+    x0, y0, x1, y1 = box
+    Pc, Cc = P[y0:y1, x0:x1], C[y0:y1, x0:x1]
+    piece = dilate((Pc[..., 3] > 0.3) * 1.0, 6)
+    corps = rouge(Cc) * (1 - piece)
+    petit = lambda m: np.asarray(Image.fromarray((m * 255).astype(np.uint8)).resize((Fr.shape[1] // R, Fr.shape[0] // R), Image.BILINEAR)) / 255.0
+    haut = int(np.nonzero(roiF.any(axis=1))[0].max()) // R + 1  # seulement la tête et le haut du corps
+    Fs, roi = petit(Fr)[:haut], petit(roiF)[:haut]
+    wc, wp = reduit(corps, Fs.shape, x0, y0), reduit(piece, Fs.shape, x0, y0)
+    # départ : bas du rouge et largeur du rouge dans le bas du corps (jamais caché par une pièce)
+    def bas_larg(m, dx=0, dy=0):
+        ys, xs = np.nonzero(m > 0.5)
+        yb = ys.max()
+        sel = (ys > yb - (yb - ys.min()) * 0.35) & (ys < yb - (yb - ys.min()) * 0.1)
+        return yb + dy, xs[sel].min() + dx, xs[sel].max() + dx
+    ybF, xaF, xbF = bas_larg(Fr)
+    ybC, xaC, xbC = bas_larg(corps, x0, y0)
+    s0 = (xbF - xaF) / max(1, xbC - xaC)
+    T0 = [s0, s0, (xaF + xbF) / 2 - s0 * (xaC + xbC) / 2, ybF - s0 * ybC]
+
+    def cout(T):
+        if T[0] <= 0 or T[1] <= 0: return 1
+        v = (1 - wp(T)) * roi  # comparé partout dans la tête et le haut du corps, sauf sous la pièce
+        a, b = wc(T) * v, Fs * v
+        return -np.minimum(a, b).sum() / (np.maximum(a, b).sum() + 1e-9)
+    if echelle:
+        sx, sy = echelle
+        T0 = [(xaF + xbF) / 2 - sx * (xaC + xbC) / 2, ybF - sy * ybC]
+        f = lambda q: cout([sx, sy, *q])
+        q, v = G.nelder(f, T0, [20, 20], 120)
+        q, v = G.nelder(f, q, [4, 4], 120)
+        return [sx, sy, *q.tolist()], v
+    q, v = G.nelder(cout, T0, [s0 * 0.04, s0 * 0.04, 20, 20], 150)
+    q, v = G.nelder(cout, q, [s0 * 0.01, s0 * 0.01, 5, 5], 150)
+    return q.tolist(), v
+
+
+def kmeans(X, k, it=25, seed=7):
+    rng = np.random.default_rng(seed)
+    c = [X[rng.integers(len(X))]]
+    for _ in range(1, k):
+        d = np.min(((X[:, None, :] - np.array(c)[None]) ** 2).sum(-1), axis=1)
+        c.append(X[rng.choice(len(X), p=d / d.sum())] if d.sum() > 0 else X[rng.integers(len(X))])
+    c = np.array(c)
+    for _ in range(it):
+        lab = np.argmin(((X[:, None, :] - c[None]) ** 2).sum(-1), axis=1)
+        for j in range(k):
+            if (lab == j).any(): c[j] = X[lab == j].mean(axis=0)
+    return c, lab
+
+
+def regrouper(X, k=8, seuil=0.17):
+    """Couleurs d'une pièce : k-moyennes, puis couleurs proches réunies. Renvoie (centres, étiquettes)."""
+    n = len(X)
+    sub = X[np.random.default_rng(3).choice(n, min(n, 20000), replace=False)]
+    c, _ = kmeans(sub, min(k, len(sub)))
+    while True:
+        d = np.sqrt(((c[:, None] - c[None]) ** 2).sum(-1)) + np.eye(len(c)) * 9
+        i, j = np.unravel_index(np.argmin(d), d.shape)
+        if d[i, j] > seuil: break
+        c = np.delete(c, j, axis=0); c[i] = c[i]  # le centre i reste, recalculé plus bas
+        lab = np.argmin(((sub[:, None, :] - c[None]) ** 2).sum(-1), axis=1)
+        c = np.array([sub[lab == q].mean(axis=0) if (lab == q).any() else c[q] for q in range(len(c))])
+    lab = np.argmin(((X[:, None, :] - c[None]) ** 2).sum(-1), axis=1)
+    return c, lab
+
+
+def hexa(c):
+    return '#%02x%02x%02x' % tuple(int(round(min(1, max(0, v)) * 255)) for v in c[:3])
+
+
+def hsl(c):
+    r, g, b = c[:3]; mx, mn = max(r, g, b), min(r, g, b); l = (mx + mn) / 2
+    if mx == mn: return 0, 0, l
+    d = mx - mn; s = d / (2 - mx - mn) if l > 0.5 else d / (mx + mn)
+    h = ((g - b) / d + (6 if g < b else 0)) if mx == r else ((b - r) / d + 2) if mx == g else ((r - g) / d + 4)
+    return h * 60, s, l
+
+
+def boucles(f, aire_min):
+    """Contours d'un masque (lissé) : toutes les boucles assez grandes (trous compris)."""
+    return [p for p in G.contours(G.blur(f, 0.7)) if abs(G.area(p)) >= aire_min]
+
+
+def decalquer(loops, T, pas, err, sigma, x0=0, y0=0):
+    sx, sy, tx, ty = T
+    vers = lambda p: ((sx * (p[0] + x0) + tx - OX) / K, (sy * (p[1] + y0) + ty - OY) / K)
+    out = ''
+    for lp in loops:
+        sm = G.smooth_loop(lp, sigma) if len(lp) > 8 else lp
+        curves = G.fit_closed(sm, err, pas)
+        out += G.chemin(curves, vers)
+    return out
+
+
+def calques(P, box, T, fine):
+    """Les calques d'une pièce : [{ d, c, o? }] du dessous au dessus."""
+    x0, y0, x1, y1 = box
+    Pc = P[y0:y1, x0:x1]
+    a = Pc[..., 3].copy()
+    rgb = np.asarray(Image.fromarray((Pc[..., :3] * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(3))) / 255.0
+    dec = lambda f: decalquer(boucles(f, amin), T, pas, err, sigma, x0, y0)
+    pas, err, sigma = (1.5, 0.45, 0.8) if fine else (3, 0.6, 1.2)
+    amin = 4 if fine else 40
+    # parties à moitié transparentes (assez épaisses : pas le bord adouci des traits)
+    demi = ((a > 0.12) & (a < 0.78)) * 1.0
+    r = 2 if fine else 4
+    demi = dilate(erode(demi, r), r) * (a > 0.12)
+    out = []
+    if demi.sum() > (30 if fine else 400):
+        sel = demi > 0.5
+        c = np.median(rgb[sel], axis=0); o = float(np.median(a[sel]))
+        d = dec(demi)
+        if d: out.append({'d': d, 'c': hexa(c), 'o': round(o, 2)})
+    # contour : la silhouette opaque de la pièce, en noir
+    plein = a * (1 - dilate(demi, 1))
+    d = dec(plein)
+    if d: out.append({'d': d, 'c': '#000'})
+    # couleurs, par-dessus
+    opaque = (a > 0.78) & (demi < 0.5)
+    X = rgb[opaque]
+    if len(X) == 0: return out
+    cent, lab = regrouper(X)
+    noir = int(np.argmin(cent.max(axis=1)))
+    if cent[noir].max() > 0.22: noir = -1  # pas de noir dans la pièce (rare)
+    labels = np.full(a.shape, -1); labels[opaque] = lab
+    ordre = sorted([j for j in range(len(cent)) if j != noir], key=lambda j: -(labels == j).sum())
+    total = opaque.sum()
+    for j in ordre:
+        m = (labels == j) * 1.0
+        if m.sum() < max(amin * 2, total * 0.004): continue
+        # bande fine et sombre = le bord adouci d'un trait noir, pas une couleur
+        if hsl(cent[j])[2] < 0.42 and erode(m, 1).sum() < 0.35 * m.sum(): continue
+        d = dec(m)
+        if d: out.append({'d': d, 'c': hexa(cent[j]), 'n': int(m.sum())})
+    return out
+
+
+def couleur_joueur(cs, cat):
+    """Les couleurs égales au rouge du corps prennent la couleur du joueur, et les autres rouges de la pièce une nuance.
+    Yeux : les cernes (rouge sombre, la peau autour) prennent une nuance sombre de la couleur du joueur ; le rose et le
+    rouge clair des yeux injectés restent."""
+    rc = np.array([int(ROUGE_CORPS[i:i + 2], 16) / 255 for i in (1, 3, 5)])
+    hc, sc, lc = hsl(rc)
+    if cat == 'yeux':
+        for x in cs:
+            if x['c'] == '#000' or 'o' in x: continue
+            h, s, l = hsl([int(x['c'][i:i + 2], 16) / 255 for i in (1, 3, 5)])
+            if s >= 0.15 and l < 0.56 and min(abs(h - hc), 360 - abs(h - hc)) < 20: x['c'] = 'j%.2f' % (l / lc)
+        return cs
+    proche = lambda c: np.sqrt(((np.array([int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]) - rc) ** 2).sum()) < 0.1
+    fonds = [x for x in cs if 'o' not in x and x['c'] != '#000']
+    if not fonds or not proche(max(fonds, key=lambda x: x.get('n', 0))['c']): return cs  # le rouge du corps doit dominer
+    for x in cs:
+        if x['c'] == '#000' or 'o' in x: continue
+        c = np.array([int(x['c'][i:i + 2], 16) / 255 for i in (1, 3, 5)])
+        h, s, l = hsl(c)
+        if proche(x['c']): x['c'] = 'j'
+        elif s > 0.35 and (min(abs(h - hc), 360 - abs(h - hc)) < 14): x['c'] = 'j%.2f' % (l / lc)
+    return cs
+
+
+def devant(C, P, box):
+    """La pièce passe-t-elle devant les yeux ? Non si, sur le dessin porté, du blanc ou du noir la recouvre."""
+    x0, y0, x1, y1 = box
+    P, C = P[y0:y1, x0:x1], C[y0:y1, x0:x1]
+    p = erode((P[..., 3] > 0.9) * 1.0, 2) > 0.5
+    diff = np.abs(C[..., :3] - P[..., :3]).max(axis=2) > 0.3
+    oeil = (C[..., :3].min(axis=2) > 0.85) | (C[..., :3].max(axis=2) < 0.2)
+    k = (p & diff & oeil).sum() / max(1, p.sum())
+    return k < 0.02, round(float(k), 3)
+
+
+def main():
+    global ROUGE_CORPS
+    data = open(os.path.join(ROOT, 'js', 'perso-data.js')).read()
+    ROUGE_CORPS = data.split('rouge: "')[1][:7]
+    F = load('entier.webp')
+    Fr = rouge(F)
+    roiF = np.zeros(F.shape[:2]); roiF[:1250, :] = 1  # la tête et le haut du corps
+    pieces = {c: {} for c, _ in CATEGORIES}
+    ordre = {c: [] for c, _ in CATEGORIES}
+    rapport = []
+    only = sys.argv[1:]  # ids donnés = essai sur ces pièces seulement, rien n'est écrit
+    for fp, fc, cols, rows, noms in PLANCHES:
+        P, C = load(fp), load(fc)
+        cases = [(cols[i], rows[j], cols[i + 1], rows[j + 1]) for j in range(len(rows) - 1) for i in range(len(cols) - 1)]
+        cases = [(case(C, b), n) for b, n in zip(cases, noms) if n]
+        for b, (cat, pid, libelle) in cases: ordre[cat].append((pid, libelle))
+        # Tous les personnages d'une planche ont la même taille : échelle commune (médiane des cases bien reconnues),
+        # puis seulement la position de chacun.
+        echelle = None
+        if len(cases) > 2:
+            essais = [recaler(C, P, b, Fr, roiF) for b, _ in cases]
+            bons = [T for T, v in essais if v > 0.95] or [T for T, v in essais]
+            echelle = (float(np.median([T[0] for T in bons])), float(np.median([T[1] for T in bons])))
+            print('%s : échelle commune %.3f × %.3f (%d cases sur %d)' % (fc, echelle[0], echelle[1], len(bons), len(cases)), flush=True)
+        for box, (cat, pid, libelle) in cases:
+            if only and pid not in only: continue
+            T, v = recaler(C, P, box, Fr, roiF, echelle)
+            fine = T[0] > 2
+            cs = couleur_joueur(calques(P, box, T, fine), cat)
+            dv, k = devant(C, P, box)
+            x0, y0, x1, y1 = box
+            ys, xs = np.nonzero(P[y0:y1, x0:x1, 3] > 0.3)
+            bx = [(T[0] * (xs.min() + x0) + T[2] - OX) / K, (T[1] * (ys.min() + y0) + T[3] - OY) / K,
+                  (T[0] * (xs.max() + x0) + T[2] - OX) / K, (T[1] * (ys.max() + y0) + T[3] - OY) / K]
+            piece = {'boite': [round(b, 1) for b in bx], 'calques': [{k2: v2 for k2, v2 in c.items() if k2 != 'n'} for c in cs]}
+            if not dv: piece['derriere'] = True
+            if cat == 'yeux':
+                clair = lambda x: len(x) == 7 and x[0] == '#' and hsl([int(x[i:i + 2], 16) / 255 for i in (1, 3, 5)])[2] > 0.75
+                blanc = sum(c.get('n', 0) for c in cs if 'o' not in c and clair(c['c']))
+                piece['cligne'] = blanc > 0.18 * sum(c.get('n', 0) for c in cs)
+            pieces[cat][pid] = piece
+            taille = sum(len(c['d']) for c in cs)
+            rapport.append('%-9s %-11s ressemblance %.1f %%  échelle %.3f × %.3f  %s  %d calques  %5d car.%s' % (
+                cat, pid, 100 * v, T[0], T[1], 'devant' if dv else 'derrière (%.3f)' % k, len(cs), taille,
+                '  ' + ' '.join(c['c'] for c in cs)))
+            print(rapport[-1], flush=True)
+    if only: return
+    lignes = ['// Généré par scripts/gen-pieces.py à partir des dessins de l\'utilisateur (scripts/perso/) : ne pas modifier à la main.',
+              '// Pièces du personnage (repère de js/perso-data.js) : calques du dessous au dessus, d = chemin (règle evenodd),',
+              '// c = couleur (#rrggbb, « j » = couleur du joueur, « j0.62 » = sa couleur plus sombre / plus claire), o = opacité ;',
+              '// boite = [x0, y0, x1, y1] ; derriere = les yeux passent devant ; cligne = yeux ouverts (ils clignent).',
+              'export const PIECES = {']
+    for cat, _ in CATEGORIES:
+        lignes.append('  %s: {' % cat)
+        for pid, _ in ordre[cat]:
+            lignes.append('    %s: %s,' % (pid, json.dumps(pieces[cat][pid], ensure_ascii=False, separators=(',', ':'))))
+        lignes.append('  },')
+    lignes.append('};\n')
+    open(OUT, 'w').write('\n'.join(lignes))
+    choix = ['// Généré par scripts/gen-pieces.py : la liste des pièces du personnage (les dessins sont dans js/perso-pieces.js).',
+             'export const CHOIX = [']
+    for cat, nom in CATEGORIES:
+        choix.append('  { id: %s, nom: %s, pieces: [%s] },' % (json.dumps(cat), json.dumps(nom, ensure_ascii=False), ', '.join(
+            '[%s, %s]' % (json.dumps(p), json.dumps(l, ensure_ascii=False)) for p, l in ordre[cat])))
+    choix.append('];\n')
+    open(OUT_CHOIX, 'w').write('\n'.join(choix))
+    print('écrit :', os.path.relpath(OUT, ROOT), os.path.getsize(OUT), 'octets ;', os.path.relpath(OUT_CHOIX, ROOT))
+
+
+if __name__ == '__main__':
+    main()

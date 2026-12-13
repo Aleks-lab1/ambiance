@@ -1,6 +1,6 @@
 // Personnage des joueurs (js/perso.js, écran « Ton personnage » js/perso-ecran.js) : bouton de l'accueil avec sa tête,
-// prénom et couleur gardés dans le téléphone, saut quand on le touche, regard qui suit le doigt, valeurs abîmées,
-// écran étroit, animations réduites.
+// prénom, couleur et pièces (yeux, tête, barbe, oreilles) gardés dans le téléphone, saut quand on le touche, regard qui
+// suit le doigt, valeurs abîmées, écran étroit, animations réduites.
 const { open, shot } = require('../lib/pw-helper.cjs');
 const { check, wait: W, run } = require('../lib/check.cjs');
 
@@ -29,7 +29,8 @@ run(async () => {
   // Il saute quand on le touche : le corps monte puis retombe.
   const hauteur = () => page.evaluate(() => document.querySelector('.pe-perso .perso > g:nth-of-type(3)').getBoundingClientRect().top);
   const avant = await hauteur();
-  await page.locator('.pe-perso .perso').click({ position: { x: 60, y: 160 } });
+  const cadre = await page.locator('.pe-perso .perso').boundingBox();
+  await page.locator('.pe-perso .perso').click({ position: { x: cadre.width / 2, y: cadre.height * 0.6 } });
   let haut = avant;
   for (let i = 0; i < 12; i++) { await W(40); haut = Math.min(haut, await hauteur()); }
   await W(1400);
@@ -38,7 +39,7 @@ run(async () => {
 
   // Les yeux suivent le doigt (pupille vers le bas à gauche).
   const pupille = () => page.evaluate(() => {
-    const p = document.querySelectorAll('.pe-perso .perso > g:last-of-type path')[2];
+    const p = document.querySelectorAll('.pe-perso .perso .perso-oeil')[1].querySelectorAll('path')[2];
     return p.getAttribute('transform');
   });
   await page.mouse.move(10, 640); await W(500);
@@ -54,13 +55,46 @@ run(async () => {
   await page.locator('.pe-coul[aria-label="Bleu ciel"]').click(); await W(200);
   check(await fill('.pe-perso') === CIEL && await page.locator('.pe-coul[aria-pressed="true"]').getAttribute('aria-label') === 'Bleu ciel', 'une couleur touchée habille le personnage');
   check(await page.evaluate(() => localStorage.getItem('ambiance:perso')) === '{"couleur":"ciel"}', 'couleur gardée (clé « perso »)');
+
+  // Pièces : un onglet par catégorie, une petite tête par pièce ; la pièce touchée est portée et gardée.
+  const onglets = await page.locator('.pe-onglet').allInnerTexts();
+  check(onglets.join(',') === 'Couleur,Yeux,Tête,Barbe,Oreilles' && await page.locator('.pe-onglet[aria-selected="true"]').innerText() === 'Couleur', '5 onglets, « Couleur » ouvert', onglets);
+  await page.locator('.pe-onglet[data-onglet="tete"]').click(); await W(300);
+  check(await page.locator('.pe-piece').count() === 12 && await page.locator('.pe-piece[aria-pressed="true"]').getAttribute('aria-label') === 'Rien', 'onglet Tête : « Rien » + 11 pièces, « Rien » choisi');
+  check(await page.locator('.pe-piece[data-piece="casquette"] [data-piece="tete:casquette"]').count() === 1, 'chaque petite tête porte sa pièce');
+  const porte = (sel, piece) => page.locator(`${sel} .perso [data-piece="${piece}"]`).count();
+  await page.locator('.pe-piece[data-piece="casquette"]').click(); await W(300);
+  check(await porte('.pe-perso', 'tete:casquette') === 1 && await page.locator('.pe-piece[aria-pressed="true"]').getAttribute('data-piece') === 'casquette', 'la casquette touchée : il la porte');
+  const teintes = await page.locator('.pe-perso [data-piece="tete:casquette"] path').evaluateAll((l) => l.map((p) => p.getAttribute('fill')));
+  check(teintes.includes(CIEL), 'la casquette rouge prend la couleur du joueur', teintes);
+  await page.locator('.pe-onglet[data-onglet="yeux"]').click(); await W(300);
+  check(await page.locator('.pe-piece').count() === 19, 'onglet Yeux : « Normaux » + 18 yeux');
+  await page.locator('.pe-piece[aria-label="Heureux"]').click(); await W(300);
+  const yeuxVus = await page.evaluate(() => {
+    const s = document.querySelector('.pe-perso .perso');
+    return { piece: !!s.querySelector('[data-piece="yeux:heureux"]') && s.querySelector('[data-piece="yeux:heureux"]').parentNode.getAttribute('visibility') !== 'hidden', normaux: getComputedStyle(s.querySelector('.perso-oeil path')).visibility };
+  });
+  check(yeuxVus.piece && yeuxVus.normaux === 'hidden', 'les yeux choisis remplacent les yeux du dessin', yeuxVus);
+  await page.locator('.pe-onglet[data-onglet="barbe"]').click(); await W(300);
+  await page.locator('.pe-piece[data-piece="moustache"]').click(); await W(200);
+  await page.locator('.pe-onglet[data-onglet="tete"]').click(); await W(300);
+  check(await page.locator('.pe-piece[data-piece="bonnet"] [data-piece="barbe:moustache"]').count() === 1, 'les petites têtes des autres onglets portent aussi la moustache');
+  await page.locator('.pe-piece[data-piece="aucune"]').click(); await W(300);
+  check(!(await porte('.pe-perso', 'tete:casquette')) && await porte('.pe-perso', 'barbe:moustache') === 1, '« Rien » retire la casquette, la moustache reste');
+  await page.locator('.pe-piece[data-piece="chapeau"]').click(); await W(300);
+  const garde = await page.evaluate(() => JSON.parse(localStorage.getItem('ambiance:perso')));
+  check(JSON.stringify(garde, Object.keys(garde).sort()) === '{"barbe":"moustache","couleur":"ciel","tete":"chapeau","yeux":"heureux"}', 'pièces gardées (clé « perso »)', garde);
+  const okBas = await page.locator('.pe-ok').boundingBox();
+  check(okBas && okBas.y + okBas.height <= 664 && await page.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight + 1), 'onglet des pièces : tout tient encore dans l\'écran', okBas);
+  await shot(page, 'perso-pieces');
   await page.locator('.pe-ok').click();
-  await page.waitForSelector('.home-head .perso-btn .perso'); await W(200);
+  await page.waitForSelector('.home-head .perso-btn .perso'); await W(400);
   check(await page.evaluate(() => location.hash) === '' && await fill('.perso-btn') === CIEL, '« C\'est moi ! » ramène à l\'accueil, sa tête a la nouvelle couleur');
+  check(await porte('.perso-btn', 'tete:chapeau') === 1 && await porte('.perso-btn', 'yeux:heureux') === 1, 'sa tête de l\'accueil porte le chapeau et les yeux choisis');
 
   // Retour du téléphone : on revient aussi à l'accueil ; le choix est retrouvé en revenant.
   await btn.click(); await page.waitForSelector('.pe-ecran .perso'); await W(200);
-  check(await page.inputValue('.pe-champ') === 'Léa' && await fill('.pe-perso') === CIEL, 'en revenant, prénom et couleur sont retrouvés');
+  check(await page.inputValue('.pe-champ') === 'Léa' && await fill('.pe-perso') === CIEL && await porte('.pe-perso', 'tete:chapeau') === 1, 'en revenant, prénom, couleur et pièces sont retrouvés');
   await page.goBack(); await page.waitForSelector('.home-head .perso-btn .perso');
   check(!(await page.locator('.pe-ecran').count()), 'Retour ramène à l\'accueil');
 
@@ -70,6 +104,11 @@ run(async () => {
     await page.goto('http://app.test/#/perso'); await page.waitForSelector('.pe-ecran .perso');
     check(await fill('.pe-perso') === ROUGE && await page.locator('.pe-coul[aria-pressed="true"]').getAttribute('aria-label') === 'Rouge', 'valeur inconnue → personnage par défaut : ' + v);
   }
+  // Pièces inconnues ou abîmées : retirées, les bonnes gardées.
+  await page.evaluate(() => localStorage.setItem('ambiance:perso', '{"couleur":"ciel","tete":"couronne","yeux":42,"barbe":"moustache","nez":"clown"}'));
+  await page.goto('http://app.test/#/perso'); await page.waitForSelector('.pe-ecran .perso'); await W(300);
+  const pieces = await page.locator('.pe-perso .perso [data-piece]').evaluateAll((l) => l.map((g) => g.dataset.piece).filter((x) => x !== 'triste'));
+  check(await fill('.pe-perso') === CIEL && pieces.join() === 'barbe:moustache', 'pièces inconnues retirées, couleur et moustache gardées', pieces);
   check(!errors.length, 'aucune erreur', errors);
   await browser.close();
 

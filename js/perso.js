@@ -3,8 +3,10 @@
 // il respire, cligne des yeux (l'œil fermé de la planche), regarde autour de lui et saute quand on le touche.
 // Réactions des parties : sauter() (joie), triste() (il fait la tête : il se tasse et regarde par terre, de côté),
 // dormir() (joueur déconnecté).
-// Seule la couleur du corps change. Rien n'est créé au chargement du module.
+// La couleur du corps change, et il peut porter des pièces dessinées par l'utilisateur (yeux, tête, barbe, oreilles :
+// js/perso-pieces.js, décalqué par scripts/gen-pieces.py, chargé à la demande). Rien n'est créé au chargement du module.
 import { PERSO } from './perso-data.js';
+import { CHOIX } from './perso-choix.js';
 import { get, set } from './store.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -29,8 +31,11 @@ export function couleurPerso(id) {
   return (COULEURS_PERSO.find((x) => x.id === id) || COULEURS_PERSO[0]).c;
 }
 
-/** Le personnage du joueur, gardé dans le téléphone (clé « perso ») : { couleur }. Une valeur inconnue ou abîmée donne
- * le personnage par défaut (jamais de plantage). */
+/** Pièces que le personnage peut porter, par catégorie : [{ id, nom, pieces: [[id, nom]] }] (yeux, tete, barbe, oreilles). */
+export const PIECES_PERSO = CHOIX;
+
+/** Le personnage du joueur, gardé dans le téléphone (clé « perso ») : { couleur, yeux?, tete?, barbe?, oreilles? } (numéros
+ * de couleur et de pièces). Une valeur inconnue ou abîmée donne le personnage par défaut (jamais de plantage). */
 export function lirePerso() {
   return nettoyerPerso(get('perso', null));
 }
@@ -40,8 +45,52 @@ export function ecrirePerso(p) {
 /** Personnage reçu d'ailleurs (autre joueur, partie enregistrée…) : seulement des valeurs connues, sinon celui par
  * défaut. Toujours un objet neuf, sans autre champ. */
 export function nettoyerPerso(p) {
-  const c = p && typeof p === 'object' && COULEURS_PERSO.find((x) => x.id === p.couleur);
-  return { couleur: c ? c.id : COULEURS_PERSO[0].id };
+  const ok = !!p && typeof p === 'object';
+  const c = ok && COULEURS_PERSO.find((x) => x.id === p.couleur);
+  const out = { couleur: c ? c.id : COULEURS_PERSO[0].id };
+  if (ok) {
+    for (const cat of CHOIX) {
+      const v = p[cat.id];
+      if (typeof v === 'string' && cat.pieces.some(([id]) => id === v)) out[cat.id] = v;
+    }
+  }
+  return out;
+}
+
+// Les dessins des pièces (≈ 140 Ko) : chargés une fois, à la demande.
+/** Les réglages nettoyés en un texte : deux joueurs habillés pareil ont la même clé (pour savoir s'il faut rhabiller). */
+export const clePerso = (p) => JSON.stringify(nettoyerPerso(p));
+
+let PIECES = null, chargement = null;
+/** Charge les dessins des pièces (promesse). À appeler d'avance là où des personnages vont réagir (salon, télé). */
+export function chargerPieces() {
+  if (!chargement) chargement = import('./perso-pieces.js').then((m) => { PIECES = m.PIECES; }, () => { chargement = null; });
+  return chargement;
+}
+
+// « j » = la couleur du joueur ; « j0.62 » = sa couleur, plus sombre (ou plus claire) dans ce rapport.
+function teinte(code, couleur) {
+  if (code[0] !== 'j') return code;
+  const k = code.length > 1 ? +code.slice(1) : 1;
+  if (k === 1) return couleur;
+  const n = parseInt(couleur.slice(1), 16);
+  let r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+  let h = 0, s = 0;
+  if (mx !== mn) {
+    const d = mx - mn;
+    s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+    h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h /= 6;
+  }
+  const l2 = Math.min(0.97, l * k);
+  const q = l2 < 0.5 ? l2 * (1 + s) : l2 + s - l2 * s, p = 2 * l2 - q;
+  const f = (t) => {
+    t = (t + 1) % 1;
+    const v = t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p;
+    return Math.round(v * 255).toString(16).padStart(2, '0');
+  };
+  return '#' + f(h + 1 / 3) + f(h) + f(h - 1 / 3);
 }
 
 const HAUT = 30; // place gardée au-dessus de la tête pour le saut (unités du dessin)
@@ -53,7 +102,9 @@ const R_REGARD = PERSO.rayonOeil - PERSO.rayonPupille - 1.4; // jusqu'où la pup
 // L'œil fermé de la planche est aussi large que l'œil ouvert : à cette taille, il dépassait du corps et les deux arcs se
 // touchaient (on aurait dit un sourcil). Il est seulement réduit et un peu descendu, sa forme ne change pas.
 const FERME = 'translate(0 1.5) scale(0.72)';
-const TETE = '-35 -190 72 72'; // cadre de la tête (option tete)
+const TETE = [-35, -190, 72, 72]; // cadre de la tête (option tete) ; il grandit pour un chapeau
+const ORDRE = ['barbe', 'tete', 'oreilles']; // pièces posées les unes sur les autres dans cet ordre
+const REGARD_PIECE = [1.4, 1]; // yeux dessinés (pièce) : ils bougent un peu en entier dans le sens du regard
 
 function svgEl(tag, attrs = {}, ...kids) {
   const e = document.createElementNS(NS, tag);
@@ -63,22 +114,27 @@ function svgEl(tag, attrs = {}, ...kids) {
 }
 
 /**
- * Crée un personnage. Options : couleur (#rrggbb), saut (place pour sauter au-dessus de la tête, oui par défaut),
+ * Crée un personnage. Options : perso (ses réglages : { couleur, yeux?, tete?, barbe?, oreilles? }, voir lirePerso),
+ * couleur (#rrggbb, à la place de celle de perso), saut (place pour sauter au-dessus de la tête, oui par défaut),
  * toucher (sauter quand on le touche, oui par défaut), vivant (animé, oui par défaut), ombre (ombre au sol, qui
- * rapetisse quand il saute), tete (cadré sur la tête seulement : petit bouton rond), repos (immobile, ni respiration
+ * rapetisse quand il saute), tete (cadré sur la tête seulement : petit bouton rond ; ou [x, y, largeur, hauteur] : autre
+ * cadre, par exemple plus bas pour voir une barbe), repos (immobile, ni respiration
  * ni clignement ni regard qui se balade : il ne bouge que pour réagir, et son animation s'arrête dès qu'il est revenu
  * au calme ; pour les petites têtes des classements).
- * Renvoie { el, couleur(c), sauter(), triste(), regarder(dx, dy) (vecteur de -1 à 1, null = il regarde seul),
- * dormir(oui) (yeux fermés, respiration lente : joueur déconnecté), destroy() }.
+ * Renvoie { el, couleur(c), habiller(perso) (couleur et pièces), sauter(), triste(), regarder(dx, dy) (vecteur de -1 à 1,
+ * null = il regarde seul), dormir(oui) (yeux fermés, respiration lente : joueur déconnecté), destroy() }.
  */
-export function creerPerso({ couleur = PERSO.rouge, saut = true, toucher = true, vivant = true, ombre = false, tete = false, repos = false } = {}) {
+export function creerPerso({ perso = null, couleur = null, saut = true, toucher = true, vivant = true, ombre = false, tete = false, repos = false } = {}) {
+  let reglages = nettoyerPerso(perso);
+  let teinteCorps = couleur || couleurPerso(reglages.couleur);
   const calme = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const anime = vivant && !calme;
   const hauteurSaut = tete ? SAUT_TETE : SAUT;
   const ressort = tete ? 0.4 : 1; // force du tassement et de l'étirement du saut
   const haut = saut && !tete ? HAUT : 0;
+  const cadreTete = Array.isArray(tete) ? tete : TETE;
   const svg = svgEl('svg', {
-    class: 'perso', viewBox: tete ? TETE : `-37 ${-186 - haut} 74 ${188 + haut}`, 'aria-hidden': 'true', overflow: tete ? 'hidden' : 'visible',
+    class: 'perso', viewBox: tete ? cadreTete.join(' ') : `-37 ${-186 - haut} 74 ${188 + haut}`, 'aria-hidden': 'true', overflow: tete ? 'hidden' : 'visible',
   });
   const sol = ombre ? svgEl('ellipse', { cx: PERSO.milieuCorps, cy: 0, rx: 25, ry: 3.6, fill: 'rgba(0,0,0,.2)' }) : null;
   // Pieds (derrière le corps) : le gauche est le pied du dessin retourné.
@@ -87,19 +143,24 @@ export function creerPerso({ couleur = PERSO.rouge, saut = true, toucher = true,
     g.setAttribute('transform', `translate(${x} ${y}) rotate(${a})`);
     return g;
   });
-  const coul = svgEl('path', { d: PERSO.corpsCouleur, fill: couleur, class: 'perso-couleur' });
+  const coul = svgEl('path', { d: PERSO.corpsCouleur, fill: teinteCorps, class: 'perso-couleur' });
   const corps = svgEl('g', {}, svgEl('path', { d: PERSO.corpsContour, fill: NOIR }), coul);
   // Yeux (le droit passe devant le gauche, comme sur le dessin) : ouvert (contour, blanc, pupille) ou fermé.
   const yeux = PERSO.yeux.map(([x, y, a], i) => {
     const pupille = svgEl('path', { d: PERSO.pupille, fill: NOIR });
     const ouvert = svgEl('g', {}, svgEl('path', { d: PERSO.oeilContour, fill: NOIR }), svgEl('path', { d: PERSO.oeilBlanc, fill: '#fff' }), pupille);
     const ferme = svgEl('path', { d: PERSO.oeilFerme, fill: NOIR, visibility: 'hidden', transform: FERME });
-    const g = svgEl('g', {}, ouvert, ferme);
+    const g = svgEl('g', { class: 'perso-oeil' }, ouvert, ferme);
     const [px, py] = PERSO.pupilles[i];
     return { g, ouvert, ferme, pupille, x, y, a, bx: px, by: py, px, py, vx: 0, vy: 0, dy: 0, vdy: 0 };
   });
+  // Pièces : derrière les yeux, yeux dessinés, yeux tristes (réaction), devant les yeux.
+  const gDerriere = svgEl('g'), gYeux = svgEl('g', { visibility: 'hidden' }), gTriste = svgEl('g', { visibility: 'hidden' }), gDevant = svgEl('g');
+  let portees = []; // [{ g, ax, ay }] : pièces posées, ancrées au milieu de leur boîte
+  let yeuxPiece = null, tristePiece = null; // { g, ax, ay, cligne }
+  let couleurs = []; // [[chemin, code]] : calques à la couleur du joueur
   if (sol) svg.append(sol);
-  svg.append(...pieds, corps, ...yeux.map((o) => o.g));
+  svg.append(...pieds, corps, gDerriere, ...yeux.map((o) => o.g), gYeux, gTriste, gDevant);
 
   // --- état de l'animation (unités du dessin, secondes) ---
   const cx = PERSO.milieuCorps, by = PERSO.basCorps;
@@ -108,7 +169,7 @@ export function creerPerso({ couleur = PERSO.rouge, saut = true, toucher = true,
   let hp = 0, vhp = 0; // hauteur des pieds (suivent le corps avec un peu de retard)
   let t = 0, clin = 0, prochainClin = repos ? Infinity : 1.5 + Math.random() * 2, content = 0;
   let regard = null, balade = null, prochaineBalade = repos ? Infinity : 2 + Math.random() * 2;
-  let ferme = false, raf = 0, vu = false, dernier = 0, fini = false, dort = false;
+  let ferme = null, raf = 0, vu = false, dernier = 0, fini = false, dort = false;
   let triste = 0, cote = 1; // il fait la tête : temps qui reste, côté où il regarde
 
   function peindre() {
@@ -125,14 +186,77 @@ export function creerPerso({ couleur = PERSO.rouge, saut = true, toucher = true,
       sol.setAttribute('transform', `translate(${PERSO.milieuCorps} 0) scale(${k * sx} ${k}) translate(${-PERSO.milieuCorps} 0)`);
       sol.setAttribute('opacity', String(0.4 + 0.6 * k));
     }
-    const f = clin > 0 || content > 0 || dort;
-    if (f !== ferme) {
-      ferme = f;
-      for (const o of yeux) {
-        o.ouvert.setAttribute('visibility', f ? 'hidden' : 'visible');
-        o.ferme.setAttribute('visibility', f ? 'visible' : 'hidden');
-      }
+    // Pièces : elles suivent la tête (place étirée avec le corps, retard des yeux), sans se déformer.
+    const jd = (yeux[0].dy + yeux[1].dy) / 2;
+    const place = (q, ex = 0, ey = 0) => `translate(${(sx - 1) * (q.ax - cx) + ex} ${(sy - 1) * (q.ay - by) - hy + jd + ey})`;
+    for (const q of portees) q.g.setAttribute('transform', place(q));
+    const mode = triste > 0.25 && tristePiece ? 'triste' : content > 0 || dort ? 'ferme' : yeuxPiece ? 'piece' : clin > 0 ? 'ferme' : 'ouvert';
+    if (yeuxPiece) {
+      const rx = (yeux[0].px + yeux[1].px - yeux[0].bx - yeux[1].bx) / 2 / R_REGARD, ry = (yeux[0].py + yeux[1].py - yeux[0].by - yeux[1].by) / 2 / R_REGARD;
+      const k = clin > 0 && yeuxPiece.cligne ? 0.12 : 1; // clignement : les yeux dessinés s'écrasent
+      yeuxPiece.g.setAttribute('transform', place(yeuxPiece, rx * REGARD_PIECE[0], ry * REGARD_PIECE[1]) +
+        (k < 1 ? ` translate(0 ${yeuxPiece.ay * (1 - k)}) scale(1 ${k})` : ''));
     }
+    if (tristePiece) tristePiece.g.setAttribute('transform', place(tristePiece));
+    if (mode !== ferme) {
+      ferme = mode;
+      const vis = (el, oui) => el.setAttribute('visibility', oui ? 'visible' : 'hidden');
+      for (const o of yeux) {
+        vis(o.ouvert, mode === 'ouvert');
+        vis(o.ferme, mode === 'ferme');
+      }
+      vis(gYeux, mode === 'piece');
+      vis(gTriste, mode === 'triste');
+    }
+  }
+
+  // Pose les pièces de reglages (dessins chargés à la demande) ; cadre de la tête agrandi pour un chapeau.
+  function poser() {
+    for (const g of [gDerriere, gYeux, gTriste, gDevant]) g.replaceChildren();
+    portees = []; couleurs = []; yeuxPiece = null; tristePiece = null;
+    const tous = [...ORDRE.filter((c) => reglages[c]).map((c) => [c, reglages[c]]), ...(reglages.yeux ? [['yeux', reglages.yeux]] : [])];
+    if (!PIECES) {
+      if (tous.length || chargement) chargerPieces().then(() => { if (!fini && PIECES) { poser(); peindre(); } });
+      cadrer([]);
+      return;
+    }
+    const dessiner = (piece, nom) => {
+      const g = svgEl('g', { 'data-piece': nom }); // « tete:casquette » (lu par les tests)
+      for (const c of piece.calques) {
+        const a = { d: c.d, fill: teinte(c.c, teinteCorps), 'fill-rule': 'evenodd' };
+        if (c.o) a['fill-opacity'] = c.o;
+        const el = svgEl('path', a);
+        if (c.c[0] === 'j') couleurs.push([el, c.c]);
+        g.append(el);
+      }
+      const [x0, y0, x1, y1] = piece.boite;
+      return { g, ax: (x0 + x1) / 2, ay: (y0 + y1) / 2, cligne: !!piece.cligne, boite: piece.boite };
+    };
+    const boites = [];
+    for (const [cat, id] of tous) {
+      const piece = PIECES[cat] && PIECES[cat][id];
+      if (!piece) continue;
+      const q = dessiner(piece, cat + ':' + id);
+      if (cat === 'yeux') { yeuxPiece = q; gYeux.append(q.g); } else {
+        portees.push(q);
+        (piece.derriere ? gDerriere : gDevant).append(q.g);
+      }
+      if (cat !== 'barbe') boites.push(q.boite);
+    }
+    if (PIECES.yeux.triste) { tristePiece = dessiner(PIECES.yeux.triste, 'triste'); gTriste.append(tristePiece.g); }
+    ferme = null; // les yeux à montrer sont recalculés
+    cadrer(boites);
+  }
+
+  // Cadré sur la tête : le cadre grandit (vers le haut et sur les côtés) pour que chapeau et oreilles tiennent dedans.
+  function cadrer(boites) {
+    if (!tete) return;
+    const [x, y, , h] = cadreTete;
+    const bas = y + h;
+    let gauche = x, droite = x + cadreTete[2], haut2 = y;
+    for (const [x0, y0, x1] of boites) { gauche = Math.min(gauche, x0 - 2); droite = Math.max(droite, x1 + 2); haut2 = Math.min(haut2, y0 - 2); }
+    const taille = Math.max(droite - gauche, bas - haut2);
+    svg.setAttribute('viewBox', `${((gauche + droite) / 2 - taille / 2).toFixed(1)} ${(bas - taille).toFixed(1)} ${taille.toFixed(1)} ${taille.toFixed(1)}`);
   }
 
   function pas(dt) {
@@ -236,6 +360,7 @@ export function creerPerso({ couleur = PERSO.rouge, saut = true, toucher = true,
   // Il fait la tête (son joueur s'est trompé) : il se tasse d'un coup, regarde par terre, de côté, et soupire.
   function triste_() {
     compter('triste');
+    if (!PIECES) chargerPieces().then(() => { if (!fini && PIECES && !tristePiece) { poser(); peindre(); } });
     cote = Math.random() < 0.5 ? -1 : 1;
     if (!anime) { // immobile : il regarde seulement par terre un moment
       for (const o of yeux) { o.px = cote * 0.62 * R_REGARD; o.py = 0.78 * R_REGARD; }
@@ -248,6 +373,15 @@ export function creerPerso({ couleur = PERSO.rouge, saut = true, toucher = true,
     vsy -= 3.5; // petit « plof »
     for (const o of yeux) o.vdy += 18;
     reveiller();
+  }
+
+  // Nouvelle couleur du corps (et des pièces à sa couleur), avec un petit « boing ».
+  function changerCouleur(c) {
+    teinteCorps = c;
+    coul.setAttribute('fill', c);
+    for (const [el, code] of couleurs) el.setAttribute('fill', teinte(code, c));
+    if (anime && !enLair && prep <= 0) { vsy -= 2.5; for (const o of yeux) o.vdy += 12; reveiller(); }
+    else if (!anime) peindre();
   }
 
   function onDown(e) {
@@ -266,15 +400,20 @@ export function creerPerso({ couleur = PERSO.rouge, saut = true, toucher = true,
     svg.style.cursor = 'pointer';
     svg.addEventListener('pointerdown', onDown);
   }
+  poser();
   peindre();
   if (anime) raf = requestAnimationFrame(image);
 
   return {
     el: svg,
-    couleur(c) {
-      coul.setAttribute('fill', c);
-      if (anime && !enLair && prep <= 0) { vsy -= 2.5; for (const o of yeux) o.vdy += 12; reveiller(); } // petit « boing »
-      else if (!anime) peindre();
+    couleur: changerCouleur,
+    habiller(p) {
+      const r = nettoyerPerso(p);
+      const memes = CHOIX.every((cat) => r[cat.id] === reglages[cat.id]);
+      reglages = r;
+      if (!memes) { poser(); peindre(); }
+      const c = couleurPerso(r.couleur);
+      if (c !== teinteCorps || !memes) changerCouleur(c);
     },
     sauter,
     triste: triste_,

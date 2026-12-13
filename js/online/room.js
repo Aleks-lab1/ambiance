@@ -18,7 +18,7 @@ import { pack, unpack, shiftTimes, saveHost, loadHost, clearHost, saveSeat, load
 import { sfx, buzz } from '../sfx.js';
 import { createTvUi } from './tv.js';
 import { isSilent, setSilent, hiddenOnlineWhenSilent } from '../silent.js';
-import { lirePerso, nettoyerPerso, creerPerso, couleurPerso } from '../perso.js';
+import { lirePerso, nettoyerPerso, creerPerso, clePerso, chargerPieces } from '../perso.js';
 import { creerBande } from '../perso-bande.js';
 
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
@@ -1325,6 +1325,7 @@ export function start(ctx) {
     headCount = h('span', { class: 'pill' });
     moiBtn = h('button', { class: 'icon-btn perso-btn moi-tete', 'aria-label': 'Ton personnage', title: 'Ton personnage', hidden: true, onclick: () => moi && moi.perso.sauter() });
     moi = null; suivi = null;
+    chargerPieces().catch(() => {}); // pièces des personnages (chapeaux, barbes…) : prêtes avant l'arrivée des joueurs
     const menu = h('button', { class: 'icon-btn', 'aria-label': 'Menu de la partie', onclick: roomMenu }, '⋯');
     body = h('div', { class: 'col grow', style: { gap: '14px' } });
     const barre = header(h('div', { class: 'row' }, headCount, menu));
@@ -1344,13 +1345,12 @@ export function start(ctx) {
       if (moi) { moi.perso.destroy(); moi = null; moiBtn.replaceChildren(); }
       return;
     }
-    const coul = nettoyerPerso(p.perso).couleur;
-    if (!moi || moi.couleur !== coul) {
-      if (moi) moi.perso.destroy();
+    const habit = clePerso(p.perso); // couleur et pièces
+    if (!moi) {
       const lite = document.documentElement.classList.contains('lite');
-      moi = { couleur: coul, perso: creerPerso({ couleur: couleurPerso(coul), tete: true, saut: false, toucher: false, vivant: !lite }) };
+      moi = { habit, perso: creerPerso({ perso: p.perso, tete: true, saut: false, toucher: false, vivant: !lite }) };
       moiBtn.replaceChildren(moi.perso.el);
-    }
+    } else if (moi.habit !== habit) { moi.habit = habit; moi.perso.habiller(p.perso); }
     const o = p.oups || 0;
     if (suivi && p.score > suivi.score) moi.perso.sauter();
     else if (suivi && o > suivi.oups) moi.perso.triste();

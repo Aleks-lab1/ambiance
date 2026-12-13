@@ -1,9 +1,9 @@
 // La bande : les joueurs d'un salon, chacun avec son personnage (js/perso.js). Chaque personnage est gardé d'une mise
-// à jour à l'autre (son animation ne repart pas) ; seuls le prénom, la couleur et l'état changent. Un nouveau venu
+// à jour à l'autre (son animation ne repart pas) ; seuls le prénom, l'habit (couleur et pièces) et l'état changent. Un nouveau venu
 // arrive en sautant et les autres tournent les yeux vers lui ; un joueur déconnecté s'endort.
 // Utilisée par le salon en ligne (téléphone) et par la télé.
 import { h } from './ui.js';
-import { creerPerso, couleurPerso, nettoyerPerso } from './perso.js';
+import { creerPerso, clePerso } from './perso.js';
 
 /**
  * classe : classe du conteneur ; classeCase : classe de chaque joueur.
@@ -13,7 +13,7 @@ import { creerPerso, couleurPerso, nettoyerPerso } from './perso.js';
  */
 export function creerBande({ classe = '', classeCase = '' } = {}) {
   const el = h('div', { class: ('pb ' + classe).trim() });
-  const cases = new Map(); // pid → { el, perso, nom, couleur, cle, off }
+  const cases = new Map(); // pid → { el, perso, nom, habit, cle, off }
   let premier = true;
   let regardT = 0;
   const lite = () => document.documentElement.classList.contains('lite');
@@ -24,15 +24,15 @@ export function creerBande({ classe = '', classeCase = '' } = {}) {
     const nouveaux = [];
     liste.forEach((j, i) => {
       vus.add(j.pid);
-      const coul = nettoyerPerso(j.perso).couleur;
+      const habit = clePerso(j.perso); // couleur et pièces
       let c = cases.get(j.pid);
       if (!c) {
-        const perso = creerPerso({ couleur: couleurPerso(coul), vivant: !lite() });
+        const perso = creerPerso({ perso: j.perso, vivant: !lite() });
         const nom = h('div', { class: 'pb-nom' });
-        c = { el: h('div', { class: ('pb-case ' + classeCase).trim(), 'data-pid': j.pid }, h('div', { class: 'pb-perso' }, perso.el), nom), perso, nom, couleur: coul, cle: null, off: false };
+        c = { el: h('div', { class: ('pb-case ' + classeCase).trim(), 'data-pid': j.pid }, h('div', { class: 'pb-perso' }, perso.el), nom), perso, nom, habit, cle: null, off: false };
         cases.set(j.pid, c);
         nouveaux.push(c);
-      } else if (coul !== c.couleur) { c.couleur = coul; c.perso.couleur(couleurPerso(coul)); }
+      } else if (habit !== c.habit) { c.habit = habit; c.perso.habiller(j.perso); }
       if (j.cle !== c.cle) { c.cle = j.cle; c.nom.replaceChildren(...(j.libelle ? j.libelle() : [])); }
       if (!!j.off !== c.off) { c.off = !!j.off; c.el.classList.toggle('off', c.off); c.perso.dormir(c.off); }
       c.el.classList.toggle('moi', !!j.moi);
