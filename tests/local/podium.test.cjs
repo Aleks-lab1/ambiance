@@ -90,7 +90,7 @@ run(async () => {
 
   // 4. Personnages (joueurs en ligne) : debout sur les marches à la place des pastilles.
   const AVEC = [{ name: 'Alice', score: 12, perso: { couleur: 'vert', tete: 'casquette', yeux: 'heureux' } }, { name: 'Bob', score: 9, perso: { couleur: 'ciel', barbe: 'grande' } },
-    { name: 'Chloé', score: 7, perso: { couleur: 'noir', tete: 'couronne' } }, { name: 'David', score: 4, perso: { couleur: 'jaune', oreilles: 'casque' } }, { name: 'Emma', score: 2 }];
+    { name: 'Chloé', score: 7, perso: { couleur: 'noir', tete: 'sombrero' } }, { name: 'David', score: 4, perso: { couleur: 'jaune', oreilles: 'casque' } }, { name: 'Emma', score: 2 }];
   const pieces = (sel) => page.locator(sel + ' [data-piece]').evaluateAll((l) => l.map((g) => g.dataset.piece).filter((x) => x !== 'triste').sort().join());
   const couleurs = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.podium .st')].map((e) => [e.querySelector('.nm').textContent, e.querySelector('.perso-couleur')?.getAttribute('fill')])));
   await page.evaluate((l) => window.show(l), AVEC);
