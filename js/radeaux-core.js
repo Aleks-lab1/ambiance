@@ -1,4 +1,4 @@
-// La course des radeaux (2D, vue de dessus, TV Mode) : la logique, sans dessin ni réseau (testable partout).
+// La course des radeaux (2D, vue de dessus ; TV Mode et Online) : la logique, sans dessin ni réseau (testable partout).
 // Chaque équipe a SA ligne de course : une copie du même parcours, où son radeau est seul (les radeaux ne se touchent
 // jamais). Les obstacles bougent avec le temps du monde, le même pour toutes les lignes.
 // Les règles du radeau sont celles du radeau 3D (js/radeau/, docs/fart-together/SPEC.md), sans rien inventer :
@@ -302,7 +302,7 @@ export function creerMonde(equipes) {
   return { t: 0, acc: 0, goAt: null, lanes: equipes.map((pids, k) => creerRadeau(k, pids)), ev: [], evn: 0 };
 }
 
-const evenement = (w, k, lane, f = 0) => { w.evn++; w.ev.push({ n: w.evn, k, lane, f }); if (w.ev.length > 40) w.ev.shift(); };
+const evenement = (w, k, lane, f = 0) => { w.evn++; w.ev.push({ n: w.evn, k, lane, f, t: w.t }); if (w.ev.length > 40) w.ev.shift(); };
 
 /** Position d'un point du radeau (repère du radeau : lx vers sa gauche, lz vers son avant) dans le monde. */
 export function versMonde(l, lx, lz, out) {
@@ -462,4 +462,171 @@ export function avancee(l) {
   const c = course();
   if (l.fin != null) return 1;
   return Math.max(0, Math.min(1, (l.s - c.depart) / (c.arrivee - c.depart)));
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Le monde envoyé aux téléphones (mode Online, sans télé ; et télés branchées sur un salon) : l'appareil hôte fait
+// tourner la course et envoie plusieurs fois par seconde un petit paquet (paquetMonde). Chaque téléphone le lit
+// (lecteurMonde) et dessine le monde avec un petit retard, lissé entre deux paquets : les radeaux glissent sans
+// à-coups même si les paquets arrivent irrégulièrement (réseau, relais), et les obstacles (calculés à partir du temps
+// du monde) restent à leur place par rapport aux radeaux.
+
+const r2 = (v) => Math.round(v * 100) / 100;
+const r3 = (v) => Math.round(v * 1000) / 1000;
+
+/** Une ligne en entier : [x, z, a, vx, vz, w, s, idx, cp, morts, fin (-1 = pas arrivé), retombe, boom (0 ou
+ * [t, x, z, a, vx, vz, graine]), joueurs ([angle, rouge, pète, glisse, bloqué] chacun)]. */
+export function paquetLigne(l) {
+  const b = l.boom;
+  return [r2(l.x), r2(l.z), r3(l.a), r2(l.vx), r2(l.vz), r3(l.w), r2(l.s), l.idx, l.cp, l.morts, l.fin == null ? -1 : r2(l.fin), r2(l.retombe),
+    b ? [r3(b.t), r2(b.x), r2(b.z), r3(b.a), r2(b.vx), r2(b.vz), b.graine] : 0,
+    l.joueurs.map((j) => [r3(j.angle), r2(j.rouge), j.pete ? 1 : 0, r2(j.glisse), j.bloque ? 1 : 0])];
+}
+/** Une ligne en bref (un radeau qu'on ne regarde pas : seulement pour la barre d'avancée) : [s, cp, fin, morts]. */
+export const brefLigne = (l) => [r2(l.s), l.cp, l.fin == null ? -1 : r2(l.fin), l.morts];
+
+/**
+ * Le paquet d'un instant : t (temps du monde), go (départ, -1 = pas encore), l (une entrée par ligne : en entier pour
+ * les lignes de `voir` (null = toutes), en bref pour les autres), ev (événements des 1,5 dernières secondes de ces
+ * lignes : [n, sorte, ligne, f, t] ; le lecteur ne garde que les nouveaux).
+ * L'appelant l'envoie dans une enveloppe (js/online/radeaux.js : { t: 'rdx-w', gid, q, m: paquet }).
+ */
+export function paquetMonde(w, voir = null, pleines = null, breves = null) {
+  const l = w.lanes.map((x, k) => (voir == null || voir === k ? (pleines ? pleines[k] : paquetLigne(x)) : (breves ? breves[k] : brefLigne(x))));
+  const ev = [];
+  for (const e of w.ev) if (e.t >= w.t - 1.5 && (voir == null || voir === e.lane)) ev.push([e.n, e.k, e.lane, r2(e.f), r3(e.t)]);
+  return { t: r3(w.t), go: w.goAt == null ? -1 : r3(w.goAt), l, ev };
+}
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, f) => a + (b - a) * f;
+const nombre = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+
+/**
+ * Lecteur des paquets reçus → un monde à dessiner (même forme que celui de l'hôte : t, goAt, lanes, ev, evn).
+ *   const L = lecteurMonde(); L.recevoir(paquet, performance.now() / 1000); const w = L.monde(performance.now() / 1000);
+ * Le monde dessiné est un peu en retard sur le dernier paquet (`delai` : l'écart entre deux paquets + leur gigue) ;
+ * entre deux paquets, positions et angles sont interpolés ; sans paquet récent, le radeau continue sur sa lancée
+ * (au plus 0,25 s). Le temps affiché avance au rythme de l'horloge, accéléré ou freiné doucement pour rattraper.
+ * Les objets rendus sont gardés d'une image à l'autre (rien de créé à chaque image, sauf un éclatement nouveau).
+ */
+export function lecteurMonde() {
+  const paquets = [];   // paquets reçus, du plus ancien au plus récent (temps du monde) : { t, go, l, recu }
+  const vus = [];       // [reçu, temps du monde − temps local] des 3 dernières secondes
+  const evs = [];       // événements reçus { n, k, lane, f, t }, rangés par n
+  let decal = null, gigue = 0.05, ecart = 0.08, dernierRecu = 0, tr = null, appel = 0, evMax = 0;
+  const W = { t: 0, acc: 0, goAt: null, lanes: [], ev: [], evn: 0 };
+  const PLUS = 0.025;   // marge du retard (s)
+
+  function delai() { return clamp(ecart + gigue + PLUS, 0.05, 0.6); }
+
+  function recevoir(p, maintenant) {
+    if (!p || typeof p !== 'object' || !Array.isArray(p.l) || typeof p.t !== 'number' || !Number.isFinite(p.t)) return false;
+    if (paquets.some((x) => x.t === p.t)) return false; // déjà reçu (envoyé deux fois, ou par deux chemins)
+    // Le monde a reculé de plus d'une seconde (l'hôte a rechargé sa page et repris la course enregistrée) : on oublie
+    // tout et on repart de ce paquet (un paquet en retard ou dans le désordre ne recule que de quelques centièmes).
+    if (paquets.length && p.t < paquets[paquets.length - 1].t - 1) { paquets.length = 0; vus.length = 0; evs.length = 0; decal = null; tr = null; evMax = 0; dernierRecu = 0; }
+    const c = p.t - maintenant;
+    vus.push([maintenant, c]);
+    while (vus.length > 1 && maintenant - vus[0][0] > 3) vus.shift();
+    let max = -Infinity, min = Infinity;
+    for (const v of vus) { if (v[1] > max) max = v[1]; if (v[1] < min) min = v[1]; }
+    decal = max; // le paquet arrivé le plus vite donne l'heure du monde la plus juste
+    gigue = clamp(max - min, 0, 0.5);
+    if (dernierRecu && maintenant > dernierRecu) ecart += (clamp(maintenant - dernierRecu, 0.01, 0.5) - ecart) * 0.15;
+    dernierRecu = maintenant;
+    const q = { t: p.t, go: nombre(p.go, -1), l: p.l, recu: maintenant };
+    let i = paquets.length;
+    while (i > 0 && paquets[i - 1].t > q.t) i--;
+    paquets.splice(i, 0, q);
+    while (paquets.length > 40) paquets.shift();
+    if (Array.isArray(p.ev)) {
+      for (const e of p.ev) {
+        if (!Array.isArray(e) || typeof e[0] !== 'number' || e[0] <= evMax - 60 || evs.some((x) => x.n === e[0])) continue;
+        evs.push({ n: e[0], k: String(e[1]), lane: nombre(e[2]), f: nombre(e[3]), t: nombre(e[4]) });
+      }
+      evs.sort((a, b) => a.n - b.n);
+      while (evs.length > 40) evs.shift();
+    }
+    return true;
+  }
+
+  // ---- Une ligne lue dans un paquet (o = l'objet rendu, gardé) ----
+  const plein = (e) => Array.isArray(e) && e.length >= 14 && Array.isArray(e[13]);
+  function ligne(o, k, A, B, f) {
+    o.k = k;
+    if (!plein(A)) { // en bref : barre d'avancée seulement
+      o.bref = true; o.s = nombre(A && A[0]); o.cp = nombre(A && A[1]); const fin = nombre(A && A[2], -1); o.fin = fin < 0 ? null : fin; o.morts = nombre(A && A[3]);
+      o.boom = null; o.joueurs.length = 0;
+      return;
+    }
+    o.bref = false;
+    // Pas d'interpolation à travers un éclatement, une retombée ou un saut (retour au dernier point) : on garde A.
+    const bA = A[12] ? A[12][0] : -1, bB = B && plein(B) && B[12] ? B[12][0] : -1;
+    if (!B || !plein(B) || bA !== bB || A[11] !== B[11] || Math.hypot(B[0] - A[0], B[1] - A[1]) > 4 || A[13].length !== B[13].length) B = null;
+    const g = B ? f : 0;
+    o.x = lerp(A[0], B ? B[0] : A[0], g); o.z = lerp(A[1], B ? B[1] : A[1], g);
+    o.a = A[2] + (B ? ecartA(B[2] - A[2]) * g : 0);
+    o.vx = lerp(A[3], B ? B[3] : A[3], g); o.vz = lerp(A[4], B ? B[4] : A[4], g); o.w = lerp(A[5], B ? B[5] : A[5], g);
+    o.s = lerp(A[6], B ? B[6] : A[6], g); o.idx = nombre(B ? B[7] : A[7]);
+    o.cp = nombre(A[8]); o.morts = nombre(A[9]); o.fin = A[10] < 0 ? null : A[10]; o.retombe = nombre(A[11], -10);
+    const b = A[12];
+    if (!b) o.boom = null;
+    else if (!o.boom || o.boom.t !== b[0]) o.boom = { t: b[0], x: b[1], z: b[2], a: b[3], vx: b[4], vz: b[5], graine: nombre(b[6]) };
+    const jA = A[13], jB = B ? B[13] : null;
+    o.joueurs.length = jA.length;
+    for (let i = 0; i < jA.length; i++) {
+      const j = o.joueurs[i] || (o.joueurs[i] = { hippo: 0, angle: 0, rouge: 0, pete: false, glisse: 0, bloque: false });
+      const a = jA[i], b2 = jB ? jB[i] : null;
+      j.hippo = hippoDe(k, i);
+      j.angle = a[0] + (b2 ? ecartA(b2[0] - a[0]) * g : 0);
+      j.rouge = lerp(a[1], b2 ? b2[1] : a[1], g);
+      const d = b2 && g >= 0.5 ? b2 : a;
+      j.pete = !!d[2]; j.glisse = nombre(d[3]); j.bloque = !!d[4];
+    }
+  }
+  const ecartA = (a) => ((a + Math.PI) % TOUR + TOUR) % TOUR - Math.PI;
+
+  /** Le monde à dessiner maintenant (null tant qu'aucun paquet n'est arrivé). */
+  function monde(maintenant) {
+    if (!paquets.length || decal == null) return null;
+    const cible = maintenant + decal - delai();
+    if (tr == null || Math.abs(cible - tr) > 0.6) tr = cible;
+    else tr += Math.max(0, maintenant - appel) * clamp(1 + (cible - tr) * 1.5, 0.75, 1.3);
+    appel = maintenant;
+    // Paquets qui ne servent plus (on garde celui juste avant le temps affiché).
+    while (paquets.length > 2 && paquets[1].t <= tr) paquets.shift();
+    let A = null, B = null;
+    for (const p of paquets) { if (p.t <= tr) A = p; else { B = p; break; } }
+    let f = 0, ext = 0;
+    if (!A) { A = B; B = null; } // affiché avant le plus vieux paquet : on montre celui-ci
+    else if (B) f = clamp((tr - A.t) / (B.t - A.t), 0, 1);
+    else ext = Math.min(0.25, Math.max(0, tr - A.t)); // plus de paquet : le radeau continue sur sa lancée
+    const n = A.l.length;
+    W.lanes.length = n;
+    for (let k = 0; k < n; k++) {
+      const o = W.lanes[k] || (W.lanes[k] = { k, joueurs: [], boom: null });
+      ligne(o, k, A.l[k], B ? B.l[k] : null, f);
+      if (ext && !o.bref && !o.boom && o.fin == null) { o.x += o.vx * ext; o.z += o.vz * ext; o.a += o.w * ext; }
+    }
+    W.t = B ? tr : A.t + ext; // sans paquet suivant, le temps s'arrête 0,25 s après le dernier (obstacles compris)
+    let go = -1;
+    for (const p of paquets) if (p.go >= 0) go = p.go;
+    W.goAt = go >= 0 ? go : null;
+    W.ev.length = 0;
+    for (const e of evs) if (e.t <= W.t + 1e-6) { W.ev.push(e); if (e.n > evMax) evMax = e.n; }
+    W.evn = evMax;
+    return W;
+  }
+
+  return {
+    recevoir,
+    monde,
+    /** Plus rien (nouvelle course). */
+    vider() { paquets.length = 0; vus.length = 0; evs.length = 0; decal = null; tr = null; evMax = 0; W.lanes.length = 0; },
+    /** Un paquet arrivé depuis moins de `s` secondes ? */
+    actif: (maintenant, s = 2) => !!paquets.length && maintenant - dernierRecu < s,
+    /** Pour les tests : retard choisi, écart moyen entre deux paquets, gigue, paquets gardés, temps affiché. */
+    etat: () => ({ delai: delai(), ecart, gigue, paquets: paquets.length, t: tr, dernier: paquets.length ? paquets[paquets.length - 1].t : null }),
+  };
 }

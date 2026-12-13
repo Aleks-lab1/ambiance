@@ -556,6 +556,13 @@ html.manette-on, html.manette-on body { overflow: hidden; overscroll-behavior: n
 .mt-msg.bad { color: #ffb0a6; }
 .mt-msg.pop { animation: mt-pop .45s cubic-bezier(.2, .9, .3, 1.3); }
 @keyframes mt-pop { from { scale: .5; opacity: 0; } to { scale: 1; opacity: 1; } }
+.mt-msg.num { font-size: clamp(40px, 16cqh, 80px); }
+/* Fond donné par le jeu (La course des radeaux en ligne : la course dessinée derrière les commandes) */
+.mt-fond { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+/* La course des radeaux en ligne (sans télé) : commandes un peu plus petites, pour bien voir son radeau au milieu */
+.mt.rdx-en-ligne .mt-base { width: clamp(92px, min(40cqh, 21cqw), 180px); }
+.mt.rdx-en-ligne .mt-bouton { --d: clamp(96px, min(44cqh, 23cqw), 200px); right: 6%; bottom: 9%; }
+.mt.rdx-en-ligne .mt-milieu { top: max(64px, 17cqh); }
 /* À la verticale : « Tourne ton téléphone » couvre tout */
 .mt-tourne { display: none; }
 @media (orientation: portrait) {
@@ -588,6 +595,8 @@ html.manette-on, html.manette-on body { overflow: hidden; overscroll-behavior: n
 .rdx-tv-p { display: flex; align-items: center; gap: .5em; font-weight: 800; font-size: 1.1em; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .rdx-tv-p .rdx-tete { width: 2em; height: 2em; }
 .rdx-tv-vide { color: var(--muted); font-weight: 700; margin: auto; }
+/* Téléphone d'un spectateur en ligne (pas dans une équipe) : toutes les colonnes de la course dans la page */
+.rdx-spect { position: relative; height: min(64vh, 125vw); border-radius: 18px; overflow: hidden; background: #f88a3f; box-shadow: var(--shadow); }
 
 
 /* Mode sans parler sur la télé : réponses écrites (Et si, Confidences), phrase de l'Histoire folle */

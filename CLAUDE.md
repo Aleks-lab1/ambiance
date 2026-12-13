@@ -12,15 +12,15 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 |---|---|
 | `index.html`, `manifest.webmanifest`, `sw.js` | Page unique, manifeste PWA, service worker (**généré**, ne pas modifier à la main) |
 | `js/` | Cœur : `app.js` (accueil 3 modes, écran Local `#/local`, routes `#/…`, réglages), `modes-art.js` (cases des 3 modes de l'accueil : scènes de pions en SVG animées, bouton qui s'enfonce), `local.js` (écran Local : rangées par envie, fiche du jeu, « Choisis pour nous »), `rangees.js` (rangées par envie, « Tout voir », flèches, fiche du jeu `ficheVue` / `montrerFiche` / `cacherFiche` : partagé par Local et le salon), `finder.js` (nombre de joueurs, recherche, joués récemment), `ui.js` (helper DOM `h()`, `topbar`, `shuffle`…), `common.js` (`onlineBanner`, dés…), `themes.js`, `config.js` (PeerJS, relais), `store.js`, `players.js`, `sfx.js`, `silent.js` (mode « Sans parler ») |
-| `js/*-core.js` | Logique sans interface, partagée entre jeu local et en ligne : `bonmot-core.js`, `plateau-core.js`, `race-core.js`, `bingo-core.js`, `foule-core.js` (Dans la foule : place, passants, poussées, fontaines), `radeaux-core.js` (La course des radeaux : parcours, obstacles, physique du radeau 2D) |
+| `js/*-core.js` | Logique sans interface, partagée entre jeu local et en ligne : `bonmot-core.js`, `plateau-core.js`, `race-core.js`, `bingo-core.js`, `foule-core.js` (Dans la foule : place, passants, poussées, fontaines), `radeaux-core.js` (La course des radeaux : parcours, obstacles, physique du radeau 2D, monde envoyé aux téléphones `paquetMonde` / `lecteurMonde`) |
 | `js/foule-art.js` | Dans la foule : dessin animé des bonshommes (formes `SHAPE_D` / `EYE_D`), de la place et des fontaines (`createScene`, `drawGuy`, `drawAvatar`) ; aussi utilisé par La Grande Course (`tint`, `palette` d'une couleur) |
-| `js/radeaux-art.js` | La course des radeaux : dessin vu de dessus sur un canvas (`createPiste`, couleurs des équipes `EQUIPES`, `dessinerHippo`, `temps2`) |
+| `js/radeaux-art.js` | La course des radeaux : dessin vu de dessus sur un canvas (`createPiste` : toutes les colonnes à la télé, son radeau seul en grand sur le téléphone ; couleurs des équipes `EQUIPES`, `dessinerHippo`, `temps2`) |
 | `js/icons.js`, `js/icons-emoji.js`, `js/icons-data.js` | **Icônes de l'interface à la place des emojis** (voir « Icônes, pas d'emojis ») ; `icons-emoji.js` et `icons-data.js` sont **générés** par `scripts/gen-icons.mjs` |
 | `js/podium.js` | **Podium de fin de partie** (spectacle, confettis, sons de fête) : voir « Podium et fête de fin de partie » |
 | `js/perso.js`, `js/perso-data.js`, `js/perso-pieces.js`, `js/perso-choix.js`, `js/perso-ecran.js`, `js/perso-place.js`, `js/balade.js` | **Personnage des joueurs** (en construction) : dessin animé, réglages gardés, pièces (yeux, tête, barbe, oreilles, cou, habits), écran « Ton personnage » (`#/perso`), **le salon = une pièce où se promènent les personnages** (`creerPlace` ; où est chacun : `js/balade.js`, sans DOM), réactions pendant les parties : voir « Personnage des joueurs » ; `perso-data.js` est **généré** par `scripts/gen-perso.py`, `perso-pieces.js` (dessins des pièces, chargé à la demande) et `perso-choix.js` (liste des pièces) par `scripts/gen-pieces.py` |
 | `js/sortable.js`, `js/morpion-vue.js` | Composants animés partagés local + en ligne : liste à classer en glissant (`sortList`), plateaux du Morpion et du 4 en ligne (`tttView`, `c4View`) |
 | `js/games/` | Jeux sur un seul téléphone + **catalogue `js/games/index.js`** (les 64 jeux) |
-| `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `catalogue.js` (catalogue des jeux chargé en fond), `save.js` (partie enregistrée chez l'hôte, place du joueur), `tv.js` (écran télé), `relay.js` (relais MQTT chiffré), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Confidences, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non, Histoire folle), `foule.js` (Dans la foule, TV Mode seulement), `radeaux.js` (La course des radeaux, TV Mode seulement), `manette.js` (**manette plein écran façon jeu mobile** des jeux du TV Mode, voir « Manette plein écran »), `course.js` (La Grande Course, TV Mode seulement), `loupmuet.js` (Loup-garou sans parler)…) |
+| `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `catalogue.js` (catalogue des jeux chargé en fond), `save.js` (partie enregistrée chez l'hôte, place du joueur), `tv.js` (écran télé), `relay.js` (relais MQTT chiffré), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Confidences, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non, Histoire folle), `foule.js` (Dans la foule, TV Mode seulement), `radeaux.js` (La course des radeaux, TV Mode et Online), `manette.js` (**manette plein écran façon jeu mobile** de La course des radeaux, voir « Manette plein écran »), `course.js` (La Grande Course, TV Mode seulement), `loupmuet.js` (Loup-garou sans parler)…) |
 | `js/data/` | Contenu des jeux (questions, mots, défis…) : `ordre.js`, `quiaecrit.js`, `curseur.js`… et le dictionnaire généré `mots.js` |
 | `img/jeux/` | Image de chaque jeu pour l'accueil (`<id>.webp`), **générée** par `scripts/gen-images.mjs` : ne pas modifier à la main |
 | `img/ui/` | Images de l'interface : `main.webp` (main du 4 en ligne, emoji Fluent 3D 🫳 `1faf3`, recadré, compressé par Pillow) |
@@ -108,8 +108,8 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
     `@container (orientation: portrait)` met la scène en haut, le texte en bas. Case étroite (≤ 345 px) : scène plus petite.
   Accès aux modes :
   - **Local** → `#/local` (`js/local.js`, `LOCAL_META`) : les jeux à un seul téléphone = `LOCAL_GAMES` (`GAMES` sans les 10 jeux
-    `onlineOnly: true` : Qui a écrit ça, Dans sa tête, Qui suis-je, Punchlines, Téléphone dessiné, Dico bluff, Menteur, et les 3 jeux
-    qui sont en plus `tvOnly` : Dans la foule, La course des radeaux, La Grande Course).
+    `onlineOnly: true` : Qui a écrit ça, Dans sa tête, Qui suis-je, Punchlines, Téléphone dessiné, Dico bluff, Menteur, La course
+    des radeaux (en ligne ou en TV Mode), et les 2 jeux qui sont en plus `tvOnly` : Dans la foule, La Grande Course).
   - **Online** → `#/online` : prénom, puis « Créer le salon » / « Rejoindre le salon » (code).
   - **TV Mode** → `#/tv` : « ▶ Lancer la télé » (la télé crée le salon), « Je suis un joueur » (code), « Afficher un salon déjà créé ».
 - Les écrans `local` et `online` sont des « menus » pour `openScreen` (pas de « joué récemment », pas d'étoile favori).
@@ -267,7 +267,8 @@ export const monJeuOnline = {
   action(room, s, pid, a, api) { /* a = ce qu'un joueur a envoyé ; true = renvoyer la vue à tous */ },
   tick(room, s, api) { /* toutes les 250 ms chez l'hôte (minuteurs) ; true = renvoyer */ },
   // Facultatif, jeux en temps réel : frame(room, s, dt, api) à chaque image chez l'hôte (true = renvoyer, sur un événement
-  // seulement) ; tvOnly: true = jeu réservé au TV Mode (voir « Jeux réservés au TV Mode »).
+  // seulement) ; tvOnly: true = jeu réservé au TV Mode (voir « Jeux réservés au TV Mode ») ; tele: true = pensé pour la
+  // télé (groupe « Spécial télé » du salon du TV Mode) mais jouable aussi en ligne sans télé.
   onJoin(room, s, pid, api) {}, onLeave(room, s, pid, api) {},   // facultatifs
   view(room, s, pid) { /* ce que voit CE joueur : ne jamais y mettre les secrets des autres */ },
   mount(root, g) { return { update(room, view) {}, destroy() {} }; },
@@ -277,8 +278,12 @@ export const monJeuOnline = {
 };
 ```
 - **L'hôte fait autorité** : `init`, `action`, `tick` ne tournent que chez l'hôte. Les autres reçoivent `view(...)` et l'affichent dans `update`.
-- `api` = `{ now, relay, sendTo, toastAll }`. Les scores sont dans `room.players[].score` (`addScore`).
-- Objet `g` passé à `mount` : `me` (pid du joueur), `isHost`, `send(action)`, `now()`, `nameOf(pid)`, `hostBar()` (boutons de l'hôte en fin de partie), `menu()` (menu de la partie : retour au salon, quitter), `pleinEcran()` (plein écran au toucher, promesse : accordé ?),
+- `api` = `{ now, relay, sendTo, toastAll, flux, rapide, teles }`. Les scores sont dans `room.players[].score` (`addScore`).
+  Jeux en temps réel : `flux(pid, msg)` = l'état du monde vers un autre appareil (joueur ou télé ; rien vers l'appareil hôte),
+  par le canal rapide s'il est ouvert, sinon par la connexion normale ; `rapide(pid)` = en direct (sinon par le relais : en
+  envoyer moins) ; `teles()` = pid des télés branchées sur le salon.
+- Objet `g` passé à `mount` : `me` (pid du joueur), `isHost`, `send(action)`, `now()`, `nameOf(pid)`, `hostBar()` (boutons de l'hôte en fin de partie), `menu()` (menu de la partie : retour au salon, quitter), `pleinEcran()` (plein écran au toucher, promesse : accordé ? ; aussi en Online sans télé : `goFull(true)`),
+  `partieLocale()` (jeux en temps réel : l'état de la partie si CET appareil la fait tourner, lu directement à chaque image ; `null` ailleurs),
   `hotseat` (vrai quand on se passe un seul téléphone : afficher le prénom au lieu de « Toi »).
 - `js/online/kit.js` : `activePids`, `playerOf`, `addScore`, `oups` (le joueur s'est trompé : son personnage fait la tête), `isOn`, `nextOn` (joueur suivant connecté), `card`, `endScreen` (podium final, avec ses sons),
   `ranking(room, g)` (scores pour `podium`),
@@ -294,7 +299,7 @@ export const monJeuOnline = {
   `players`, `badges`, `rules`, `load: () => import('./fichier.js').then((m) => m.monjeu)`. Le module exporte `{ start(ctx) }`
   (`ctx.root`, `ctx.meta`, `ctx.open(...)`).
 - **Badge « Nouveau »** (`new: true` + `'Nouveau'` dans `badges`) : **uniquement sur le dernier lot ajouté**. Il faut l'enlever du lot précédent.
-  Dernier lot : La course des radeaux et La Grande Course (jeux TV Mode, absents de Local ; le badge a été retiré de Dans la foule) : le filtre « Nouveaux » de Local n'est alors pas proposé (aucun jeu local nouveau).
+  Dernier lot : La course des radeaux et La Grande Course (jeux en ligne / TV Mode, absents de Local ; le badge a été retiré de Dans la foule) : le filtre « Nouveaux » de Local n'est alors pas proposé (aucun jeu local nouveau).
 - **Règles repliées, sur tous les jeux** : `rulesInfo(meta, titre, ...enPlus)` (`js/common.js`) = petit bouton « ℹ️ Info »
   qui affiche les règles seulement si on le touche (demande de l'utilisateur). Ne plus mettre de panneau `.panel.rules`
   ouvert sur l'écran de réglages d'un jeu (les panneaux pendant la partie, Petit bac ou Imposteur, restent).
@@ -306,12 +311,15 @@ export const monJeuOnline = {
 - Mode « on se passe le téléphone » : `hotseat(ctx, moduleEnLigne, réglages, onExit)` dans `js/games/plateau.js` fait tourner un module en ligne
   localement, `g.me` = joueur dont c'est le tour, `g.hotseat = true` (exemples : Memory, Yam's).
 
-## Jeux réservés au TV Mode (`tvOnly`) et jeux en temps réel (`frame`)
+## Jeux du TV Mode (`tvOnly`, `tele`) et jeux en temps réel (`frame`)
 - Un jeu **`tvOnly: true`** (module en ligne et entrée du catalogue, avec `onlineOnly: true`) ne se joue que dans un salon créé par la
   télé (`room.tvHost`) : la télé fait tourner la partie et l'affiche, les téléphones servent de **manettes**. Salon : la case n'apparaît
   que dans le salon du TV Mode, en premier, avec le badge « 📺 Spécial télé » ; `startGame` refuse de le lancer ailleurs (message au chef).
   Sa fiche (`launcher(id, { tv: true })` de `js/games/enligne.js`) dit « Se joue en TV Mode » : « ▶ Lancer la télé » / « Je suis un joueur ».
   Pas de version sur un seul téléphone (exception à « chaque jeu existe aussi en local »).
+- Un jeu **`tele: true`** (La course des radeaux) est pensé pour la télé mais se joue **aussi en ligne sans télé** : dans le
+  salon du TV Mode, il est dans « 📺 Spécial télé » (`specialTele` de `room.js`) ; dans un salon Online, dans « 🌐 Seulement en
+  ligne ». Sa fiche (`launcher(id, { tv: 'aussi' })`) : « Se joue en ligne » puis « Ou en TV Mode ».
 - **Temps réel** : un module avec **`frame(room, s, dt, api)`** est appelé à chaque image chez l'hôte (`Host.startFrames`, boucle
   `requestAnimationFrame`, démarrée par `tick` ; en pause quand la page est cachée). `frame` renvoie `true` **seulement sur un événement**
   (phase, poussée, fontaine…), jamais à chaque image : la vue n'est pas renvoyée en continu. Les entrées de manette (`{ type: 'mv', d }`)
@@ -332,7 +340,8 @@ export const monJeuOnline = {
   en colère, sonnés) dans `SHAPE_D` / `EYE_D`. Ne pas les redessiner : animer les morceaux (ressorts = effet gélatine). Style voulu :
   bonshommes mous et dodus « genre Gang Beasts », **sans copier** les personnages de ce jeu.
 - **La course des radeaux** (`js/online/radeaux.js`, `js/radeaux-core.js`, `js/radeaux-art.js`, décembre 2026) : le radeau 3D
-  (« Jeu du radeau en 3D » plus bas) en **2D vu de dessus et en course**. Demande de l'utilisateur : une ligne de course par
+  (« Jeu du radeau en 3D » plus bas) en **2D vu de dessus et en course**. **TV Mode ET Online** (13 décembre 2026, demande de
+  l'utilisateur : « la rendre également jouable en mode online et non uniquement en TV Mode ») : voir « En ligne, sans télé ». Demande de l'utilisateur : une ligne de course par
   équipe, **colonnes côte à côte qui montent** sur la télé, chacune suit son radeau (le classement de côté de la télé est caché :
   `.tv-main:has(.rdx-tv-root)`) ; parcours court (≈ 320 m, 2 à 3 min) le même pour tous ; obstacles lisibles de dessus ;
   **mêmes commandes que le 3D** (glisser à gauche / droite autour du bord, maintenir « Péter », fesses qui rougissent = jauge,
@@ -367,7 +376,24 @@ export const monJeuOnline = {
   - **Télé** : canvas (`createPiste`) redessiné à chaque image depuis `s.world` ; bandeau par colonne (équipe, point de passage,
     joueurs, éclatés, barre de progression avec tous les radeaux), chrono, « Fin dans … s », « Éclaté ! ». **Sons du radeau 3D**
     (`js/radeau/audio.js`, chargé à la demande : pets des fichiers de l'utilisateur, plouf, chocs, musique), éclatement silencieux
-    tant que l'utilisateur n'a pas fourni de fichier.
+    tant que l'utilisateur n'a pas fourni de fichier. Télé branchée sur un salon Online : elle dessine le flux de l'hôte
+    (`onMessage` de `tvMount` → `lecteurMonde`, `onMessage` de `createTvUi`) ; sons repris à chaque nouvelle partie (`v.gid`).
+  - **En ligne, sans télé** (`v.tele` faux : pas de `room.tvHost`) : le **téléphone de l'hôte** fait tourner la course (`frame`,
+    comme la télé) et envoie le monde aux autres (`envoyerFlux` : `api.flux(pid, { t: 'rdx-w', gid, q, m: paquetMonde(…) })`,
+    toutes les `FLUX.direct` = 1/20 s en direct, `FLUX.relais` = 1/10 s par le relais ; SA ligne en entier, les autres en bref
+    pour la barre d'avancée ; toutes en entier pour un spectateur ou une fois arrivé ; rien aux téléphones en TV Mode). Les
+    télés branchées sur un salon Online (`api.teles()`) reçoivent aussi le flux (toutes les lignes). Chaque téléphone dessine
+    la course **derrière la manette** (`fond` de `manette()`, canvas `.rdx-vue`) : l'hôte lit son monde (`g.partieLocale()`),
+    les autres le flux lissé (`lecteurMonde` de `radeaux-core.js` : petit retard = écart entre paquets + gigue, interpolation,
+    pas à travers un éclatement ou un retour, au plus 0,25 s sur sa lancée, tout oublié si le temps du monde recule : hôte
+    repris d'une sauvegarde ; testé par `unit/radeaux-flux.test.mjs`). Son
+    radeau seul en grand (`createPiste(cv, { haut })` avec `info.compact`, `voir: [k]`, `vue: 17` m, `cy` 0,6 ; 0,72 au départ
+    pour que le compte à rebours passe au-dessus), barre d'avancée en bas ; arrivé : toutes les colonnes. Compte à rebours
+    3-2-1 (`.mt-msg.num`), « Partez ! », chrono et point dans la pastille, « Fin dans … s » au milieu (une fois arrivé :
+    place, temps et « fin dans … s » dans la pastille, rien au milieu), d'après le temps du monde affiché (`hudCourse`). Sons de son radeau (`creerSons(…, { musique: false })` : la musique sur 4 téléphones à la
+    fois serait une cacophonie). Commandes un peu plus petites (`.mt.rdx-en-ligne`). Spectateur : toutes les colonnes dans la
+    page (`.rdx-spect`). Le paquet a SON temps `t` (monde) : il voyage dans `m`, jamais étalé dans l'enveloppe (`t` = type du
+    message). Tests : `vue.__course()` sur le canvas `.rdx-vue` (lecteur, colonnes, dernière image, sons).
   - `js/radeau/hippos.js` : `couleurJauge` et `teteHippo` (déplacés de `manettes.js` / `manette.js`, partagés avec la course).
 - **La Grande Course** (`js/online/course.js`, décembre 2026) : un couloir par joueur (16 couleurs `COULEURS_COURSE`), avec les
   bonshommes de Dans la foule ; chacun **tape** le plus vite possible sur son téléphone (`{ type: 'tap', r, n }` : nombre de tapes
@@ -815,7 +841,7 @@ export const monJeuOnline = {
   (vide = aucun son, et **rien de fabriqué** : l'utilisateur fournira le fichier, à mettre dans `assets/sons/` avec sa
   ligne dans `CREDITS.md`), chargé comme les pets, `eclatement()` du moteur. `plouf`, `choc` (le jeu lit les
   contacts Rapier du radeau : nouveau contact avec un mur à plus de `choc.vitesseMin` m/s, sans toucher à la physique),
-  musique « chill » programmée par petits morceaux (`musique.planifier`). `creerSons(cfg)` suit l'état des joueurs à chaque
+  musique « chill » programmée par petits morceaux (`musique.planifier`). `creerSons(cfg, { lite, musique })` (`musique: false` : sans musique, téléphones de La course des radeaux) suit l'état des joueurs à chaque
   pas de physique (`sons.joueurs(joueurs, commandes)`). **Bouton muet** = icône 🔊/🔇 dans la barre du haut (`page.js`),
   c'est le réglage « Sons » de l'appli (`couperSon`). `ecouterHorsLigne(cfg, scenario)` : même moteur dans un
   `OfflineAudioContext` (les tests mesurent pic, durées, période de la boucle).
@@ -1078,7 +1104,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - **Manette plein écran** (`js/online/manette.js`, décembre 2026, La course des radeaux pour l'instant) : demande de
   l'utilisateur (« le design de la manette est horrible, on doit se concentrer dessus », barre du navigateur qui revient en
   faisant défiler, bandes blanches sur les côtés, « seulement à l'horizontale », « comme Brawl Stars ») : on joue en
-  regardant la télé, sans regarder le téléphone. `manette(g, { bouton: { ic, texte, aria }, onX, onBouton, peutJouer })` →
+  regardant la télé, sans regarder le téléphone. `manette(g, { bouton: { ic, texte, aria }, onX, onBouton, peutJouer, fond })` →
   `{ el, infos, bouton, montrer(oui), etat('' | 'attente' | 'fini'), centre(texte), message(texte, ton), texteBouton(t),
   maj(), relacher(), destroy() }`. `.mt` en `position: fixed` couvre tout l'écran (barre du salon comprise, z-index 40 :
   sous les fenêtres et les toasts), `html.manette-on` = la page ne défile plus (ni « tirer pour rafraîchir »). **Moitié
@@ -1095,7 +1121,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   Espace. Style (`css/tele.css`, « Manette plein écran ») : eau claire à trame de points, traits encre `--mt-ink`, Fredoka
   cerclé ; tailles en `cqh` / `cqw` de `.mt`. Dans `mp.cjs`, les colonnes des joueurs ont besoin de `contain: layout` et
   de toute la hauteur pour garder chacune sa manette (fait dans `online/radeaux.test.cjs`). Dans la foule et La Grande
-  Course ont encore leur ancienne manette (dans la page du salon).
+  Course ont encore leur ancienne manette (dans la page du salon). `fond` : élément posé derrière les commandes (`.mt-fond`,
+  aucun toucher) : la course de La course des radeaux en ligne. `message(t, 'num')` : gros chiffre (compte à rebours).
 - Dans `Host`, ne pas confondre `this.self` (joueur de l'appareil, `null` pour la télé) et `room.host` (le chef).
 - La télé se connecte comme un joueur (`Client`, `hello` avec `tv: true`) mais l'hôte la range à part (`Host.tvs`) : **elle n'est
   pas un joueur** (ni dans `room.players`, ni dans les scores), ses actions sont ignorées. Elle reçoit `viewForTv()` :
@@ -1113,7 +1140,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   Memory, Yam's, Bataille navale (les tirs seulement, bateaux cachés), Morpion & 4 en ligne, Pendu, Mot mystère (couleurs
   seulement, aucune lettre), Petit bac, Paranoïa, Pour ou contre, 3 en 5 s, Deux vérités, Curseur, Dans sa tête, Dans l'ordre,
   Chifoumi, les 5 jeux par équipes (scores des équipes, jamais le mot), Unisson, Bon Mot (la saisie en direct), Bingo,
-  Sur le front, Ni oui ni non, Histoire folle, Patate chaude, La Séquence, Dans la foule (la place en temps réel, TV Mode seulement), La course des radeaux et La Grande Course (TV Mode seulement), Téléphone dessiné (manche et défi,
+  Sur le front, Ni oui ni non, Histoire folle, Patate chaude, La Séquence, Dans la foule (la place en temps réel, TV Mode seulement), La course des radeaux (TV Mode, ou télé branchée sur un salon Online : flux de l'hôte) et La Grande Course (TV Mode seulement), Téléphone dessiné (manche et défi,
   puis la révélation en grand). **Sans écran spécial** (écran commun) : Réflexes,
   Couleurs pièges, Undercover, Menteur, Qui suis-je (le jeu se passe sur les téléphones ou tout y est secret).
 - Outils dans `kit.js` : `tvTimer(g)` (compte à rebours), `tvEnd(room)` (podium), `tvWho()` (pastilles « ✓ a répondu », gardées
@@ -1164,7 +1191,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   perdu ne bloque pas les suivants), `metadata: { fast: pid }`, rangée à part par l'hôte (`attachFast` : seulement les
   `act`, du même appareil que la connexion principale, ne compte pas pour la présence). Jeux : `g.vite(action)` (canal
   rapide, sinon `send`) et `g.rapide()`. Les messages peuvent arriver dans le désordre : numéro d'envoi `q` (La course
-  des radeaux : un `q` plus ancien que le dernier est ignoré).
+  des radeaux : un `q` plus ancien que le dernier est ignoré). Dans l'autre sens, l'hôte y envoie le **flux** des jeux en
+  temps réel (`api.flux` → `fluxVers`, `Host.fasts` : `{ t: 'vite', m }`, livré par le joueur comme un message normal).
 - Serveurs dans `CONFIG.relayBrokers` (`js/config.js`) : shiftr.io (port 443) d'abord, puis emqx, hivemq, mosquitto.
 - **Relais chiffré** : le joueur envoie `open` avec sa clé publique ECDH (`k`), l'hôte répond `ok` avec la sienne, puis tout passe en
   `{ t: 'e', i, d }` (AES-GCM, clé dérivée par HKDF, sel = code + identifiant de connexion). Chiffrer/déchiffrer est asynchrone :
@@ -1391,6 +1419,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - Tout lancer : `cd tests && node run-all.cjs` (ou `node run-all.cjs online|local|unit|relay`).
 - `tests/lib/pw-helper.cjs` : ouvre l'appli dans un iPhone simulé, en servant le dépôt sur `http://app.test/` (pas de serveur web).
 - `tests/lib/mp.cjs` : simulateur multijoueur, n joueurs côte à côte branchés sur la logique de l'hôte. C'est l'outil pour tester un jeu en ligne.
+  Jeux en temps réel : `api.flux` (compté dans `H.flux`, dernier paquet dans `H.fluxDernier` ; rien pour A, l'hôte, qui a
+  `g.partieLocale()`), `api.rapide` (toujours vrai), `api.teles` (aucune) ; pas de `room.tvHost` (= Online sans télé).
   `mp.cjs` et `tv-sim.cjs` appellent aussi `frame()` à chaque image (jeux en temps réel). Les joueurs de `mp.cjs` ont
   chacun un personnage (`perso` : Alice vert, Bob ciel en casquette, Chloé jaune avec des yeux heureux et une moustache,
   David rose en gilet avec une chaîne et un cache-œil, Emma violet ; `PIECES_SIM`, pareil dans `tv-sim.cjs`). `mp.cjs` donne un vrai `api` :
@@ -1513,8 +1543,13 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   pouce, équipes ; course sur la télé simulée : équipes formées par le chef, éclatement, arrivée, 45 s, podium, points ; téléphones :
   équipes, manette plein écran : elle couvre la colonne, menu, joystick sous le pouce (droite, toujours à droite en
   descendant le pouce, gauche, revenu en bas), « Péter » n'importe où à droite et sa jauge, « Bloqué ! », à la verticale
-  « Tourne ton téléphone » et commandes relâchées, clavier, fin (la manette disparaît), équipes gardées pour « Rejouer »).
+  « Tourne ton téléphone » et commandes relâchées, clavier, fin (la manette disparaît), équipes gardées pour « Rejouer » ;
+  en ligne (le simulateur n'a pas de télé) : l'hôte A dessine son monde, les autres le flux (leur ligne en entier, les autres
+  en bref, 20/s, rien à A), retard lissé, compte à rebours 3-2-1 et « Partez ! », chrono, sons sans musique, toutes les
+  colonnes une fois arrivé, spectateur ; en TV Mode (`room.tvHost`) : aucun flux, rien de dessiné sur les téléphones).
   `relay/tvmode.test.cjs` : téléphone debout → « Tourne ton téléphone », couché → la manette, pet par le réseau.
+  `unit/radeaux-flux.test.mjs` : `paquetMonde` / `lecteurMonde` (course simulée, paquets en retard, perdus, en double ou
+  abîmés : radeau affiché à moins de quelques cm du vrai, sans saut ni retour en arrière, éclatement vu une fois).
 - `tests/online/course.test.cjs` : La Grande Course (télé : faux départ, rythmes de tapes → classement, points, manche suivante,
   podium ; téléphones : bouton, faux départ, compteur, arrivée).
 - `tests/online/bonmot.test.cjs` : Le Bon Mot en ligne (saisie dans le cadre vue en direct, au début / à la fin / n'importe où /
@@ -1533,7 +1568,9 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - `tests/relay/direct.test.cjs` : **connexion directe réelle** entre les onglets (faux serveur PeerJS
   `makePeerServer` de `mock-relay.cjs`, option `relayWorld({ peer: true, peerDelay })`) : entrée rapide, passage en
   direct, canal rapide, commandes de La course des radeaux hors du relais, joystick progressif, serveur PeerJS lent
-  (entrée par le relais puis passage en direct sans coupure).
+  (entrée par le relais puis passage en direct sans coupure) ; La course des radeaux **en ligne sans télé** (salon créé depuis
+  la fiche du jeu, Alice hôte, Bob en direct, Chloé sans PeerJS : `phone({ sansPeer: true })`) : course dessinée sur les 3,
+  flux 20/s en direct et 10/s par le relais (chiffré), radeau de Bob qui avance quand il pète.
 - `tests/relay/absence.test.cjs` : l'hôte s'absente 25 s en plein Quiz (page bloquée, connexions au relais coupées par
   `broker.kill(/\/h$/)` du faux relais) : personne déconnecté, minuteur en pause ; joueurs qui perdent leur serveur relais ;
   page de l'hôte rechargée → reprise automatique.

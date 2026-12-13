@@ -82,11 +82,12 @@ async function relayWorld(opts = {}) {
   const broker = makeBroker(opts);
   const errors = [];
   const peerServer = opts.peer ? makePeerServer({ delay: opts.peerDelay }) : null;
-  // ctxOpts : pour un autre appareil, ex. un écran télé { viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false }.
-  async function phone(ctxOpts = {}) {
+  // ctxOpts : pour un autre appareil, ex. un écran télé { viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false } ;
+  // sansPeer: true = ce téléphone n'atteint pas le serveur PeerJS (il ne passe que par le relais).
+  async function phone({ sansPeer = false, ...ctxOpts } = {}) {
     const ctx = await browser.newContext({ ...devices['iPhone 13'], serviceWorkers: 'block', ...ctxOpts });
     await serveRepo(ctx);
-    if (peerServer) {
+    if (peerServer && !sansPeer) {
       await ctx.route(/peerjs\.com/, peerServer.http);
       await ctx.routeWebSocket(/peerjs\.com/, peerServer.ws);
     } else {

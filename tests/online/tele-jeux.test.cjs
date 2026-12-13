@@ -242,7 +242,7 @@ const GAMES = [
     await W(3000);
     await see('partez', /Les passants ne poussent jamais/);
   }],
-  // La course des radeaux (TV Mode seulement, temps réel) : équipes, puis la course ; partie complète dans online/radeaux.test.cjs.
+  // La course des radeaux (TV Mode ou en ligne, temps réel) : équipes, puis la course ; partie complète dans online/radeaux.test.cjs.
   ['/js/online/radeaux.js', 'radeauxOnline', {}, 3, async (t, see) => {
     await see('équipes', /Le chef forme les équipes/, '.rdx-tv-team');
     await t.act('A', { type: 'go' });

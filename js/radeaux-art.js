@@ -1,5 +1,7 @@
 // La course des radeaux (2D) : le dessin vu de dessus, une colonne par équipe (canvas 2D, aucune image).
 // Chaque colonne suit son radeau : la caméra tourne avec le chenal pour qu'il monte toujours vers le haut de l'écran.
+// Télé : toutes les colonnes. Téléphone (mode Online) : son radeau seul, en grand derrière la manette (`compact` :
+// pas de bandeau, la barre d'avancée en bas), ou toutes les colonnes une fois arrivé.
 // Couleurs : celles du radeau 3D (js/radeau/config.js, bloc COULEURS) ; ne pas en écrire d'autres ici, sauf les couleurs
 // des équipes (EQUIPES) et quelques ombres.
 // Repère du monde : celui du chemin (x = gauche quand on regarde vers +z). Vu de dessus avec +z en haut, +x est à gauche :
@@ -256,11 +258,15 @@ function dessinerObstacle(ctx, o, t) {
 // La scène : une colonne par ligne de course.
 
 /**
- * createPiste(canvas) → { resize(), draw(monde, info, dt), etat() }.
+ * createPiste(canvas, { haut }) → { resize(), draw(monde, info, dt), etat() }.
+ * haut : place laissée en haut de l'écran (px, boutons de la manette du téléphone) au-dessus des bandeaux.
  * info = { equipes: [{ titre, couleur (index d'EQUIPES), joueurs: [{ nom, hippo }] }], places: [rang par ligne],
- *          lite: mode allégé (moins de particules) }.
+ *          lite: mode allégé (moins de particules), voir: [lignes à montrer] (toutes sinon), compact: une seule
+ *          colonne sans bandeau (barre d'avancée en bas), vue: mètres de chenal visibles en hauteur (22),
+ *          cy: hauteur du radeau à l'écran (0 = en haut, 1 = en bas ; 0,64) }.
+ * Une ligne reçue « en bref » (l.bref : un radeau qu'on ne regarde pas) n'est pas dessinée, seulement sur la barre.
  */
-export function createPiste(cv) {
+export function createPiste(cv, { haut = 0 } = {}) {
   const ctx = cv.getContext('2d');
   const c = course();
   bords();
@@ -288,8 +294,8 @@ export function createPiste(cv) {
     return o;
   };
 
-  function suivre(e, l, w, dt, x0, colW) {
-    const k = Math.min(colW / 15.5, H / 22);
+  function suivre(e, l, w, dt, x0, colW, info) {
+    const vue = info.vue || 22, k = Math.min(colW / (vue * 0.705), H / vue);
     const cible = l.boom ? { x: l.boom.x, z: l.boom.z } : { x: l.x, z: l.z };
     const p = c.chemin.a(Math.max(0, Math.min(c.longueur, l.s)), 0, P);
     if (!e.cam) e.cam = { x: cible.x, z: cible.z, a: p.cap, k, cx: 0, cy: 0 };
@@ -299,7 +305,9 @@ export function createPiste(cv) {
     const f = 1 - Math.exp(-dt * (loin ? 3.5 : 7));
     cam.x += (cible.x - cam.x) * f; cam.z += (cible.z - cam.z) * f;
     cam.a += ecart(p.cap - cam.a) * (1 - Math.exp(-dt * 2.2));
-    cam.k = k; cam.cx = x0 + colW / 2; cam.cy = H * 0.64;
+    // Hauteur du radeau à l'écran : elle glisse en douceur quand on la change (départ → course sur le téléphone).
+    const cy = H * (info.cy || 0.64);
+    cam.k = k; cam.cx = x0 + colW / 2; cam.cy = cam.cy ? cam.cy + (cy - cam.cy) * (1 - Math.exp(-dt * 3)) : cy;
     return cam;
   }
 
@@ -550,12 +558,37 @@ export function createPiste(cv) {
   }
 
   const ECR = {};
+  /** Barre d'avancée de toutes les lignes (la ligne i en gros) de bx0 à bx1, à la hauteur by. */
+  function barre(i, l, w, info, bx0, bx1, by) {
+    ctx.fillStyle = 'rgba(0,0,0,.25)';
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx0, by - 3, bx1 - bx0, 6, 3) : ctx.rect(bx0, by - 3, bx1 - bx0, 6); ctx.fill();
+    for (const pct of c.points.map((s) => (s - c.depart) / (c.arrivee - c.depart))) { ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillRect(bx0 + (bx1 - bx0) * pct - 1, by - 5, 2, 10); }
+    w.lanes.forEach((o, k) => {
+      if (k === i) return;
+      ctx.fillStyle = EQUIPES[(info.equipes[k] || { couleur: k }).couleur].fond;
+      ctx.beginPath(); ctx.arc(bx0 + (bx1 - bx0) * avancee(o), by, 4, 0, TOUR); ctx.fill();
+    });
+    ctx.fillStyle = EQUIPES[(info.equipes[i] || { couleur: i }).couleur].fond; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(bx0 + (bx1 - bx0) * avancee(l), by, 7, 0, TOUR); ctx.fill(); ctx.stroke();
+  }
   function entete(i, l, w, eq, x0, colW, place, info) {
+    if (info.compact) {
+      // Téléphone : l'équipe est dans la pastille de la manette, les messages au milieu ; ici, la barre d'avancée, en
+      // bas entre le joystick et le bouton.
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const bw = Math.min(colW * 0.3, 260), cx = x0 + colW / 2, by = H - 20;
+      ctx.fillStyle = 'rgba(255,255,255,.55)';
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx - bw / 2 - 12, by - 11, bw + 24, 22, 11) : ctx.rect(cx - bw / 2 - 12, by - 11, bw + 24, 22); ctx.fill();
+      barre(i, l, w, info, cx - bw / 2, cx + bw / 2, by);
+      ctx.restore();
+      return;
+    }
     const coul = EQUIPES[eq.couleur], pad = Math.max(6, colW * 0.03), hh = Math.max(42, Math.min(H * 0.13, 92));
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     // Bandeau de l'équipe en haut de la colonne.
-    const x = x0 + pad, y = pad, ww = colW - pad * 2;
+    const x = x0 + pad, y = pad + haut, ww = colW - pad * 2;
     ctx.fillStyle = 'rgba(255,255,255,.92)';
     ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, ww, hh, 12) : ctx.rect(x, y, ww, hh); ctx.fill();
     ctx.fillStyle = coul.fond;
@@ -588,17 +621,7 @@ export function createPiste(cv) {
     }
     if (morts) { ctx.textAlign = 'right'; ctx.fillStyle = '#9a3b3b'; ctx.fillText(morts, x + ww - pad, y + hh * 0.75); }
     // Barre d'avancée en bas de la colonne : toutes les équipes, la sienne en gros.
-    const by = H - pad - 10, bx0 = x + pad, bx1 = x + ww - pad;
-    ctx.fillStyle = 'rgba(0,0,0,.25)';
-    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx0, by - 3, bx1 - bx0, 6, 3) : ctx.rect(bx0, by - 3, bx1 - bx0, 6); ctx.fill();
-    for (const pct of c.points.map((s) => (s - c.depart) / (c.arrivee - c.depart))) { ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillRect(bx0 + (bx1 - bx0) * pct - 1, by - 5, 2, 10); }
-    w.lanes.forEach((o, k) => {
-      if (k === i) return;
-      ctx.fillStyle = EQUIPES[info.equipes[k].couleur].fond;
-      ctx.beginPath(); ctx.arc(bx0 + (bx1 - bx0) * avancee(o), by, 4, 0, TOUR); ctx.fill();
-    });
-    ctx.fillStyle = coul.fond; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(bx0 + (bx1 - bx0) * avancee(l), by, 7, 0, TOUR); ctx.fill(); ctx.stroke();
+    barre(i, l, w, info, x + pad, x + ww - pad, H - pad - 10);
     // Grand message au milieu de la colonne : éclaté, arrivé.
     let gros = '', petit = '';
     if (l.boom) { gros = 'Éclaté !'; petit = l.cp ? `Retour au point ${l.cp}` : 'Retour au départ'; }
@@ -620,18 +643,24 @@ export function createPiste(cv) {
     return s + '…';
   }
 
+  const COLS = [];
   function draw(w, info, dt) {
     if (!W) resize();
     if (!W || !w || !w.lanes) return;
     temps = w.t;
-    const n = Math.max(1, w.lanes.length), colW = W / n;
+    // Les lignes montrées (celles reçues en bref ne le sont pas), une colonne chacune.
+    COLS.length = 0;
+    if (info.voir) { for (const k of info.voir) if (w.lanes[k] && !w.lanes[k].bref) COLS.push(k); }
+    else for (let k = 0; k < w.lanes.length; k++) if (!w.lanes[k].bref) COLS.push(k);
+    const n = Math.max(1, COLS.length), colW = W / n;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = K.decor.sol; ctx.fillRect(0, 0, W, H);
     const lite = !!info.lite;
-    w.lanes.forEach((l, i) => {
+    COLS.forEach((i, col) => {
+      const l = w.lanes[i];
       const e = effets(i), eq = info.equipes[i] || { titre: '', couleur: i, joueurs: [] };
-      const x0 = i * colW;
-      const cam = suivre(e, l, w, dt, x0, colW);
+      const x0 = col * colW;
+      const cam = suivre(e, l, w, dt, x0, colW, info);
       majEffets(e, l, w, dt, lite);
       ctx.save();
       ctx.beginPath(); ctx.rect(x0, 0, colW, H); ctx.clip();
@@ -663,7 +692,7 @@ export function createPiste(cv) {
     for (let i = 1; i < n; i++) ctx.fillRect(Math.round(i * colW) - 2, 0, 4, H);
   }
 
-  return { resize, draw, etat: () => ({ W, H, lanes: lanes.map((e) => ({ nuages: e.nuages.length, cam: e.cam && { x: e.cam.x, z: e.cam.z, a: e.cam.a, k: e.cam.k } })) }), choc: (i, x, z) => eclabousser(effets(i), x, z, 6, 0.6) };
+  return { resize, draw, etat: () => ({ W, H, cols: COLS.slice(), lanes: lanes.map((e) => ({ nuages: e.nuages.length, cam: e.cam && { x: e.cam.x, z: e.cam.z, a: e.cam.a, k: e.cam.k } })) }), choc: (i, x, z) => eclabousser(effets(i), x, z, 6, 0.6) };
 }
 
 /** Temps lisible : 1:42 (ou 42,3 s sous une minute). */

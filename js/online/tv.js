@@ -14,7 +14,7 @@ import { creerPlace } from '../perso-place.js';
 
 /**
  * g : { now(), joinUrl(code), qr(el, url) }.
- * Renvoie { render(room), onDraw(op), destroy() }.
+ * Renvoie { render(room), onDraw(op), onMessage(m), destroy() }.
  */
 export function createTvUi(root, g) {
   loadCss('jeux', 'tele'); // déjà chargées par l'ouverture de l'écran Online / TV Mode (js/app.js), sauf dans les tests
@@ -202,6 +202,10 @@ export function createTvUi(root, g) {
     onDraw(op) {
       if (gameView && gameView.onDraw) gameView.onDraw(op);
       else if (pending.length < 500) pending.push(op);
+    },
+    /** Message propre au jeu (ex. le flux d'un jeu en temps réel quand la télé n'est pas l'hôte). */
+    onMessage(m) {
+      if (gameView && gameView.onMessage) gameView.onMessage(m);
     },
     destroy() {
       setMode(null);

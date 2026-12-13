@@ -8,8 +8,10 @@
 // couvre tout l'écran (barre du salon cachée, page qui ne défile plus) ; plein écran au premier toucher (le navigateur
 // ne l'accorde que pendant un toucher) et paysage verrouillé quand le téléphone est en plein écran (Android).
 // Clavier (essais sur ordinateur) : flèches ou A / D (Q d'un AZERTY) pour glisser, Espace pour le bouton.
-//   const m = manette(g, { bouton: { ic: '💨', texte: 'Péter', aria: 'Péter (maintenir)' }, onX, onBouton, peutJouer });
+//   const m = manette(g, { bouton: { ic: '💨', texte: 'Péter', aria: 'Péter (maintenir)' }, onX, onBouton, peutJouer, fond });
 //   root.append(m.el); m.montrer(true); m.infos.replaceChildren(…); m.message('Éclaté !', 'bad'); m.destroy();
+// fond (facultatif) : élément posé derrière les commandes, sur tout l'écran (La course des radeaux en ligne : la course,
+// dessinée sur le téléphone quand il n'y a pas de télé) ; il ne reçoit aucun toucher.
 import { h, setText } from '../ui.js';
 import { buzz } from '../sfx.js';
 
@@ -36,7 +38,8 @@ export function manette(g, o) {
   const aidePlein = h('small', { class: 'hidden' }, 'Touche l\'écran pour passer en plein écran.');
   const tourne = h('div', { class: 'mt-tourne' }, h('span', { class: 'mt-tourne-ic' }, '📱'), h('b', null, 'Tourne ton téléphone'),
     h('small', null, 'La manette se joue à l\'horizontale.'), aidePlein);
-  const el = h('div', { class: 'mt hidden' }, gauche, droite, h('div', { class: 'mt-haut' }, menu, infos, plein), h('div', { class: 'mt-milieu' }, centre, msg), tourne);
+  if (o.fond) o.fond.classList.add('mt-fond');
+  const el = h('div', { class: 'mt hidden' + (o.fond ? ' avec-fond' : '') }, o.fond || null, gauche, droite, h('div', { class: 'mt-haut' }, menu, infos, plein), h('div', { class: 'mt-milieu' }, centre, msg), tourne);
 
   let montre = false, ferme = false, verrou = false, essaiPlein = 0, msgT = 0, image = 0;
   let doigtG = null, doigtD = null, xStick = 0, xClavier = 0, bClavier = false, x = 0, appui = false;
