@@ -1389,6 +1389,10 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 ## Tests (`tests/`, détails dans `tests/README.md`)
 - Installation : `cd tests && npm install` (mqtt-packet). Playwright/Chromium sont déjà là dans l'environnement cloud.
 - Tout lancer : `cd tests && node run-all.cjs` (ou `node run-all.cjs online|local|unit|relay`).
+- **Radeau 3D hors de la suite** (décision de l'utilisateur, 13 déc. 2026 : « oublie le radeau 3d ») : `run-all.cjs` ne lance
+  plus `local/radeau3d`, `local/radeau-tv`, `local/radeau-manettes` ni `relay/manettes-relais` (`HORS_SUITE`). Ne pas les lancer
+  ni en parler dans les rapports, sauf si on travaille sur le radeau 3D lui-même (alors les lancer seuls). La course des
+  radeaux en 2D (`online/radeaux.test.cjs`) reste dans la suite.
 - `tests/lib/pw-helper.cjs` : ouvre l'appli dans un iPhone simulé, en servant le dépôt sur `http://app.test/` (pas de serveur web).
 - `tests/lib/mp.cjs` : simulateur multijoueur, n joueurs côte à côte branchés sur la logique de l'hôte. C'est l'outil pour tester un jeu en ligne.
   `mp.cjs` et `tv-sim.cjs` appellent aussi `frame()` à chaque image (jeux en temps réel). Les joueurs de `mp.cjs` ont
