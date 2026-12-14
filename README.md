@@ -82,7 +82,7 @@ Pour jouer à distance (sans appel) ou en silence. Il s'active d'un geste avec l
   - **Et si… ?** : chacun écrit, puis vote anonyme.
   - **Histoire folle** : chacun écrit sa phrase, le mot imposé est vérifié.
   - **Loup-garou** : l'appli est le meneur, messages et votes sur le téléphone.
-- Les **42 autres** se jouent déjà sans parler (48 jeux en tout, dont 38 dans « Local »).
+- Les **43 autres** se jouent déjà sans parler (49 jeux en tout, dont 38 dans « Local »).
 
 ### 🃏 Questions et cartes (on touche la carte pour passer à la suivante)
 
