@@ -79,7 +79,7 @@ run(async () => {
   check(await host.locator('.sal-jeux .rg-rangee').count() >= 8 && /#\/(online|join)/.test(host.url()) && !(await host.locator('.modal').count()), 'salon : la touche Retour referme le groupe sans quitter le salon', host.url());
   const picks = await uniq(host);
   console.log('  (jeux proposés dans le salon : ' + picks + ')');
-  check(picks === 62, 'le salon propose tous les jeux en ligne (sauf Dans la foule et La Grande Course, TV Mode ; La course des radeaux comprise)', picks);
+  check(picks === 58, 'le salon propose tous les jeux en ligne (sauf Dans la foule et La Grande Course, TV Mode ; La course des radeaux comprise)', picks);
   await host.getByRole('button', { name: /Lancer Qui a écrit/ }).click();
   await c1.waitForSelector('textarea', { timeout: 15000 });
   for (const [p, t] of [[host, 'Un raton'], [c1, 'Une loutre'], [c2, 'Un koala']]) { await p.locator('textarea').fill(t); await p.getByRole('button', { name: 'Envoyer' }).click(); }

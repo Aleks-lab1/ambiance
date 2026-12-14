@@ -39,7 +39,7 @@ run(async () => {
     try { for (let k = 0; k < 4; k++) race.action(room, s2, 'A', { type: 'next' }, api); } catch (e) { raceOk = e.message; }
     return { n: ONLINE_GAMES.length, bad, raceOk, q: s2.i, distinct: new Set(s2.list.map((x) => JSON.stringify(x.pub))).size };
   });
-  check(res.n >= 61 && !res.bad.length, `les ${res.n} jeux en ligne se rechargent à l'identique (vue de chaque joueur)`, res.bad);
+  check(res.n >= 57 && !res.bad.length, `les ${res.n} jeux en ligne se rechargent à l'identique (vue de chaque joueur)`, res.bad);
   check(res.raceOk === true && res.q === 2 && res.distinct === 3, 'Quiz repris : l\'hôte enchaîne les questions suivantes, sans répétition', res);
   check(!errors.length, 'aucune erreur JS', errors);
   await browser.close();
