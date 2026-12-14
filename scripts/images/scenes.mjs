@@ -21,7 +21,7 @@
 //   word (Couleurs pièges), wheel (Roue), gallows + blanks (Pendu), arcs (Bouteille), slider (Curseur), ranking (Dans sa
 //   tête), timeline (Dans l'ordre), postit (Qui suis-je), memtiles (Memory), buzzer (Quiz), stamp (Vrai ou faux),
 //   scorecard (C'est un 10), ttt + token (Morpion), sheet (Petit bac), bubble (Bon Mot), wgrid (Mot mystère),
-//   burst (Duel), simon (Séquence), ripples (Qui commence), ban (Ni oui ni non).
+//   burst (Duel), simon (Séquence), ripples (Qui commence), ban (Ni oui ni non), hexmap (La conquête).
 // Après une modification : node scripts/gen-images.mjs (ou node scripts/gen-images.mjs <id> pour un seul jeu).
 
 const i = (n, x, y, s, r = 0, o = {}) => ({ k: 'i', n, x, y, s, r, ...o });
@@ -31,8 +31,8 @@ const ball = (t, x, y, s, o = {}) => ({ k: 'ball', t, x, y, s, r: 0, ...o });
 const word = (t, x, y, s, r = 0, o = {}) => ({ k: 'word', t, x, y, s, r, ...o });
 const shape = (k) => (x, y, s, r = 0, o = {}) => ({ k, x, y, s, r, ...o });
 const blob = (x, y, s, o = {}) => ({ k: 'blob', x, y, s, r: 0, ...o });
-const [wheel, gallows, arrow, arcs, slider, ranking, timeline, postit, memtiles, buzzer, stamp, scorecard, ttt, token, sheet, bubble, blanks, wgrid, burst, simon, ripples, ban] =
-  ['wheel', 'gallows', 'arrow', 'arcs', 'slider', 'ranking', 'timeline', 'postit', 'memtiles', 'buzzer', 'stamp', 'scorecard', 'ttt', 'token', 'sheet', 'bubble', 'blanks', 'wgrid', 'burst', 'simon', 'ripples', 'ban'].map(shape);
+const [wheel, gallows, arrow, arcs, slider, ranking, timeline, postit, memtiles, buzzer, stamp, scorecard, ttt, token, sheet, bubble, blanks, wgrid, burst, simon, ripples, ban, hexmap] =
+  ['wheel', 'gallows', 'arrow', 'arcs', 'slider', 'ranking', 'timeline', 'postit', 'memtiles', 'buzzer', 'stamp', 'scorecard', 'ttt', 'token', 'sheet', 'bubble', 'blanks', 'wgrid', 'burst', 'simon', 'ripples', 'ban', 'hexmap'].map(shape);
 
 // Couleurs.
 const Y = '#ffd23f', O = '#ff9f1c', R = '#ff4d5e', P = '#ff6fa5', V = '#8a5cf6', B = '#3a86ff', C = '#4cc9f0', G = '#2ec27e',
@@ -45,6 +45,8 @@ const Rt = (n, c, r = 12, o = {}) => i(n, 272, 146, 52, r, { c, ...o });
 export const SCENES = {
   // Le radeau poussé par son nuage vert, vers le drapeau à damier.
   radeaux: [i('dust-cloud', 112, 72, 64, -8, { c: G }), i('raft', 206, 92, 126, -8, { c: O }), i('checkered-flag', 272, 142, 52, 10, { c: K })],
+  // La carte en hexagones : le territoire rose, sa traînée qui part en boucle, le jaune en face et son drapeau.
+  conquete: [hexmap(204, 96, 150, -4, { c: W, edge: 0.03, rows: [' aa..bb', 'aaat.bb', 'aa..t..', ' a.tt. '] }), i('flag-objective', 250, 54, 48, 8, { c: B }), i('footprint', 122, 62, 40, -24, { c: P })],
   // Le coureur lancé, ses baskets et la ligne d'arrivée.
   course: [i('finish-line', 116, 64, 60, -6, { c: R }), i('sprint', 206, 92, 126, -4, { c: B }), i('running-shoe', 272, 144, 52, 10, { c: V })],
   // Tous pareils (c'est le jeu) : un bonhomme en pousse un autre, les autres flânent derrière.

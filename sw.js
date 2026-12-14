@@ -1,17 +1,17 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '3906b0a8e2';
+const VERSION = '4bb3571138';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
-const IMG_CACHE = 'ambiance-img-8fd19cec74';
+const IMG_CACHE = 'ambiance-img-81b0d7a052';
 // Moteur 3D et sons du radeau : rempli seulement quand on ouvre le jeu 3D, gardé tant que ces fichiers ne changent pas.
 const LIB_CACHE = 'ambiance-3d-6f15fc42f9';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
-  "./": "be780741a233b28d",
-  "./css/jeux.css": "cda0a8199abb11a6",
+  "./": "33b7f087b012e032",
+  "./css/jeux.css": "b056534945eda4e3",
   "./css/radeau.css": "f0fb3913b0287db6",
   "./css/style.css": "3241eb0014870449",
-  "./css/tele.css": "c86c224aca02daf7",
+  "./css/tele.css": "8ce52625b0cbc504",
   "./fonts/OFL.txt": "9bbd4f5f107895d5",
   "./fonts/fredoka-600.woff2": "b62f2898de150f01",
   "./fonts/fredoka-700.woff2": "ee61b48acab42fcf",
@@ -20,13 +20,15 @@ const ASSETS = {
   "./icons/icon-512.png": "b13b40e086258d9f",
   "./icons/icon-maskable-512.png": "087a4a21649112ad",
   "./icons/icon.svg": "cc8e85ccc698f341",
-  "./index.html": "be780741a233b28d",
+  "./index.html": "33b7f087b012e032",
   "./js/app.js": "185ab933089864da",
   "./js/balade.js": "73f3f89cc11bcf6b",
   "./js/bonmot-core.js": "84d6a873785fd56d",
   "./js/canvas.js": "1f2250f9b192dca1",
   "./js/common.js": "4275e6929e28256e",
   "./js/config.js": "fcb0ef8f5fb2c6c0",
+  "./js/conquete-art.js": "204094378d2068a5",
+  "./js/conquete-core.js": "4e2254fcc6f0c3cc",
   "./js/css.js": "4a246cfe212ebe24",
   "./js/data/action.js": "d902c2ef673ac572",
   "./js/data/anagrammes.js": "5c83de79c3496a8a",
@@ -82,11 +84,11 @@ const ASSETS = {
   "./js/games/dessin.js": "007efa567e653a01",
   "./js/games/doigt.js": "52bdfb54891649d4",
   "./js/games/duel.js": "6dc7cb67251b9b27",
-  "./js/games/enligne.js": "012b7a630eb996a5",
+  "./js/games/enligne.js": "0988e04a15473055",
   "./js/games/front.js": "3df035a1b6f36dca",
   "./js/games/histoire.js": "4de4d8f4599c9aaa",
   "./js/games/imposteur.js": "7de9a41e59d384df",
-  "./js/games/index.js": "41a5de81d0acd0e7",
+  "./js/games/index.js": "f7e721fbb54e549a",
   "./js/games/loup.js": "f1ec6686a67d0a6c",
   "./js/games/morpion.js": "7a77bae85f0e8bac",
   "./js/games/motmystere.js": "534b72e052467292",
@@ -113,17 +115,18 @@ const ASSETS = {
   "./js/online/bonmot.js": "7b4b4a6b7ec69412",
   "./js/online/cartes.js": "1636a2c7bbbc61d1",
   "./js/online/catalogue.js": "2bc2e459fec94d94",
+  "./js/online/conquete.js": "fdba444484480282",
   "./js/online/course.js": "8e9da46d0a16c507",
   "./js/online/dessin.js": "5d399e7f0218419b",
   "./js/online/equipes.js": "da932cb1256d8ae0",
   "./js/online/foule.js": "55a2618ff633a7db",
-  "./js/online/games.js": "48ab72fee88b0e32",
+  "./js/online/games.js": "357496481d95b5d5",
   "./js/online/hasard.js": "b59e716eb111f40e",
   "./js/online/imposteur.js": "a651f60777e4dc67",
   "./js/online/kit.js": "b9aae02a0507ae18",
   "./js/online/live.js": "d1e064427134aea1",
   "./js/online/loupmuet.js": "142572877c1e1597",
-  "./js/online/manette.js": "4f584dc3bf36a227",
+  "./js/online/manette.js": "ab7c2aeff398e099",
   "./js/online/menteur.js": "d77005196991fc1c",
   "./js/online/mots.js": "79e1a361117e8399",
   "./js/online/oral.js": "bed0caab6c9c834b",
@@ -177,7 +180,7 @@ const ASSETS = {
   "./js/radeau/ui.js": "f4a8407368080620",
   "./js/radeaux-art.js": "ce598e32d1b487ef",
   "./js/radeaux-core.js": "9bf67a82dabc2f8c",
-  "./js/rangees.js": "475cb337fadef10f",
+  "./js/rangees.js": "1e75a6e80db69289",
   "./js/sfx.js": "d27250b16342fe29",
   "./js/silent.js": "d978cd1bafa6259d",
   "./js/sortable.js": "799fb7cf7b60bb01",
@@ -185,7 +188,7 @@ const ASSETS = {
   "./js/themes.js": "81cac4d708be287a",
   "./js/turn.js": "e47446dc01167fb4",
   "./js/ui.js": "75c8a2c48ffb408c",
-  "./manifest.webmanifest": "373c9016aa4cc6b7",
+  "./manifest.webmanifest": "4c6e7bd5d587ad30",
   "./vendor/peerjs.min.js": "ad5d8870d1e38991",
   "./vendor/qrcode.js": "18ae399f81182bc9"
 };
@@ -201,6 +204,7 @@ const IMAGES = [
   "./img/jeux/chapeau.webp",
   "./img/jeux/chifoumi.webp",
   "./img/jeux/cinq.webp",
+  "./img/jeux/conquete.webp",
   "./img/jeux/couleurs.webp",
   "./img/jeux/course.webp",
   "./img/jeux/curseur.webp",

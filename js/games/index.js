@@ -52,9 +52,9 @@ export const GAMES = [
     load: () => import('./enligne.js').then((m) => m.launcher('foule', { tv: true })),
   },
   {
-    id: 'radeaux', name: 'La course des radeaux', emoji: '🛶', colors: ['#2aa7e8', '#83d9cd'], new: true,
+    id: 'radeaux', name: 'La course des radeaux', emoji: '🛶', colors: ['#2aa7e8', '#83d9cd'],
     desc: 'En équipe sur un radeau : glissez autour du bord, pétez pour avancer, évitez les piques et arrivez les premiers !',
-    tags: ['equipes', 'rapide'], players: '1-16', badges: ['Nouveau'],
+    tags: ['equipes', 'rapide'], players: '1-16',
     rules: [
       '<b>En ligne :</b> chacun sur son téléphone, couché comme une manette : ton radeau est dessiné en grand au milieu, le joystick à gauche, « Péter » à droite. Le téléphone du chef fait tourner la course.',
       '<b>En TV Mode :</b> la télé montre la course vue de dessus, une colonne par radeau, et chaque téléphone devient une manette.',
@@ -68,9 +68,24 @@ export const GAMES = [
     load: () => import('./enligne.js').then((m) => m.launcher('radeaux', { tv: 'aussi' })),
   },
   {
-    id: 'course', name: 'La Grande Course', emoji: '🏃', colors: ['#ff7a45', '#ffb020'], new: true,
+    id: 'conquete', name: 'La conquête', emoji: '🗺️', colors: ['#7b5cff', '#2fc4a4'], new: true,
+    desc: 'Avec ton personnage, prends le plus de terrain : sors de ta zone, fais une boucle et rentre chez toi… sans te faire couper !',
+    tags: ['rapide'], players: '1-16', badges: ['Nouveau'],
+    rules: [
+      '<b>En ligne :</b> chacun sur son téléphone, qui montre la carte autour de son personnage. Un joystick sur tout l\'écran : pose le pouce n\'importe où et glisse-le pour avancer. Le téléphone du chef fait tourner la partie.',
+      '<b>En TV Mode :</b> la télé montre toute la carte, chaque téléphone devient une manette.',
+      'La carte est faite de petits hexagones. Chacun commence sur une petite zone à sa couleur. Quand tu sors de ta zone, les cases où tu marches se colorent légèrement : c\'est ta <b>traînée</b>.',
+      'Reviens dans ta zone : la boucle se ferme, et <b>tout ce qu\'elle entoure devient à toi</b>, même le terrain des autres.',
+      '<b>Si un autre marche sur ta traînée, tu perds</b> : ton terrain disparaît et tu repars 3 secondes plus tard d\'une petite zone neuve. Repasser sur ta propre traînée ne fait rien. Corps contre corps, on se pousse.',
+      'Le premier à <b>40 % de la carte</b> gagne (réglable). Le chef peut aussi mettre une limite de temps (le plus grand terrain gagne) et ajouter des <b>bots</b>. Podium : 3, 2 et 1 points aux trois premiers.',
+    ],
+    onlineOnly: true, // n'existe qu'en ligne : pas dans « Local » (en ligne sans télé, ou en TV Mode)
+    load: () => import('./enligne.js').then((m) => m.launcher('conquete', { tv: 'aussi' })),
+  },
+  {
+    id: 'course', name: 'La Grande Course', emoji: '🏃', colors: ['#ff7a45', '#ffb020'],
     desc: 'Sur la télé, chacun son couloir : tape le plus vite possible sur ton téléphone pour faire courir ton bonhomme !',
-    tags: ['rapide'], players: '2-16', badges: ['Nouveau'],
+    tags: ['rapide'], players: '2-16',
     rules: [
       '<b>Se joue en TV Mode :</b> la télé montre une piste avec un couloir par joueur et les bonshommes mous de Dans la foule (une couleur chacun).',
       'Au « Partez ! », <b>tape le plus vite possible</b> sur le gros bouton de ton téléphone : chaque tape fait courir ton bonhomme un peu plus vite. Arrête de taper, il ralentit.',

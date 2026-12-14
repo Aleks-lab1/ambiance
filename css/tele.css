@@ -580,6 +580,17 @@ html.manette-on, html.manette-on body { overflow: hidden; overscroll-behavior: n
 @media (prefers-reduced-motion: reduce) {
   .mt-tourne-ic, .mt-bouton.bloque, .mt-msg.pop { animation: none; }
 }
+/* Joystick en 2D sans bouton (La conquête) : le joystick a tout l'écran, debout ou couché (`mt-libre`) */
+.mt.sans-bouton .mt-gauche { right: env(safe-area-inset-right, 0px); }
+.mt.mt-2d .mt-base::before, .mt.mt-2d .mt-base::after { display: none; }
+.mt.mt-2d .mt-base { background: radial-gradient(circle, rgba(16, 38, 86, .1) 0 40%, rgba(16, 38, 86, .3) 41%); }
+.mt.sans-bouton .mt-milieu { width: min(78cqw, 420px); }
+.mt.mt-libre .mt-tourne { display: none; }
+/* Touches en 2D, en croix comme sur un clavier, à droite du joystick (au-dessus, elles cachaient le personnage) */
+@media (hover: hover) and (pointer: fine) {
+  .mt.mt-2d .mt-touches { display: grid; grid-template-columns: repeat(3, auto); gap: 4px; left: calc(100% + 12px); bottom: 0; transform: none; }
+  .mt.mt-2d .mt-touches .mt-k-h { grid-column: 2; }
+}
 /* Télé : une colonne par radeau (le classement de côté est caché : toute la largeur pour les colonnes). */
 .tv-main:has(.rdx-tv-root) { grid-template-columns: minmax(0, 1fr); }
 .tv-main:has(.rdx-tv-root) .tv-side { display: none; }
@@ -615,3 +626,25 @@ html.manette-on, html.manette-on body { overflow: hidden; overscroll-behavior: n
 .tv-fill.small .tv-bigcard { min-height: 0; padding: .7em 1.2em; }
 .tv-fill.small .tv-bigcard .q { font-size: 1.5em; }
 .tv-line { background: rgba(255, 255, 255, .12); border-radius: 1em; padding: .7em 1em; font-size: 1.3em; font-weight: 700; text-align: center; text-wrap: balance; }
+
+/* ---------- La conquête à la télé : toute la carte à gauche, classement à droite (le classement de côté de la télé
+   est caché) ---------- */
+.tv-main:has(.cq-tv-root) { grid-template-columns: minmax(0, 1fr); }
+.tv-main:has(.cq-tv-root) .tv-side { display: none; }
+.cq-tv-root { display: flex; flex-direction: column; min-height: 0; }
+.cq-tv { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(12em, 16em); gap: 1em; }
+.cq-tv.hidden { display: none; }
+.cq-tv-jeu { position: relative; min-height: 0; border-radius: 1.2em; overflow: hidden; box-shadow: var(--shadow); }
+.cq-tv-carte { position: absolute; inset: 0; }
+.cq-tv-cote { display: flex; flex-direction: column; gap: .6em; min-height: 0; background: var(--card); border: 1px solid var(--line); border-radius: 1.2em;
+  padding: .9em; box-shadow: var(--shadow); overflow: hidden; }
+.cq-tv-cote h2 { margin: 0; font-size: 1.3em; }
+.cq-tv-titre { font-weight: 700; color: var(--muted); font-size: .95em; }
+.cq-tv-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .45em; overflow: hidden; }
+.cq-tv-liste li { --c: #888; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1em .5em; align-items: center; font-weight: 800; transition: opacity .3s; }
+.cq-tv-liste li.mort { opacity: .45; }
+.cq-tv-nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cq-tv-barre { grid-column: 1 / -1; height: .5em; border-radius: 999px; background: var(--line); overflow: hidden; }
+.cq-tv-barre i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--c); transition: width .4s ease-out; }
+.cq-tv-chrono { margin-top: auto; font-size: 1.6em; font-weight: 900; text-align: center; font-variant-numeric: tabular-nums; }
+.cq-tv-chrono.low { color: var(--bad, #e5484d); }

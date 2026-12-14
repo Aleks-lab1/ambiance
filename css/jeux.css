@@ -1768,3 +1768,39 @@ body:not(.tv-mode) .game-screen .scoreboard { display: grid; grid-template-colum
   .sal-droite .grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
   .sal-cote + .lobby-bar { margin-left: 28px; margin-right: 28px; }
 }
+
+/* ---------- La conquête (js/online/conquete.js, js/conquete-art.js) ----------
+   Carte d'hexagones sur un canvas (.cq-cv), personnages des joueurs posés par-dessus (.cq-p : position donnée par le
+   script, --cq-t = taille d'un personnage, --cq-f = taille des prénoms). Téléphone : la carte derrière la manette
+   (.cq-fond), mini-carte et classement en haut à droite (.cq-coin). */
+.cq-carte { position: relative; overflow: hidden; background: #cdd7ef; }
+.cq-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.cq-persos { --cq-t: 40px; --cq-f: 12px; position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.cq-p { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
+.cq-corps { position: absolute; left: 0; bottom: 0; height: calc(var(--cq-t) * 218 / 186); aspect-ratio: 74 / 218; transform: translate(-50%, 0);
+  transition: opacity .25s, scale .25s; transform-origin: 50% 100%; }
+.cq-corps .perso { display: block; width: 100%; height: 100%; }
+.cq-nom { position: absolute; left: 0; top: 2px; transform: translateX(-50%); max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 800 var(--cq-f)/1.15 var(--font, ui-rounded, system-ui, sans-serif); color: #fff; padding: .12em .55em .14em; border-radius: 999px;
+  border: 2px solid #26114f; text-shadow: 0 1px 0 rgba(38, 17, 79, .55); transition: opacity .25s; }
+.cq-p.moi .cq-nom { box-shadow: 0 0 0 2px #fff; }
+.cq-p.mort .cq-corps { opacity: 0; scale: .4; }
+.cq-p.mort .cq-nom { opacity: 0; }
+.cq-fond { position: absolute; inset: 0; pointer-events: none; }
+.cq-vue { position: absolute; inset: 0; }
+.cq-coin { position: absolute; z-index: 2; top: calc(max(8px, env(safe-area-inset-top)) + 54px); right: max(10px, env(safe-area-inset-right));
+  display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
+.cq-mini { width: clamp(96px, 26vmin, 150px); height: auto; border: 3px solid #1b2647; border-radius: 10px; background: #f6f8fd;
+  image-rendering: pixelated; box-shadow: 0 3px 0 #1b2647; }
+.cq-top { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.cq-top li { --c: #888; display: flex; align-items: center; gap: 5px; padding: 2px 8px 2px 3px; border-radius: 999px; background: rgba(255, 255, 255, .92);
+  border: 2px solid #1b2647; color: #1b2647; font: 700 12px/1.2 'Fredoka', var(--font, ui-rounded, system-ui, sans-serif); }
+.cq-top li.moi { background: #fff; outline: 2px solid var(--c); }
+.cq-rang { display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: var(--c); color: #fff; font-size: 11px; }
+.cq-n { max-width: 6.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cq-tete { flex: none; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; background: rgba(255, 255, 255, .5); }
+.cq-tete .perso { display: block; width: 100%; height: 100%; }
+/* En ligne : la carte derrière, commandes un peu plus discrètes */
+.mt.cq-en-ligne .mt-base { opacity: .55; }
+.mt.cq-en-ligne .mt-gauche.actif .mt-base { opacity: .9; }
+.mt.cq-en-ligne .mt-milieu { top: auto; bottom: max(150px, 30cqh); }

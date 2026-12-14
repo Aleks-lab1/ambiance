@@ -134,6 +134,16 @@ function draw({ items, W, H }) {
     }
     if (which !== 'x') for (const [a, b] of [[1, -1], [-1, 1], [0, 1]]) { x.beginPath(); x.arc(a * c, b * c, m * 1.05, 0, Math.PI * 2); x.stroke(); }
   };
+  const hexcells = (it, S, f) => { // cases de la carte de La conquête (it.rows : lettre = couleur, espace = pas de case)
+    const rows = it.rows, nc = Math.max(...rows.map((r) => r.length)), h = S / (Math.sqrt(3) * (nc + 0.5)), w = Math.sqrt(3) * h;
+    const y0 = -(1.5 * h * (rows.length - 1)) / 2, x0 = -(w * (nc - 0.5)) / 2;
+    rows.forEach((row, r) => [...row].forEach((k, q) => { if (k !== ' ') f(x0 + w * (q + (r & 1) / 2), y0 + 1.5 * h * r, h, k); }));
+  };
+  const hexa = (x, cx, cy, h) => {
+    x.beginPath();
+    for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + (k * Math.PI) / 3; x.lineTo(cx + Math.cos(a) * h, cy + Math.sin(a) * h); }
+    x.closePath(); x.fill();
+  };
   const wcells = (it, S, f) => { // cases de la grille du Mot mystère (it.rows : g vert, y jaune, x gris, . vide)
     const rows = it.rows, nc = rows[0].length, c = S / (nc + (nc - 1) * 0.14), step = c * 1.14;
     rows.forEach((row, r) => [...row].forEach((k, q) => f((q - (nc - 1) / 2) * step, (r - (rows.length - 1) / 2) * step, c, k)));
@@ -362,6 +372,16 @@ function draw({ items, W, H }) {
           const g = x.createLinearGradient(cx, cy - c / 2, cx, cy + c / 2); g.addColorStop(0, shade(col[k], 0.25)); g.addColorStop(1, col[k]);
           x.fillStyle = g; rr(x, cx - c / 2, cy - c / 2, c, c, c * 0.16); x.fill();
           if (k === '.') { x.strokeStyle = '#c9cede'; x.lineWidth = c * 0.08; rr(x, cx - c * 0.42, cy - c * 0.42, c * 0.84, c * 0.84, c * 0.13); x.stroke(); }
+        });
+      },
+    },
+    hexmap: { // La conquête : carte en hexagones, deux territoires et une traînée qui sort du rose
+      shape: (x, S, it) => { hexcells(it, S, (cx, cy, h) => hexa(x, cx, cy, h * 1.03)); },
+      detail: (x, S, it) => {
+        const col = { a: '#ff4d8d', t: '#ff9ec2', b: '#ffc21f', '.': '#eef1fa' };
+        hexcells(it, S, (cx, cy, h, k) => {
+          const g = x.createLinearGradient(cx, cy - h, cx, cy + h); g.addColorStop(0, shade(col[k], 0.3)); g.addColorStop(1, col[k]);
+          x.fillStyle = g; hexa(x, cx, cy, h * 0.84);
         });
       },
     },

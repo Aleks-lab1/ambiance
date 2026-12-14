@@ -27,7 +27,7 @@ function tvBanner(ctx, aussi = false) {
   return h('div', { class: 'online-banner', style: { background: `linear-gradient(135deg, ${c[0]}, ${c[1]})` } },
     h('div', { class: 'deco' }, '📺'),
     h('h2', null, aussi ? '📺 Ou en TV Mode' : '📺 Se joue en TV Mode'),
-    h('p', null, aussi ? 'Avec une télé (ou un ordinateur) : la course en grand pour tout le monde, chaque téléphone devient une manette.'
+    h('p', null, aussi ? 'Avec une télé (ou un ordinateur) : la partie en grand pour tout le monde, chaque téléphone devient une manette.'
       : 'La télé (ou un ordinateur) affiche la partie en grand, chaque téléphone devient une manette. Choisis le jeu dans le salon de la télé.'),
     h('div', { class: 'row' },
       h('button', { class: 'btn grow', onclick: () => ctx.open('online', { tv: true }) }, '▶ Lancer la télé'),

@@ -13,6 +13,9 @@
 //   root.append(m.el); m.montrer(true); m.infos.replaceChildren(…); m.message('Éclaté !', 'bad'); m.destroy();
 // fond (facultatif) : élément posé derrière les commandes, sur tout l'écran (La course des radeaux en ligne : la course,
 // dessinée sur le téléphone quand il n'y a pas de télé) ; il ne reçoit aucun toucher.
+// Joystick en 2D (La conquête) : option `deuxD: true` + `onXY(x, y)` (-1…1 sur chaque axe, y vers le bas) ; la boule va
+// dans toutes les directions, clavier : flèches, ZQSD ou WASD. Sans `bouton` (null), le joystick a tout l'écran (il
+// apparaît sous le pouce, au repos en bas à gauche couché, en bas au milieu debout). `libre: true` : debout ou couché, pas de « Tourne ton téléphone ».
 import { h, setText } from '../ui.js';
 import { buzz } from '../sfx.js';
 
@@ -25,14 +28,16 @@ const COURSE = 0.36;     // course de la boule de chaque côté, en part du diam
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function manette(g, o) {
+  const deuxD = !!o.deuxD, sansBouton = !o.bouton, libre = !!o.libre;
   const boule = h('i', { class: 'mt-boule' });
   // Sur ordinateur (souris), les touches du clavier sont écrites au-dessus des commandes (CSS : pointer: fine).
-  const base = h('div', { class: 'mt-base' }, boule, h('span', { class: 'mt-touches', 'aria-hidden': 'true' }, h('kbd', null, '←'), h('kbd', null, '→')));
+  const base = h('div', { class: 'mt-base' }, boule, h('span', { class: 'mt-touches', 'aria-hidden': 'true' },
+    ...(deuxD ? [h('kbd', { class: 'mt-k-h' }, '↑'), h('kbd', null, '←'), h('kbd', null, '↓'), h('kbd', null, '→')] : [h('kbd', null, '←'), h('kbd', null, '→')])));
   const gauche = h('div', { class: 'mt-gauche', role: 'application', 'aria-label': o.aideStick || 'Joystick : glisse le pouce à gauche ou à droite' }, base);
-  const texte = h('b', { class: 'mt-bouton-t' }, o.bouton.texte);
-  const bouton = h('div', { class: 'mt-bouton' }, h('span', { class: 'mt-bouton-ic' }, o.bouton.ic), texte,
+  const texte = h('b', { class: 'mt-bouton-t' }, sansBouton ? '' : o.bouton.texte);
+  const bouton = h('div', { class: 'mt-bouton' + (sansBouton ? ' hidden' : '') }, h('span', { class: 'mt-bouton-ic' }, sansBouton ? '' : o.bouton.ic), texte,
     h('span', { class: 'mt-touches', 'aria-hidden': 'true' }, h('kbd', null, 'Espace')));
-  const droite = h('div', { class: 'mt-droite', role: 'button', 'aria-label': o.bouton.aria || o.bouton.texte }, bouton);
+  const droite = h('div', { class: 'mt-droite' + (sansBouton ? ' hidden' : ''), role: 'button', 'aria-label': sansBouton ? 'Bouton' : o.bouton.aria || o.bouton.texte }, bouton);
   const infos = h('div', { class: 'mt-infos' });
   const menu = h('button', { class: 'mt-rond mt-menu', 'aria-label': 'Menu de la partie', onclick: () => { relacher(); if (g.menu) g.menu(); } }, '⋯');
   const plein = h('button', { class: 'mt-rond mt-plein hidden', 'aria-label': 'Plein écran', onclick: () => pleinEcran(true) }, '⛶');
@@ -42,14 +47,16 @@ export function manette(g, o) {
   const tourne = h('div', { class: 'mt-tourne' }, h('span', { class: 'mt-tourne-ic' }, '📱'), h('b', null, 'Tourne ton téléphone'),
     h('small', null, 'La manette se joue à l\'horizontale.'), aidePlein);
   if (o.fond) o.fond.classList.add('mt-fond');
-  const el = h('div', { class: 'mt hidden' + (o.fond ? ' avec-fond' : '') }, o.fond || null, gauche, droite, h('div', { class: 'mt-haut' }, menu, infos, plein), h('div', { class: 'mt-milieu' }, centre, msg), tourne);
+  const el = h('div', { class: 'mt hidden' + (o.fond ? ' avec-fond' : '') + (deuxD ? ' mt-2d' : '') + (sansBouton ? ' sans-bouton' : '') + (libre ? ' mt-libre' : '') }, o.fond || null, gauche, droite, h('div', { class: 'mt-haut' }, menu, infos, plein), h('div', { class: 'mt-milieu' }, centre, msg), tourne);
 
   let montre = false, ferme = false, verrou = false, essaiPlein = 0, msgT = 0, image = 0;
   let doigtG = null, doigtD = null, xStick = 0, xClavier = 0, bClavier = false, x = 0, appui = false;
+  let yStick = 0, yClavier = 0, y = 0; // joystick en 2D
   const touches = new Set();
-  // Joystick, en px dans sa zone : centre (cx, cy), boule (bx, à l'horizontale seulement), diamètre D, course R, repos (rx, ry).
-  const S = { zl: 0, zt: 0, zw: 0, zh: 0, D: 0, R: 0, cx: 0, cy: 0, bx: 0, rx: 0, ry: 0 };
-  const portrait = typeof matchMedia === 'function' ? matchMedia('(orientation: portrait)') : { matches: false };
+  // Joystick, en px dans sa zone : centre (cx, cy), boule (bx, by : by seulement en 2D), diamètre D, course R, repos (rx, ry).
+  const S = { zl: 0, zt: 0, zw: 0, zh: 0, D: 0, R: 0, cx: 0, cy: 0, bx: 0, by: 0, rx: 0, ry: 0 };
+  // Manette « libre » : debout ou couché, jamais de « Tourne ton téléphone ».
+  const portrait = !libre && typeof matchMedia === 'function' ? matchMedia('(orientation: portrait)') : { matches: false };
   const peutPlein = () => !!document.documentElement.requestFullscreen && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   const actif = () => montre && !ferme && !portrait.matches && (!o.peutJouer || o.peutJouer());
 
@@ -58,8 +65,9 @@ export function manette(g, o) {
     const r = gauche.getBoundingClientRect();
     S.zl = r.left; S.zt = r.top; S.zw = r.width; S.zh = r.height;
     S.D = base.offsetWidth || 140; S.R = S.D * COURSE;
-    // Repos : en bas à gauche, là où le pouce se pose (comme dans les jeux mobiles).
-    S.rx = clamp(S.zw * 0.42, S.D / 2 + 8, Math.max(S.D / 2 + 8, S.zw - S.D / 2 - 8));
+    // Repos : en bas à gauche, là où le pouce se pose (comme dans les jeux mobiles) ; sans bouton : en bas à gauche de
+    // tout l'écran s'il est couché, en bas au milieu s'il est debout (le joystick a tout l'écran).
+    S.rx = clamp(S.zw * (sansBouton ? (S.zw > S.zh * 1.2 ? 0.16 : 0.5) : 0.42), S.D / 2 + 8, Math.max(S.D / 2 + 8, S.zw - S.D / 2 - 8));
     S.ry = Math.max(S.D / 2 + 8, S.zh - S.D / 2 - Math.max(14, S.zh * 0.11));
   }
   function borner() { // le joystick reste entier dans sa zone
@@ -69,11 +77,27 @@ export function manette(g, o) {
   function dessiner() {
     image = 0;
     base.style.transform = `translate3d(${S.cx - S.D / 2}px, ${S.cy - S.D / 2}px, 0)`;
-    boule.style.transform = `translate3d(${S.bx}px, 0, 0)`;
+    boule.style.transform = `translate3d(${S.bx}px, ${S.by}px, 0)`;
   }
   const demanderImage = () => { if (!image) image = requestAnimationFrame(dessiner); };
-  function repos() { S.cx = S.rx; S.cy = S.ry; S.bx = 0; dessiner(); }
+  function repos() { S.cx = S.rx; S.cy = S.ry; S.bx = 0; S.by = 0; dessiner(); }
+  // Joystick en 2D : la boule va dans toutes les directions (dans le cercle) ; trop loin, le joystick suit le pouce.
+  function suivre2(X, Y) {
+    let dx = X - S.cx, dy = Y - S.cy, d = Math.hypot(dx, dy);
+    if (d > S.R) { S.cx = X - dx / d * S.R; S.cy = Y - dy / d * S.R; borner(); dx = X - S.cx; dy = Y - S.cy; d = Math.hypot(dx, dy); }
+    if (d > S.R) { dx *= S.R / d; dy *= S.R / d; d = S.R; }
+    S.bx = dx; S.by = dy;
+    demanderImage();
+    const m = d / S.R;
+    if (m <= ZONE_MORTE) { xStick = 0; yStick = 0; }
+    else {
+      const r = Math.min(1, (m - ZONE_MORTE) / (1 - ZONE_MORTE)), f = (MINI + (1 - MINI) * r ** GAMMA) / d;
+      xStick = Math.round(dx * f * 50) / 50; yStick = Math.round(dy * f * 50) / 50;
+    }
+    majX();
+  }
   function suivre(X, Y) {
+    if (deuxD) { suivre2(X, Y); return; }
     S.cy = Y; // il suit le pouce de haut en bas : seul le côté compte
     if (X - S.cx > S.R) S.cx = X - S.R; else if (X - S.cx < -S.R) S.cx = X + S.R; // trop loin : il suit le pouce
     borner();
@@ -102,7 +126,7 @@ export function manette(g, o) {
   });
   const lacherG = (e) => {
     if (e.pointerId !== doigtG) return;
-    doigtG = null; xStick = 0;
+    doigtG = null; xStick = 0; yStick = 0;
     gauche.classList.remove('actif'); gauche.classList.add('revient');
     majX(); repos();
   };
@@ -123,6 +147,14 @@ export function manette(g, o) {
   // ---------- Commandes envoyées au jeu ----------
   let tic = 0;
   function majX() {
+    if (deuxD) {
+      const vx = actif() ? (doigtG != null ? xStick : xClavier) : 0, vy = actif() ? (doigtG != null ? yStick : yClavier) : 0;
+      if (vx === x && vy === y) return;
+      if ((vx || vy) && !(x || y) && performance.now() - tic > 120) { tic = performance.now(); buzz(8); }
+      x = vx; y = vy;
+      if (o.onXY) o.onXY(x, y);
+      return;
+    }
     const v = actif() ? (doigtG != null ? xStick : xClavier) : 0;
     if (v === x) return;
     // Petit tic dans la main quand la glisse commence ou change de côté : on sent la commande sans regarder.
@@ -134,35 +166,38 @@ export function manette(g, o) {
     bouton.classList.toggle('appui', tenu);
     const v = actif() && tenu;
     if (v === appui) return;
-    appui = v; o.onBouton(v);
+    appui = v; if (o.onBouton) o.onBouton(v);
   }
   function relacher() {
     if (doigtG != null) { try { gauche.releasePointerCapture(doigtG); } catch { /* */ } }
-    doigtG = null; doigtD = null; xStick = 0; xClavier = 0; bClavier = false; touches.clear();
+    doigtG = null; doigtD = null; xStick = 0; xClavier = 0; yStick = 0; yClavier = 0; bClavier = false; touches.clear();
     gauche.classList.remove('actif');
     if (montre && S.D) repos();
     majX(); majB();
   }
 
-  // Clavier (ordinateur) : flèches ou A / D (Q sur un AZERTY), Espace.
-  const KX = { ArrowLeft: -1, ArrowRight: 1, KeyA: -1, KeyQ: -1, KeyD: 1 };
+  // Clavier (ordinateur) : flèches ou A / D (Q sur un AZERTY), Espace. En 2D : flèches, ZQSD (codes W A S D) ou WASD.
+  const KX = deuxD ? { ArrowLeft: -1, ArrowRight: 1, KeyA: -1, KeyD: 1 } : { ArrowLeft: -1, ArrowRight: 1, KeyA: -1, KeyQ: -1, KeyD: 1 };
+  const KY = deuxD ? { ArrowUp: -1, ArrowDown: 1, KeyW: -1, KeyS: 1 } : {};
   function onKey(e) {
     if (!montre || ferme) return;
     if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     const bas = e.type === 'keydown';
-    if (e.code === 'Space' || e.key === ' ') {
+    if ((e.code === 'Space' || e.key === ' ') && !sansBouton) {
       if (e.target && e.target.closest && e.target.closest('button')) return;
       e.preventDefault();
       if (bas && e.repeat) return;
       bClavier = bas; majB(); return;
     }
-    if (KX[e.code] == null) return;
+    if (KX[e.code] == null && KY[e.code] == null) return;
     e.preventDefault();
     if (bas) touches.add(e.code); else touches.delete(e.code);
-    let v = 0; for (const k of touches) v += KX[k];
-    xClavier = clamp(v, -1, 1); majX();
+    let v = 0, vy = 0; for (const k of touches) { v += KX[k] || 0; vy += KY[k] || 0; }
+    xClavier = clamp(v, -1, 1); yClavier = clamp(vy, -1, 1);
+    if (xClavier && yClavier) { xClavier *= Math.SQRT1_2; yClavier *= Math.SQRT1_2; }
+    majX();
     if (doigtG == null && S.D) { // la boule suit les flèches, comme si on la poussait
-      S.bx = xClavier * S.R; gauche.classList.toggle('actif', !!xClavier); gauche.classList.add('revient'); demanderImage();
+      S.bx = xClavier * S.R; S.by = yClavier * S.R; gauche.classList.toggle('actif', !!(xClavier || yClavier)); gauche.classList.add('revient'); demanderImage();
     }
   }
   document.addEventListener('keydown', onKey);
@@ -174,7 +209,7 @@ export function manette(g, o) {
 
   // ---------- Plein écran, paysage ----------
   function verrouiller() {
-    if (!montre || ferme || !document.fullscreenElement || !screen.orientation || !screen.orientation.lock) return;
+    if (libre || !montre || ferme || !document.fullscreenElement || !screen.orientation || !screen.orientation.lock) return;
     try { screen.orientation.lock('landscape').then(() => { verrou = true; }, () => { /* refusé : « Tourne ton téléphone » suffit */ }); } catch { /* */ }
   }
   function deverrouiller() {
@@ -245,6 +280,7 @@ export function manette(g, o) {
     maj() { majX(); majB(); },
     relacher,
     get x() { return x; },
+    get y() { return y; },
     get appui() { return appui; },
     destroy() {
       if (montre) { relacher(); deverrouiller(); document.documentElement.classList.remove('manette-on'); }

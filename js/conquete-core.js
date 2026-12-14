@@ -1,0 +1,522 @@
+// La conquête : logique sans interface (règles validées : docs/conquete/SPEC.md). Partagée par l'hôte (la télé en TV
+// Mode, le téléphone du chef en Online), les téléphones qui dessinent la carte et les tests.
+// - Carte : hexagones « pointe en haut », rangées impaires décalées d'une demi-case. Repère du monde : rayon d'un hexagone
+//   = 1 ; case (c, r) au milieu (√3·(c + ½·(r impaire)) + √3/2, 1,5·r + 1). Indice d'une case = r·W + c.
+// - État du monde (`w`) : seulement des données (sauvegarde de la partie, `pack`) : tableaux `own` (propriétaire : 0 =
+//   personne, k + 1 = personnage k) et `tr` (traînée : pareil), personnages `e`, journal des cases changées (`jr`, depuis
+//   la version `jb` ; `jv` = version actuelle) : les téléphones reçoivent les cases changées par messages sûrs.
+// - Personnage : avance quand on pousse le joystick ; hors de sa zone, il laisse une traînée ; revenu sur une case à lui,
+//   la boucle se ferme (traînée + tout ce qui est entouré). Un autre qui marche sur sa traînée le fait perdre ; sa propre
+//   traînée est sans danger. Perdu : territoire et traînée effacés, retour 3 s plus tard sur une petite zone neuve.
+import { COULEURS_PERSO } from './perso.js';
+
+export const R3 = Math.sqrt(3);
+export const REGLAGES = {
+  pas: 1 / 60,          // pas de temps fixe (s)
+  vitesse: 7,           // unités / s à fond (≈ 4 cases par seconde : une case = √3)
+  zoneMorte: 0.12,      // joystick : en dessous, il ne bouge pas
+  lent: 0.4,            // joystick à peine poussé : part de la vitesse
+  rayon: 0.62,          // corps (poussées entre personnages)
+  depart: 2,            // zone de départ : hexagone de rayon 2 (19 cases)
+  retour: 3,            // s avant de revenir après avoir perdu
+  stale: 2.6,           // manette sans nouvelles : relâchée
+  bot: 0.9,             // vitesse des bots (part de la vitesse des joueurs)
+  journal: 6000,        // entrées gardées dans le journal des cases (au-delà : toute la carte est renvoyée)
+  max: 30 * 60,         // durée maximale d'une partie (s), même « sans limite »
+};
+/** Réglages du jeu proposés au chef. temps : minutes (0 = sans limite). */
+export const BUTS = [25, 30, 40, 50, 60, 75];
+export const TEMPS = [0, 2, 3, 5, 10];
+export const BOTS_MAX = 6;
+export const MAX_PERSOS = 20;
+
+/** Couleurs des territoires : celles des personnages, dans l'ordre où on les prend (les plus différentes d'abord). Pas de
+ * blanc, beige ni gris clair : on ne les verrait pas sur la carte claire. */
+export const PALETTE = ['rouge', 'ciel', 'jaune', 'vert', 'violet', 'orange', 'rose', 'turquoise', 'bleu', 'sapin', 'fuchsia',
+  'caramel', 'menthe', 'bordeaux', 'marine', 'kaki', 'lavande', 'peche', 'chocolat', 'anthracite'];
+const HEX = Object.fromEntries(COULEURS_PERSO.map((c) => [c.id, c.c]));
+export const couleurHex = (id) => HEX[id] || HEX.rouge;
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+
+/** Couleur libre la plus proche de la couleur `c` (id de couleur du personnage) : elle-même si elle est libre. */
+function plusProcheLibre(c, prises) {
+  if (PALETTE.includes(c) && !prises.has(c)) return c;
+  const libres = PALETTE.filter((p) => !prises.has(p));
+  if (!libres.length) return PALETTE[prises.size % PALETTE.length];
+  const a = rgb(couleurHex(c));
+  let best = libres[0], bd = Infinity;
+  for (const p of libres) { const b = rgb(HEX[p]); const d = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2; if (d < bd) { bd = d; best = p; } }
+  return best;
+}
+/**
+ * Couleur de territoire de chacun (ids de PALETTE, tous différents tant qu'il y en a) : la couleur de son personnage si
+ * elle est libre et dans la palette, sinon la plus proche encore libre.
+ */
+export function couleursTerritoires(couleurs) {
+  const prises = new Set(), out = new Array(couleurs.length).fill(null);
+  couleurs.forEach((c, i) => { if (PALETTE.includes(c) && !prises.has(c)) { out[i] = c; prises.add(c); } });
+  couleurs.forEach((c, i) => { if (!out[i]) { out[i] = plusProcheLibre(c, prises); prises.add(out[i]); } });
+  return out;
+}
+
+// ---------------- Géométrie des hexagones ----------------
+/** Taille de la carte pour n personnages : environ 230 + 170 cases par personnage, au format de la télé. */
+export function tailleCarte(n) {
+  const cases = 230 + 170 * Math.max(2, n);
+  const H = Math.max(14, Math.round(Math.sqrt(cases / 1.54)));
+  return { W: Math.round(H * 1.54), H };
+}
+export const largeurMonde = (W) => R3 * (W + 0.5);
+export const hauteurMonde = (H) => 1.5 * H + 0.5;
+export const centreX = (c, r) => R3 * (c + 0.5 * (r & 1)) + R3 / 2;
+export const centreY = (r) => 1.5 * r + 1;
+
+/** Case (indice) sous le point (x, y), ou -1 hors de la carte. */
+export function caseEn(W, H, x, y) {
+  const px = x - R3 / 2, py = y - 1;
+  const q = (R3 / 3) * px - py / 3, rr = (2 / 3) * py;
+  // arrondi des coordonnées cubiques
+  let cx = Math.round(q), cz = Math.round(rr), cy = Math.round(-q - rr);
+  const dx = Math.abs(cx - q), dz = Math.abs(cz - rr), dy = Math.abs(cy + q + rr);
+  if (dx > dy && dx > dz) cx = -cy - cz; else if (dz >= dy) cz = -cx - cy;
+  const r = cz, c = cx + (r - (r & 1)) / 2;
+  if (r < 0 || r >= H || c < 0 || c >= W) return -1;
+  return r * W + c;
+}
+
+const VOIS_PAIR = [[1, 0], [-1, 0], [0, -1], [-1, -1], [0, 1], [-1, 1]];
+const VOIS_IMPAIR = [[1, 0], [-1, 0], [1, -1], [0, -1], [1, 1], [0, 1]];
+/** Voisines d'une case (indices), dans `out` (tableau réutilisé) ; renvoie leur nombre. */
+export function voisines(W, H, i, out) {
+  const r = (i / W) | 0, c = i - r * W, d = r & 1 ? VOIS_IMPAIR : VOIS_PAIR;
+  let n = 0;
+  for (const [dc, dr] of d) {
+    const cc = c + dc, rr = r + dr;
+    if (cc >= 0 && cc < W && rr >= 0 && rr < H) out[n++] = rr * W + cc;
+  }
+  return n;
+}
+/** Cases à distance ≤ rayon d'une case (hexagone), dans la carte. */
+export function casesAutour(W, H, i, rayon) {
+  const r0 = (i / W) | 0, c0 = i - r0 * W;
+  const q0 = c0 - (r0 - (r0 & 1)) / 2;
+  const out = [];
+  for (let dq = -rayon; dq <= rayon; dq++) {
+    for (let dr = Math.max(-rayon, -dq - rayon); dr <= Math.min(rayon, -dq + rayon); dr++) {
+      const r = r0 + dr, q = q0 + dq, c = q + (r - (r & 1)) / 2;
+      if (r >= 0 && r < H && c >= 0 && c < W) out.push(r * W + c);
+    }
+  }
+  return out;
+}
+
+// ---------------- Monde ----------------
+const NOMS_BOTS = ['Bip', 'Zorg', 'Pixel', 'Turbo', 'Gizmo', 'Blip'];
+
+/**
+ * Nouveau monde. persos : [{ pid, nom, couleur (id de couleur du personnage) }] (joueurs), bots : nombre de bots.
+ * opts : { but (%), temps (min, 0 = sans limite), hasard (fonction 0…1, tests) }.
+ */
+export function creerMonde(persos, bots = 0, opts = {}) {
+  const liste = persos.slice(0, MAX_PERSOS).map((p) => ({ pid: p.pid, nom: p.nom, couleur: p.couleur, bot: false }));
+  for (let b = 0; b < bots && liste.length < MAX_PERSOS; b++) liste.push({ pid: null, nom: NOMS_BOTS[b % NOMS_BOTS.length], couleur: null, bot: true });
+  const terr = couleursTerritoires(liste.map((p) => p.couleur || 'rouge'));
+  const { W, H } = tailleCarte(liste.length);
+  const w = {
+    W, H, own: new Array(W * H).fill(0), tr: new Array(W * H).fill(0),
+    jv: 0, jb: 0, jr: [], t: 0, acc: 0, goAt: null, fin: null, gagnant: -1,
+    but: BUTS.includes(opts.but) ? opts.but : 40, temps: TEMPS.includes(opts.temps) ? opts.temps : 0,
+    e: [], ev: [], evn: 0, seed: Math.floor((opts.hasard || Math.random)() * 1e9) || 1,
+  };
+  liste.forEach((p, k) => {
+    w.e.push({ k, pid: p.pid, bot: p.bot, nom: p.nom, couleur: terr[k], x: 0, y: 0, sens: 1, mv: 0, vivant: false, mort: 0,
+      cell: -1, trail: [], cnt: 0, morts: 0, prises: 0, record: 0, ia: p.bot ? { mode: 'base', pts: null, etape: 0, cible: null, revoir: 0 } : null });
+  });
+  for (const e of w.e) apparaitre(w, e);
+  return w;
+}
+
+/** Ajoute un personnage en pleine partie (nouveau venu). */
+export function ajouterPerso(w, p) {
+  if (w.e.length >= MAX_PERSOS) return null;
+  const k = w.e.length;
+  const e = { k, pid: p.pid, bot: false, nom: p.nom, couleur: plusProcheLibre(p.couleur || 'rouge', new Set(w.e.map((o) => o.couleur))), x: 0, y: 0, sens: 1, mv: 0,
+    vivant: false, mort: 0, cell: -1, trail: [], cnt: 0, morts: 0, prises: 0, record: 0, ia: null };
+  w.e.push(e);
+  apparaitre(w, e);
+  return e;
+}
+
+// Hasard reproductible (la partie peut être reprise d'une sauvegarde : graine dans le monde).
+function hasard(w) {
+  let x = w.seed | 0;
+  x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
+  w.seed = x | 0 || 1;
+  return ((x >>> 0) % 1e6) / 1e6;
+}
+
+function journal(w, i) {
+  w.jr.push(i, w.own[i], w.tr[i]);
+  w.jv++;
+  if (w.jr.length > REGLAGES.journal * 3) {
+    const garder = REGLAGES.journal * 3 / 2;
+    const enlever = w.jr.length - garder;
+    w.jr.splice(0, enlever);
+    w.jb += enlever / 3;
+  }
+}
+function setOwn(w, i, v) {
+  const a = w.own[i];
+  if (a === v) return;
+  if (a) w.e[a - 1].cnt--;
+  if (v) w.e[v - 1].cnt++;
+  w.own[i] = v;
+  journal(w, i);
+}
+function setTr(w, i, v) {
+  if (w.tr[i] === v) return;
+  w.tr[i] = v;
+  journal(w, i);
+}
+function evenement(w, k, o) { w.ev.push({ n: ++w.evn, k, ...o }); if (w.ev.length > 40) w.ev.splice(0, w.ev.length - 40); }
+
+/** Place un personnage sur une petite zone neuve, loin des autres (au départ et après avoir perdu). */
+function apparaitre(w, e) {
+  const { W, H } = w, R = REGLAGES.depart;
+  let best = -1, bs = -Infinity;
+  for (let n = 0; n < 80; n++) {
+    const r = R + Math.floor(hasard(w) * (H - 2 * R)), c = R + 1 + Math.floor(hasard(w) * (W - 2 * R - 2));
+    const i = r * W + c;
+    const zone = casesAutour(W, H, i, R);
+    let libres = 0;
+    for (const j of zone) if (!w.own[j] && !w.tr[j]) libres++;
+    const x = centreX(c, r), y = centreY(r);
+    let dmin = 40;
+    for (const o of w.e) {
+      if (o === e) continue;
+      if (o.vivant || o.cnt) dmin = Math.min(dmin, Math.hypot(o.x - x, o.y - y));
+    }
+    const s = libres * 3 + dmin;
+    if (s > bs) { bs = s; best = i; }
+  }
+  const r = (best / W) | 0, c = best - r * W;
+  for (const j of casesAutour(W, H, best, R)) {
+    if (w.tr[j]) continue;
+    const a = w.own[j];
+    if (a && a - 1 !== e.k && w.e[a - 1].cnt <= 3) continue; // ne pas lui prendre ses dernières cases
+    setOwn(w, j, e.k + 1);
+  }
+  e.x = centreX(c, r); e.y = centreY(r); e.cell = best; e.vivant = true; e.mv = 0; e.trail.length = 0;
+  if (e.ia) { e.ia.mode = 'base'; e.ia.pts = null; e.ia.cible = null; }
+  evenement(w, 'retour', { e: e.k });
+}
+
+/** Le personnage k perd (par : personnage qui l'a fait perdre, -1 = personne). */
+function perdre(w, e, par, comment) {
+  if (!e.vivant) return;
+  e.vivant = false; e.mort = w.t + REGLAGES.retour; e.morts++; e.mv = 0;
+  for (const i of e.trail) if (w.tr[i] === e.k + 1) setTr(w, i, 0);
+  e.trail.length = 0;
+  if (e.cnt) for (let i = 0; i < w.own.length; i++) if (w.own[i] === e.k + 1) setOwn(w, i, 0);
+  evenement(w, 'perdu', { e: e.k, par, comment });
+}
+
+// Tableaux de travail (jamais dans l'état : rien à sauvegarder).
+let marque = new Uint8Array(0), file = new Int32Array(0);
+const VOIS = new Int32Array(6);
+
+/** Ferme la boucle du personnage : traînée + tout ce qu'elle entoure avec son territoire. */
+function fermer(w, e) {
+  const { W, H } = w, N = W * H, k1 = e.k + 1;
+  if (marque.length < N) { marque = new Uint8Array(N); file = new Int32Array(N); }
+  marque.fill(0, 0, N);
+  // 1 = à lui (territoire ou traînée), 2 = dehors (joint depuis le bord de la carte sans passer par ses cases)
+  for (let i = 0; i < N; i++) if (w.own[i] === k1 || w.tr[i] === k1) marque[i] = 1;
+  let a = 0, b = 0;
+  for (let i = 0; i < N; i++) {
+    const r = (i / W) | 0, c = i - r * W;
+    if ((r === 0 || r === H - 1 || c === 0 || c === W - 1) && !marque[i]) { marque[i] = 2; file[b++] = i; }
+  }
+  while (a < b) {
+    const i = file[a++];
+    const n = voisines(W, H, i, VOIS);
+    for (let j = 0; j < n; j++) { const v = VOIS[j]; if (!marque[v]) { marque[v] = 2; file[b++] = v; } }
+  }
+  const avant = e.cnt;
+  const victimes = new Set();
+  for (let i = 0; i < N; i++) {
+    if (marque[i] === 2 || w.own[i] === k1 && w.tr[i] !== k1) continue;
+    // case entourée (ou de sa traînée) : à lui ; la traînée d'un autre recouverte = il perd
+    const t = w.tr[i];
+    if (t && t !== k1) victimes.add(t - 1);
+    if (t === k1) setTr(w, i, 0);
+    setOwn(w, i, k1);
+  }
+  e.trail.length = 0;
+  e.prises++;
+  const gain = e.cnt - avant;
+  evenement(w, 'prise', { e: e.k, gain });
+  for (const v of victimes) perdre(w, w.e[v], e.k, 'entoure');
+  // Ceux dont tout le territoire vient d'être pris perdent aussi.
+  for (const o of w.e) if (o !== e && o.vivant && o.cnt <= 0) perdre(w, o, e.k, 'terrain');
+  if (e.cnt > e.record) e.record = e.cnt;
+}
+
+/** Le personnage arrive sur une nouvelle case. */
+function entrer(w, e, i) {
+  e.cell = i;
+  const k1 = e.k + 1, t = w.tr[i];
+  if (t && t !== k1) perdre(w, w.e[t - 1], e.k, 'coupe'); // il marche sur la traînée d'un autre
+  if (w.own[i] === k1) { if (e.trail.length) fermer(w, e); return; }
+  if (w.tr[i] !== k1) { setTr(w, i, k1); e.trail.push(i); }
+}
+
+/** Part de la carte (0…1) du personnage. */
+export const part = (w, e) => e.cnt / (w.W * w.H);
+
+/**
+ * Un pas de temps fixe. cmd(e) → { x, y } (joystick, -1…1 ; les bots ont le leur). go : la partie a commencé (avant, on
+ * ne bouge pas).
+ */
+export function pas(w, dt, cmd, go = true) {
+  const V = REGLAGES.vitesse, Wm = largeurMonde(w.W), Hm = hauteurMonde(w.H);
+  for (const e of w.e) {
+    if (!e.vivant) continue;
+    const c = go ? (e.bot ? piloteBot(w, e, dt) : cmd(e)) : null;
+    let x = c ? c.x || 0 : 0, y = c ? c.y || 0 : 0;
+    let m = Math.hypot(x, y);
+    if (m > 1) { x /= m; y /= m; m = 1; }
+    if (m <= REGLAGES.zoneMorte) { e.mv = 0; continue; }
+    const f = (REGLAGES.lent + (1 - REGLAGES.lent) * Math.min(1, (m - REGLAGES.zoneMorte) / 0.5)) * (e.bot ? REGLAGES.bot : 1);
+    const v = V * f * dt / m;
+    e.mv = f;
+    if (Math.abs(x) > 0.15) e.sens = x < 0 ? -1 : 1;
+    // Déplacement ; au bord de la carte, il glisse le long du bord.
+    const nx = Math.max(0.5, Math.min(Wm - 0.5, e.x + x * v)), ny = Math.max(0.6, Math.min(Hm - 0.6, e.y + y * v));
+    if (caseEn(w.W, w.H, nx, ny) >= 0) { e.x = nx; e.y = ny; }
+    else if (caseEn(w.W, w.H, nx, e.y) >= 0) e.x = nx;
+    else if (caseEn(w.W, w.H, e.x, ny) >= 0) e.y = ny;
+  }
+  // Corps contre corps : ils se poussent (chacun de la moitié).
+  const R2 = REGLAGES.rayon * 2;
+  for (let a = 0; a < w.e.length; a++) {
+    const A = w.e[a];
+    if (!A.vivant) continue;
+    for (let b = a + 1; b < w.e.length; b++) {
+      const B = w.e[b];
+      if (!B.vivant) continue;
+      const dx = B.x - A.x, dy = B.y - A.y, d = Math.hypot(dx, dy);
+      if (d >= R2) continue;
+      const ux = d > 1e-6 ? dx / d : 1, uy = d > 1e-6 ? dy / d : 0, p = (R2 - d) / 2;
+      for (const [P, s] of [[A, -1], [B, 1]]) {
+        const nx = P.x + ux * p * s, ny = P.y + uy * p * s;
+        if (caseEn(w.W, w.H, nx, ny) >= 0) { P.x = nx; P.y = ny; }
+      }
+    }
+  }
+  // Cases : chacun sur la case sous ses pieds.
+  for (const e of w.e) {
+    if (!e.vivant) continue;
+    const i = caseEn(w.W, w.H, e.x, e.y);
+    if (i >= 0 && i !== e.cell) entrer(w, e, i);
+  }
+  // Retours après avoir perdu (un joueur parti ne revient pas tant qu'il n'est pas là : `absent`).
+  for (const e of w.e) if (!e.vivant && !e.absent && w.t >= e.mort) apparaitre(w, e);
+  w.t += dt;
+}
+
+/** Classement : du plus grand territoire au plus petit (à égalité : le plus grand record). */
+export function classement(w) {
+  return w.e.slice().sort((a, b) => b.cnt - a.cnt || b.record - a.record || a.k - b.k);
+}
+
+// ---------------- Bots ----------------
+// Un bot part du bord de son territoire, dessine une boucle vers l'extérieur (aller, de côté) et rentre ; il rentre
+// plus tôt si quelqu'un approche de lui ou de sa traînée, et va couper la traînée d'un autre qui passe près de lui.
+// Modes : 'base' (chez lui, sans plan), 'aller' (suit son plan), 'rentrer', 'chasse'.
+const PT = { x: 0, y: 0 };
+function versCase(w, i, o = PT) { const r = (i / w.W) | 0; o.x = centreX(i - r * w.W, r); o.y = centreY(r); return o; }
+function plusProcheAMoi(w, e) {
+  let best = -1, bd = Infinity;
+  const k1 = e.k + 1;
+  for (let i = 0; i < w.own.length; i++) {
+    if (w.own[i] !== k1) continue;
+    const r = (i / w.W) | 0, dx = centreX(i - r * w.W, r) - e.x, dy = centreY(r) - e.y, d = dx * dx + dy * dy;
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+/** Plan d'une boucle : une case juste hors de son territoire (parmi les plus proches), puis vers l'extérieur. */
+function planBoucle(w, e) {
+  const k1 = e.k + 1, { W, H } = w;
+  let sx = 0, sy = 0, n = 0;
+  const bords = [];
+  for (let i = 0; i < w.own.length; i++) {
+    if (w.own[i] === k1) { versCase(w, i); sx += PT.x; sy += PT.y; n++; continue; }
+    const m = voisines(W, H, i, VOIS);
+    for (let j = 0; j < m; j++) if (w.own[VOIS[j]] === k1) { versCase(w, i); bords.push([i, Math.hypot(PT.x - e.x, PT.y - e.y)]); break; }
+  }
+  if (!n || !bords.length) return null;
+  bords.sort((a, b) => a[1] - b[1]);
+  const p0 = { ...versCase(w, bords[Math.floor(hasard(w) * Math.min(10, bords.length))][0]) };
+  const cx = sx / n, cy = sy / n;
+  const Wm = largeurMonde(W), Hm = hauteurMonde(H);
+  const dans = (p) => p.x > 1.5 && p.x < Wm - 1.5 && p.y > 1.5 && p.y < Hm - 1.5;
+  for (let essai = 0; essai < 6; essai++) {
+    const a = Math.atan2(p0.y - cy, p0.x - cx) + (hasard(w) - 0.5) * (1.2 + essai * 0.6);
+    const d = (2 + hasard(w) * 4) * R3, l = (3 + hasard(w) * 4) * R3, s = hasard(w) < 0.5 ? -1 : 1;
+    const p1 = { x: p0.x + Math.cos(a) * d, y: p0.y + Math.sin(a) * d };
+    const p2 = { x: p1.x + Math.cos(a + s * Math.PI / 2) * l, y: p1.y + Math.sin(a + s * Math.PI / 2) * l };
+    if (dans(p1) && dans(p2)) return [p0, p1, p2];
+  }
+  return null;
+}
+const CMD = { x: 0, y: 0 };
+function piloteBot(w, e, dt) {
+  const ia = e.ia;
+  ia.revoir -= dt;
+  const dehors = e.trail.length > 0;
+  if (ia.revoir <= 0) {
+    ia.revoir = 0.25;
+    let danger = false, proie = -1, dp = 4.5, pres = false;
+    for (const o of w.e) {
+      if (o === e || !o.vivant) continue;
+      if (Math.hypot(o.x - e.x, o.y - e.y) < 4) pres = true;
+      // Danger : un autre près de moi ou de ma traînée.
+      if (dehors) {
+        if (Math.hypot(o.x - e.x, o.y - e.y) < 6) danger = true;
+        for (let n = 0; n < e.trail.length && !danger; n += 2) { versCase(w, e.trail[n]); if (Math.hypot(o.x - PT.x, o.y - PT.y) < 4.5) danger = true; }
+      }
+      // Une traînée à couper tout près (seulement si la mienne est courte).
+      if (e.trail.length < 4) for (let n = 0; n < o.trail.length; n += 2) { versCase(w, o.trail[n]); const d = Math.hypot(PT.x - e.x, PT.y - e.y); if (d < dp) { dp = d; proie = o.trail[n]; } }
+    }
+    // Il ne chasse pas à chaque fois (sinon les bots passent leur temps à couper les traînées des joueurs).
+    if (proie >= 0 && (ia.mode === 'chasse' || hasard(w) < 0.3)) { ia.mode = 'chasse'; versCase(w, proie); ia.cible = { x: PT.x, y: PT.y }; }
+    else if (ia.mode === 'chasse') ia.mode = dehors ? 'rentrer' : 'base';
+    if (ia.mode !== 'chasse' && dehors && (danger || e.trail.length > 30)) ia.mode = 'rentrer';
+    if (ia.mode === 'rentrer') {
+      if (!dehors && w.own[e.cell] === e.k + 1) ia.mode = 'base';
+      else { const i = plusProcheAMoi(w, e); if (i >= 0) { versCase(w, i); ia.cible = { x: PT.x, y: PT.y }; } }
+    }
+    // Chez lui, il attend qu'il n'y ait personne tout près pour sortir.
+    ia.attente = pres && ia.mode === 'base' ? (ia.attente || 0) + 0.25 : 0;
+    if ((!ia.mode || ia.mode === 'base') && (!pres || ia.attente > 2)) {
+      const p = planBoucle(w, e);
+      if (p) { ia.mode = 'aller'; ia.pts = p; ia.etape = 0; }
+    }
+  }
+  let cible = null;
+  if (ia.mode === 'aller') {
+    const p = ia.pts[ia.etape];
+    if (p && Math.hypot(p.x - e.x, p.y - e.y) < 0.8) ia.etape++;
+    cible = ia.pts[ia.etape] || null;
+    if (!cible) { ia.mode = 'rentrer'; ia.revoir = 0; }
+  } else if (ia.mode === 'rentrer' || ia.mode === 'chasse') cible = ia.cible;
+  if (!cible) { CMD.x = 0; CMD.y = 0; return CMD; }
+  const dx = cible.x - e.x, dy = cible.y - e.y, d = Math.hypot(dx, dy) || 1;
+  CMD.x = dx / d; CMD.y = dy / d;
+  return CMD;
+}
+
+// ---------------- Réseau : cases changées, positions ----------------
+const B36 = '0123456789abcdefghijklmnopqrstuvwxyz';
+/** Cases changées depuis la version `depuis` (texte : 3 caractères pour la case, 1 pour le propriétaire, 1 pour la
+ * traînée), ou null si le journal ne remonte plus aussi loin. */
+export function changements(w, depuis) {
+  if (depuis < w.jb) return null;
+  let s = '';
+  for (let n = (depuis - w.jb) * 3; n < w.jr.length; n += 3) {
+    const i = w.jr[n];
+    s += B36[(i / 1296) | 0] + B36[((i / 36) | 0) % 36] + B36[i % 36] + B36[w.jr[n + 1]] + B36[w.jr[n + 2]];
+  }
+  return s;
+}
+/** Toute la carte (texte : propriétaires puis traînées, un caractère par case). */
+export function carteEntiere(w) {
+  let s = '';
+  for (let i = 0; i < w.own.length; i++) s += B36[w.own[i]];
+  for (let i = 0; i < w.tr.length; i++) s += B36[w.tr[i]];
+  return s;
+}
+/** Positions : [k, x·100, y·100, état] par personnage (état : 1 vivant, 2 il marche, 4 tourné à gauche). */
+export function positions(w) {
+  const out = [];
+  for (const e of w.e) out.push(e.k, Math.round(e.x * 100), Math.round(e.y * 100), (e.vivant ? 1 : 0) | (e.mv > 0 ? 2 : 0) | (e.sens < 0 ? 4 : 0));
+  return out;
+}
+
+/**
+ * Carte vue par un téléphone (ou une télé branchée sur un salon Online) : même forme que le monde de l'hôte pour le
+ * dessin (W, H, own, tr, jv, jb, jr, e), remplie par les messages de l'hôte.
+ *   const c = carteDistante(); c.recevoir(msg) → 'ok' | 'sync' (il manque des changements : redemander la carte) ;
+ *   c.positions(paquet, maintenant) ; c.monde(maintenant) → monde à dessiner (positions lissées).
+ */
+export function carteDistante() {
+  let w = null;
+  const snaps = []; // [{ t (monde), loc (reçu), p: positions }]
+  let decal = null, ecart = 0.08;
+  function recevoir(m) {
+    if (!m) return 'ok';
+    if (m.full != null) {
+      const W = m.W | 0, H = m.H | 0, N = W * H;
+      if (!N || m.full.length !== 2 * N) return 'sync';
+      const own = new Array(N), tr = new Array(N);
+      for (let i = 0; i < N; i++) { own[i] = B36.indexOf(m.full[i]); tr[i] = B36.indexOf(m.full[N + i]); }
+      w = { W, H, own, tr, jv: m.b, jb: m.b, jr: [], e: w ? w.e : [], t: w ? w.t : 0, plein: (w ? w.plein || 0 : 0) + 1 };
+      return 'ok';
+    }
+    if (!w || m.a !== w.jv) return 'sync';
+    const d = String(m.d || '');
+    for (let n = 0; n + 5 <= d.length; n += 5) {
+      const i = B36.indexOf(d[n]) * 1296 + B36.indexOf(d[n + 1]) * 36 + B36.indexOf(d[n + 2]);
+      if (i < 0 || i >= w.own.length) return 'sync';
+      w.own[i] = B36.indexOf(d[n + 3]); w.tr[i] = B36.indexOf(d[n + 4]);
+      w.jr.push(i, w.own[i], w.tr[i]);
+    }
+    w.jv = m.b;
+    w.jb = w.jv - w.jr.length / 3;
+    if (w.jr.length > 30000) { w.jr.splice(0, w.jr.length - 15000); w.jb = w.jv - w.jr.length / 3; }
+    return 'ok';
+  }
+  function positionsRecues(p, maintenant) {
+    if (!p || !Array.isArray(p.e) || !Number.isFinite(p.t)) return;
+    if (snaps.length && p.t < snaps[snaps.length - 1].t - 1) snaps.length = 0; // monde reparti en arrière (reprise)
+    if (snaps.length && p.t <= snaps[snaps.length - 1].t) return; // ancien ou en double
+    if (snaps.length) ecart = ecart * 0.8 + Math.min(0.5, p.t - snaps[snaps.length - 1].t) * 0.2;
+    const d = maintenant - p.t;
+    decal = decal == null || d < decal ? d : decal + (d - decal) * 0.02; // le plus petit retard vu, qui remonte doucement
+    snaps.push({ t: p.t, p: p.e });
+    if (snaps.length > 12) snaps.shift();
+  }
+  const ENTS = [];
+  function monde(maintenant) {
+    if (!w || !snaps.length) return w;
+    const t = maintenant - decal - ecart * 1.6;
+    let a = snaps[0], b = snaps[0];
+    for (let n = 0; n < snaps.length; n++) { if (snaps[n].t <= t) a = snaps[n]; if (snaps[n].t >= t) { b = snaps[n]; break; } b = snaps[n]; }
+    const f = b.t > a.t ? Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t))) : 1;
+    const pa = a.p, pb = b.p;
+    ENTS.length = 0;
+    for (let n = 0; n + 3 < pb.length; n += 4) {
+      const k = pb[n];
+      let x = pb[n + 1] / 100, y = pb[n + 2] / 100;
+      const fl = pb[n + 3];
+      const ia = findK(pa, k);
+      if (ia >= 0 && (pa[ia + 3] & 1) && (fl & 1)) {
+        const xa = pa[ia + 1] / 100, ya = pa[ia + 2] / 100;
+        if (Math.hypot(x - xa, y - ya) < 4) { x = xa + (x - xa) * f; y = ya + (y - ya) * f; }
+      }
+      ENTS.push({ k, x, y, vivant: !!(fl & 1), mv: fl & 2 ? 1 : 0, sens: fl & 4 ? -1 : 1 });
+    }
+    w.e = ENTS; w.t = t;
+    return w;
+  }
+  return {
+    recevoir, positions: positionsRecues, monde,
+    get version() { return w ? w.jv : -1; },
+    get pret() { return !!w; },
+    vider() { w = null; snaps.length = 0; decal = null; },
+    etat: () => ({ version: w ? w.jv : -1, plein: w ? w.plein : 0, snaps: snaps.length, ecart, decal }),
+  };
+}
+function findK(p, k) { for (let n = 0; n + 3 < p.length; n += 4) if (p[n] === k) return n; return -1; }
