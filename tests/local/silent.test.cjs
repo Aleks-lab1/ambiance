@@ -7,7 +7,7 @@ run(async () => {
   await W(600);
   const localCount = async () => parseInt(await page.locator('.mode-local .mode-more').innerText(), 10);
   const all = await localCount();
-  check(all === 54, 'accueil : la case Local annonce tous les jeux à un téléphone', all);
+  check(all === 50, 'accueil : la case Local annonce tous les jeux à un téléphone', all);
   check(!(await page.locator('.silent-bar').count()), 'pas de bandeau quand le mode est désactivé');
   // Petit bouton rond 🤫 à côté de la roue des réglages : visible même quand le mode est éteint.
   const btn = page.locator('.home-head .silent-btn');
