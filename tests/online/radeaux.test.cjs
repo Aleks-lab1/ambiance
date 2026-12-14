@@ -1,9 +1,12 @@
-// La course des radeaux (TV Mode seulement, js/online/radeaux.js + js/radeaux-core.js + js/radeaux-art.js) :
+// La course des radeaux (TV Mode et Online, js/online/radeaux.js + js/radeaux-core.js + js/radeaux-art.js) :
 // 1. la logique (parcours, pet, jauge, glisse, piques, berges, équipes) ;
 // 2. une course sur l'écran télé simulé (tests/lib/tv-sim.cjs) : équipes formées par le chef, compte à rebours,
 //    commandes, éclatement et retour au point, arrivée, délai pour les autres, podium des équipes, points ;
-// 3. les téléphones (tests/lib/mp.cjs) : équipes (le chef les forme, les autres voient), joystick, bouton « Péter »
-//    et sa jauge, fin de la course, équipes gardées pour « Rejouer ».
+// 3. les téléphones en ligne, sans télé (tests/lib/mp.cjs, A = l'hôte) : équipes (le chef les forme, les autres voient),
+//    la course dessinée sur chaque téléphone (l'hôte lit son monde, les autres reçoivent le flux : leur ligne en entier,
+//    les autres en bref), compte à rebours, « Partez ! », chrono, sons, joystick, bouton « Péter » et sa jauge, arrivée
+//    (toutes les colonnes), spectateur, fin de la course, équipes gardées pour « Rejouer » ;
+// 4. les téléphones en TV Mode : de simples manettes (aucun flux, rien de dessiné).
 // Avec SHOTS=1 : captures dans tests/out/.
 const { tvSim } = require('../lib/tv-sim.cjs');
 const { mp } = require('../lib/mp.cjs');
@@ -204,6 +207,13 @@ run(async () => {
   await m.at('A').getByRole('button', { name: "Changer Bob d'équipe" }).click(); await W(200);
   check(JSON.stringify(await M(() => window.__h.s.equipes)) === '[["A","C","B"],["D"]]', 'chef : il touche Bob, qui change d\'équipe');
   await m.at('A').getByRole('button', { name: "Changer Bob d'équipe" }).click(); await W(200);
+  // Messages du milieu de la manette de Bob (compte à rebours, « Partez ! ») : notés au passage.
+  await M(() => {
+    window.__msgs = [];
+    const el = document.querySelector('#v-B .mt-msg');
+    new MutationObserver(() => { const t = el.className + '|' + el.textContent; if (window.__msgs[window.__msgs.length - 1] !== t) window.__msgs.push(t); })
+      .observe(el, { childList: true, characterData: true, subtree: true, attributes: true });
+  });
   await m.at('A').getByRole('button', { name: "C'est parti !" }).click(); await W(300);
   const parti = await M(() => window.__h.s.equipes);
   check((await m.state()).phase === 'ready' && /Prépare-toi/.test(await m.txt('B')), 'départ : la manette s\'affiche (« Prépare-toi »)', await m.txt('B'));
@@ -217,6 +227,19 @@ run(async () => {
   check(couvre, 'manette : elle couvre tout l\'écran du joueur, la page ne défile plus');
   check(await m.at('A').getByRole('button', { name: 'Menu de la partie' }).count() === 1, 'manette : bouton du menu de la partie (la barre du salon est cachée)');
   check(!/\p{Extended_Pictographic}/u.test(await m.txt('A') + await m.txt('B')) && /Équipe/.test(await m.txt('B')), 'manette : l\'équipe en haut, aucun emoji affiché (icônes)', await m.txt('B'));
+  // En ligne (sans télé) : chaque téléphone dessine sa course derrière la manette.
+  await W(300);
+  const kA = parti.findIndex((e) => e.includes('A')), kB = parti.findIndex((e) => e.includes('B'));
+  const vueA = await M(() => window.__h.views.A.course()), vueB = await M(() => window.__h.views.B.course());
+  check(vueA.local && JSON.stringify(vueA.piste.cols) === JSON.stringify([kA]) && vueA.piste.W > 200 && vueA.piste.lanes[kA] && vueA.piste.lanes[kA].cam,
+    'en ligne : le chef (l\'hôte) dessine sa course lui-même, son radeau seul en grand', vueA);
+  check(!vueB.local && vueB.lecteur.paquets > 0 && JSON.stringify(vueB.piste.cols) === JSON.stringify([kB]) && vueB.piste.W > 200,
+    'en ligne : Bob reçoit le monde de l\'hôte (flux) et dessine son radeau en grand', vueB);
+  const flux = await M(() => ({ n: { ...window.__h.flux }, pk: window.__h.fluxDernier.B, t: window.__h.s.world.t }));
+  check(!flux.n.A && flux.n.B > 8 && flux.n.C > 8 && flux.n.D > 8, 'flux : envoyé 20 fois par seconde aux autres téléphones, rien à l\'hôte', flux.n);
+  check(flux.pk && flux.pk.t === 'rdx-w' && flux.pk.m.l[kB].length === 14 && flux.pk.m.l[kA].length === 4,
+    'flux de Bob : sa ligne en entier, l\'autre en bref (barre d\'avancée)', flux.pk && flux.pk.m.l.map((x) => x.length));
+  check(vueB.lecteur.t != null && flux.t - vueB.lecteur.t > 0 && flux.t - vueB.lecteur.t < 0.5, 'Bob voit la course avec un petit retard (lissée)', [flux.t, vueB.lecteur]);
   // Joystick (moitié gauche) : il apparaît sous le pouce, n'importe où ; seule la part gauche / droite compte.
   const zone = await m.at('A').locator('.mt-gauche').boundingBox();
   const px = zone.x + zone.width * 0.5, py = zone.y + zone.height * 0.25; // en haut de la moitié gauche, loin du joystick au repos
@@ -236,6 +259,16 @@ run(async () => {
   const r = await m.at('A').locator('.mt-gauche').evaluate((el) => { const a = el.getBoundingClientRect(), b = el.querySelector('.mt-base').getBoundingClientRect(); return b.left >= a.left - 1 && b.right <= a.right + 1 && b.bottom <= a.bottom + 1 && b.top > a.top + a.height / 2; });
   check(r, 'joystick : revenu en bas, il tient dans sa moitié (écran étroit)', await m.at('A').locator('.mt-base').evaluate((b) => [b.getBoundingClientRect().toJSON(), b.parentElement.getBoundingClientRect().toJSON(), b.style.transform]));
   for (let k = 0; k < 40 && (await m.state()).phase !== 'course'; k++) await W(150);
+  await W(600);
+  const msgs = await M(() => window.__msgs);
+  const ordre = msgs.filter((x) => /num/.test(x)).map((x) => x.split('|')[1]);
+  check(ordre.join() === '3,2,1' && msgs.some((x) => /good/.test(x) && /Partez/.test(x)), 'téléphone : compte à rebours 3, 2, 1, puis « Partez ! »', msgs);
+  // Chrono et point de passage dans la pastille, sons du radeau prêts (sans musique : un seul téléphone en joue).
+  await W(1200);
+  const pastille = await m.at('B').locator('.mt-chip-t small').innerText();
+  check(/^0:0[1-9] · Point 0 \/ 3$/.test(pastille.trim()), 'pastille : chrono et point de passage', pastille);
+  const sonsB = await M(() => window.__h.views.B.course().sons);
+  check(sonsB && !sonsB.musique, 'sons : ceux de son radeau, sans musique', sonsB);
   // « Péter » maintenu (toute la moitié droite répond : ici tout en haut, loin du bouton rond) : la jauge du
   // téléphone suit les fesses, puis « Bloqué ! ».
   const pz = await m.at('B').locator('.mt-droite').boundingBox();
@@ -261,8 +294,13 @@ run(async () => {
   // Clavier (ordinateur) : flèche droite = glisser à droite.
   await m.page.keyboard.down('ArrowRight'); await W(200);
   const kx = await M(() => window.__h.s.input.A.x);
+  const bouleK = await m.at('A').locator('.mt-boule').evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).m41);
   await m.page.keyboard.up('ArrowRight'); await W(200);
   check(kx === 1 && await M(() => window.__h.s.input.A.x) === 0, 'clavier : flèche droite tenue puis lâchée', kx);
+  check(bouleK > 10, 'clavier : la boule du joystick part à droite avec la flèche', bouleK);
+  // Sur ordinateur (souris), les touches sont écrites au-dessus des commandes : ← → et Espace.
+  const touches = await m.at('A').locator('.mt-touches').evaluateAll((l) => l.map((e) => getComputedStyle(e).display !== 'none' ? e.innerText.replace(/\s+/g, ' ').trim() : ''));
+  check(touches.join('|') === '← →|Espace', 'ordinateur : touches du clavier écrites au-dessus du joystick et du bouton', touches);
   // Fin de la course.
   await M(async () => {
     const K = await import('/js/radeaux-core.js');
@@ -270,7 +308,19 @@ run(async () => {
     Object.assign(l, { x: p.x, z: p.z, vx: p.tx * 3, vz: p.tz * 3, idx: p.i, cp: 3 });
   });
   await W(1200);
-  check(/Arrivés 1re/.test(await m.txt('B')), 'Bob : « Arrivés 1re en … »', await m.txt('B'));
+  check(/Arrivés 1re/.test(await m.txt('B')) && /1re place/.test(await m.txt('B')), 'Bob : « Arrivés 1re en … », « 1re place » dans la pastille', await m.txt('B'));
+  await W(600);
+  const apres = await M(() => ({ b: window.__h.views.B.course(), pk: window.__h.fluxDernier.B }));
+  check(apres.b.piste.cols.length === 2 && apres.pk.m.l.every((x) => x.length === 14), 'arrivé : Bob voit toutes les colonnes (toutes les lignes en entier)', [apres.b.piste.cols, apres.pk.m.l.map((x) => x.length)]);
+  check(/fin dans \d+ s/.test(await m.at('B').locator('.mt-chip-t small').innerText()) && /Fin dans \d+ s/.test(await m.at('A').locator('.mt-centre').innerText()),
+    'arrivé : « fin dans … s » dans la pastille de Bob, « Fin dans … s » au milieu chez Alice (pas encore arrivée)', [await m.at('B').locator('.mt-chip-t small').innerText(), await m.at('A').locator('.mt-centre').innerText()]);
+  // David n'est plus dans une équipe (comme un joueur arrivé pendant la course) : il regarde toutes les colonnes.
+  await M(() => { const s = window.__h.s; s.equipes = s.equipes.map((e) => e.filter((p) => p !== 'D')); window.__h.push(); });
+  await W(800);
+  const spectD = await M(() => window.__h.views.D.course());
+  check(await m.at('D').locator('.rdx-spect').isVisible() && spectD.spect && spectD.spect.cols.length === 2 && /Tu joueras à la prochaine course/.test(await m.txt('D')) && !/télé/.test(await m.txt('D')),
+    'spectateur : toutes les colonnes dans la page (pas de « Regarde la télé »)', [spectD.spect, await m.txt('D')]);
+  if (process.env.SHOTS) await m.page.screenshot({ path: require('path').join(__dirname, '..', 'out', 'radeaux-telephones.png') });
   await M(() => { window.__h.s.limit = window.__h.s.world.t; });
   for (let k = 0; k < 30 && (await m.state()).phase !== 'end'; k++) await W(150);
   await W(500);
@@ -282,4 +332,15 @@ run(async () => {
   check(!st2.log.length, 'aucune erreur du jeu (téléphones)', st2.log);
   check(!m.errors.length, 'aucune erreur JS (téléphones)', m.errors);
   await m.browser.close();
+
+  // ---------- 4. Les téléphones en TV Mode : de simples manettes ----------
+  const tvm = await mp('/js/online/radeaux.js', 'radeauxOnline', {}, 2);
+  await tvm.get(() => { window.__h.room.tvHost = true; window.__h.push(); });
+  await W(300);
+  await tvm.at('A').getByRole('button', { name: "C'est parti !" }).click(); await W(1500);
+  const enTv = await tvm.get(() => ({ flux: { ...window.__h.flux }, b: window.__h.views.B.course(), enLigne: document.querySelectorAll('.mt.rdx-en-ligne').length }));
+  check(!Object.keys(enTv.flux).length && !enTv.enLigne && !enTv.b.piste.cols.length && !enTv.b.lecteur.paquets && /Prépare-toi|Point 0/.test(await tvm.txt('B')),
+    'TV Mode : aucun flux, rien de dessiné sur les téléphones (on regarde la télé)', enTv);
+  check(!tvm.errors.length && !(await tvm.state()).log.length, 'TV Mode : aucune erreur', tvm.errors);
+  await tvm.browser.close();
 });

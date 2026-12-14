@@ -4,7 +4,8 @@
 //   await t.at('B').getByRole('button', { name: 'Valider' }).click();
 //   t.txt('A') → texte affiché chez A ; t.state() → { phase, log } ; t.page.evaluate(() => window.__h.s) → état
 // api (comme chez l'hôte) : sendTo(pid, msg) → onMessage de la vue de ce joueur (gardé jusqu'à son mount),
-// relay(op, sauf) → onDraw des autres vues. Messages livrés un peu plus tard (queueMicrotask), comme par le réseau.
+// relay(op, sauf) → onDraw des autres vues, flux(pid, msg) → onMessage (jeux en temps réel ; rien pour A, l'hôte, qui lit
+// l'état avec g.partieLocale()). Messages livrés un peu plus tard (queueMicrotask), comme par le réseau.
 const { open } = require('./pw-helper.cjs');
 
 async function mp(modPath, exportName, settings = {}, n = 3) {
@@ -25,7 +26,7 @@ async function mp(modPath, exportName, settings = {}, n = 3) {
     const st = { ...G.defaults, ...settings };
     const wrap = h('div', { style: { display: 'grid', gridTemplateColumns: `repeat(${n}, 1fr)`, gap: '8px', padding: '8px' } });
     document.getElementById('app').replaceChildren(wrap);
-    const H = { G, room, s: null, views: {}, log: [] };
+    const H = { G, room, s: null, views: {}, log: [], flux: {}, fluxDernier: {} };
     window.__h = H;
     const pending = {};
     // Vue copiée comme par le réseau (JSON), aussi chez l'hôte (copyView de room.js) : un écran qui compare avec la vue
@@ -42,6 +43,11 @@ async function mp(modPath, exportName, settings = {}, n = 3) {
       },
       relay(op, except) { for (const pid of ids) { const v = H.views[pid]; if (pid !== except && v && v.onDraw) later(() => v.onDraw(op)); } },
       toastAll() {},
+      // Jeux en temps réel (La course des radeaux en ligne) : flux du monde vers les autres appareils ; A est l'hôte, il lit
+      // l'état lui-même (g.partieLocale()). Compté dans H.flux (pid → nombre de paquets), dernier paquet dans H.fluxDernier.
+      flux(pid, msg) { if (pid === 'A') return; H.flux[pid] = (H.flux[pid] || 0) + 1; H.fluxDernier[pid] = msg; api.sendTo(pid, msg); },
+      rapide: () => true,
+      teles: () => [],
     };
     H.api = api;
     H.s = G.init(room, st, api);
@@ -52,6 +58,7 @@ async function mp(modPath, exportName, settings = {}, n = 3) {
       wrap.append(root);
       const g = {
         me: pid, isHost: pid === 'A', now: () => Date.now(), nameOf: (p) => names[p] || '?', hostBar: () => h('div', { class: 'hostbar' }, 'HOSTBAR'),
+        partieLocale: pid === 'A' ? () => H.s : () => null, // A fait tourner la partie (comme l'hôte de room.js)
         send: (a) => {
           if (a.type === 'lobby:end' || a.type === 'lobby:restart') return;
           let ok = false;

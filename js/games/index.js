@@ -56,16 +56,16 @@ export const GAMES = [
     desc: 'En équipe sur un radeau : glissez autour du bord, pétez pour avancer, évitez les piques et arrivez les premiers !',
     tags: ['equipes', 'rapide'], players: '1-16', badges: ['Nouveau'],
     rules: [
-      '<b>Se joue en TV Mode :</b> la télé montre une course de radeaux vue de dessus, une colonne par radeau. Chaque téléphone devient une manette.',
+      '<b>En ligne :</b> chacun sur son téléphone, couché comme une manette : ton radeau est dessiné en grand au milieu, le joystick à gauche, « Péter » à droite. Le téléphone du chef fait tourner la course.',
+      '<b>En TV Mode :</b> la télé montre la course vue de dessus, une colonne par radeau, et chaque téléphone devient une manette.',
       'Avant la course, <b>le chef forme les équipes</b> : combien de radeaux (1 à 4), qui va sur quel radeau (jusqu\'à 4 joueurs par radeau), ou « Mélanger au hasard ». Seul, on fait un radeau tout seul.',
       'Chaque joueur est un hippo sur le bord du radeau. Glisse à gauche ou à droite pour faire le tour du bord, et <b>maintiens « Péter »</b> : le pet pousse le radeau vers l\'autre côté. Pour avancer, mets-toi à l\'arrière !',
       'Tes fesses rougissent pendant que tu pètes : <b>toutes rouges, tu es bloqué</b> le temps qu\'elles reprennent leur couleur. À plusieurs, relayez-vous et poussez ensemble.',
       'Sur le parcours : bouées et rouleaux à piques, croix qui tourne, plaques à clous, rondin qui va et vient, demi-anneau, portes de barrières, toboggans au courant fort. <b>Une pique touchée, et le radeau éclate</b> : il revient au dernier point de passage.',
       'Le premier radeau qui passe la ligne d\'arrivée gagne. Les autres ont encore 45 secondes pour finir, puis podium des équipes (3, 2 et 1 points à chaque joueur des 3 premières).',
     ],
-    onlineOnly: true, // n'existe qu'en ligne : pas dans « Local »
-    tvOnly: true, // se joue uniquement en TV Mode (la télé fait tourner la partie)
-    load: () => import('./enligne.js').then((m) => m.launcher('radeaux', { tv: true })),
+    onlineOnly: true, // n'existe qu'en ligne : pas dans « Local » (en ligne sans télé, ou en TV Mode)
+    load: () => import('./enligne.js').then((m) => m.launcher('radeaux', { tv: 'aussi' })),
   },
   {
     id: 'course', name: 'La Grande Course', emoji: '🏃', colors: ['#ff7a45', '#ffb020'], new: true,

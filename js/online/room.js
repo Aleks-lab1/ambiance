@@ -140,6 +140,7 @@ class Host {
       : { code, host: me.pid, pick: null, players: [{ pid: me.pid, name: me.name, score: 0, on: true, perso: nettoyerPerso(me.perso) }], game: null, votes: {}, silent: isSilent() };
     this.conns = new Map();
     this.tvs = new Map(); // écrans télé (pid → connexion) : ni joueurs, ni secrets, juste la vue publique
+    this.fasts = new Map(); // canaux rapides (pid → connexion non ordonnée) : commandes reçues, flux des jeux en temps réel envoyé
     this.mod = null;
     this.gs = null;
     this.leaving = new Map(); // pid -> minuteur : joueur dont la connexion vient de tomber, pas encore compté comme parti
@@ -239,6 +240,12 @@ class Host {
       relay: (op, except) => this.relay(op, except),
       sendTo: (pid, msg) => this.sendTo(pid, msg),
       toastAll: (msg) => this.toastAll(msg),
+      // Jeux en temps réel : flux (l'état du monde plusieurs fois par seconde) vers les AUTRES appareils, par le canal
+      // rapide s'il est ouvert (un paquet perdu ne bloque pas les suivants), sinon par la connexion normale. L'appareil
+      // hôte n'en reçoit rien : son écran lit l'état lui-même (g.partieLocale()).
+      flux: (pid, msg) => this.fluxVers(pid, msg),
+      rapide: (pid) => this.rapideVers(pid),       // ce joueur (ou cette télé) est-il en direct (sinon par le relais : flux moins souvent) ?
+      teles: () => Array.from(this.tvs.keys()),     // écrans télé branchés sur le salon (leurs pid, pour flux et rapide)
     };
   }
 
@@ -257,6 +264,9 @@ class Host {
    */
   attachFast(conn) {
     const pid = String(conn.metadata.fast).slice(0, 40);
+    const ancien = this.fasts.get(pid);
+    if (ancien && ancien !== conn) { try { ancien.close(); } catch { /* */ } }
+    this.fasts.set(pid, conn);
     conn.on('data', (m) => {
       if (!m || m.t !== 'act') return;
       const main = this.conns.get(pid);
@@ -264,7 +274,24 @@ class Host {
       main._seen = Date.now();
       try { this.handle(pid, m.a); } catch (e) { console.error(e); }
     });
+    conn.on('close', () => { if (this.fasts.get(pid) === conn) this.fasts.delete(pid); });
     conn.on('error', () => { /* */ });
+  }
+
+  /** Flux d'un jeu en temps réel vers un joueur ou une télé (pas vers cet appareil). */
+  fluxVers(pid, msg) {
+    if (!pid || pid === this.self) return;
+    const main = this.conns.get(pid) || this.tvs.get(pid);
+    if (!main) return;
+    const f = this.fasts.get(pid);
+    if (f && f.open && !main.relay && main.peer === f.peer) { try { f.send({ t: 'vite', m: msg }); return; } catch { /* */ } }
+    this.safeSend(main, msg);
+  }
+
+  rapideVers(pid) {
+    if (pid === this.self) return true;
+    const main = this.conns.get(pid) || this.tvs.get(pid);
+    return !!main && !main.relay;
   }
 
   onData(conn, m) {
@@ -899,6 +926,12 @@ class Client {
       this.fast = f;
       console.info('Canal rapide ouvert (commandes des manettes).');
     });
+    // L'hôte y envoie le flux des jeux en temps réel ({ t: 'vite', m } : l'état du monde, plusieurs fois par seconde).
+    f.on('data', (m) => {
+      if (this.dead || this.fast !== f || !m || m.t !== 'vite' || !m.m || typeof m.m !== 'object') return;
+      this.lastMsg = Date.now();
+      this.deliver(m.m);
+    });
     f.on('close', () => { clearTimeout(t); if (this.fast === f) this.fast = null; if (this.fastTry === f) this.fastTry = null; });
     f.on('error', () => { /* géré par close */ });
   }
@@ -1264,6 +1297,7 @@ export function start(ctx) {
         break;
       default:
         // Message propre à un jeu : livré à la vue, ou mis de côté si elle n'est pas encore montée.
+        if (tvMode || tvHostMode) { if (tvUi && tvUi.onMessage) tvUi.onMessage(m); break; }
         if (view && view.onMessage) view.onMessage(m);
         else if (pendingMsgs.length < 50) pendingMsgs.push(m);
     }
@@ -1299,10 +1333,13 @@ export function start(ctx) {
   let wantFull = !!opts.viaTv;
   let fullAsked = false; // demande en cours (le toucher et la touche Entrée peuvent arriver ensemble)
   let closed = false;
-  /** Demande le plein écran ; la promesse dit s'il est accordé (false : refusé, impossible, ou demande déjà en cours). */
-  function goFull() {
+  /**
+   * Demande le plein écran ; la promesse dit s'il est accordé (false : refusé, impossible, ou demande déjà en cours).
+   * forcer : demandé par la manette plein écran d'un jeu, même dans un salon Online sans télé.
+   */
+  function goFull(forcer = false) {
     if (document.fullscreenElement) return Promise.resolve(true);
-    if (!canFull || !wantFull || tvHostMode || closed || fullAsked) return Promise.resolve(false);
+    if (!canFull || !(wantFull || forcer) || tvHostMode || closed || fullAsked) return Promise.resolve(false);
     fullAsked = true;
     let p;
     try { p = document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { fullAsked = false; return Promise.resolve(false); }
@@ -1333,7 +1370,10 @@ export function start(ctx) {
     nameOf: (pid) => (room && room.players.find((p) => p.pid === pid)?.name) || '?',
     hostBar: () => hostBar(),
     menu: () => roomMenu(),     // manette plein écran (barre du salon cachée) : menu de la partie (retour au salon, quitter)
-    pleinEcran: () => goFull(), // manette : plein écran au toucher (promesse : accordé ?)
+    pleinEcran: () => goFull(true), // manette : plein écran au toucher (promesse : accordé ?)
+    // Jeux en temps réel : sur l'appareil qui fait tourner la partie (l'hôte), son état, lu directement à chaque image
+    // (les autres reçoivent le flux de l'hôte) ; null ailleurs.
+    partieLocale: () => (isHost && !tvHostMode && net && net.gs) || null,
   };
 
   function hostBar() {
@@ -1575,13 +1615,18 @@ export function start(ctx) {
     const all = room.tvHost ? cat.ONLINE_GAMES : cat.ONLINE_GAMES.filter((g) => !g.tvOnly);
     return all.filter((g) => !hideGame(g.id));
   }
+  /**
+   * Jeu du groupe « Spécial télé » : réservé au TV Mode (tvOnly), ou pensé pour la télé et jouable aussi en ligne
+   * (tele : La course des radeaux), dans le salon d'une télé seulement.
+   */
+  const specialTele = (g) => g.tvOnly || (!!g.tele && !!room && !!room.tvHost);
   /** Les groupes : « Spécial télé » (salon de la télé), « Seulement en ligne », puis les rangées par envie. */
   function groupesSalon(list) {
     const byLocal = new Map(list.map((g) => [metaOf(g).id, g]));
     const out = [];
-    const tele = list.filter((g) => g.tvOnly);
+    const tele = list.filter(specialTele);
     if (tele.length) out.push({ id: 'tele', titre: '📺 Spécial télé', list: tele });
-    const seul = list.filter((g) => !g.tvOnly && metaOf(g).onlineOnly);
+    const seul = list.filter((g) => !specialTele(g) && metaOf(g).onlineOnly);
     if (seul.length) out.push({ id: 'enligne', titre: '🌐 Seulement en ligne', list: seul });
     for (const r of RANGEES) {
       if (!rangeeActive(r)) continue;
@@ -1598,7 +1643,7 @@ export function start(ctx) {
     const votes = h('span', { class: 'sal-votes' });
     const lock = h('span', { class: 'badge lock hidden' });
     const el = h('button', { class: 'pick-tile rg-t', 'data-id': g.id, style: { '--g1': c1, '--g2': c2 }, onclick: () => ouvrirFiche(g, el) },
-      img, h('span', { class: 'badges' }, g.tvOnly ? h('span', { class: 'badge tvonly' }, '📺 Spécial télé') : null, lock), votes, h('span', { class: 'nm' }, g.name));
+      img, h('span', { class: 'badges' }, specialTele(g) ? h('span', { class: 'badge tvonly' }, '📺 Spécial télé') : null, lock), votes, h('span', { class: 'nm' }, g.name));
     return { el, votes, lock, g };
   }
   /** Refait les rangées (à l'ouverture du salon, quand le mode sans parler change, « Tout voir »). */
@@ -1693,7 +1738,7 @@ export function start(ctx) {
     const vue = ficheVue({ id: m.id, name: g.name, colors: m.colors, desc: m.desc || g.short, rules: m.rules, emoji: g.emoji }, {
       fermer: () => fermerFiche(),
       faits: [
-        g.tvOnly ? '📺 Spécial télé' : null,
+        specialTele(g) ? '📺 Spécial télé' : null,
         '👥 ' + joueursEnLigne(g, m),
         dureeText(m.id) && '⏱️ ' + dureeText(m.id),
         ...envies.slice(0, 2).map((r) => r.titre)],

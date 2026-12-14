@@ -1,7 +1,8 @@
 // Connexion des téléphones au TV Mode quand la connexion directe (WebRTC) marche : faux serveur PeerJS + faux relais.
 // Le téléphone entre tout de suite par le relais (sans attendre le serveur PeerJS), puis passe en direct tout seul,
 // et ouvre un canal rapide (non ordonné) pour les commandes de La course des radeaux. Joystick progressif : un petit
-// geste fait glisser un peu.
+// geste fait glisser un peu. Puis La course des radeaux en ligne, sans télé : le téléphone de l'hôte envoie le monde
+// (flux) par le canal rapide à un joueur en direct et par le relais (chiffré) à un joueur sans PeerJS.
 const { relayWorld } = require('../lib/mock-relay.cjs');
 const { check, run } = require('../lib/check.cjs');
 const salon = require('../lib/salon.cjs');
@@ -104,4 +105,55 @@ run(async () => {
   const real2 = w2.errors.filter((e) => !/PeerJS|ERR_FAILED|peer|stun|turn/i.test(e));
   check(!real2.length, 'aucune erreur JS (serveur lent)', real2);
   await w2.browser.close();
+
+  // ---- La course des radeaux en ligne, sans télé : le téléphone d'Alice (l'hôte) fait tourner la course et envoie le
+  // monde aux autres ; Bob en direct (canal rapide, 20 fois par seconde), Chloé par le relais seulement (10 fois). ----
+  const w3 = await relayWorld({ peer: true });
+  const alice = await w3.phone(), bob3 = await w3.phone(), chloe3 = await w3.phone({ sansPeer: true });
+  const l3 = []; bob3.on('console', (m) => l3.push(m.text()));
+  await alice.goto(URL + '#/radeaux'); await W(alice, 800);
+  check(/Ou en TV Mode/.test(await txt(alice)), 'fiche du jeu : en ligne, ou en TV Mode');
+  await alice.locator('.online-banner .btn', { hasText: 'Créer une partie' }).click();
+  await alice.getByPlaceholder('Ton prénom').fill('Alice');
+  await alice.getByRole('button', { name: 'Créer le salon' }).click();
+  await alice.waitForSelector('.room-code', { timeout: 30000 });
+  const code3 = (await alice.locator('.room-code').innerText()).trim();
+  for (const [p, n] of [[bob3, 'Bob'], [chloe3, 'Chloé']]) {
+    await p.goto(URL + '#/join/' + code3);
+    await p.getByPlaceholder('Ton prénom').fill(n);
+    await p.getByRole('button', { name: 'Rejoindre le salon' }).click();
+    await p.waitForSelector('.sal-jeux', { timeout: 40000 });
+  }
+  check(await until(bob3, async () => l3.some((x) => /Canal rapide ouvert/.test(x)), 25000), 'en ligne : Bob passe en direct (canal rapide)');
+  const tuile = alice.locator('.sal-jeux .rg-rangee[data-groupe="enligne"] .pick-tile', { hasText: 'La course des radeaux' });
+  check(await tuile.count() === 1 && !(await alice.locator('.pick-tile .badge.tvonly').count()), 'salon Online : la course des radeaux dans « Seulement en ligne » (pas « Spécial télé »)');
+  await salon.lancer(alice, 'La course des radeaux');
+  await alice.getByRole('button', { name: "C'est parti !" }).waitFor({ timeout: 15000 });
+  await alice.getByRole('button', { name: "C'est parti !" }).click();
+  for (const p of [alice, bob3, chloe3]) { await p.evaluate(() => document.fullscreenElement && document.exitFullscreen()); await p.setViewportSize({ width: 664, height: 390 }); }
+  const etat = (p) => p.evaluate(() => { const c = document.querySelector('.rdx-vue'); return c && c.__course ? c.__course() : null; });
+  let ea = null, eb = null, ec = null;
+  check(await until(bob3, async () => { [ea, eb, ec] = [await etat(alice), await etat(bob3), await etat(chloe3)]; return ea && eb && ec && ea.vu.images > 10 && eb.vu.images > 10 && ec.vu.images > 10 && eb.lecteur.paquets > 2 && ec.lecteur.paquets > 2; }, 20000),
+    'en ligne : la course est dessinée sur les 3 téléphones', [ea, eb, ec]);
+  check(ea.local && !eb.local && !ec.local && ea.piste.cols.length === 1 && eb.piste.cols.length === 1 && ec.piste.cols.length === 1,
+    'Alice (l\'hôte) lit sa course, Bob et Chloé reçoivent le flux ; chacun voit son radeau en grand', [ea.piste.cols, eb.piste.cols, ec.piste.cols]);
+  await W(bob3, 2500);
+  [eb, ec] = [await etat(bob3), await etat(chloe3)];
+  check(eb.lecteur.ecart < 0.07 && ec.lecteur.ecart > 0.08, 'flux : environ 20 paquets par seconde en direct (Bob), 10 par le relais (Chloé)', [eb.lecteur, ec.lecteur]);
+  check(!w3.broker.stats.payloads.some((x) => /rdx-w|"l":\[/.test(x)), 'relais : le monde passe chiffré (rien de lisible)');
+  // Bob pète : son radeau avance sur son téléphone (après « Partez ! »).
+  await until(bob3, async () => /\d:\d\d/.test(await bob3.locator('.mt-chip-t small').innerText().catch(() => '')), 15000);
+  const s0 = (await etat(bob3)).vu.s;
+  const d3 = await bob3.locator('.mt-droite').boundingBox();
+  await bob3.mouse.move(d3.x + d3.width / 2, d3.y + d3.height / 2); await bob3.mouse.down();
+  await W(bob3, 2500);
+  await bob3.mouse.up();
+  await W(bob3, 600);
+  const s1 = (await etat(bob3)).vu.s;
+  check(s1 - s0 > 1, 'Bob pète : son radeau avance sur son téléphone', [s0, s1]);
+  check(/\d:\d\d · Point 0 \/ 3/.test(await chloe3.locator('.mt-chip-t small').innerText()), 'Chloé (relais) : chrono et point de passage', await chloe3.locator('.mt-chip-t small').innerText());
+  check(!(await chloe3.locator('.mt-touches').first().isVisible()), 'téléphone : pas de touches du clavier écrites sur la manette');
+  const real3 = w3.errors.filter((e) => !/PeerJS|ERR_FAILED|peer|stun|turn/i.test(e));
+  check(!real3.length, 'aucune erreur JS (course en ligne)', real3);
+  await w3.browser.close();
 });

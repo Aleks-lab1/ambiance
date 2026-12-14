@@ -1,18 +1,25 @@
-// La course des radeaux (TV Mode seulement) : le radeau 3D en 2D, vu de dessus, en course. Une ligne de course par
+// La course des radeaux (TV Mode et Online) : le radeau 3D en 2D, vu de dessus, en course. Une ligne de course par
 // équipe (colonnes côte à côte sur la télé, chacune suit son radeau). Chaque joueur est un hippo sur le bord de son
 // radeau : il glisse autour (gauche / droite) et pète en maintenant son bouton pour pousser le radeau ; ses fesses
 // rougissent (jauge). Piques touchées = le radeau éclate et revient au dernier point de passage. Le premier à franchir
 // la ligne d'arrivée gagne ; les autres ont encore un moment pour finir, puis podium des équipes.
 // Avant la course, le chef forme les équipes sur son téléphone (nombre d'équipes, qui va où, « Mélanger au hasard ») ;
 // les autres voient la répartition. Les équipes restent pour « Rejouer ».
-// Jeu en temps réel : la télé fait tourner la partie (room.tvHost) et appelle frame() à chaque image (physique à pas
-// fixe, js/radeaux-core.js) ; les téléphones n'envoient que leurs commandes, et reçoivent leur jauge en message privé.
-// Sons : ceux du radeau 3D (js/radeau/audio.js : pets des fichiers de l'utilisateur, plouf, chocs, musique).
+// Jeu en temps réel : l'appareil hôte fait tourner la partie et appelle frame() à chaque image (physique à pas fixe,
+// js/radeaux-core.js) ; les téléphones envoient leurs commandes, et reçoivent leur jauge en message privé.
+// - TV Mode (room.tvHost) : la télé est l'hôte, elle dessine toutes les colonnes ; les téléphones ne sont que des
+//   manettes (on regarde la télé).
+// - Online (sans télé) : le téléphone du chef (l'hôte) fait tourner la course et envoie le monde aux autres téléphones
+//   (flux : paquetMonde, 20 fois par seconde en direct, 10 par le relais) ; chaque téléphone dessine SON radeau en grand
+//   derrière la manette (lecteurMonde : lissé entre deux paquets), puis toutes les colonnes une fois arrivé. L'hôte dessine
+//   son monde directement (g.partieLocale()). Une télé branchée sur le salon reçoit aussi le flux (toutes les lignes).
+// Sons : ceux du radeau 3D (js/radeau/audio.js : pets des fichiers de l'utilisateur, plouf, chocs ; musique sur la télé).
 import { h, setText, shuffle, seg } from '../ui.js';
 import { sfx, buzz } from '../sfx.js';
 import { podium } from '../podium.js';
 import { activePids, addScore, TV_PID, tvSay } from './kit.js';
-import { REGLAGES, course, creerMonde, pasRadeau, avancee, equipesPossibles, equipesParDefaut, repartir, hippoDe } from '../radeaux-core.js';
+import { REGLAGES, course, creerMonde, pasRadeau, avancee, equipesPossibles, equipesParDefaut, repartir, hippoDe,
+  paquetMonde, paquetLigne, brefLigne, lecteurMonde } from '../radeaux-core.js';
 import { createPiste, EQUIPES, temps2, dessinerHippo } from '../radeaux-art.js';
 import { CONFIG as C3D } from '../radeau/config.js';
 import { couleurJauge, teteHippo } from '../radeau/hippos.js';
@@ -23,6 +30,9 @@ const FIN = 2.5;     // tous arrivés : encore 2,5 s avant le podium
 const MAXJ = REGLAGES.joueurs.max; // 4 hippos par radeau
 const HIPPOS = C3D.personnages.hippos;
 const PAS = REGLAGES.pas;
+// Flux du monde (Online, télés branchées sur le salon) : un paquet toutes les 1/20 s en direct, 1/10 s par le relais
+// (serveurs publics : moins de messages).
+const FLUX = { direct: 1 / 20, relais: 1 / 10 };
 
 const nameOf = (room, pid) => (room.players.find((p) => p.pid === pid) || {}).name || '?';
 const say = (s, text) => { s.say = { n: (s.say ? s.say.n : 0) + 1, text }; };
@@ -57,6 +67,7 @@ function lancer(room, s) {
   if (room.game && room.game.settings) room.game.settings.equipes = garde.map((e) => e.slice());
   s.world = creerMonde(s.equipes);
   s.input = {}; s.jauge = {}; s.evLu = 0; s.places = s.equipes.map(() => 0); s.arrives = 0; s.limit = null; s.results = null;
+  s.flux = { d: -1e9, r: -1e9, q: s.flux ? s.flux.q : 0 };
   s.phase = 'ready'; s.until = READY;
   for (const e of s.equipes) for (const p of e) tell(s, p, '', '');
   say(s, '');
@@ -75,9 +86,40 @@ function finir(room, s) {
   s.phase = 'end';
 }
 
+/**
+ * Flux du monde vers les autres appareils (Online : chaque téléphone dessine sa course ; et télés branchées sur le
+ * salon). En TV Mode, les téléphones regardent la télé : rien ne leur est envoyé. Chaque joueur reçoit SA ligne en
+ * entier et les autres en bref (barre d'avancée) ; toutes en entier s'il n'est dans aucune équipe ou une fois arrivé.
+ * Les appareils en direct reçoivent un paquet toutes les FLUX.direct s, ceux qui passent par le relais moins souvent.
+ */
+function envoyerFlux(room, s, api) {
+  if (!api || !api.flux) return;
+  const w = s.world, f = s.flux || (s.flux = { d: -1e9, r: -1e9, q: 0 });
+  const teles = api.teles ? api.teles() : [];
+  const joueurs = room.tvHost ? [] : activePids(room);
+  if (!teles.length && !joueurs.length) return;
+  const d = w.t - f.d >= FLUX.direct - 1e-6, r = w.t - f.r >= FLUX.relais - 1e-6;
+  if (!d && !r) return;
+  if (d) f.d = w.t;
+  if (r) f.r = w.t;
+  let pleines = null, breves = null;
+  const envoi = (pid, voir) => {
+    if (!((api.rapide ? api.rapide(pid) : true) ? d : r)) return;
+    if (!pleines) { pleines = w.lanes.map(paquetLigne); breves = w.lanes.map(brefLigne); }
+    f.q++;
+    api.flux(pid, { t: 'rdx-w', gid: s.gid, q: f.q, m: paquetMonde(w, voir, pleines, breves) });
+  };
+  for (const pid of teles) envoi(pid, null);
+  for (const pid of joueurs) {
+    const k = equipeDe(s, pid), l = k >= 0 ? w.lanes[k] : null;
+    envoi(pid, l && l.fin == null ? k : null);
+  }
+}
+
 export const radeauxOnline = {
   id: 'radeaux', name: 'La course des radeaux', short: 'En équipe sur un radeau : pétez pour avancer, évitez les piques, arrivez les premiers !', emoji: '🛶',
-  minPlayers: 1, tvOnly: true,
+  // tele : pensé pour la télé (groupe « Spécial télé » dans le salon du TV Mode), mais jouable aussi en ligne sans télé.
+  minPlayers: 1, tele: true,
   defaults: {},
 
   init(room, st) {
@@ -160,6 +202,7 @@ export const radeauxOnline = {
       w.t += PAS;
     }
     if (n >= 5) w.acc = 0;
+    envoyerFlux(room, s, api);
     // Événements de la course (éclatements, points, arrivées) : messages aux téléphones de l'équipe.
     for (const e of w.ev) {
       if (e.n <= s.evLu) continue;
@@ -212,11 +255,14 @@ export const radeauxOnline = {
   view(room, s, pid) {
     const n = s.equipes.length;
     const equipes = s.equipes.map((e, k) => ({ k, titre: titreEquipe(room, e, k, n), couleur: k, joueurs: e.map((p, i) => ({ pid: p, nom: nameOf(room, p), hippo: hippoDe(k, i) })) }));
-    const v = { phase: s.phase, equipes, nb: equipesPossibles(Math.max(1, activePids(room).length)), say: s.say || null };
+    // tele : on joue avec une télé (TV Mode) ; sinon chaque téléphone dessine la course (temps until et limit : ceux du monde).
+    const v = { gid: s.gid, tele: !!room.tvHost, phase: s.phase, equipes, nb: equipesPossibles(Math.max(1, activePids(room).length)), say: s.say || null,
+      until: s.until != null ? s.until : null, limit: s.limit != null ? s.limit : null, places: s.places || [] };
     if (s.results) v.results = s.results.map((r) => ({ k: r.k, place: r.place, fin: r.fin, pct: r.pct, cp: r.cp, morts: r.morts }));
     if (pid === TV_PID) {
-      // La télé lit le monde directement (sans copie, il change à chaque image) : rien de secret dans ce jeu.
-      return { ...v, world: s.world, until: s.until, limit: s.limit, places: s.places || [] };
+      // La télé du TV Mode lit le monde directement (sans copie, il change à chaque image) : rien de secret dans ce jeu.
+      // Une télé branchée sur un salon Online le reçoit ici à chaque vue, puis par le flux (onMessage de tvMount).
+      return { ...v, world: s.world };
     }
     const k = equipeDe(s, pid);
     v.me = k < 0 ? null : { k, hippo: hippoDe(k, s.equipes[k].indexOf(pid)) };
@@ -230,13 +276,16 @@ export const radeauxOnline = {
   // Pendant la course, la manette couvre tout l'écran du téléphone couché (js/online/manette.js, façon jeu mobile) :
   // moitié gauche = joystick qui apparaît sous le pouce (glisser autour du radeau), moitié droite = « Péter » maintenu
   // (le bouton prend la couleur des fesses, l'anneau autour se remplit avec la jauge). En haut : l'équipe et la course.
+  // En ligne (sans télé), la course est dessinée derrière les commandes : son radeau en grand, compte à rebours, chrono,
+  // barre d'avancée en bas, sons de son radeau ; une fois arrivé, toutes les colonnes. Spectateur : toutes les colonnes.
   mount(root, g) {
     // Équipes
     const teamsBox = h('div', { class: 'rdx-teams' });
     const teamsHead = h('div', { class: 'rdx-thead' });
     const teamsTools = h('div', { class: 'rdx-ttools' });
     const teamsView = h('div', { class: 'rdx-equipes' }, teamsHead, teamsBox, teamsTools);
-    // Manette
+    // Manette (avec la course dessinée derrière, en ligne)
+    const vue = h('canvas', { class: 'rdx-vue', 'aria-hidden': 'true' });
     const face = h('canvas', { class: 'mt-face', width: 96, height: 96, 'aria-hidden': 'true' });
     const who = h('b');
     const status = h('small');
@@ -247,10 +296,14 @@ export const radeauxOnline = {
       peutJouer: () => playing(),
       onX: (v) => { if (v !== x) { x = v; envoyer(); } },
       onBouton: (b) => { if (b) { p = true; n++; buzz(15); } else p = false; envoyer(true); },
+      fond: vue,
     });
     m.el.classList.add('rdx-manette');
     m.infos.append(chip);
-    const spect = h('p', { class: 'status-line hidden' }, '👀 Tu joueras à la prochaine course. Regarde la télé !');
+    const spectTxt = h('p', { class: 'status-line' });
+    const spectCv = h('canvas', { class: 'rdx-cv', 'aria-label': 'La course, une colonne par équipe' });
+    const spectVue = h('div', { class: 'rdx-spect hidden' }, spectCv);
+    const spect = h('div', { class: 'col hidden' }, spectTxt, spectVue);
     const endBox = h('div', { class: 'col hidden' });
     root.append(teamsView, m.el, spect, endBox);
 
@@ -288,6 +341,113 @@ export const radeauxOnline = {
       m.message(msg.text, msg.tone);
       if (msg.tone === 'good') { sfx.ok(); buzz([30, 40, 30]); } else if (msg.tone === 'bad') { sfx.bad(); buzz(220); }
     }
+
+    // ---- La course sur le téléphone (en ligne, sans télé) ----
+    const piste = createPiste(vue, { haut: 58 });
+    let pisteS = null; // spectateur : créée à la demande
+    const lecteur = lecteurMonde();
+    let fluxGid = null, raf = 0, lastTs = 0, lastSec = null, parti = false, statutTxt = '', centreTxt = null, detruit = false;
+    const vu = { t: null, s: null, images: 0 }; // dernière image dessinée (tests)
+    const VOIR = [0];
+    // Son radeau en grand : environ 17 m de chenal en hauteur, le radeau un peu sous le milieu (on voit venir les obstacles).
+    const info = { equipes: [], places: [], lite: false, voir: null, compact: false, vue: 17, cy: 0.6 };
+    const enLigne = () => !!view && !view.tele && (view.phase === 'ready' || view.phase === 'course');
+    /** Le monde à dessiner : celui de la partie si ce téléphone la fait tourner (l'hôte), sinon celui du flux. */
+    function mondeIci() {
+      const loc = g.partieLocale ? g.partieLocale() : null;
+      if (loc && loc.gid === view.gid && loc.world) return loc.world;
+      return lecteur.monde(performance.now() / 1000);
+    }
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { piste.resize(); if (pisteS) pisteS.resize(); }) : null;
+    /** Pour les tests (aussi sur le dessin : document.querySelector('.rdx-vue').__course()) : ce que dessine le téléphone. */
+    const courseEtat = () => ({ local: !!(g.partieLocale && g.partieLocale()), lecteur: lecteur.etat(), piste: piste.etat(),
+      spect: pisteS ? pisteS.etat() : null, sons: sons ? sons.etat() : null, vu: { ...vu } });
+    vue.__course = courseEtat;
+    if (ro) ro.observe(vue);
+
+    // Sons de son radeau (ceux du radeau 3D, sans la musique), chargés à la demande ; débloqués au premier toucher.
+    let audio = null, sons = null, sonsGid = null, evVu = 0;
+    function sonsCourse(w, k) {
+      if (sonsGid !== view.gid) {
+        sonsGid = view.gid; arreterSons(); evVu = w.evn || 0;
+        if (!audio) audio = import('../radeau/audio.js').catch(() => null);
+        const gid = view.gid, hippos = (view.equipes[k] || { joueurs: [] }).joueurs.map((j) => j.hippo);
+        audio.then((A) => {
+          if (!A || detruit || sons || sonsGid !== gid || !enLigne()) return;
+          sons = A.creerSons(C3D, { lite: document.documentElement.classList.contains('lite'), musique: false });
+          sons.remettre(hippos);
+        });
+      }
+      if (!sons) return;
+      if ((w.evn || 0) < evVu) evVu = w.evn || 0; // course reprise d'une sauvegarde chez l'hôte : les numéros repartent plus bas
+      const l = w.lanes[k];
+      if (l && !l.bref) sons.joueurs(l.joueurs, l.joueurs);
+      for (const e of w.ev) {
+        if (e.n <= evVu) continue;
+        evVu = e.n;
+        if (e.lane !== k) continue;
+        if (e.k === 'plouf') sons.plouf(0.8);
+        else if (e.k === 'choc') sons.choc(Math.min(1, e.f / 3));
+        else if (e.k === 'boom') { sons.eclatement(); sons.plouf(1); }
+      }
+    }
+    function arreterSons() { if (sons) { sons.liberer(); sons = null; } }
+
+    /** Compte à rebours, « Partez ! », chrono et fin dans … s : d'après le temps du monde affiché. */
+    function hudCourse(w, l) {
+      if (w.goAt == null || w.t < w.goAt) {
+        const s = Math.ceil((view.until || 0) - w.t);
+        if (s >= 1 && s <= 3 && s !== lastSec) { lastSec = s; m.message(String(s), 'num'); sfx.tick(); }
+      } else if (!parti) {
+        parti = true;
+        if (view.me) { m.message('Partez !', 'good'); buzz(60); }
+        sfx.go();
+      }
+      const fini = !!(l && l.fin != null);
+      // Chrono qui défile à la seconde (0:42) ; temps exact une fois arrivé.
+      const ec = w.goAt != null && w.t >= w.goAt ? Math.max(0, w.t - w.goAt) : -1;
+      const chrono = ec < 0 ? '' : fini ? temps2(l.fin) : `${Math.floor(ec / 60)}:${String(Math.floor(ec % 60)).padStart(2, '0')}`;
+      const reste = view.limit != null && w.lanes.length > 1 ? Math.max(0, Math.ceil(view.limit - w.t)) : null;
+      // Arrivé : toutes les colonnes s'affichent (avec leur bandeau en haut, et « 1er ! » dans la sienne) ; la pastille dit
+      // la place et le temps qui reste aux autres, rien au milieu.
+      let st = '';
+      if (!view.me) st = '';
+      else if (!chrono) st = 'Prépare-toi…';
+      else if (fini) st = `🏁 ${ordinal(view.places[view.me.k] || 1)} place · ${chrono}` + (reste != null && reste > 0 ? ` · fin dans ${reste} s` : '');
+      else if (l) st = `⏱️ ${chrono} · Point ${l.cp} / ${course().points.length}` + (l.morts ? ` · ${l.morts} 💥` : '');
+      if (st !== statutTxt) { statutTxt = st; setText(status, st); }
+      let c = null;
+      if (!view.me || fini) c = null;
+      else if (w.goAt == null || w.t < w.goAt) c = '🛶 Glisse à l\'arrière pour pousser le radeau';
+      else if (reste != null) c = `🏁 Fin dans ${reste} s`;
+      if (c !== centreTxt) { centreTxt = c; m.centre(c); }
+    }
+
+    const boucle = (ts) => {
+      raf = requestAnimationFrame(boucle);
+      const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.016;
+      lastTs = ts;
+      if (!enLigne()) return;
+      const w = mondeIci();
+      if (!w || !w.lanes || !w.lanes.length) return;
+      const k = view.me ? view.me.k : -1;
+      const l = k >= 0 ? w.lanes[k] : null;
+      info.lite = document.documentElement.classList.contains('lite');
+      info.equipes = view.equipes; info.places = view.places || [];
+      // Son radeau seul, en grand, tant qu'il n'est pas arrivé ; ensuite (et pour un spectateur) toutes les colonnes.
+      // Au départ, le radeau un peu plus bas : le compte à rebours s'affiche au-dessus.
+      if (l && !l.bref && l.fin == null) { VOIR[0] = k; info.voir = VOIR; info.compact = true; info.vue = 17; info.cy = w.goAt == null || w.t < w.goAt ? 0.72 : 0.6; }
+      else { info.voir = null; info.compact = false; info.vue = 22; info.cy = 0.64; }
+      if (view.me) { if (vue.isConnected && vue.clientWidth) piste.draw(w, info, dt); }
+      else {
+        if (!pisteS) pisteS = createPiste(spectCv);
+        if (spectCv.isConnected && spectCv.clientWidth) pisteS.draw(w, info, dt);
+      }
+      hudCourse(w, l);
+      if (view.me) sonsCourse(w, k);
+      vu.t = w.t; vu.s = l ? l.s : null; vu.images++;
+    };
+    raf = requestAnimationFrame(boucle);
 
     function peindreEquipes(v) {
       const chef = g.isHost;
@@ -330,14 +490,22 @@ export const radeauxOnline = {
 
     return {
       update(r, v) {
-        view = v; void r;
+        void r;
+        // Nouvelle partie (« Rejouer ») : le flux de la précédente est oublié.
+        if (v.gid !== fluxGid) { fluxGid = v.gid; lecteur.vider(); lastSec = null; parti = false; }
+        view = v;
         const phase = v.phase, me = v.me;
         const course2 = (phase === 'ready' || phase === 'course') && !!me;
+        const ligne = !v.tele && (phase === 'ready' || phase === 'course');
         teamsView.classList.toggle('hidden', phase !== 'equipes');
         spect.classList.toggle('hidden', phase === 'equipes' || phase === 'end' || !!me);
+        spectVue.classList.toggle('hidden', !ligne || !!me);
+        setText(spectTxt, v.tele ? '👀 Tu joueras à la prochaine course. Regarde la télé !' : '👀 Tu joueras à la prochaine course.');
         endBox.classList.toggle('hidden', phase !== 'end');
+        m.el.classList.toggle('rdx-en-ligne', ligne);
         m.montrer(course2);
         m.maj();
+        if (!ligne) arreterSons();
         if (phase === 'end') {
           if (ended !== 'end') { ended = 'end'; endBox.replaceChildren(...finCourse(v)); }
           phaseVue = phase;
@@ -350,30 +518,45 @@ export const radeauxOnline = {
         if (me) {
           m.el.style.setProperty('--mt-eq', EQUIPES[me.k].fond);
           setText(who, `Équipe ${EQUIPES[me.k].nom}`);
-          let st = '';
-          if (phase === 'ready') st = 'Prépare-toi…';
-          else if (l && l.fin != null) st = `🏁 ${ordinal(l.place)} place`;
-          else if (l) st = `Point ${l.cp} / ${course().points.length}` + (l.morts ? ` · ${l.morts} ${l.morts > 1 ? 'éclatés' : 'éclaté'}` : '');
-          setText(status, st);
         }
         const fini = !!(l && l.fin != null);
         m.etat(phase === 'ready' ? 'attente' : fini ? 'fini' : '');
-        m.centre(phase === 'ready' ? '🛶 Glisse à l\'arrière du radeau pour le pousser vers l\'avant'
-          : fini ? `🏁 Arrivés ${ordinal(l.place)} en ${temps2(l.fin)} ! Regarde la télé.` : null);
-        if (phase === 'course' && phaseVue === 'ready') { m.message('Partez !', 'good'); buzz(60); }
+        // En ligne, la pastille suit la course dessinée (hudCourse) ; avant le premier paquet : « Prépare-toi… ».
+        if (!v.tele && me && phase === 'ready' && !statutTxt) { statutTxt = 'Prépare-toi…'; setText(status, statutTxt); }
+        if (v.tele) {
+          // TV Mode : on regarde la télé ; la pastille et le milieu disent où en est l'équipe.
+          let st = '';
+          if (phase === 'ready') st = 'Prépare-toi…';
+          else if (fini) st = `🏁 ${ordinal(l.place)} place`;
+          else if (l) st = `Point ${l.cp} / ${course().points.length}` + (l.morts ? ` · ${l.morts} ${l.morts > 1 ? 'éclatés' : 'éclaté'}` : '');
+          setText(status, st);
+          m.centre(phase === 'ready' ? '🛶 Glisse à l\'arrière du radeau pour le pousser vers l\'avant'
+            : fini ? `🏁 Arrivés ${ordinal(l.place)} en ${temps2(l.fin)} ! Regarde la télé.` : null);
+          if (phase === 'course' && phaseVue === 'ready') { m.message('Partez !', 'good'); buzz(60); }
+        }
         phaseVue = phase;
         if (v.msg && v.msg.n !== lastMsg) { const first = !lastMsg; lastMsg = v.msg.n; if (!first || phase === 'course') showMsg(v.msg); }
       },
       onMessage(msg) {
-        if (!msg || msg.t !== 'rdx') return;
+        if (!msg) return;
+        if (msg.t === 'rdx-w') {
+          // Le monde envoyé par l'hôte (en ligne) : seulement celui de la partie affichée.
+          if (view && msg.gid === view.gid) lecteur.recevoir(msg.m, performance.now() / 1000);
+          return;
+        }
+        if (msg.t !== 'rdx') return;
         jauge = Math.max(0, Math.min(1, Number(msg.j) || 0));
         const b = !!msg.b;
         if (b && !bloque) buzz([60, 40, 60]);
         bloque = b;
         peindreJauge();
       },
+      course: courseEtat,
       destroy() {
-        clearInterval(keep); clearTimeout(sendT);
+        detruit = true;
+        clearInterval(keep); clearTimeout(sendT); cancelAnimationFrame(raf);
+        if (ro) ro.disconnect();
+        arreterSons();
         m.destroy();
         if (x || p) g.send({ type: 'c', x: 0, p: 0, n, q: Math.max(q + 1, Date.now()) });
       },
@@ -381,6 +564,8 @@ export const radeauxOnline = {
   },
 
   // ---------- Télé : les lignes de course côte à côte ----------
+  // TV Mode : la télé fait tourner la partie et dessine son monde (v.world, sans copie). Télé branchée sur un salon
+  // Online : elle reçoit le flux de l'hôte (onMessage → lecteurMonde) et le dessine lissé.
   tvMount(root) {
     const cv = h('canvas', { class: 'rdx-cv', 'aria-label': 'Les radeaux, une colonne par équipe' });
     const timeEl = h('span', { class: 'fh-pill hidden' });
@@ -396,6 +581,7 @@ export const radeauxOnline = {
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => piste.resize()) : null;
     if (ro) ro.observe(cv);
     let v = null, last = 0, raf = 0, lastSec = null, lastSay = 0, sayT = null, sons = null, evVu = 0, fini = false, monde = null, tLeft = '', lLeft = '';
+    const lecteur = lecteurMonde();
     let eqCle = '';
     const info = { equipes: [], places: [], lite: false };
 
@@ -414,11 +600,11 @@ export const radeauxOnline = {
       audio = import('../radeau/audio.js').then((A) => { A.debloquerSon(); return A; }).catch(() => null);
       return audio;
     };
-    function demarrerSons(w) {
+    function demarrerSons(gid) {
       chargerSons().then((A) => {
-        if (!A || sons || fini || !v || v.world !== w) return;
+        if (!A || sons || fini || !v || v.gid !== gid) return;
         sons = A.creerSons(C3D, { lite: document.documentElement.classList.contains('lite') });
-        sons.remettre(w.lanes.flatMap((l) => l.joueurs.map((j) => j.hippo)));
+        sons.remettre(v.equipes.flatMap((e) => e.joueurs.map((j) => j.hippo)));
       });
     }
     function arreterSons() { if (sons) { sons.liberer(); sons = null; } }
@@ -455,11 +641,14 @@ export const radeauxOnline = {
       raf = requestAnimationFrame(loop);
       const dt = last ? Math.min(0.05, (ts - last) / 1000) : 0.016;
       last = ts;
-      if (!v || !v.world || !cv.isConnected || v.phase === 'equipes' || v.phase === 'end') return;
+      if (!v || !cv.isConnected || v.phase === 'equipes' || v.phase === 'end') return;
+      const now = performance.now() / 1000;
+      const w = lecteur.actif(now) ? lecteur.monde(now) : v.world;
+      if (!w) return;
       info.lite = document.documentElement.classList.contains('lite');
-      piste.draw(v.world, info, dt);
-      hud(v.world);
-      sonsImage(v.world);
+      piste.draw(w, info, dt);
+      hud(w);
+      sonsImage(w);
     };
     raf = requestAnimationFrame(loop);
 
@@ -500,12 +689,16 @@ export const radeauxOnline = {
           return;
         }
         fini = false;
-        if (v.world !== monde) { monde = v.world; evVu = v.world ? v.world.evn : 0; lastSec = null; arreterSons(); if (monde) demarrerSons(monde); }
+        // Nouvelle course : sons repris de zéro (et flux de la course d'avant oublié).
+        if (v.gid !== monde) { monde = v.gid; lecteur.vider(); evVu = v.world ? v.world.evn : 0; lastSec = null; arreterSons(); demarrerSons(monde); }
         if (v.say && v.say.n !== lastSay) {
           lastSay = v.say.n;
           if (v.say.text) { shout(v.say.text, false); if (v.say.text === 'Partez !') sfx.go(); }
           else { lastSec = null; shout(''); }
         }
+      },
+      onMessage(msg) {
+        if (msg && msg.t === 'rdx-w' && v && msg.gid === v.gid) lecteur.recevoir(msg.m, performance.now() / 1000);
       },
       destroy() { cancelAnimationFrame(raf); clearTimeout(sayT); if (ro) ro.disconnect(); arreterSons(); },
     };

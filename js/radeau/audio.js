@@ -459,8 +459,9 @@ export function creerMoteur(c, cfg, { lite = false, horsLigne = false, compte = 
 /**
  * Les sons d'une partie : suit l'état des joueurs à chaque pas de physique et joue les sons au bon moment.
  * Le moteur n'est créé qu'une fois le son débloqué par un appui (sinon rien ne sonne, sans erreur).
+ * musique : false = pas de musique (téléphones de La course des radeaux en ligne : seule la télé, s'il y en a une, la joue).
  */
-export function creerSons(cfg, { lite = false } = {}) {
+export function creerSons(cfg, { lite = false, musique = true } = {}) {
   let m = null, minuteur = 0, fini = false, carte = null, enPause = false; // carte[i] = hippo choisi par le joueur i
   const compte = { pouf: 0, maintenu: 0, pfff: 0, plouf: 0, choc: 0, eclatement: 0, notes: 0 };
   const avant = []; // par joueur : { appui, pete, bloque } au pas précédent
@@ -469,6 +470,7 @@ export function creerSons(cfg, { lite = false } = {}) {
     if (m || fini) return m;
     if (!contexte || contexte.state === 'closed') return null;
     m = creerMoteur(contexte, cfg, { lite, compte, hippoDe: (i) => (carte && carte[i] != null ? carte[i] : i) });
+    if (!musique) return m;
     m.musique.demarrer();
     if (enPause) m.musique.pause(); else m.musique.planifier();
     minuteur = setInterval(() => { if (contexte.state === 'running') m.musique.planifier(contexte.currentTime + 1); }, 200);
