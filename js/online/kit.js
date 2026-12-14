@@ -27,6 +27,24 @@ export const addScore = (room, pid, n) => { const p = playerOf(room, pid); if (p
 export const oups = (room, pid) => { const p = playerOf(room, pid); if (p) p.oups = (p.oups || 0) + 1; };
 export const isOn = (room, pid) => room.players.some((p) => p.pid === pid && p.on);
 
+/**
+ * Deux colonnes sur un écran large couché (ordinateur, télé, tablette) : `main` (le jeu) à gauche, `side` (résultats,
+ * scores, boutons du chef) à droite. Sur un téléphone debout, les colonnes n'existent pas (`display: contents`) :
+ * les éléments sont rangés exactement comme avant, l'un sous l'autre. `.seul` (fin de partie…) = une seule colonne.
+ * Styles « Écrans de jeu : écran large ou bas » de css/jeux.css. Renvoie { el, main, side, seul(oui), patch(gauche, droite) }.
+ */
+export function cote(main = [], side = [], { centre = false } = {}) {
+  const m = h('div', { class: 'jeu-main' }, ...main);
+  const s = h('div', { class: 'jeu-side' }, ...side);
+  const el = h('div', { class: 'jeu-cote' + (centre ? ' centre' : '') }, m, s); // centre : colonnes centrées en hauteur
+  return {
+    el, main: m, side: s,
+    seul: (oui) => el.classList.toggle('seul', !!oui),
+    /** Remplit les deux colonnes sans recréer ce qui y est déjà (champ de saisie gardé, voir patchChildren). */
+    patch(gauche, droite) { patchChildren(m, gauche); patchChildren(s, droite); },
+  };
+}
+
 /** Prochain joueur connecté après `cur` dans `order` (en boucle). */
 export function nextOn(room, order, cur) {
   const i = order.indexOf(cur);

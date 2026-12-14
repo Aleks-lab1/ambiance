@@ -3,7 +3,7 @@
 import { h, uid, shuffle, seg } from '../ui.js';
 import { settings, sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
-import { activePids, addScore, oups, nextOn, playerOf, endScreen, TV_PID, tvTurn, tvSplit, tvSay, tvStage } from './kit.js';
+import { activePids, addScore, oups, nextOn, playerOf, endScreen, TV_PID, tvTurn, tvSplit, tvSay, tvStage, cote } from './kit.js';
 import { rule, RANKS as ROI_RANKS, SUITS as ROI_SUITS } from '../games/roi.js';
 import { cardEl, newDeck, STEPS, stepOk, flip3, revealCard } from '../games/paquet.js';
 
@@ -103,15 +103,18 @@ export const roiOnline = {
         }
         const me = v.who === g.me;
         const x = v.card ? rule(v.card.r) : null;
-        main.replaceChildren(
+        // Grand écran couché : la carte à gauche, sa règle et le bouton à droite (téléphone : l'un sous l'autre).
+        main.replaceChildren(cote([
           h('div', { class: 'spread' }, h('span', { class: 'pill' }, `🃏 ${v.left} cartes`),
             h('div', { class: 'row', style: { gap: '6px', fontSize: '22px' } }, [0, 1, 2, 3].map((i) => h('span', { style: { opacity: i < v.kings ? 1 : 0.25 } }, '👑')))),
           v.card ? h('p', { class: 'center' }, byMe ? 'Ta carte' : ['Carte de ', h('b', null, byName)]) : h('p', { class: 'center muted' }, 'Le paquet est mélangé…'),
           v.card ? (fresh ? flip3(roiCard(v.card), h('div', { class: 'playing-card back' })) : roiCard(v.card)) : h('div', { class: 'playing-card back' }),
+        ], [
           x ? h('div', { class: 'panel center col' + (fresh ? ' anim-late' : '') }, h('h3', null, `${x.emoji} ${x.t}`), h('p', null, x.d)) : null,
           me || g.isHost
             ? h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => g.send({ type: 'draw' }) }, me ? '🃏 À toi : piocher une carte' : `🃏 Piocher pour ${g.nameOf(v.who)}`)
-            : h('p', { class: 'status-line' }, `⏳ Au tour de ${g.nameOf(v.who)} de piocher`));
+            : h('p', { class: 'status-line' }, `⏳ Au tour de ${g.nameOf(v.who)} de piocher`),
+        ], { centre: true }).el);
         if (fresh && v.card) {
           sfx.swoosh();
           if (v.card.r === 'R') { sfx.fanfare(); buzz(60); }

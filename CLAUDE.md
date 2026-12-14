@@ -140,6 +140,10 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   choisi, pâli, votes ; seules les nouvelles pastilles s'animent, `paintVotes`). Les rangées ne sont refaites qu'à la création du
   salon, quand le chef change, quand le mode « Sans parler » change et pour « Tout voir ».
 - `g.isHost` (dans `mount` des jeux) = **est le chef** (`room.host === me.pid`), pas « cet appareil fait tourner la partie ».
+- **Grand écran couché (≥ 1100 px)** : deux colonnes sur toute la largeur (`renderLobby` : `.sal-cote` > `.sal-gauche` =
+  code, ligne télé, pièce du salon, collée en haut ; `.sal-droite` = « Choisis le jeu », mode sans parler, rangées qui vont
+  jusqu'au bord droit) ; sur un téléphone, ces trois enveloppes sont en `display: contents` (rien ne change). Écran
+  Online (`#/online`) : « Créer » et « Rejoindre » côte à côte dès 860 px (`.online-choices`).
 
 ## Écran Local (`js/local.js`, `js/rangees.js`, `js/finder.js`)
 - **Barre collée en haut** (`.loc-bar`) : ←, recherche, bouton **👥** (`.loc-count` : nombre de joueurs ; feuille « On est
@@ -156,6 +160,10 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   (souris : `@media (hover: hover) and (pointer: fine)`), **flèches transparentes** à gauche et à droite des rangées (`ligne`,
   classes `can-prev` / `can-next` : seulement s'il reste des jeux de ce côté) ; pas de flèches au doigt.
   **Durées estimées** `DUREE` (minutes, 60 = toute la soirée, 0 = outil).
+- **Grand écran (≥ 900 px)** : plus de colonne de 680 px (l'utilisateur : « des bords sont coupés, toute la place n'est
+  pas utilisée ») : barre et titres sur une colonne de 1 400 px au plus, **rangées d'un bord à l'autre de l'écran** (marge
+  `--pad`), cases plus grandes (largeur en `clamp`), groupe en grand en grille `auto-fill` de 240 px. Fiche du jeu sur
+  deux colonnes dès 860 px couché (image collée à gauche, le reste à droite).
 - **Fiche du jeu** (`ficheVue` de `rangees.js`, la même que dans le salon en ligne) : la case s'agrandit en fiche (View Transitions, `view-transition-name: loc-hero` ; changement instantané
   sans l'API, en animations réduites ou en `html.lite`) : étoile favori (`.loc-star`), nom, phrase, joueurs, durée,
   « Jouer sur ce téléphone » (`.loc-play`, ouvre l'écran du jeu), « En ligne » (crée le salon avec ce jeu), règles repliées,
@@ -286,6 +294,7 @@ export const monJeuOnline = {
   `partieLocale()` (jeux en temps réel : l'état de la partie si CET appareil la fait tourner, lu directement à chaque image ; `null` ailleurs),
   `hotseat` (vrai quand on se passe un seul téléphone : afficher le prénom au lieu de « Toi »).
 - `js/online/kit.js` : `activePids`, `playerOf`, `addScore`, `oups` (le joueur s'est trompé : son personnage fait la tête), `isOn`, `nextOn` (joueur suivant connecté), `card`, `endScreen` (podium final, avec ses sons),
+  **`cote(gauche, droite, { centre })`** (deux colonnes sur grand écran couché, voir « Écrans de jeu : petit PC, grand écran, téléphone »),
   `ranking(room, g)` (scores pour `podium`),
   `timerPill` (minuteur), `actBtn`, `waitHost`, **`drawNew(s, clé, éléments)`** : pioche une carte sans répétition d'une partie à l'autre
   (mémoire dans le téléphone de l'hôte). Toujours l'utiliser pour tirer du contenu en ligne, avec la même clé et la même forme d'éléments
@@ -938,8 +947,10 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - **Écran « Ton personnage »** (`js/perso-ecran.js`, route `#/perso`, `PERSO_META` d'`app.js` : écran « menu » comme
   Local ; refait le 13 décembre 2026 : « les choix sont très mal présentés, images de mauvaise qualité, je préfère
   défiler vers le bas ») : téléphone = l'écran tient dans la hauteur (`100dvh`), le grand personnage reste en vue et
-  **seule la grille des choix défile vers le bas** (`.pe-contenu`) ; grand écran (≥ 860 px) = personnage à gauche,
-  choix à droite ; écran bas (≤ 520 px de haut) = la page défile. Le grand personnage (il saute quand on le touche,
+  **seule la grille des choix défile vers le bas** (`.pe-contenu`) ; grand écran (≥ 860 px de large et > 520 px de haut)
+  = personnage à gauche avec « C'est moi ! » dessous, choix à droite, **« Sa couleur » à droite de la grille** (panneau
+  collé en haut, 5 pastilles par ligne : en dessous, sur un PC bas, on ne voyait plus qu'une rangée de pièces), halo du
+  personnage jamais coupé par le bord ; écran bas (≤ 520 px de haut) = la page défile. Le grand personnage (il saute quand on le touche,
   `sfx.boing` ; ses yeux suivent le doigt ; il regarde son étiquette pendant qu'on écrit) sur une petite estrade, **le
   prénom s'écrit directement sur son étiquette** (`.pe-nom` > `input.pe-champ`, placeholder « Ton prénom », crayon ;
   **le même prénom que le jeu en ligne** : `getName` / `setName`, nettoyé comme `cleanName` de `room.js`, 16
@@ -1287,6 +1298,38 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   en local. Ne touche pas aux parties. Le même script est sur cheff.ch, Mes Frais et Mes Factures (seul `APP` change) ; le
   serveur et le tableau de bord sont dans le dépôt cheff.ch (`supabase/`, `dashboard/`).
 
+## Écrans de jeu : petit PC, grand écran, téléphone (décembre 2026)
+- Demande de l'utilisateur : « sur un PC à petit écran, il faut faire défiler en plein jeu, c'est horrible » et « en
+  grand écran, on dirait que des bords sont coupés ». Règle : **pendant une partie, rien à faire défiler sur un écran de
+  1280 × 600** (navigateur d'un petit PC) ; sur un téléphone, la mise en page reste celle d'avant.
+- **`cote(gauche, droite, { centre })`** de `kit.js` → `{ el, main, side, seul(oui), patch(gauche, droite) }` :
+  `.jeu-cote` > `.jeu-main` + `.jeu-side`. Sur un **écran large couché** (`(min-width: 900px) and (orientation:
+  landscape)`) : deux colonnes (le jeu à gauche, résultats / saisie / scores / boutons du chef à droite, collée en haut),
+  écran de jeu élargi à 1 180 px. Ailleurs (téléphone debout) : `display: contents`, **les éléments restent rangés
+  exactement comme avant**, l'un sous l'autre : mettre à gauche ce qui venait avant, à droite ce qui venait après.
+  `seul(true)` = une colonne (fin de partie, étape sans « à côté »). `patch` = `patchChildren` des deux colonnes : un
+  champ de saisie doit **rester dans la même colonne** d'un `update` à l'autre (sinon il est déplacé : focus perdu).
+  Fait : jeux de rapidité (`race.js` : question à gauche, révélation à droite, `revealSlot`), Bingo, Bouteille, Roue,
+  Yam's, Bataille navale, Mot mystère, Je dessine, Dans sa tête, Dans l'ordre, Et si / Confidences / Cap / Action ou
+  vérité (la carte à gauche : `cartes.js` coupe après `.qcard`), Loup-garou écrit (`loupmuet.js` : vote, visions,
+  joueurs à droite), Histoire folle (l'histoire à gauche, le mot et la saisie à droite ; fin : podium + histoire), Mots
+  interdits écrit (le mot à gauche, indices et saisie à droite), Undercover (`imposteur.js`, `cut` selon l'étape), Deux
+  vérités, Qui suis-je, Le Roi. Téléphone dessiné : `.tel-draw` en grille (planche à gauche). Morpion et 4 en ligne :
+  `.jeu-morpion` (plateau à gauche sur toute la hauteur, textes à droite, comme à la télé). Petit bac : `.pb-cats` /
+  `.pb-form` en grille de catégories côte à côte. Memory : `--mc`/`--mr` (téléphone) et `--mcl`/`--mrl` (couché :
+  8 colonnes pour 8 paires).
+- **Plateaux limités en hauteur** : `--vh` (`style.css` : `100vh`, `100dvh` si possible) dans la largeur des plateaux
+  (`.wheel-wrap`, `.bt-ring`, `.ttt`, `.c4`, `.bn-grid`, `.playing-card`, `.bingo-grid`, `.mm-row`, `.mem-grid`,
+  `.seq-wrap`, planche de dessin) : `min(largeur d'avant, max(minimum, calc(var(--vh) - place des textes)))`. Écran bas
+  (`max-height: 760px`) : écarts, cartes, podium et tableau du Yam's plus serrés. Scores en grille (`.scoreboard` :
+  plusieurs par ligne). Téléphone (hors deux colonnes) : après la réponse, seules la bonne réponse et la sienne restent
+  (`.quiz-opts.fini`), clavier du Mot mystère caché une fois le mot fini (`.mm-kb.done`).
+- **Réglages d'un jeu sur un seul téléphone** (écrans avec `onlineBanner`), grand écran couché : bandeau « En ligne » à
+  gauche (posé en `position: absolute`), réglages à droite, bouton « C'est parti » collé en bas s'il faut défiler.
+- Vérifier un nouvel écran : `tests/local/ecrans.test.cjs` (fonction `seul` : une seule vue du simulateur, à la taille
+  de l'écran, rangée comme dans le salon) ; pour mesurer tous les jeux, même idée sur les tests en ligne (vues empilées à
+  1280 × 600, hauteur de chaque étape ; limite ≈ 536 px pour le jeu sous la barre du salon).
+
 ## Chargement rapide (télé, vieux téléphones)
 - **CSS découpé par écran** (`js/css.js`, `loadCss('jeux' | 'tele' | 'radeau')`) : `index.html` ne charge que `css/style.css`
   (thèmes, boutons, champs, panneaux, accueil, barre du haut, fenêtres, toasts, réglages, animations communes `@keyframes`,
@@ -1493,6 +1536,10 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - `tests/local/local.test.cjs` : écran Local (chaque jeu dans une rangée avec une durée, barre collée, « Tout voir » et
   Retour, fiche, étoile → favoris, recherche, nombre de joueurs, « Choisis pour nous », Jouer puis Retour : fiche puis groupe
   retrouvés, et le dernier Retour ramène à l'accueil ; 320 px ; flèches des rangées sur ordinateur, absentes au doigt).
+- `tests/local/ecrans.test.cjs` : mise en page selon l'écran (petit PC 1280 × 600 : Quiz révélé, 4 en ligne, Et si
+  sans parler (texte tapé gardé), Memory, « Ton personnage » ; téléphone : pas de colonnes ; grand écran 1920 × 1000 :
+  rangées de Local d'un bord à l'autre ; Online : cartes côte à côte). Une vue du simulateur `mp.cjs` seule, à la taille
+  de l'écran (`seul`), et ce qu'il faudrait faire défiler (`deborde`).
 - `tests/local/perso.test.cjs` : personnage des joueurs (bouton de l'accueil, écran « Ton personnage », prénom, couleur et
   pièces gardés, valeurs abîmées, 320 px, animations réduites) ; `tests/unit/perso.test.mjs` : réglages et pièces.
 - `tests/relay/salon.test.cjs` : la pièce du salon en ligne (4 téléphones dont un en animations réduites + une télé) ;

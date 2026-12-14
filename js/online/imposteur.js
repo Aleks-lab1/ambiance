@@ -1,7 +1,7 @@
 // Undercover (ancien nom : L'Imposteur) en ligne : chacun voit son mot secret sur son téléphone.
 import { h, shuffle, toggleRow, seg, toast } from '../ui.js';
 import { sfx, buzz } from '../sfx.js';
-import { isOn, patchChildren, textForm, usesWord, clueList } from './kit.js';
+import { isOn, patchChildren, textForm, usesWord, clueList, cote } from './kit.js';
 import PAIRS from '../data/imposteur.js';
 import { drawNew } from './kit.js';
 
@@ -152,6 +152,7 @@ export default {
         return true;
       },
     });
+    const deux = cote();
     const cluesPanel = (v) => {
       const byTour = [];
       for (let t = 1; t <= v.tours; t++) {
@@ -236,7 +237,11 @@ export default {
                 h('button', { class: 'btn btn-ghost btn-sm', onclick: () => g.send({ type: 'lobby:end' }) }, '🎮 Changer de jeu'))
               : h('p', { class: 'status-line' }, '⏳ L\'hôte lance la manche suivante…'));
         }
-        patchChildren(box, parts);
+        // Grand écran couché : le mot secret (ou les indices, le résultat) à gauche, le reste à droite.
+        const cut = !v.inRound ? 0 : v.phase === 'words' ? 2 : v.phase === 'vote' ? (v.silent ? 2 : 0) : v.phase === 'reveal' ? (v.silent ? 4 : 3) : 0;
+        patchChildren(box, [deux.el]);
+        deux.seul(!cut);
+        deux.patch(cut ? parts.slice(0, cut) : parts, cut ? parts.slice(cut) : []);
       },
       destroy() {},
     };

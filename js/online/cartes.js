@@ -7,7 +7,7 @@ import { sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
 import { LEVELS } from '../data/levels.js';
 import { LEVELS as ACTION_LEVELS } from '../games/action.js';
-import { activePids, addScore, nextOn, playerOf, actBtn, isOn, patchChildren, textForm, drawNew, TV_PID, tvTurn, tvSay } from './kit.js';
+import { activePids, addScore, nextOn, playerOf, actBtn, isOn, patchChildren, textForm, drawNew, TV_PID, tvTurn, tvSay, cote } from './kit.js';
 import ETSI from '../data/etsi.js';
 import CONF from '../data/confidences.js';
 import CAP from '../data/cap.js';
@@ -234,6 +234,7 @@ function makeCardGame(id) {
       // Mode sans parler : champ de réponse gardé d'un affichage à l'autre.
       const tf = textForm({ placeholder: 'Ta réponse…', max: 200, area: true, button: 'Envoyer', onSubmit: (t) => { g.send({ type: 'write', t }); sfx.pop(); buzz(15); } });
       const who = (pid) => (pid === g.me && !g.hotseat ? 'Toi' : g.nameOf(pid));
+      const deux = cote();
 
       function silentParts(v, me, N, can, fresh) {
         const out = [];
@@ -332,7 +333,11 @@ function makeCardGame(id) {
           if (fresh && v.silent && v.phase === 'vote') sfx.go();
           if (fresh && v.silent && v.phase === 'answers') sfx.end();
           lastKey = key;
-          patchChildren(main, parts);
+          // Grand écran couché : la carte à gauche, les réponses et les boutons à droite (téléphone : l'un sous l'autre).
+          const aCarte = parts[1] && parts[1].classList && parts[1].classList.contains('qcard');
+          patchChildren(main, [deux.el]);
+          deux.seul(!aCarte || parts.length < 3);
+          deux.patch(aCarte ? parts.slice(0, 2) : parts, aCarte ? parts.slice(2) : []);
         },
         destroy() {},
       };

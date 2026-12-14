@@ -4,7 +4,7 @@ import { gameColors } from '../themes.js';
 import { levelPicker } from '../common.js';
 import { sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
-import { activePids, addScore, nextOn, card, endScreen, timerPill, actBtn, patchChildren, textForm, drawNew, TV_PID, tvTimer, tvEnd, tvSay, tvStage, tvWho } from './kit.js';
+import { activePids, addScore, nextOn, card, endScreen, timerPill, actBtn, patchChildren, textForm, drawNew, TV_PID, tvTimer, tvEnd, tvSay, tvStage, tvWho, cote } from './kit.js';
 import { sortList } from '../sortable.js';
 import { matches } from '../race-core.js';
 import QAE from '../data/quiaecrit.js';
@@ -416,13 +416,14 @@ export const danssateteOnline = {
     // La liste reste la même d'une mise à jour à l'autre (sinon un glissement en cours serait interrompu
     // dès qu'un autre joueur valide) : on ne remplace que l'en-tête et le bas de l'écran.
     const head = h('div', { class: 'col' }), slot = h('div', { class: 'col' }), foot = h('div', { class: 'col' });
-    const main = h('div', { class: 'col' }, head, slot, foot);
+    const deux = cote([head, slot], [foot]); // écran large : la liste à gauche, résultats et boutons à droite
+    const main = h('div', { class: 'col' }, deux.el);
     root.append(main);
     let lastKey = null, list = null, listKey = null, shownKey = null;
     return {
       update(r, v) {
         if (v.phase === 'end') { main.replaceChildren(...endScreen(r, g)); lastKey = 'end'; list = null; listKey = null; return; }
-        if (head.parentNode !== main) main.replaceChildren(head, slot, foot);
+        if (deux.el.parentNode !== main) main.replaceChildren(deux.el);
         const key = `${v.gid}:${v.round}:${v.phase}`, qk = `${v.gid}:${v.round}`;
         if (key !== lastKey) { if (v.phase === 'reveal') sfx.end(); else sfx.go(); }
         lastKey = key;
@@ -567,14 +568,15 @@ export const ordreOnline = {
     const tp = timerPill(g);
     // Même principe que Dans sa tête : la liste n'est jamais recréée pendant une question.
     const head = h('div', { class: 'col' }), slot = h('div', { class: 'col' }), foot = h('div', { class: 'col' });
-    const main = h('div', { class: 'col' }, head, slot, foot);
+    const deux = cote([head, slot], [foot]); // écran large : la liste à gauche, résultats et boutons à droite
+    const main = h('div', { class: 'col' }, deux.el);
     root.append(main);
     let lastKey = null, list = null, listKey = null, shownKey = null, auto = null, sent = null;
     const send = () => { if (!list || sent === listKey) return; sent = listKey; list.lock(); g.send({ type: 'order', o: list.order() }); sfx.pop(); };
     return {
       update(r, v) {
         if (v.phase === 'end') { tp.set(0); main.replaceChildren(...endScreen(r, g)); lastKey = 'end'; list = null; listKey = null; return; }
-        if (head.parentNode !== main) main.replaceChildren(head, slot, foot);
+        if (deux.el.parentNode !== main) main.replaceChildren(deux.el);
         const key = `${v.gid}:${v.round}:${v.phase}`, qk = `${v.gid}:${v.round}`;
         if (key !== lastKey) { v.phase === 'q' ? sfx.go() : (v.mine && v.mine.ok === 4 ? sfx.ok() : sfx.end()); }
         lastKey = key;
@@ -699,6 +701,7 @@ export const quisuisjeOnline = {
     guessTf.form.classList.add('qsj-guess');
     const askTf = textForm({ placeholder: 'Ta question (oui ou non) : « Suis-je une femme ? »', max: 100, button: 'Poser', onSubmit: (t) => { g.send({ type: 'ask', v: t }); sfx.pop(); } });
     askTf.form.classList.add('qsj-ask');
+    const deux = cote();
     return {
       update(r, v) {
         const me = v.asker === g.me;
@@ -733,6 +736,7 @@ export const quisuisjeOnline = {
           parts.push(top([pill(`🎭 ${v.cat}`), pill(me ? '🗣️ À toi de poser une question !' : `🗣️ ${g.nameOf(v.asker)} pose une question`)]),
             h('p', { class: 'muted small center' }, 'Pose des questions fermées à voix haute (« Suis-je une femme ? »), les autres répondent oui ou non. Puis passe au suivant.'));
         }
+        const cut = parts.length; // grand écran couché : la question à gauche, les cartes des joueurs et la saisie à droite
         parts.push(h('div', { class: 'qsj-grid' }, Object.entries(v.ids).map(([p, w]) => h('div', { class: 'qsj-card' + (p === g.me ? ' me' : '') + (v.found[p] ? ' found' : '') },
           h('div', { class: 'nm' }, (p === g.me ? 'Toi' : g.nameOf(p)) + (v.found[p] ? (v.found[p].gaveUp ? ' 🏳️' : ` ✅ ${v.found[p].rank === 1 ? '1er' : v.found[p].rank + 'e'}`) : '')),
           h('div', { class: 'w' }, w || '❓❓❓')))));
@@ -752,7 +756,8 @@ export const quisuisjeOnline = {
         const key = base;
         if (key !== lastKey) { if (myFound && !(lastKey || '').includes(`found-${g.me}`)) { if (!myFound.gaveUp) { sfx.fanfare(); buzz([40, 30, 120]); } } else if (me) { sfx.go(); buzz(30); } }
         lastKey = key + (myFound ? `found-${g.me}` : '');
-        patchChildren(main, parts);
+        patchChildren(main, [deux.el]);
+        deux.patch(parts.slice(0, cut), parts.slice(cut));
       },
       destroy() {},
     };

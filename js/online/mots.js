@@ -2,7 +2,7 @@
 import { h, uid, shuffle, seg, pick, norm, toast, setText } from '../ui.js';
 import { sfx, buzz } from '../sfx.js';
 import { sip } from '../store.js';
-import { activePids, addScore, oups, playerOf, nextOn, timerPill, endScreen, actBtn, TV_PID, tvTurn, tvSplit, tvSay, tvStage, tvTimer } from './kit.js';
+import { activePids, addScore, oups, playerOf, nextOn, timerPill, endScreen, actBtn, TV_PID, tvTurn, tvSplit, tvSay, tvStage, tvTimer, cote } from './kit.js';
 import { softNorm } from '../race-core.js';
 import { loadDico, normWord } from '../bonmot-core.js';
 import { score as mmScore } from '../games/motmystere.js';
@@ -119,11 +119,11 @@ export const petitbacOnline = {
           main.replaceChildren(
             h('h2', { class: 'center' }, `Lettre ${v.letter} — ${v.stopBy ? `STOP de ${name(g, v.stopBy)} !` : 'Temps écoulé !'}`),
             g.isHost ? h('p', { class: 'muted small center' }, 'Hôte : touche une réponse pour la refuser ou l\'accepter.') : h('p', { class: 'muted small center' }, '2 pts réponse unique · 1 pt si partagée · 0 si refusée'),
-            ...v.cats.map((c, ci) => h('div', { class: 'panel col pb-cat' }, h('b', null, c),
+            h('div', { class: 'pb-cats' }, v.cats.map((c, ci) => h('div', { class: 'panel col pb-cat' }, h('b', null, c),
               v.review.cats[ci].map((x) => h('button', {
                 class: 'pb-ans ' + (x.valid ? (x.pts === 2 ? 'uniq' : 'shared') : 'bad'),
                 onclick: g.isHost && x.text ? () => g.send({ type: 'toggle', c: ci, pid: x.pid }) : null,
-              }, h('span', { class: 'n' }, name(g, x.pid)), h('span', { class: 't' }, x.text || '—'), h('span', { class: 's' }, x.valid ? `+${x.pts}` : '❌'))))),
+              }, h('span', { class: 'n' }, name(g, x.pid)), h('span', { class: 't' }, x.text || '—'), h('span', { class: 's' }, x.valid ? `+${x.pts}` : '❌')))))),
             h('div', { class: 'scoreboard' }, rows.map((x) => h('div', { class: 'score-row' }, h('span', { class: 'n' }, x.p.pid === g.me ? 'Toi' : x.p.name), h('span', { class: 'muted small' }, `total ${x.p.score}`), h('span', { class: 's' }, `+${x.pts}`)))),
             g.isHost ? actBtn(g, v.round < v.rounds ? 'Manche suivante →' : '🏆 Classement final', 'next', 'btn-primary btn-big') : null);
           if (key !== lastKey) { sfx.bad(); buzz([200, 100, 200]); }
@@ -341,7 +341,8 @@ export const motmystereOnline = {
         i === 2 ? h('button', { class: 'kb-key wide', onclick: enter }, 'OK') : null,
         [...row].map((k) => (keys[k] = h('button', { class: 'kb-key', onclick: () => type(k) }, k))),
         i === 2 ? h('button', { class: 'kb-key wide', 'aria-label': 'Effacer', onclick: back }, '⌫') : null)));
-      main.replaceChildren(h('div', { class: 'row' }, h('span', { class: 'pill' }, `🟩 Mot ${v.round}/${v.rounds}`), h('div', { class: 'grow' }), tp.el), others, grid, msgEl, kb, after);
+      main.replaceChildren(h('div', { class: 'row' }, h('span', { class: 'pill' }, `🟩 Mot ${v.round}/${v.rounds}`), h('div', { class: 'grow' }), tp.el),
+        cote([others, grid, msgEl], [kb, after], { centre: true }).el); // écran large : la grille à gauche, le clavier à droite
       sfx.go();
     }
     return {
@@ -454,7 +455,7 @@ export const morpionOnline = {
     // Plateau animé gardé d'une mise à jour à l'autre (js/morpion-vue.js) : chaque nouveau coup est joué en
     // animation (jeton qui tombe, trait au feutre), dans l'ordre d'arrivée, puis les textes sont mis à jour.
     const head = h('p', { class: 'center' }), status = h('h2', { class: 'center' }), slot = h('div'), foot = h('div', { class: 'col' });
-    root.append(h('div', { class: 'col' }, head, status, slot, foot));
+    root.append(h('div', { class: 'col jeu-morpion' }, head, status, slot, foot)); // grand écran : plateau à gauche, textes à droite (css/jeux.css)
     let view = null, kind = null, boardKey = null, shown = [], cur = null, chain = Promise.resolve(), dead = false, lastKey = null, wonKey = null;
     const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
     function choose(x) {
