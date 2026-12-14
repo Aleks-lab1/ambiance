@@ -32,6 +32,7 @@ ROUGE_CORPS = None  # lu dans perso-data.js
 # Planches : (pièces seules, personnage qui les porte, colonnes, rangées, pièces dans l'ordre de lecture).
 # Pièce : (catégorie, id, nom) ; None = case vide.
 OEIL = 'yeux'
+CH, CHV = 'cheveux', {'teinte': 'cheveux'}
 PLANCHES = [
     ('yeux.webp', 'yeux-portes.webp', [0, 500, 1000, 1500], [0, 336, 670, 1003, 1336, 1670, 2000], [
         (OEIL, 'fatigue', 'Fatigué'), (OEIL, 'blase', 'Blasé'), (OEIL, 'sceptique', 'Sceptique'),
@@ -81,8 +82,19 @@ PLANCHES = [
         ('habits', 'poncho', 'Poncho', {'couche': 4, 'teinte': 'rouge'}), ('habits', 'trench', 'Trench', {'couche': 3, 'teinte': 'dominante'}),
     ]),
     ('habits.webp', 'habits-portes.webp', [0, 1500], [1668, 2000], [('bouche', 'cigarette', 'Cigarette')]),
+    # Cheveux (13 décembre 2026, 22 coiffures dessinées par l'utilisateur avec Gemini, fond gris détouré) : chaque
+    # coiffure garde sa couleur dessinée (« D'origine ») tant qu'on n'en choisit pas une autre ; le chauve n'a pas de
+    # couleur (reflet du crâne). Une seule coiffure à la fois (js/perso.js).
+    ('cheveux.webp', 'cheveux-portes.webp', [0, 375, 750, 1125, 1500], [0, 345, 675, 1002, 1340, 1670, 2000], [
+        (CH, 'court', 'Court', CHV), (CH, 'rase', 'Rasé', CHV), (CH, 'bol', 'Coupe au bol', CHV), (CH, 'raie', 'Raie au milieu', CHV),
+        (CH, 'carre', 'Carré', CHV), (CH, 'ebouriffe', 'Ébouriffés', CHV), (CH, 'long', 'Longs', CHV), (CH, 'frises', 'Bouclés', CHV),
+        (CH, 'queue', 'Queue de cheval', CHV), (CH, 'cote', 'Queue sur le côté', CHV), (CH, 'chignon', 'Chignon', CHV), (CH, 'tresses', 'Tresses', CHV),
+        (CH, 'pics', 'En pics', CHV), (CH, 'herisse', 'Hérissés', CHV), (CH, 'meche', 'Mèche sur l\'œil', CHV), (CH, 'epi', 'Épi', CHV),
+        (CH, 'iroquois', 'Iroquois', CHV), (CH, 'chauve', 'Chauve'), (CH, 'bataille', 'En bataille', CHV), (CH, 'gomines', 'Gominés', CHV),
+        None, (CH, 'afro', 'Afro', CHV), (CH, 'vent', 'Coup de vent', CHV), None,
+    ]),
 ]
-CATEGORIES = [('yeux', 'Yeux'), ('tete', 'Tête'), ('barbe', 'Barbe'), ('bouche', 'Bouche'), ('oreilles', 'Oreilles'), ('cou', 'Cou'), ('habits', 'Habits')]
+CATEGORIES = [('cheveux', 'Cheveux'), ('yeux', 'Yeux'), ('tete', 'Tête'), ('barbe', 'Barbe'), ('bouche', 'Bouche'), ('oreilles', 'Oreilles'), ('cou', 'Cou'), ('habits', 'Habits')]
 
 
 def load(path):
@@ -348,6 +360,9 @@ def base_de(P, box, quoi):
     X = X[:: max(1, len(X) // 30000)]
     h, sa, l = hs[:, 0], hs[:, 1], hs[:, 2]
     sel = (sa > 0.12) & (l > 0.15) & (l < 0.93)
+    # Cheveux : la couleur la plus présente, même noire ou grise (peu saturée), hors contour noir, élastiques rouges et
+    # reflets blancs.
+    if quoi == 'cheveux': sel = (l > 0.09) & (l < 0.85) & ~((sa > 0.45) & (np.minimum(np.abs(h), 360 - np.abs(h)) < 15) & (l > 0.3))
     if quoi == 'rouge': sel &= (np.minimum(np.abs(h), 360 - np.abs(h)) < 16) & (sa > 0.25)
     if sel.sum() < 50: raise ValueError('pas de couleur de référence (%s)' % quoi)
     # la nuance la plus fréquente (et non la moyenne des ombres et des reflets)
@@ -424,6 +439,7 @@ def main():
             # garde sa couleur (base) tant qu'on n'en choisit pas une autre (« libre »).
             if teinte == 'corps': piece['joueur'] = 'piece'
             elif teinte: piece['joueur'], piece['base'] = 'libre', base_de(P, box, teinte)
+            if teinte == 'cheveux': piece['cheveux'] = True  # recoloré à part (js/perso.js : recolorer, mode « cheveux »)
             if not dv: piece['derriere'] = True
             piece.update(opts)
             if cat == 'yeux' and not piece.get('pardessus'):

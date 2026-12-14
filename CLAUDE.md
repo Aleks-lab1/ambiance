@@ -17,7 +17,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/radeaux-art.js` | La course des radeaux : dessin vu de dessus sur un canvas (`createPiste` : toutes les colonnes à la télé, son radeau seul en grand sur le téléphone ; couleurs des équipes `EQUIPES`, `dessinerHippo`, `temps2`) |
 | `js/icons.js`, `js/icons-emoji.js`, `js/icons-data.js` | **Icônes de l'interface à la place des emojis** (voir « Icônes, pas d'emojis ») ; `icons-emoji.js` et `icons-data.js` sont **générés** par `scripts/gen-icons.mjs` |
 | `js/podium.js` | **Podium de fin de partie** (spectacle, confettis, sons de fête) : voir « Podium et fête de fin de partie » |
-| `js/perso.js`, `js/perso-data.js`, `js/perso-pieces.js`, `js/perso-choix.js`, `js/perso-ecran.js`, `js/perso-place.js`, `js/balade.js` | **Personnage des joueurs** (en construction) : dessin animé, réglages gardés, pièces (yeux, tête, barbe, oreilles, cou, habits), écran « Ton personnage » (`#/perso`), **le salon = une pièce où se promènent les personnages** (`creerPlace` ; où est chacun : `js/balade.js`, sans DOM), réactions pendant les parties : voir « Personnage des joueurs » ; `perso-data.js` est **généré** par `scripts/gen-perso.py`, `perso-pieces.js` (images des pièces, chargé à la demande) et `perso-choix.js` (liste des pièces) par `scripts/gen-pieces.py` |
+| `js/perso.js`, `js/perso-data.js`, `js/perso-pieces.js`, `js/perso-choix.js`, `js/perso-ecran.js`, `js/perso-place.js`, `js/balade.js` | **Personnage des joueurs** (en construction) : dessin animé, réglages gardés, pièces (cheveux, yeux, tête, barbe, oreilles, cou, habits), écran « Ton personnage » (`#/perso`), **le salon = une pièce où se promènent les personnages** (`creerPlace` ; où est chacun : `js/balade.js`, sans DOM), réactions pendant les parties : voir « Personnage des joueurs » ; `perso-data.js` est **généré** par `scripts/gen-perso.py`, `perso-pieces.js` (images des pièces, chargé à la demande) et `perso-choix.js` (liste des pièces) par `scripts/gen-pieces.py` |
 | `js/sortable.js`, `js/morpion-vue.js` | Composants animés partagés local + en ligne : liste à classer en glissant (`sortList`), plateaux du Morpion et du 4 en ligne (`tttView`, `c4View`) |
 | `js/games/` | Jeux sur un seul téléphone + **catalogue `js/games/index.js`** (les 64 jeux) |
 | `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `catalogue.js` (catalogue des jeux chargé en fond), `save.js` (partie enregistrée chez l'hôte, place du joueur), `tv.js` (écran télé), `relay.js` (relais MQTT chiffré), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Confidences, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non, Histoire folle), `foule.js` (Dans la foule, TV Mode seulement), `radeaux.js` (La course des radeaux, TV Mode et Online), `manette.js` (**manette plein écran façon jeu mobile** de La course des radeaux, voir « Manette plein écran »), `course.js` (La Grande Course, TV Mode seulement), `loupmuet.js` (Loup-garou sans parler)…) |
@@ -943,9 +943,9 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   `sfx.boing` ; ses yeux suivent le doigt ; il regarde son étiquette pendant qu'on écrit) sur une petite estrade, **le
   prénom s'écrit directement sur son étiquette** (`.pe-nom` > `input.pe-champ`, placeholder « Ton prénom », crayon ;
   **le même prénom que le jeu en ligne** : `getName` / `setName`, nettoyé comme `cleanName` de `room.js`, 16
-  caractères). Feuille blanche (`.pe-feuille`) : **onglets** Couleur / Yeux / Tête / Barbe / Bouche / Oreilles /
+  caractères). Feuille blanche (`.pe-feuille`) : **onglets** Couleur / Cheveux / Yeux / Tête / Barbe / Bouche / Oreilles /
   Cou / Habits (`.pe-onglet[data-onglet]`, pastille qui glisse `.pe-curseur`, nombre de pièces portées dans une bulle
-  `.pe-nb` ; au téléphone la barre défile de côté, sur grand écran les 8 tiennent ; vue créée à la première ouverture),
+  `.pe-nb` ; au téléphone la barre défile de côté, sur grand écran les 9 tiennent ; vue créée à la première ouverture),
   puis une **grille de vignettes** avec leur nom (`.pe-piece[data-piece]` > `.pe-vignette`, « Rien » / « Normaux » en
   premier ; 25 pastilles `.pe-coul` pour la couleur, nom jamais coupé au milieu). **Toucher une vignette met ou enlève
   la pièce** (`basculer` : plusieurs à la fois ; yeux : une paire remplace l'autre, le cache-œil s'ajoute) ; « Rien »
@@ -1065,15 +1065,24 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   `derriere` (les yeux passent devant : visière, heaume),
   `cligne` (yeux dessinés avec du blanc), `pardessus` (pièce des yeux posée PAR-DESSUS les yeux du dessin, qui restent,
   clignent et bougent dessous : le cache-œil, dans l'onglet Yeux ; option donnée dans `PLANCHES`). Écrit
-  `js/perso-pieces.js` (≈ 470 Ko, 72 pièces, `PIECES[catégorie][id] = { boite, place, img, joueur?, base?, couche?,
+  `js/perso-pieces.js` (≈ 600 Ko, 94 pièces, `PIECES[catégorie][id] = { boite, place, img, joueur?, base?, couche?,
   derriere?, cligne?, pardessus? }`) et `js/perso-choix.js` (`CHOIX` = `PIECES_PERSO` : catégories, ids, noms ;
   `[id, nom, { teinte, base, pardessus }]` : `teinte: 'corps' | 'libre'` = sa couleur se choisit ; lu par
   `optionsPiece(cat, id)`).
   Ajouter une pièce : une case de plus dans `PLANCHES` (ou une image en grand au cadrage d'`entier.webp`), relancer.
+  - **Cheveux** (22 coiffures, dessins de l'utilisateur faits avec **Gemini** sur fond gris tacheté, 13-14 décembre 2026) :
+    `scripts/perso/cheveux.webp` + `cheveux-portes.webp` = ses deux planches **seulement détourées** (fond gris et halo
+    sombre rendus transparents par remplissage depuis les bords, puis ramenées de 1752 × 2336 à 1500 × 2000 ; alignées au
+    pixel près) : à refaire pareil s'il en envoie d'autres. **Une seule coiffure à la fois** (`nettoyerPerso`, `basculer`).
+    Option `teinte: 'cheveux'` de `PLANCHES` : `joueur: 'libre'` + `base` (couleur la plus présente, même noire ou grise)
+    + `cheveux: true` : la coiffure garde sa couleur dessinée (« D'origine ») tant qu'on n'en choisit pas une parmi les 25
+    (« Sa couleur », comme les habits) ; `recolorer(…, 'cheveux', base)` recolore toute la coiffure, même noire (le
+    contour reste noir par la clarté), sauf les couleurs vives d'une autre teinte (élastiques rouges). Le chauve n'a pas
+    de couleur. Cheveux sous la barbe et les chapeaux (`ORDRE`) : l'afro et les pics dépassent d'un chapeau.
   - Dans `creerPerso` : `chargerPieces()` charge `perso-pieces.js` à la demande (le salon et la télé le préchargent) ;
     un personnage qui porte des pièces les pose à l'arrivée du fichier. Chaque pièce = un `<image>` SVG (dans
     `<g data-piece>`), caché le temps que son image recolorée soit prête. Pièces = groupes rigides qui suivent la tête
-    (tassement du corps + retard des yeux), ordre `ORDRE` (habits par `couche`, cou, barbe, bouche, tête, oreilles ; le cache-œil avant :
+    (tassement du corps + retard des yeux), ordre `ORDRE` (habits par `couche`, cou, cheveux, barbe, bouche, tête, oreilles ; le cache-œil avant :
     sous un chapeau), devant ou derrière les yeux. **Cou et habits** (`CORPS`) : collés au corps (même transformation
     que lui : ils se tassent et s'étirent avec lui, sans le retard des yeux), toujours sous les yeux, et le cadre de la
     tête ne grandit pas pour eux (ni pour le cache-œil). **Yeux
@@ -1092,7 +1101,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   cache-œil par-dessus les yeux, habits sous les yeux qui suivent le corps pendant le saut, tête de l'accueil habillée,
   Retour, valeurs et pièces abîmées, 320 px, animations réduites) ;
   `unit/perso.test.mjs` (nettoyage des réglages en listes, ancien format, au plus 8, yeux, `teintes` par pièce et
-  ancien format, `clePerso`, 25 couleurs, liste des 72 pièces, ids uniques, chacune une image WebP, pièces à couleur
+  ancien format, `clePerso`, 25 couleurs, liste des 94 pièces, coiffures, ids uniques, chacune une image WebP, pièces à couleur
   `piece` / `libre`, couches, caleçon assez bas, `recolorer` : rouge → bleu, jean → brun, noir, blanc et or gardés,
   cache-œil `pardessus`) ;
   `local/podium.test.cjs` (personnages sur les marches, pièces cachées sur la silhouette puis portées) ; `relay/tele.test.cjs` (couleur de chacun au salon chez tous et à la télé, casquette de Bob partout et pièces inventées retirées,

@@ -80,7 +80,7 @@ run(async () => {
 
   // Pièces : un onglet par catégorie, une petite tête par pièce ; la pièce touchée est portée et gardée.
   const onglets = await page.locator('.pe-onglet').allInnerTexts();
-  check(onglets.join(',') === 'Couleur,Yeux,Tête,Barbe,Bouche,Oreilles,Cou,Habits' && await page.locator('.pe-onglet[aria-selected="true"]').innerText() === 'Couleur', '8 onglets, « Couleur » ouvert', onglets);
+  check(onglets.join(',') === 'Couleur,Cheveux,Yeux,Tête,Barbe,Bouche,Oreilles,Cou,Habits' && await page.locator('.pe-onglet[aria-selected="true"]').innerText() === 'Couleur', '9 onglets, « Couleur » ouvert', onglets);
   const coupes = await page.locator('.pe-onglet').evaluateAll((l) => l.filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent));
   check(!coupes.length, 'aucun nom d\'onglet coupé (la barre défile de côté s\'il le faut)', coupes);
   await page.locator('.pe-onglet[data-onglet="tete"]').click(); await W(300);
@@ -192,6 +192,20 @@ run(async () => {
   await page.locator('.pe-onglet[data-onglet="cou"]').click(); await W(200);
   await page.locator('.pe-piece[data-piece="aucune"]').click(); await W(200);
   check(!(await porte('.pe-perso', 'habits:calecon')) && !(await porte('.pe-perso', 'habits:jean')) && !(await porte('.pe-perso', 'cou:chaine')) && !(await porte('.pe-perso', 'cou:pendentif')), '« Rien » les retire');
+  // Cheveux : une seule coiffure à la fois, sa couleur dessinée (« D'origine ») puis une autre couleur.
+  await page.locator('.pe-onglet[data-onglet="cheveux"]').click(); await W(300);
+  check(await page.locator('.pe-piece').count() === 23 && await page.locator('.pe-piece[data-piece="long"] [data-piece="cheveux:long"]').count() === 1, 'onglet Cheveux : « Rien » + 22 coiffures, chacune sur sa vignette');
+  await page.locator('.pe-piece[data-piece="long"]').click(); await W(300);
+  await page.locator('.pe-piece[data-piece="afro"]').click(); await W(300);
+  check(await porte('.pe-perso', 'cheveux:afro') === 1 && !(await porte('.pe-perso', 'cheveux:long')) && await presses() === 'afro', 'une coiffure remplace l\'autre');
+  check(await teinteChoisie() === 'D\'origine', 'cheveux : « D\'origine » choisi (couleur du dessin)');
+  const afro0 = await dominante(page, '.pe-perso [data-piece="cheveux:afro"]', 'sansContour');
+  await page.locator('.pe-teintes:not([hidden]) .pe-teinte[data-couleur="orange"]').click(); await W(400);
+  const afroOrange = await dominante(page, '.pe-perso [data-piece="cheveux:afro"]', 'sansContour');
+  check(!!afroOrange && afroOrange !== afro0 && rvb(afroOrange)[0] > rvb(afroOrange)[2] + 80, 'cheveux orange', [afro0, afroOrange]);
+  check(await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('ambiance:perso')); return p.cheveux.join() === 'afro' && p.teintes.afro === 'orange'; }), 'coiffure et sa couleur gardées');
+  await page.locator('.pe-piece[data-piece="aucune"]').click(); await W(200);
+  check(!(await porte('.pe-perso', 'cheveux:afro')), '« Rien » enlève la coiffure');
   await page.locator('.pe-onglet[data-onglet="barbe"]').click(); await W(300);
   await page.locator('.pe-piece[data-piece="moustache"]').click(); await W(200);
   // Bouche : la cigarette, avec la moustache.
@@ -214,7 +228,7 @@ run(async () => {
   check(!(await porte('.pe-perso', 'tete:casquette')) && !(await porte('.pe-perso', 'tete:cornes')) && await porte('.pe-perso', 'barbe:moustache') === 1, '« Rien » retire la casquette et les cornes, la moustache reste');
   await page.locator('.pe-piece[data-piece="chapeau"]').click(); await W(300);
   const garde = await page.evaluate(() => localStorage.getItem('ambiance:perso'));
-  check(garde === '{"couleur":"ciel","yeux":["heureux"],"tete":["chapeau"],"barbe":["moustache"],"teintes":{"casquette":"bleu","bonnet":"brun"}}', 'pièces gardées (clé « perso »)', garde);
+  check(garde === '{"couleur":"ciel","yeux":["heureux"],"tete":["chapeau"],"barbe":["moustache"],"teintes":{"afro":"orange","casquette":"bleu","bonnet":"brun"}}', 'pièces gardées (clé « perso »)', garde);
   const okBas = await page.locator('.pe-ok').boundingBox();
   check(okBas && okBas.y + okBas.height <= 664 && await page.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight + 1), 'onglet des pièces : tout tient encore dans l\'écran', okBas);
   await shot(page, 'perso-pieces');

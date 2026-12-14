@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = 'eb40d2ddb5';
+const VERSION = 'f9fdcb419e';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-ab26b56804';
@@ -148,12 +148,12 @@ const ASSETS = {
   "./js/online/unisson.js": "f693914965997b11",
   "./js/online/vote.js": "087e1a934c7a145c",
   "./js/online/write.js": "d19ab091390f24f9",
-  "./js/perso-choix.js": "6bb16b83487f49f5",
+  "./js/perso-choix.js": "f4bb1629efe79b45",
   "./js/perso-data.js": "366c7e3b377aac23",
-  "./js/perso-ecran.js": "b54e4d8e736b8ec7",
-  "./js/perso-pieces.js": "e2451017cc4a1003",
+  "./js/perso-ecran.js": "2ba698a28f04888c",
+  "./js/perso-pieces.js": "611e2604784f3749",
   "./js/perso-place.js": "2d05a87465164c49",
-  "./js/perso.js": "96b08e59f1bde234",
+  "./js/perso.js": "9b34694ef0ea51a2",
   "./js/plateau-core.js": "3d62acbc16cf9d18",
   "./js/players.js": "296022148221adf1",
   "./js/podium.js": "562fbc8b8fb8fa06",

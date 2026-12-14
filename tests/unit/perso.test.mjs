@@ -31,8 +31,8 @@ check(['rouge', 'orange', 'jaune', 'vert', 'menthe', 'ciel', 'bleu', 'violet', '
   'les anciennes couleurs restent, avec noir, brun, gris, beige, bordeaux, bleu marine…');
 check(nettoyerPerso({ couleur: 'noir' }).couleur === 'noir' && nettoyerPerso({ couleur: 'brun' }).couleur === 'brun' && couleurPerso('noir') === '#3a3a44', 'corps noir ou brun possible (noir = gris très sombre : le contour reste visible)');
 
-// Liste des pièces : 7 catégories, ids uniques (dans toutes les catégories : les couleurs des pièces sont rangées par id).
-check(PIECES_PERSO.map((c) => c.id).join() === 'yeux,tete,barbe,bouche,oreilles,cou,habits', '7 catégories : yeux, tête, barbe, bouche, oreilles, cou, habits');
+// Liste des pièces : 8 catégories, ids uniques (dans toutes les catégories : les couleurs des pièces sont rangées par id).
+check(PIECES_PERSO.map((c) => c.id).join() === 'cheveux,yeux,tete,barbe,bouche,oreilles,cou,habits', '8 catégories : cheveux, yeux, tête, barbe, bouche, oreilles, cou, habits');
 const nb = Object.fromEntries(PIECES_PERSO.map((c) => [c.id, c.pieces.length]));
 check(nb.yeux === 19 && nb.tete === 16 && nb.barbe === 7 && nb.bouche === 1 && nb.oreilles === 3 && nb.cou === 3 && nb.habits === 23,
   '19 yeux (cache-œil compris), 16 pour la tête, 7 barbes, la cigarette, 3 pour les oreilles, 3 pour le cou, 23 habits', nb);
@@ -79,10 +79,10 @@ for (const c of PIECES_PERSO) {
 }
 check(!mal.length, 'chaque pièce a son image WebP, sa place autour de sa boîte, sa boîte autour du personnage', mal.slice(0, 8));
 const poids = Object.values(PIECES).reduce((n, cat) => n + Object.values(cat).reduce((m, p) => m + p.img.length, 0), 0);
-check(poids < 520000, 'images des pièces : moins de 520 Ko en tout', poids);
+check(poids < 650000, 'images des pièces : moins de 650 Ko en tout', poids);
 check(!!PIECES.yeux.triste, 'les yeux « triste » existent (il fait la tête avec eux)');
 const total = Object.values(PIECES).reduce((n, cat) => n + Object.keys(cat).length, 0);
-check(total === 72, '72 pièces dessinées, ni plus ni moins que dans la liste', total);
+check(total === 94, '94 pièces dessinées, ni plus ni moins que dans la liste', total);
 check(PIECES.habits.calecon.couche === 0 && PIECES.habits.tshirt.couche < PIECES.habits.jean.couche && PIECES.habits.poncho.couche === 4,
   'couches des habits : caleçon dessous, t-shirt sous la veste, poncho par-dessus tout');
 check(PIECES.habits.calecon.boite[3] > -12, 'caleçon descendu vers les jambes (bas de la pièce sous y = -12)', PIECES.habits.calecon.boite);
@@ -113,4 +113,18 @@ const brun = recolorer(px(jean, jeanOmbre, rose, noir, blanc), '#8a5a33', 'libre
 const hb = (i) => '#' + [0, 1, 2].map((k) => brun[i * 4 + k].toString(16).padStart(2, '0')).join('');
 check([0x8a, 0x5a, 0x33].every((v, k) => Math.abs(brun[k] - v) <= 2) && brun[4] > brun[6] && brun[4] < 0x8a, 'libre : le bleu du jean devient brun, son ombre un brun plus sombre', [hb(0), hb(1)]);
 check(hb(2) === '#f5cdcb' && hb(3) === '#000000' && hb(4) === '#ffffff', 'libre : le rose du t-shirt dessous, le noir et le blanc ne changent pas', [hb(2), hb(3), hb(4)]);
+// Cheveux : 22 coiffures, une seule portée à la fois, chacune garde sa couleur dessinée tant qu'on n'en choisit pas une
+// autre (sauf le chauve : pas de couleur) ; recoloriées en entier, même noires, sauf le contour et les élastiques rouges.
+const ch = PIECES_PERSO.find((c) => c.id === 'cheveux');
+check(ch && ch.pieces.length === 22 && PIECES_PERSO[0].id === 'cheveux', '22 coiffures, onglet « Cheveux » en premier', ch && ch.pieces.length);
+check(ch.pieces.every(([id]) => (id === 'chauve') === !PIECES.cheveux[id].cheveux) && ch.pieces.every(([id]) => id === 'chauve' || (PIECES.cheveux[id].joueur === 'libre' && /^#[0-9a-f]{6}$/.test(PIECES.cheveux[id].base))),
+  'chaque coiffure (sauf le chauve) a sa couleur à choisir, sa couleur dessinée par défaut');
+check(nettoyerPerso({ cheveux: ['long', 'afro'] }).cheveux.join() === 'afro' && nettoyerPerso({ cheveux: 'bol' }).cheveux.join() === 'bol', 'une seule coiffure (la dernière choisie)');
+check(nettoyerPerso({ cheveux: ['long'], teintes: { long: 'caramel' } }).teintes.long === 'caramel' && !('chauve' in (nettoyerPerso({ cheveux: ['chauve'], teintes: { chauve: 'bleu' } }).teintes || {})),
+  'couleur des cheveux gardée par coiffure ; pas de couleur pour le chauve');
+const noirs = [0x25, 0x24, 0x23, 255], noirsClairs = [0x45, 0x42, 0x40, 255], elastique = [0xe0, 0x30, 0x30, 255];
+const roux = recolorer(px(noirs, noirsClairs, noir, elastique), '#ff8b2c', 'cheveux', '#252423');
+const hr2 = (i) => '#' + [0, 1, 2].map((k) => roux[i * 4 + k].toString(16).padStart(2, '0')).join('');
+check([0xff, 0x8b, 0x2c].every((v, k) => Math.abs(roux[k] - v) <= 3) && roux[4] > roux[6] && roux[4] >= roux[0] - 2, 'cheveux noirs → orange (et leurs reflets aussi)', [hr2(0), hr2(1)]);
+check(hr2(2) === '#000000' && hr2(3) === '#e03030', 'contour noir et élastique rouge inchangés', [hr2(2), hr2(3)]);
 done();
