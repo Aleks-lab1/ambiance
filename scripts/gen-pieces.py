@@ -59,12 +59,30 @@ PLANCHES = [
     # puis descendu de ce nombre d'unités (le caleçon : l'utilisateur le voulait plus bas, « vers les jambes »).
     ('accessoires.webp', 'accessoires-portes.webp', [0, 500, 1000, 1500], [0, 495, 995, 1495, 2000], [
         (OEIL, 'pirate', 'Cache-œil', {'pardessus': True}), ('cou', 'chaine', 'Chaîne en or'), ('cou', 'pendentif', 'Pendentif'),
-        ('cou', 'clous', 'Collier à piques'), ('tete', 'fourchette', 'Fourchette'), ('habits', 'debardeur', 'Débardeur'),
-        ('habits', 'gilet', 'Gilet'), ('habits', 'calecon', 'Caleçon à pois', {'bas': 7}), ('tete', 'couronne', 'Couronne'),
+        ('cou', 'clous', 'Collier à piques'), ('tete', 'fourchette', 'Fourchette'), ('habits', 'debardeur', 'Débardeur', {'couche': 1}),
+        ('habits', 'gilet', 'Gilet', {'couche': 3}), ('habits', 'calecon', 'Caleçon à pois', {'bas': 13, 'couche': 0}), ('tete', 'couronne', 'Couronne'),
         ('tete', 'diademe', 'Diadème'), ('tete', 'licorne', 'Corne de licorne'), ('tete', 'belier', 'Cornes de bélier'),
     ]),
+    # Habits (décembre 2026) : 20 habits et la cigarette. « couche » : ordre des habits portés ensemble (0 = dessous :
+    # le caleçon ; 1 = hauts ; 2 = chemises et pulls ; 3 = vestes ; 4 = le poncho, par-dessus tout). « teinte » : sa
+    # couleur se choisit ; « corps » = elle suit celle du corps tant qu'on n'en a pas choisi (presque le rouge du corps
+    # sur le dessin) ; « rouge » ou « dominante » = elle garde la sienne (son rouge, ou sa couleur principale : le bleu du
+    # jean) tant qu'on n'en a pas choisi.
+    ('habits.webp', 'habits-portes.webp', [0, 375, 750, 1125, 1500], [0, 335, 668, 1002, 1335, 1668], [
+        ('habits', 'tshirt', 'T-shirt', {'couche': 1}), ('habits', 'raye', 'T-shirt rayé', {'couche': 1, 'teinte': 'corps'}),
+        ('habits', 'capuche', 'Sweat à capuche', {'couche': 2}), ('habits', 'pull', 'Sweat', {'couche': 2}),
+        ('habits', 'carreaux', 'Chemise à carreaux', {'couche': 2, 'teinte': 'rouge'}), ('habits', 'hawai', 'Chemise hawaïenne', {'couche': 2, 'teinte': 'corps'}),
+        ('habits', 'cravate', 'Chemise et cravate', {'couche': 2, 'teinte': 'rouge'}), ('habits', 'polo', 'Polo', {'couche': 1}),
+        ('habits', 'top', 'Top côtelé', {'couche': 1, 'teinte': 'rouge'}), ('habits', 'jean', 'Veste en jean', {'couche': 3, 'teinte': 'dominante'}),
+        ('habits', 'cuir', 'Blouson en cuir', {'couche': 3}), ('habits', 'survet', 'Veste de survêt', {'couche': 3, 'teinte': 'corps'}),
+        ('habits', 'teddy', 'Blouson teddy', {'couche': 3}), ('habits', 'colroule', 'Pull col roulé', {'couche': 2, 'teinte': 'rouge'}),
+        ('habits', 'nordique', 'Pull nordique', {'couche': 2, 'teinte': 'rouge'}), ('habits', 'cardigan', 'Cardigan', {'couche': 3, 'teinte': 'rouge'}),
+        ('habits', 'doudoune', 'Doudoune', {'couche': 3, 'teinte': 'corps'}), ('habits', 'basket', 'Maillot de basket', {'couche': 1}),
+        ('habits', 'poncho', 'Poncho', {'couche': 4, 'teinte': 'rouge'}), ('habits', 'trench', 'Trench', {'couche': 3, 'teinte': 'dominante'}),
+    ]),
+    ('habits.webp', 'habits-portes.webp', [0, 1500], [1668, 2000], [('bouche', 'cigarette', 'Cigarette')]),
 ]
-CATEGORIES = [('yeux', 'Yeux'), ('tete', 'Tête'), ('barbe', 'Barbe'), ('oreilles', 'Oreilles'), ('cou', 'Cou'), ('habits', 'Habits')]
+CATEGORIES = [('yeux', 'Yeux'), ('tete', 'Tête'), ('barbe', 'Barbe'), ('bouche', 'Bouche'), ('oreilles', 'Oreilles'), ('cou', 'Cou'), ('habits', 'Habits')]
 
 
 def load(path):
@@ -130,8 +148,21 @@ def recaler(C, P, box, Fr, roiF, echelle=None):
         sel = (ys > yb - (yb - ys.min()) * 0.35) & (ys < yb - (yb - ys.min()) * 0.1)
         return yb + dy, xs[sel].min() + dx, xs[sel].max() + dx
     ybF, xaF, xbF = bas_larg(Fr)
-    ybC, xaC, xbC = bas_larg(corps, x0, y0)
-    s0 = (xbF - xaF) / max(1, xbC - xaC)
+    try:
+        ybC, xaC, xbC = bas_larg(corps, x0, y0)
+        s0 = (xbF - xaF) / max(1, xbC - xaC)
+    except ValueError:
+        # Le bas du corps est caché (habits) : départ d'après la hauteur du rouge (de la tête au bas du corps) et le
+        # milieu de la tête.
+        def haut_milieu(m, dx=0, dy=0):
+            ys, xs = np.nonzero(m > 0.5)
+            yt, yb = ys.min(), ys.max()
+            sel = ys < yt + (yb - yt) * 0.15
+            return yt + dy, yb + dy, (xs[sel].min() + xs[sel].max()) / 2 + dx
+        ytF, ybF2, xmF = haut_milieu(Fr)
+        ytC, ybC, xmC = haut_milieu(corps, x0, y0)
+        s0 = (ybF2 - ytF) / max(1, ybC - ytC)
+        xaC = xbC = xmC + ((xaF + xbF) / 2 - xmF) / s0  # milieu de la tête aligné
     T0 = [s0, s0, (xaF + xbF) / 2 - s0 * (xaC + xbC) / 2, ybF - s0 * ybC]
 
     def cout(T):
@@ -306,6 +337,24 @@ def image(P, box, T):
     return 'data:image/webp;base64,' + base64.b64encode(buf.getvalue()).decode(), [round(v, 2) for v in place], buf.tell()
 
 
+def base_de(P, box, quoi):
+    """Couleur de référence d'une pièce dont la couleur se choisit mais qui garde la sienne par défaut : son rouge (quoi =
+    'rouge' : le motif rouge du pull nordique, le rose de la chemise) ou sa couleur principale ('dominante' : le bleu du
+    jean, le beige du trench). Le téléphone fait passer cette couleur à la couleur choisie (recolorer de js/perso.js)."""
+    x0, y0, x1, y1 = box
+    Q = P[y0:y1, x0:x1]
+    X = Q[Q[..., 3] > 0.9][:, :3]
+    hs = np.array([hsl(c) for c in X[:: max(1, len(X) // 30000)]])
+    X = X[:: max(1, len(X) // 30000)]
+    h, sa, l = hs[:, 0], hs[:, 1], hs[:, 2]
+    sel = (sa > 0.12) & (l > 0.15) & (l < 0.93)
+    if quoi == 'rouge': sel &= (np.minimum(np.abs(h), 360 - np.abs(h)) < 16) & (sa > 0.25)
+    if sel.sum() < 50: raise ValueError('pas de couleur de référence (%s)' % quoi)
+    # la nuance la plus fréquente (et non la moyenne des ombres et des reflets)
+    c, lab = regrouper(X[sel], k=5, seuil=0.08)
+    return hexa(c[np.bincount(lab).argmax()])
+
+
 def aligner_bas(C, box, T, Fr):
     """Place en hauteur d'après le bas du corps (le rouge le plus bas : les pieds sont noirs) au lieu de la tête."""
     x0, y0, x1, y1 = box
@@ -354,6 +403,7 @@ def main():
             T, v = recaler(C, P, box, Fr, roiF, echelle)
             opts = dict(opts[0]) if opts else {}
             bas = opts.pop('bas', None)
+            teinte = opts.pop('teinte', None)
             if bas is not None:
                 T = aligner_bas(C, box, T, Fr)
                 T[3] += bas * K
@@ -370,6 +420,10 @@ def main():
             # À la couleur du joueur : « peau » (yeux : les cernes, toujours la couleur du corps) ou « piece » (sa couleur se
             # choisit, la couleur du corps sinon). La teinte est refaite dans le téléphone, pixel par pixel (js/perso.js).
             if any(c['c'][0] == 'j' for c in cs): piece['joueur'] = 'peau' if cat == 'yeux' else 'piece'
+            # Choisi dans PLANCHES : « corps » = suit la couleur du corps (presque son rouge) ; « rouge » / « dominante » =
+            # garde sa couleur (base) tant qu'on n'en choisit pas une autre (« libre »).
+            if teinte == 'corps': piece['joueur'] = 'piece'
+            elif teinte: piece['joueur'], piece['base'] = 'libre', base_de(P, box, teinte)
             if not dv: piece['derriere'] = True
             piece.update(opts)
             if cat == 'yeux' and not piece.get('pardessus'):
@@ -387,7 +441,8 @@ def main():
     lignes = ['// Généré par scripts/gen-pieces.py à partir des dessins de l\'utilisateur (scripts/perso/) : ne pas modifier à la main.',
               '// Pièces du personnage (repère de js/perso-data.js) : img = le dessin (WebP), place = [x, y, largeur, hauteur] de',
               '// l\'image ; boite = [x0, y0, x1, y1] (la pièce, sans la marge transparente) ; joueur = ses rouges prennent une autre',
-              '// couleur (« peau » : celle du corps ; « piece » : celle choisie pour la pièce, celle du corps sinon) ; derriere = les',
+              '// couleur (« peau » : celle du corps ; « piece » : celle choisie pour la pièce, celle du corps sinon ; « libre » : celle',
+              '// choisie, sa couleur base sinon) ; couche = ordre des habits portés ensemble ; derriere = les',
               '// yeux passent devant ; cligne = yeux ouverts (ils clignent) ; pardessus = pièce des yeux posée par-dessus les yeux',
               '// du dessin (cache-œil).',
               'export const PIECES = {']
@@ -399,11 +454,18 @@ def main():
     lignes.append('};\n')
     open(OUT, 'w').write('\n'.join(lignes))
     choix = ['// Généré par scripts/gen-pieces.py : la liste des pièces du personnage (les dessins sont dans js/perso-pieces.js) ;',
-             '// [id, nom, 1] = sa couleur se choisit.',
+             '// [id, nom, options?] ; options : teinte = sa couleur se choisit (« corps » : celle du corps tant qu\'on n\'en a pas',
+             '// choisi ; « libre » : la sienne, base, tant qu\'on n\'en a pas choisi) ; pardessus = cache-œil (avec d\'autres yeux).',
              'export const CHOIX = [']
+    def options(q):
+        o = {}
+        if q.get('joueur') == 'piece': o['teinte'] = 'corps'
+        if q.get('joueur') == 'libre': o['teinte'], o['base'] = 'libre', q['base']
+        if q.get('pardessus'): o['pardessus'] = 1
+        return ', ' + json.dumps(o, ensure_ascii=False, separators=(', ', ': ')).replace('"teinte"', 'teinte').replace('"base"', 'base').replace('"pardessus"', 'pardessus') if o else ''
     for cat, nom in CATEGORIES:
         choix.append('  { id: %s, nom: %s, pieces: [%s] },' % (json.dumps(cat), json.dumps(nom, ensure_ascii=False), ', '.join(
-            '[%s, %s%s]' % (json.dumps(p), json.dumps(l, ensure_ascii=False), ', 1' if pieces[cat][p].get('joueur') == 'piece' else '')
+            '[%s, %s%s]' % (json.dumps(p), json.dumps(l, ensure_ascii=False), options(pieces[cat][p]))
             for p, l in ordre[cat])))
     choix.append('];\n')
     open(OUT_CHOIX, 'w').write('\n'.join(choix))

@@ -1439,6 +1439,13 @@ html.loc-lock, html.loc-lock body { overflow: hidden; }
   color: #6b5a98; font-weight: 800; font-size: 14px; cursor: pointer; transition: color .2s;
 }
 .pe-onglet.on { color: #fff; }
+/* Nombre de pièces portées dans la catégorie (plusieurs à la fois). */
+.pe-nb {
+  display: inline-block; min-width: 17px; height: 17px; margin-left: 5px; padding: 0 4px; border-radius: 9px; vertical-align: 1px;
+  background: var(--g2); color: #fff; font-size: 11px; line-height: 17px; text-align: center; animation: pe-coche .3s cubic-bezier(.3, 1.7, .5, 1);
+}
+.pe-nb[hidden] { display: none; }
+.pe-onglet.on .pe-nb { background: #fff; color: #4b2fb0; }
 @media (max-width: 359px) { .pe-onglet { padding: 9px 6px; font-size: 13px; } }
 .pe-onglet:not(.on):active { color: #3a1f78; }
 .pe-curseur { /* pastille de l'onglet choisi, qui glisse */
@@ -1462,6 +1469,8 @@ html.loc-lock, html.loc-lock body { overflow: hidden; }
   max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
   text-align: center; font-size: 12px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere;
 }
+/* Couleurs : un nom n'est jamais coupé au milieu (« Anthracite ») ; il peut déborder un peu dans l'espace entre deux pastilles. */
+.pe-coul .pe-etiq { display: block; overflow: visible; overflow-wrap: normal; max-width: none; width: calc(100% + 10px); }
 .pe-piece[aria-pressed="true"] .pe-etiq, .pe-coul[aria-pressed="true"] .pe-etiq { color: #2a1856; font-weight: 800; }
 /* Vignette : le dessin cadré sur la pièce, sur un fond clair. */
 .pe-vignette {
@@ -1504,7 +1513,17 @@ html.loc-lock, html.loc-lock body { overflow: hidden; }
   animation: pe-entre .3s cubic-bezier(.3, 1.4, .5, 1);
 }
 .pe-teintes[hidden] { display: none; }
-.pe-teintes-titre { padding: 0 14px; font-size: 13px; font-weight: 800; color: #6b5a98; }
+.pe-teintes-tete { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 14px; }
+.pe-teintes-titre { flex: none; font-size: 13px; font-weight: 800; color: #6b5a98; }
+/* La pièce dont on choisit la couleur ; plusieurs pièces qui se colorent : on touche celle qu'on veut. */
+.pe-pour-liste { display: flex; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.pe-pour-liste::-webkit-scrollbar { display: none; }
+.pe-pour {
+  flex: none; padding: 3px 10px; border: 2px solid #e3dbf6; border-radius: 99px; background: #fff; color: #6b5a98;
+  font: inherit; font-size: 12px; font-weight: 800; cursor: pointer;
+}
+.pe-pour[aria-pressed="true"] { border-color: var(--g2); background: var(--g2); color: #fff; }
+.pe-pour:disabled { cursor: default; opacity: 1; }
 /* Une seule rangée, qui défile de côté si elle ne tient pas (téléphone). */
 .pe-teintes-liste {
   display: flex; gap: 8px; padding: 8px 14px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
@@ -1515,6 +1534,13 @@ html.loc-lock, html.loc-lock body { overflow: hidden; }
 .pe-teinte .pe-rond { border-width: 3px; box-shadow: 0 2px 0 rgba(28, 8, 64, .22), 0 -4px 0 rgba(0, 0, 0, .1) inset; }
 .pe-teinte[aria-pressed="true"] .pe-rond { box-shadow: 0 0 0 3px #fff, 0 0 0 5.5px var(--g2), 0 -4px 0 rgba(0, 0, 0, .1) inset; }
 .pe-teinte:active .pe-rond { transform: scale(.88); }
+.pe-teinte[hidden] { display: none; }
+/* « D'origine » : la couleur du dessin, marquée d'une étoile. */
+.pe-teinte.origine .pe-rond::before {
+  content: ''; position: absolute; inset: 22%; background: #fff; border-radius: 2px;
+  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+  filter: drop-shadow(0 0 1px #1d1230);
+}
 .pe-teinte.pe-hop { animation: none; }
 .pe-teinte.pe-hop .pe-rond { animation: pe-hop .42s cubic-bezier(.3, 1.6, .5, 1); }
 @media (hover: hover) and (pointer: fine) { .pe-teinte:hover .pe-rond { transform: translateY(-2px); } }
@@ -1541,7 +1567,7 @@ html.lite .pe-contenu.entre .pe-piece, html.lite .pe-contenu.entre .pe-coul, htm
 /* Grand écran : le personnage à gauche, les choix à droite. */
 @media (min-width: 860px) and (min-height: 521px) {
   .screen.pe-ecran {
-    max-width: 1120px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+    max-width: 1120px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
     grid-template-rows: auto minmax(0, 1fr) auto; column-gap: 36px; row-gap: 16px; padding-left: 32px; padding-right: 32px;
   }
   .pe-ecran > .topbar { grid-column: 1 / -1; }
@@ -1552,6 +1578,11 @@ html.lite .pe-contenu.entre .pe-piece, html.lite .pe-contenu.entre .pe-coul, htm
   .pe-feuille { grid-column: 2; grid-row: 2; padding: 14px 14px 0; }
   .pe-contenu { margin: 0 -14px; --pe-px: 16px; --pe-bas: 16px; padding: 6px var(--pe-px) var(--pe-bas); }
   .pe-pieces { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 16px 14px; }
+  /* Toutes les couleurs en vue : 13 par ligne (25 couleurs + « D'origine » = 2 lignes pleines). */
+  .pe-teintes-liste { display: grid; grid-template-columns: repeat(13, minmax(0, 36px)); gap: 8px 6px; overflow: visible; mask-image: none; }
+  .pe-teinte { width: auto; }
+  /* Les 8 onglets tiennent sur une ligne. */
+  .pe-onglet { padding: 9px 6px; font-size: 13px; }
   .pe-etiq { font-size: 13px; }
   .pe-ok { grid-column: 2; grid-row: 3; }
 }

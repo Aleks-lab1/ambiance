@@ -70,10 +70,15 @@ run(async () => {
   const ecart = await compare();
   check(ecart < 0.04, 'chacun est au même endroit sur tous les téléphones et à la télé', ecart.toFixed(3));
   // Ils se promènent tout seuls.
+  // Une étape sur trois environ, un personnage reste sur place (jamais deux de suite) : si trop peu ont bougé en 7 s,
+  // on regarde encore pendant une étape (sinon le test échouait de temps en temps, par hasard).
   const avant = await positions(host);
-  await W(host, 7000);
-  const apres = await positions(host);
-  const bouges = Object.keys(avant.pos).filter((pid) => Math.hypot(avant.pos[pid].x - apres.pos[pid].x, avant.pos[pid].y - apres.pos[pid].y) > 0.02);
+  let bouges = [];
+  for (let essai = 0; essai < 2 && bouges.length < 2; essai++) {
+    await W(host, 7000);
+    const apres = await positions(host);
+    bouges = Object.keys(avant.pos).filter((pid) => Math.hypot(avant.pos[pid].x - apres.pos[pid].x, avant.pos[pid].y - apres.pos[pid].y) > 0.02);
+  }
   check(bouges.length >= 2, 'les personnages se promènent tout seuls', bouges.length);
   // Animations réduites (David) : personne ne bouge.
   const d1 = await positions(david); await W(david, 2500); const d2 = await positions(david);

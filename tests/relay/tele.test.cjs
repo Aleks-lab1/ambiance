@@ -20,7 +20,7 @@ run(async () => {
   const tv = await phone({ viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
   await host.goto(URL); await W(host, 500);
   // Personnages : Alice (l'hôte) ciel, Bob vert, Chloé un réglage abîmé (→ rouge, la couleur par défaut).
-  const persos = { Alice: '{"couleur":"ciel"}', Bob: '{"couleur":"vert","tete":"casquette","nez":"<b>clown</b>","barbe":"inconnue"}', Chloé: '{"couleur":"noir"}' };
+  const persos = { Alice: '{"couleur":"ciel"}', Bob: '{"couleur":"vert","tete":"casquette","nez":"<b>clown</b>","barbe":"inconnue"}', Chloé: '{"couleur":"fluo"}' };
   await host.evaluate((v) => localStorage.setItem('ambiance:perso', v), persos.Alice);
   await host.locator('.mode-card', { hasText: 'Online' }).click(); await W(host, 400);
   await host.getByPlaceholder('Ton prénom').fill('Alice');
