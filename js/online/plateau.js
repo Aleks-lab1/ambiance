@@ -3,7 +3,7 @@ import { h, uid, seg, setText } from '../ui.js';
 import { sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
 import { dieFace, tumble } from '../common.js';
-import { activePids, addScore, playerOf, endScreen, actBtn, TV_PID, tvTurn, tvSplit, tvSay, tvStage } from './kit.js';
+import { activePids, addScore, playerOf, endScreen, actBtn, TV_PID, tvTurn, tvSplit, tvSay, tvStage, cote } from './kit.js';
 import { BN, randomFleet, fire, memDeck, YAMS_CATS, yamsScore, yamsTotals, rollDie } from '../plateau-core.js';
 
 // En mode « chacun son tour » sur un seul téléphone (g.hotseat), on affiche toujours les prénoms.
@@ -43,7 +43,9 @@ export function bnGrid(shots, { ships = null, onFire = null, small = false, fx =
 }
 /** Plateau de Memory : les cartes se retournent en 3D et restent les mêmes d'une mise à jour à l'autre. */
 export function memBoard(n, onFlip) {
+  // Colonnes : téléphone debout (--mc, 4 ou 6) et écran couché (--mcl : 6 à 10, les cartes tiennent sur 2 ou 3 rangées).
   const cols = n > 16 ? 6 : 4;
+  const colsL = n <= 12 ? 6 : n <= 16 ? 8 : n <= 20 ? 10 : n <= 24 ? 8 : 10;
   const state = Array.from({ length: n }, () => ({ up: false, done: false }));
   const fronts = [];
   let can = false;
@@ -53,7 +55,7 @@ export function memBoard(n, onFlip) {
     return h('button', { class: 'mc', 'aria-label': `Carte ${i + 1}`, onclick: () => { if (can && !st.up && !st.done) onFlip(i); } },
       h('span', { class: 'mc-in' }, h('span', { class: 'mc-face mc-back' }), front));
   });
-  const el = h('div', { class: 'mem-grid', style: { gridTemplateColumns: `repeat(${cols}, 1fr)` } }, cards);
+  const el = h('div', { class: 'mem-grid', style: { '--mc': cols, '--mr': Math.ceil(n / cols), '--mcl': colsL, '--mrl': Math.ceil(n / colsL) } }, cards);
   return {
     el,
     update(v, canFlip) {
@@ -203,15 +205,18 @@ export const batailleOnline = {
           const hitOn = v.last ? 1 - v.last.by : -1, mine = k >= 0 ? k : 0;
           parts.push(h('h2', { class: 'center' }, status), h('p', { class: 'center muted small' }, lastTxt),
             h('p', { class: 'center small' }, k >= 0 ? 'Chez l\'adversaire' : `🚢 ${g.nameOf(v.duo[1])}`),
-            bnGrid(v.shotsOn[opp], { ships: v.fleets ? v.fleets[opp] : null, onFire: myTurn ? (i) => { g.send({ type: 'fire', i }); } : null, fx: hitOn === opp ? fresh : null }),
-            h('p', { class: 'center small' }, k >= 0 ? 'Ta flotte' : `🚢 ${g.nameOf(v.duo[0])}`),
-            bnGrid(v.shotsOn[mine], { ships: k >= 0 ? v.myFleet : (v.fleets ? v.fleets[0] : null), small: true, fx: hitOn === mine ? fresh : null }));
+            bnGrid(v.shotsOn[opp], { ships: v.fleets ? v.fleets[opp] : null, onFire: myTurn ? (i) => { g.send({ type: 'fire', i }); } : null, fx: hitOn === opp ? fresh : null }));
+          // Écran large : la grille où l'on tire à gauche, sa flotte (et la suite) à droite.
+          const cotes = [h('p', { class: 'center small' }, k >= 0 ? 'Ta flotte' : `🚢 ${g.nameOf(v.duo[0])}`),
+            bnGrid(v.shotsOn[mine], { ships: k >= 0 ? v.myFleet : (v.fleets ? v.fleets[0] : null), small: true, fx: hitOn === mine ? fresh : null })];
           if (v.phase === 'over') {
-            parts.push(h('p', { class: 'center' }, v.duo[1 - v.winner] === g.me ? `Tu prends ${sip(2)} !` : `${g.nameOf(v.duo[1 - v.winner])} prend ${sip(2)} !`),
+            cotes.push(h('p', { class: 'center' }, v.duo[1 - v.winner] === g.me ? `Tu prends ${sip(2)} !` : `${g.nameOf(v.duo[1 - v.winner])} prend ${sip(2)} !`),
               (g.isHost || k >= 0) ? actBtn(g, v.queue.length ? '🔁 Au suivant !' : '🔁 Revanche', 'again', 'btn-primary btn-big') : null);
           }
+          if (v.queue.length) cotes.push(h('p', { class: 'center muted small' }, `⏳ Prochains capitaines : ${v.queue.map((p) => name(g, p)).join(', ')}`));
+          parts.splice(0, parts.length, cote(parts.slice(), cotes.filter(Boolean), { centre: true }).el);
         }
-        if (v.queue.length) parts.push(h('p', { class: 'center muted small' }, `⏳ Prochains capitaines : ${v.queue.map((p) => name(g, p)).join(', ')}`));
+        if (v.queue.length && v.phase === 'place') parts.push(h('p', { class: 'center muted small' }, `⏳ Prochains capitaines : ${v.queue.map((p) => name(g, p)).join(', ')}`));
         if (key !== lastKey && v.last && lastKey) { v.last.res === 'miss' ? sfx.splash() : v.last.res === 'hit' ? (sfx.boom(), buzz(60)) : (sfx.boom(), buzz([100, 50, 200])); }
         if (key !== lastKey && v.phase === 'over') { v.duo[v.winner] === g.me ? sfx.fanfare() : sfx.end(); }
         lastKey = key;
@@ -302,7 +307,7 @@ export const memoryOnline = {
   },
   mount(root, g) {
     const head = h('div', { class: 'row' }), slot = h('div'), chips = h('div', { class: 'chips', style: { justifyContent: 'center' } }), msg = h('p', { class: 'center muted small' });
-    const main = h('div', { class: 'col' }, head, slot, chips, msg);
+    const main = h('div', { class: 'col jeu-mem' }, head, slot, chips, msg);
     root.append(main);
     let lastKey = null, board = null, gid = null, endT = null;
     return {
@@ -401,7 +406,7 @@ export const yamsOnline = {
       update(r, v) {
         const players = v.order.map((p) => playerOf(r, p) || { pid: p, name: g.nameOf(p) });
         if (v.phase === 'end') {
-          main.replaceChildren(...endScreen(r, g, 'Fin de la partie de Yam\'s !'), yamsSheet(players, v.sheets, { meLabel: g.hotseat ? null : g.me }));
+          main.replaceChildren(cote(endScreen(r, g, 'Fin de la partie de Yam\'s !'), [yamsSheet(players, v.sheets, { meLabel: g.hotseat ? null : g.me })]).el);
           lastCur = 'end'; return;
         }
         const myTurn = v.cur === g.me;
@@ -412,9 +417,9 @@ export const yamsOnline = {
             h('button', { class: 'btn btn-primary grow', disabled: v.rolls >= 3, onclick: () => { g.send({ type: 'roll' }); } }, v.rolls === 0 ? '🎲 Lancer' : `🎲 Relancer (${3 - v.rolls})`)) : null,
           myTurn && v.rolls > 0 ? h('p', { class: 'center muted small' }, v.rolls < 3 ? 'Touche les dés à garder, relance, ou choisis une case.' : 'Choisis une case pour inscrire ton score.') : null,
           v.last ? h('p', { class: 'center small' }, `${name(g, v.last.pid)} : ${YAMS_CATS.find((c) => c.id === v.last.c).name} → ${v.last.v}`) : null,
-          yamsSheet(players, v.sheets, { cur: v.cur, dice: v.dice, canScore: myTurn && v.rolls > 0, onScore: (c) => { g.send({ type: 'score', c }); sfx.pop(); }, meLabel: g.hotseat ? null : g.me }),
         ];
-        main.replaceChildren(...parts);
+        const feuille = yamsSheet(players, v.sheets, { cur: v.cur, dice: v.dice, canScore: myTurn && v.rolls > 0, onScore: (c) => { g.send({ type: 'score', c }); sfx.pop(); }, meLabel: g.hotseat ? null : g.me });
+        main.replaceChildren(cote(parts.filter(Boolean), [feuille]).el); // écran large : les dés à gauche, la feuille à droite
         if (v.anim !== lastAnim && v.rolls) { main.querySelectorAll('.ys-die:not(.held) .die').forEach((d) => tumble(d)); sfx.rattle(); buzz(20); }
         if (v.cur !== lastCur && myTurn) { sfx.go(); buzz(30); }
         lastAnim = v.anim; lastCur = v.cur;

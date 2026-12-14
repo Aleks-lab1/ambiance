@@ -5,7 +5,7 @@
 import { h, uid, shuffle, pick, seg, setText } from '../ui.js';
 import { sfx, buzz } from '../sfx.js';
 import { ROLES } from '../games/loup.js';
-import { activePids, addScore, isOn, timerPill, patchChildren, textForm } from './kit.js';
+import { activePids, addScore, isOn, timerPill, patchChildren, textForm, cote } from './kit.js';
 
 const NIGHT_TIME = 75; // secondes
 const HUNTER_TIME = 40;
@@ -248,6 +248,7 @@ export function silentMount(main, g) {
   const chatTf = textForm({ placeholder: 'Ton message…', max: 200, button: '➤', onSubmit: (t) => { g.send({ type: 'say', t }); } });
   const wolfTf = textForm({ placeholder: 'Message secret aux loups…', max: 200, button: '➤', onSubmit: (t) => { g.send({ type: 'say', t }); } });
   const chatLog = h('div', { class: 'chat', 'aria-live': 'polite' });
+  const deux = cote(); // grand écran couché : la nuit / la discussion à gauche, vote et joueurs à droite
   const wolfLog = h('div', { class: 'chat', style: { minHeight: '70px' } });
   let shown = false, lastGid = null, lastKey = null, lastMsg = 0;
   const nm = (p) => g.nameOf(p);
@@ -281,6 +282,7 @@ export function silentMount(main, g) {
     const parts = [h('div', { class: 'row' },
       h('span', { class: 'pill' }, v.phase === 'night' ? `🌙 Nuit ${v.day}` : v.phase === 'end' ? '🏁 Fin' : `☀️ Jour ${v.day}`),
       h('div', { class: 'grow' }), tp.el)];
+    const droite = [];
 
     // Carte du rôle (touche pour voir / cacher)
     const Ro = v.myRole ? ROLES[v.myRole] : null;
@@ -321,13 +323,13 @@ export function silentMount(main, g) {
       const fresh = new Set(v.news.map((ev) => JSON.stringify(ev)));
       fillChat(chatLog, v.chat.filter((m) => !m.sys || !fresh.has(JSON.stringify(m.sys))), me);
       if (v.phase === 'hunter') {
-        parts.push(h('div', { class: 'panel col' }, v.hunter === me
+        droite.push(h('div', { class: 'panel col' }, v.hunter === me
           ? [h('h3', null, '🏹 Tu es mort… Emporte quelqu\'un avec toi !'), pickList(v.players.filter((p) => v.alive[p]), (p) => g.send({ type: 'shoot', pid: p }))]
           : h('h3', null, `🏹 Le chasseur ${nm(v.hunter)} choisit qui il emporte…`)));
       } else {
         const nAlive = v.players.filter((p) => v.alive[p]).length;
         const voters = (p) => Object.entries(v.votes).filter(([, t]) => t === p).map(([x]) => (x === me ? 'toi' : nm(x)));
-        parts.push(h('div', { class: 'panel col' }, h('h3', null, '🗳️ Qui éliminer ?'),
+        droite.push(h('div', { class: 'panel col' }, h('h3', null, '🗳️ Qui éliminer ?'),
           alive ? pickList(v.players.filter((p) => v.alive[p] && p !== me), (p) => g.send({ type: 'vote', pid: p }), { sel: v.votes[me], count: (p) => voters(p).join(', ') })
             : h('div', { class: 'col small' }, Object.entries(v.votes).map(([x, t]) => h('div', null, `${nm(x)} → ${nm(t)}`))),
           h('p', { class: 'status-line' }, `${Object.keys(v.votes).length}/${nAlive} votes`)));
@@ -341,18 +343,18 @@ export function silentMount(main, g) {
       fillChat(chatLog, v.chat, me);
     }
 
-    if (v.seen && v.seen.length) parts.push(h('div', { class: 'panel col' }, h('h3', null, '🔮 Tes visions'),
+    if (v.seen && v.seen.length) droite.push(h('div', { class: 'panel col' }, h('h3', null, '🔮 Tes visions'),
       v.seen.map((x) => h('div', { class: 'small' }, `Nuit ${x.day} : ${nm(x.pid)} est ${R(x.role)}`))));
 
     // Tous les joueurs (rôles des morts révélés, tous à la fin)
-    parts.push(h('div', { class: 'scoreboard' }, v.players.map((p) => {
+    droite.push(h('div', { class: 'scoreboard' }, v.players.map((p) => {
       const rr = v.roles[p] ? ROLES[v.roles[p]] : null;
       return h('div', { class: 'score-row', style: { opacity: v.alive[p] ? 1 : 0.5 } },
         h('span', null, rr ? rr.emoji : '❔'), h('span', { class: 'n' }, (p === me ? 'Toi' : nm(p)) + (v.alive[p] ? '' : ' ✝')),
         h('span', { class: 'muted small' }, rr ? rr.name : ''));
     })));
-    if (v.phase === 'end') parts.push(g.hostBar());
-    else if (g.isHost) parts.push(h('button', { class: 'btn btn-ghost btn-sm', onclick: () => g.send({ type: 'skip' }) }, '⏭ Passer à l\'étape suivante'));
+    if (v.phase === 'end') droite.push(g.hostBar());
+    else if (g.isHost) droite.push(h('button', { class: 'btn btn-ghost btn-sm', onclick: () => g.send({ type: 'skip' }) }, '⏭ Passer à l\'étape suivante'));
 
     if (key !== lastKey) {
       if (v.phase === 'night') { sfx.swoosh(); if (alive && ['loup', 'voyante', 'docteur'].includes(v.myRole)) buzz([40, 30, 80]); }
@@ -363,7 +365,8 @@ export function silentMount(main, g) {
     const lm = v.chat.length ? v.chat[v.chat.length - 1].id : 0;
     if (lm > lastMsg && lastMsg && v.phase === 'day') sfx.tick();
     lastMsg = lm;
-    patchChildren(main, parts);
+    patchChildren(main, [deux.el]);
+    deux.patch(parts, droite);
   }
 
   return { update, destroy() { tp.stop(); } };

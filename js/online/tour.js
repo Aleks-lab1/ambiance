@@ -4,7 +4,7 @@ import { gameColors } from '../themes.js';
 import { levelPicker } from '../common.js';
 import { sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
-import { activePids, addScore, oups, nextOn, playerOf, card, endScreen, timerPill, actBtn, drawNew, TV_PID, tvTurn, tvSay, tvStage, tvTimer, tvWho } from './kit.js';
+import { activePids, addScore, oups, nextOn, playerOf, card, endScreen, timerPill, actBtn, drawNew, TV_PID, tvTurn, tvSay, tvStage, tvTimer, tvWho, cote } from './kit.js';
 import { LEVELS as PARA_LEVELS } from '../games/paranoia.js';
 import PARA from '../data/paranoia.js';
 import DEBATS from '../data/debats.js';
@@ -515,7 +515,8 @@ export const deuxOnline = {
         }
         if (key !== lastKey && v.phase === 'result') sfx.end();
         lastKey = key;
-        main.replaceChildren(...parts);
+        // Grand écran couché : le thème à gauche, les anecdotes à droite (téléphone : l'un sous l'autre).
+        main.replaceChildren(cote(parts.slice(0, 2), parts.slice(2), { centre: true }).el);
       },
       destroy() {},
     };

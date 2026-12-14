@@ -2,7 +2,7 @@
 import { h, uid, shuffle, seg, chip, toast, setText } from '../ui.js';
 import { sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
-import { activePids, isOn, timerPill, actBtn, patchChildren, textForm, usesWord, clueList, drawNew, TV_PID, tvTimer, tvSay } from './kit.js';
+import { activePids, isOn, timerPill, actBtn, patchChildren, textForm, usesWord, clueList, drawNew, TV_PID, tvTimer, tvSay, cote } from './kit.js';
 import { celebrate } from '../podium.js';
 import { matches } from '../race-core.js';
 import { silentInit, silentAction, silentTick, silentLeave, silentView, silentMount, silentTv, debateSeg } from './loupmuet.js';
@@ -133,6 +133,7 @@ function makeTeamGame(type) {
       clueTf.form.classList.add('mi-clue');
       const guessTf = textForm({ placeholder: 'Ta réponse…', max: 60, button: 'Deviner', onSubmit: (t) => { g.send({ type: 'guess', t }); } });
       guessTf.form.classList.add('mi-guess');
+      const deux = cote();
       const feed = (v) => (v.clues && v.clues.length
         ? clueList(v.clues.map((c) => ({ pid: c.pid, t: c.k === 'guess' ? `${c.t} ?` : `💡 ${c.t}`, cls: c.k === 'guess' ? 'cur' : '' })), g)
         : h('p', { class: 'muted small center' }, v.role === 'giver' ? 'Écris ton premier indice !' : 'Les indices vont s\'afficher ici…'));
@@ -140,7 +141,7 @@ function makeTeamGame(type) {
         update(r, v) {
           curV = v;
           const key = `${v.gid}:${v.turn}:${v.phase}:${v.found}:${v.results ? v.results.length : 0}`;
-          const parts = [teamsBar(g, v)];
+          const parts = [teamsBar(g, v)], droite = [];
           tp.set(v.phase === 'play' ? v.deadline : 0);
           const T0 = TEAMS[v.team];
           if (v.phase === 'end') {
@@ -165,14 +166,18 @@ function makeTeamGame(type) {
               toast(`✅ ${lf.pid === g.me ? 'Tu as' : g.nameOf(lf.pid) + ' a'} trouvé « ${lf.w} » !`, 1600);
               if (v.role !== 'opp') { sfx.ok(); buzz(20); }
             }
+            // Grand écran couché : le mot à gauche, les indices et la saisie à droite (téléphone : l'un sous l'autre).
             if (v.role === 'giver') {
-              parts.push(wordCard(v.word), feed(v), clueTf.form, h('div', { class: 'answer-btns' },
+              parts.push(wordCard(v.word));
+              droite.push(feed(v), clueTf.form, h('div', { class: 'answer-btns' },
                 h('button', { class: 'btn btn-soft', onclick: () => { g.send({ type: 'pass' }); sfx.swoosh(); } }, '⏭ Passer'),
                 h('button', { class: 'btn btn-ok', onclick: () => { g.send({ type: 'ok' }); sfx.ok(); buzz(20); } }, '✅ Ça compte')));
             } else if (v.role === 'mate') {
-              parts.push(h('p', { class: 'center muted' }, `✍️ ${g.nameOf(v.giver)} écrit des indices : tape tes réponses !`), feed(v), guessTf.form);
+              parts.push(h('p', { class: 'center muted' }, `✍️ ${g.nameOf(v.giver)} écrit des indices : tape tes réponses !`));
+              droite.push(feed(v), guessTf.form);
             } else {
-              parts.push(h('p', { class: 'center muted' }, `${T0.emo} ${g.nameOf(v.giver)} fait deviner… Surveillez !`), wordCard(v.word), feed(v),
+              parts.push(h('p', { class: 'center muted' }, `${T0.emo} ${g.nameOf(v.giver)} fait deviner… Surveillez !`), wordCard(v.word));
+              droite.push(feed(v),
                 h('button', { class: 'btn btn-bad btn-block', onclick: () => { g.send({ type: 'buzz' }); sfx.bad(); buzz([80, 40, 80]); } }, '🚫 Mot interdit !'));
             }
           } else if (v.phase === 'play') {
@@ -198,7 +203,9 @@ function makeTeamGame(type) {
           if (v.lastFound) lastFoundN = v.lastFound.n;
           if (v.phase !== 'play') { clueTf.clear(); guessTf.clear(); }
           lastKey = key;
-          patchChildren(main, parts);
+          patchChildren(main, [deux.el]);
+          deux.seul(!droite.length);
+          deux.patch(parts, droite);
         },
         destroy() { tp.stop(); },
       };

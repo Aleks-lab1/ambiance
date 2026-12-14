@@ -1,6 +1,6 @@
 // « Je dessine, tu devines » en ligne.
 import { h, pick, norm, levenshtein, seg, toggleRow, setText } from '../ui.js';
-import { drawNew, TV_PID, tvTimer, tvEnd, ranking } from './kit.js';
+import { drawNew, TV_PID, tvTimer, tvEnd, ranking, cote } from './kit.js';
 import { createBoard, createTools, applyToLog, validOp } from '../canvas.js';
 import { podium } from '../common.js';
 import { sfx, buzz } from '../sfx.js';
@@ -311,7 +311,7 @@ export default {
     const hostSkip = h('button', { class: 'btn btn-ghost btn-sm hidden', onclick: () => g.send({ type: 'skip' }) }, '⏭ Passer ce tour');
     const playWrap = h('div', { class: 'col', style: { gap: '10px' } },
       h('div', { class: 'row' }, roundPill, wordEl, timerPill),
-      scores, board.el, toolsWrap, chatLog, form, hostSkip);
+      scores, cote([board.el], [toolsWrap, chatLog, form, hostSkip]).el); // écran large : la planche à gauche
     const endWrap = h('div', { class: 'col hidden' });
     root.append(playWrap, endWrap);
 
