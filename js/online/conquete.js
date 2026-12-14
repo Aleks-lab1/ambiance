@@ -13,7 +13,7 @@ import { h, setText, seg } from '../ui.js';
 import { sfx, buzz } from '../sfx.js';
 import { podium } from '../podium.js';
 import { activePids, addScore, oups, playerOf, TV_PID, tvSay } from './kit.js';
-import { REGLAGES, BUTS, TEMPS, BOTS_MAX, creerMonde, ajouterPerso, pas, part, classement, changements, carteEntiere,
+import { REGLAGES, BUTS, TEMPS, BOTS_MAX, creerMonde, champVue, casesDe, VUE, ajouterPerso, pas, part, classement, changements, carteEntiere,
   positions, carteDistante, couleurHex } from '../conquete-core.js';
 import { creerCarte } from '../conquete-art.js';
 import { nettoyerPerso } from '../perso.js';
@@ -263,7 +263,8 @@ export const conqueteOnline = {
       if (loc && loc.gid === view.gid && loc.world) return loc.world;
       return distante.monde(performance.now() / 1000);
     }
-    const info = { persos: [], suivre: -1, lite: false, vue: 16 };
+    const info = { persos: [], suivre: -1, lite: false, vue: VUE.min };
+    let vueBut = VUE.min;
     const demanderCarte = () => { const t = performance.now(); if (t - syncAt > 1500) { syncAt = t; g.send({ type: 'sync' }); } };
     const boucle = (ts) => {
       raf = requestAnimationFrame(boucle);
@@ -275,14 +276,16 @@ export const conqueteOnline = {
       if (!w || !w.own) return;
       info.lite = document.documentElement.classList.contains('lite');
       info.suivre = view.me;
+      if (ts - miniAt > 300) { miniAt = ts; carte.mini(miniCv, w, info); vueBut = view.me >= 0 ? champVue(casesDe(w, view.me)) : VUE.min; }
+      // Le champ de vision suit la taille de sa zone, en douceur (il rétrécit aussi après avoir perdu).
+      info.vue += (vueBut - info.vue) * Math.min(1, dt * 1.6);
       if (carteBox.isConnected && carteBox.clientWidth) carte.draw(w, info, dt);
-      if (ts - miniAt > 300) { miniAt = ts; carte.mini(miniCv, w, info); }
     };
     raf = requestAnimationFrame(boucle);
     /** Pour les tests : ce que dessine le téléphone. */
     carteBox.__conquete = () => {
       const c = distante.pret ? distante.monde(performance.now() / 1000) : null;
-      return { local: !!(g.partieLocale && g.partieLocale()), distante: distante.etat(), carte: carte.etat(), copie: c ? c.own.join('') + '|' + c.tr.join('') : null };
+      return { local: !!(g.partieLocale && g.partieLocale()), distante: distante.etat(), carte: carte.etat(), copie: c ? c.own.join('') + '|' + c.tr.join('') : null, vue: info.vue, vueBut };
     };
 
     function compteARebours() {

@@ -135,6 +135,18 @@ run(async () => {
   }
   check(!/\p{Extended_Pictographic}/u.test(await m.txt('A') + await m.txt('B')), 'aucun emoji affiché (icônes)', await m.txt('B'));
 
+  // Champ de vision : plus sa zone est grande, plus le téléphone voit loin (en douceur).
+  const vue0 = await M(() => [document.querySelector('#v-A .cq-vue').__conquete(), document.querySelector('#v-B .cq-vue').__conquete()]);
+  await M(donner, [0, 0.3]);
+  await W(500);
+  const vueMi = await M(() => document.querySelector('#v-A .cq-vue').__conquete());
+  await W(3000);
+  const vue1 = await M(() => [document.querySelector('#v-A .cq-vue').__conquete(), document.querySelector('#v-B .cq-vue').__conquete()]);
+  check(vue0[0].vue < 18 && vue1[0].vueBut > 26 && vue1[0].vue > vue0[0].vue + 8 && vue1[0].carte.sc < vue0[0].carte.sc * 0.7
+    && vueMi.vue > vue0[0].vue && vueMi.vue < vue1[0].vue && Math.abs(vue1[1].vue - vue0[1].vue) < 1,
+  'zone agrandie : le champ de vision d\'Alice s\'élargit en douceur, celui de Bob ne change pas',
+  { avant: vue0.map((v) => v.vue), milieu: vueMi.vue, apres: vue1.map((v) => v.vue), sc: [vue0[0].carte.sc, vue1[0].carte.sc] });
+
   // Fin : Bob atteint 40 %.
   await M(donner, [1, 0.4]);
   for (let k = 0; k < 30 && (await m.state()).phase !== 'end'; k++) await W(200);

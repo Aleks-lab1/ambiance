@@ -274,6 +274,21 @@ function entrer(w, e, i) {
 /** Part de la carte (0…1) du personnage. */
 export const part = (w, e) => e.cnt / (w.W * w.H);
 
+/** Champ de vision du téléphone (unités dans le plus petit côté de l'écran) selon le nombre de cases de sa zone :
+ *  16 au départ (19 cases), puis il s'élargit avec la taille de la zone (racine : comme son « rayon »), jusqu'à 34. */
+export const VUE = { min: 16, max: 34, pente: 1.15 };
+export function champVue(cases) {
+  const r = Math.sqrt(Math.max(0, cases | 0)) - Math.sqrt(19);
+  return Math.max(VUE.min, Math.min(VUE.max, VUE.min + VUE.pente * r));
+}
+/** Nombre de cases à soi (k = numéro du personnage). */
+export function casesDe(w, k) {
+  let n = 0;
+  const k1 = k + 1, own = w.own;
+  for (let i = 0; i < own.length; i++) if (own[i] === k1) n++;
+  return n;
+}
+
 /**
  * Un pas de temps fixe. cmd(e) → { x, y } (joystick, -1…1 ; les bots ont le leur). go : la partie a commencé (avant, on
  * ne bouge pas).

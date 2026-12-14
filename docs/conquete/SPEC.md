@@ -22,6 +22,9 @@ jeu existant (ni nom, ni look).
 | Taille de la carte | **Selon le nombre** de personnages (joueurs + bots) |
 | Nom | **La conquête** |
 
+- Champ de vision (14 décembre 2026) : « plus ta zone s'agrandit, plus ton champ de vision s'agrandit » (téléphone : de
+  16 unités au départ jusqu'à 34, réglage `VUE` de `conquete-core.js`, PROVISOIRE).
+
 ## Règles du jeu
 - Carte rectangulaire (format de la télé) d'hexagones « pointe en haut », rangées décalées. Chaque personnage commence
   sur une petite zone à lui (un hexagone de rayon 2 = 19 cases), loin des autres.

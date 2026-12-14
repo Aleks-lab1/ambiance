@@ -3,7 +3,7 @@
 // pris, sa propre traînée sans danger, traînée coupée par un autre = il perd (territoire effacé), retour 3 s plus tard,
 // joueur parti qui ne revient pas, corps qui se poussent, robots qui prennent du terrain, partie reprise d'une sauvegarde
 // (JSON) qui continue à l'identique, copie de la carte chez un téléphone (cases changées, toute la carte, trou = « sync »).
-import { creerMonde, pas, part, classement, tailleCarte, caseEn, centreX, centreY, changements, carteEntiere, positions,
+import { champVue, casesDe, creerMonde, pas, part, classement, tailleCarte, caseEn, centreX, centreY, changements, carteEntiere, positions,
   carteDistante, couleursTerritoires, largeurMonde, hauteurMonde, REGLAGES, PALETTE } from '../../js/conquete-core.js';
 import { check, run } from '../lib/check.cjs';
 
@@ -133,6 +133,12 @@ run(async () => {
     'téléphone : la carte recopiée par les cases changées est exactement celle de l\'hôte', { ok, n });
   check(tel.recevoir({ a: w.jv - 5, b: w.jv + 1, d: '' }) === 'sync', 'des changements manquent (trou) : le téléphone redemande la carte');
   check(changements(w, w.jb - 1) === null, 'changements trop anciens (journal raccourci) : toute la carte sera renvoyée');
+
+  // ---- Champ de vision du téléphone ----
+  const vs = [19, 50, 150, 400, 5000].map(champVue);
+  check(vs[0] === 16 && vs[1] > vs[0] && vs[2] > vs[1] && vs[3] > vs[2] && vs[4] === 34 && champVue(0) === 16,
+    'champ de vision : 16 au départ, plus large avec une zone plus grande, 34 au plus', vs);
+  check(casesDe(w, 0) === w.e[0].cnt, 'cases comptées sur la carte = compte du personnage');
 
   // ---- Positions lissées ----
   const pos = positions(w);

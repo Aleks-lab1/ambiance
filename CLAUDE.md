@@ -425,7 +425,9 @@ export const monJeuOnline = {
     la version `a` jusqu'à `b`, d'après le journal `jr` du monde ; ou toute la carte `full`). Le téléphone recopie la carte
     (`carteDistante`) ; un trou dans les versions = il envoie `{ type: 'sync' }` et reçoit toute la carte. État du monde =
     données seulement (hasard dans `w.seed` : une partie reprise continue pareil ; `restore` oublie les commandes).
-  - **Écrans** : téléphone = sa carte autour de son personnage derrière la manette (`creerCarte`, `info.suivre`), mini-carte
+  - **Écrans** : téléphone = sa carte autour de son personnage derrière la manette (`creerCarte`, `info.suivre`) ;
+    **plus sa zone est grande, plus il voit loin** (demande de l'utilisateur : `champVue(casesDe(w, k))` de
+    `conquete-core.js`, 16 unités au départ, jusqu'à 34, suivi en douceur, il rétrécit après avoir perdu), mini-carte
     et 3 premiers en haut à droite, pastille (sa tête, sa part, son rang, le but) ; télé = toute la carte (cache redessiné
     seulement sur les cases changées) + classement à droite avec barres vers le but et chrono. Cases prises qui flashent,
     petits hexagones qui éclatent quand quelqu'un perd, le personnage saute de joie quand il prend ou coupe.

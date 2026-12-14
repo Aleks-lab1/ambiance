@@ -179,7 +179,7 @@ export function creerCarte(boite) {
       const marge = 1.5;
       const cx = Wm + 2 * marge <= vw ? Wm / 2 : Math.max(vw / 2 - marge, Math.min(Wm + marge - vw / 2, suivre.x));
       const cy = Hm + 2 * marge <= vh ? Hm / 2 : Math.max(vh / 2 - marge, Math.min(Hm + marge - vh / 2, suivre.y));
-      if (!cam.pret || cam.suit !== info.suivre || cam.sc !== sc) { cam.x = cx; cam.y = cy; cam.pret = true; cam.suit = info.suivre; }
+      if (!cam.pret || cam.suit !== info.suivre) { cam.x = cx; cam.y = cy; cam.pret = true; cam.suit = info.suivre; }
       else { const f = Math.min(1, dt * 9); cam.x += (cx - cam.x) * f; cam.y += (cy - cam.y) * f; }
       cam.sc = sc;
       ox = cam.x - vw / 2; oy = cam.y - vh / 2;

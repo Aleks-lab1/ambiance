@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = 'cb6087317c';
+const VERSION = 'fa61fb4497';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-81b0d7a052';
@@ -27,8 +27,8 @@ const ASSETS = {
   "./js/canvas.js": "1f2250f9b192dca1",
   "./js/common.js": "4275e6929e28256e",
   "./js/config.js": "fcb0ef8f5fb2c6c0",
-  "./js/conquete-art.js": "204094378d2068a5",
-  "./js/conquete-core.js": "4e2254fcc6f0c3cc",
+  "./js/conquete-art.js": "9cc0217a236defbc",
+  "./js/conquete-core.js": "1e258c03ef9b371c",
   "./js/css.js": "4a246cfe212ebe24",
   "./js/data/action.js": "d902c2ef673ac572",
   "./js/data/anagrammes.js": "5c83de79c3496a8a",
@@ -115,7 +115,7 @@ const ASSETS = {
   "./js/online/bonmot.js": "7b4b4a6b7ec69412",
   "./js/online/cartes.js": "1636a2c7bbbc61d1",
   "./js/online/catalogue.js": "2bc2e459fec94d94",
-  "./js/online/conquete.js": "bcdc73912b331ad7",
+  "./js/online/conquete.js": "0caa2e26aae83302",
   "./js/online/course.js": "8e9da46d0a16c507",
   "./js/online/dessin.js": "5d399e7f0218419b",
   "./js/online/equipes.js": "da932cb1256d8ae0",
