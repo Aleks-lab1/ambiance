@@ -81,8 +81,30 @@ PLANCHES = [
         ('habits', 'poncho', 'Poncho', {'couche': 4, 'teinte': 'rouge'}), ('habits', 'trench', 'Trench', {'couche': 3, 'teinte': 'dominante'}),
     ]),
     ('habits.webp', 'habits-portes.webp', [0, 1500], [1668, 2000], [('bouche', 'cigarette', 'Cigarette')]),
+    # Cheveux (décembre 2026) : 16 coiffures. « cheveux » : leur couleur se choisit (blond, roux…) ; la peau des côtés
+    # rasés (dégradés rougeâtres sur le dessin) prend la couleur du corps (mode « cheveux » de recolorer, js/perso.js).
+    ('cheveux.webp', 'cheveux-portes.webp', [0, 380, 750, 1150, 1500], [0, 500, 1000, 1510, 2000], [
+        ('cheveux', 'locks', 'Dreadlocks', {'teinte': 'cheveux'}), ('cheveux', 'plaquees', 'Tresses plaquées', {'teinte': 'cheveux'}),
+        ('cheveux', 'vanilles', 'Vanilles', {'teinte': 'cheveux'}), ('cheveux', 'waves', 'Waves', {'teinte': 'cheveux'}),
+        ('cheveux', 'afro', 'Afro', {'teinte': 'cheveux'}), ('cheveux', 'braids', 'Box braids', {'teinte': 'cheveux'}),
+        ('cheveux', 'bantu', 'Bantu knots', {'teinte': 'cheveux'}), ('cheveux', 'flattop', 'Flat-top', {'teinte': 'cheveux'}),
+        ('cheveux', 'perles', 'Tresses à perles', {'teinte': 'cheveux'}), ('cheveux', 'puffs', 'Afro puffs', {'teinte': 'cheveux'}),
+        ('cheveux', 'antennes', 'Antennes', {'teinte': 'cheveux'}), ('cheveux', 'afrocote', 'Afro de côté', {'teinte': 'cheveux'}),
+        ('cheveux', 'minidreads', 'Mini dreads', {'teinte': 'cheveux'}), ('cheveux', 'zigzag', 'Tresses zigzag', {'teinte': 'cheveux'}),
+        ('cheveux', 'bouclettes', 'Bouclettes', {'teinte': 'cheveux'}), ('cheveux', 'raie', 'Waves et raie', {'teinte': 'cheveux'}),
+    ]),
+    # Bouche (décembre 2026) : 16 objets tenus dans la bouche (avec leurs traits de bouche). Sucette, bulle, rose et sucre
+    # d'orge : leur couleur se choisit (leur rouge, ou leur rose, tant qu'on n'en choisit pas une autre).
+    ('bouches.webp', 'bouches-portees.webp', [0, 420, 770, 1130, 1500], [0, 510, 1010, 1510, 2000], [
+        ('bouche', 'cigare', 'Cigare'), ('bouche', 'joint', 'Joint'), ('bouche', 'sucette', 'Sucette', {'teinte': 'rouge'}),
+        ('bouche', 'curedent', 'Cure-dent'), ('bouche', 'brin', 'Brin d\'herbe'), ('bouche', 'pipe', 'Pipe'),
+        ('bouche', 'bulle', 'Bulle de chewing-gum', {'teinte': 'dominante'}), ('bouche', 'sifflet', 'Sifflet'),
+        ('bouche', 'rose', 'Rose', {'teinte': 'rouge'}), ('bouche', 'tetine', 'Tétine'), ('bouche', 'thermometre', 'Thermomètre'),
+        ('bouche', 'crayon', 'Crayon'), ('bouche', 'langue', 'Langue de belle-mère'), ('bouche', 'paille', 'Paille'),
+        ('bouche', 'sucredorge', 'Sucre d\'orge', {'teinte': 'rouge'}), ('bouche', 'cle', 'Clé'),
+    ]),
 ]
-CATEGORIES = [('yeux', 'Yeux'), ('tete', 'Tête'), ('barbe', 'Barbe'), ('bouche', 'Bouche'), ('oreilles', 'Oreilles'), ('cou', 'Cou'), ('habits', 'Habits')]
+CATEGORIES = [('yeux', 'Yeux'), ('cheveux', 'Cheveux'), ('tete', 'Tête'), ('barbe', 'Barbe'), ('bouche', 'Bouche'), ('oreilles', 'Oreilles'), ('cou', 'Cou'), ('habits', 'Habits')]
 
 
 def load(path):
@@ -348,6 +370,8 @@ def base_de(P, box, quoi):
     X = X[:: max(1, len(X) // 30000)]
     h, sa, l = hs[:, 0], hs[:, 1], hs[:, 2]
     sel = (sa > 0.12) & (l > 0.15) & (l < 0.93)
+    # cheveux : un brun très sombre (sans le contour noir, ni les perles et les coquillages)
+    if quoi == 'cheveux': sel = (sa > 0.1) & (l > 0.07) & (l < 0.4) & (h > 8) & (h < 50)
     if quoi == 'rouge': sel &= (np.minimum(np.abs(h), 360 - np.abs(h)) < 16) & (sa > 0.25)
     if sel.sum() < 50: raise ValueError('pas de couleur de référence (%s)' % quoi)
     # la nuance la plus fréquente (et non la moyenne des ombres et des reflets)
@@ -423,6 +447,7 @@ def main():
             # Choisi dans PLANCHES : « corps » = suit la couleur du corps (presque son rouge) ; « rouge » / « dominante » =
             # garde sa couleur (base) tant qu'on n'en choisit pas une autre (« libre »).
             if teinte == 'corps': piece['joueur'] = 'piece'
+            elif teinte == 'cheveux': piece['joueur'], piece['base'] = 'cheveux', base_de(P, box, teinte)
             elif teinte: piece['joueur'], piece['base'] = 'libre', base_de(P, box, teinte)
             if not dv: piece['derriere'] = True
             piece.update(opts)
@@ -442,7 +467,8 @@ def main():
               '// Pièces du personnage (repère de js/perso-data.js) : img = le dessin (WebP), place = [x, y, largeur, hauteur] de',
               '// l\'image ; boite = [x0, y0, x1, y1] (la pièce, sans la marge transparente) ; joueur = ses rouges prennent une autre',
               '// couleur (« peau » : celle du corps ; « piece » : celle choisie pour la pièce, celle du corps sinon ; « libre » : celle',
-              '// choisie, sa couleur base sinon) ; couche = ordre des habits portés ensemble ; derriere = les',
+              '// choisie, sa couleur base sinon ; « cheveux » : pareil, et la peau des côtés rasés prend la couleur du corps) ;',
+              '// couche = ordre des habits portés ensemble ; derriere = les',
               '// yeux passent devant ; cligne = yeux ouverts (ils clignent) ; pardessus = pièce des yeux posée par-dessus les yeux',
               '// du dessin (cache-œil).',
               'export const PIECES = {']
@@ -460,7 +486,7 @@ def main():
     def options(q):
         o = {}
         if q.get('joueur') == 'piece': o['teinte'] = 'corps'
-        if q.get('joueur') == 'libre': o['teinte'], o['base'] = 'libre', q['base']
+        if q.get('joueur') in ('libre', 'cheveux'): o['teinte'], o['base'] = 'libre', q['base']
         if q.get('pardessus'): o['pardessus'] = 1
         return ', ' + json.dumps(o, ensure_ascii=False, separators=(', ', ': ')).replace('"teinte"', 'teinte').replace('"base"', 'base').replace('"pardessus"', 'pardessus') if o else ''
     for cat, nom in CATEGORIES:

@@ -16,6 +16,7 @@ const SANS = { yeux: 'Normaux', tete: 'Rien', barbe: 'Rien', bouche: 'Rien', ore
 // vignette s'agrandit pour contenir toute la pièce (chapeau haut, grande barbe…).
 const ZONE = {
   yeux: [-28, -162, 29, -130],
+  cheveux: [-34, -186, 34, -140],
   tete: [-30, -186, 33, -150],
   barbe: [-30, -150, 31, -106],
   bouche: [-30, -150, 31, -106],
@@ -25,7 +26,7 @@ const ZONE = {
 };
 const MARGE = 6;
 // Probabilité de porter une pièce de chaque catégorie, pour « Au hasard ».
-const CHANCE = { yeux: 0.75, tete: 0.6, barbe: 0.45, bouche: 0.12, oreilles: 0.3, cou: 0.35, habits: 0.5 };
+const CHANCE = { yeux: 0.75, cheveux: 0.5, tete: 0.45, barbe: 0.4, bouche: 0.25, oreilles: 0.3, cou: 0.35, habits: 0.5 };
 const ECLATS = ['#ffd166', '#ff4d8d', '#7c5cff', '#2fd2b0', '#45b8ff', '#ffffff'];
 
 /** Cadre carré d'une vignette : la zone de la catégorie et toute la pièce, avec une marge. */
@@ -310,6 +311,8 @@ export function start(ctx) {
     if (!b || !b.offsetWidth) return;
     curseur.style.setProperty('--x', b.offsetLeft + 'px');
     curseur.style.setProperty('--w', b.offsetWidth + 'px');
+    curseur.style.setProperty('--y', b.offsetTop + 'px'); // sur grand écran, les onglets peuvent passer sur 2 lignes
+    curseur.style.setProperty('--h', b.offsetHeight + 'px');
   }
   // Le bouton choisi bien en vue dans la grille (sans faire défiler la page).
   function voirChoisi(haut) {

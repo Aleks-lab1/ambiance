@@ -1449,7 +1449,7 @@ html.loc-lock, html.loc-lock body { overflow: hidden; }
 @media (max-width: 359px) { .pe-onglet { padding: 9px 6px; font-size: 13px; } }
 .pe-onglet:not(.on):active { color: #3a1f78; }
 .pe-curseur { /* pastille de l'onglet choisi, qui glisse */
-  position: absolute; left: 0; top: 4px; bottom: 4px; width: var(--w, 0); transform: translateX(var(--x, 0));
+  position: absolute; left: 0; top: 0; width: var(--w, 0); height: var(--h, 0); transform: translate(var(--x, 0), var(--y, 4px));
   border-radius: 12px; background: linear-gradient(135deg, var(--g1), var(--g2)); box-shadow: 0 3px 10px rgba(124, 92, 255, .35);
   transition: transform .32s cubic-bezier(.3, 1.3, .5, 1), width .32s cubic-bezier(.3, 1.3, .5, 1);
 }
@@ -1581,7 +1581,8 @@ html.lite .pe-contenu.entre .pe-piece, html.lite .pe-contenu.entre .pe-coul, htm
   /* Toutes les couleurs en vue : 13 par ligne (25 couleurs + « D'origine » = 2 lignes pleines). */
   .pe-teintes-liste { display: grid; grid-template-columns: repeat(13, minmax(0, 36px)); gap: 8px 6px; overflow: visible; mask-image: none; }
   .pe-teinte { width: auto; }
-  /* Les 8 onglets tiennent sur une ligne. */
+  /* Les 9 onglets sur une ligne, ou sur deux si la place manque (pas de barre qui défile de côté à la souris). */
+  .pe-onglets { flex-wrap: wrap; overflow: visible; }
   .pe-onglet { padding: 9px 6px; font-size: 13px; }
   .pe-etiq { font-size: 13px; }
   .pe-ok { grid-column: 2; grid-row: 3; }

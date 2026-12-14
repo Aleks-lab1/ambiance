@@ -64,7 +64,7 @@ export function pieceColorable(cat, id) {
   return !!(o && o.teinte);
 }
 
-/** Pièces que le personnage peut porter, par catégorie : [{ id, nom, pieces: [[id, nom, options?]] }] (yeux, tete, barbe,
+/** Pièces que le personnage peut porter, par catégorie : [{ id, nom, pieces: [[id, nom, options?]] }] (yeux, cheveux, tete, barbe,
  * bouche, oreilles, cou, habits). */
 export const PIECES_PERSO = CHOIX;
 
@@ -73,7 +73,7 @@ const MAX_PIECES = 8; // pièces portées au plus dans une catégorie
 /** Pièces portées dans une catégorie (liste, peut-être vide), dans l'ordre où elles ont été choisies. */
 export const piecesDe = (p, cat) => (p && Array.isArray(p[cat]) ? p[cat] : []);
 
-/** Le personnage du joueur, gardé dans le téléphone (clé « perso ») : { couleur, yeux?, tete?, barbe?, bouche?, oreilles?,
+/** Le personnage du joueur, gardé dans le téléphone (clé « perso ») : { couleur, yeux?, cheveux?, tete?, barbe?, bouche?, oreilles?,
  * cou?, habits?, teintes? } : numéro de couleur, listes de pièces par catégorie (plusieurs à la fois, dans l'ordre où
  * elles ont été choisies ; yeux : une seule paire dessinée, et le cache-œil en plus), teintes = { pièce: couleur }
  * (couleur choisie pour une pièce qui se colore ; sinon celle du corps, ou la sienne). Une valeur inconnue ou abîmée
@@ -169,6 +169,7 @@ const lisse = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a)
  * pièce (son rose, le bleu du jean…) et ses nuances proches, pas ses autres couleurs. Teinte décalée, saturation et
  * clarté mises à l'échelle de celles de la couleur voulue (une ombre reste une ombre, un reflet un reflet). */
 export function recolorer(src, c, mode, base) {
+  if (mode === 'cheveux') return recolorerCheveux(src, c, base);
   const out = new Uint8ClampedArray(src);
   const libre = mode === 'libre' && !!base;
   const ref = libre ? base : PERSO.rouge;
@@ -198,6 +199,46 @@ export function recolorer(src, c, mode, base) {
   return out;
 }
 
+/** Cheveux : c = « couleur des cheveux|couleur du corps » (chacune peut manquer). Les cheveux (brun très sombre, base)
+ * prennent la couleur choisie : clarté et saturation mises à l'échelle, sans toucher au contour noir, aux perles ni aux
+ * coquillages ; la peau des côtés rasés (dégradé rougeâtre du dessin) prend la couleur du corps, comme les cernes. */
+function recolorerCheveux(src, c, base) {
+  const out = new Uint8ClampedArray(src);
+  const [cc, cp] = String(c || '').split('|');
+  const chev = cc && base ? [hslDe(base), hslDe(cc)] : null;
+  const peau = cp && cp.toLowerCase() !== PERSO.rouge.toLowerCase() ? [hslDe(PERSO.rouge), hslDe(cp)] : null;
+  const v = [0, 0, 0], w2 = [0, 0, 0];
+  for (let i = 0; i < out.length; i += 4) {
+    if (!out[i + 3]) continue;
+    const r = out[i] / 255, g = out[i + 1] / 255, b = out[i + 2] / 255;
+    const [h, s, l] = hsl(r, g, b);
+    const vif = Math.max(r, g, b) - Math.min(r, g, b);
+    // Peau : rouge franc (le brun des cheveux tire sur l'orange, ≈ 25°), assez clair (pas les ombres des mèches).
+    let dr = Math.abs(h - (peau ? peau[0][0] : 0)); if (dr > 180) dr = 360 - dr;
+    const wp = lisse(0.2, 0.32, s) * (1 - lisse(11, 17, dr)) * lisse(0.17, 0.25, l);
+    // Cheveux : pas le contour (presque noir), ni ce qui est vif (perles) ou clair (coquillages), ni la peau.
+    let dh = chev ? Math.abs(h - chev[0][0]) : 0; if (dh > 180) dh = 360 - dh;
+    const wc = chev ? (1 - wp) * lisse(0.035, 0.07, l) * (1 - lisse(0.42, 0.58, l)) * (1 - lisse(0.2, 0.3, vif)) * (1 - lisse(24, 40, dh) * lisse(0.04, 0.08, vif)) : 0;
+    const ws = peau ? wp : 0;
+    if (wc <= 0 && ws <= 0) continue;
+    let R = r, G = g, B = b;
+    if (wc > 0) {
+      const [[hr, sr, lr], [hp, sp, lp]] = chev;
+      const l2 = l <= lr ? l * lp / lr : lp + (l - lr) * Math.min(1.5, (1 - lp) / (1 - lr));
+      rgb(hp + (h - hr), Math.min(1, sr ? s * sp / sr : 0), Math.min(1, l2), v);
+      R += (v[0] - r) * wc; G += (v[1] - g) * wc; B += (v[2] - b) * wc;
+    }
+    if (ws > 0) {
+      const [[hr, sr, lr], [hp, sp, lp]] = peau;
+      const l2 = l <= lr ? l * lp / lr : lp + (l - lr) * (1 - lp) / (1 - lr);
+      rgb(hp + (h - hr), Math.min(1, sr ? s * sp / sr : 0), Math.min(1, l2), w2);
+      R += (w2[0] - r) * ws; G += (w2[1] - g) * ws; B += (w2[2] - b) * ws;
+    }
+    out[i] = R * 255 + 0.5; out[i + 1] = G * 255 + 0.5; out[i + 2] = B * 255 + 0.5;
+  }
+  return out;
+}
+
 function pixelsDe(piece) {
   let p = IMAGES.get(piece);
   if (!p) {
@@ -218,7 +259,10 @@ function pixelsDe(piece) {
  * promesse. */
 function imageTeinte(piece, c) {
   const ref = piece.joueur === 'libre' ? piece.base : PERSO.rouge;
-  if (!c || !piece.joueur || !ref || c.toLowerCase() === ref.toLowerCase()) return piece.img;
+  if (piece.joueur === 'cheveux') {
+    const [cc, cp] = String(c || '').split('|');
+    if ((!cc || cc.toLowerCase() === String(piece.base).toLowerCase()) && (!cp || cp.toLowerCase() === PERSO.rouge.toLowerCase())) return piece.img;
+  } else if (!c || !piece.joueur || !ref || c.toLowerCase() === ref.toLowerCase()) return piece.img;
   let m = TEINTES.get(piece);
   if (!m) TEINTES.set(piece, (m = new Map()));
   let u = m.get(c);
@@ -256,7 +300,7 @@ const FERME = 'translate(0 1.5) scale(0.72)';
 const TETE = [-35, -190, 72, 72]; // cadre de la tête (option tete) ; il grandit pour un chapeau
 // Pièces posées les unes sur les autres dans cet ordre (dans une catégorie : par couche, puis dans l'ordre où elles ont été
 // choisies : le t-shirt sous la veste, le caleçon sous tout).
-const ORDRE = ['habits', 'cou', 'barbe', 'bouche', 'tete', 'oreilles'];
+const ORDRE = ['habits', 'cou', 'cheveux', 'barbe', 'bouche', 'tete', 'oreilles'];
 // Pièces portées sur le corps (colliers, habits) : elles se tassent et s'étirent avec lui, sans le retard des yeux, et
 // passent sous les yeux (qui peuvent descendre un peu en rebondissant). Le cadre de la tête ne grandit pas pour elles.
 const CORPS = ['cou', 'habits'];
@@ -378,8 +422,10 @@ export function creerPerso({ perso = null, couleur = null, saut = true, toucher 
   // Couleur d'une pièce : celle choisie pour elle (pièce qui se colore), sinon celle du corps (« piece », cernes) ou la
   // sienne (« libre » : null). Couleur imposée (silhouette du podium) : tout à cette couleur.
   const couleurDe = (piece, id) => {
-    if (impose) return teinteCorps;
+    if (impose) return piece.joueur === 'cheveux' ? teinteCorps + '|' + teinteCorps : teinteCorps;
     const t = piece.joueur !== 'peau' && reglages.teintes && reglages.teintes[id];
+    // Cheveux : leur couleur (celle choisie, sinon la leur) et celle du corps (peau des côtés rasés).
+    if (piece.joueur === 'cheveux') return (t ? couleurPerso(t) : '') + '|' + teinteCorps;
     if (t) return couleurPerso(t);
     return piece.joueur === 'libre' ? null : teinteCorps;
   };

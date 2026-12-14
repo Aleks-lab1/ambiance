@@ -2,6 +2,10 @@
 // liste des pièces (js/perso-choix.js), dessins des pièces (js/perso-pieces.js, générés par scripts/gen-pieces.py) et
 // teinte des pièces à la couleur du joueur (recolorer).
 import { createRequire } from 'node:module';
+const hsl = (c) => { const n = parseInt(c.slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+  if (mx === mn) return [0, 0, l];
+  const d = mx - mn, h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn), l]; };
 import { nettoyerPerso, clePerso, couleurPerso, COULEURS_PERSO, COULEURS_PIECES, PIECES_PERSO, pieceColorable, optionsPiece, recolorer } from '../../js/perso.js';
 import { PIECES } from '../../js/perso-pieces.js';
 const { check, done } = createRequire(import.meta.url)('../lib/check.cjs');
@@ -71,18 +75,24 @@ for (const c of PIECES_PERSO) {
     if (!(w > 0 && h > 0 && x <= x0 && y <= y0 && x + w >= x1 && y + h >= y1 && x + w - x1 < 4 && y + h - y1 < 4)) mal.push(c.id + ':' + id + ' place ' + p.place);
     const octets = typeof p.img === 'string' && p.img.startsWith('data:image/webp;base64,') ? Buffer.from(p.img.slice(23), 'base64') : null;
     if (!octets || octets.toString('latin1', 0, 4) !== 'RIFF' || octets.toString('latin1', 8, 12) !== 'WEBP') mal.push(c.id + ':' + id + ' image');
-    if (p.joueur != null && !['peau', 'piece', 'libre'].includes(p.joueur)) mal.push(c.id + ':' + id + ' joueur ' + p.joueur);
-    if (p.joueur === 'libre' && !/^#[0-9a-f]{6}$/.test(p.base)) mal.push(c.id + ':' + id + ' base ' + p.base);
+    if (p.joueur != null && !['peau', 'piece', 'libre', 'cheveux'].includes(p.joueur)) mal.push(c.id + ':' + id + ' joueur ' + p.joueur);
+    if ((p.joueur === 'libre' || p.joueur === 'cheveux') && !/^#[0-9a-f]{6}$/.test(p.base)) mal.push(c.id + ':' + id + ' base ' + p.base);
+    if (c.id === 'cheveux' && p.joueur !== 'cheveux') mal.push(c.id + ':' + id + ' couleur des cheveux ' + p.joueur);
     if (c.id === 'habits' && !Number.isInteger(p.couche)) mal.push(c.id + ':' + id + ' couche ' + p.couche);
     if ('calques' in p) mal.push(c.id + ':' + id + ' calques (ancien décalque)');
   }
 }
 check(!mal.length, 'chaque pièce a son image WebP, sa place autour de sa boîte, sa boîte autour du personnage', mal.slice(0, 8));
 const poids = Object.values(PIECES).reduce((n, cat) => n + Object.values(cat).reduce((m, p) => m + p.img.length, 0), 0);
-check(poids < 520000, 'images des pièces : moins de 520 Ko en tout', poids);
+check(poids < 900000, 'images des pièces : moins de 900 Ko en tout', poids);
 check(!!PIECES.yeux.triste, 'les yeux « triste » existent (il fait la tête avec eux)');
 const total = Object.values(PIECES).reduce((n, cat) => n + Object.keys(cat).length, 0);
-check(total === 72, '72 pièces dessinées, ni plus ni moins que dans la liste', total);
+check(total === 104, '104 pièces dessinées, ni plus ni moins que dans la liste', total);
+check(Object.keys(PIECES.cheveux).length === 16 && Object.keys(PIECES.bouche).length === 17, '16 coiffures, 17 objets dans la bouche (avec la cigarette)');
+check(PIECES_PERSO.map((c) => c.id).join(',') === 'yeux,cheveux,tete,barbe,bouche,oreilles,cou,habits', 'catégories dans l\'ordre des onglets (Cheveux après Yeux)');
+check(Object.values(PIECES.cheveux).every((p) => p.base && hsl(p.base)[2] < 0.3) && pieceColorable('cheveux', 'afro') && optionsPiece('cheveux', 'afro').teinte === 'libre' &&
+  pieceColorable('bouche', 'sucette') && pieceColorable('bouche', 'rose') && !pieceColorable('bouche', 'pipe'),
+  'la couleur des cheveux se choisit (brun sombre d\'origine) ; sucette et rose aussi, pas la pipe');
 check(PIECES.habits.calecon.couche === 0 && PIECES.habits.tshirt.couche < PIECES.habits.jean.couche && PIECES.habits.poncho.couche === 4,
   'couches des habits : caleçon dessous, t-shirt sous la veste, poncho par-dessus tout');
 check(PIECES.habits.calecon.boite[3] > -12, 'caleçon descendu vers les jambes (bas de la pièce sous y = -12)', PIECES.habits.calecon.boite);
@@ -94,7 +104,7 @@ check(rouges.includes('tete:casquette') && rouges.includes('barbe:touffue') && r
 check(PIECES.yeux.fatigue.joueur === 'peau' && PIECES.tete.casquette.joueur === 'piece' && PIECES.habits.jean.joueur === 'libre' && Object.values(PIECES.yeux).every((p) => p.joueur !== 'piece'),
   'yeux : les cernes suivent la couleur du corps (« peau »), les pièces se colorent (« piece »)');
 const chaque = PIECES_PERSO.flatMap((c) => c.pieces.map((x) => [c.id, x]));
-check(chaque.every(([cat, x]) => (x[2] && x[2].teinte) === { piece: 'corps', libre: 'libre' }[PIECES[cat][x[0]].joueur] && (!x[2] || !x[2].base || x[2].base === PIECES[cat][x[0]].base)),
+check(chaque.every(([cat, x]) => (x[2] && x[2].teinte) === { piece: 'corps', libre: 'libre', cheveux: 'libre' }[PIECES[cat][x[0]].joueur] && (!x[2] || !x[2].base || x[2].base === PIECES[cat][x[0]].base)),
   'liste des pièces : options.teinte = exactement les pièces à colorer (« corps » / « libre », même base)');
 
 // Teinte : les rouges du corps prennent la couleur voulue (ombre comprise), le reste ne change pas.
@@ -113,4 +123,13 @@ const brun = recolorer(px(jean, jeanOmbre, rose, noir, blanc), '#8a5a33', 'libre
 const hb = (i) => '#' + [0, 1, 2].map((k) => brun[i * 4 + k].toString(16).padStart(2, '0')).join('');
 check([0x8a, 0x5a, 0x33].every((v, k) => Math.abs(brun[k] - v) <= 2) && brun[4] > brun[6] && brun[4] < 0x8a, 'libre : le bleu du jean devient brun, son ombre un brun plus sombre', [hb(0), hb(1)]);
 check(hb(2) === '#f5cdcb' && hb(3) === '#000000' && hb(4) === '#ffffff', 'libre : le rose du t-shirt dessous, le noir et le blanc ne changent pas', [hb(2), hb(3), hb(4)]);
+// « cheveux » : le brun sombre prend la couleur choisie, le contour reste noir, les perles gardent la leur ; la peau des
+// côtés rasés (rougeâtre) prend la couleur du corps.
+const chev = [0x2e, 0x22, 0x1c, 255], contour = [0x08, 0x05, 0x04, 255], perle = [0xd9, 0x7a, 0x2b, 255], degrade = [0xa8, 0x61, 0x54, 255];
+const hc = (t, i) => '#' + [0, 1, 2].map((k) => t[i * 4 + k].toString(16).padStart(2, '0')).join('');
+const blond = recolorer(px(chev, contour, perle, degrade), '#f2c94c|', 'cheveux', '#2e221c');
+check(hsl(hc(blond, 0))[2] > 0.5 && Math.abs(hsl(hc(blond, 0))[0] - 45) < 8 && hc(blond, 1) === '#080504' && hc(blond, 2) === '#d97a2b' && hc(blond, 3) === '#a86154',
+  'cheveux : le brun devient blond ; contour, perle et peau (corps rouge) inchangés', [hc(blond, 0), hc(blond, 1), hc(blond, 2), hc(blond, 3)]);
+const peauBleue = recolorer(px(chev, contour, degrade), '|#45b8ff', 'cheveux', '#2e221c');
+check(hc(peauBleue, 0) === '#2e221c' && hc(peauBleue, 1) === '#080504' && peauBleue[10] > peauBleue[8], 'cheveux : corps bleu → la peau des côtés rasés bleuit, les cheveux gardent leur couleur', [hc(peauBleue, 0), hc(peauBleue, 2)]);
 done();
