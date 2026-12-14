@@ -161,7 +161,7 @@ run(async () => {
   await page.locator('.logo-wave').click(); await W(900);
   check(/#?\/?$/.test(new URL(page.url()).hash || '/') && (await page.locator('.home-foot').count()) === 1, 'accueil : le logo saute (on reste sur l\'accueil), petit mot en bas');
   const localIds = await page.evaluate(async () => (await import('/js/games/index.js')).LOCAL_GAMES.map((g) => g.id));
-  check(localIds.length === ids.length - 10 && !['quiaecrit', 'danssatete', 'quisuisje', 'punchlines', 'telephone', 'dico', 'menteur', 'foule', 'radeaux', 'course'].some((x) => localIds.includes(x)), `Local : ${localIds.length} jeux, sans les 8 jeux qui n'existent qu'en ligne (dont La course des radeaux) ni les 2 jeux du TV Mode`);
+  check(localIds.length === ids.length - 11 && !['quiaecrit', 'danssatete', 'quisuisje', 'punchlines', 'telephone', 'dico', 'menteur', 'foule', 'radeaux', 'conquete', 'course'].some((x) => localIds.includes(x)), `Local : ${localIds.length} jeux, sans les 9 jeux qui n'existent qu'en ligne (dont La course des radeaux et La conquête) ni les 2 jeux du TV Mode`);
   await page.locator('.mode-card', { hasText: 'Local' }).click(); await W(600);
   check(/#\/local$/.test(page.url()), 'Local : adresse #/local');
   check(!(await page.locator('.chip', { hasText: /En ligne/ }).count()), 'plus de filtre « En ligne »');

@@ -1,0 +1,151 @@
+// La conquête (js/conquete-core.js) : la logique, sans navigateur.
+// Carte selon le nombre, zones de départ, joystick (zone morte, vitesse), traînée hors de sa zone, boucle fermée = terrain
+// pris, sa propre traînée sans danger, traînée coupée par un autre = il perd (territoire effacé), retour 3 s plus tard,
+// joueur parti qui ne revient pas, corps qui se poussent, robots qui prennent du terrain, partie reprise d'une sauvegarde
+// (JSON) qui continue à l'identique, copie de la carte chez un téléphone (cases changées, toute la carte, trou = « sync »).
+import { creerMonde, pas, part, classement, tailleCarte, caseEn, centreX, centreY, changements, carteEntiere, positions,
+  carteDistante, couleursTerritoires, largeurMonde, hauteurMonde, REGLAGES, PALETTE } from '../../js/conquete-core.js';
+import { check, run } from '../lib/check.cjs';
+
+run(async () => {
+  const P = REGLAGES.pas;
+  let g = 4242;
+  const hasard = () => { g = (g * 16807) % 2147483647; return g / 2147483647; };
+  const cmds = {};
+  const cmd = (e) => cmds[e.pid] || { x: 0, y: 0 };
+  const avance = (w, s, go = true) => { for (let n = Math.round(s / P); n > 0; n--) pas(w, P, cmd, go); };
+  const compte = (w, k) => w.own.reduce((a, v) => a + (v === k + 1), 0);
+  const comptesJustes = (w) => w.e.every((e) => e.cnt === compte(w, e.k));
+  const deux = () => creerMonde([{ pid: 'A', nom: 'Alice', couleur: 'vert' }, { pid: 'B', nom: 'Bob', couleur: 'vert' }], 0, { hasard });
+
+  // ---- Carte et départ ----
+  const t2 = tailleCarte(2), t8 = tailleCarte(8), t20 = tailleCarte(20);
+  check(t2.W * t2.H < t8.W * t8.H && t8.W * t8.H < t20.W * t20.H && t20.W * t20.H < 36 ** 3 && Math.abs(t8.W / t8.H - 1.54) < 0.1,
+    'la carte grandit avec le nombre de personnages, au format de la télé', [t2, t8, t20]);
+  let w = deux();
+  const [A, B] = w.e;
+  check(A.cnt === 19 && B.cnt === 19 && comptesJustes(w) && A.vivant && B.vivant, 'départ : une zone de 19 cases chacun', [A.cnt, B.cnt]);
+  check(A.couleur === 'vert' && B.couleur !== 'vert' && PALETTE.includes(B.couleur), 'deux personnages de la même couleur : le 2e prend une autre couleur de territoire', [A.couleur, B.couleur]);
+  check(new Set(couleursTerritoires(Array(20).fill('blanc'))).size === 20, '20 personnages blancs : 20 couleurs de territoire différentes, aucune blanche',
+    couleursTerritoires(Array(4).fill('blanc')));
+  check(Math.hypot(A.x - B.x, A.y - B.y) > 8, 'les zones de départ sont loin l\'une de l\'autre', Math.hypot(A.x - B.x, A.y - B.y));
+  check(caseEn(w.W, w.H, centreX(3, 5), centreY(5)) === 5 * w.W + 3 && caseEn(w.W, w.H, -2, -2) === -1, 'case sous un point (et hors de la carte)');
+
+  // ---- Joystick ----
+  const x0 = A.x;
+  cmds.A = { x: 1, y: 0 };
+  avance(w, 0.5, false);
+  check(A.x === x0, 'avant « Partez ! », personne ne bouge');
+  cmds.A = { x: 0.1, y: 0 };
+  avance(w, 0.5);
+  check(A.x === x0 && A.mv === 0, 'joystick à peine touché (zone morte) : il ne bouge pas');
+  const dir = A.x < largeurMonde(w.W) / 2 ? 1 : -1, dirY = A.y < hauteurMonde(w.H) / 2 ? 1 : -1;
+  cmds.A = { x: dir * 0.3, y: 0 };
+  avance(w, 0.1);
+  const lent = Math.abs(A.x - x0);
+  cmds.A = { x: dir, y: 0 };
+  const x1 = A.x;
+  avance(w, 0.1);
+  const vite = Math.abs(A.x - x1);
+  check(lent > 0 && lent < vite * 0.7 && Math.abs(vite - REGLAGES.vitesse * 0.1) < 0.02, 'joystick à moitié : plus lent ; à fond : la vitesse réglée (≈ 4 cases / s)', [lent, vite]);
+
+  // ---- Traînée et boucle ----
+  const avant = A.cnt;
+  avance(w, 0.6);
+  check(A.trail.length >= 1 && A.trail.every((i) => w.tr[i] === 1 && w.own[i] !== 1) && A.cnt === avant, 'hors de sa zone : il laisse une traînée (cases teintées), son terrain ne change pas', A.trail.length);
+  cmds.A = { x: 0, y: dirY };
+  avance(w, 0.5);
+  // Retour sur ses pas en travers de sa propre traînée : sans danger.
+  cmds.A = { x: dir, y: -dirY };
+  avance(w, 0.3);
+  cmds.A = { x: -dir, y: -dirY * 0.2 };
+  avance(w, 0.25);
+  check(A.vivant && A.morts === 0, 'il recroise sa propre traînée : sans danger');
+  const evAvant = w.evn;
+  cmds.A = { x: -dir, y: 0 };
+  for (let n = 0; n < 200 && A.trail.length; n++) pas(w, P, cmd);
+  const prise = w.ev.find((e) => e.n > evAvant && e.k === 'prise' && e.e === 0);
+  check(!A.trail.length && A.cnt > avant + 3 && prise && prise.gain === A.cnt - avant && !w.tr.includes(1) && comptesJustes(w),
+    'revenu chez lui : la boucle se ferme, traînée et cases entourées sont à lui', [avant, A.cnt, prise]);
+  check(part(w, A) === A.cnt / (w.W * w.H) && classement(w)[0] === A, 'part de la carte et classement');
+
+  // ---- Coupé par un autre ----
+  cmds.A = { x: dir, y: 0 };
+  for (let n = 0; n < 200 && A.trail.length < 3; n++) pas(w, P, cmd);
+  const cible = A.trail[0], rC = (cible / w.W) | 0;
+  B.x = centreX(cible - rC * w.W, rC); B.y = centreY(rC);
+  cmds.A = { x: 0, y: 0 };
+  const evCoupe = w.evn;
+  pas(w, P, cmd);
+  const perdu = w.ev.find((e) => e.n > evCoupe && e.k === 'perdu');
+  check(!A.vivant && perdu && perdu.e === 0 && perdu.par === 1 && perdu.comment === 'coupe' && A.cnt === 0 && !w.own.includes(1) && !w.tr.includes(1) && A.morts === 1,
+    'Bob marche sur la traînée d\'Alice : elle perd, son terrain et sa traînée disparaissent', perdu);
+  check(B.vivant && comptesJustes(w), 'Bob, lui, continue');
+  avance(w, REGLAGES.retour - 0.2);
+  check(!A.vivant, 'pas de retour avant 3 s');
+  avance(w, 0.3);
+  check(A.vivant && A.cnt > 10 && A.trail.length === 0 && w.ev.some((e) => e.k === 'retour' && e.e === 0 && e.n > perdu.n), 'elle revient 3 s plus tard sur une petite zone neuve', A.cnt);
+
+  // ---- Joueur parti : il ne revient pas tant qu'il n'est pas là ----
+  // Bob sort de sa zone (traînée), puis quitte la partie ; Alice marche sur sa traînée.
+  cmds.B = { x: B.x < largeurMonde(w.W) / 2 ? 1 : -1, y: 0 };
+  for (let n = 0; n < 300 && B.trail.length < 2; n++) pas(w, P, cmd);
+  cmds.B = { x: 0, y: 0 };
+  B.absent = true;
+  const cB = B.trail[0], rcB = (cB / w.W) | 0;
+  A.x = centreX(cB - rcB * w.W, rcB); A.y = centreY(rcB);
+  pas(w, P, cmd);
+  avance(w, REGLAGES.retour + 1);
+  check(!B.vivant && B.morts === 1, 'joueur parti qui perd : il ne revient pas tant qu\'il n\'est pas là');
+  B.absent = false;
+  avance(w, 0.1);
+  check(B.vivant, 'revenu dans la partie : il réapparaît');
+
+  // ---- Corps contre corps ----
+  w = deux();
+  const [C, D] = w.e;
+  D.x = C.x + 0.3; D.y = C.y;
+  pas(w, P, () => ({ x: 0, y: 0 }));
+  check(Math.hypot(D.x - C.x, D.y - C.y) >= REGLAGES.rayon * 2 - 1e-6 && C.vivant && D.vivant, 'deux personnages l\'un sur l\'autre : ils se poussent', Math.hypot(D.x - C.x, D.y - C.y));
+
+  // ---- Robots : partie de 2 min, et copie de la carte chez un téléphone ----
+  w = creerMonde([], 4, { hasard });
+  const tel = carteDistante();
+  check(tel.recevoir({ a: 0, b: 1, d: '' }) === 'sync', 'téléphone sans carte : il redemande toute la carte');
+  check(tel.recevoir({ W: w.W, H: w.H, b: w.jv, full: carteEntiere(w) }) === 'ok', 'toute la carte reçue');
+  let vu = w.jv, ok = true, n = 0, max = 0, sauve = null;
+  for (let i = 0; i < 120 * 60; i++) {
+    pas(w, P, cmd);
+    if (i === 60 * 60) sauve = JSON.stringify(w);
+    if (i % 3 === 0 && w.jv !== vu) {
+      const d = changements(w, vu);
+      if (d == null) { ok = ok && tel.recevoir({ W: w.W, H: w.H, b: w.jv, full: carteEntiere(w) }) === 'ok'; } else ok = ok && tel.recevoir({ a: vu, b: w.jv, d }) === 'ok';
+      vu = w.jv; n++;
+    }
+    if (i % 600 === 0) max = Math.max(max, ...w.e.map((e) => part(w, e)));
+  }
+  if (w.jv !== vu) { const d = changements(w, vu); ok = ok && (d == null ? tel.recevoir({ W: w.W, H: w.H, b: w.jv, full: carteEntiere(w) }) : tel.recevoir({ a: vu, b: w.jv, d })) === 'ok'; }
+  max = Math.max(max, ...w.e.map((e) => part(w, e)));
+  const morts = w.e.reduce((a, e) => a + e.morts, 0), prises = w.e.reduce((a, e) => a + e.prises, 0);
+  check(prises > 8 && max > 0.08 && comptesJustes(w), '4 robots pendant 2 min : ils prennent du terrain (boucles fermées)', { prises, max: Math.round(max * 100), morts });
+  const copie = tel.monde(0);
+  check(ok && n > 100 && copie.own.join() === w.own.join() && copie.tr.join() === w.tr.join() && tel.version === w.jv,
+    'téléphone : la carte recopiée par les cases changées est exactement celle de l\'hôte', { ok, n });
+  check(tel.recevoir({ a: w.jv - 5, b: w.jv + 1, d: '' }) === 'sync', 'des changements manquent (trou) : le téléphone redemande la carte');
+  check(changements(w, w.jb - 1) === null, 'changements trop anciens (journal raccourci) : toute la carte sera renvoyée');
+
+  // ---- Positions lissées ----
+  const pos = positions(w);
+  const tel2 = carteDistante();
+  tel2.recevoir({ W: w.W, H: w.H, b: w.jv, full: carteEntiere(w) });
+  tel2.positions({ t: 10, v: w.jv, e: pos.map((v, i) => (i % 4 === 1 ? 1000 : v)) }, 10.05);
+  tel2.positions({ t: 10.1, v: w.jv, e: pos.map((v, i) => (i % 4 === 1 ? 1100 : v)) }, 10.15);
+  const m = tel2.monde(10.15 + 0.05);
+  check(m.e.length === w.e.length && m.e[0].x > 10 && m.e[0].x < 11, 'positions reçues : le téléphone glisse entre deux paquets (sans à-coups)', m.e[0]);
+
+  // ---- Partie reprise (sauvegarde JSON) : elle continue à l'identique ----
+  const w1 = JSON.parse(sauve), w2 = JSON.parse(sauve);
+  for (let i = 0; i < 30 * 60; i++) { pas(w1, P, cmd); pas(w2, P, cmd); }
+  check(w1.own.join() === w2.own.join() && JSON.stringify(positions(w1)) === JSON.stringify(positions(w2)) && comptesJustes(w1),
+    'partie reprise d\'une sauvegarde : le hasard est dans le monde, elle continue pareil');
+});

@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '4bb3571138';
+const VERSION = 'cb6087317c';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-81b0d7a052';
@@ -11,7 +11,7 @@ const ASSETS = {
   "./css/jeux.css": "b056534945eda4e3",
   "./css/radeau.css": "f0fb3913b0287db6",
   "./css/style.css": "3241eb0014870449",
-  "./css/tele.css": "8ce52625b0cbc504",
+  "./css/tele.css": "733799ef7ff9767b",
   "./fonts/OFL.txt": "9bbd4f5f107895d5",
   "./fonts/fredoka-600.woff2": "b62f2898de150f01",
   "./fonts/fredoka-700.woff2": "ee61b48acab42fcf",
@@ -115,7 +115,7 @@ const ASSETS = {
   "./js/online/bonmot.js": "7b4b4a6b7ec69412",
   "./js/online/cartes.js": "1636a2c7bbbc61d1",
   "./js/online/catalogue.js": "2bc2e459fec94d94",
-  "./js/online/conquete.js": "fdba444484480282",
+  "./js/online/conquete.js": "bcdc73912b331ad7",
   "./js/online/course.js": "8e9da46d0a16c507",
   "./js/online/dessin.js": "5d399e7f0218419b",
   "./js/online/equipes.js": "da932cb1256d8ae0",

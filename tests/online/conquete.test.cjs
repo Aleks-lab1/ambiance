@@ -1,0 +1,148 @@
+// La conquête (TV Mode et Online, js/online/conquete.js + js/conquete-core.js + js/conquete-art.js) :
+// 1. sur l'écran télé simulé (tests/lib/tv-sim.cjs, la télé fait tourner la partie) : compte à rebours, toute la carte,
+//    classement (joueurs et robots), joystick d'un joueur, message plus ancien ignoré, chrono, victoire à 40 %, podium,
+//    points du salon ;
+// 2. sur les téléphones en ligne, sans télé (tests/lib/mp.cjs, A = l'hôte) : manette plein écran sans bouton (joystick
+//    sur tout l'écran, en 2D, debout ou couché), la carte derrière (l'hôte lit sa partie, les autres la reçoivent : flux des
+//    positions, cases changées), copie exacte de la carte, carte redemandée après un trou, traînée coupée (messages,
+//    personnage qui fait la tête), retour, clavier, fin et podium.
+// Avec SHOTS=1 : captures dans tests/out/.
+const path = require('path');
+const fs = require('fs');
+const { tvSim } = require('../lib/tv-sim.cjs');
+const { mp } = require('../lib/mp.cjs');
+const { check, run } = require('../lib/check.cjs');
+
+const W = (ms) => new Promise((r) => setTimeout(r, ms));
+// Donne `part` de la carte au personnage k (cases libres prises directement dans le monde de l'hôte).
+const donner = ([k, part]) => {
+  const w = (window.__tv || window.__h).s.world;
+  let besoin = Math.ceil(w.W * w.H * part) - w.e[k].cnt;
+  for (let i = 0; i < w.own.length && besoin > 0; i++) if (!w.own[i] && !w.tr[i]) { w.own[i] = k + 1; w.e[k].cnt++; besoin--; }
+};
+
+run(async () => {
+  // ---------- 1. Télé (TV Mode) ----------
+  const t = await tvSim();
+  await t.load('/js/online/conquete.js', 'conqueteOnline', { bots: 2 }, 3);
+  await W(400);
+  const txt0 = await t.txt();
+  check(/Le premier à 40 % de la carte gagne/.test(txt0) && await t.page.locator('.cq-tv-liste li').count() === 5 && /Bip/.test(txt0) && /Zorg/.test(txt0),
+    'télé : le but, le classement des 3 joueurs et des 2 robots', txt0);
+  check((await t.get(() => window.__tv.s.phase)) === 'ready', 'télé : compte à rebours avant de partir');
+  for (let k = 0; k < 30 && (await t.get(() => window.__tv.s.phase)) !== 'jeu'; k++) await W(200);
+  check((await t.get(() => window.__tv.s.phase)) === 'jeu', '« Partez ! » : la partie commence');
+  const avant = await t.get(() => window.__tv.s.world.e[1].x);
+  await t.act('B', { type: 'c', x: 1, y: 0, q: 10 });
+  await W(500);
+  const bouge = await t.get(() => window.__tv.s.world.e[1].x);
+  await t.act('B', { type: 'c', x: -1, y: 0, q: 5 });
+  check(Math.abs(bouge - avant) > 1.5 && (await t.get(() => window.__tv.s.input.B.x)) === 1, 'joystick de Bob : son personnage avance ; un message plus ancien (désordre) est ignoré', [avant, bouge]);
+  await t.act('B', { type: 'c', x: 0, y: 0, q: 11 });
+  const carteTv = await t.get(() => document.querySelector('.cq-tv-carte').__conquete());
+  check(carteTv.carte.images > 10 && carteTv.carte.cache && carteTv.carte.persos === 5 && carteTv.carte.suit === -1, 'télé : toute la carte dessinée à chaque image, avec les 5 personnages', carteTv.carte);
+  check(/0:0\d/.test(await t.page.locator('.cq-tv-chrono').innerText()), 'télé : le chrono tourne');
+  check(await t.fits(), 'télé : tout tient dans l\'écran');
+  await t.shot('conquete-jeu');
+  await t.get(donner, [0, 0.4]);
+  await W(400);
+  check((await t.get(() => window.__tv.s.phase)) === 'fin' && /Alice conquiert 40 % de la carte/.test(await t.txt()), 'Alice atteint 40 % : elle gagne', await t.txt());
+  for (let k = 0; k < 20 && (await t.get(() => window.__tv.s.phase)) !== 'end'; k++) await W(200);
+  await W(300);
+  const fin = await t.get(() => ({ phase: window.__tv.s.phase, res: window.__tv.s.results, scores: window.__tv.room.players.map((p) => p.score) }));
+  check(fin.phase === 'end' && fin.res[0].k === 0 && fin.res[0].pct >= 40 && fin.scores[0] === 3 && /Fin de la conquête/.test(await t.txt()),
+    'fin : podium à la télé, 3 points pour Alice', fin);
+  check(!(await t.state()).log.length && !t.errors.length, 'télé : aucune erreur', [(await t.state()).log, t.errors]);
+  await t.shot('conquete-fin');
+  await t.browser.close();
+
+  // ---------- 2. Téléphones en ligne (sans télé) ----------
+  const m = await mp('/js/online/conquete.js', 'conqueteOnline', {}, 3);
+  const M = (fn, arg) => m.page.evaluate(fn, arg);
+  // Chaque joueur a sa colonne : `contain: layout` y garde la manette (position: fixed), comme un vrai téléphone.
+  await m.page.addStyleTag({ content: '#app > div { min-height: 100dvh; box-sizing: border-box; } .screen.game-screen { contain: layout; }' });
+  await m.page.setViewportSize({ width: 1500, height: 700 });
+  await W(300);
+  check((await m.state()).phase === 'ready' && /Sors de ta zone/.test(await m.txt('B')), 'téléphone : avant le départ, ce qu\'il faut faire', await m.txt('B'));
+  const couvre = await m.at('B').evaluate((col) => {
+    const mt = col.querySelector('.mt'), a = col.getBoundingClientRect(), b = mt.getBoundingClientRect();
+    return !mt.classList.contains('hidden') && Math.abs(a.width - b.width) < 3 && Math.abs(a.height - b.height) < 3 && mt.classList.contains('sans-bouton');
+  });
+  check(couvre && !(await m.at('B').locator('.mt-bouton').isVisible()), 'manette : elle couvre tout l\'écran, sans bouton (le joystick a toute la place)');
+  for (let k = 0; k < 30 && (await m.state()).phase !== 'jeu'; k++) await W(200);
+  await W(500);
+  check(/\d+(,\d)? % · \d(er|e)/.test(await m.at('B').locator('.mt-chip').innerText()) && /But : 40 %/.test(await m.at('B').locator('.mt-chip').innerText()), 'pastille : sa part de la carte, son rang, le but', await m.at('B').locator('.mt-chip').innerText());
+  check(await m.at('B').locator('.cq-top li').count() === 3 && await m.at('B').locator('.cq-top li.moi').count() === 1, 'classement en haut à droite (sa ligne en couleur)');
+  const vA = await M(() => document.querySelector('#v-A .cq-vue').__conquete()), vB = await M(() => document.querySelector('#v-B .cq-vue').__conquete());
+  check(vA.local && vA.carte.images > 10 && vA.carte.suit === 0 && !vA.carte.cache, 'l\'hôte (Alice) dessine sa partie lui-même, la caméra suit son personnage', vA);
+  check(!vB.local && vB.distante.plein >= 1 && vB.distante.snaps > 3 && vB.carte.suit === 1 && vB.carte.images > 10, 'Bob reçoit la carte et les positions, sa caméra suit son personnage', vB);
+  const flux = await M(() => window.__h.flux);
+  check(!flux.A && flux.B > 8 && flux.C > 8, 'positions : 20 fois par seconde aux autres téléphones, rien à l\'hôte', flux);
+  // Joystick à la souris sur la colonne de Bob : en 2D (haut à droite), puis lâché.
+  const zone = await m.at('B').locator('.mt-gauche').boundingBox();
+  const px = zone.x + zone.width * 0.5, py = zone.y + zone.height * 0.5;
+  const xB0 = await M(() => window.__h.s.world.e[1].x);
+  await m.page.mouse.move(px, py); await m.page.mouse.down(); await W(80);
+  await m.page.mouse.move(px + 60, py - 60, { steps: 4 }); await W(600);
+  const inB = await M(() => window.__h.s.input.B);
+  await m.page.mouse.up(); await W(250);
+  const inB2 = await M(() => window.__h.s.input.B);
+  const xB1 = await M(() => window.__h.s.world.e[1].x);
+  check(inB.x > 0.5 && inB.y < -0.5 && inB2.x === 0 && inB2.y === 0 && xB1 - xB0 > 1, 'joystick : en diagonale (haut à droite), le personnage avance ; lâché, il s\'arrête', [inB, inB2, xB1 - xB0]);
+  // Debout : pas de « Tourne ton téléphone », la manette reste.
+  await m.page.setViewportSize({ width: 900, height: 1100 }); await W(300);
+  check(!(await m.at('B').locator('.mt-tourne').isVisible()) && !(await m.at('B').locator('.mt').evaluate((e) => e.classList.contains('hidden'))), 'téléphone debout : on joue aussi (pas de « Tourne ton téléphone »)');
+  await m.page.setViewportSize({ width: 1500, height: 700 }); await W(300);
+  // Clavier : flèche du haut (2D).
+  await m.page.keyboard.down('ArrowUp'); await W(200);
+  const kA = await M(() => window.__h.s.input.A);
+  await m.page.keyboard.up('ArrowUp'); await W(200);
+  check(kA && kA.y === -1 && kA.x === 0 && (await M(() => window.__h.s.input.A.y)) === 0, 'clavier : flèche du haut tenue puis lâchée', kA);
+  // Copie de la carte chez Bob : exactement celle de l'hôte (personne ne bouge).
+  await W(500);
+  const copie = await M(() => {
+    const w = window.__h.s.world;
+    return { hote: w.own.join('') + '|' + w.tr.join(''), bob: document.querySelector('#v-B .cq-vue').__conquete().copie };
+  });
+  check(copie.bob === copie.hote, 'la carte de Bob est exactement celle de l\'hôte');
+  // Un trou dans les cases changées : Bob redemande toute la carte.
+  const plein0 = (await M(() => document.querySelector('#v-B .cq-vue').__conquete())).distante.plein;
+  await M(() => window.__h.views.B.onMessage({ t: 'cq-g', gid: window.__h.s.gid, a: -5, b: 3, d: '' }));
+  await W(400);
+  const plein1 = (await M(() => document.querySelector('#v-B .cq-vue').__conquete())).distante.plein;
+  check(plein1 === plein0 + 1, 'cases changées qui manquent : Bob redemande la carte et la reçoit en entier', [plein0, plein1]);
+
+  // Traînée coupée : Alice sort de sa zone, Bob est posé sur sa traînée.
+  const sens = await M(() => { const w = window.__h.s.world, e = w.e[0]; return e.x < w.W * 0.87 ? 1 : -1; });
+  await M((s) => window.__h.G.action(window.__h.room, window.__h.s, 'A', { type: 'c', x: s, y: 0, q: Date.now() + 1e5 }), sens);
+  for (let k = 0; k < 20 && (await M(() => window.__h.s.world.e[0].trail.length)) < 3; k++) await W(100);
+  await M(() => window.__h.G.action(window.__h.room, window.__h.s, 'A', { type: 'c', x: 0, y: 0, q: Date.now() + 2e5 }));
+  await M(async () => {
+    const K = await import('/js/conquete-core.js');
+    const w = window.__h.s.world, i = w.e[0].trail[0], r = (i / w.W) | 0;
+    w.e[1].x = K.centreX(i - r * w.W, r); w.e[1].y = K.centreY(r);
+  });
+  await W(400);
+  const coupe = await M(() => ({ vivant: window.__h.s.world.e[0].vivant, oups: window.__h.room.players[0].oups || 0 }));
+  const msgA = await m.at('A').locator('.mt-msg').innerText(), msgB = await m.at('B').locator('.mt-msg').innerText();
+  check(!coupe.vivant && coupe.oups === 1 && /Bob a coupé ta traînée/.test(msgA) && /Tu as coupé Alice/.test(msgB),
+    'Bob marche sur la traînée d\'Alice : elle perd (son personnage fait la tête), chacun a son message', { coupe, msgA, msgB });
+  await W(3300);
+  check(await M(() => window.__h.s.world.e[0].vivant && window.__h.s.world.e[0].cnt > 10), 'Alice revient 3 s plus tard sur une petite zone neuve');
+  if (process.env.SHOTS) {
+    const dir = path.join(__dirname, '..', 'out'); fs.mkdirSync(dir, { recursive: true });
+    await m.page.screenshot({ path: path.join(dir, 'conquete-telephones.png') });
+  }
+  check(!/\p{Extended_Pictographic}/u.test(await m.txt('A') + await m.txt('B')), 'aucun emoji affiché (icônes)', await m.txt('B'));
+
+  // Fin : Bob atteint 40 %.
+  await M(donner, [1, 0.4]);
+  for (let k = 0; k < 30 && (await m.state()).phase !== 'end'; k++) await W(200);
+  await W(400);
+  const scores = await M(() => window.__h.room.players.map((p) => p.score));
+  check((await m.state()).phase === 'end' && /Fin de la conquête/.test(await m.txt('A')) && /Fin de la conquête/.test(await m.txt('C')) && scores[1] === 3,
+    'fin : podium sur tous les téléphones, 3 points pour Bob', scores);
+  check(await m.page.locator('.mt:not(.hidden)').count() === 0 && !(await M(() => document.documentElement.classList.contains('manette-on'))), 'fin : la manette disparaît');
+  check(!(await m.state()).log.length && !m.errors.length, 'téléphones : aucune erreur', [(await m.state()).log, m.errors]);
+  await m.browser.close();
+});

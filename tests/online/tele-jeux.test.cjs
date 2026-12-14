@@ -167,7 +167,7 @@ const GAMES = [
     for (const [p, x] of [['A', 'Chat'], ['B', 'chats'], ['C', 'Chien']]) await t.act(p, { type: 'answer', v: x });
     await see('groupes', /Chat/, '.tv-group.many');
   }],
-  ['/js/online/bonmot.js', 'default', {}, 3, async (t, see) => {
+  ['/js/online/bonmot.js', 'default', { pos: 'start' }, 3, async (t, see) => { // lettres au début (par défaut « Mélangé » : place tirée au hasard)
     await W(7000);
     const cur = await t.get(() => window.__tv.s.order[window.__tv.s.turn % window.__tv.s.order.length]);
     // Le mot s'écrit en direct dans le grand cadre, après la tuile de bois de la lettre imposée.
@@ -244,6 +244,12 @@ const GAMES = [
     await W(4000);
     await see('course', /\d:\d\d/, '.rdx-tv:not(.hidden) canvas.rdx-cv'); // chrono de la course
     check(await t.page.locator('.rdx-tv-eq.hidden').count() === 1, 'radeaux (course) : les équipes laissent la place aux colonnes');
+  }],
+  // La conquête (TV Mode ou en ligne, temps réel) : toute la carte et le classement ; partie complète dans online/conquete.test.cjs.
+  ['/js/online/conquete.js', 'conqueteOnline', { bots: 2 }, 3, async (t, see) => {
+    await see('compte à rebours', /Le premier à 40 % de la carte gagne/, '.cq-tv-carte canvas');
+    await W(3800);
+    await see('partez', /\d:\d\d/, '.cq-tv-liste li');
   }],
   // La Grande Course (TV Mode seulement, temps réel) : un couloir par joueur ; partie complète dans online/course.test.cjs.
   ['/js/online/course.js', 'courseOnline', { rounds: 1 }, 3, async (t, see) => {

@@ -589,7 +589,8 @@ html.manette-on, html.manette-on body { overflow: hidden; overscroll-behavior: n
 /* Touches en 2D, en croix comme sur un clavier, à droite du joystick (au-dessus, elles cachaient le personnage) */
 @media (hover: hover) and (pointer: fine) {
   .mt.mt-2d .mt-touches { display: grid; grid-template-columns: repeat(3, auto); gap: 4px; left: calc(100% + 12px); bottom: 0; transform: none; }
-  .mt.mt-2d .mt-touches .mt-k-h { grid-column: 2; }
+  .mt.mt-2d .mt-touches .mt-k-h { grid-column: 2; grid-row: 1; }
+  .mt.mt-2d .mt-touches kbd:not(.mt-k-h) { grid-row: 2; }
 }
 /* Télé : une colonne par radeau (le classement de côté est caché : toute la largeur pour les colonnes). */
 .tv-main:has(.rdx-tv-root) { grid-template-columns: minmax(0, 1fr); }

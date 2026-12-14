@@ -166,6 +166,10 @@ export const conqueteOnline = {
     return change;
   },
 
+  // Partie reprise (js/online/save.js) : les commandes en cours sont oubliées (leur numéro d'envoi `q` vient de l'horloge
+  // du téléphone et serait décalé par shiftTimes), et chacun reçoit de nouveau toute la carte.
+  restore(room, s) { s.input = {}; s.envoye = {}; },
+
   onJoin(room, s, pid) {
     if (!s.world || s.phase === 'end') return;
     const e = entiteDe(s, pid);
@@ -276,7 +280,10 @@ export const conqueteOnline = {
     };
     raf = requestAnimationFrame(boucle);
     /** Pour les tests : ce que dessine le téléphone. */
-    carteBox.__conquete = () => ({ local: !!(g.partieLocale && g.partieLocale()), distante: distante.etat(), carte: carte.etat() });
+    carteBox.__conquete = () => {
+      const c = distante.pret ? distante.monde(performance.now() / 1000) : null;
+      return { local: !!(g.partieLocale && g.partieLocale()), distante: distante.etat(), carte: carte.etat(), copie: c ? c.own.join('') + '|' + c.tr.join('') : null };
+    };
 
     function compteARebours() {
       if (!view || view.phase !== 'ready') return;
