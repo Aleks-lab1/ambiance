@@ -101,7 +101,7 @@ run(async () => {
   await host.locator('.modal .btn', { hasText: /Retour au salon/ }).click(); await host.waitForTimeout(500);
   await host.locator('.toggle-row', { hasText: 'Mode sans parler' }).click(); await host.waitForTimeout(600);
   const silentPicks = await uniq(host);
-  check(silentPicks === picks - 15 && !(await host.locator('.sal-jeux .pick-tile', { hasText: 'Sur le front' }).count()), 'sans parler : 15 jeux cachés dans le salon', [picks, silentPicks]);
+  check(silentPicks === picks - 12 && !(await host.locator('.sal-jeux .pick-tile', { hasText: 'Sur le front' }).count()), 'sans parler : 12 jeux cachés dans le salon', [picks, silentPicks]);
   await c1.waitForFunction(() => /Mode sans parler/.test(document.body.innerText), null, { timeout: 10000 });
   check(true, 'les joueurs voient que le mode sans parler est activé');
   await host.evaluate(() => window.scrollTo(0, document.querySelector('.silent-box').getBoundingClientRect().top + window.scrollY - 80));

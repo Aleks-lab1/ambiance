@@ -1,4 +1,4 @@
-// Mode « Sans parler » : versions écrites d'Undercover, Qui suis-je, Mots interdits, Et si, Confidences,
+// Mode « Sans parler » : versions écrites d'Undercover, Qui suis-je, Mots interdits, Et si,
 // Histoire folle et Loup-garou (réglage `silent: true`), avec des joueurs simulés.
 const { mp } = require('../lib/mp.cjs');
 const { shot } = require('../lib/pw-helper.cjs');
@@ -89,18 +89,6 @@ run(async () => {
   s = await S(t);
   check(s.phase === 'card' && s.who !== who0 && !Object.keys(s.ans).length, 'carte suivante, réponses remises à zéro');
   await clean(t, 'Et si'); await t.browser.close();
-
-  console.log('Confidences, sans parler');
-  t = await mp('/js/online/cartes.js', 'confidencesOnline', { silent: true }, 3);
-  s = await S(t);
-  const des = s.who;
-  await t.at(des).locator('form.chat-form .input').fill('Mon secret'); await t.at(des).locator('form.chat-form button').click(); await W(150);
-  check((await t.txt(des)).includes('Ta réponse') && (await S(t)).phase === 'card', 'réponse du joueur désigné enregistrée');
-  await t.at(des).getByRole('button', { name: /Voir les réponses/ }).click(); await W(150);
-  s = await S(t);
-  const other = ['A', 'B', 'C'].find((p) => p !== des);
-  check(s.phase === 'answers' && (await t.txt(other)).includes('Mon secret'), 'les réponses s\'affichent chez tout le monde, sans vote');
-  await clean(t, 'Confidences'); await t.browser.close();
 
   console.log('Mots interdits, sans parler');
   t = await mp('/js/online/equipes.js', 'eqMI', { silent: true, time: 60, turns: 1 }, 4);

@@ -633,16 +633,6 @@ canvas.confetti.out { opacity: 0; }
 .tel-tv-end { align-items: center; text-align: center; }
 .tel-tv-end h2 { font-size: 2.2em; margin: 0; }
 
-/* ---------- Bingo ---------- */
-.bingo-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
-.bingo-cell { aspect-ratio: 1; border: 0; border-radius: 10px; background: var(--card); color: var(--text); font-size: clamp(8.5px, 2.35vw, 12px); font-weight: 700; line-height: 1.15; padding: 4px; overflow: hidden; display: flex; align-items: center; justify-content: center; text-align: center; hyphens: auto; word-break: break-word; }
-.bingo-cell.on { background: linear-gradient(135deg, #fc466b, #3f5efb); color: #fff; }
-.bingo-cell.hl { box-shadow: inset 0 0 0 3px #ffd23f; }
-.bingo-cell.free { background: #ffd23f; color: #3a2a00; }
-.bingo-cell.stamp { animation: stamp .35s cubic-bezier(.3, 1.4, .5, 1); }
-@keyframes stamp { 0% { transform: scale(1.45) rotate(-8deg); opacity: .4; } 100% { transform: none; opacity: 1; } }
-.bingo-feed { background: var(--card); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--line); animation: cardin .35s ease; }
-.bingo-feed.full { border-color: #ffd23f; }
 
 /* ---------- Menteur (dés) ---------- */
 .die.md { width: 56px; height: 56px; padding: 8px; gap: 3px; border-radius: 13px; }
@@ -1694,9 +1684,6 @@ html.lite .pe-contenu.entre .pe-piece, html.lite .pe-contenu.entre .pe-coul, htm
   .jeu-cote:not(.seul) > .jeu-side .scoreboard { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
   /* Plateaux à côté des résultats : ils peuvent prendre toute la hauteur. */
   .jeu-cote:not(.seul) .wheel-wrap, .jeu-cote:not(.seul) .bt-ring { width: min(100%, 440px, max(220px, calc(var(--vh) - 200px))); }
-  /* Bingo : grille sur toute la colonne, cases plus larges que hautes (le texte y tient). */
-  .jeu-cote:not(.seul) .bingo-grid { width: 100%; grid-auto-rows: max(58px, calc((var(--vh) - 250px) / 5)); }
-  .jeu-cote:not(.seul) .bingo-cell { aspect-ratio: auto; font-size: clamp(11px, 1.05vw, 15px); }
 }
 /* Plateaux bornés par la hauteur de l'écran (ils gardent leur taille d'avant sur un téléphone assez haut). */
 .wheel-wrap { width: min(84vw, 380px, max(200px, calc(var(--vh) - 330px))); }
@@ -1705,7 +1692,6 @@ html.lite .pe-contenu.entre .pe-piece, html.lite .pe-contenu.entre .pe-coul, htm
 .c4 { width: min(94vw, 430px, max(240px, calc((var(--vh) - 250px) / 1.12))); }
 .bn-grid { width: min(92vw, 380px, max(220px, calc(var(--vh) - 330px))); }
 .playing-card { width: min(62vw, 240px, max(130px, calc((var(--vh) - 340px) * 5 / 7))); }
-.bingo-grid { width: min(100%, max(280px, calc(var(--vh) - 230px))); margin: 0 auto; }
 .mm-row { width: min(calc(var(--n) * 58px), 92vw, max(calc(var(--n) * 34px), calc((var(--vh) - 340px) / 6 * var(--n)))); }
 /* Memory sur un écran couché : plus de colonnes, 2 ou 3 rangées de cartes. */
 .pb-cats { display: contents; } /* Petit bac : une catégorie sous l'autre sur un téléphone, côte à côte sur grand écran */

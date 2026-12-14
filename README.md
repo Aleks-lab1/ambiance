@@ -1,6 +1,6 @@
 # 🎉 Ambiance — jeux de soirée (PWA)
 
-Une application web installable (PWA) avec **64 jeux de soirée** en français, **tous jouables en ligne, chacun sur son téléphone** (ou sur un seul téléphone qu'on se passe).
+Une application web installable (PWA) avec **60 jeux de soirée** en français, **tous jouables en ligne, chacun sur son téléphone** (ou sur un seul téléphone qu'on se passe).
 Aucun framework, aucune étape de build : ce sont des fichiers statiques à héberger n'importe où.
 
 ## L'accueil : 3 modes
@@ -41,7 +41,7 @@ Dans les jeux où un seul joueur agit à la fois (Et si…, La Bouteille, Le Roi
 | ✅ | **Vrai ou faux** | Plus de 200 affirmations étonnantes (« Les pieuvres ont trois cœurs ») avec explication. |
 | 🧮 | **Calcul express** | Calcul mental chronométré, 3 niveaux. |
 | 🤝 | **À l'unisson** | Tout le monde doit écrire la même réponse que les autres. Aussi sur un seul téléphone. |
-| 🚫 🤸 🎵 🎭 | **Jeux en équipes** | Mots interdits, Mime express, Fredonne !, Dis-le comme… : le mot s'affiche sur le téléphone de celui qui fait deviner, l'équipe adverse surveille sur le sien. |
+| 🚫 🤸 | **Jeux en équipes** | Mots interdits, Mime express : le mot s'affiche sur le téléphone de celui qui fait deviner, l'équipe adverse surveille sur le sien. |
 | 🔤 | **Petit bac** | Chacun écrit sur son téléphone, points comptés automatiquement (2 si unique, 1 si partagé), l'hôte peut refuser une réponse. |
 | 💣 | **Patate chaude** | La bombe passe de téléphone en téléphone. |
 | ⚡ | **Réflexes** | Le plus rapide quand l'écran passe au vert (version à plusieurs du Duel). |
@@ -58,9 +58,8 @@ Dans les jeux où un seul joueur agit à la fois (Et si…, La Bouteille, Le Roi
 | 🎭 | **Qui suis-je ?** | Tout le monde voit ton identité secrète… sauf toi. |
 | ✂️ | **Chifoumi** | Pierre, feuille, ciseaux, chacun contre tous. Seul : contre le téléphone. |
 | 🚢 🧩 🎲 | **Bataille navale, Memory, Yam's** | Jeux de plateau : en ligne, ou sur un seul téléphone (contre le téléphone, ou chacun son tour). |
-| 🎱 | **Bingo de soirée** | Chacun sa grille de situations ; tout le monde est prévenu à chaque BINGO. |
 | 🤔 💯 👉 🗣️ | **Votes** | Tu préfères, C'est un 10 mais… (moyenne des notes), Qui de nous (vote secret), Opinions impopulaires. |
-| 🌀 💬 💪 🎯 | **Et si…, Confidences, Cap ou pas cap, Action ou vérité** | La carte s'affiche sur tous les téléphones ; le joueur désigné (ou l'hôte) agit, les autres regardent. Défi relevé : +1 point. |
+| 🌀 💪 🎯 | **Et si…, Cap ou pas cap, Action ou vérité** | La carte s'affiche sur tous les téléphones ; le joueur désigné (ou l'hôte) agit, les autres regardent. Défi relevé : +1 point. |
 | 🍾 🎡 | **La Bouteille, La roue des gages** | Elles tournent sur tous les téléphones en même temps, chacun son tour. |
 | 👑 🃏 🚌 | **Le Roi, Plus ou moins, Le Bus** | Chacun son tour pioche ou devine sur son téléphone, les autres suivent la partie. |
 | 🎩 | **Le Chapeau** | 3 manches par équipes ; les noms s'affichent chez celui qui fait deviner. |
@@ -74,16 +73,15 @@ Dans les jeux où un seul joueur agit à la fois (Et si…, La Bouteille, Le Roi
 
 Pour jouer à distance (sans appel) ou en silence. Il s'active d'un geste avec le **petit bouton rond à la bulle barrée**, en haut de l'accueil à côté de la roue ⚙️ (et en haut de l'écran « Local »), dans les **Réglages** ou dans le **salon en ligne** (le chef 👑 le choisit pour tout le monde, la télé l'affiche aussi), et se désactive de la même façon (ou par le bandeau de l'accueil).
 
-- **15 jeux sont cachés**, car la voix ou le fait d'être ensemble est tout le jeu : Sur le front, Ni oui ni non, Fredonne !, Dis-le comme…, Mime express, Le Chapeau, Patate chaude, 3 en 5 secondes, Pour ou contre, Le Roi, La Bouteille, La roue des gages, Cap ou pas cap ?, Action ou vérité, Bingo de soirée.
-- **7 jeux passent en version écrite** (en ligne) :
+- **12 jeux sont cachés**, car la voix ou le fait d'être ensemble est tout le jeu : Sur le front, Ni oui ni non, Mime express, Le Chapeau, Patate chaude, 3 en 5 secondes, Pour ou contre, Le Roi, La Bouteille, La roue des gages, Cap ou pas cap ?, Action ou vérité.
+- **6 jeux passent en version écrite** (en ligne) :
   - **Undercover** : chacun écrit son mot à son tour.
   - **Qui suis-je ?** : question écrite, réponses Oui / Non en boutons.
   - **Mots interdits** : indices écrits, mots interdits bloqués, réponses vérifiées automatiquement.
   - **Et si… ?** : chacun écrit, puis vote anonyme.
-  - **Confidences** : réponses écrites.
   - **Histoire folle** : chacun écrit sa phrase, le mot imposé est vérifié.
   - **Loup-garou** : l'appli est le meneur, messages et votes sur le téléphone.
-- Les **42 autres** se jouent déjà sans parler (49 jeux en tout, dont 39 dans « Local »).
+- Les **42 autres** se jouent déjà sans parler (48 jeux en tout, dont 38 dans « Local »).
 
 ### 🃏 Questions et cartes (on touche la carte pour passer à la suivante)
 
@@ -95,7 +93,6 @@ Pour jouer à distance (sans appel) ou en silence. Il s'active d'un geste avec l
 | 👉 | **Qui de nous…** | Tranquille, Épicé, Hot, Hot++ |
 | 🗣️ | **Opinions impopulaires** | Débats, Ça divise, Hot |
 | 🌀 | **Et si… ?** | Délire, Réflexion, Hot |
-| 💬 | **Confidences** | Pour rire, Profond, Amour, Hot |
 | 🤥 | **Deux vérités, un mensonge** | Classique, Hot |
 | 🎯 | **Action ou vérité** | Tranquille, Fun, Hot, Hot++ |
 | 💪 | **Cap ou pas cap ?** | Tranquille, Délire, Hot |
@@ -109,8 +106,6 @@ Pour jouer à distance (sans appel) ou en silence. Il s'active d'un geste avec l
 | 🚫 | **Mots interdits** | Faire deviner sans les 5 mots interdits |
 | 🤸 | **Mime express** | Mimer un maximum de mots en 60 s |
 | 🎩 | **Le Chapeau** | 3 manches : décrire, un mot, mimer |
-| 🎵 | **Fredonne !** | Faire deviner 130 chansons en les fredonnant |
-| 🎭 | **Dis-le comme…** | Dire une phrase banale d'une manière secrète (« comme un pirate ») |
 | 🤳 | **Sur le front** | Téléphone sur le front, inclinaison pour valider |
 | 💣 | **Patate chaude** | Bombe à retardement aléatoire |
 | ⏱️ | **3 en 5 secondes** | Citer 3 choses en 5 secondes |
@@ -239,11 +234,10 @@ js/local.js          écran Local : rangées par envie, fiche du jeu, « Choisis
 js/rangees.js        rangées par envie, « Tout voir », flèches (écran Local et salon en ligne)
 js/finder.js         nombre de joueurs, recherche, joués récemment
 js/online/*.js       jeux en ligne (dessin, imposteur, votes, quiz/rapidité, écriture,
-                     téléphone dessiné, bingo, menteur, cartes, paquet, hasard, oral…)
+                     téléphone dessiné, menteur, cartes, paquet, hasard, oral…)
 js/race-core.js      logique partagée des jeux de rapidité (local + en ligne)
 js/sortable.js       liste à remettre dans l'ordre en faisant glisser (Dans l'ordre !, Dans sa tête)
 js/morpion-vue.js    plateaux animés du Morpion et du 4 en ligne (local + en ligne)
-js/bingo-core.js     grilles et lignes du bingo
 js/bonmot-core.js    dictionnaire et tirage des lettres du Bon Mot
 js/canvas.js         planche à dessin synchronisable
 js/turn.js           moteur des jeux en équipes

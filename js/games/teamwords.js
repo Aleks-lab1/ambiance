@@ -95,36 +95,3 @@ export const mime = teamWordGame({
     { label: '✅ Trouvé', cls: 'btn-ok', r: 'ok' },
   ],
 });
-
-export const fredonne = teamWordGame({
-  online: 'eq-fredonne',
-  duration: 60,
-  data: () => import('../data/chansons.js'),
-  verb: 'fredonne une chanson',
-  readySub: 'Le joueur prend le téléphone et fredonne (lalala, mmm…) sans dire les paroles. Son équipe trouve le titre ou l\'artiste !',
-  render: ([t, a]) => h('div', { class: 'word-card' }, h('div', { class: 'hint' }, '🎵 Fredonne'), h('div', { class: 'w' }, t), h('div', { class: 'hint' }, a)),
-  labelOf: (it) => `${it[0]} — ${it[1]}`,
-  buttons: [
-    { label: '⏭ Passer', cls: 'btn-soft', r: 'pass' },
-    { label: '✅ Trouvé', cls: 'btn-ok', r: 'ok' },
-  ],
-});
-
-export const disle = teamWordGame({
-  online: 'eq-disle',
-  duration: 60,
-  data: () => import('../data/disle.js'),
-  prepare: (d) => d.manieres.map((m) => ({ m, p: pick(d.phrases) })),
-  verb: 'joue la comédie',
-  readySub: 'Le joueur dit la phrase affichée de la manière indiquée. Son équipe doit deviner la manière !',
-  render: (it) => h('div', { class: 'word-card' },
-    h('div', { class: 'hint' }, 'Dis cette phrase…'),
-    h('div', { class: 'w', style: { fontSize: 'clamp(22px,6.5vw,32px)' } }, `« ${it.p} »`),
-    h('div', { class: 'hint', style: { color: '#c21d3b' } }, '…de cette manière (secret !)'),
-    h('div', { class: 'forbid' }, h('span', null, it.m))),
-  labelOf: (it) => it.m,
-  buttons: [
-    { label: '⏭ Passer', cls: 'btn-soft', r: 'pass' },
-    { label: '✅ Trouvé', cls: 'btn-ok', r: 'ok' },
-  ],
-});

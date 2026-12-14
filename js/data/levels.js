@@ -36,12 +36,6 @@ export const LEVELS = {
     { id: 'deep', name: 'Réflexion', emoji: '🧠', desc: 'Pour refaire le monde.' },
     { id: 'hot', name: 'Hot', emoji: '🔥', desc: 'Coquin, réservé aux adultes.', adult: true },
   ],
-  confidences: [
-    { id: 'fun', name: 'Pour rire', emoji: '😂', desc: 'Hontes et anecdotes.' },
-    { id: 'deep', name: 'Profond', emoji: '🌙', desc: 'Pour se livrer vraiment.' },
-    { id: 'love', name: 'Amour', emoji: '💕', desc: 'Cœur, couple et rendez-vous.' },
-    { id: 'hot', name: 'Hot', emoji: '🔥', desc: 'Intime, réservé aux adultes.', adult: true },
-  ],
   cap: [
     { id: 'soft', name: 'Tranquille', emoji: '😇', desc: 'Des défis gentils pour tout le monde.' },
     { id: 'fun', name: 'Délire', emoji: '🤪', desc: 'Téléphone, réseaux sociaux et grosses hontes.' },

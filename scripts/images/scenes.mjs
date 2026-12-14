@@ -17,7 +17,7 @@
 // Éléments (dessinés dans l'ordre, le dernier par-dessus), options { c: couleur, o: opacité, f: miroir, edge: liseré } :
 //   i('dice', x, y, taille, rotation, options)      silhouette de game-icons.net (scripts/images/icons/<nom>.svg)
 //   blob(x, y, taille, { pose, mood, f })          bonhomme de Dans la foule (js/foule-art.js) : pose stand / walk / push / down
-//   Dessins faits dans gen-images.mjs (un jeu chacun) : tile (Anagrammes), card + arrow (Plus ou moins), ball (Bingo),
+//   Dessins faits dans gen-images.mjs (un jeu chacun) : tile (Anagrammes), card + arrow (Plus ou moins), ball (libre),
 //   word (Couleurs pièges), wheel (Roue), gallows + blanks (Pendu), arcs (Bouteille), slider (Curseur), ranking (Dans sa
 //   tête), timeline (Dans l'ordre), postit (Qui suis-je), memtiles (Memory), buzzer (Quiz), stamp (Vrai ou faux),
 //   scorecard (C'est un 10), ttt + token (Morpion), sheet (Petit bac), bubble (Bon Mot), wgrid (Mot mystère),
@@ -82,7 +82,6 @@ export const SCENES = {
   anagrammes: [i('clockwise-rotation', 196, 96, 140, 0, { c: V }), tile('T', 146, 78, 46, -16, { c: O }), tile('O', 200, 54, 48, 8, { c: Y }), tile('S', 246, 98, 50, -6, { c: P }), tile('M', 192, 132, 46, 12, { c: C })],
   // Combien elle mesure ? Une tour penchée et un mètre ruban.
   estimations: [i('pisa-tower', 180, 86, 112, 0, { c: R }), i('measure-tape', 246, 108, 92, 0, { c: B })],
-  bingo: [ball(63, 150, 40, 38, { c: G }), ball(7, 104, 78, 60, { c: R }), ball(42, 196, 86, 92, { c: B }), ball(18, 268, 142, 56, { c: Y })],
   // Un journal tamponné « INTOX ».
   vraifaux: [i('newspaper', 200, 90, 126, -6, { c: Y }), stamp(214, 108, 112, -16, { c: RED, edge: 0.03, t: 'INTOX' })],
   calcul: [i('power-lightning', 112, 60, 56, -12, { c: Y }), i('abacus', 208, 94, 128, -6, { c: O })],
@@ -97,7 +96,6 @@ export const SCENES = {
   qui: [i('meeple', 204, 108, 80, 0, { c: O }), i('pointing', 140, 62, 64, 4, { c: Y }), i('pointing', 266, 80, 60, -4, { c: Y, f: true })],
   opinions: [i('thumb-down', 112, 70, 56, -10, { c: B }), i('megaphone', 206, 88, 120, -10, { c: Y }), i('thumb-up', 272, 140, 52, 10, { c: G })],
   etsi: [i('rocket', 112, 66, 58, -20, { c: R }), i('vortex', 200, 96, 116, 0, { c: Y }), i('unicorn', 272, 142, 56, 0, { c: P })],
-  confidences: [i('candle-flame', 116, 64, 58, 0, { c: Y }), M('love-letter', P, -8), i('conversation', 274, 142, 50, 6, { c: C })],
   deuxverites: [i('check-mark', 120, 72, 66, -10, { c: G }), i('check-mark', 196, 92, 90, 4, { c: G }), i('cross-mark', 260, 116, 64, 8, { c: R })],
   // La fléchette en plein dans la cible.
   action: [i('archery-target', 188, 100, 112, 0, { c: R }), i('dart', 236, 76, 74, 0, { c: Y, f: true })],
@@ -112,9 +110,7 @@ export const SCENES = {
   mime: [i('alarm-clock', 116, 62, 56, -12, { c: P }), i('body-balance', 210, 96, 124, 0, { c: Y })],
   // Les billets des noms s'envolent du chapeau.
   chapeau: [i('ticket', 124, 64, 52, -24, { c: Y }), i('ticket', 166, 40, 38, 18, { c: P }), i('magic-hat', 214, 100, 118, -6, { c: K })],
-  fredonne: [i('headphones', 114, 64, 58, -10, { c: C }), i('musical-notes', 206, 96, 116, 0, { c: Y })],
   // Les masques sur la scène.
-  disle: [i('theater-curtains', 200, 96, 122, 0, { c: RED }), i('drama-masks', 200, 106, 70, -6, { c: Y })],
   front: [i('thought-bubble', 112, 60, 56, -8, { c: C }), i('vibrating-smartphone', 204, 96, 118, -10, { c: K })],
   // Une patate brûlante, tenue avec un gant de cuisine.
   patate: [i('cooking-glove', 248, 122, 88, 18, { c: R }), i('potato', 196, 94, 96, 40, { c: O }), i('heat-haze', 170, 36, 40, -10, { c: Y }), i('heat-haze', 222, 40, 34, 8, { c: Y })],

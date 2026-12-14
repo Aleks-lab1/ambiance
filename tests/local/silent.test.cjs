@@ -16,7 +16,7 @@ run(async () => {
   check(box && gear && Math.abs(box.y - gear.y) < 4 && box.x < gear.x, 'le bouton est juste à gauche de la roue', { box, gear });
   await shot(page, 'silent-btn-off');
   await btn.click(); await W(500);
-  check(await localCount() === all - 15 && await page.locator('.home-head .silent-btn.on').count() === 1, 'le bouton active le mode d\'un geste (case Local : 15 jeux de moins)');
+  check(await localCount() === all - 12 && await page.locator('.home-head .silent-btn.on').count() === 1, 'le bouton active le mode d\'un geste (case Local : 12 jeux de moins)');
   check(await page.locator('.silent-bar').count() === 1, 'le bandeau apparaît');
   await shot(page, 'silent-btn-on');
   await page.locator('.home-head .silent-btn').click(); await W(500);
@@ -24,8 +24,8 @@ run(async () => {
   await page.locator('.icon-btn[aria-label="Réglages"]').click(); await W(300);
   await page.locator('.toggle-row', { hasText: 'Mode sans parler' }).click(); await W(100);
   await page.locator('.modal .btn', { hasText: 'Fermer' }).click(); await W(500);
-  check(await localCount() === all - 15, 'accueil : la case Local annonce 15 jeux de moins', await localCount());
-  check(/49 jeux/.test(await page.locator('.silent-bar').innerText()), 'accueil : bandeau « Mode sans parler » (49 jeux en tout)');
+  check(await localCount() === all - 12, 'accueil : la case Local annonce 12 jeux de moins', await localCount());
+  check(/48 jeux/.test(await page.locator('.silent-bar').innerText()), 'accueil : bandeau « Mode sans parler » (48 jeux en tout)');
   check(JSON.parse(await page.evaluate(() => localStorage.getItem('ambiance:settings'))).silent === true, 'le réglage est mémorisé');
   await shot(page, 'silent-home');
   // Écran Local (même page, sans rechargement : le test remet les réglages à chaque chargement).
@@ -36,11 +36,11 @@ run(async () => {
     return page.locator('.loc-az .tile').count();
   };
   const n = await tiles();
-  check(n === all - 15, 'Local : 15 jeux cachés', n);
+  check(n === all - 12, 'Local : 12 jeux cachés', n);
   const names = await page.locator('.loc-az .tile .name').allInnerTexts();
-  check(!names.includes('Sur le front') && !names.includes('Fredonne !') && !names.includes('Le Roi') && names.includes('Undercover') && names.includes('Loup-garou'), 'les bons jeux sont cachés', names.length);
+  check(!names.includes('Sur le front') && !names.includes('Le Roi') && names.includes('Undercover') && names.includes('Loup-garou'), 'les bons jeux sont cachés', names.length);
   check((await page.locator('.loc-az button').first().innerText()).includes(`${n} jeux`), 'Local : le nombre de jeux tient compte du mode');
-  check(await page.locator('.rg-rangee .tile').count() > 20 && !(await page.locator('.rg-rangee .tile', { hasText: /Sur le front|Le Roi|Fredonne/ }).count()), 'Local : les jeux cachés ne sont dans aucune rangée');
+  check(await page.locator('.rg-rangee .tile').count() > 20 && !(await page.locator('.rg-rangee .tile', { hasText: /Sur le front|Le Roi|Mime/ }).count()), 'Local : les jeux cachés ne sont dans aucune rangée');
   check(await page.locator('.silent-bar').count() === 1, 'Local : bandeau « Mode sans parler »');
   await page.locator('.loc-bar .search-box input').fill('front'); await W(300);
   check(!(await page.locator('.loc-results .tile').count()) && await page.locator('.empty-find').count() === 1, 'la recherche ne retrouve pas un jeu caché');
@@ -54,7 +54,7 @@ run(async () => {
   check(await tiles() === all && !(await page.locator('.silent-bar').count()), '« Désactiver » : tous les jeux reviennent dans Local');
   // Le même bouton rond dans la barre du haut de Local.
   await page.locator('.loc-bar .silent-btn').click(); await W(400);
-  check(await tiles() === all - 15 && await page.locator('.loc-bar .silent-btn.on').count() === 1, 'Local : le bouton rond cache les 15 jeux');
+  check(await tiles() === all - 12 && await page.locator('.loc-bar .silent-btn.on').count() === 1, 'Local : le bouton rond cache les 12 jeux');
   await page.locator('.loc-bar .silent-btn').click(); await W(400);
   check(await tiles() === all, 'Local : un 2e appui les fait revenir');
   check(!errors.length, 'aucune erreur JS', errors);

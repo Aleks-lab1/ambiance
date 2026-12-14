@@ -1,5 +1,5 @@
 // Jeux de cartes en ligne (js/online/cartes.js, js/online/paquet.js) avec 3 joueurs simulés :
-// Et si, Confidences, Cap ou pas cap, Action ou vérité, Le Roi, Plus ou moins, Le Bus.
+// Et si, Cap ou pas cap, Action ou vérité, Le Roi, Plus ou moins, Le Bus.
 const { mp } = require('../lib/mp.cjs');
 const { shot } = require('../lib/pw-helper.cjs');
 const { check, wait: W, run } = require('../lib/check.cjs');
@@ -20,12 +20,6 @@ run(async () => {
   await t.at('A').getByRole('button', { name: /Autre carte/ }).click(); await W(150);
   check((await S(t)).n === 3, 'l\'hôte peut changer de carte');
   await clean(t, 'Et si'); await t.browser.close();
-
-  console.log('Confidences');
-  t = await mp('/js/online/cartes.js', 'confidencesOnline', { levels: ['fun', 'deep'] });
-  s = await S(t);
-  check((await t.txt('B')).includes(s.card.t), 'la question s\'affiche chez B');
-  await clean(t, 'Confidences'); await t.browser.close();
 
   console.log('Cap ou pas cap ?');
   t = await mp('/js/online/cartes.js', 'capOnline');

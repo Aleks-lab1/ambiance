@@ -258,15 +258,6 @@ export const GAMES = [
     load: () => import('./race.js').then((m) => m.estimations),
   },
   {
-    id: 'bingo', name: 'Bingo de soirée', emoji: '🎱', colors: ['#fc466b', '#3f5efb'],
-    desc: 'Coche les situations de la soirée : « quelqu\'un parle de son ex »…',
-    tags: [], players: '1-16', rules: [
-      'Chacun reçoit une grille de 25 situations qui risquent d\'arriver pendant la soirée (« quelqu\'un renverse son verre », « on parle de son ex »…). Coche-les quand elles arrivent pour de vrai !',
-      'Une ligne, une colonne ou une diagonale complète = BINGO ! <b>En ligne</b>, tout le monde est prévenu et voit les cases cochées pour vérifier.',
-    ],
-    load: () => import('./bingo.js'),
-  },
-  {
     id: 'vraifaux', name: 'Vrai ou faux', emoji: '✅', colors: ['#11998e', '#e94057'],
     desc: 'Info ou intox ? Plus de 200 affirmations étonnantes, le plus rapide gagne.',
     tags: ['rapide'], players: '2-16',
@@ -356,12 +347,6 @@ export const GAMES = [
     load: () => import('./cartes.js').then((m) => m.etsi),
   },
   {
-    id: 'confidences', name: 'Confidences', emoji: '💬', colors: ['#c94b4b', '#4b134f'],
-    desc: 'Des questions pour vraiment se connaître : drôles, profondes, amoureuses…',
-    tags: ['cartes', 'hot'], players: '2+', rules: ['Le joueur désigné répond à la question, honnêtement. Les autres peuvent ensuite donner leur propre réponse. Parfait pour une fin de soirée ou en couple.', '<b>En ligne :</b> la question s\'affiche sur tous les téléphones. Le joueur désigné (ou l\'hôte) passe à la carte suivante.', '<b>🔕 Sans parler (en ligne) :</b> le joueur désigné écrit sa réponse, les autres peuvent écrire la leur, puis on lit tout.'],
-    load: () => import('./cartes.js').then((m) => m.confidences),
-  },
-  {
     id: 'deuxverites', name: 'Deux vérités, un mensonge', emoji: '🤥', colors: ['#283c86', '#45a247'],
     desc: 'Raconte trois anecdotes dont une fausse. Démasquez le mensonge !',
     tags: ['cartes', 'bluff', 'hot'], players: '3+', rules: ['Le joueur désigné raconte trois anecdotes sur le thème de la carte : deux vraies et une inventée. Les autres votent pour le mensonge. Ceux qui se trompent prennent une pénalité ; si personne ne trouve, c\'est le conteur qui gagne.'],
@@ -447,18 +432,6 @@ export const GAMES = [
       '<b>En ligne :</b> les noms s\'affichent sur le téléphone de celui qui fait deviner, et l\'équipe adverse les voit pour suivre.',
     ],
     load: () => import('./chapeau.js'),
-  },
-  {
-    id: 'fredonne', name: 'Fredonne !', emoji: '🎵', colors: ['#da22ff', '#9733ee'],
-    desc: 'Fais deviner des chansons en les fredonnant, sans paroles.',
-    tags: ['equipes', 'rapide'], players: '4+', rules: ['Par équipes. Le joueur fredonne (« lalala », « mmm ») la chanson affichée, <b>sans prononcer les paroles</b>. Son équipe doit trouver le titre ou l\'artiste. Trouvé : +1 point.'],
-    load: () => import('./teamwords.js').then((m) => m.fredonne),
-  },
-  {
-    id: 'disle', name: 'Dis-le comme…', emoji: '🎭', colors: ['#f953c6', '#b91d73'],
-    desc: 'Dis une phrase banale avec une émotion ou un personnage secret.',
-    tags: ['equipes', 'rapide'], players: '4+', rules: ['Par équipes. Le joueur doit dire la phrase affichée (« Passe-moi le sel ») à la manière indiquée en secret (« comme un pirate », « en pleine rupture »…). Son équipe doit deviner la manière. Trouvé : +1 point.'],
-    load: () => import('./teamwords.js').then((m) => m.disle),
   },
   {
     id: 'front', name: 'Sur le front', emoji: '🤳', colors: ['#fc4a1a', '#f7b733'],

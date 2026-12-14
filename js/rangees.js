@@ -13,13 +13,13 @@ import { sfx } from './sfx.js';
 // seulement si…, `max` : pas au-delà de ce nombre de joueurs (écran Local).
 export const RANGEES = [
   { id: 'nouveaux', titre: '🆕 Nouveaux', auto: (g) => !!g.new },
-  { id: 'soiree', titre: '🚀 Pour lancer la soirée', jeux: ['bingo', 'qui', 'tupreferes', 'jamais', 'dix', 'unisson', 'cinq', 'opinions', 'quiz', 'bouteille'] },
-  { id: 'rire', titre: '😂 Pour rire', jeux: ['dessin', 'mime', 'disle', 'fredonne', 'front', 'histoire', 'patate', 'nioui', 'debats', 'chapeau', 'dix', 'cinq'] },
+  { id: 'soiree', titre: '🚀 Pour lancer la soirée', jeux: ['qui', 'tupreferes', 'jamais', 'dix', 'unisson', 'cinq', 'opinions', 'quiz', 'bouteille'] },
+  { id: 'rire', titre: '😂 Pour rire', jeux: ['dessin', 'mime', 'front', 'histoire', 'patate', 'nioui', 'debats', 'chapeau', 'dix', 'cinq'] },
   { id: 'bluff', titre: '🕵️ Bluff et soupçons', jeux: ['imposteur', 'loup', 'deuxverites', 'paranoia'] },
   { id: 'tete', titre: '🧠 Pour réfléchir', jeux: ['quiz', 'ordre', 'estimations', 'curseur', 'anagrammes', 'motmystere', 'bonmot', 'vraifaux', 'emojis', 'petitbac', 'calcul', 'pendu'] },
-  { id: 'equipes', titre: '👥 En équipes', jeux: ['motsinterdits', 'dessin', 'chapeau', 'mime', 'curseur', 'fredonne', 'disle', 'front'] },
-  { id: 'connaitre', titre: '💬 Pour mieux se connaître', jeux: ['confidences', 'etsi', 'deuxverites', 'tupreferes', 'unisson', 'opinions', 'qui', 'jamais'] },
-  { id: 'deux', titre: '⚔️ À deux', jeux: ['morpion', 'duel', 'bataille', 'chifoumi', 'memory', 'yams', 'motmystere', 'sequence', 'confidences', 'etsi'], max: 2 },
+  { id: 'equipes', titre: '👥 En équipes', jeux: ['motsinterdits', 'dessin', 'chapeau', 'mime', 'curseur', 'front'] },
+  { id: 'connaitre', titre: '💬 Pour mieux se connaître', jeux: ['etsi', 'deuxverites', 'tupreferes', 'unisson', 'opinions', 'qui', 'jamais'] },
+  { id: 'deux', titre: '⚔️ À deux', jeux: ['morpion', 'duel', 'bataille', 'chifoumi', 'memory', 'yams', 'motmystere', 'sequence', 'etsi'], max: 2 },
   { id: 'boire', titre: '🍻 Pour boire un coup', jeux: ['roi', 'bus', 'plusmoins', 'roue', 'bouteille', 'cap', 'action', 'jamais'], si: () => settings.drink },
   { id: 'defis', titre: '🔥 Défis et gages', jeux: ['action', 'cap', 'roue', 'bouteille', 'paranoia'] },
   { id: 'vite', titre: '⚡ Vite fait (5 min)', auto: (g) => DUREE[g.id] > 0 && DUREE[g.id] <= 5 && !g.tags.includes('outils') },
@@ -29,9 +29,9 @@ export const RANGEES = [
 // Durée d'une partie, en minutes (60 = toute la soirée, 0 = outil : pas de durée affichée).
 export const DUREE = {
   dessin: 20, imposteur: 15, curseur: 20, ordre: 10, chifoumi: 3, bataille: 15, memory: 10, yams: 25, quiz: 15, emojis: 10,
-  anagrammes: 10, estimations: 10, bingo: 60, vraifaux: 10, calcul: 5, unisson: 15, tupreferes: 15, jamais: 20, dix: 15,
-  qui: 15, opinions: 15, etsi: 20, confidences: 20, deuxverites: 20, action: 30, cap: 20, paranoia: 20, bouteille: 15,
-  debats: 15, motsinterdits: 20, mime: 15, chapeau: 30, fredonne: 15, disle: 15, front: 15, patate: 10, cinq: 10,
+  anagrammes: 10, estimations: 10, vraifaux: 10, calcul: 5, unisson: 15, tupreferes: 15, jamais: 20, dix: 15,
+  qui: 15, opinions: 15, etsi: 20, deuxverites: 20, action: 30, cap: 20, paranoia: 20, bouteille: 15,
+  debats: 15, motsinterdits: 20, mime: 15, chapeau: 30, front: 15, patate: 10, cinq: 10,
   petitbac: 20, bonmot: 10, pendu: 10, motmystere: 5, nioui: 10, histoire: 15, duel: 3, morpion: 5, sequence: 5,
   couleurs: 3, roi: 30, plusmoins: 5, bus: 5, loup: 40, roue: 10, doigt: 1, outils: 0, course: 5, radeaux: 10,
 };

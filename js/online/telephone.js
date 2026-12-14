@@ -298,7 +298,7 @@ export default {
   emoji: '📞',
   minPlayers: 3,
   tvRelay: true, // seulement pour les réactions de la révélation (rien de privé ne passe par le relais)
-  defaults: { drawTime: 80, writeTime: 40, defis: 'parfois', theme: 'all' },
+  defaults: { drawTime: 80, writeTime: 40, defis: 'non', theme: 'all' },
 
   settingsForm(st, set) {
     return h('div', { class: 'col' },

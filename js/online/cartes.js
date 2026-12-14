@@ -1,4 +1,4 @@
-// Jeux de cartes en ligne, un joueur désigné à la fois : Et si… ?, Confidences, Cap ou pas cap ?, Action ou vérité.
+// Jeux de cartes en ligne, un joueur désigné à la fois : Et si… ?, Cap ou pas cap ?, Action ou vérité.
 // La carte s'affiche sur tous les téléphones. Le joueur désigné (ou l'hôte) agit, les autres regardent.
 import { h, uid, shuffle, pick } from '../ui.js';
 import { gameColors } from '../themes.js';
@@ -9,7 +9,6 @@ import { LEVELS } from '../data/levels.js';
 import { LEVELS as ACTION_LEVELS } from '../games/action.js';
 import { activePids, addScore, nextOn, playerOf, actBtn, isOn, patchChildren, textForm, drawNew, TV_PID, tvTurn, tvSay, cote } from './kit.js';
 import ETSI from '../data/etsi.js';
-import CONF from '../data/confidences.js';
 import CAP from '../data/cap.js';
 import ACTION from '../data/action.js';
 
@@ -25,11 +24,6 @@ const MODES = {
     foot: (me, n) => (me ? 'À toi de répondre en premier ! Puis chacun donne sa réponse : la plus folle gagne.' : `${n} répond en premier, puis chacun son tour. La réponse la plus folle gagne !`),
     // Mode sans parler : tout le monde écrit, puis on vote (anonymement) pour la réponse la plus folle.
     silentFoot: () => 'Chacun écrit ce qu\'il ferait. Ensuite, votez pour la réponse la plus folle !', vote: true,
-  },
-  confidences: {
-    name: 'Confidences', emoji: '💬', short: 'Des questions pour vraiment se connaître', data: CONF, levels: LEVELS.confidences, colors: ['#c94b4b', '#4b134f'], kicker: '💬 Confidence',
-    foot: (me, n) => (me ? 'Réponds honnêtement… puis les autres peuvent répondre à leur tour.' : `${n} répond honnêtement… puis les autres peuvent répondre à leur tour.`),
-    silentFoot: (me, n) => (me ? 'Écris ta réponse, honnêtement. Les autres peuvent aussi répondre.' : `${n} répond par écrit… et toi aussi, si tu veux !`),
   },
   cap: {
     name: 'Cap ou pas cap ?', emoji: '💪', short: 'Un défi : cap ou pas cap ?', data: CAP, levels: LEVELS.cap, colors: ['#f12711', '#f5af19'], kicker: '🎯 Cap ou pas cap ?', challenge: true,
@@ -64,7 +58,7 @@ function makeCardGame(id) {
     s.card = { l: c.l, t: c.t.replace(/\{joueur\}/g, () => (others.length ? playerOf(room, pick(others)).name : 'quelqu\'un')) };
   }
 
-  // ---- Mode sans parler (Et si, Confidences) : réponses écrites ----
+  // ---- Mode sans parler (Et si) : réponses écrites ----
   const silentOn = (s) => !!s.st.silent && !M.challenge;
   function silentReset(s) { s.ans = {}; s.list = null; s.votes = {}; s.tally = null; }
   function silentReveal(room, s) {
@@ -346,6 +340,5 @@ function makeCardGame(id) {
 }
 
 export const etsiOnline = makeCardGame('etsi');
-export const confidencesOnline = makeCardGame('confidences');
 export const capOnline = makeCardGame('cap');
 export const actionOnline = makeCardGame('action');

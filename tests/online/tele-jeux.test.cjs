@@ -37,7 +37,6 @@ const GAMES = [
     await see('fait', /\+1 point/);
   }],
   ['/js/online/cartes.js', 'etsiOnline', {}, 3, async (t, see) => { await see('carte', /Et si/i, '.tv-bigcard'); }],
-  ['/js/online/cartes.js', 'confidencesOnline', {}, 3, async (t, see) => { await see('carte', /Confidence/i, '.tv-bigcard'); }],
   ['/js/online/cartes.js', 'capOnline', {}, 3, async (t, see) => {
     await t.act(await S(t, 'who'), { type: 'done', ok: false });
     await see('refus', /refuse et prend/);
@@ -184,10 +183,6 @@ const GAMES = [
   ['/js/online/bonmot.js', 'default', { theme: 'animaux', pos: 'end', len: 1 }, 3, async (t, see) => {
     await W(7000);
     await see('thème', /UN ANIMAL QUI FINIT PAR/, '.tv-bm-card .bm-word .bm-t');
-  }],
-  ['/js/online/bingo.js', 'default', {}, 3, async (t, see) => {
-    for (const pos of [0, 1, 2, 3, 4]) await t.act('B', { type: 'mark', pos });
-    await see('bingo', /BINGO ! Bob/, '.tv-bingo-p');
   }],
   ['/js/online/oral.js', 'frontOnline', {}, 3, async (t, see) => {
     await t.act(await S(t, 'guesser'), { type: 'start' });

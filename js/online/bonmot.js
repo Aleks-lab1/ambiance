@@ -34,7 +34,7 @@ const bonmot = {
   short: 'Lettres imposées, thèmes ou mots en chaîne, 3 vies',
   emoji: '🔠',
   minPlayers: 2,
-  defaults: { mode: 'lettres', len: 'prog', pos: 'start', chain: 1, time: 15, lives: 3, shrink: true, theme: '' },
+  defaults: { mode: 'lettres', len: 'prog', pos: 'mix', chain: 1, time: 15, lives: 3, shrink: true, theme: '' },
 
   settingsForm(st, set) {
     ensureDico(); // l'hôte commence à charger le dictionnaire pendant qu'il règle la partie

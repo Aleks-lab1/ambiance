@@ -363,12 +363,6 @@ body.tv-mode #toasts { top: auto; bottom: 24px; font-size: clamp(15px, 1.2vw, 26
 .tv-group.many .who { color: #6b5d99; }
 /* Le Bon Mot */
 .tv-starter { font-size: 1.6em !important; }
-/* Bingo */
-.tv-bingo { display: flex; flex-wrap: wrap; justify-content: center; gap: .8em; }
-.tv-bingo-p { display: flex; flex-direction: column; align-items: center; min-width: 7em; padding: .6em 1em; border-radius: 1em; background: var(--card); border: 1px solid var(--line); font-weight: 800; }
-.tv-bingo-p b { font-size: 1.2em; }
-.tv-bingo-p .n { font-size: 2.6em; font-weight: 900; line-height: 1.05; }
-.tv-bingo-p.full { background: #ffd23f; color: #3a2a00; }
 /* Patate chaude, La Séquence (live.js) */
 .tv-bomb { font-size: 11em; }
 .tv-seq { width: min(100%, 28em, 60vh); }

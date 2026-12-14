@@ -247,20 +247,6 @@ export const etsi = cardGame({
   footer: () => 'Chacun répond à tour de rôle. La réponse la plus folle gagne !',
 });
 
-// ---------------- Confidences ----------------
-export const confidences = cardGame({
-  levels: LEVELS.confidences,
-  data: () => import('../data/confidences.js'),
-  online: 'confidences',
-  onlineLabel: '🌐 Jouer en ligne — la carte s\'affiche sur tous les téléphones',
-  perPlayer: true,
-  kicker: '💬 Confidence',
-  customHelp: 'Une question par ligne.',
-  customHint: 'Quel est ton plus beau souvenir de vacances ?',
-  render: (it) => h('div', { class: 'big' }, it),
-  footer: () => 'Réponds honnêtement… puis les autres peuvent répondre à leur tour.',
-});
-
 // ---------------- Deux vérités, un mensonge ----------------
 export const deuxverites = cardGame({
   levels: [

@@ -440,7 +440,7 @@ async function openSettings() {
     toggleRow('🍻 Pénalités en gorgées', 'Désactivé : mode sans alcool, les pénalités deviennent des points de gage.', settings.drink, (v) => { settings.drink = v; saveSettings(); }),
     toggleRow('🔊 Sons', null, settings.sound, (v) => { settings.sound = v; saveSettings(); }),
     toggleRow('📳 Vibrations', null, settings.vibrate, (v) => { settings.vibrate = v; saveSettings(); }),
-    toggleRow('🔕 Mode sans parler', 'Pour jouer à distance ou en silence : les jeux où il faut parler sont cachés, et 7 jeux se jouent par écrit en ligne.', isSilent(), (v) => { setSilent(v); }),
+    toggleRow('🔕 Mode sans parler', 'Pour jouer à distance ou en silence : les jeux où il faut parler sont cachés, et 6 jeux se jouent par écrit en ligne.', isSilent(), (v) => { setSilent(v); }),
     toggleRow('🔞 Contenu 18+', 'Débloque les niveaux « Hot » et « Hot++ » des jeux de questions.', settings.adult, async (v, input) => {
       if (v) { const ok = await ensureAdult(); if (!ok) input.checked = false; }
       else { settings.adult = false; settings.explicit = false; saveSettings(); }

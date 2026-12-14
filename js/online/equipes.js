@@ -1,4 +1,4 @@
-// Jeux en ligne par équipes (Mots interdits, Mime express, Fredonne !, Dis-le comme…, Le Chapeau) et Loup-garou (rôles secrets).
+// Jeux en ligne par équipes (Mots interdits, Mime express, Le Chapeau) et Loup-garou (rôles secrets).
 import { h, uid, shuffle, seg, chip, toast, setText } from '../ui.js';
 import { sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
@@ -11,16 +11,12 @@ import { ROUNDS as CH_ROUNDS } from '../games/chapeau.js';
 import CHAPEAU from '../data/chapeau.js';
 import MI from '../data/motsinterdits.js';
 import MIME from '../data/mime.js';
-import CHANSONS from '../data/chansons.js';
-import DISLE from '../data/disle.js';
 
 const TEAMS = [{ name: 'Équipe rouge', emo: '🔴', c: '#ff4d6d' }, { name: 'Équipe bleue', emo: '🔵', c: '#2ec5ff' }];
 
 const TYPES = {
   mi: { key: 'motsinterdits', name: 'Mots interdits', emoji: '🚫', short: 'Par équipes, sans les mots interdits', verb: 'fait deviner', tu: 'fais deviner', buzz: true, items: () => MI, card: (it) => ({ w: it[0], forbid: it.slice(1), hint: 'Mots interdits' }), label: (it) => it[0] },
   mime: { key: 'mime', name: 'Mime express', emoji: '🤸', short: 'Par équipes, mimer sans parler', verb: 'mime', tu: 'mimes', items: () => MIME, card: (it) => ({ w: it, top: '🤫 Mime' }), label: (it) => it },
-  fredonne: { key: 'fredonne', name: 'Fredonne !', emoji: '🎵', short: 'Par équipes, fredonner sans les paroles', verb: 'fredonne', tu: 'fredonnes', items: () => CHANSONS, card: (it) => ({ w: it[0], sub: it[1], top: '🎵 Fredonne' }), label: (it) => `${it[0]} — ${it[1]}` },
-  disle: { key: 'on:disle', name: 'Dis-le comme…', emoji: '🎭', short: 'Par équipes, deviner la manière', verb: 'joue la comédie', tu: 'joues la comédie', items: () => DISLE.manieres.map((m) => ({ m, p: DISLE.phrases[Math.floor(Math.random() * DISLE.phrases.length)] })), card: (it) => ({ top: 'Dis cette phrase…', w: `« ${it.p} »`, forbid: [it.m], hint: '…de cette manière (secret !)' }), label: (it) => it.m },
 };
 
 function wordCard(c) {
@@ -407,8 +403,6 @@ export const chapeauOnline = {
 
 export const eqMI = makeTeamGame('mi');
 export const eqMime = makeTeamGame('mime');
-export const eqFredonne = makeTeamGame('fredonne');
-export const eqDisle = makeTeamGame('disle');
 
 // =====================================================================
 // LOUP-GAROU : l'hôte est le meneur, chacun reçoit son rôle en secret.
