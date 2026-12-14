@@ -83,7 +83,7 @@ PLANCHES = [
     ('habits.webp', 'habits-portes.webp', [0, 1500], [1668, 2000], [('bouche', 'cigarette', 'Cigarette')]),
     # Cheveux (décembre 2026) : 16 coiffures. « cheveux » : leur couleur se choisit (blond, roux…) ; la peau des côtés
     # rasés (dégradés rougeâtres sur le dessin) prend la couleur du corps (mode « cheveux » de recolorer, js/perso.js).
-    ('cheveux.webp', 'cheveux-portes.webp', [0, 380, 750, 1150, 1500], [0, 500, 1000, 1510, 2000], [
+    ('cheveux2.webp', 'cheveux2-portes.webp', [0, 380, 750, 1150, 1500], [0, 500, 1000, 1510, 2000], [
         ('cheveux', 'locks', 'Dreadlocks', {'teinte': 'cheveux'}), ('cheveux', 'plaquees', 'Tresses plaquées', {'teinte': 'cheveux'}),
         ('cheveux', 'vanilles', 'Vanilles', {'teinte': 'cheveux'}), ('cheveux', 'waves', 'Waves', {'teinte': 'cheveux'}),
         ('cheveux', 'afro', 'Afro', {'teinte': 'cheveux'}), ('cheveux', 'braids', 'Box braids', {'teinte': 'cheveux'}),
