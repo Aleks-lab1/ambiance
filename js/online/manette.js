@@ -7,7 +7,8 @@
 // Paysage seulement : à la verticale, « Tourne ton téléphone » couvre tout et les commandes sont relâchées. La manette
 // couvre tout l'écran (barre du salon cachée, page qui ne défile plus) ; plein écran au premier toucher (le navigateur
 // ne l'accorde que pendant un toucher) et paysage verrouillé quand le téléphone est en plein écran (Android).
-// Clavier (essais sur ordinateur) : flèches ou A / D (Q d'un AZERTY) pour glisser, Espace pour le bouton.
+// Clavier (ordinateur) : flèches ou A / D (Q d'un AZERTY) pour glisser, Espace pour le bouton ; touches écrites au-dessus
+// des commandes quand on a une souris (CSS `pointer: fine`).
 //   const m = manette(g, { bouton: { ic: '💨', texte: 'Péter', aria: 'Péter (maintenir)' }, onX, onBouton, peutJouer, fond });
 //   root.append(m.el); m.montrer(true); m.infos.replaceChildren(…); m.message('Éclaté !', 'bad'); m.destroy();
 // fond (facultatif) : élément posé derrière les commandes, sur tout l'écran (La course des radeaux en ligne : la course,
@@ -25,10 +26,12 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function manette(g, o) {
   const boule = h('i', { class: 'mt-boule' });
-  const base = h('div', { class: 'mt-base' }, boule);
+  // Sur ordinateur (souris), les touches du clavier sont écrites au-dessus des commandes (CSS : pointer: fine).
+  const base = h('div', { class: 'mt-base' }, boule, h('span', { class: 'mt-touches', 'aria-hidden': 'true' }, h('kbd', null, '←'), h('kbd', null, '→')));
   const gauche = h('div', { class: 'mt-gauche', role: 'application', 'aria-label': o.aideStick || 'Joystick : glisse le pouce à gauche ou à droite' }, base);
   const texte = h('b', { class: 'mt-bouton-t' }, o.bouton.texte);
-  const bouton = h('div', { class: 'mt-bouton' }, h('span', { class: 'mt-bouton-ic' }, o.bouton.ic), texte);
+  const bouton = h('div', { class: 'mt-bouton' }, h('span', { class: 'mt-bouton-ic' }, o.bouton.ic), texte,
+    h('span', { class: 'mt-touches', 'aria-hidden': 'true' }, h('kbd', null, 'Espace')));
   const droite = h('div', { class: 'mt-droite', role: 'button', 'aria-label': o.bouton.aria || o.bouton.texte }, bouton);
   const infos = h('div', { class: 'mt-infos' });
   const menu = h('button', { class: 'mt-rond mt-menu', 'aria-label': 'Menu de la partie', onclick: () => { relacher(); if (g.menu) g.menu(); } }, '⋯');
@@ -158,6 +161,9 @@ export function manette(g, o) {
     if (bas) touches.add(e.code); else touches.delete(e.code);
     let v = 0; for (const k of touches) v += KX[k];
     xClavier = clamp(v, -1, 1); majX();
+    if (doigtG == null && S.D) { // la boule suit les flèches, comme si on la poussait
+      S.bx = xClavier * S.R; gauche.classList.toggle('actif', !!xClavier); gauche.classList.add('revient'); demanderImage();
+    }
   }
   document.addEventListener('keydown', onKey);
   document.addEventListener('keyup', onKey);

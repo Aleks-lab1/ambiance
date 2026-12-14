@@ -152,6 +152,7 @@ run(async () => {
   const s1 = (await etat(bob3)).vu.s;
   check(s1 - s0 > 1, 'Bob pète : son radeau avance sur son téléphone', [s0, s1]);
   check(/\d:\d\d · Point 0 \/ 3/.test(await chloe3.locator('.mt-chip-t small').innerText()), 'Chloé (relais) : chrono et point de passage', await chloe3.locator('.mt-chip-t small').innerText());
+  check(!(await chloe3.locator('.mt-touches').first().isVisible()), 'téléphone : pas de touches du clavier écrites sur la manette');
   const real3 = w3.errors.filter((e) => !/PeerJS|ERR_FAILED|peer|stun|turn/i.test(e));
   check(!real3.length, 'aucune erreur JS (course en ligne)', real3);
   await w3.browser.close();

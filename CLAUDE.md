@@ -1118,7 +1118,9 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   `goFull` de `room.js`, au plus une fois toutes les 1,5 s), puis **paysage verrouillé** (`screen.orientation.lock`,
   Android, seulement en plein écran ; tout de suite si le téléphone y est déjà : il se couche tout seul) ; déverrouillé
   quand la manette disparaît. Bords : `env(safe-area-inset-*)` (caméra du téléphone couché). Clavier : flèches / A / D / Q,
-  Espace. Style (`css/tele.css`, « Manette plein écran ») : eau claire à trame de points, traits encre `--mt-ink`, Fredoka
+  Espace (la boule du joystick suit les flèches) ; **sur ordinateur** (souris : `(hover: hover) and (pointer: fine)`), les
+  touches sont écrites au-dessus du joystick (« ← → ») et du bouton (« Espace ») : `.mt-touches`, cachées au doigt.
+  Sur ordinateur, pas de plein écran forcé ni de « Tourne ton téléphone » (fenêtre en paysage). Style (`css/tele.css`, « Manette plein écran ») : eau claire à trame de points, traits encre `--mt-ink`, Fredoka
   cerclé ; tailles en `cqh` / `cqw` de `.mt`. Dans `mp.cjs`, les colonnes des joueurs ont besoin de `contain: layout` et
   de toute la hauteur pour garder chacune sa manette (fait dans `online/radeaux.test.cjs`). Dans la foule et La Grande
   Course ont encore leur ancienne manette (dans la page du salon). `fond` : élément posé derrière les commandes (`.mt-fond`,

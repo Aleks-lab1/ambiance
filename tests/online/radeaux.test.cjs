@@ -294,8 +294,13 @@ run(async () => {
   // Clavier (ordinateur) : flèche droite = glisser à droite.
   await m.page.keyboard.down('ArrowRight'); await W(200);
   const kx = await M(() => window.__h.s.input.A.x);
+  const bouleK = await m.at('A').locator('.mt-boule').evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).m41);
   await m.page.keyboard.up('ArrowRight'); await W(200);
   check(kx === 1 && await M(() => window.__h.s.input.A.x) === 0, 'clavier : flèche droite tenue puis lâchée', kx);
+  check(bouleK > 10, 'clavier : la boule du joystick part à droite avec la flèche', bouleK);
+  // Sur ordinateur (souris), les touches sont écrites au-dessus des commandes : ← → et Espace.
+  const touches = await m.at('A').locator('.mt-touches').evaluateAll((l) => l.map((e) => getComputedStyle(e).display !== 'none' ? e.innerText.replace(/\s+/g, ' ').trim() : ''));
+  check(touches.join('|') === '← →|Espace', 'ordinateur : touches du clavier écrites au-dessus du joystick et du bouton', touches);
   // Fin de la course.
   await M(async () => {
     const K = await import('/js/radeaux-core.js');
