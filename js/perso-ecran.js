@@ -19,7 +19,7 @@ const ZONE = {
   cheveux: [-34, -186, 34, -140],
   tete: [-30, -186, 33, -150],
   barbe: [-30, -150, 31, -106],
-  bouche: [-30, -150, 31, -106],
+  bouche: [-30, -166, 31, -106], // les yeux en entier : un objet seul dans la bouche ne se reconnaîtrait pas
   oreilles: [-34, -170, 34, -125],
   cou: [-34, -150, 34, -96], // le bas des yeux et le cou
   habits: [-37, -130, 37, -24], // tout le ventre

@@ -35,11 +35,11 @@ check(['rouge', 'orange', 'jaune', 'vert', 'menthe', 'ciel', 'bleu', 'violet', '
   'les anciennes couleurs restent, avec noir, brun, gris, beige, bordeaux, bleu marine…');
 check(nettoyerPerso({ couleur: 'noir' }).couleur === 'noir' && nettoyerPerso({ couleur: 'brun' }).couleur === 'brun' && couleurPerso('noir') === '#3a3a44', 'corps noir ou brun possible (noir = gris très sombre : le contour reste visible)');
 
-// Liste des pièces : 7 catégories, ids uniques (dans toutes les catégories : les couleurs des pièces sont rangées par id).
-check(PIECES_PERSO.map((c) => c.id).join() === 'yeux,tete,barbe,bouche,oreilles,cou,habits', '7 catégories : yeux, tête, barbe, bouche, oreilles, cou, habits');
+// Liste des pièces : 8 catégories, ids uniques (dans toutes les catégories : les couleurs des pièces sont rangées par id).
+check(PIECES_PERSO.map((c) => c.id).join() === 'yeux,cheveux,tete,barbe,bouche,oreilles,cou,habits', '8 catégories : yeux, cheveux, tête, barbe, bouche, oreilles, cou, habits');
 const nb = Object.fromEntries(PIECES_PERSO.map((c) => [c.id, c.pieces.length]));
-check(nb.yeux === 19 && nb.tete === 16 && nb.barbe === 7 && nb.bouche === 1 && nb.oreilles === 3 && nb.cou === 3 && nb.habits === 23,
-  '19 yeux (cache-œil compris), 16 pour la tête, 7 barbes, la cigarette, 3 pour les oreilles, 3 pour le cou, 23 habits', nb);
+check(nb.yeux === 19 && nb.cheveux === 16 && nb.tete === 16 && nb.barbe === 7 && nb.bouche === 17 && nb.oreilles === 3 && nb.cou === 3 && nb.habits === 23,
+  '19 yeux (cache-œil compris), 16 coiffures, 16 pour la tête, 7 barbes, 17 pour la bouche, 3 pour les oreilles, 3 pour le cou, 23 habits', nb);
 const ids = PIECES_PERSO.flatMap((c) => c.pieces.map(([id]) => id));
 check(new Set(ids).size === ids.length && !ids.some((id) => PIECES_PERSO.some((c) => c.id === id)), 'ids des pièces uniques dans toutes les catégories (et pas un nom de catégorie)');
 for (const c of PIECES_PERSO) {

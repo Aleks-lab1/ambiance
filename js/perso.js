@@ -128,7 +128,7 @@ export function nettoyerPerso(p) {
   return out;
 }
 
-// Les dessins des pièces (≈ 450 Ko) : chargés une fois, à la demande.
+// Les dessins des pièces (≈ 740 Ko) : chargés une fois, à la demande.
 /** Les réglages nettoyés en un texte : deux joueurs habillés pareil ont la même clé (pour savoir s'il faut rhabiller). */
 export const clePerso = (p) => JSON.stringify(nettoyerPerso(p));
 
@@ -223,9 +223,13 @@ function recolorerCheveux(src, c, base) {
     if (wc <= 0 && ws <= 0) continue;
     let R = r, G = g, B = b;
     if (wc > 0) {
+      // Écarts de clarté, de saturation et de teinte autour du brun d'origine atténués : multipliés tels quels (× 4 pour
+      // un blond), le grain du dessin ressortait en taches.
       const [[hr, sr, lr], [hp, sp, lp]] = chev;
-      const l2 = l <= lr ? l * lp / lr : lp + (l - lr) * Math.min(1.5, (1 - lp) / (1 - lr));
-      rgb(hp + (h - hr), Math.min(1, sr ? s * sp / sr : 0), Math.min(1, l2), v);
+      const k = Math.min(2.2, lp / lr);
+      const l2 = l <= lr ? Math.max(l * 0.5, lp - (lr - l) * k) : lp + (l - lr) * Math.min(1.5, (1 - lp) / (1 - lr));
+      let dt = h - hr; if (dt > 180) dt -= 360; if (dt < -180) dt += 360;
+      rgb(hp + dt * 0.35, Math.max(0, Math.min(1, sp + (s - sr) * 0.5)), Math.min(1, l2), v);
       R += (v[0] - r) * wc; G += (v[1] - g) * wc; B += (v[2] - b) * wc;
     }
     if (ws > 0) {
@@ -464,7 +468,8 @@ export function creerPerso({ perso = null, couleur = null, saut = true, toucher 
         portees.push(q);
         (piece.derriere || q.corps ? gDerriere : gDevant).append(q.g);
       }
-      if (cat !== 'barbe' && !q.corps && !piece.pardessus) boites.push(q.boite); // le cache-œil ne dépasse pas de la tête
+      // Barbe et bouche : sous la tête (la rose, le thermomètre la rapetisseraient) ; le cache-œil ne dépasse pas de la tête.
+      if (cat !== 'barbe' && cat !== 'bouche' && !q.corps && !piece.pardessus) boites.push(q.boite);
     }
     if (PIECES.yeux.triste) { tristePiece = dessiner(PIECES.yeux.triste, 'triste', 'triste'); gTriste.append(tristePiece.g); }
     ferme = null; // les yeux à montrer sont recalculés

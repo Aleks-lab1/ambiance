@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = 'eb40d2ddb5';
+const VERSION = 'd416b869b8';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-ab26b56804';
@@ -8,7 +8,7 @@ const LIB_CACHE = 'ambiance-3d-6f15fc42f9';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
   "./": "b5038899a656542d",
-  "./css/jeux.css": "4883996e91946b75",
+  "./css/jeux.css": "b75f0c6ae03d89b3",
   "./css/radeau.css": "f0fb3913b0287db6",
   "./css/style.css": "02eb011af5c6f05e",
   "./css/tele.css": "54d2fbd9ad1be26b",
@@ -148,12 +148,12 @@ const ASSETS = {
   "./js/online/unisson.js": "f693914965997b11",
   "./js/online/vote.js": "087e1a934c7a145c",
   "./js/online/write.js": "d19ab091390f24f9",
-  "./js/perso-choix.js": "6bb16b83487f49f5",
+  "./js/perso-choix.js": "d8e82bf9816557ae",
   "./js/perso-data.js": "366c7e3b377aac23",
-  "./js/perso-ecran.js": "b54e4d8e736b8ec7",
-  "./js/perso-pieces.js": "e2451017cc4a1003",
+  "./js/perso-ecran.js": "f8182102990a841d",
+  "./js/perso-pieces.js": "26e01390b5465714",
   "./js/perso-place.js": "2d05a87465164c49",
-  "./js/perso.js": "96b08e59f1bde234",
+  "./js/perso.js": "7b0c2fa5a779245f",
   "./js/plateau-core.js": "3d62acbc16cf9d18",
   "./js/players.js": "296022148221adf1",
   "./js/podium.js": "562fbc8b8fb8fa06",

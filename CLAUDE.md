@@ -945,9 +945,10 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   **le même prénom que le jeu en ligne** : `getName` / `setName`, nettoyé comme `cleanName` de `room.js`, 16
   caractères). Feuille blanche (`.pe-feuille`) : **onglets** Couleur / Yeux / Cheveux / Tête / Barbe / Bouche /
   Oreilles / Cou / Habits (`.pe-onglet[data-onglet]`, pastille qui glisse `.pe-curseur`, nombre de pièces portées dans
-  une bulle `.pe-nb` ; au téléphone la barre défile de côté, sur grand écran les 9 tiennent ; vue créée à la première ouverture),
+  une bulle `.pe-nb` ; au téléphone la barre défile de côté, sur grand écran les 9 tiennent sur une ligne, ou deux si la place manque :
+  la pastille suit avec `--x` / `--y` ; vue créée à la première ouverture),
   puis une **grille de vignettes** avec leur nom (`.pe-piece[data-piece]` > `.pe-vignette`, « Rien » / « Normaux » en
-  premier ; 25 pastilles `.pe-coul` pour la couleur, nom jamais coupé au milieu). **Toucher une vignette met ou enlève
+  premier ; vignettes de la bouche cadrées avec les yeux, sinon un objet seul ne se reconnaît pas ; 25 pastilles `.pe-coul` pour la couleur, nom jamais coupé au milieu). **Toucher une vignette met ou enlève
   la pièce** (`basculer` : plusieurs à la fois ; yeux : une paire remplace l'autre, le cache-œil s'ajoute) ; « Rien »
   enlève tout l'onglet. **Chaque vignette ne montre que sa pièce** (et la couleur du joueur), **cadrée
   dessus** : `cadreVignette(cat, id)` = zone de la tête de la catégorie (`ZONE`) + boîte de la pièce (`boite` de
@@ -1070,7 +1071,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   `derriere` (les yeux passent devant : visière, heaume),
   `cligne` (yeux dessinés avec du blanc), `pardessus` (pièce des yeux posée PAR-DESSUS les yeux du dessin, qui restent,
   clignent et bougent dessous : le cache-œil, dans l'onglet Yeux ; option donnée dans `PLANCHES`). Écrit
-  `js/perso-pieces.js` (≈ TAILLE Ko, 104 pièces, `PIECES[catégorie][id] = { boite, place, img, joueur?, base?, couche?,
+  `js/perso-pieces.js` (≈ 740 Ko, 104 pièces, `PIECES[catégorie][id] = { boite, place, img, joueur?, base?, couche?,
   derriere?, cligne?, pardessus? }`) et `js/perso-choix.js` (`CHOIX` = `PIECES_PERSO` : catégories, ids, noms ;
   `[id, nom, { teinte, base, pardessus }]` : `teinte: 'corps' | 'libre'` = sa couleur se choisit (sucette, bulle,
   rose et sucre d'orge : `libre`) ; lu par

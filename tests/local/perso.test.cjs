@@ -214,7 +214,7 @@ run(async () => {
   await page.locator('.pe-onglet[data-onglet="tete"]').click(); await W(300);
   await page.locator('.pe-piece[data-piece="bonnet"]').click(); await W(300);
   const ordreCh2 = await page.evaluate(() => [...document.querySelectorAll('.pe-perso .perso [data-piece]')].map((g) => g.dataset.piece).filter((x) => /^(cheveux|tete):/.test(x)));
-  check(ordreCh === 'cheveux:afro' && ordreCh2.indexOf('cheveux:afro') >= 0 && ordreCh2.indexOf('cheveux:afro') < ordreCh2.indexOf('tete:bonnet'), 'le bonnet passe par-dessus les cheveux', ordreCh2);
+  check(ordreCh.startsWith('cheveux:afro') && ordreCh2.indexOf('cheveux:afro') >= 0 && ordreCh2.indexOf('cheveux:afro') < ordreCh2.indexOf('tete:bonnet'), 'le bonnet passe par-dessus les cheveux', ordreCh2);
   await page.locator('.pe-piece[data-piece="bonnet"]').click(); await W(200);
   await page.locator('.pe-onglet[data-onglet="cheveux"]').click(); await W(300);
   await page.locator('.pe-piece[data-piece="aucune"]').click(); await W(200);
@@ -233,7 +233,7 @@ run(async () => {
   check(!(await porte('.pe-perso', 'tete:casquette')) && !(await porte('.pe-perso', 'tete:cornes')) && await porte('.pe-perso', 'barbe:moustache') === 1, '« Rien » retire la casquette et les cornes, la moustache reste');
   await page.locator('.pe-piece[data-piece="chapeau"]').click(); await W(300);
   const garde = await page.evaluate(() => localStorage.getItem('ambiance:perso'));
-  check(garde === '{"couleur":"ciel","yeux":["heureux"],"tete":["chapeau"],"barbe":["moustache"],"teintes":{"casquette":"bleu","bonnet":"brun"}}', 'pièces gardées (clé « perso »)', garde);
+  check(garde === '{"couleur":"ciel","yeux":["heureux"],"tete":["chapeau"],"barbe":["moustache"],"teintes":{"afro":"jaune","casquette":"bleu","bonnet":"brun"}}', 'pièces gardées (clé « perso » ; la couleur des cheveux reste gardée)', garde);
   const okBas = await page.locator('.pe-ok').boundingBox();
   check(okBas && okBas.y + okBas.height <= 664 && await page.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight + 1), 'onglet des pièces : tout tient encore dans l\'écran', okBas);
   await shot(page, 'perso-pieces');
