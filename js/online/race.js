@@ -2,7 +2,7 @@
 import { h, uid, seg, setText, modal } from '../ui.js';
 import { gameColors } from '../themes.js';
 import { podium, themeGrid } from '../common.js';
-import { TV_PID, tvTimer, tvEnd, tvWho, ranking, oups } from './kit.js';
+import { TV_PID, tvTimer, tvEnd, tvWho, ranking, oups, cote } from './kit.js';
 import { sfx, buzz } from '../sfx.js';
 import { RACE_MODES, questionSource, matches, estimPoints, formatNumber, isQcm, isText, CALC_LEVELS, COUNT_LABEL, quizThemes, themeChoice, themesOf } from '../race-core.js';
 import VF from '../data/vraifaux.js';
@@ -234,9 +234,11 @@ function makeRace(mode) {
       const head = h('div', { class: 'row' });
       const cardSlot = h('div');
       const answerSlot = h('div', { class: 'col' });
+      const revealSlot = h('div', { class: 'col slot' }); // la réponse et les points (à droite sur un écran large)
       const status = h('p', { class: 'status-line' });
       const hostSlot = h('div', { class: 'col host-dock' });
-      root.append(head, cardSlot, answerSlot, status, hostSlot);
+      const deux = cote([cardSlot, answerSlot], [revealSlot, status, hostSlot]);
+      root.append(head, deux.el);
       const timer = h('span', { class: 'pill timer-num', style: { fontSize: '15px' } });
       let v = null, room = null, lastKey = null, lastTick = null;
       let input = null, wrongEl = null;
@@ -296,6 +298,8 @@ function makeRace(mode) {
         const missing = (room ? room.players.filter((p) => p.on && !answeredPids.has(p.pid)) : []);
         if (qcm) {
           [...answerSlot.querySelectorAll('.quiz-opt')].forEach((b, i) => { b.classList.toggle('good', i === r.ans.i); });
+          const opts = answerSlot.querySelector('.quiz-opts');
+          if (opts) opts.classList.add('fini'); // téléphone debout : seules la bonne réponse et la mienne restent (css)
         }
         return [
           h('div', { class: 'answer-reveal' }, h('span', { class: 'muted small' }, 'La réponse'), h('b', null, r.ans.text), r.ans.note ? h('span', { class: 'small muted' }, r.ans.note) : null),
@@ -313,13 +317,14 @@ function makeRace(mode) {
           const key = v.gid + ':' + v.i + ':' + v.phase;
           const me = r.players.find((p) => p.pid === g.me);
           if (v.phase === 'end') {
-            head.replaceChildren(); cardSlot.replaceChildren(); status.textContent = ''; hostSlot.replaceChildren();
-            answerSlot.dataset.a = ''; delete cardSlot.dataset.k;
+            head.replaceChildren(); cardSlot.replaceChildren(); revealSlot.replaceChildren(); status.textContent = ''; hostSlot.replaceChildren();
+            answerSlot.dataset.a = ''; delete cardSlot.dataset.k; deux.seul(true);
             answerSlot.replaceChildren(h('div', { class: 'center' }, h('div', { class: 'hero-emo' }, '🏆'), h('h2', null, 'Fin de la partie !')),
               podium(ranking(r, g)), g.hostBar());
             lastKey = key;
             return;
           }
+          deux.seul(false);
           head.replaceChildren(h('span', { class: 'pill' }, v.n ? `${M.emoji} ${v.i + 1}/${v.n}` : `${M.emoji} ${v.i + 1} · ∞`), h('div', { class: 'grow' }), h('span', { class: 'pill' }, '🏆 ' + (me ? me.score : 0)), timer);
           const qKey = v.gid + ':' + v.i;
           if (cardSlot.dataset.k !== qKey) { cardSlot.dataset.k = qKey; cardSlot.replaceChildren(cardFor(v.q)); }
@@ -330,6 +335,7 @@ function makeRace(mode) {
             // ni les boutons (un appui en cours était perdu).
             const aKey = qKey + '|' + (text ? (v.mine && v.mine.ok ? 'ok' : 'in') : v.mine ? 'm' + v.mine.v : '-');
             if (answerSlot.dataset.a !== aKey) { answerSlot.dataset.a = aKey; wrongEl = null; answerSlot.replaceChildren(...answerUI().filter(Boolean)); }
+            revealSlot.replaceChildren();
             if (wrongEl) {
               setText(wrongEl, v.wrong ? `❌ « ${v.wrong.last} » : ce n'est pas ça (${v.wrong.n} essai${v.wrong.n > 1 ? 's' : ''})` : '');
               wrongEl.classList.toggle('hidden', !v.wrong);
@@ -338,9 +344,9 @@ function makeRace(mode) {
             setText(status, text ? `🔎 ${v.answered.length}/${total} ont trouvé` : `🗳️ ${v.answered.length}/${total} ont répondu`);
           } else {
             answerSlot.dataset.a = '';
-            if (!qcm || !answerSlot.querySelector('.quiz-opts')) answerSlot.replaceChildren(...answerUI().filter(Boolean));
-            const keep = answerSlot.querySelector('.quiz-opts');
-            answerSlot.replaceChildren(...[keep, ...revealUI()].filter(Boolean));
+            const keep = answerSlot.querySelector('.quiz-opts'); // les réponses du Quiz restent (bonne en vert)
+            answerSlot.replaceChildren(...[keep].filter(Boolean));
+            revealSlot.replaceChildren(...revealUI());
             status.textContent = '';
           }
           if (key !== lastKey) {

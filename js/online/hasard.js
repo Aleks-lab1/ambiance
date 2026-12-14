@@ -4,7 +4,7 @@ import { h, uid, shuffle, pick, randInt, seg, stepper, setText } from '../ui.js'
 import { levelPicker, dieFace, tumble, spinTicks, TEAM_COLORS, podium } from '../common.js';
 import { sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
-import { activePids, addScore, nextOn, isOn, playerOf, drawNew, TV_PID, tvSplit, tvSay } from './kit.js';
+import { activePids, addScore, nextOn, isOn, playerOf, drawNew, TV_PID, tvSplit, tvSay, cote } from './kit.js';
 import { DEFIS, BOTTLE_SVG } from '../games/bouteille.js';
 import { LEVELS as ROUE_LEVELS, SEGMENTS, drawWheel } from '../games/roue.js';
 import GAGES from '../data/gages.js';
@@ -125,7 +125,7 @@ export const bouteilleOnline = {
     const ring = h('div', { class: 'bt-ring' });
     const result = h('div', { class: 'col' });
     const btnSlot = h('div', { class: 'col' });
-    root.append(h('div', { class: 'col' }, status, ring, result, btnSlot));
+    root.append(h('div', { class: 'col' }, cote([status, ring], [result, btnSlot], { centre: true }).el));
     let names = {}, bottle = null, ringKey = '', lastKey = null, timers = [], v = null;
     const clear = () => { timers.forEach(clearTimeout); timers = []; };
     const can = () => v && (v.spinner === g.me || g.isHost) && v.phase !== 'spin';
@@ -286,7 +286,7 @@ export const roueOnline = {
     const spin = () => { if (can()) { g.send({ type: 'spin' }); sfx.pop(); } };
     cv.addEventListener('click', spin);
     const pointer = h('div', { class: 'wheel-pointer' }, '🔻');
-    root.append(h('div', { class: 'col' }, status, h('div', { class: 'wheel-wrap' }, pointer, cv), result, btnSlot));
+    root.append(h('div', { class: 'col' }, cote([status, h('div', { class: 'wheel-wrap' }, pointer, cv)], [result, btnSlot], { centre: true }).el));
 
     function resultCard() {
       const seg0 = SEGMENTS[v.idx];

@@ -1,5 +1,5 @@
 // Écran « Ton personnage » (#/perso) : le joueur choisit le prénom, la couleur et les pièces de son personnage
-// (js/perso.js) : yeux, tête, barbe, bouche, oreilles, cou, habits, dans des onglets ; plusieurs pièces à la fois dans
+// (js/perso.js) : cheveux, yeux, tête, barbe, bouche, oreilles, cou, habits, dans des onglets ; plusieurs pièces à la fois dans
 // une catégorie (toucher une vignette la met ou l'enlève ; yeux : une seule paire, le cache-œil en plus). Tout est gardé
 // dans le téléphone à chaque changement : le prénom est le même que celui du jeu en ligne (getName).
 // Mise en page : le grand personnage en haut (à gauche sur un grand écran), son prénom écrit sur son étiquette, puis une
@@ -11,12 +11,12 @@ import { sfx, buzz } from './sfx.js';
 import { creerPerso, COULEURS_PERSO, COULEURS_PIECES, PIECES_PERSO, lirePerso, ecrirePerso, chargerPieces, pieceColorable, optionsPiece, piecesDe } from './perso.js';
 import { PIECES } from './perso-pieces.js';
 
-const SANS = { yeux: 'Normaux', tete: 'Rien', barbe: 'Rien', bouche: 'Rien', oreilles: 'Rien', cou: 'Rien', habits: 'Rien' };
+const SANS = { cheveux: 'Rien', yeux: 'Normaux', tete: 'Rien', barbe: 'Rien', bouche: 'Rien', oreilles: 'Rien', cou: 'Rien', habits: 'Rien' };
 // Zone de la tête toujours montrée dans les vignettes de chaque catégorie (unités du dessin : [x0, y0, x1, y1]) ; la
 // vignette s'agrandit pour contenir toute la pièce (chapeau haut, grande barbe…).
 const ZONE = {
+  cheveux: [-34, -188, 35, -140],
   yeux: [-28, -162, 29, -130],
-  cheveux: [-34, -186, 34, -140],
   tete: [-30, -186, 33, -150],
   barbe: [-30, -150, 31, -106],
   bouche: [-30, -166, 31, -106], // les yeux en entier : un objet seul dans la bouche ne se reconnaîtrait pas
@@ -26,7 +26,7 @@ const ZONE = {
 };
 const MARGE = 6;
 // Probabilité de porter une pièce de chaque catégorie, pour « Au hasard ».
-const CHANCE = { yeux: 0.75, cheveux: 0.5, tete: 0.45, barbe: 0.4, bouche: 0.25, oreilles: 0.3, cou: 0.35, habits: 0.5 };
+const CHANCE = { cheveux: 0.7, yeux: 0.75, tete: 0.6, barbe: 0.45, bouche: 0.2, oreilles: 0.3, cou: 0.35, habits: 0.5 };
 const ECLATS = ['#ffd166', '#ff4d8d', '#7c5cff', '#2fd2b0', '#45b8ff', '#ffffff'];
 
 /** Cadre carré d'une vignette : la zone de la catégorie et toute la pièce, avec une marge. */
@@ -138,6 +138,7 @@ export function start(ctx) {
     else if (l.includes(id)) l = l.filter((x) => x !== id);
     else {
       if (cat === 'yeux' && !surYeux(id)) l = l.filter(surYeux);
+      if (cat === 'cheveux') l = []; // une seule coiffure : la nouvelle remplace l'autre
       l.push(id);
       if (pieceColorable(cat, id)) cible[cat] = id;
     }
@@ -321,8 +322,11 @@ export function start(ctx) {
     if (haut) contenu.scrollTop = 0;
     if (!choisi) return;
     const rc = contenu.getBoundingClientRect(), r = choisi.getBoundingClientRect();
+    // Au téléphone, « Couleur » est collé en bas de la grille : le bouton choisi doit rester au-dessus.
+    const t = v.querySelector('.pe-teintes:not([hidden])');
+    const bas = rc.bottom - (t && getComputedStyle(t).bottom !== 'auto' ? t.offsetHeight : 0);
     if (r.top < rc.top + 4) contenu.scrollTop += r.top - rc.top - 8;
-    else if (r.bottom > rc.bottom - 4) contenu.scrollTop += r.bottom - rc.bottom + 8;
+    else if (r.bottom > bas - 4) contenu.scrollTop += r.bottom - bas + 8;
   }
   function montrer(id) {
     const o = onglets.find((x) => x.id === id);

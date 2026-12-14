@@ -268,6 +268,15 @@ html.drawing-full, html.drawing-full body { overflow: hidden; }
 .conn-banner.soft { background: var(--card2); color: var(--text); font-weight: 700; }
 /* Online : deux grands choix */
 .online-choice { border-radius: 24px; padding: 18px; display: flex; flex-direction: column; gap: 14px; color: #fff; box-shadow: var(--shadow); }
+/* Les deux cartes : l'une sous l'autre sur un téléphone, côte à côte sur un grand écran (avec les conseils à côté). */
+.online-choices { display: contents; }
+@media (min-width: 860px) {
+  .screen.game-screen:has(> .online-choices) { max-width: 1040px; }
+  .online-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: stretch; }
+  .online-choices .online-choice > .btn { margin-top: auto; }
+  .online-choices + .panel.rules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .online-choices + .panel.rules p { margin: 0; }
+}
 .online-choice.create { background: linear-gradient(135deg, var(--ob1, #2a7bff), var(--ob2, #7c5cff)); }
 .online-choice.join { background: linear-gradient(135deg, var(--ob2, #7c5cff), var(--ob3, #ff4d8d)); }
 .online-choice .oc-head { display: flex; gap: 12px; align-items: center; }
@@ -1143,7 +1152,9 @@ canvas.confetti.out { opacity: 0; }
 @keyframes bnsplash { 0% { background: #e6f7ff; transform: scale(.85); } 100% { transform: none; } }
 @keyframes bnring { 0% { transform: scale(.2); opacity: 1; } 100% { transform: scale(2.3); opacity: 0; } }
 @keyframes bnboom { 0% { background: #fff4a8; transform: scale(.5); box-shadow: 0 0 0 0 rgba(255, 170, 0, .9); } 35% { background: #ffb020; transform: scale(1.4); box-shadow: 0 0 24px 10px rgba(255, 110, 0, .65); } 100% { transform: none; box-shadow: none; } }
-.mem-grid { display: grid; gap: 6px; width: min(94vw, 460px); margin: 0 auto; }
+/* Colonnes et rangées (--mc, --mr ; écran couché : --mcl, --mrl) posées par memBoard ; la grille tient dans la hauteur. */
+.mem-grid { display: grid; grid-template-columns: repeat(var(--mc, 4), 1fr); gap: 6px; margin: 0 auto;
+  width: min(94vw, 460px, max(240px, calc((var(--vh) - 270px) / var(--mr, 4) * .75 * var(--mc, 4)))); }
 .mc { aspect-ratio: 3 / 4; border: 0; padding: 0; background: transparent; perspective: 700px; color: #1d1440; }
 .mc:disabled { opacity: 1; }
 .mc-in { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .5s cubic-bezier(.3, 1.35, .5, 1); }
@@ -1298,6 +1309,25 @@ html.lite .loc-bar { background: var(--bg); }
 .loc-dice b { font-size: 17px; }
 .loc-dice-ico { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: linear-gradient(135deg, var(--g1), var(--g2)); font-size: 24px; flex: none; }
 .loc-dice:active { transform: scale(.98); }
+/* Grand écran (ordinateur, télé : ≥ 900 px) : l'écran Local prend toute la largeur. La barre du haut va d'un bord à
+   l'autre, les rangées défilent de bord à bord (la première case alignée sur la colonne), le reste tient dans une
+   colonne de --col au plus, centrée (avant : une colonne de 680 px, la barre et les rangées coupées net, de grands
+   vides de chaque côté). */
+@media (min-width: 900px) {
+  .screen.local-screen { --col: 1400px; --pad: max(28px, calc((100% - var(--col)) / 2)); max-width: none; padding-left: 0; padding-right: 0; }
+  .local-screen > .loc-bar { margin-left: 0; margin-right: 0; padding-left: var(--pad); padding-right: var(--pad); }
+  .local-screen > .loc-silent-band, .local-screen > .loc-dice, .local-screen > .loc-results, .local-screen > .loc-az, .local-screen > .footer,
+  .local-screen .rg-head, .local-screen .rg-groupe-head, .local-screen .rg-grille, .local-screen .rg-rows > p {
+    width: min(var(--col), calc(100% - 56px)); margin-left: auto; margin-right: auto;
+  }
+  .local-screen .rg-row { margin: 0; padding-left: var(--pad); padding-right: var(--pad); scroll-padding: 0 var(--pad); }
+  .local-screen .rg-row > .rg-t { width: clamp(250px, 17.5vw, 330px); }
+  .local-screen .rg-rangee.small .rg-row > .rg-t { width: clamp(180px, 12.5vw, 240px); }
+  .local-screen .rg-arrow.next { right: 0; }
+  .local-screen .rg-arrow.prev { left: 0; }
+  .local-screen .grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+  .local-screen .loc-dice { max-width: none; }
+}
 /* La fiche du jeu : la case touchée grandit et devient l'image du haut. */
 html.loc-lock, html.loc-lock body { overflow: hidden; }
 .loc-fiche {
@@ -1319,6 +1349,19 @@ html.loc-lock, html.loc-lock body { overflow: hidden; }
 .loc-fiche .rules p { color: rgba(255, 255, 255, .9); }
 .loc-fiche .section-title { color: rgba(255, 255, 255, .85); }
 @keyframes locUp { from { opacity: 0; transform: translateY(18px); } }
+/* Fiche sur un écran large et pas très haut (ordinateur) : l'image à gauche, le texte et « Jouer » à droite, sans
+   défiler pour trouver le bouton. */
+@media (min-width: 860px) and (orientation: landscape) {
+  .loc-fiche-in {
+    max-width: 1240px; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start;
+    column-gap: 32px; padding-left: 32px; padding-right: 32px;
+  }
+  .loc-fiche-top { grid-column: 1 / -1; }
+  .tile.loc-hero { grid-column: 1; justify-self: center; position: sticky; top: 12px; width: min(100%, calc((100dvh - 110px) * 1.5)); }
+  .tile.loc-hero .name { font-size: clamp(28px, 3vw, 44px); }
+  .loc-fiche-body { grid-column: 2; }
+}
+
 ::view-transition-group(loc-hero) { animation-duration: .42s; animation-timing-function: cubic-bezier(.2, .85, .25, 1); }
 /* Feuille qui monte du bas : nombre de joueurs, « Choisis pour nous ». */
 .loc-sheet-bg { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; background: rgba(12, 2, 34, .45); animation: fade .2s ease; }
@@ -1376,7 +1419,7 @@ html.loc-lock, html.loc-lock body { overflow: hidden; }
 /* ---------- Ton personnage (#/perso, js/perso-ecran.js) : le grand personnage, son prénom, sa couleur et ses pièces ----------
    Téléphone : l'écran tient dans la hauteur, le personnage reste en vue et seule la grille des choix défile vers le bas.
    Grand écran : le personnage à gauche, la feuille des choix à droite. */
-.screen.pe-ecran { height: 100vh; height: 100dvh; min-height: 0; gap: 12px; overflow: hidden; padding-bottom: calc(var(--sb) + 14px); }
+.screen.pe-ecran { height: 100vh; height: 100dvh; min-height: 0; gap: 12px; overflow: hidden; overflow: clip; padding-bottom: calc(var(--sb) + 14px); }
 .pe-hasard {
   display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 8px 14px 8px 11px; border: 0; border-radius: 999px;
   background: #fff; color: #3a1f78; font-weight: 800; font-size: 14px; box-shadow: 0 3px 0 rgba(28, 8, 64, .22); cursor: pointer;
@@ -1564,26 +1607,178 @@ html.lite .pe-contenu.entre .pe-piece, html.lite .pe-contenu.entre .pe-coul, htm
   .pe-feuille { flex: none; }
   .pe-contenu { flex: none; height: 280px; }
 }
-/* Grand écran : le personnage à gauche, les choix à droite. */
+/* Grand écran : le personnage à gauche (avec « C'est moi ! » sous lui), les choix à droite sur toute la hauteur.
+   « Couleur » de la pièce portée passe à droite de la grille (et non plus dessous) : sur un écran d'ordinateur bas, ses
+   2 lignes de pastilles ne laissaient voir qu'une rangée de pièces. Le halo derrière le personnage n'est plus coupé
+   par le bord de l'écran (overflow-x visible). */
 @media (min-width: 860px) and (min-height: 521px) {
   .screen.pe-ecran {
-    max-width: 1120px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
+    max-width: 1440px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
     grid-template-rows: auto minmax(0, 1fr) auto; column-gap: 36px; row-gap: 16px; padding-left: 32px; padding-right: 32px;
+    overflow-x: visible; overflow-y: clip;
   }
   .pe-ecran > .topbar { grid-column: 1 / -1; }
-  .pe-scene { grid-column: 1; grid-row: 2 / 4; align-self: center; gap: 12px; }
+  .pe-scene { grid-column: 1; grid-row: 2; align-self: center; gap: 12px; }
   .pe-perso { height: min(54dvh, 480px); }
   .pe-socle { top: calc(min(54dvh, 480px) - 16px); width: min(30dvh, 260px); height: 34px; }
   .pe-scene::before { width: min(60dvh, 560px); }
-  .pe-feuille { grid-column: 2; grid-row: 2; padding: 14px 14px 0; }
+  .pe-feuille { grid-column: 2; grid-row: 2 / 4; padding: 14px 14px 0; }
   .pe-contenu { margin: 0 -14px; --pe-px: 16px; --pe-bas: 16px; padding: 6px var(--pe-px) var(--pe-bas); }
   .pe-pieces { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 16px 14px; }
-  /* Toutes les couleurs en vue : 13 par ligne (25 couleurs + « D'origine » = 2 lignes pleines). */
-  .pe-teintes-liste { display: grid; grid-template-columns: repeat(13, minmax(0, 36px)); gap: 8px 6px; overflow: visible; mask-image: none; }
+  .pe-couleurs { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 16px 10px; }
+  .pe-couleurs .pe-rond { max-width: 64px; }
+  /* « Couleur » à droite de la grille, collé en haut quand la grille défile : 5 pastilles par ligne. */
+  .pe-vue { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+  .pe-teintes {
+    position: sticky; top: 0; bottom: auto; width: 214px; margin: 0 0 0 14px; padding: 12px 10px 10px; gap: 8px;
+    border: 0; border-radius: 20px; background: #f6f2fd; box-shadow: 0 0 0 2px #ece6f8 inset;
+  }
+  .pe-teintes-tete { flex-direction: column; align-items: flex-start; gap: 6px; padding: 0 4px; }
+  .pe-pour-liste { flex-wrap: wrap; overflow: visible; }
+  .pe-teintes-liste { display: grid; grid-template-columns: repeat(5, 32px); gap: 8px; justify-content: space-between; padding: 6px 4px 4px; overflow: visible; mask-image: none; }
   .pe-teinte { width: auto; }
   /* Les 9 onglets sur une ligne, ou sur deux si la place manque (pas de barre qui défile de côté à la souris). */
   .pe-onglets { flex-wrap: wrap; overflow: visible; }
   .pe-onglet { padding: 9px 6px; font-size: 13px; }
   .pe-etiq { font-size: 13px; }
-  .pe-ok { grid-column: 2; grid-row: 3; }
+  .pe-ok { grid-column: 1; grid-row: 3; justify-self: center; width: min(100%, 380px); }
+}
+/* Très grand écran : la feuille a la place pour de plus grandes vignettes. */
+@media (min-width: 1500px) and (min-height: 800px) {
+  .pe-pieces { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); }
+  .pe-onglet { padding: 10px 8px; font-size: 15px; }
+  .pe-etiq { font-size: 14px; }
+}
+
+/* ---------- Écrans de jeu : écran large ou bas (ordinateur, télé, petit téléphone) ----------
+   But : jouer sans faire défiler la page. Les plateaux prennent la taille que la hauteur de l'écran permet (--vh de
+   style.css), et sur un écran large couché, les jeux rangés avec cote() de js/online/kit.js passent sur deux colonnes
+   (le jeu à gauche, résultats et boutons à droite). Sur un téléphone debout, rien ne change. */
+.jeu-cote, .jeu-main, .jeu-side { display: contents; }
+.slot:empty { display: none; }
+@media (min-width: 900px) and (orientation: landscape) {
+  body:not(.tv-mode) .screen.game-screen:has(.jeu-cote:not(.seul)) { max-width: 1180px; padding-left: 24px; padding-right: 24px; }
+  .jeu-cote:not(.seul) { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px 24px; align-items: start; }
+  .jeu-cote:not(.seul) > .jeu-main, .jeu-cote:not(.seul) > .jeu-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .jeu-cote:not(.seul) > .jeu-side { position: sticky; top: 8px; }
+  .jeu-cote.centre:not(.seul) { align-items: center; }
+  /* Je dessine : la planche à gauche, aussi grande que la hauteur le permet. */
+  .jeu-cote:not(.seul) .board-wrap { width: min(100%, calc((var(--vh) - 200px) * 4 / 3)); margin: 0 auto; }
+  .jeu-cote:not(.seul) .chat { max-height: max(120px, calc(var(--vh) - 300px)); }
+  .jeu-cote:not(.seul) .jeu-side:has(> div:not(.hidden) > .tools) .chat { min-height: 70px; max-height: 110px; } /* celui qui dessine */
+  /* Téléphone dessiné : la planche à gauche, la phrase, les outils et « Envoyer » à droite (comme en plein écran). */
+  body:not(.tv-mode) .screen.game-screen:has(.tel-draw:not(.draw-full)) { max-width: 1180px; padding-left: 24px; padding-right: 24px; }
+  .tel-draw:not(.draw-full) { display: grid; grid-template-columns: minmax(0, 1fr) clamp(290px, 36%, 420px); grid-template-rows: auto auto 1fr; align-items: start; column-gap: 20px; }
+  .tel-draw:not(.draw-full) > .board-area { grid-column: 1; grid-row: 1 / -1; }
+  .tel-draw:not(.draw-full) > :not(.board-area) { grid-column: 2; }
+  .tel-draw:not(.draw-full) .board-wrap { width: min(100%, calc((var(--vh) - 130px) * 4 / 3)); margin: 0 auto; }
+  /* Morpion et 4 en ligne : le plateau à gauche sur toute la hauteur, les textes à droite (comme à la télé). */
+  body:not(.tv-mode) .screen.game-screen:has(.jeu-morpion) { max-width: 1080px; padding-left: 24px; padding-right: 24px; }
+  body:not(.tv-mode) .screen.game-screen .jeu-morpion { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr; align-items: center; gap: 12px 28px; }
+  body:not(.tv-mode) .screen.game-screen .jeu-morpion > :nth-child(1) { grid-column: 2; grid-row: 2; }
+  body:not(.tv-mode) .screen.game-screen .jeu-morpion > :nth-child(2) { grid-column: 2; grid-row: 3; margin: 0; }
+  body:not(.tv-mode) .screen.game-screen .jeu-morpion > :nth-child(3) { grid-column: 1; grid-row: 1 / 5; min-width: 0; }
+  body:not(.tv-mode) .screen.game-screen .jeu-morpion > :nth-child(4) { grid-column: 2; grid-row: 4; align-self: start; }
+  body:not(.tv-mode) .screen.game-screen .jeu-morpion .c4 { width: min(100%, 430px, max(240px, calc((var(--vh) - 120px) / 1.12))); }
+  body:not(.tv-mode) .screen.game-screen .jeu-morpion .ttt { width: min(100%, 400px, max(200px, calc(var(--vh) - 150px))); }
+  /* Petit bac : les catégories côte à côte (saisie et correction). */
+  body:not(.tv-mode) .screen.game-screen:has(.pb-cats, .pb-form) { max-width: 1180px; padding-left: 24px; padding-right: 24px; }
+  body:not(.tv-mode) .screen.game-screen .pb-cats, body:not(.tv-mode) .screen.game-screen .pb-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px 16px; align-items: start; }
+  body:not(.tv-mode) .screen.game-screen .pb-cats .pb-cat { gap: 4px; padding: 10px; }
+  body:not(.tv-mode) .screen.game-screen .pb-cats .pb-ans { padding: 5px 9px; font-size: 13px; }
+  /* Mot mystère : le clavier est à côté, la grille peut grandir. */
+  .jeu-cote:not(.seul) .mm-row { width: min(calc(var(--n) * 58px), 100%, max(calc(var(--n) * 34px), calc((var(--vh) - 240px) / 6 * var(--n)))); }
+  /* Bataille navale : la grille où l'on tire en grand. */
+  .jeu-cote:not(.seul) .bn-grid:not(.small) { width: min(100%, 440px, max(240px, calc(var(--vh) - 270px))); }
+  .jeu-cote:not(.seul) .host-dock { position: static; }
+  .jeu-cote:not(.seul) > .jeu-side .scoreboard { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  /* Plateaux à côté des résultats : ils peuvent prendre toute la hauteur. */
+  .jeu-cote:not(.seul) .wheel-wrap, .jeu-cote:not(.seul) .bt-ring { width: min(100%, 440px, max(220px, calc(var(--vh) - 200px))); }
+  /* Bingo : grille sur toute la colonne, cases plus larges que hautes (le texte y tient). */
+  .jeu-cote:not(.seul) .bingo-grid { width: 100%; grid-auto-rows: max(58px, calc((var(--vh) - 250px) / 5)); }
+  .jeu-cote:not(.seul) .bingo-cell { aspect-ratio: auto; font-size: clamp(11px, 1.05vw, 15px); }
+}
+/* Plateaux bornés par la hauteur de l'écran (ils gardent leur taille d'avant sur un téléphone assez haut). */
+.wheel-wrap { width: min(84vw, 380px, max(200px, calc(var(--vh) - 330px))); }
+.bt-ring { width: min(86vw, 380px, max(200px, calc(var(--vh) - 330px))); }
+.ttt { width: min(84vw, 330px, max(200px, calc(var(--vh) - 300px))); }
+.c4 { width: min(94vw, 430px, max(240px, calc((var(--vh) - 250px) / 1.12))); }
+.bn-grid { width: min(92vw, 380px, max(220px, calc(var(--vh) - 330px))); }
+.playing-card { width: min(62vw, 240px, max(130px, calc((var(--vh) - 340px) * 5 / 7))); }
+.bingo-grid { width: min(100%, max(280px, calc(var(--vh) - 230px))); margin: 0 auto; }
+.mm-row { width: min(calc(var(--n) * 58px), 92vw, max(calc(var(--n) * 34px), calc((var(--vh) - 340px) / 6 * var(--n)))); }
+/* Memory sur un écran couché : plus de colonnes, 2 ou 3 rangées de cartes. */
+.pb-cats { display: contents; } /* Petit bac : une catégorie sous l'autre sur un téléphone, côte à côte sur grand écran */
+.seq-wrap:not(.tv-seq) { width: min(86vw, 380px, max(220px, calc(var(--vh) - 290px))); } /* La Séquence */
+@media (min-width: 700px) and (orientation: landscape) {
+  body:not(.tv-mode) .screen.game-screen:has(.jeu-mem .mem-grid) { max-width: 1040px; }
+  .jeu-mem .mc-front { font-size: clamp(24px, min(4.2vw, 8vh), 60px); }
+  .jeu-mem .mem-grid { grid-template-columns: repeat(var(--mcl), 1fr); width: min(100%, 980px, max(320px, calc((var(--vh) - 250px) / var(--mrl) * .75 * var(--mcl)))); }
+}
+/* Écran bas (ordinateur portable, petit téléphone) : moins d'espace perdu. */
+@media (max-height: 760px) {
+  /* (pas les écrans « menu » : Local, Ton personnage et le radeau ont leur propre mise en page) */
+  body:not(.tv-mode) .screen.game-screen:not(.local-screen, .pe-ecran, .r3d-screen, .mnt-screen) { gap: 12px; padding-top: calc(var(--st) + 10px); padding-bottom: calc(var(--sb) + 14px); }
+  body:not(.tv-mode) .game-screen .hero-emo { font-size: 56px; }
+  body:not(.tv-mode) .game-screen .score-row { padding: 8px 12px; }
+  body:not(.tv-mode) .game-screen .score-row .s { font-size: 18px; }
+  body:not(.tv-mode) .game-screen .quiz-opt { padding: 9px 12px; min-height: 46px; }
+  body:not(.tv-mode) .game-screen .answer-reveal { padding: 10px 14px; }
+  body:not(.tv-mode) .game-screen .qcard { padding: 18px; gap: 10px; }
+  body:not(.tv-mode) .game-screen .ys th, body:not(.tv-mode) .game-screen .ys td { padding: 3px 6px; }
+  /* Podium de fin plus bas */
+  body:not(.tv-mode) .game-screen .podium { --h: 124px; }
+  body:not(.tv-mode) .game-screen .podium .blk { padding-top: 6px; }
+  body:not(.tv-mode) .game-screen .pod-perso { height: 72px; }
+  body:not(.tv-mode) .game-screen .st.r1 .pod-perso { height: 88px; }
+  body:not(.tv-mode) .game-screen .pod-score { font-size: 24px; }
+  body:not(.tv-mode) .game-screen .st.r1 .pod-score { font-size: 32px; }
+}
+/* Écran couché et bas : la coupe et « Fin de la partie ! » sur une seule ligne. */
+@media (max-height: 760px) and (orientation: landscape) {
+  body:not(.tv-mode) .game-screen .center:has(> .hero-emo + h2) { display: flex; align-items: center; justify-content: center; gap: 12px; }
+  body:not(.tv-mode) .game-screen .center > .hero-emo { font-size: 44px; }
+}
+@media (max-height: 640px) {
+  body:not(.tv-mode) .game-screen .ys th, body:not(.tv-mode) .game-screen .ys td { padding: 2px 6px; }
+  body:not(.tv-mode) .game-screen .ys-pick { padding: 2px 6px; }
+}
+/* Scores sur plusieurs colonnes (deux sur un téléphone), réponses du Quiz sur deux colonnes sur un écran assez large. */
+body:not(.tv-mode) .game-screen .scoreboard { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); }
+@media (min-width: 600px) {
+  body:not(.tv-mode) .game-screen .scoreboard { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  body:not(.tv-mode) .game-screen .quiz-opts:not(.vf) { display: grid; grid-template-columns: 1fr 1fr; }
+}
+/* Sans les deux colonnes (téléphone debout…) : réponse révélée des jeux de rapidité en ligne = seules la bonne réponse et la
+   mienne restent. */
+@media not all and (min-width: 900px) and (orientation: landscape) {
+  .mm-kb.done { display: none; } /* Mot mystère : plus d'essai à taper, le clavier laisse la place au résultat */
+  body:not(.tv-mode) .game-screen .quiz-opts.fini { display: flex; flex-direction: column; }
+  .quiz-opts.fini .quiz-opt:not(.good):not(.on) { display: none; }
+}
+/* Écran de réglages d'un jeu sur un seul téléphone (il a le bandeau « En ligne », onlineBanner de common.js), sur un écran
+   large couché : le bandeau « En ligne » à gauche, les réglages « sur un seul téléphone » à droite. Le bandeau est posé
+   à sa place (sans le flux de la page) : les autres éléments ne changent pas. */
+@media (min-width: 900px) and (orientation: landscape) {
+  .screen.game-screen:has(> .online-banner) { max-width: 1140px; position: relative; gap: 14px; padding-left: 432px; padding-right: 24px; }
+  .screen.game-screen:has(> .online-banner) > .topbar { margin-left: -408px; }
+  .screen.game-screen:has(> .online-banner) > .online-banner { position: absolute; left: 24px; width: 380px; margin-top: 58px; }
+  /* Réglages plus hauts que l'écran : le bouton pour commencer reste en vue, en bas. */
+  .screen.game-screen:has(> .online-banner) > .btn-primary.btn-big:last-child { position: sticky; bottom: calc(var(--sb) + 12px); z-index: 3; }
+}
+/* Salon en ligne sur un grand écran couché : la pièce des personnages (et le code) à gauche, les jeux à droite, sur toute
+   la largeur (les rangées vont jusqu'au bord). Sur un téléphone, .sal-cote / .sal-gauche / .sal-droite n'existent pas. */
+.sal-cote, .sal-gauche, .sal-droite { display: contents; }
+@media (min-width: 1100px) and (orientation: landscape) {
+  .screen.game-screen:has(.sal-cote) { max-width: none; padding-left: 0; padding-right: 0; }
+  .screen.game-screen:has(.sal-cote) > .topbar { padding-left: 28px; padding-right: 28px; }
+  .sal-cote { display: grid; grid-template-columns: minmax(380px, .42fr) minmax(0, 1fr); column-gap: 32px; align-items: start; padding-left: 28px; }
+  .sal-gauche { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 12px; min-width: 0; }
+  .sal-droite { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding-right: 28px; }
+  .sal-droite .rg-row { margin-right: -28px; padding-right: 28px; scroll-padding-right: 28px; }
+  .sal-droite .rg-arrow.next { right: -28px; }
+  .sal-droite .rg-row > .rg-t { width: clamp(220px, 15vw, 300px); }
+  .sal-droite .rg-rangee.small .rg-row > .rg-t { width: clamp(170px, 11vw, 220px); }
+  .sal-droite .grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+  .sal-cote + .lobby-bar { margin-left: 28px; margin-right: 28px; }
 }

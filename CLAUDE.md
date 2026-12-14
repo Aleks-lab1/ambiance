@@ -17,7 +17,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/radeaux-art.js` | La course des radeaux : dessin vu de dessus sur un canvas (`createPiste` : toutes les colonnes à la télé, son radeau seul en grand sur le téléphone ; couleurs des équipes `EQUIPES`, `dessinerHippo`, `temps2`) |
 | `js/icons.js`, `js/icons-emoji.js`, `js/icons-data.js` | **Icônes de l'interface à la place des emojis** (voir « Icônes, pas d'emojis ») ; `icons-emoji.js` et `icons-data.js` sont **générés** par `scripts/gen-icons.mjs` |
 | `js/podium.js` | **Podium de fin de partie** (spectacle, confettis, sons de fête) : voir « Podium et fête de fin de partie » |
-| `js/perso.js`, `js/perso-data.js`, `js/perso-pieces.js`, `js/perso-choix.js`, `js/perso-ecran.js`, `js/perso-place.js`, `js/balade.js` | **Personnage des joueurs** (en construction) : dessin animé, réglages gardés, pièces (yeux, cheveux, tête, barbe, bouche, oreilles, cou, habits), écran « Ton personnage » (`#/perso`), **le salon = une pièce où se promènent les personnages** (`creerPlace` ; où est chacun : `js/balade.js`, sans DOM), réactions pendant les parties : voir « Personnage des joueurs » ; `perso-data.js` est **généré** par `scripts/gen-perso.py`, `perso-pieces.js` (images des pièces, chargé à la demande) et `perso-choix.js` (liste des pièces) par `scripts/gen-pieces.py` |
+| `js/perso.js`, `js/perso-data.js`, `js/perso-pieces.js`, `js/perso-choix.js`, `js/perso-ecran.js`, `js/perso-place.js`, `js/balade.js` | **Personnage des joueurs** (en construction) : dessin animé, réglages gardés, pièces (cheveux, yeux, tête, barbe, bouche, oreilles, cou, habits), écran « Ton personnage » (`#/perso`), **le salon = une pièce où se promènent les personnages** (`creerPlace` ; où est chacun : `js/balade.js`, sans DOM), réactions pendant les parties : voir « Personnage des joueurs » ; `perso-data.js` est **généré** par `scripts/gen-perso.py`, `perso-pieces.js` (images des pièces, chargé à la demande) et `perso-choix.js` (liste des pièces) par `scripts/gen-pieces.py` |
 | `js/sortable.js`, `js/morpion-vue.js` | Composants animés partagés local + en ligne : liste à classer en glissant (`sortList`), plateaux du Morpion et du 4 en ligne (`tttView`, `c4View`) |
 | `js/games/` | Jeux sur un seul téléphone + **catalogue `js/games/index.js`** (les 64 jeux) |
 | `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `catalogue.js` (catalogue des jeux chargé en fond), `save.js` (partie enregistrée chez l'hôte, place du joueur), `tv.js` (écran télé), `relay.js` (relais MQTT chiffré), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Confidences, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non, Histoire folle), `foule.js` (Dans la foule, TV Mode seulement), `radeaux.js` (La course des radeaux, TV Mode et Online), `manette.js` (**manette plein écran façon jeu mobile** de La course des radeaux, voir « Manette plein écran »), `course.js` (La Grande Course, TV Mode seulement), `loupmuet.js` (Loup-garou sans parler)…) |
@@ -140,6 +140,10 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   choisi, pâli, votes ; seules les nouvelles pastilles s'animent, `paintVotes`). Les rangées ne sont refaites qu'à la création du
   salon, quand le chef change, quand le mode « Sans parler » change et pour « Tout voir ».
 - `g.isHost` (dans `mount` des jeux) = **est le chef** (`room.host === me.pid`), pas « cet appareil fait tourner la partie ».
+- **Grand écran couché (≥ 1100 px)** : deux colonnes sur toute la largeur (`renderLobby` : `.sal-cote` > `.sal-gauche` =
+  code, ligne télé, pièce du salon, collée en haut ; `.sal-droite` = « Choisis le jeu », mode sans parler, rangées qui vont
+  jusqu'au bord droit) ; sur un téléphone, ces trois enveloppes sont en `display: contents` (rien ne change). Écran
+  Online (`#/online`) : « Créer » et « Rejoindre » côte à côte dès 860 px (`.online-choices`).
 
 ## Écran Local (`js/local.js`, `js/rangees.js`, `js/finder.js`)
 - **Barre collée en haut** (`.loc-bar`) : ←, recherche, bouton **👥** (`.loc-count` : nombre de joueurs ; feuille « On est
@@ -156,6 +160,10 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   (souris : `@media (hover: hover) and (pointer: fine)`), **flèches transparentes** à gauche et à droite des rangées (`ligne`,
   classes `can-prev` / `can-next` : seulement s'il reste des jeux de ce côté) ; pas de flèches au doigt.
   **Durées estimées** `DUREE` (minutes, 60 = toute la soirée, 0 = outil).
+- **Grand écran (≥ 900 px)** : plus de colonne de 680 px (l'utilisateur : « des bords sont coupés, toute la place n'est
+  pas utilisée ») : barre et titres sur une colonne de 1 400 px au plus, **rangées d'un bord à l'autre de l'écran** (marge
+  `--pad`), cases plus grandes (largeur en `clamp`), groupe en grand en grille `auto-fill` de 240 px. Fiche du jeu sur
+  deux colonnes dès 860 px couché (image collée à gauche, le reste à droite).
 - **Fiche du jeu** (`ficheVue` de `rangees.js`, la même que dans le salon en ligne) : la case s'agrandit en fiche (View Transitions, `view-transition-name: loc-hero` ; changement instantané
   sans l'API, en animations réduites ou en `html.lite`) : étoile favori (`.loc-star`), nom, phrase, joueurs, durée,
   « Jouer sur ce téléphone » (`.loc-play`, ouvre l'écran du jeu), « En ligne » (crée le salon avec ce jeu), règles repliées,
@@ -286,6 +294,7 @@ export const monJeuOnline = {
   `partieLocale()` (jeux en temps réel : l'état de la partie si CET appareil la fait tourner, lu directement à chaque image ; `null` ailleurs),
   `hotseat` (vrai quand on se passe un seul téléphone : afficher le prénom au lieu de « Toi »).
 - `js/online/kit.js` : `activePids`, `playerOf`, `addScore`, `oups` (le joueur s'est trompé : son personnage fait la tête), `isOn`, `nextOn` (joueur suivant connecté), `card`, `endScreen` (podium final, avec ses sons),
+  **`cote(gauche, droite, { centre })`** (deux colonnes sur grand écran couché, voir « Écrans de jeu : petit PC, grand écran, téléphone »),
   `ranking(room, g)` (scores pour `podium`),
   `timerPill` (minuteur), `actBtn`, `waitHost`, **`drawNew(s, clé, éléments)`** : pioche une carte sans répétition d'une partie à l'autre
   (mémoire dans le téléphone de l'hôte). Toujours l'utiliser pour tirer du contenu en ligne, avec la même clé et la même forme d'éléments
@@ -938,12 +947,14 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - **Écran « Ton personnage »** (`js/perso-ecran.js`, route `#/perso`, `PERSO_META` d'`app.js` : écran « menu » comme
   Local ; refait le 13 décembre 2026 : « les choix sont très mal présentés, images de mauvaise qualité, je préfère
   défiler vers le bas ») : téléphone = l'écran tient dans la hauteur (`100dvh`), le grand personnage reste en vue et
-  **seule la grille des choix défile vers le bas** (`.pe-contenu`) ; grand écran (≥ 860 px) = personnage à gauche,
-  choix à droite ; écran bas (≤ 520 px de haut) = la page défile. Le grand personnage (il saute quand on le touche,
+  **seule la grille des choix défile vers le bas** (`.pe-contenu`) ; grand écran (≥ 860 px de large et > 520 px de haut)
+  = personnage à gauche avec « C'est moi ! » dessous, choix à droite, **« Sa couleur » à droite de la grille** (panneau
+  collé en haut, 5 pastilles par ligne : en dessous, sur un PC bas, on ne voyait plus qu'une rangée de pièces), halo du
+  personnage jamais coupé par le bord ; écran bas (≤ 520 px de haut) = la page défile. Le grand personnage (il saute quand on le touche,
   `sfx.boing` ; ses yeux suivent le doigt ; il regarde son étiquette pendant qu'on écrit) sur une petite estrade, **le
   prénom s'écrit directement sur son étiquette** (`.pe-nom` > `input.pe-champ`, placeholder « Ton prénom », crayon ;
   **le même prénom que le jeu en ligne** : `getName` / `setName`, nettoyé comme `cleanName` de `room.js`, 16
-  caractères). Feuille blanche (`.pe-feuille`) : **onglets** Couleur / Yeux / Cheveux / Tête / Barbe / Bouche /
+  caractères). Feuille blanche (`.pe-feuille`) : **onglets** Couleur / Cheveux / Yeux / Tête / Barbe / Bouche /
   Oreilles / Cou / Habits (`.pe-onglet[data-onglet]`, pastille qui glisse `.pe-curseur`, nombre de pièces portées dans
   une bulle `.pe-nb` ; au téléphone la barre défile de côté, sur grand écran les 9 tiennent sur une ligne, ou deux si la place manque :
   la pastille suit avec `--x` / `--y` ; vue créée à la première ouverture),
@@ -1039,10 +1050,11 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   13 pièces, chapeaux, casques, auréole, cornes, écouteurs, boucles d'oreilles ; `accessoires.webp` +
   `accessoires-portes.webp` : 12 pièces, cache-œil, 3 colliers, fourchette, débardeur, gilet, caleçon à pois, couronne,
   diadème, corne de licorne, cornes de bélier ; `habits.webp` + `habits-portes.webp` : 20 habits et la cigarette,
-  14 décembre 2026 ; `cheveux.webp` + `cheveux-portes.webp` : 16 coiffures ; `bouches.webp` + `bouches-portees.webp` :
+  14 décembre 2026 ; `cheveux.webp` + `cheveux-portes.webp` : 22 coiffures (voir « Cheveux » plus bas) ; `cheveux2.webp`
+  + `cheveux2-portes.webp` : 16 coiffures afro (locks, tresses, vanilles, waves, bantu knots…) ; `bouches.webp` + `bouches-portees.webp` :
   16 objets tenus dans la bouche, cigare, joint, sucette, pipe, bulle de chewing-gum, rose, tétine, sucre d'orge, clé…) ; et pièces en grand, au cadrage
   d'`entier.webp` (`barbe-rouge.webp` + `-portee`, `chapeau-fete.webp` + `-porte`). `python3 -I scripts/gen-pieces.py`
-  (≈ 3 min ; avec des ids = essai, rien n'est écrit) : cases de chaque planche (`PLANCHES`, ids et noms) ; place de
+  (≈ 12 min ; avec des ids = essai, rien n'est écrit) : cases de chaque planche (`PLANCHES`, ids et noms) ; place de
   chaque case retrouvée en recalant le corps rouge du personnage qui porte la pièce sur `entier.webp` (échelle commune à
   la planche, pièce exclue) ; **la pièce est l'image même de l'utilisateur** (découpée, WebP en `data:` dans le
   fichier, à sa taille d'origine, au plus `PX_UNITE` = 4 pixels par unité du dessin ; `place` = où la poser). Avant le
@@ -1059,8 +1071,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   carreaux, jean, trench, cravate…) qui **garde sa couleur** tant qu'on n'en choisit pas une : `recolorer` part de sa
   couleur `base`, poids de chaque pixel selon sa saturation et sa teinte proches de la base, reflets limités (×1,5) ;
   `joueur: 'peau'` = poches sous les yeux (Fatigué, Blasé : toujours la couleur du corps, rose des yeux
-  gardé). `joueur: 'cheveux'` + `base` (option `teinte: 'cheveux'`, les 16 coiffures ; dans `CHOIX` : `teinte:
-  'libre'`, « D'origine » = le brun du dessin) : `recolorer` en mode « cheveux » (`recolorerCheveux`, couleur passée
+  gardé). `joueur: 'coiffure'` + `base` (option `teinte: 'coiffure'`, les 16 coiffures de `cheveux2.webp` ; dans `CHOIX` :
+  `teinte: 'libre'`, « D'origine » = le brun du dessin) : `recolorer` en mode « coiffure » (`recolorerCoiffure`, couleur passée
   en `« cheveux|corps »` par `couleurDe`) fait passer le brun très sombre à la couleur choisie (contour noir, perles
   et coquillages gardés) ET la **peau des côtés rasés** (dégradé rougeâtre du dessin, Waves, Flat-top…) à la couleur
   du corps. Option `bas` de `PLANCHES` : pièce posée d'après le bas du corps rouge, puis descendue d'autant d'unités
@@ -1071,12 +1083,22 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   `derriere` (les yeux passent devant : visière, heaume),
   `cligne` (yeux dessinés avec du blanc), `pardessus` (pièce des yeux posée PAR-DESSUS les yeux du dessin, qui restent,
   clignent et bougent dessous : le cache-œil, dans l'onglet Yeux ; option donnée dans `PLANCHES`). Écrit
-  `js/perso-pieces.js` (≈ 740 Ko, 104 pièces, `PIECES[catégorie][id] = { boite, place, img, joueur?, base?, couche?,
+  `js/perso-pieces.js` (≈ 900 Ko, 126 pièces, `PIECES[catégorie][id] = { boite, place, img, joueur?, base?, couche?,
   derriere?, cligne?, pardessus? }`) et `js/perso-choix.js` (`CHOIX` = `PIECES_PERSO` : catégories, ids, noms ;
   `[id, nom, { teinte, base, pardessus }]` : `teinte: 'corps' | 'libre'` = sa couleur se choisit (sucette, bulle,
   rose et sucre d'orge : `libre`) ; lu par
   `optionsPiece(cat, id)`).
   Ajouter une pièce : une case de plus dans `PLANCHES` (ou une image en grand au cadrage d'`entier.webp`), relancer.
+  - **Cheveux** (38 coiffures : 22 de la 1re planche + 16 de `cheveux2.webp`, voir `joueur: 'coiffure'` plus haut ;
+    1re planche : dessins de l'utilisateur faits avec **Gemini** sur fond gris tacheté, 13-14 décembre 2026) :
+    `scripts/perso/cheveux.webp` + `cheveux-portes.webp` = ses deux planches **seulement détourées** (fond gris et halo
+    sombre rendus transparents par remplissage depuis les bords, puis ramenées de 1752 × 2336 à 1500 × 2000 ; alignées au
+    pixel près) : à refaire pareil s'il en envoie d'autres. **Une seule coiffure à la fois** (`nettoyerPerso`, `basculer`).
+    Option `teinte: 'cheveux'` de `PLANCHES` : `joueur: 'libre'` + `base` (couleur la plus présente, même noire ou grise)
+    + `cheveux: true` : la coiffure garde sa couleur dessinée (« D'origine ») tant qu'on n'en choisit pas une parmi les 25
+    (« Sa couleur », comme les habits) ; `recolorer(…, 'cheveux', base)` recolore toute la coiffure, même noire (le
+    contour reste noir par la clarté), sauf les couleurs vives d'une autre teinte (élastiques rouges). Le chauve n'a pas
+    de couleur. Cheveux sous la barbe et les chapeaux (`ORDRE`) : l'afro et les pics dépassent d'un chapeau.
   - Dans `creerPerso` : `chargerPieces()` charge `perso-pieces.js` à la demande (le salon et la télé le préchargent) ;
     un personnage qui porte des pièces les pose à l'arrivée du fichier. Chaque pièce = un `<image>` SVG (dans
     `<g data-piece>`), caché le temps que son image recolorée soit prête. Pièces = groupes rigides qui suivent la tête
@@ -1096,13 +1118,14 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   « Sa couleur » (casquette bleue sur un corps bleu ciel, vignettes, bonnet brun, veste en jean « D'origine » puis
   noire, rien pour la couronne), plusieurs pièces à la fois (casquette et couronne, deux colliers, t-shirt + veste +
   caleçon dans le bon ordre, une seule paire d'yeux + cache-œil), cigarette et 17 objets de la bouche, cheveux
-  (16 coiffures, afro bruns puis blonds, bonnet par-dessus),
+  (38 coiffures, une à la fois, afro orange ; grand afro brun puis blond, bonnet par-dessus),
   cache-œil par-dessus les yeux, habits sous les yeux qui suivent le corps pendant le saut, tête de l'accueil habillée,
   Retour, valeurs et pièces abîmées, 320 px, animations réduites) ;
   `unit/perso.test.mjs` (nettoyage des réglages en listes, ancien format, au plus 8, yeux, `teintes` par pièce et
-  ancien format, `clePerso`, 25 couleurs, liste des 104 pièces, ids uniques, chacune une image WebP, pièces à couleur
-  `piece` / `libre` / `cheveux`, couches, caleçon assez bas, `recolorer` : rouge → bleu, jean → brun, noir, blanc et or
-  gardés, cheveux bruns → blonds (contour et perles gardés), peau des côtés rasés → couleur du corps,
+  ancien format, `clePerso`, 25 couleurs, liste des 126 pièces, 38 coiffures (une à la fois), ids uniques, chacune une
+  image WebP, pièces à couleur `piece` / `libre` / `coiffure`, couches, caleçon assez bas, `recolorer` : rouge → bleu,
+  jean → brun, noir, blanc et or gardés, cheveux noirs → orange (élastique gardé), « coiffure » : bruns → blonds
+  (contour et perles gardés), peau des côtés rasés → couleur du corps,
   cache-œil `pardessus`) ;
   `local/podium.test.cjs` (personnages sur les marches, pièces cachées sur la silhouette puis portées) ; `relay/tele.test.cjs` (couleur de chacun au salon chez tous et à la télé, casquette de Bob partout et pièces inventées retirées,
   réglage abîmé = rouge, « toi », têtes du classement, personnages gardés quand le salon se met à jour ; ma tête dans
@@ -1286,6 +1309,38 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   `track_visit` (Supabase du tableau de bord de cheff.ch, clé publique). **Seulement sur `ambiance.cheff.ch`** : rien en test ni
   en local. Ne touche pas aux parties. Le même script est sur cheff.ch, Mes Frais et Mes Factures (seul `APP` change) ; le
   serveur et le tableau de bord sont dans le dépôt cheff.ch (`supabase/`, `dashboard/`).
+
+## Écrans de jeu : petit PC, grand écran, téléphone (décembre 2026)
+- Demande de l'utilisateur : « sur un PC à petit écran, il faut faire défiler en plein jeu, c'est horrible » et « en
+  grand écran, on dirait que des bords sont coupés ». Règle : **pendant une partie, rien à faire défiler sur un écran de
+  1280 × 600** (navigateur d'un petit PC) ; sur un téléphone, la mise en page reste celle d'avant.
+- **`cote(gauche, droite, { centre })`** de `kit.js` → `{ el, main, side, seul(oui), patch(gauche, droite) }` :
+  `.jeu-cote` > `.jeu-main` + `.jeu-side`. Sur un **écran large couché** (`(min-width: 900px) and (orientation:
+  landscape)`) : deux colonnes (le jeu à gauche, résultats / saisie / scores / boutons du chef à droite, collée en haut),
+  écran de jeu élargi à 1 180 px. Ailleurs (téléphone debout) : `display: contents`, **les éléments restent rangés
+  exactement comme avant**, l'un sous l'autre : mettre à gauche ce qui venait avant, à droite ce qui venait après.
+  `seul(true)` = une colonne (fin de partie, étape sans « à côté »). `patch` = `patchChildren` des deux colonnes : un
+  champ de saisie doit **rester dans la même colonne** d'un `update` à l'autre (sinon il est déplacé : focus perdu).
+  Fait : jeux de rapidité (`race.js` : question à gauche, révélation à droite, `revealSlot`), Bingo, Bouteille, Roue,
+  Yam's, Bataille navale, Mot mystère, Je dessine, Dans sa tête, Dans l'ordre, Et si / Confidences / Cap / Action ou
+  vérité (la carte à gauche : `cartes.js` coupe après `.qcard`), Loup-garou écrit (`loupmuet.js` : vote, visions,
+  joueurs à droite), Histoire folle (l'histoire à gauche, le mot et la saisie à droite ; fin : podium + histoire), Mots
+  interdits écrit (le mot à gauche, indices et saisie à droite), Undercover (`imposteur.js`, `cut` selon l'étape), Deux
+  vérités, Qui suis-je, Le Roi. Téléphone dessiné : `.tel-draw` en grille (planche à gauche). Morpion et 4 en ligne :
+  `.jeu-morpion` (plateau à gauche sur toute la hauteur, textes à droite, comme à la télé). Petit bac : `.pb-cats` /
+  `.pb-form` en grille de catégories côte à côte. Memory : `--mc`/`--mr` (téléphone) et `--mcl`/`--mrl` (couché :
+  8 colonnes pour 8 paires).
+- **Plateaux limités en hauteur** : `--vh` (`style.css` : `100vh`, `100dvh` si possible) dans la largeur des plateaux
+  (`.wheel-wrap`, `.bt-ring`, `.ttt`, `.c4`, `.bn-grid`, `.playing-card`, `.bingo-grid`, `.mm-row`, `.mem-grid`,
+  `.seq-wrap`, planche de dessin) : `min(largeur d'avant, max(minimum, calc(var(--vh) - place des textes)))`. Écran bas
+  (`max-height: 760px`) : écarts, cartes, podium et tableau du Yam's plus serrés. Scores en grille (`.scoreboard` :
+  plusieurs par ligne). Téléphone (hors deux colonnes) : après la réponse, seules la bonne réponse et la sienne restent
+  (`.quiz-opts.fini`), clavier du Mot mystère caché une fois le mot fini (`.mm-kb.done`).
+- **Réglages d'un jeu sur un seul téléphone** (écrans avec `onlineBanner`), grand écran couché : bandeau « En ligne » à
+  gauche (posé en `position: absolute`), réglages à droite, bouton « C'est parti » collé en bas s'il faut défiler.
+- Vérifier un nouvel écran : `tests/local/ecrans.test.cjs` (fonction `seul` : une seule vue du simulateur, à la taille
+  de l'écran, rangée comme dans le salon) ; pour mesurer tous les jeux, même idée sur les tests en ligne (vues empilées à
+  1280 × 600, hauteur de chaque étape ; limite ≈ 536 px pour le jeu sous la barre du salon).
 
 ## Chargement rapide (télé, vieux téléphones)
 - **CSS découpé par écran** (`js/css.js`, `loadCss('jeux' | 'tele' | 'radeau')`) : `index.html` ne charge que `css/style.css`
@@ -1493,6 +1548,10 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - `tests/local/local.test.cjs` : écran Local (chaque jeu dans une rangée avec une durée, barre collée, « Tout voir » et
   Retour, fiche, étoile → favoris, recherche, nombre de joueurs, « Choisis pour nous », Jouer puis Retour : fiche puis groupe
   retrouvés, et le dernier Retour ramène à l'accueil ; 320 px ; flèches des rangées sur ordinateur, absentes au doigt).
+- `tests/local/ecrans.test.cjs` : mise en page selon l'écran (petit PC 1280 × 600 : Quiz révélé, 4 en ligne, Et si
+  sans parler (texte tapé gardé), Memory, « Ton personnage » ; téléphone : pas de colonnes ; grand écran 1920 × 1000 :
+  rangées de Local d'un bord à l'autre ; Online : cartes côte à côte). Une vue du simulateur `mp.cjs` seule, à la taille
+  de l'écran (`seul`), et ce qu'il faudrait faire défiler (`deborde`).
 - `tests/local/perso.test.cjs` : personnage des joueurs (bouton de l'accueil, écran « Ton personnage », prénom, couleur et
   pièces gardés, valeurs abîmées, 320 px, animations réduites) ; `tests/unit/perso.test.mjs` : réglages et pièces.
 - `tests/relay/salon.test.cjs` : la pièce du salon en ligne (4 téléphones dont un en animations réduites + une télé) ;

@@ -3,7 +3,7 @@ import { h, uid } from '../ui.js';
 import { sfx, buzz } from '../sfx.js';
 import LIST from '../data/bingo.js';
 import { newCard, completeLines, lineCells, isFull, gridEl, cellText, FREE } from '../bingo-core.js';
-import { TV_PID, tvSay } from './kit.js';
+import { TV_PID, tvSay, cote } from './kit.js';
 
 const player = (room, pid) => room.players.find((p) => p.pid === pid);
 
@@ -105,7 +105,7 @@ export default {
     const gridSlot = h('div');
     const feedSlot = h('div', { class: 'col' });
     const hostSlot = h('div');
-    root.append(head, gridSlot, feedSlot, hostSlot);
+    root.append(head, cote([gridSlot], [feedSlot, hostSlot]).el); // écran large : la grille à gauche, annonces à droite
     let lastFeed = null;
     let lastGid = null;
     // Grille gardée d'une mise à jour à l'autre (les cases cochées par les autres ne la recréent plus) ; la case

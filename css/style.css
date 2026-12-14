@@ -18,8 +18,11 @@
   --shadow: 0 8px 20px rgba(30, 10, 80, .16);
   --st: env(safe-area-inset-top, 0px);
   --sb: env(safe-area-inset-bottom, 0px);
+  /* Hauteur visible de l'écran (sans la barre du navigateur quand le navigateur le sait) : tailles des plateaux de jeu. */
+  --vh: 100vh;
   color-scheme: dark;
 }
+@supports (height: 100dvh) { :root { --vh: 100dvh; } }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 /* Icônes de l'interface (js/icons.js), à la place des emojis : taille et couleur du texte autour. */

@@ -1111,7 +1111,7 @@ export function start(ctx) {
       banner,
       resumePanel,
       h('label', { class: 'field' }, 'Ton prénom', nameIn),
-      ...(joinFirst ? [joinCard, createCard] : [createCard, joinCard]),
+      h('div', { class: 'online-choices' }, ...(joinFirst ? [joinCard, createCard] : [createCard, joinCard])), // côte à côte sur grand écran
       h('div', { class: 'panel rules' },
         h('p', null, '📱 Chacun joue sur son téléphone. Pas besoin d\'installer l\'appli : le lien ou le QR code suffit.'),
         h('p', null, '📶 Marche en Wi-Fi comme en 4G/5G, même si vous n\'êtes pas au même endroit.'),
@@ -1536,13 +1536,17 @@ export function start(ctx) {
       // Mode « Sans parler » : interrupteur chez le chef, simple mention chez les autres.
       const silentSw = lead ? toggleRow('🔕 Mode sans parler', ' ', !!room.silent, (v) => { setSilent(v); send({ type: 'lobby:silent', v }); }) : null;
       const silentBox = h('div', { class: lead ? 'panel silent-box' : 'silent-box' }, silentSw);
-      body.append(...[
-        code, code ? tvLine : null,
-        inTv ? h('p', { class: 'conn-banner soft' }, '📺 Le code, les votes et les jeux s\'affichent en grand sur la télé.') : null,
-        h('div', { class: 'col pl-boite' }, h('div', { class: 'section-title' }, 'Le salon'), players, aide),
-        h('div', { class: 'section-title' }, lead ? '🎮 Choisis le jeu' : '🗳️ Vote pour ton jeu'),
-        silentBox, info, demandes, rows, bar,
-      ].filter(Boolean));
+      // Grand écran couché : la pièce (et le code) à gauche, les jeux à droite ; sur un téléphone, les deux colonnes
+      // n'existent pas (display: contents) et tout est l'un sous l'autre comme avant.
+      body.append(h('div', { class: 'sal-cote' },
+        h('div', { class: 'sal-gauche' }, ...[
+          code, code ? tvLine : null,
+          inTv ? h('p', { class: 'conn-banner soft' }, '📺 Le code, les votes et les jeux s\'affichent en grand sur la télé.') : null,
+          h('div', { class: 'col pl-boite' }, h('div', { class: 'section-title' }, 'Le salon'), players, aide),
+        ].filter(Boolean)),
+        h('div', { class: 'sal-droite' },
+          h('div', { class: 'section-title' }, lead ? '🎮 Choisis le jeu' : '🗳️ Vote pour ton jeu'),
+          silentBox, info, demandes, rows)), bar);
       lobby = { lead, code, codeKey: '', players, bande, aide, info, demandes, topWrap: null, top: new Map(), rows, entries: [], silentShown: null, bar, tvLine, silentBox, silentSw };
       renderRows();
     }
