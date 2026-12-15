@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '349a51908d';
+const VERSION = 'c9baa0f97a';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-877104524e';
@@ -10,7 +10,7 @@ const ASSETS = {
   "./": "158d6a03a7a107fa",
   "./css/jeux.css": "f5f9014637d2de8f",
   "./css/radeau.css": "9ff8bdfc62d6ded8",
-  "./css/style.css": "3241eb0014870449",
+  "./css/style.css": "a9f0c36942dfa212",
   "./css/tele.css": "1c635587a1469c6d",
   "./fonts/OFL.txt": "9bbd4f5f107895d5",
   "./fonts/fredoka-600.woff2": "b62f2898de150f01",
@@ -85,7 +85,7 @@ const ASSETS = {
   "./js/games/couleurs.js": "7d1415034279b90b",
   "./js/games/debats.js": "800a776e41c2374e",
   "./js/games/dessin.js": "007efa567e653a01",
-  "./js/games/diep.js": "de2cf7ed7761de4f",
+  "./js/games/diep.js": "7714a34e6af2aaa5",
   "./js/games/doigt.js": "52bdfb54891649d4",
   "./js/games/duel.js": "6dc7cb67251b9b27",
   "./js/games/enligne.js": "0988e04a15473055",

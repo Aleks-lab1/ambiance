@@ -89,7 +89,7 @@ export function start(ctx) {
         mi.open ? h('label', { class: 'field' }, 'Limite de temps', seg(TEMPS_CHOIX.map((n) => ({ value: n, label: n ? `${n} min` : 'Aucune' })), opts.temps, (v) => { opts.temps = v; save(); })) : null,
         mi.open ? h('label', { class: 'field' }, 'Score cible', seg(SCORE_CHOIX.map((n) => ({ value: n, label: n ? scoreTxt(n) : 'Aucun' })), opts.scoreBut, (v) => { opts.scoreBut = v; save(); })) : null,
       );
-      modal({ title: `⚙️ Options — ${mi.nom}`, body, actions: [{ label: 'Fermer', cls: 'btn-primary' }] });
+      modal({ title: `⚙️ Options — ${mi.nom}`, content: body, actions: [{ label: 'Fermer', cls: 'btn-primary' }] });
     };
 
     const backBtn = h('button', { class: 'dp-menu-back', 'aria-label': 'Retour', onclick: () => ctx.back() }, '←');
