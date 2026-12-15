@@ -1,0 +1,696 @@
+// Slither.io (TV Mode, Online et Local solo) : chacun pilote son personnage saucisse personnalisé sur une énorme nappe
+// de pique-nique (règles : docs/slither/SPEC.md).
+// - Nappe fixe (240 × 135) sans bord mortel (on traverse d'un bord à l'autre).
+// - 15 bots par défaut, mode sans limite par défaut partout (objectif de taille et chrono réglables).
+// - Boost : accélère en perdant un peu de taille et en semant des miettes mangeables.
+// - Tête-à-tête : la grosse saucisse élimine la petite ; taille quasi égale = les deux explosent en festin.
+// - TV Mode : la télé fait tourner la partie et affiche toute la nappe ; les téléphones servent de manettes (paysage).
+// - Online : le téléphone du chef fait tourner la partie ; chaque téléphone suit sa saucisse (flux positions + deltas nourriture).
+import { h, setText, seg } from '../ui.js';
+import { sfx, buzz } from '../sfx.js';
+import { podium } from '../podium.js';
+import { activePids, addScore, oups, playerOf, TV_PID, tvSay } from './kit.js';
+import {
+  REGLAGES, BUTS, TEMPS, BOTS_CHOIX, BOTS_DEFAUT, BOTS_MAX, VUE, champVue, tailleTxt, couleurHex,
+  creerMonde, ajouterPerso, pas, classement, classementFinal,
+  paquetMonde, nourritureEntiere, changementsNourriture, mondeDistant,
+} from '../slither-core.js';
+import { creerArene } from '../slither-art.js';
+import { nettoyerPerso } from '../perso.js';
+import { manette } from './manette.js';
+
+const READY = 3.2; // compte à rebours (3, 2, 1, Partez !)
+const FIN = 2.6;   // annonce du vainqueur avant podium
+const PAS = REGLAGES.pas;
+const FLUX = { direct: 1 / 20, relais: 1 / 10 };
+
+// Pièces variées pour les 15+ bots (tous les ids existent dans js/perso-choix.js).
+const BOTS_PERSO = [
+  { tete: ['casquette'], yeux: ['heureux'] },
+  { tete: ['cornes'], yeux: ['colere'] },
+  { oreilles: ['casque'], bouche: ['sucette'] },
+  { tete: ['fete'], barbe: ['moustache'] },
+  { tete: ['moto'] },
+  { tete: ['bonnet'], bouche: ['curedent'] },
+  { tete: ['couronne'], yeux: ['clin'] },
+  { tete: ['bandana'], yeux: ['mefiant'] },
+  { cheveux: ['iroquois'], oreilles: ['ecouteurs'] },
+  { tete: ['chapeau'], barbe: ['bouc'] },
+  { tete: ['licorne'], yeux: ['ronds'] },
+  { cheveux: ['afro'], bouche: ['bulle'] },
+  { tete: ['heaume'] },
+  { tete: ['tricorne'], yeux: ['pirate'] },
+  { tete: ['aureole'], yeux: ['emu'] },
+  { cheveux: ['pics'], bouche: ['sifflet'] },
+  { tete: ['diademe'], yeux: ['fou'] },
+  { tete: ['fourchette'], barbe: ['grande'] },
+  { tete: ['belier'], yeux: ['mechant'] },
+  { cheveux: ['bol'], bouche: ['paille'] },
+];
+
+const nameOf = (room, pid) => (room.players.find((p) => p.pid === pid) || {}).name || '?';
+const say = (s, text) => { s.say = { n: (s.say ? s.say.n : 0) + 1, text }; };
+const tell = (s, pid, text, tone = '') => { if (!pid) return; s.mseq = (s.mseq || 0) + 1; s.msg[pid] = { n: s.mseq, text, tone }; };
+const ordinal = (n) => (n === 1 ? '1er' : `${n}e`);
+const entiteDe = (s, pid) => (s.world ? s.world.e.find((e) => e.pid === pid) : null);
+
+function persosDe(room) {
+  return activePids(room).map((pid) => {
+    const p = playerOf(room, pid);
+    return { pid, nom: p.name, couleur: nettoyerPerso(p.perso).couleur };
+  });
+}
+
+function finir(room, s) {
+  const w = s.world;
+  const cl = classementFinal(w);
+  s.results = cl.map((e, i) => ({
+    k: e.k, place: i + 1,
+    taille: Math.round(w.but > 0 ? (e.vivant ? e.taille : 0) : Math.max(e.vivant ? e.taille : 0, e.record)),
+    record: Math.round(e.record),
+    kills: e.kills, morts: e.morts,
+  }));
+  // Points du salon : 3, 2, 1 aux joueurs humains classés dans le top 3 (les bots ne marquent rien).
+  if (w.e.length > 1) cl.slice(0, 3).forEach((e, i) => { if (e.pid && e.record > REGLAGES.depart) addScore(room, e.pid, 3 - i); });
+  s.phase = 'end';
+}
+
+function envoyer(room, s, api) {
+  if (!api || !api.flux) return;
+  const w = s.world, f = s.flux;
+  const teles = api.teles ? api.teles() : [];
+  const dest = room.tvHost ? teles : teles.concat(activePids(room));
+  if (!dest.length) return;
+  const d = w.t - f.d >= FLUX.direct - 1e-6, r = w.t - f.r >= FLUX.relais - 1e-6;
+  if (!d && !r) return;
+  if (d) f.d = w.t;
+  if (r) f.r = w.t;
+  let pos = null, plein = null;
+  for (const pid of dest) {
+    if (!((api.rapide ? api.rapide(pid) : true) ? d : r)) continue;
+    const vu = s.envoye[pid];
+    if (vu !== w.fjv && api.sendTo) {
+      const ch = vu == null || vu < 0 ? null : changementsNourriture(w, vu);
+      if (ch == null) {
+        if (!plein) plein = nourritureEntiere(w);
+        api.sendTo(pid, { t: 'sl-f', gid: s.gid, W: w.W, H: w.H, b: w.fjv, full: plein });
+      } else {
+        api.sendTo(pid, { t: 'sl-f', gid: s.gid, a: vu, b: w.fjv, d: ch });
+      }
+      s.envoye[pid] = w.fjv;
+    }
+    if (!pos) pos = paquetMonde(w);
+    f.q++;
+    api.flux(pid, { t: 'sl-w', gid: s.gid, q: f.q, m: pos });
+  }
+}
+
+export const slitherOnline = {
+  id: 'slither', name: 'Slither.io', short: 'Mange tout sur la nappe pour devenir la plus longue saucisse !', emoji: '🍟',
+  minPlayers: 1, tele: true,
+  defaults: { but: 0, temps: 0, bots: BOTS_DEFAUT },
+  settingsForm: (st, set) => h('div', { class: 'col' },
+    h('label', { class: 'field' }, 'Objectif de taille', seg(BUTS.map((n) => ({ value: n, label: n ? tailleTxt(n) : 'Sans limite' })), st.but, (v) => set({ but: v }))),
+    h('label', { class: 'field' }, 'Limite de temps', seg(TEMPS.map((n) => ({ value: n, label: n ? `${n} min` : 'Aucune' })), st.temps, (v) => set({ temps: v }))),
+    h('label', { class: 'field' }, 'Bots sur la nappe', seg(BOTS_CHOIX.map((n) => ({ value: n, label: n ? String(n) : 'Aucun' })), st.bots, (v) => set({ bots: v })))),
+
+  init(room, st) {
+    const opts = { but: BUTS.includes(st.but) ? st.but : 0, temps: TEMPS.includes(st.temps) ? st.temps : 0 };
+    const bots = Math.max(0, Math.min(BOTS_MAX, st.bots == null ? BOTS_DEFAUT : Math.floor(Number(st.bots) || 0)));
+    const w = creerMonde(persosDe(room), bots, opts);
+    w.goAt = null;
+    return {
+      gid: Math.random().toString(36).slice(2, 8), st: { ...st }, phase: 'ready', until: READY, world: w,
+      input: {}, mseq: 0, msg: {}, evLu: w.evn, evs: [], envoye: {}, flux: { d: -1e9, r: -1e9, q: 0 },
+      results: null, gagnant: -1, lastHud: 0,
+    };
+  },
+
+  action(room, s, pid, a) {
+    if (!a || typeof a !== 'object' || !s.world) return false;
+    if (a.type === 'c') {
+      const e = entiteDe(s, pid);
+      if (!e) return false;
+      const x = Math.max(-1, Math.min(1, Number(a.x) || 0)), y = Math.max(-1, Math.min(1, Number(a.y) || 0));
+      const boost = !!a.b;
+      const q = Number(a.q), avant = s.input[pid];
+      if (Number.isFinite(q) && avant && avant.q != null && q <= avant.q && q > avant.q - 1e7) return false;
+      s.input[pid] = { x, y, boost, at: s.world.t, q: Number.isFinite(q) ? q : null };
+      return false;
+    }
+    if (a.type === 'sync') { s.envoye[pid] = -1; return false; }
+    if (a.type === 'stop' && pid === room.host && s.phase === 'jeu') {
+      const g = classementFinal(s.world)[0];
+      s.gagnant = g ? g.k : -1;
+      s.phase = 'fin'; s.until = s.world.t + FIN; s.input = {};
+      say(s, g ? `🏁 Partie terminée ! ${g.pid ? nameOf(room, g.pid) : g.nom} est la plus longue saucisse.` : '🏁 Partie terminée !');
+      return true;
+    }
+    return false;
+  },
+
+  frame(room, s, dt, api) {
+    const w = s.world;
+    if (!w || s.phase === 'end') return false;
+    let change = false;
+    const go = s.phase === 'jeu';
+    const vide = { x: 0, y: 0, boost: false }, c = { x: 0, y: 0, boost: false };
+    const cmd = (e) => {
+      const k = e.pid && s.input[e.pid];
+      if (!k) return vide;
+      const stale = w.t - k.at > REGLAGES.stale;
+      c.x = stale ? 0 : k.x;
+      c.y = stale ? 0 : k.y;
+      c.boost = !stale && !!k.boost;
+      return c;
+    };
+    w.acc += dt;
+    let n = 0;
+    while (w.acc >= PAS && n < 5) { w.acc -= PAS; n++; pas(w, PAS, cmd, go); }
+    if (n >= 5) w.acc = 0;
+
+    for (const ev of w.ev) {
+      if (ev.n <= s.evLu) continue;
+      s.evLu = ev.n;
+      if (ev.k === 'mort') {
+        const e = w.e[ev.e], par = ev.par >= 0 ? w.e[ev.par] : null;
+        const qui = par ? (par.pid ? nameOf(room, par.pid) : par.nom) : '';
+        if (e.pid) {
+          const txt = ev.comment === 'tete' ? `💥 ${qui} t'a avalé en tête-à-tête !`
+            : ev.comment === 'choc' ? `💥 Double K.-O. face à ${qui} !`
+            : `💥 Tu as foncé dans ${qui} !`;
+          tell(s, e.pid, txt, 'bad');
+          oups(room, e.pid);
+        }
+        if (par && par.pid && ev.comment !== 'choc') {
+          tell(s, par.pid, `🎉 Tu as éliminé ${e.pid ? nameOf(room, e.pid) : e.nom} !`, 'good');
+        }
+        s.evs.push({ n: ev.n, k: 'mort', e: ev.e, par: ev.par, x: ev.x, y: ev.y, c: ev.c });
+        change = true;
+      } else if (ev.k === 'festin') {
+        s.evs.push({ n: ev.n, k: 'festin', e: ev.e });
+        change = true;
+      } else if (ev.k === 'retour' && go) {
+        s.evs.push({ n: ev.n, k: 'retour', e: ev.e });
+        change = true;
+      }
+    }
+    if (s.evs.length > 16) s.evs.splice(0, s.evs.length - 16);
+
+    // Mise à jour régulière du classement dans la vue (toutes les 0,8 s pendant le jeu).
+    if (go && w.t - (s.lastHud || 0) >= 0.8) { s.lastHud = w.t; change = true; }
+
+    envoyer(room, s, api);
+
+    if (s.phase === 'ready' && w.t >= s.until) { s.phase = 'jeu'; w.goAt = w.t; say(s, 'Partez !'); return true; }
+    if (s.phase === 'jeu') {
+      const gagnant = w.but > 0 ? w.e.find((e) => e.vivant && e.taille >= w.but) : null;
+      const tempsFini = (w.temps > 0 && w.t - w.goAt >= w.temps * 60) || w.t - w.goAt >= REGLAGES.max;
+      if (gagnant || tempsFini) {
+        const g = gagnant || classementFinal(w)[0];
+        s.gagnant = g.k;
+        s.phase = 'fin'; s.until = w.t + FIN; s.input = {};
+        say(s, gagnant
+          ? `🏆 ${g.pid ? nameOf(room, g.pid) : g.nom} atteint ${tailleTxt(w.but)} !`
+          : `⏱️ Temps écoulé ! ${g.pid ? nameOf(room, g.pid) : g.nom} gagne avec ${tailleTxt(Math.max(g.vivant ? g.taille : 0, g.record))}.`);
+        return true;
+      }
+    }
+    if (s.phase === 'fin' && w.t >= s.until) { finir(room, s); return true; }
+    return change;
+  },
+
+  restore(room, s) { s.input = {}; s.envoye = {}; },
+
+  onJoin(room, s, pid) {
+    if (!s.world || s.phase === 'end') return;
+    const e = entiteDe(s, pid);
+    if (e) { e.absent = false; return; }
+    const p = playerOf(room, pid);
+    if (p) ajouterPerso(s.world, { pid, nom: p.name, couleur: nettoyerPerso(p.perso).couleur });
+    s.envoye[pid] = -1;
+  },
+  onLeave(room, s, pid) {
+    const e = entiteDe(s, pid);
+    if (e) { e.absent = true; e.boost = false; }
+    delete s.input[pid];
+    delete s.envoye[pid];
+  },
+
+  view(room, s, pid) {
+    const w = s.world;
+    const persos = w.e.map((e) => {
+      const p = e.pid ? playerOf(room, e.pid) : null;
+      return {
+        k: e.k, pid: e.pid, nom: p ? p.name : e.nom, bot: e.bot, couleur: e.couleur,
+        taille: Math.round(e.vivant ? e.taille : 0), record: Math.round(e.record),
+        perso: e.bot ? BOTS_PERSO[e.k % BOTS_PERSO.length] : p && p.perso ? p.perso : null,
+        vivant: e.vivant, kills: e.kills, morts: e.morts,
+      };
+    });
+    const v = {
+      gid: s.gid, tele: !!room.tvHost, phase: s.phase, persos, but: w.but, temps: w.temps,
+      say: s.say || null, evs: s.evs.slice(),
+      reste: s.phase === 'ready' || s.phase === 'fin' ? Math.max(0, s.until - w.t) : 0,
+      chrono: w.goAt != null ? Math.max(0, w.t - w.goAt) : 0,
+      gagnant: s.gagnant, W: w.W, H: w.H,
+    };
+    if (s.results) v.results = s.results;
+    if (pid === TV_PID) {
+      if (room.tvHost) v.world = w;
+      return v;
+    }
+    const e = entiteDe(s, pid);
+    v.me = e ? e.k : -1;
+    v.msg = s.msg[pid] || null;
+    return v;
+  },
+  tv(room, s) { return this.view(room, s, TV_PID); },
+
+  // ---------- Téléphone & ordinateur ----------
+  mount(root, g) {
+    const tete = h('span', { class: 'sl-tete', 'aria-hidden': 'true' });
+    const who = h('b');
+    const status = h('small');
+    const chip = h('div', { class: 'mt-chip' }, tete, h('span', { class: 'mt-chip-t' }, who, status));
+    const finBtn = h('button', {
+      class: 'mt-rond sl-fin hidden', 'aria-label': 'Terminer la partie', title: 'Terminer la partie',
+      onclick: () => g.send({ type: 'stop' }),
+    }, '🏁');
+
+    const areneBox = h('div', { class: 'sl-vue' });
+    const miniCv = h('canvas', { class: 'sl-mini', width: 160, height: 90, 'aria-hidden': 'true' });
+    const top = h('ol', { class: 'sl-top' });
+    const hint = h('div', { class: 'sl-souris-aide' }, 'Souris : diriger · Clic ou Espace : Boost');
+    const fond = h('div', { class: 'sl-fond' }, areneBox, h('div', { class: 'sl-coin' }, miniCv, top), hint);
+
+    const m = manette(g, {
+      deuxD: true, libre: false, fond,
+      bouton: { ic: '⚡', texte: 'Boost', aria: 'Boost (maintenir)' },
+      aideStick: 'Joystick : glisse le pouce pour tourner la saucisse (ou souris / flèches)',
+      peutJouer: () => !!view && view.me >= 0 && view.phase === 'jeu',
+      onXY: (vx, vy) => {
+        if (vx || vy) { modeSouris = false; x = vx; y = vy; envoyer(); }
+      },
+      onBouton: (v) => { boostStick = v; majBoost(); },
+    });
+    m.el.classList.add('sl-manette');
+    m.infos.append(chip, finBtn);
+    const endBox = h('div', { class: 'col hidden' });
+    const spect = h('p', { class: 'status-line hidden' }, '👀 La partie est pleine : tu joueras à la prochaine.');
+    root.append(m.el, spect, endBox);
+
+    let view = null, lastMsg = 0, ended = false, teteCle = '', figTete = null, lastSay = 0, evVu = 0;
+    let x = 0, y = 0, boostStick = false, boostSouris = false, boost = false, modeSouris = false;
+    let sentAt = 0, sendT = null, lastSent = '', q = Date.now();
+
+    const majBoost = () => {
+      const b = (boostStick || boostSouris) && !!view && view.phase === 'jeu';
+      if (b === boost) return;
+      boost = b;
+      m.bouton.classList.toggle('appui', boost);
+      envoyer(true);
+    };
+
+    const envoyer = (vite = false) => {
+      const cle = `${x},${y},${boost ? 1 : 0}`;
+      if (cle === lastSent && !vite) return;
+      const t = performance.now();
+      const ecart = g.rapide && g.rapide() ? 30 : 70;
+      if (!vite && t - sentAt < ecart) {
+        if (!sendT) sendT = setTimeout(() => { sendT = null; envoyer(true); }, ecart - (t - sentAt));
+        return;
+      }
+      clearTimeout(sendT); sendT = null;
+      sentAt = t; lastSent = cle;
+      q = Math.max(q + 1, Date.now());
+      (g.vite || g.send)({ type: 'c', x, y, b: boost ? 1 : 0, q });
+    };
+    const keep = setInterval(() => { if ((x || y || boost) && view && view.phase === 'jeu') envoyer(true); }, 900);
+
+    // Commande à la souris sur ordinateur (en Online / Local où on voit sa saucisse au centre).
+    const surSourisMove = (e) => {
+      if (e.pointerType !== 'mouse' || !view || view.tele || view.phase !== 'jeu') return;
+      if (e.buttons & 1 && !boostSouris) return; // un glisser sur le joystick de manette.js
+      const r = m.el.getBoundingClientRect();
+      const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+      const d = Math.hypot(dx, dy);
+      if (d < 14) return;
+      modeSouris = true;
+      m.el.classList.add('sl-souris');
+      x = Math.round((dx / d) * 50) / 50;
+      y = Math.round((dy / d) * 50) / 50;
+      envoyer();
+    };
+    const surSourisDown = (e) => {
+      if (e.pointerType !== 'mouse' || e.button !== 0 || !view || view.tele || view.phase !== 'jeu') return;
+      if (e.target && e.target.closest && e.target.closest('.mt-haut')) return;
+      // Si l'utilisateur clique directement sur la base du joystick, laisse manette.js le gérer.
+      if (e.target && e.target.closest && e.target.closest('.mt-base')) return;
+      e.stopPropagation();
+      boostSouris = true;
+      modeSouris = true;
+      m.el.classList.add('sl-souris');
+      majBoost();
+    };
+    const surSourisUp = (e) => {
+      if (e.pointerType !== 'mouse' || !boostSouris) return;
+      boostSouris = false;
+      majBoost();
+    };
+    const surBlur = () => { if (boostSouris) { boostSouris = false; majBoost(); } };
+    m.el.addEventListener('pointermove', surSourisMove);
+    m.el.addEventListener('pointerdown', surSourisDown, true);
+    window.addEventListener('pointerup', surSourisUp);
+    window.addEventListener('blur', surBlur);
+
+    // ---- L'arène sur téléphone / ordinateur (Online sans télé ou Local) ----
+    const arene = creerArene(areneBox);
+    const distante = mondeDistant();
+    let raf = 0, lastTs = 0, lastSec = null, parti = false, gidVu = null, syncAt = 0, retard = 0, miniAt = 0, detruit = false;
+    const enLigne = () => !!view && !view.tele && view.phase !== 'end';
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => arene.resize()) : null;
+    if (ro) ro.observe(areneBox);
+    let deadline = 0;
+
+    function mondeIci() {
+      const loc = g.partieLocale ? g.partieLocale() : null;
+      if (loc && loc.gid === view.gid && loc.world) return loc.world;
+      return distante.monde(performance.now() / 1000);
+    }
+
+    const info = { persos: [], suivre: -1, lite: false, vue: VUE.min };
+    let vueBut = VUE.min;
+    const demanderNourriture = () => { const t = performance.now(); if (t - syncAt > 1500) { syncAt = t; g.send({ type: 'sync' }); } };
+
+    const boucle = (ts) => {
+      raf = requestAnimationFrame(boucle);
+      const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.016;
+      lastTs = ts;
+      compteARebours();
+      if (!enLigne()) return;
+      const w = mondeIci();
+      if (!w || !w.e) return;
+      info.lite = document.documentElement.classList.contains('lite');
+      info.suivre = view.me;
+      const moiW = view.me >= 0 ? w.e.find((e) => e.k === view.me) : null;
+      if (ts - miniAt > 260) {
+        miniAt = ts;
+        arene.mini(miniCv, w, info);
+        vueBut = moiW && moiW.vivant ? champVue(moiW.taille) : VUE.min;
+      }
+      info.vue += (vueBut - info.vue) * Math.min(1, dt * 1.8);
+      if (areneBox.isConnected && areneBox.clientWidth) arene.draw(w, info, dt);
+      // Grise le bouton Boost quand la saucisse est trop courte.
+      if (moiW) m.bouton.classList.toggle('bloque', moiW.vivant && moiW.taille <= REGLAGES.boostMin);
+    };
+    raf = requestAnimationFrame(boucle);
+
+    areneBox.__slither = () => ({
+      local: !!(g.partieLocale && g.partieLocale()),
+      distante: distante.etat(),
+      arene: arene.etat(),
+      vue: info.vue, vueBut, modeSouris, boost,
+    });
+
+    function compteARebours() {
+      if (!view || view.phase !== 'ready') return;
+      const s = Math.ceil(deadline - performance.now() / 1000);
+      if (s >= 1 && s <= 3 && s !== lastSec) { lastSec = s; m.message(String(s), 'num'); sfx.tick(); }
+    }
+
+    function peindreTete(p) {
+      const cle = JSON.stringify(p.perso || null) + p.couleur;
+      if (cle === teteCle) return;
+      teteCle = cle;
+      import('../perso.js').then(({ creerPerso }) => {
+        if (detruit || cle !== teteCle) return;
+        if (figTete) figTete.destroy();
+        figTete = creerPerso({ perso: { ...(p.perso || {}), couleur: p.couleur }, tete: true, saut: false, toucher: false, vivant: false });
+        tete.replaceChildren(figTete.el);
+      });
+    }
+
+    function peindreTop(v) {
+      const tri = v.persos.slice().sort((a, b) => b.taille - a.taille || b.record - a.record);
+      const lignes = tri.slice(0, 4);
+      const moi = tri.findIndex((p) => p.k === v.me);
+      if (moi >= 4) lignes.push(tri[moi]);
+      top.replaceChildren(...lignes.map((p) => h('li', { class: p.k === v.me ? 'moi' : '', style: { '--c': couleurHex(p.couleur) } },
+        h('span', { class: 'sl-rang' }, String(tri.indexOf(p) + 1)),
+        h('span', { class: 'sl-n' }, p.k === v.me ? 'Toi' : p.nom),
+        h('b', null, tailleTxt(p.taille)))));
+    }
+
+    function fin(v) {
+      const topRes = v.results.slice(0, 8);
+      if (v.me >= 0 && !topRes.some((r) => r.k === v.me)) {
+        const moiR = v.results.find((r) => r.k === v.me);
+        if (moiR) topRes.push(moiR);
+      }
+      const liste = topRes.map((r) => {
+        const p = v.persos.find((x2) => x2.k === r.k) || {};
+        return {
+          name: (p.bot ? '🤖 ' : '') + (p.nom || '?'), score: r.taille, label: tailleTxt(r.taille),
+          rank: r.place, me: r.k === v.me,
+          perso: p.perso ? { ...p.perso, couleur: p.couleur } : { couleur: p.couleur },
+        };
+      });
+      return [
+        h('div', { class: 'center' }, h('div', { class: 'hero-emo' }, '🍟'), h('h2', null, 'Fin du festin !')),
+        podium(liste),
+        h('p', { class: 'muted small center' }, v.but ? `Objectif : ${tailleTxt(v.but)}.` : 'Meilleure longueur atteinte pendant la partie.'),
+        g.hostBar(),
+      ];
+    }
+
+    return {
+      update(r, v) {
+        void r;
+        if (v.gid !== gidVu) { gidVu = v.gid; distante.vider(); lastSec = null; parti = false; evVu = 0; lastSay = 0; }
+        const avant = view;
+        view = v;
+        info.persos = [];
+        for (const p of v.persos) info.persos[p.k] = { nom: p.nom, perso: p.perso, couleur: p.couleur, bot: p.bot, moi: p.k === v.me };
+        const joue = v.me >= 0 && v.phase !== 'end';
+        m.montrer(joue);
+        m.el.classList.toggle('sl-en-ligne', !v.tele);
+        finBtn.classList.toggle('hidden', !g.isHost || v.phase !== 'jeu');
+        spect.classList.toggle('hidden', v.me >= 0 || v.phase === 'end');
+        endBox.classList.toggle('hidden', v.phase !== 'end');
+        m.maj();
+        if (v.phase === 'end') {
+          if (!ended) { ended = true; endBox.replaceChildren(...fin(v)); }
+          return;
+        }
+        ended = false;
+        if (v.phase === 'ready' && (!avant || avant.phase !== 'ready' || avant.gid !== v.gid)) deadline = performance.now() / 1000 + v.reste;
+        const moi = v.persos.find((p) => p.k === v.me);
+        if (moi) {
+          peindreTete(moi);
+          m.el.style.setProperty('--mt-eq', couleurHex(moi.couleur));
+          const rang = v.persos.filter((p) => p.taille > moi.taille).length + 1;
+          setText(who, `${moi.vivant ? tailleTxt(moi.taille) : 'Retour…'} · ${ordinal(rang)}`);
+          const sous = v.but ? `But : ${tailleTxt(v.but)}` : `Record : ${tailleTxt(moi.record)}`;
+          setText(status, sous + (v.temps ? ` · ${v.temps} min` : ''));
+        }
+        m.etat(v.phase === 'jeu' ? '' : 'attente');
+        peindreTop(v);
+        m.centre(v.phase === 'ready'
+          ? (v.tele ? '🍟 Regarde la télé : mange les condiments et fais-toi couper les autres !' : '🍟 Mange tout sur la nappe ! Maintiens Boost pour couper la route aux autres.')
+          : null);
+        if (v.say && v.say.n !== lastSay) {
+          const premier = !lastSay; lastSay = v.say.n;
+          if (!premier || v.phase !== 'ready') {
+            if (v.say.text === 'Partez !') { if (!parti) { parti = true; m.message('Partez !', 'good'); buzz(60); sfx.go(); } }
+            else if (v.say.text) m.message(v.say.text, 'good');
+          }
+        }
+        if (!evVu) evVu = (v.evs || []).reduce((a, e) => Math.max(a, e.n), 0) || 1;
+        for (const ev of v.evs || []) {
+          if (ev.n <= evVu) continue;
+          evVu = ev.n;
+          if (ev.k === 'mort') {
+            arene.exploser(ev.x, ev.y, ev.c);
+            arene.reagir(ev.par, 'joie');
+            if (ev.e === v.me) buzz(220);
+          } else if (ev.k === 'festin') {
+            arene.reagir(ev.e, 'joie');
+          }
+        }
+        if (v.msg && v.msg.n !== lastMsg) {
+          const first = !lastMsg; lastMsg = v.msg.n;
+          if (!first || v.phase === 'jeu') {
+            m.message(v.msg.text, v.msg.tone);
+            if (v.msg.tone === 'good') sfx.ok(); else if (v.msg.tone === 'bad') sfx.bad();
+          }
+        }
+      },
+      onMessage(msg) {
+        if (!msg || !view || msg.gid !== view.gid) return;
+        if (g.partieLocale && g.partieLocale()) return;
+        if (msg.t === 'sl-f') { if (distante.recevoirNourriture(msg) === 'sync') demanderNourriture(); return; }
+        if (msg.t === 'sl-w' && msg.m) {
+          distante.recevoirFlux(msg.m, performance.now() / 1000);
+          if (msg.m.fv > distante.version) {
+            if (!retard) retard = performance.now();
+            else if (performance.now() - retard > 1500) { retard = 0; demanderNourriture(); }
+          } else retard = 0;
+        }
+      },
+      destroy() {
+        detruit = true;
+        clearInterval(keep); clearTimeout(sendT); cancelAnimationFrame(raf);
+        m.el.removeEventListener('pointermove', surSourisMove);
+        m.el.removeEventListener('pointerdown', surSourisDown, true);
+        window.removeEventListener('pointerup', surSourisUp);
+        window.removeEventListener('blur', surBlur);
+        if (ro) ro.disconnect();
+        if (figTete) figTete.destroy();
+        arene.destroy();
+        m.destroy();
+        if (x || y || boost) g.send({ type: 'c', x: 0, y: 0, b: 0, q: Math.max(q + 1, Date.now()) });
+      },
+    };
+  },
+
+  // ---------- Télé : toute l'énorme nappe à gauche, top 8 + joueurs à droite ----------
+  tvMount(root) {
+    const areneBox = h('div', { class: 'sl-tv-carte' });
+    const big = tvSay();
+    const sayBox = h('div', { class: 'foule-say hidden' }, big.el);
+    const titre = h('div', { class: 'cq-tv-titre' });
+    const liste = h('ol', { class: 'cq-tv-liste' });
+    const chrono = h('div', { class: 'cq-tv-chrono' });
+    const cote = h('div', { class: 'cq-tv-cote' }, h('h2', null, '🍟 Slither.io'), titre, liste, chrono);
+    const jeu = h('div', { class: 'cq-tv-jeu' }, areneBox, sayBox);
+    const finEl = h('div', { class: 'tv-end hidden' });
+    const main = h('div', { class: 'tv-fill sl-tv-root' }, h('div', { class: 'cq-tv' }, jeu, cote), finEl);
+    root.append(main);
+
+    const arene = creerArene(areneBox);
+    const distante = mondeDistant();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => arene.resize()) : null;
+    if (ro) ro.observe(areneBox);
+    let v = null, raf = 0, last = 0, lastSay = 0, sayT = null, fini = false, gidVu = null, evVu = 0, lastSec = null, deadline = 0, listeCle = '', chronoTxt = '';
+    const info = { persos: [], suivre: -1, lite: false };
+    const lignes = new Map();
+
+    const shout = (text, keep = false) => {
+      clearTimeout(sayT);
+      sayBox.classList.toggle('hidden', !text);
+      sayBox.classList.toggle('num', /^\d$/.test(text));
+      if (text) big.set(text);
+      if (text && !keep) sayT = setTimeout(() => sayBox.classList.add('hidden'), 2600);
+    };
+
+    function peindreListe() {
+      const tri = v.persos.slice().sort((a, b) => b.taille - a.taille || b.record - a.record);
+      const maxT = Math.max(v.but || 150, tri[0] ? tri[0].taille : 100);
+      // Garde le top 8 + tous les humains pour ne jamais déborder de l'écran télé même avec 15+ bots.
+      const vus = tri.slice(0, 8);
+      for (const p of tri.slice(8)) if (!p.bot && vus.length < 11) vus.push(p);
+      const cle = vus.map((p) => p.k).join(',');
+      if (cle !== listeCle) {
+        listeCle = cle;
+        liste.replaceChildren(...vus.map((p) => {
+          let l = lignes.get(p.k);
+          if (!l) {
+            const barre = h('i');
+            const val = h('b');
+            l = { el: h('li', null, h('span', { class: 'cq-tv-nom' }), val, h('span', { class: 'cq-tv-barre' }, barre)), barre, val, txt: '', nom: '' };
+            lignes.set(p.k, l);
+          }
+          return l.el;
+        }));
+      }
+      for (const p of vus) {
+        const l = lignes.get(p.k);
+        l.el.style.setProperty('--c', couleurHex(p.couleur));
+        l.el.classList.toggle('mort', !p.vivant);
+        const nom = (p.bot ? '🤖 ' : '') + p.nom;
+        if (l.nom !== nom) { l.nom = nom; setText(l.el.firstChild, nom); }
+        const t = tailleTxt(p.taille);
+        if (t !== l.txt) { l.txt = t; setText(l.val, t); }
+        l.barre.style.width = `${Math.min(100, (p.taille / maxT) * 100)}%`;
+      }
+    }
+
+    const loop = (ts) => {
+      raf = requestAnimationFrame(loop);
+      const dt = last ? Math.min(0.05, (ts - last) / 1000) : 0.016;
+      last = ts;
+      if (!v || v.phase === 'end') return;
+      if (v.phase === 'ready') {
+        const n = Math.ceil(deadline - performance.now() / 1000);
+        if (n !== lastSec && n > 0 && n <= 3) { lastSec = n; shout(String(n), true); sfx.tick(); }
+      }
+      const w = v.world || distante.monde(performance.now() / 1000);
+      if (!w || !w.e) return;
+      info.lite = document.documentElement.classList.contains('lite');
+      if (areneBox.isConnected && areneBox.clientWidth) arene.draw(w, info, dt);
+      if (v.world && v.phase === 'jeu') {
+        const t = Math.max(0, w.t - (w.goAt || 0));
+        const txt = w.temps ? `⏱️ ${tempsTxt(Math.max(0, w.temps * 60 - t))}` : `⏱️ ${tempsTxt(t)}`;
+        if (txt !== chronoTxt) { chronoTxt = txt; setText(chrono, txt); chrono.classList.toggle('low', !!w.temps && w.temps * 60 - t <= 15); }
+      }
+    };
+    raf = requestAnimationFrame(loop);
+    areneBox.__slither = () => ({ distante: distante.etat(), arene: arene.etat() });
+
+    return {
+      update(room, nv) {
+        void room;
+        if (nv.gid !== gidVu) { gidVu = nv.gid; distante.vider(); evVu = 0; lastSec = null; }
+        const avant = v;
+        v = nv;
+        info.persos = [];
+        for (const p of v.persos) info.persos[p.k] = { nom: p.nom, perso: p.perso, couleur: p.couleur, bot: p.bot };
+        main.firstChild.classList.toggle('hidden', v.phase === 'end');
+        finEl.classList.toggle('hidden', v.phase !== 'end');
+        if (v.phase === 'end') {
+          if (!fini) {
+            fini = true;
+            const l = v.results.slice(0, 8).map((r) => {
+              const p = v.persos.find((x) => x.k === r.k) || {};
+              return {
+                name: (p.bot ? '🤖 ' : '') + (p.nom || '?'), score: r.taille, label: tailleTxt(r.taille),
+                rank: r.place, perso: p.perso ? { ...p.perso, couleur: p.couleur } : { couleur: p.couleur },
+              };
+            });
+            finEl.replaceChildren(h('h1', null, '🍟 Fin du festin !'), h('div', { class: 'tv-podium' }, podium(l)));
+          }
+          return;
+        }
+        fini = false;
+        if (v.phase === 'ready' && (!avant || avant.phase !== 'ready' || avant.gid !== v.gid)) deadline = performance.now() / 1000 + v.reste;
+        const sous = v.but ? `Objectif : ${tailleTxt(v.but)}` : v.temps ? `Plus longue en ${v.temps} min` : 'Mode sans limite';
+        setText(titre, sous + (v.but && v.temps ? ` · ${v.temps} min` : ''));
+        if (!v.world) {
+          const t = v.temps ? `⏱️ ${tempsTxt(Math.max(0, v.temps * 60 - v.chrono))}` : `⏱️ ${tempsTxt(v.chrono)}`;
+          if (v.phase === 'jeu' && t !== chronoTxt) { chronoTxt = t; setText(chrono, t); }
+        }
+        peindreListe();
+        if (v.say && v.say.n !== lastSay) {
+          lastSay = v.say.n;
+          if (v.say.text) { shout(v.say.text, false); if (v.say.text === 'Partez !') sfx.go(); else if (v.phase === 'fin') sfx.ok(); }
+        }
+        if (!evVu) evVu = (v.evs || []).reduce((a, e) => Math.max(a, e.n), 0) || 1;
+        for (const ev of v.evs || []) {
+          if (ev.n <= evVu) continue;
+          evVu = ev.n;
+          if (ev.k === 'mort') { arene.exploser(ev.x, ev.y, ev.c); arene.reagir(ev.par, 'joie'); sfx.bad(); }
+          else if (ev.k === 'festin') { arene.reagir(ev.e, 'joie'); sfx.pop(); }
+        }
+      },
+      onMessage(msg) {
+        if (!msg || !v || msg.gid !== v.gid || v.world) return;
+        if (msg.t === 'sl-f') distante.recevoirNourriture(msg);
+        else if (msg.t === 'sl-w' && msg.m) distante.recevoirFlux(msg.m, performance.now() / 1000);
+      },
+      destroy() { cancelAnimationFrame(raf); clearTimeout(sayT); if (ro) ro.disconnect(); arene.destroy(); },
+    };
+  },
+};
+
+function tempsTxt(s) { s = Math.floor(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }

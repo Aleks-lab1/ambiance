@@ -385,6 +385,55 @@ function draw({ items, W, H }) {
         });
       },
     },
+    sausage: { // Slither.io : le personnage saucisse enroulé en S fluide avec ses grands yeux, ses petits pieds et des condiments
+      shape: (x, S) => {
+        const curve = () => {
+          x.beginPath();
+          x.moveTo(-0.34 * S, 0.27 * S);
+          x.bezierCurveTo(0.05 * S, 0.42 * S, 0.4 * S, 0.24 * S, 0.22 * S, 0.02 * S);
+          x.bezierCurveTo(0.05 * S, -0.18 * S, -0.34 * S, -0.02 * S, -0.2 * S, -0.26 * S);
+          x.bezierCurveTo(-0.1 * S, -0.4 * S, 0.1 * S, -0.34 * S, 0.24 * S, -0.3 * S);
+        };
+        x.lineCap = 'round'; x.lineJoin = 'round'; x.lineWidth = S * 0.22; curve(); x.stroke();
+        // Petits pieds noirs au bout de la queue + condiments autour.
+        x.beginPath(); x.ellipse(-0.44 * S, 0.2 * S, S * 0.055, S * 0.035, -0.35, 0, Math.PI * 2); x.fill();
+        x.beginPath(); x.ellipse(-0.42 * S, 0.31 * S, S * 0.055, S * 0.035, 0.35, 0, Math.PI * 2); x.fill();
+        for (const [bx, by, br] of [[0.43, -0.22, 0.058], [0.43, 0.24, 0.052], [-0.36, 0.02, 0.05]]) {
+          x.beginPath(); x.arc(bx * S, by * S, br * S, 0, Math.PI * 2); x.fill();
+        }
+      },
+      detail: (x, S) => {
+        const curve = () => {
+          x.beginPath();
+          x.moveTo(-0.34 * S, 0.27 * S);
+          x.bezierCurveTo(0.05 * S, 0.42 * S, 0.4 * S, 0.24 * S, 0.22 * S, 0.02 * S);
+          x.bezierCurveTo(0.05 * S, -0.18 * S, -0.34 * S, -0.02 * S, -0.2 * S, -0.26 * S);
+          x.bezierCurveTo(-0.1 * S, -0.4 * S, 0.1 * S, -0.34 * S, 0.24 * S, -0.3 * S);
+        };
+        // Petits pieds noirs au bout de la queue.
+        x.fillStyle = '#111';
+        x.beginPath(); x.ellipse(-0.44 * S, 0.2 * S, S * 0.055, S * 0.035, -0.35, 0, Math.PI * 2); x.fill();
+        x.beginPath(); x.ellipse(-0.42 * S, 0.31 * S, S * 0.055, S * 0.035, 0.35, 0, Math.PI * 2); x.fill();
+        // Contour noir épais + corps rouge saucisse + reflet brillant.
+        x.lineCap = 'round'; x.lineJoin = 'round';
+        x.strokeStyle = '#111'; x.lineWidth = S * 0.22; curve(); x.stroke();
+        x.strokeStyle = '#ef4647'; x.lineWidth = S * 0.165; curve(); x.stroke();
+        x.save(); x.translate(-S * 0.012, -S * 0.022);
+        x.strokeStyle = 'rgba(255,255,255,.26)'; x.lineWidth = S * 0.044; curve(); x.stroke();
+        x.restore();
+        // Grands yeux cartoon devant (style entier.webp) qui lorgnent les condiments !
+        for (const [ex, ey] of [[0.19, -0.32], [0.29, -0.3]]) {
+          x.fillStyle = '#111'; x.beginPath(); x.arc(ex * S, ey * S, S * 0.064, 0, Math.PI * 2); x.fill();
+          x.fillStyle = '#fff'; x.beginPath(); x.arc(ex * S, ey * S, S * 0.048, 0, Math.PI * 2); x.fill();
+          x.fillStyle = '#111'; x.beginPath(); x.arc((ex + 0.02) * S, (ey + 0.008) * S, S * 0.018, 0, Math.PI * 2); x.fill();
+        }
+        // Condiments colorés (moutarde, olive, cheddar) à manger autour.
+        for (const [bx, by, br, c] of [[0.43, -0.22, 0.052, '#ffd23f'], [0.43, 0.24, 0.048, '#6db33f'], [-0.36, 0.02, 0.046, '#ff9f1c']]) {
+          x.fillStyle = c; x.strokeStyle = '#111'; x.lineWidth = S * 0.018;
+          x.beginPath(); x.arc(bx * S, by * S, br * S, 0, Math.PI * 2); x.fill(); x.stroke();
+        }
+      },
+    },
     burst: { // Duel de réflexes : explosion de bande dessinée
       shape: (x, S) => star(x, 0, 0, S / 2, S * 0.34, 11),
       detail: (x, S, it) => {

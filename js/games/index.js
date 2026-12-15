@@ -68,9 +68,24 @@ export const GAMES = [
     load: () => import('./enligne.js').then((m) => m.launcher('radeaux', { tv: 'aussi' })),
   },
   {
-    id: 'conquete', name: 'La conquête', emoji: '🗺️', colors: ['#7b5cff', '#2fc4a4'], new: true,
-    desc: 'Avec ton personnage, prends le plus de terrain : sors de ta zone, fais une boucle et rentre chez toi… sans te faire couper !',
+    id: 'slither', name: 'Slither.io', emoji: '🍟', colors: ['#ef4647', '#ff9f1c'], new: true,
+    desc: 'Avec ton personnage saucisse, mange tout sur l\'énorme nappe de pique-nique pour devenir la plus longue saucisse !',
     tags: ['rapide'], players: '1-16', badges: ['Nouveau'],
+    rules: [
+      '<b>En solo (Local) :</b> affronte les bots sur l\'énorme nappe de pique-nique avec ton personnage saucisse personnalisé, et bats ton record !',
+      '<b>En ligne :</b> chacun sur son téléphone couché en paysage (joystick 360° à gauche, Boost à droite ; sur ordinateur : souris + clic ou flèches + Espace).',
+      '<b>En TV Mode :</b> la télé affiche toute la nappe en grand, les téléphones servent de manettes.',
+      'Mange les gouttes de sauces, mini-frites, tomates, fromage et olives pour allonger ta saucisse. <b>Maintiens Boost</b> pour foncer plus vite (ça consomme un peu de longueur et sème des miettes derrière toi).',
+      'La nappe n\'a <b>aucun bord mortel</b> : traverse un bord pour ressortir de l\'autre côté ! Passer sur ton propre corps est sans danger.',
+      '<b>Fais foncer les autres dans ton corps</b> pour les faire exploser en un gros festin ! En tête-à-tête, la <b>grosse saucisse élimine la petite</b> (même taille = double explosion). Tu réapparais 3 secondes plus tard.',
+      'Mode <b>sans limite</b> par défaut (15 bots sur la nappe ; touche le drapeau pour terminer et voir le podium). Objectif de taille, chrono et nombre de bots réglables.',
+    ],
+    load: () => import('./slither.js'),
+  },
+  {
+    id: 'conquete', name: 'La conquête', emoji: '🗺️', colors: ['#7b5cff', '#2fc4a4'],
+    desc: 'Avec ton personnage, prends le plus de terrain : sors de ta zone, fais une boucle et rentre chez toi… sans te faire couper !',
+    tags: ['rapide'], players: '1-16',
     rules: [
       '<b>En ligne :</b> chacun sur son téléphone, qui montre la carte autour de son personnage. Un joystick sur tout l\'écran : pose le pouce n\'importe où et glisse-le pour avancer. Le téléphone du chef fait tourner la partie.',
       '<b>En TV Mode :</b> la télé montre toute la carte, chaque téléphone devient une manette.',

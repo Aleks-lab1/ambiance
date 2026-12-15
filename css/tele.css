@@ -649,3 +649,10 @@ html.manette-on, html.manette-on body { overflow: hidden; overscroll-behavior: n
 .cq-tv-barre i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--c); transition: width .4s ease-out; }
 .cq-tv-chrono { margin-top: auto; font-size: 1.6em; font-weight: 900; text-align: center; font-variant-numeric: tabular-nums; }
 .cq-tv-chrono.low { color: var(--bad, #e5484d); }
+
+/* ---------- Slither.io à la télé : toute la nappe à gauche, classement à droite ---------- */
+.tv-main:has(.sl-tv-root) { grid-template-columns: minmax(0, 1fr); }
+.tv-main:has(.sl-tv-root) .tv-side { display: none; }
+.sl-tv-root { display: flex; flex-direction: column; min-height: 0; }
+.sl-tv-carte { position: absolute; inset: 0; }
+

@@ -1804,3 +1804,55 @@ body:not(.tv-mode) .game-screen .scoreboard { display: grid; grid-template-colum
 .mt.cq-en-ligne .mt-base { opacity: .55; }
 .mt.cq-en-ligne .mt-gauche.actif .mt-base { opacity: .9; }
 .mt.cq-en-ligne .mt-milieu { top: auto; bottom: max(150px, 30cqh); }
+
+/* ---------- Slither.io (js/online/slither.js, js/slither-art.js) ----------
+   Nappe de pique-nique sur un canvas (.sl-cv), têtes personnalisées posées par-dessus sans couture (.sl-h),
+   mini-carte et classement en haut à droite (.sl-coin), bouton Boost en or/orange. */
+.sl-arene { position: relative; overflow: hidden; background: #fdf6e7; }
+.sl-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.sl-tetes { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.sl-h { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
+.sl-h-svg { position: absolute; left: 0; top: 0; pointer-events: none; transform-origin: 52.7% 18.1%; }
+.sl-h-svg .perso { display: block; width: 100%; height: 100%; overflow: visible; }
+.sl-nom { position: absolute; left: 0; top: 14px; transform: translateX(-50%); max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 800 12px/1.15 var(--font, ui-rounded, system-ui, sans-serif); color: #fff; padding: .12em .55em .14em; border-radius: 999px;
+  border: 2px solid #26114f; text-shadow: 0 1px 0 rgba(38, 17, 79, .55); }
+.sl-h.moi .sl-nom { box-shadow: 0 0 0 2px #fff; }
+.sl-fond { position: absolute; inset: 0; pointer-events: none; }
+.sl-vue { position: absolute; inset: 0; }
+.sl-coin { position: absolute; z-index: 2; top: calc(max(8px, env(safe-area-inset-top)) + 54px); right: max(10px, env(safe-area-inset-right));
+  display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
+.sl-mini { width: clamp(96px, 24vmin, 160px); height: auto; border: 3px solid #1b2647; border-radius: 10px; background: #fdf6e7;
+  box-shadow: 0 3px 0 #1b2647; }
+.sl-top { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.sl-top li { --c: #888; display: flex; align-items: center; gap: 5px; padding: 2px 8px 2px 3px; border-radius: 999px; background: rgba(255, 255, 255, .92);
+  border: 2px solid #1b2647; color: #1b2647; font: 700 12px/1.2 'Fredoka', var(--font, ui-rounded, system-ui, sans-serif); }
+.sl-top li.moi { background: #fff; outline: 2px solid var(--c); }
+.sl-rang { display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: var(--c); color: #fff; font-size: 11px; }
+.sl-n { max-width: 6.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl-tete { flex: none; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; background: rgba(255, 255, 255, .5); }
+.sl-tete .perso { display: block; width: 100%; height: 100%; }
+.mt.sl-manette { --mt-c: #ff9f1c; }
+.mt.sl-manette .mt-infos { gap: 8px; align-items: center; }
+.sl-fin { background: #fff6e0; }
+.sl-fin.hidden { display: none; }
+.mt.sl-en-ligne .mt-base { width: clamp(90px, min(38cqh, 20cqw), 165px); opacity: .55; }
+.mt.sl-en-ligne .mt-gauche.actif .mt-base { opacity: .9; }
+.mt.sl-en-ligne .mt-bouton { --d: clamp(82px, min(36cqh, 19cqw), 170px); right: 5%; bottom: 6%; opacity: .85; }
+.mt.sl-en-ligne .mt-bouton.bloque { animation: none; filter: grayscale(.8); opacity: .45; }
+.mt.sl-en-ligne .mt-milieu { top: max(62px, 16cqh); }
+@media (max-height: 460px) {
+  .sl-coin { top: calc(max(6px, env(safe-area-inset-top)) + 48px); gap: 4px; }
+  .sl-mini { width: 108px; }
+  .sl-top { gap: 2px; }
+  .sl-top li { padding: 1px 7px 1px 2px; font-size: 11px; }
+  .sl-top li:nth-child(n+4):not(.moi) { display: none; }
+}
+.sl-souris-aide { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .mt.sl-en-ligne .sl-souris-aide { display: block; position: absolute; z-index: 2; left: 50%; bottom: 12px; transform: translateX(-50%);
+    padding: 4px 12px; border-radius: 999px; background: rgba(255, 255, 255, .86); border: 2px solid #1b2647; color: #1b2647;
+    font: 700 12px/1.2 'Fredoka', var(--font, ui-rounded, system-ui, sans-serif); pointer-events: none; white-space: nowrap; }
+  .mt.sl-en-ligne.sl-souris .mt-base, .mt.sl-en-ligne.sl-souris .mt-bouton { opacity: .35; }
+}
+

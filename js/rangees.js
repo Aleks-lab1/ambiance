@@ -14,7 +14,7 @@ import { sfx } from './sfx.js';
 export const RANGEES = [
   { id: 'nouveaux', titre: '🆕 Nouveaux', auto: (g) => !!g.new },
   { id: 'soiree', titre: '🚀 Pour lancer la soirée', jeux: ['qui', 'tupreferes', 'jamais', 'dix', 'unisson', 'cinq', 'opinions', 'quiz', 'bouteille'] },
-  { id: 'rire', titre: '😂 Pour rire', jeux: ['dessin', 'mime', 'front', 'histoire', 'patate', 'nioui', 'debats', 'chapeau', 'dix', 'cinq'] },
+  { id: 'rire', titre: '😂 Pour rire', jeux: ['slither', 'dessin', 'mime', 'front', 'histoire', 'patate', 'nioui', 'debats', 'chapeau', 'dix', 'cinq'] },
   { id: 'bluff', titre: '🕵️ Bluff et soupçons', jeux: ['imposteur', 'loup', 'deuxverites', 'paranoia'] },
   { id: 'tete', titre: '🧠 Pour réfléchir', jeux: ['quiz', 'ordre', 'estimations', 'curseur', 'anagrammes', 'motmystere', 'bonmot', 'vraifaux', 'emojis', 'petitbac', 'calcul', 'pendu'] },
   { id: 'equipes', titre: '👥 En équipes', jeux: ['motsinterdits', 'dessin', 'chapeau', 'mime', 'curseur', 'front'] },
@@ -33,7 +33,7 @@ export const DUREE = {
   qui: 15, opinions: 15, etsi: 20, deuxverites: 20, action: 30, cap: 20, paranoia: 20, bouteille: 15,
   debats: 15, motsinterdits: 20, mime: 15, chapeau: 30, front: 15, patate: 10, cinq: 10,
   petitbac: 20, bonmot: 10, pendu: 10, motmystere: 5, nioui: 10, histoire: 15, duel: 3, morpion: 5, sequence: 5,
-  couleurs: 3, roi: 30, plusmoins: 5, bus: 5, loup: 40, roue: 10, doigt: 1, outils: 0, course: 5, radeaux: 10, conquete: 10,
+  couleurs: 3, roi: 30, plusmoins: 5, bus: 5, loup: 40, roue: 10, doigt: 1, outils: 0, course: 5, radeaux: 10, conquete: 10, slither: 10,
 };
 
 /** Rangée valable maintenant (ex. « Pour boire un coup » seulement en mode soirée) ? */

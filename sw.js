@@ -1,17 +1,17 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '04e323625d';
+const VERSION = '769816a884';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
-const IMG_CACHE = 'ambiance-img-81b0d7a052';
+const IMG_CACHE = 'ambiance-img-f6e0e58d0e';
 // Moteur 3D et sons du radeau : rempli seulement quand on ouvre le jeu 3D, gardé tant que ces fichiers ne changent pas.
 const LIB_CACHE = 'ambiance-3d-6f15fc42f9';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
-  "./": "33b7f087b012e032",
-  "./css/jeux.css": "b056534945eda4e3",
+  "./": "a91f3571940e13b7",
+  "./css/jeux.css": "b807c7102a4a00d2",
   "./css/radeau.css": "f0fb3913b0287db6",
   "./css/style.css": "3241eb0014870449",
-  "./css/tele.css": "733799ef7ff9767b",
+  "./css/tele.css": "93266f7f92fbcedb",
   "./fonts/OFL.txt": "9bbd4f5f107895d5",
   "./fonts/fredoka-600.woff2": "b62f2898de150f01",
   "./fonts/fredoka-700.woff2": "ee61b48acab42fcf",
@@ -20,7 +20,7 @@ const ASSETS = {
   "./icons/icon-512.png": "b13b40e086258d9f",
   "./icons/icon-maskable-512.png": "087a4a21649112ad",
   "./icons/icon.svg": "cc8e85ccc698f341",
-  "./index.html": "33b7f087b012e032",
+  "./index.html": "a91f3571940e13b7",
   "./js/app.js": "185ab933089864da",
   "./js/balade.js": "73f3f89cc11bcf6b",
   "./js/bonmot-core.js": "84d6a873785fd56d",
@@ -88,7 +88,7 @@ const ASSETS = {
   "./js/games/front.js": "3df035a1b6f36dca",
   "./js/games/histoire.js": "4de4d8f4599c9aaa",
   "./js/games/imposteur.js": "7de9a41e59d384df",
-  "./js/games/index.js": "f7e721fbb54e549a",
+  "./js/games/index.js": "714ea3031e285c99",
   "./js/games/loup.js": "f1ec6686a67d0a6c",
   "./js/games/morpion.js": "7a77bae85f0e8bac",
   "./js/games/motmystere.js": "534b72e052467292",
@@ -104,6 +104,7 @@ const ASSETS = {
   "./js/games/roi.js": "522e80a6602559ba",
   "./js/games/roue.js": "bfff5464abb6cf0c",
   "./js/games/sequence.js": "c1bdc47a0c46e6d6",
+  "./js/games/slither.js": "147f6a59ebe7892b",
   "./js/games/soiree.js": "f349b95ecf84745e",
   "./js/games/teamwords.js": "59e95740cac048aa",
   "./js/icons-data.js": "e2e974dd654e4d8a",
@@ -120,7 +121,7 @@ const ASSETS = {
   "./js/online/dessin.js": "5d399e7f0218419b",
   "./js/online/equipes.js": "da932cb1256d8ae0",
   "./js/online/foule.js": "55a2618ff633a7db",
-  "./js/online/games.js": "357496481d95b5d5",
+  "./js/online/games.js": "6db99fa6421c2537",
   "./js/online/hasard.js": "b59e716eb111f40e",
   "./js/online/imposteur.js": "a651f60777e4dc67",
   "./js/online/kit.js": "b9aae02a0507ae18",
@@ -137,6 +138,7 @@ const ASSETS = {
   "./js/online/relay.js": "a3c4d0cab5f9f189",
   "./js/online/room.js": "b57a6622f9ce8186",
   "./js/online/save.js": "9895c36e88684304",
+  "./js/online/slither.js": "52cf4a77168ffe9a",
   "./js/online/soiree.js": "cb8189a2fd841d01",
   "./js/online/telephone.js": "e4bd942591f6dcff",
   "./js/online/tour.js": "351b603b86d45d8c",
@@ -180,15 +182,17 @@ const ASSETS = {
   "./js/radeau/ui.js": "f4a8407368080620",
   "./js/radeaux-art.js": "ce598e32d1b487ef",
   "./js/radeaux-core.js": "9bf67a82dabc2f8c",
-  "./js/rangees.js": "1e75a6e80db69289",
+  "./js/rangees.js": "f9d14c63f15fc181",
   "./js/sfx.js": "d27250b16342fe29",
   "./js/silent.js": "d978cd1bafa6259d",
+  "./js/slither-art.js": "5921a91037b612b7",
+  "./js/slither-core.js": "dffee4d09c06584e",
   "./js/sortable.js": "799fb7cf7b60bb01",
   "./js/store.js": "be89d60e533ce16d",
   "./js/themes.js": "81cac4d708be287a",
   "./js/turn.js": "e47446dc01167fb4",
   "./js/ui.js": "75c8a2c48ffb408c",
-  "./manifest.webmanifest": "4c6e7bd5d587ad30",
+  "./manifest.webmanifest": "eaafb1614876f5ad",
   "./vendor/peerjs.min.js": "ad5d8870d1e38991",
   "./vendor/qrcode.js": "18ae399f81182bc9"
 };
@@ -249,6 +253,7 @@ const IMAGES = [
   "./img/jeux/roi.webp",
   "./img/jeux/roue.webp",
   "./img/jeux/sequence.webp",
+  "./img/jeux/slither.webp",
   "./img/jeux/telephone.webp",
   "./img/jeux/tupreferes.webp",
   "./img/jeux/unisson.webp",
