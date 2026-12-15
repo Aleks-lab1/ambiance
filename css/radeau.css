@@ -36,6 +36,9 @@
   background: radial-gradient(circle at 35% 28%, #f2ffb5, #b5e04f 55%, #86b82f); box-shadow: 0 8px 0 #5f8a1c, 0 12px 20px rgba(40, 70, 20, .35); }
 .r3d-pet .ic { font-size: 34px; }
 .r3d-pet.on { transform: translateY(6px) scale(.97); box-shadow: 0 2px 0 #5f8a1c, 0 4px 10px rgba(40, 70, 20, .3); }
+@media (hover: hover) and (pointer: fine) {
+  .r3d-stick, .r3d-pet { display: none; }
+}
 
 /* ---------- Radeau 3D : écrans et affichage de la partie (js/radeau/menus.js, hud.js ; SPEC.md §27) ----------
    Style du jeu : lettres blanches épaisses et arrondies (Fredoka) avec un contour sombre, panneaux gris foncé à moitié

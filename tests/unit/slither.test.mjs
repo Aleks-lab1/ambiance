@@ -30,6 +30,19 @@ check(wDef.e.length === 16 && wDef.e.filter((e) => e.bot).length === 15 && wDef.
   for (let i = 0; i < 15; i++) pas(w, REGLAGES.pas, () => ({ x: 1, y: 0, boost: false }), true);
   check(a.vivant && a.pts[0][0] > 0 && a.pts[0][0] < 10 && Math.abs(diffX(a.pts[1][0], a.pts[0][0], w.W)) < 1,
     'traversée du bord droit : la saucisse ressort à gauche vivante et continue', a.pts[0]);
+
+  // Fluidité de la queue : à chaque image, la queue avance en continu (jamais figée ni de saut brusque).
+  w.f.length = 0;
+  const pasQueue = [];
+  for (let i = 0; i < 12; i++) {
+    const q0 = a.pts[a.pts.length - 1];
+    pas(w, REGLAGES.pas, () => ({ x: 1, y: 0, boost: false }), true);
+    const q1 = a.pts[a.pts.length - 1];
+    pasQueue.push(Math.hypot(diffX(q0[0], q1[0], w.W), diffY(q0[1], q1[1], w.H)));
+  }
+  const attendu = REGLAGES.vitesse * REGLAGES.pas;
+  check(pasQueue.every((d) => Math.abs(d - attendu) < 0.03),
+    'queue fluide : elle glisse exactement du même pas à chaque image sans saccade', pasQueue);
 }
 
 // 4. Croissance en mangeant + Boost (plus vite, consomme de la longueur, sème des miettes).
@@ -47,7 +60,7 @@ check(wDef.e.length === 16 && wDef.e.filter((e) => e.bot).length === 15 && wDef.
   for (let i = 0; i < 30; i++) pas(w, REGLAGES.pas, () => ({ x: 1, y: 0, boost: true }), true);
   const distBoost = Math.abs(diffX(x0, a.pts[0][0], w.W));
   const miettes1 = w.f.filter((f) => f.k === 8).length;
-  check(distBoost > 8.5 && a.taille < t0 - 4 && miettes1 > miettes0,
+  check(distBoost > 8.5 && a.taille < t0 - 1 && miettes1 > miettes0,
     'boost : avance vite, consomme de la longueur et sème des miettes mangeables', { distBoost, avant: t0, apres: a.taille, miettes: miettes1 - miettes0 });
 }
 

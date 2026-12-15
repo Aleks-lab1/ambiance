@@ -164,10 +164,11 @@ export const slitherOnline = {
       c.boost = !stale && !!k.boost;
       return c;
     };
-    w.acc += dt;
-    let n = 0;
-    while (w.acc >= PAS && n < 5) { w.acc -= PAS; n++; pas(w, PAS, cmd, go); }
-    if (n >= 5) w.acc = 0;
+    // Avance exactement du dt de l'écran (60 / 120 / 144 Hz sans aucune image sautée ni doublée), découpé si dt > 1/60 s.
+    const dts = Math.min(0.05, Math.max(0, dt));
+    const n = Math.max(1, Math.ceil(dts / PAS));
+    const sub = dts / n;
+    for (let i = 0; i < n; i++) pas(w, sub, cmd, go);
 
     for (const ev of w.ev) {
       if (ev.n <= s.evLu) continue;
@@ -281,8 +282,7 @@ export const slitherOnline = {
     const areneBox = h('div', { class: 'sl-vue' });
     const miniCv = h('canvas', { class: 'sl-mini', width: 160, height: 90, 'aria-hidden': 'true' });
     const top = h('ol', { class: 'sl-top' });
-    const hint = h('div', { class: 'sl-souris-aide' }, 'Souris : diriger · Clic ou Espace : Boost');
-    const fond = h('div', { class: 'sl-fond' }, areneBox, h('div', { class: 'sl-coin' }, miniCv, top), hint);
+    const fond = h('div', { class: 'sl-fond' }, areneBox, h('div', { class: 'sl-coin' }, miniCv, top));
 
     const m = manette(g, {
       deuxD: true, libre: false, fond,
@@ -315,14 +315,18 @@ export const slitherOnline = {
     const envoyer = (vite = false) => {
       const cle = `${x},${y},${boost ? 1 : 0}`;
       if (cle === lastSent && !vite) return;
-      const t = performance.now();
-      const ecart = g.rapide && g.rapide() ? 30 : 70;
-      if (!vite && t - sentAt < ecart) {
-        if (!sendT) sendT = setTimeout(() => { sendT = null; envoyer(true); }, ecart - (t - sentAt));
-        return;
+      const local = !!(g.partieLocale && g.partieLocale());
+      if (!local) {
+        const t = performance.now();
+        const ecart = g.rapide && g.rapide() ? 25 : 65;
+        if (!vite && t - sentAt < ecart) {
+          if (!sendT) sendT = setTimeout(() => { sendT = null; envoyer(true); }, ecart - (t - sentAt));
+          return;
+        }
+        sentAt = t;
       }
       clearTimeout(sendT); sendT = null;
-      sentAt = t; lastSent = cle;
+      lastSent = cle;
       q = Math.max(q + 1, Date.now());
       (g.vite || g.send)({ type: 'c', x, y, b: boost ? 1 : 0, q });
     };
@@ -331,26 +335,21 @@ export const slitherOnline = {
     // Commande à la souris sur ordinateur (en Online / Local où on voit sa saucisse au centre).
     const surSourisMove = (e) => {
       if (e.pointerType !== 'mouse' || !view || view.tele || view.phase !== 'jeu') return;
-      if (e.buttons & 1 && !boostSouris) return; // un glisser sur le joystick de manette.js
       const r = m.el.getBoundingClientRect();
       const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
       const d = Math.hypot(dx, dy);
-      if (d < 14) return;
+      if (d < 10) return;
       modeSouris = true;
-      m.el.classList.add('sl-souris');
-      x = Math.round((dx / d) * 50) / 50;
-      y = Math.round((dy / d) * 50) / 50;
+      x = Math.round((dx / d) * 1000) / 1000;
+      y = Math.round((dy / d) * 1000) / 1000;
       envoyer();
     };
     const surSourisDown = (e) => {
       if (e.pointerType !== 'mouse' || e.button !== 0 || !view || view.tele || view.phase !== 'jeu') return;
       if (e.target && e.target.closest && e.target.closest('.mt-haut')) return;
-      // Si l'utilisateur clique directement sur la base du joystick, laisse manette.js le gérer.
-      if (e.target && e.target.closest && e.target.closest('.mt-base')) return;
       e.stopPropagation();
       boostSouris = true;
       modeSouris = true;
-      m.el.classList.add('sl-souris');
       majBoost();
     };
     const surSourisUp = (e) => {

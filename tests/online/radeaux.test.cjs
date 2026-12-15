@@ -196,7 +196,7 @@ run(async () => {
   await t.browser.close();
 
   // ---------- 3. Les téléphones ----------
-  const m = await mp('/js/online/radeaux.js', 'radeauxOnline', {}, 4);
+  const m = await mp('/js/online/radeaux.js', 'radeauxOnline', {}, 4, { isMobile: true, hasTouch: true });
   const M = (fn, arg) => m.get(fn, arg);
   await W(500);
   check(/Forme les équipes/.test(await m.txt('A')) && await m.at('A').getByRole('button', { name: "C'est parti !" }).count() === 1, 'chef : il forme les équipes');
@@ -298,9 +298,9 @@ run(async () => {
   await m.page.keyboard.up('ArrowRight'); await W(200);
   check(kx === 1 && await M(() => window.__h.s.input.A.x) === 0, 'clavier : flèche droite tenue puis lâchée', kx);
   check(bouleK > 10, 'clavier : la boule du joystick part à droite avec la flèche', bouleK);
-  // Sur ordinateur (souris), les touches sont écrites au-dessus des commandes : ← → et Espace.
+  // Mobile : pas de touches du clavier écrites ; les commandes tactiles sont masquées sur PC (vérifié dans tvm ci-dessous).
   const touches = await m.at('A').locator('.mt-touches').evaluateAll((l) => l.map((e) => getComputedStyle(e).display !== 'none' ? e.innerText.replace(/\s+/g, ' ').trim() : ''));
-  check(touches.join('|') === '← →|Espace', 'ordinateur : touches du clavier écrites au-dessus du joystick et du bouton', touches);
+  check(touches.join('') === '', 'pas de touches du clavier écrites sur les commandes', touches);
   // Fin de la course.
   await M(async () => {
     const K = await import('/js/radeaux-core.js');

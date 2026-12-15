@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '769816a884';
+const VERSION = '70e62ceb15';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-f6e0e58d0e';
@@ -8,10 +8,10 @@ const LIB_CACHE = 'ambiance-3d-6f15fc42f9';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
   "./": "a91f3571940e13b7",
-  "./css/jeux.css": "b807c7102a4a00d2",
-  "./css/radeau.css": "f0fb3913b0287db6",
+  "./css/jeux.css": "65b01de8ecd84680",
+  "./css/radeau.css": "9ff8bdfc62d6ded8",
   "./css/style.css": "3241eb0014870449",
-  "./css/tele.css": "93266f7f92fbcedb",
+  "./css/tele.css": "8e596d489660c362",
   "./fonts/OFL.txt": "9bbd4f5f107895d5",
   "./fonts/fredoka-600.woff2": "b62f2898de150f01",
   "./fonts/fredoka-700.woff2": "ee61b48acab42fcf",
@@ -138,7 +138,7 @@ const ASSETS = {
   "./js/online/relay.js": "a3c4d0cab5f9f189",
   "./js/online/room.js": "b57a6622f9ce8186",
   "./js/online/save.js": "9895c36e88684304",
-  "./js/online/slither.js": "52cf4a77168ffe9a",
+  "./js/online/slither.js": "a184d8005e7ec21d",
   "./js/online/soiree.js": "cb8189a2fd841d01",
   "./js/online/telephone.js": "e4bd942591f6dcff",
   "./js/online/tour.js": "351b603b86d45d8c",
@@ -185,8 +185,8 @@ const ASSETS = {
   "./js/rangees.js": "f9d14c63f15fc181",
   "./js/sfx.js": "d27250b16342fe29",
   "./js/silent.js": "d978cd1bafa6259d",
-  "./js/slither-art.js": "5921a91037b612b7",
-  "./js/slither-core.js": "dffee4d09c06584e",
+  "./js/slither-art.js": "f6ff1220e7169f71",
+  "./js/slither-core.js": "e4aa3cfed731aa90",
   "./js/sortable.js": "799fb7cf7b60bb01",
   "./js/store.js": "be89d60e533ce16d",
   "./js/themes.js": "81cac4d708be287a",

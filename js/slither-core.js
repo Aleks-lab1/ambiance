@@ -18,7 +18,7 @@ export const REGLAGES = {
   vitesseBoost: 18.8,  // unités / s en boost
   boostCout: 11,       // cm perdus par seconde en boost
   miettePas: 0.24,     // s entre deux miettes semées en boost
-  pasSeg: 0.55,        // distance entre deux points du corps
+  pasSeg: 0.32,        // distance entre deux points du corps (courbes fluides)
   retour: 3,           // s avant réapparition après élimination
   invuln: 2.5,         // s d'invincibilité après réapparition
   stale: 2.6,          // manette sans nouvelles : direction gardée, boost coupé
@@ -446,12 +446,29 @@ export function pas(w, dt, cmd, go = true) {
       e.pts.splice(1, 0, [px, py]);
     }
 
-    // Maintient la longueur exacte du corps selon e.taille.
-    const cibleSegs = Math.max(4, Math.round(longueurDe(e.taille) / REGLAGES.pasSeg) + 1);
-    while (e.pts.length > cibleSegs) e.pts.pop();
-    while (e.pts.length < cibleSegs) {
-      const fin = e.pts[e.pts.length - 1];
-      e.pts.push([fin[0], fin[1]]);
+    // Coupe la queue à la longueur exacte (interpolation continue sur le dernier segment : la queue glisse sans jamais saccader).
+    const cibleLen = longueurDe(e.taille);
+    let accLen = 0, coupe = false;
+    for (let i = 0; i < e.pts.length - 1; i++) {
+      const a = e.pts[i], b = e.pts[i + 1];
+      const dx = diffX(a[0], b[0], w.W), dy = diffY(a[1], b[1], w.H);
+      const seg = Math.hypot(dx, dy);
+      if (accLen + seg >= cibleLen) {
+        const t = seg > 1e-6 ? (cibleLen - accLen) / seg : 0;
+        e.pts[i + 1] = [wrapX(a[0] + dx * t, w.W), wrapY(a[1] + dy * t, w.H)];
+        e.pts.length = i + 2;
+        coupe = true;
+        break;
+      }
+      accLen += seg;
+    }
+    if (!coupe && e.pts.length >= 2) {
+      // Corps encore trop court (vient de grandir vite) : prolonge la queue dans son axe.
+      const fin = e.pts[e.pts.length - 1], av = e.pts[e.pts.length - 2];
+      const dx = diffX(av[0], fin[0], w.W), dy = diffY(av[1], fin[1], w.H);
+      const d = Math.hypot(dx, dy) || 1;
+      const manque = cibleLen - accLen;
+      if (manque > 1e-4) e.pts.push([wrapX(fin[0] + (dx / d) * manque, w.W), wrapY(fin[1] + (dy / d) * manque, w.H)]);
     }
   }
 
@@ -557,19 +574,19 @@ export function classementFinal(w) {
 }
 
 // ---------------- Réseau (flux des saucisses + deltas de nourriture) ----------------
-/** Échantillonne le corps d'une saucisse en coordonnées entières × 10 pour un paquet compact. */
+/** Échantillonne le corps d'une saucisse en coordonnées entières × 50 (précision 0,02 u, sans saccade). */
 function compresserCorps(pts) {
   if (!pts.length) return [];
-  const maxPts = 42;
+  const maxPts = 56;
   const out = [];
   if (pts.length <= maxPts) {
-    for (let i = 0; i < pts.length; i++) out.push(Math.round(pts[i][0] * 10), Math.round(pts[i][1] * 10));
+    for (let i = 0; i < pts.length; i++) out.push(Math.round(pts[i][0] * 50), Math.round(pts[i][1] * 50));
     return out;
   }
   const step = (pts.length - 1) / (maxPts - 1);
   for (let i = 0; i < maxPts; i++) {
     const p = pts[Math.min(pts.length - 1, Math.round(i * step))];
-    out.push(Math.round(p[0] * 10), Math.round(p[1] * 10));
+    out.push(Math.round(p[0] * 50), Math.round(p[1] * 50));
   }
   return out;
 }
@@ -604,7 +621,7 @@ export function changementsNourriture(w, depuis) {
 
 /**
  * Copie lissée du monde chez un joueur distant (Online sans télé, ou télé branchée sur un salon Online).
- * Reconstruit la nourriture depuis les deltas sûrs et lisse légèrement la tête entre deux paquets de flux.
+ * Reconstruit la nourriture depuis les deltas sûrs et interpole tout le corps (tête + queue) entre deux paquets de flux.
  */
 export function mondeDistant() {
   const fMap = new Map();
@@ -653,33 +670,51 @@ export function mondeDistant() {
 
   function decode(arr) {
     const pts = [];
-    for (let i = 0; i + 1 < arr.length; i += 2) pts.push([arr[i] / 10, arr[i + 1] / 10]);
+    for (let i = 0; i + 1 < arr.length; i += 2) pts.push([arr[i] / 50, arr[i + 1] / 50]);
     return pts;
+  }
+
+  /** Échantillonne un point à la fraction u (0..1) le long d'un tableau de points décodés. */
+  function pointAt(pts, u) {
+    const n = pts.length;
+    if (n === 1) return pts[0];
+    const f = u * (n - 1);
+    const i = Math.min(n - 2, Math.floor(f));
+    const r = f - i;
+    const a = pts[i], b = pts[i + 1];
+    return [wrapX(a[0] + diffX(a[0], b[0], W) * r, W), wrapY(a[1] + diffY(a[1], b[1], H) * r, H)];
   }
 
   function monde(now) {
     if (!dernier) return null;
-    const dt = Math.max(0.02, recuB - recuA);
-    const alpha = preced ? Math.max(0, Math.min(1.25, (now - recuB) / dt + 1)) : 1;
-    // Note : on interpole entre preced (0) et dernier (1) avec un petit retard d'un pas pour une fluidité parfaite.
+    const dt = Math.max(0.025, Math.min(0.2, recuB - recuA || 0.05));
     const tLerp = preced ? Math.max(0, Math.min(1, (now - recuB) / dt)) : 1;
     const pMap = preced ? new Map(preced.e.map((x) => [x[0], x])) : null;
-    w.t = dernier.t + Math.min(0.15, Math.max(0, now - recuB));
+    w.t = preced ? preced.t + (dernier.t - preced.t) * tLerp : dernier.t;
     w.e = dernier.e.map((d) => {
       const [k, viv, t10, a100, boost, inv10, raw] = d;
-      const pts = decode(raw);
+      const ptsB = decode(raw);
       const prev = pMap && pMap.get(k);
       let ang = a100 / 100;
-      if (viv && prev && prev[1] && pts.length && prev[6].length >= 2) {
-        const px0 = prev[6][0] / 10, py0 = prev[6][1] / 10;
-        const dx = diffX(px0, pts[0][0], W), dy = diffY(py0, pts[0][1], H);
-        // Légère interpolation de la tête pour éviter les saccades sur réseau relais.
-        pts[0] = [wrapX(px0 + dx * (0.5 + 0.5 * tLerp), W), wrapY(py0 + dy * (0.5 + 0.5 * tLerp), H)];
-        ang = prev[3] / 100 + diffAngle(prev[3] / 100, ang) * (0.5 + 0.5 * tLerp);
+      let taille = t10 / 10;
+      let pts = ptsB;
+      if (viv && prev && prev[1] && ptsB.length >= 2 && prev[6].length >= 4) {
+        const ptsA = decode(prev[6]);
+        // Évite d'interpoler à travers une réapparition soudaine.
+        if (dist2(ptsA[0][0], ptsA[0][1], ptsB[0][0], ptsB[0][1], W, H) < 64) {
+          pts = new Array(ptsB.length);
+          const denom = Math.max(1, ptsB.length - 1);
+          for (let i = 0; i < ptsB.length; i++) {
+            const pA = pointAt(ptsA, i / denom);
+            const pB = ptsB[i];
+            pts[i] = [wrapX(pA[0] + diffX(pA[0], pB[0], W) * tLerp, W), wrapY(pA[1] + diffY(pA[1], pB[1], H) * tLerp, H)];
+          }
+          ang = prev[3] / 100 + diffAngle(prev[3] / 100, ang) * tLerp;
+          taille = prev[2] / 10 + (taille - prev[2] / 10) * tLerp;
+        }
       }
-      return { k, vivant: !!viv, taille: t10 / 10, ang, boost: !!boost, inv: inv10 / 10, pts };
+      return { k, vivant: !!viv, taille, ang, boost: !!boost, inv: inv10 / 10, pts };
     });
-    void alpha;
     return w;
   }
 

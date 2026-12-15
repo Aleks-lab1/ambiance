@@ -1848,11 +1848,4 @@ body:not(.tv-mode) .game-screen .scoreboard { display: grid; grid-template-colum
   .sl-top li { padding: 1px 7px 1px 2px; font-size: 11px; }
   .sl-top li:nth-child(n+4):not(.moi) { display: none; }
 }
-.sl-souris-aide { display: none; }
-@media (hover: hover) and (pointer: fine) {
-  .mt.sl-en-ligne .sl-souris-aide { display: block; position: absolute; z-index: 2; left: 50%; bottom: 12px; transform: translateX(-50%);
-    padding: 4px 12px; border-radius: 999px; background: rgba(255, 255, 255, .86); border: 2px solid #1b2647; color: #1b2647;
-    font: 700 12px/1.2 'Fredoka', var(--font, ui-rounded, system-ui, sans-serif); pointer-events: none; white-space: nowrap; }
-  .mt.sl-en-ligne.sl-souris .mt-base, .mt.sl-en-ligne.sl-souris .mt-bouton { opacity: .35; }
-}
 

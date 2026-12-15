@@ -58,7 +58,8 @@ run(async () => {
   await m.page.setViewportSize({ width: 1500, height: 700 });
   await W(300);
   check((await m.state()).phase === 'ready' && /Mange tout sur la nappe/.test(await m.txt('B')), 'téléphone : consigne avant le départ');
-  check(await m.at('B').locator('.mt-bouton').isVisible(), 'manette : bouton Boost visible à droite');
+  check(!(await m.at('B').locator('.mt-base').isVisible()) && !(await m.at('B').locator('.mt-bouton').isVisible()) && !(await m.at('B').locator('.mt-touches').first().isVisible()),
+    'sur PC : aucun bouton ni joystick tactile affiché sur l\'écran');
   for (let k = 0; k < 30 && (await m.state()).phase !== 'jeu'; k++) await W(200);
   await W(500);
   check(/But : 1,5 m/.test(await m.at('B').locator('.mt-chip').innerText()), 'pastille : taille, rang et objectif', await m.at('B').locator('.mt-chip').innerText());
@@ -73,6 +74,14 @@ run(async () => {
   await m.page.setViewportSize({ width: 500, height: 900 }); await W(300);
   check(await m.at('B').locator('.mt-tourne').isVisible(), 'téléphone debout : « Tourne ton téléphone » (paysage uniquement)');
   await m.page.setViewportSize({ width: 1500, height: 700 }); await W(300);
+
+  // Souris sur PC : bouger dirige + clic gauche booste (sans bouton tactile à l'écran).
+  const boxA = await m.at('A').locator('.mt').boundingBox();
+  await m.page.mouse.move(boxA.x + boxA.width * 0.8, boxA.y + boxA.height * 0.5);
+  await m.page.mouse.down(); await W(180);
+  const mA = await M(() => window.__h.s.input.A);
+  await m.page.mouse.up(); await W(150);
+  check(mA && mA.x > 0.9 && mA.boost === true && (await M(() => window.__h.s.input.A.boost)) === false, 'PC souris : direction + clic Boost', mA);
 
   // Clavier : flèche + Espace (Boost).
   await m.page.keyboard.down('ArrowRight'); await m.page.keyboard.down('Space'); await W(200);
@@ -95,7 +104,7 @@ run(async () => {
   check((await m.state()).phase === 'end' && /Fin du festin/.test(await m.txt('A')), 'podium affiché sur les téléphones');
   await m.browser.close();
 
-  // ---------- 3. Local solo (#/slither) ----------
+  // ---------- 3. Local solo mobile (#/slither sur iPhone paysage) ----------
   const { browser, page, errors } = await open('#/slither', { viewport: { width: 844, height: 390 } });
   await W(500);
   const setupTxt = await page.locator('.screen').innerText();
@@ -103,7 +112,8 @@ run(async () => {
   await page.locator('.btn-big').last().click();
   await W(400);
   for (let k = 0; k < 30 && !(await page.locator('.sl-fin').isVisible()); k++) await W(200);
-  check(await page.locator('.sl-fin').isVisible(), 'Local solo : partie lancée en paysage avec bouton Terminer');
+  check(await page.locator('.sl-fin').isVisible() && await page.locator('.mt-base').isVisible() && await page.locator('.mt-bouton').isVisible(),
+    'Local solo mobile : partie lancée en paysage avec joystick tactile, Boost et bouton Terminer');
   await shot(page, 'slither-local');
   await page.locator('.sl-fin').click();
   for (let k = 0; k < 25 && !(/Fin du festin/.test(await page.locator('.screen').innerText())); k++) await W(200);

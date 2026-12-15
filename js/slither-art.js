@@ -51,9 +51,10 @@ export function creerArene(boite) {
   const ctx = cv.getContext('2d');
 
   let largeur = 0, hauteur = 0, dpr = 1, besoinTaille = true, images = 0, lite = false;
-  const cam = { x: REGLAGES.W / 2, y: REGLAGES.H / 2, sc: 10, suit: -1, pret: false };
-  const tetes = new Map(); // k -> { box, svgWrap, perso, nom, cle, texte, coul, vivant, inv, ang, lookAt }
+  const cam = { x: REGLAGES.W / 2, y: REGLAGES.H / 2, sc: 10, suit: -1, pret: false, viv: false };
+  const tetes = new Map(); // k -> { box, wrap, perso, nom, cle, texte, coul, vivant, ang, tilt, lookT, vis, wCss, nomTop, nomFs, z, op }
   const eclats = []; // particules d'explosion { x, y, vx, vy, t, r, c }
+  let pat = null, patPasPx = 0;
 
   function taille() {
     const r = cv.getBoundingClientRect();
@@ -78,7 +79,7 @@ export function creerArene(boite) {
       wrap.append(fig.el);
       box.append(wrap, nom);
       calque.append(box);
-      o = { box, wrap, perso: fig, nom, cle, texte: '', coul: '', vivant: null, ang: 0, lookT: 0 };
+      o = { box, wrap, perso: fig, nom, cle, texte: '', coul: '', vivant: null, ang: 0, tilt: 0, lookT: 0, vis: true, wCss: '', nomTop: '', nomFs: '', z: '', op: '' };
       tetes.set(k, o);
     } else if (o.cle !== cle) {
       o.cle = cle;
@@ -92,47 +93,47 @@ export function creerArene(boite) {
     return o;
   }
 
-  // ---------------- Nappe de pique-nique (carreaux vichy alignés au monde) ----------------
+  // ---------------- Nappe de pique-nique (motif vichy mis en cache : 1 seul dessin par image) ----------------
+  function motifNappe(pasPx) {
+    const p = Math.max(8, Math.round(pasPx));
+    if (pat && Math.abs(p - patPasPx) < 1) return pat;
+    patPasPx = p;
+    const tile = document.createElement('canvas');
+    tile.width = p * 2; tile.height = p * 2;
+    const g = tile.getContext('2d');
+    g.fillStyle = NAPPE.fond; g.fillRect(0, 0, p * 2, p * 2);
+    g.fillStyle = NAPPE.bande;
+    g.fillRect(0, 0, p, p * 2);
+    g.fillRect(0, 0, p * 2, p);
+    g.fillStyle = NAPPE.croix;
+    g.fillRect(0, 0, p, p);
+    pat = ctx.createPattern(tile, 'repeat');
+    return pat;
+  }
+
   function dessinerNappe(w, sc, ox, oy, suivre) {
     const S = sc * dpr;
-    ctx.fillStyle = NAPPE.fond;
-    ctx.fillRect(0, 0, cv.width, cv.height);
-
-    // Carreaux vichy (taille 4 unités du monde).
-    const pas = 4;
-    const xMin = suivre ? ox - pas : 0;
-    const xMax = suivre ? ox + largeur / sc + pas : w.W;
-    const yMin = suivre ? oy - pas : 0;
-    const yMax = suivre ? oy + hauteur / sc + pas : w.H;
-    const c0 = Math.floor(xMin / pas), c1 = Math.ceil(xMax / pas);
-    const r0 = Math.floor(yMin / pas), r1 = Math.ceil(yMax / pas);
-
-    // Bandes verticales puis horizontales (intersections plus soutenues = vrai motif vichy).
-    ctx.fillStyle = NAPPE.bande;
-    for (let c = c0; c <= c1; c++) {
-      if ((c & 1) !== 0) continue;
-      const sx = (c * pas - ox) * S;
-      const sw = pas * S;
-      const yA = suivre ? 0 : Math.max(0, -oy * S);
-      const yB = suivre ? cv.height : Math.min(cv.height, (w.H - oy) * S);
-      ctx.fillRect(sx, yA, sw, Math.max(0, yB - yA));
+    const pas = 4; // taille d'un carreau en unités du monde
+    const p = motifNappe(pas * S);
+    const scale = (pas * S) / patPasPx;
+    if (p && p.setTransform && typeof DOMMatrix !== 'undefined') {
+      const m = new DOMMatrix();
+      m.translateSelf(-ox * S, -oy * S);
+      m.scaleSelf(scale, scale);
+      p.setTransform(m);
+      ctx.fillStyle = p;
+      ctx.fillRect(0, 0, cv.width, cv.height);
+    } else {
+      ctx.fillStyle = NAPPE.fond;
+      ctx.fillRect(0, 0, cv.width, cv.height);
     }
-    for (let r = r0; r <= r1; r++) {
-      if ((r & 1) !== 0) continue;
-      const sy = (r * pas - oy) * S;
-      const sh = pas * S;
-      const xA = suivre ? 0 : Math.max(0, -ox * S);
-      const xB = suivre ? cv.width : Math.min(cv.width, (w.W - ox) * S);
-      ctx.fillRect(xA, sy, Math.max(0, xB - xA), sh);
-    }
-    ctx.fillStyle = NAPPE.croix;
-    for (let c = c0; c <= c1; c++) {
-      if ((c & 1) !== 0) continue;
-      const sx = (c * pas - ox) * S;
-      for (let r = r0; r <= r1; r++) {
-        if ((r & 1) !== 0) continue;
-        ctx.fillRect(sx, (r * pas - oy) * S, pas * S, pas * S);
-      }
+
+    // En mode télé, cadre extérieur plus doux autour de la nappe 16:9 si l'écran a un autre ratio.
+    if (!suivre) {
+      const x0 = -ox * S, y0 = -oy * S, ww = w.W * S, hh = w.H * S;
+      ctx.fillStyle = NAPPE.fond;
+      if (x0 > 0) { ctx.fillRect(0, 0, x0, cv.height); ctx.fillRect(x0 + ww, 0, cv.width - (x0 + ww), cv.height); }
+      if (y0 > 0) { ctx.fillRect(0, 0, cv.width, y0); ctx.fillRect(0, y0 + hh, cv.width, cv.height - (y0 + hh)); }
     }
 
     // Couture discrète aux limites de boucle (x = 0, y = 0) pour sentir les bords sans mur.
@@ -278,20 +279,30 @@ export function creerArene(boite) {
     ctx.moveTo(x0, y0);
     if (n === 1) { ctx.lineTo(x0 + 0.01, y0); return; }
     if (n === 2) { ctx.lineTo((run[0][0] - ox) * S, (run[0][1] - oy) * S); return; }
+    let prevX = x0, prevY = y0;
     for (let i = n - 2; i > 0; i--) {
       const cx = (run[i][0] - ox) * S, cy = (run[i][1] - oy) * S;
+      if (Math.hypot(cx - prevX, cy - prevY) < 0.8) continue;
       const nx = (run[i - 1][0] - ox) * S, ny = (run[i - 1][1] - oy) * S;
-      ctx.quadraticCurveTo(cx, cy, (cx + nx) * 0.5, (cy + ny) * 0.5);
+      const mx = (cx + nx) * 0.5, my = (cy + ny) * 0.5;
+      ctx.quadraticCurveTo(cx, cy, mx, my);
+      prevX = mx; prevY = my;
     }
     ctx.lineTo((run[0][0] - ox) * S, (run[0][1] - oy) * S);
   }
 
-  /** Deux petits pieds noirs qui gigotent tout au bout de la queue (style entier.webp). */
+  /** Deux petits pieds noirs qui gigotent tout au bout de la queue (tangente lissée sur ≥ 0,45 u : zéro tremblement). */
   function dessinerPieds(run, rPx, t, boost, k, ox, oy, S) {
     if (run.length < 2) return;
     const n = run.length;
-    const tx = (run[n - 1][0] - ox) * S, ty = (run[n - 1][1] - oy) * S;
-    const px = (run[n - 2][0] - ox) * S, py = (run[n - 2][1] - oy) * S;
+    const end = run[n - 1];
+    let ref = run[n - 2];
+    for (let i = n - 2; i >= 0; i--) {
+      ref = run[i];
+      if (Math.hypot(end[0] - ref[0], end[1] - ref[1]) >= 0.45) break;
+    }
+    const tx = (end[0] - ox) * S, ty = (end[1] - oy) * S;
+    const px = (ref[0] - ox) * S, py = (ref[1] - oy) * S;
     // Direction vers l'arrière de la queue.
     const ang = Math.atan2(ty - py, tx - px);
     const freq = boost ? 22 : 11;
@@ -388,9 +399,10 @@ export function creerArene(boite) {
     ctx.restore();
   }
 
-  // ---------------- Têtes personnalisées par-dessus ----------------
+  // ---------------- Têtes personnalisées par-dessus (sans recalcul de mise en page inutile) ----------------
   function placerTetes(w, info, sc, ox, oy, suivre, dt) {
     const vus = new Set();
+    const smoothTilt = 1 - Math.exp(-10 * dt);
     for (const e of w.e) {
       const p = info.persos[e.k];
       if (!p) continue;
@@ -398,7 +410,7 @@ export function creerArene(boite) {
       const o = teteDe(e.k, p);
       o.vivant = e.vivant;
       if (!e.vivant || !e.pts || !e.pts.length) {
-        o.box.style.display = 'none';
+        if (o.vis) { o.vis = false; o.box.style.display = 'none'; }
         continue;
       }
       const wx = suivre ? cam.x + diffX(cam.x, e.pts[0][0], w.W) : e.pts[0][0];
@@ -407,33 +419,43 @@ export function creerArene(boite) {
 
       // Hors écran (téléphone) : caché pour économiser le rendu SVG.
       if (suivre && (px < -110 || px > largeur + 110 || py < -110 || py > hauteur + 110)) {
-        o.box.style.display = 'none';
+        if (o.vis) { o.vis = false; o.box.style.display = 'none'; }
         continue;
       }
-      o.box.style.display = '';
+      if (!o.vis) { o.vis = true; o.box.style.display = ''; }
 
       const r = rayonDe(e.taille);
       const rCss = Math.max(suivre ? 5 : 4.2, r * sc);
       // En mode télé, garde la tête assez grande pour voir les chapeaux et les prénoms.
       const rTete = suivre ? rCss : Math.max(rCss, 9.5);
-      const wSvg = rTete * 2.46; // rayon 30 dans viewBox de largeur 74 -> 74/30 = 2.467
-      const hSvg = wSvg * (188 / 74);
+      const wSvg = Math.round(rTete * 2.46); // arrondi entier : évite de relancer la mise en page à chaque image
+      const hSvg = Math.round(wSvg * (188 / 74));
 
-      // Léger penchant naturel dans les virages, tête toujours à l'endroit !
+      // Léger penchant lissé dans les virages, tête toujours à l'endroit !
       let da = e.ang - o.ang;
       while (da > Math.PI) da -= Math.PI * 2;
       while (da < -Math.PI) da += Math.PI * 2;
       o.ang = e.ang;
-      const tilt = Math.max(-15, Math.min(15, Math.cos(e.ang) * 6 + (dt > 0 ? (da / dt) * 2.2 : 0)));
+      const cibleTilt = Math.max(-14, Math.min(14, Math.cos(e.ang) * 5.5 + (dt > 0 ? Math.max(-9, Math.min(9, (da / dt) * 2)) : 0)));
+      o.tilt += (cibleTilt - o.tilt) * smoothTilt;
 
-      o.box.style.transform = `translate3d(${px.toFixed(1)}px,${py.toFixed(1)}px,0)`;
-      o.box.style.zIndex = String(Math.round(e.taille));
-      o.box.style.opacity = e.inv > 0 ? String((0.55 + 0.35 * Math.sin((w.t || 0) * 18)).toFixed(2)) : '1';
-      o.wrap.style.width = `${wSvg.toFixed(1)}px`;
-      o.wrap.style.height = `${hSvg.toFixed(1)}px`;
-      o.wrap.style.transform = `translate(-52.7%, -18.1%) rotate(${tilt.toFixed(1)}deg)`;
-      o.nom.style.top = `${(rTete * 1.15 + 2).toFixed(1)}px`;
-      o.nom.style.fontSize = `${Math.max(10, Math.min(16, rTete * 0.72)).toFixed(1)}px`;
+      o.box.style.transform = `translate3d(${px.toFixed(2)}px,${py.toFixed(2)}px,0)`;
+      o.wrap.style.transform = `translate(-52.7%, -18.1%) rotate(${o.tilt.toFixed(1)}deg)`;
+
+      const z = String(Math.round(e.taille));
+      if (z !== o.z) { o.z = z; o.box.style.zIndex = z; }
+      const op = e.inv > 0 ? (0.55 + 0.35 * Math.sin((w.t || 0) * 18)).toFixed(2) : '1';
+      if (op !== o.op) { o.op = op; o.box.style.opacity = op; }
+      const wKey = `${wSvg}x${hSvg}`;
+      if (wKey !== o.wCss) {
+        o.wCss = wKey;
+        o.wrap.style.width = `${wSvg}px`;
+        o.wrap.style.height = `${hSvg}px`;
+        const nt = `${Math.round(rTete * 1.15 + 2)}px`;
+        if (nt !== o.nomTop) { o.nomTop = nt; o.nom.style.top = nt; }
+        const fs = `${Math.round(Math.max(10, Math.min(16, rTete * 0.72)))}px`;
+        if (fs !== o.nomFs) { o.nomFs = fs; o.nom.style.fontSize = fs; }
+      }
 
       // Les yeux regardent dans la direction où va la saucisse (actualisé ~12 fois/s pour la perf).
       o.lookT -= dt;
@@ -487,12 +509,19 @@ export function creerArene(boite) {
       sc = Math.min(largeur, hauteur) / (info.vue || 18);
       if (cible && cible.vivant && cible.pts && cible.pts.length) {
         const tx = cible.pts[0][0], ty = cible.pts[0][1];
-        if (!cam.pret || cam.suit !== info.suivre) { cam.x = tx; cam.y = ty; cam.pret = true; cam.suit = info.suivre; }
-        else {
-          const f = Math.min(1, dt * 10);
+        const saut = cam.pret && cam.suit === info.suivre && !cam.viv;
+        if (!cam.pret || cam.suit !== info.suivre || (!saut && dist2Cam(cam.x, cam.y, tx, ty, w.W, w.H) < 25)) {
+          // Caméra verrouillée exactement sur la tête : zéro battement entre la saucisse et la nappe.
+          cam.x = tx; cam.y = ty; cam.pret = true; cam.suit = info.suivre; cam.viv = true;
+        } else {
+          // Glisse en douceur vers le nouveau point après une réapparition.
+          const f = 1 - Math.exp(-10 * dt);
           cam.x = wrapX(cam.x + diffX(cam.x, tx, w.W) * f, w.W);
           cam.y = wrapY(cam.y + diffY(cam.y, ty, w.H) * f, w.H);
+          if (dist2Cam(cam.x, cam.y, tx, ty, w.W, w.H) < 0.04) cam.viv = true;
         }
+      } else {
+        cam.viv = false;
       }
       cam.sc = sc;
       ox = cam.x - largeur / (2 * sc);
@@ -501,7 +530,7 @@ export function creerArene(boite) {
       sc = Math.min(largeur / w.W, hauteur / w.H);
       ox = -(largeur / sc - w.W) / 2;
       oy = -(hauteur / sc - w.H) / 2;
-      cam.pret = false; cam.suit = -1; cam.sc = sc; cam.x = w.W / 2; cam.y = w.H / 2;
+      cam.pret = false; cam.suit = -1; cam.viv = false; cam.sc = sc; cam.x = w.W / 2; cam.y = w.H / 2;
     }
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -518,6 +547,7 @@ export function creerArene(boite) {
     placerTetes(w, info, sc, ox, oy, suivre, dt);
     images++;
   }
+  function dist2Cam(ax, ay, bx, by, W, H) { const dx = diffX(ax, bx, W), dy = diffY(ay, by, H); return dx * dx + dy * dy; }
 
   /** Mini-carte (téléphone) : toute l'énorme nappe, les saucisses en traits fins, sa position en gros point. */
   function mini(c, w, info) {
