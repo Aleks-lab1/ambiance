@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '0d994075f9';
+const VERSION = '4640562ff1';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-877104524e';
@@ -27,8 +27,8 @@ const ASSETS = {
   "./js/canvas.js": "1f2250f9b192dca1",
   "./js/common.js": "4275e6929e28256e",
   "./js/config.js": "fcb0ef8f5fb2c6c0",
-  "./js/conquete-art.js": "9cc0217a236defbc",
-  "./js/conquete-core.js": "1e258c03ef9b371c",
+  "./js/conquete-art.js": "8e1f2a66b7d5ede2",
+  "./js/conquete-core.js": "299b99ff6dd37101",
   "./js/css.js": "4a246cfe212ebe24",
   "./js/data/action.js": "d902c2ef673ac572",
   "./js/data/anagrammes.js": "5c83de79c3496a8a",

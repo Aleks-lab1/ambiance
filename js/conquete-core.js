@@ -60,10 +60,10 @@ export function couleursTerritoires(couleurs) {
 }
 
 // ---------------- Géométrie des hexagones ----------------
-/** Taille de la carte pour n personnages : environ 230 + 170 cases par personnage, au format de la télé. */
+/** Taille de la carte pour n personnages : environ 2 500 + 1 700 cases par personnage, au format de la télé. */
 export function tailleCarte(n) {
-  const cases = 230 + 170 * Math.max(2, n);
-  const H = Math.max(14, Math.round(Math.sqrt(cases / 1.54)));
+  const cases = 2500 + 1700 * Math.max(2, n);
+  const H = Math.max(40, Math.round(Math.sqrt(cases / 1.54)));
   return { W: Math.round(H * 1.54), H };
 }
 export const largeurMonde = (W) => R3 * (W + 0.5);
@@ -191,7 +191,7 @@ function apparaitre(w, e) {
     let libres = 0;
     for (const j of zone) if (!w.own[j] && !w.tr[j]) libres++;
     const x = centreX(c, r), y = centreY(r);
-    let dmin = 40;
+    let dmin = 80;
     for (const o of w.e) {
       if (o === e) continue;
       if (o.vivant || o.cnt) dmin = Math.min(dmin, Math.hypot(o.x - x, o.y - y));
@@ -379,7 +379,7 @@ function planBoucle(w, e) {
   const dans = (p) => p.x > 1.5 && p.x < Wm - 1.5 && p.y > 1.5 && p.y < Hm - 1.5;
   for (let essai = 0; essai < 6; essai++) {
     const a = Math.atan2(p0.y - cy, p0.x - cx) + (hasard(w) - 0.5) * (1.2 + essai * 0.6);
-    const d = (2 + hasard(w) * 4) * R3, l = (3 + hasard(w) * 4) * R3, s = hasard(w) < 0.5 ? -1 : 1;
+    const d = (4 + hasard(w) * 9) * R3, l = (6 + hasard(w) * 10) * R3, s = hasard(w) < 0.5 ? -1 : 1;
     const p1 = { x: p0.x + Math.cos(a) * d, y: p0.y + Math.sin(a) * d };
     const p2 = { x: p1.x + Math.cos(a + s * Math.PI / 2) * l, y: p1.y + Math.sin(a + s * Math.PI / 2) * l };
     if (dans(p1) && dans(p2)) return [p0, p1, p2];
@@ -408,7 +408,7 @@ function piloteBot(w, e, dt) {
     // Il ne chasse pas à chaque fois (sinon les bots passent leur temps à couper les traînées des joueurs).
     if (proie >= 0 && (ia.mode === 'chasse' || hasard(w) < 0.3)) { ia.mode = 'chasse'; versCase(w, proie); ia.cible = { x: PT.x, y: PT.y }; }
     else if (ia.mode === 'chasse') ia.mode = dehors ? 'rentrer' : 'base';
-    if (ia.mode !== 'chasse' && dehors && (danger || e.trail.length > 30)) ia.mode = 'rentrer';
+    if (ia.mode !== 'chasse' && dehors && (danger || e.trail.length > 70)) ia.mode = 'rentrer';
     if (ia.mode === 'rentrer') {
       if (!dehors && w.own[e.cell] === e.k + 1) ia.mode = 'base';
       else { const i = plusProcheAMoi(w, e); if (i >= 0) { versCase(w, i); ia.cible = { x: PT.x, y: PT.y }; } }

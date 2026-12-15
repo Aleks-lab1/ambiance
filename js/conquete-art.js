@@ -228,7 +228,7 @@ export function creerCarte(boite) {
       ctx.globalAlpha = 1;
     }
     // Personnage plus grand qu'une case : sur la carte entière (télé), les cases sont petites, il reste bien visible.
-    calque.style.setProperty('--cq-t', `${Math.max(sc * 1.95, Math.min(34, sc * 2.8)).toFixed(1)}px`);
+    calque.style.setProperty('--cq-t', `${Math.max(22, sc * 1.95, Math.min(34, sc * 2.8)).toFixed(1)}px`);
     calque.style.setProperty('--cq-f', `${Math.max(11, Math.min(18, sc * 0.62)).toFixed(1)}px`);
     placerPersos(w, info, ox, oy, sc, dt);
     images++;
