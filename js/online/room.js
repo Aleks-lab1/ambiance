@@ -13,7 +13,7 @@ import {
 } from '../rangees.js';
 import { gameColors } from '../themes.js';
 import { playersRange } from '../finder.js';
-import { RelayHub, relayConnect } from './relay.js';
+import { RelayHub, relayConnect, relayWarm, relayCool, relayPrepare, relayForget } from './relay.js';
 import { pack, unpack, shiftTimes, saveHost, loadHost, clearHost, saveSeat, loadSeat, clearSeat, resumeText } from './save.js';
 import { sfx, buzz } from '../sfx.js';
 import { createTvUi } from './tv.js';
@@ -836,6 +836,9 @@ class Client {
     this.tries.delete(conn);
     clearTimeout(conn._t);
     conn._stale = true; try { conn.close(); } catch { /* */ }
+    // Demande faite d'avance (code tapé, relayPrepare) que l'hôte ne reconnaît plus (page rechargée, appli fermée un
+    // moment depuis) : on recommence aussitôt avec une neuve au lieu d'annoncer un échec.
+    if (err && conn.prepare && conn._hello && !this.welcomed && !this.dead) { this.wire(relayConnect(this.code), 'relay', 30000); return; }
     if (err && (!this.lastErr || err.type === 'peer-unavailable')) this.lastErr = err;
     this.settle();
   }
@@ -863,6 +866,12 @@ class Client {
       // n : l'hôte garde toujours la connexion du « hello » le plus récent (le relais est plus lent que le direct).
       this.helloN = Math.max(this.helloN + 1, Date.now());
       conn.send({ t: 'hello', pid: this.me.pid, name: this.me.name, n: this.helloN, ...(this.me.tv ? { tv: true } : { perso: this.me.perso }) });
+      // L'hôte répond tout de suite au « hello ». Sans réponse (hôte parti entre-temps, demande faite d'avance devenue
+      // vieille), on n'attend pas indéfiniment sur « Connexion à la partie… ».
+      if (!this.welcomed) {
+        clearTimeout(conn._t);
+        conn._t = setTimeout(() => { if (conn !== this.conn) this.giveUp(conn, { type: kind === 'relay' ? 'relay' : 'webrtc' }); }, conn.prepare ? 6000 : 12000);
+      }
     });
     conn.on('data', (m) => {
       if (conn._stale || this.dead) return;
@@ -1031,6 +1040,7 @@ export function start(ctx) {
   // ---------- Écran d'entrée ----------
   function entry(msg) {
     ctx.setGuard(null);
+    relayWarm(); // connexions aux serveurs relais ouvertes pendant qu'on tape : « Rejoindre » ou « Créer » vont plus vite
     const nameIn = h('input', { class: 'input', placeholder: 'Ton prénom', maxlength: '16', value: tvMode ? '' : me.name, autocomplete: 'nickname', enterkeyhint: 'next' });
     const getNameOk = () => {
       const n = cleanName(nameIn.value);
@@ -1047,13 +1057,17 @@ export function start(ctx) {
       h('p', { class: 'muted small' }, resumeText(saved)),
       h('button', { class: 'btn btn-primary btn-block', onclick: () => resumeRoom(saved) }, 'Reprendre la partie'),
       h('button', { class: 'btn btn-ghost btn-sm', onclick: () => { clearHost(); resumePanel.remove(); } }, 'Non merci, l\'oublier')) : null;
+    // Code complet (tapé, collé ou venu du lien) : on frappe déjà à la porte de l'hôte (relayPrepare, sans se
+    // présenter) ; « Rejoindre » n'a plus qu'à envoyer le prénom.
+    const preparer = (code) => { if (code.length === 4) relayPrepare(code); else relayForget(); };
     const codeBox = (value, onGo, label) => {
       const el = h('input', {
         class: 'input code-input', placeholder: 'CODE', maxlength: '4', value: value || '', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', enterkeyhint: 'go',
         'aria-label': label,
-        oninput: (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); },
+        oninput: (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); preparer(e.target.value); },
         onkeydown: (e) => { if (e.key === 'Enter') onGo(); },
       });
+      if (el.value.length === 4) preparer(el.value);
       return el;
     };
     const readCode = (el) => {
@@ -1158,6 +1172,7 @@ export function start(ctx) {
       }
       isHost = true;
       net = new Host(peer, code, me, hostDeliver, null, { tvHost });
+      relayCool();
       if (late) lateAttach(net, late, Peer);
       else if (!peer) net.retryPeer(Peer);
       setHosting(code);
@@ -1199,6 +1214,7 @@ export function start(ctx) {
     } catch (e) { console.warn('PeerJS indisponible, relais seul', e && e.type); }
     isHost = true;
     net = new Host(peer, code, me, hostDeliver, saved);
+    relayCool();
     setHosting(code);
     if (late) lateAttach(net, late, Peer);
     else if (!peer && Peer) net.retryPeer(Peer);
@@ -1228,6 +1244,7 @@ export function start(ctx) {
         (p) => { if (net === client && !client.dead) client.setPeer(p); else { try { p.destroy(); } catch { /* */ } } },
         (e) => console.warn('PeerJS indisponible, relais seul', e && e.type));
       await Promise.all([client.connect(), games]);
+      relayCool(); // dans le salon : les connexions préparées en trop sont refermées
       ready = true;
       for (const m of early.splice(0)) onMessage(m);
       ctx.setGuard(tvMode ? 'Quitter l\'écran télé ?' : 'Quitter la partie ?');
@@ -1919,6 +1936,7 @@ export function start(ctx) {
 
   return () => {
     closed = true;
+    relayCool(); // un autre écran (Rejoindre depuis le TV Mode) peut reprendre la demande faite d'avance
     document.removeEventListener('click', onTapFull, true);
     if (canFull && document.fullscreenElement) document.exitFullscreen().catch(() => {});
     document.removeEventListener('pointerdown', onDown, true);

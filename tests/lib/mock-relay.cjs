@@ -23,11 +23,15 @@ function makeBroker({ down } = {}) {
       else if (p.cmd === 'subscribe') {
         for (const s of p.subscriptions) { if (!subs.has(s.topic)) subs.set(s.topic, new Set()); subs.get(s.topic).add(ws); (ws._topics || (ws._topics = new Set())).add(s.topic); }
         send({ cmd: 'suback', messageId: p.messageId, granted: p.subscriptions.map(() => 0) });
+      } else if (p.cmd === 'unsubscribe') {
+        for (const t of p.unsubscriptions) { const s = subs.get(t); if (s) s.delete(ws); if (ws._topics) ws._topics.delete(t); }
+        send({ cmd: 'unsuback', messageId: p.messageId });
       } else if (p.cmd === 'publish') {
+        if (ws._muet) return; // connexion « morte sans le savoir » : rien ne passe
         stats.published++;
         if (stats.payloads.length < 5000) stats.payloads.push(p.payload.toString());
-        for (const w of subs.get(p.topic) || []) if (!w._closed) w.send(mqtt.generate({ cmd: 'publish', topic: p.topic, payload: p.payload, qos: 0 }));
-      } else if (p.cmd === 'pingreq') send({ cmd: 'pingresp' });
+        for (const w of subs.get(p.topic) || []) if (!w._closed && !w._muet) w.send(mqtt.generate({ cmd: 'publish', topic: p.topic, payload: p.payload, qos: 0 }));
+      } else if (p.cmd === 'pingreq') { if (!ws._muet) send({ cmd: 'pingresp' }); }
     });
     ws.onMessage((m) => { if (!ws._closed) parser.parse(Buffer.isBuffer(m) ? m : Buffer.from(m)); });
     ws.onClose(() => { ws._closed = true; open.delete(ws); });
@@ -40,7 +44,14 @@ function makeBroker({ down } = {}) {
     for (const ws of [...open]) if ([...(ws._topics || [])].some((t) => re.test(t))) { ws._closed = true; open.delete(ws); try { ws.close(); } catch { /* */ } n++; }
     return n;
   }
-  return { handle, stats, kill };
+  /** Rend muettes les connexions ouvertes d'un téléphone (option `nom` de phone()) : elles restent ouvertes côté page,
+   *  mais plus rien ne passe, comme après un changement de réseau. Les connexions ouvertes ensuite marchent. */
+  function muet(nom) {
+    let n = 0;
+    for (const ws of open) if (ws._qui === nom) { ws._muet = true; n++; }
+    return n;
+  }
+  return { handle, stats, kill, muet };
 }
 
 /**
@@ -83,8 +94,9 @@ async function relayWorld(opts = {}) {
   const errors = [];
   const peerServer = opts.peer ? makePeerServer({ delay: opts.peerDelay }) : null;
   // ctxOpts : pour un autre appareil, ex. un écran télé { viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false } ;
-  // sansPeer: true = ce téléphone n'atteint pas le serveur PeerJS (il ne passe que par le relais).
-  async function phone({ sansPeer = false, ...ctxOpts } = {}) {
+  // sansPeer: true = ce téléphone n'atteint pas le serveur PeerJS (il ne passe que par le relais) ;
+  // nom : pour broker.muet(nom).
+  async function phone({ sansPeer = false, nom = '', ...ctxOpts } = {}) {
     const ctx = await browser.newContext({ ...devices['iPhone 13'], serviceWorkers: 'block', ...ctxOpts });
     await serveRepo(ctx);
     if (peerServer && !sansPeer) {
@@ -94,7 +106,7 @@ async function relayWorld(opts = {}) {
       await ctx.route(/peerjs\.com/, (r) => r.abort());
       await ctx.routeWebSocket(/peerjs\.com/, (ws) => ws.close());
     }
-    await ctx.routeWebSocket(BROKER_RE, broker.handle);
+    await ctx.routeWebSocket(BROKER_RE, (ws) => { ws._qui = nom; broker.handle(ws); });
     const page = await ctx.newPage();
     collectErrors(page, errors);
     await page.addInitScript((s) => { try { localStorage.setItem('ambiance:settings', JSON.stringify(s)); } catch {} }, SETTINGS);
