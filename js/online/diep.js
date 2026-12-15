@@ -1,6 +1,6 @@
-// Diep.io (Local solo, Online et TV Mode) : 49 classes de l'arbre + 5 classes Sandbox + 5 Boss IA,
+// Diep.io (Local solo, Online et TV Mode) : 49 classes de l'arbre + 5 classes Sandbox,
 // 10 modes (FFA, 2 Teams, 4 Teams, Domination, Tag, Maze, Survival, Sandbox, Mothership, Breakout),
-// bots IA humains (langage du canon), split-screen TV 1-4 joueurs, manette double-stick sur téléphone.
+// grandes arènes, formules exactes Diep.io, bots IA humains, split-screen TV 1-4 joueurs, HUD fidèle.
 import { h, setText, seg } from '../ui.js';
 import { sfx } from '../sfx.js';
 import { podium } from '../podium.js';
@@ -8,9 +8,9 @@ import { activePids, addScore, playerOf, TV_PID, tvSay } from './kit.js';
 import {
   TANKS, STATS_INFO, MODES, MODE_IDS, modeInfo,
   XP_CHOIX, BOTS_CHOIX, BOTS_DEFAUT, BOTS_MAX, TEMPS_CHOIX, SCORE_CHOIX, EQUIPES_CHOIX,
-  TEAM_COLORS, TEAM_NAMES, REGLAGES, XP_NIVEAU, NIV_MAX,
+  TEAM_COLORS, REGLAGES, XP_NIVEAU, NIV_MAX,
   creerMonde, pas, pointsLibres, monterStat, mettreEnFileStat, evoluerChar,
-  basculerDominator, actionSandbox, evolutionsPour, maxStatDe,
+  basculerDominator, actionSandbox, reapparaitreMaintenant, evolutionsPour, maxStatDe,
   classement, classementFinal, scoreTxt, paquetMonde, paquetCarte, mondeDistant,
 } from '../diep-core.js';
 import { creerRenduDiep, dessinerMiniCarte, dessinerApercuChar, diepSfx } from '../diep-art.js';
@@ -35,7 +35,6 @@ function finir(room, s) {
     id: e.id, pid: e.pid, nom: e.nom, bot: e.bot, team: e.team, tank: e.tank,
     place: i + 1, score: Math.round(e.record), niv: e.niv, kills: e.kills, morts: e.morts,
   }));
-  // Points du salon : 3, 2, 1 aux humains classés dans le top 3 (les bots ne marquent rien)
   if (cl.length > 1) {
     cl.slice(0, 3).forEach((e, i) => {
       if (e.pid && e.record > 0) addScore(room, e.pid, 3 - i);
@@ -48,7 +47,6 @@ function envoyerFlux(room, s, api) {
   if (!api || !api.flux || !s.world) return;
   const w = s.world, f = s.flux;
   const teles = api.teles ? api.teles() : [];
-  // En TV Mode, la télé lit directement s.world et les téléphones sont des manettes pures (zéro flux monde !).
   const dest = room.tvHost ? teles : teles.concat(activePids(room));
   if (!dest.length) return;
   const d = w.t - f.d >= FLUX.direct - 1e-6;
@@ -56,7 +54,7 @@ function envoyerFlux(room, s, api) {
   if (!d && !r) return;
   if (d) f.d = w.t;
   if (r) f.r = w.t;
-  let pkt = null, carte = null;
+  let carte = null;
   for (const pid of dest) {
     if (!((api.rapide ? api.rapide(pid) : true) ? d : r)) continue;
     if (!s.carteEnvoyee[pid] && api.sendTo) {
@@ -64,7 +62,8 @@ function envoyerFlux(room, s, api) {
       api.sendTo(pid, { t: 'dp-c', gid: s.gid, c: carte });
       s.carteEnvoyee[pid] = true;
     }
-    if (!pkt) pkt = paquetMonde(w);
+    const focus = entiteDe(s, pid);
+    const pkt = paquetMonde(w, focus || null);
     f.q++;
     api.flux(pid, { t: 'dp-w', gid: s.gid, q: f.q, m: pkt });
   }
@@ -124,12 +123,7 @@ export const diepOnline = {
     const mode = MODE_IDS.includes(st.mode) ? st.mode : 'ffa';
     const bots = st.bots == null ? (mode === 'sandbox' ? 0 : BOTS_DEFAUT) : clamp(Math.floor(Number(st.bots) || 0), 0, BOTS_MAX);
     const w = creerMonde(joueursDe(room), bots, {
-      mode,
-      xp: st.xp,
-      equipes: st.equipes,
-      temps: st.temps,
-      scoreBut: st.scoreBut,
-      bots,
+      mode, xp: st.xp, equipes: st.equipes, temps: st.temps, scoreBut: st.scoreBut, bots,
     });
     return {
       gid: Math.random().toString(36).slice(2, 8),
@@ -162,18 +156,13 @@ export const diepOnline = {
       }
       return false;
     }
-    if (a.type === 'stat' && e) {
-      const ok = a.queue ? mettreEnFileStat(e, a.i | 0) : monterStat(w, e, a.i | 0);
-      return ok;
-    }
+    if (a.type === 'stat' && e) return a.queue ? mettreEnFileStat(e, a.i | 0) : monterStat(w, e, a.i | 0);
     if (a.type === 'evo' && e) return evoluerChar(w, e, String(a.id || ''));
     if (a.type === 'dom' && e) return basculerDominator(w, e);
     if (a.type === 'sb' && e) return actionSandbox(w, e, String(a.cmd || ''));
+    if (a.type === 'respawn' && e) return reapparaitreMaintenant(w, e);
     if (a.type === 'sync') { s.carteEnvoyee[pid] = false; return false; }
-    if (a.type === 'stop' && pid === room.host && s.phase === 'jeu') {
-      finir(room, s);
-      return true;
-    }
+    if (a.type === 'stop' && pid === room.host && s.phase === 'jeu') { finir(room, s); return true; }
     return false;
   },
 
@@ -184,18 +173,10 @@ export const diepOnline = {
     const n = Math.max(1, Math.ceil(dts / PAS));
     const sub = dts / n;
     let done = false;
-    for (let i = 0; i < n; i++) {
-      if (pas(w, sub)) done = true;
-    }
+    for (let i = 0; i < n; i++) if (pas(w, sub)) done = true;
     envoyerFlux(room, s, api);
-    if (done || w.phase === 'done') {
-      finir(room, s);
-      return true;
-    }
-    if (w.t - s.lastHud >= 0.35) {
-      s.lastHud = w.t;
-      return true;
-    }
+    if (done || w.phase === 'done') { finir(room, s); return true; }
+    if (w.t - s.lastHud >= 0.3) { s.lastHud = w.t; return true; }
     return false;
   },
 
@@ -221,10 +202,7 @@ export const diepOnline = {
       results: s.results || null,
       modeInfo: resumeMode(w),
     };
-    if (pid === TV_PID) {
-      v.world = w;
-      return v;
-    }
+    if (pid === TV_PID) { v.world = w; return v; }
     const me = entiteDe(s, pid);
     if (me) {
       const def = TANKS[me.tank] || TANKS.tank;
@@ -237,15 +215,14 @@ export const diepOnline = {
         xpPct: me.niv >= NIV_MAX ? 1 : clamp((me.xp - xp0) / Math.max(1, xp1 - xp0), 0, 1),
         hp: Math.round(me.hp), maxHp: Math.round(me.maxHp),
         vivant: me.vivant, respawn: Math.ceil(me.respawn),
+        deathInfo: me.deathInfo || null,
         stats: me.stats.slice(),
         statMax: STATS_INFO.map((_, i) => maxStatDe(def, i)),
         pts: pointsLibres(me),
         evos: evolutionsPour(me.tank, me.niv),
-        kills: me.kills,
-        god: me.god,
+        kills: me.kills, god: me.god,
         predZoom: !!def.predatorZoom,
-        domDispo: !!domDispo,
-        pilotingDom: !!me.pilotingDom,
+        domDispo: !!domDispo, pilotingDom: !!me.pilotingDom,
       };
     }
     return v;
@@ -261,46 +238,26 @@ export const diepOnline = {
     const modeTag = h('div', { class: 'dp-mode-pill' });
     const bannerBox = h('div', { class: 'dp-banners' });
     const evoBox = h('div', { class: 'dp-evos' });
+
+    // Panneau Stats fidèle au vrai Diep.io :
+    // - Quand pts > 0 : déplié automatiquement en grand, fond plus foncé, badge "xN", petits "+" colorés à droite
+    // - Quand pts === 0 : replié automatiquement dans le petit bouton "STATS" en bas à gauche (cliquable pour aperçu)
+    const statsBadge = h('div', { class: 'dp-stats-pts hidden' });
     const statsBox = h('div', { class: 'dp-stats' });
-    const statsToggle = h('button', { class: 'dp-btn-pill dp-stats-toggle hidden', onclick: () => { statsOpen = !statsOpen; statsBox.classList.toggle('open', statsOpen); } }, '⚡ Stats');
-    const xpBarFill = h('i');
-    const xpTxt = h('span');
-    const xpBar = h('div', { class: 'dp-xp' }, xpBarFill, xpTxt);
-    const respOverlay = h('div', { class: 'dp-respawn hidden' });
-    const sbBar = h('div', { class: 'dp-sb hidden' });
-    const domBtn = h('button', { class: 'dp-btn-pill dp-dom-btn hidden', onclick: () => g.send({ type: 'dom' }) }, '🛡️ Dominator (H)');
-    const menuBtn = h('button', { class: 'mt-rond', 'aria-label': 'Menu de la partie', onclick: () => { if (g.menu) g.menu(); } }, '⋯');
-    const finBtn = h('button', { class: 'mt-rond dp-fin hidden', 'aria-label': 'Terminer la partie', title: 'Terminer la partie', onclick: () => g.send({ type: 'stop' }) }, '🏁');
-    const pleinBtn = h('button', { class: 'mt-rond dp-plein', 'aria-label': 'Plein écran', onclick: () => { if (g.pleinEcran) g.pleinEcran(); } }, '⛶');
+    const statsBtn = h('button', {
+      class: 'dp-stats-collapsed',
+      onclick: (ev) => {
+        ev.stopPropagation();
+        statsManualOpen = !statsManualOpen;
+        majStatsVis();
+      },
+    }, 'STATS');
+    const statsRowsWrap = h('div', { class: 'dp-stats-rows' });
+    statsBox.append(statsBadge, statsRowsWrap);
 
-    // Boutons tactiles secondaires (Auto-Fire, Auto-Spin, Repel/Zoom)
-    const afBtn = h('button', { class: 'dp-act-btn', onclick: () => { ctrl.autoFire = !ctrl.autoFire; majActBtns(); envoyerCtrl(true); } }, 'Auto');
-    const asBtn = h('button', { class: 'dp-act-btn', onclick: () => { ctrl.autoSpin = !ctrl.autoSpin; majActBtns(); envoyerCtrl(true); } }, 'Spin');
-    const repBtn = h('button', { class: 'dp-act-btn dp-repel' }, 'Repel');
-
-    // Double-stick tactile (gauche = déplacement, droite = visée + tir)
-    const stickLBase = h('div', { class: 'dp-stick-base' }, h('i', { class: 'dp-stick-knob' }));
-    const stickRBase = h('div', { class: 'dp-stick-base dp-stick-r' }, h('i', { class: 'dp-stick-knob' }));
-    const zoneL = h('div', { class: 'dp-zone-l' }, stickLBase);
-    const zoneR = h('div', { class: 'dp-zone-r' }, stickRBase);
-
-    // En TV Mode, affiche un panneau d'infos propre au centre de la manette téléphone
-    const tvInfo = h('div', { class: 'dp-tv-ctrl-info hidden' });
-
-    const tourne = h('div', { class: 'mt-tourne' }, h('span', { class: 'mt-tourne-ic' }, '📱'), h('b', null, 'Tourne ton téléphone'), h('small', null, 'Diep.io se joue en paysage avec les deux pouces.'));
-
-    // Barre Sandbox tactile & cliquable
-    const sbBtns = [
-      ['lvl', '+Niv (K)'], ['class', 'Classe (\\)'], ['god', 'God (;)'],
-      ['bot', '+Bot'], ['boss', '+Boss'], ['closer', '+Closer'], ['suicide', 'Reset (O)'],
-    ];
-    for (const [cmd, lbl] of sbBtns) {
-      sbBar.append(h('button', { class: 'dp-sb-btn', onclick: () => g.send({ type: 'sb', cmd }) }, lbl));
-    }
-
-    // Construire les 8 lignes de statistiques (cliquables sur PC & téléphone)
     const statRows = STATS_INFO.map((st, idx) => {
       const segs = Array.from({ length: 10 }, () => h('i'));
+      const plus = h('span', { class: 'dp-stat-plus' }, '+');
       const btn = h('button', {
         class: 'dp-stat-row',
         style: `--sc:${st.couleur}`,
@@ -308,10 +265,45 @@ export const diepOnline = {
           ev.stopPropagation();
           g.send({ type: 'stat', i: idx, queue: keys.has('KeyM') });
         },
-      }, h('span', { class: 'dp-stat-k' }, String(idx + 1)), h('span', { class: 'dp-stat-n' }, st.nom), h('span', { class: 'dp-stat-bars' }, ...segs));
-      statsBox.append(btn);
-      return { btn, segs };
+      }, h('span', { class: 'dp-stat-k' }, String(idx + 1)), h('span', { class: 'dp-stat-n' }, st.nom), h('span', { class: 'dp-stat-bars' }, ...segs), plus);
+      statsRowsWrap.append(btn);
+      return { btn, segs, plus };
     });
+
+    // Double barre bas-centre fidèle au vrai Diep.io : Score (verte) + Niveau/Classe (jaune)
+    const scoreFill = h('i'), scoreSpan = h('span');
+    const scoreBar = h('div', { class: 'dp-score-bar' }, scoreFill, scoreSpan);
+    const xpBarFill = h('i'), xpTxt = h('span');
+    const xpBar = h('div', { class: 'dp-xp' }, xpBarFill, xpTxt);
+    const bottomCenter = h('div', { class: 'dp-bars-center' }, scoreBar, xpBar);
+
+    const respOverlay = h('div', { class: 'dp-respawn hidden' });
+    const sbBar = h('div', { class: 'dp-sb hidden' });
+    const domBtn = h('button', { class: 'dp-btn-pill dp-dom-btn hidden', onclick: () => g.send({ type: 'dom' }) }, '🛡️ Dominator (H)');
+    const menuBtn = h('button', { class: 'mt-rond', 'aria-label': 'Menu de la partie', onclick: () => { if (g.menu) g.menu(); } }, '⋯');
+    const finBtn = h('button', { class: 'mt-rond dp-fin hidden', 'aria-label': 'Terminer la partie', title: 'Terminer la partie', onclick: () => g.send({ type: 'stop' }) }, '🏁');
+    const pleinBtn = h('button', { class: 'mt-rond dp-plein', 'aria-label': 'Plein écran', onclick: () => { if (g.pleinEcran) g.pleinEcran(); } }, '⛶');
+
+    const afBtn = h('button', { class: 'dp-act-btn', onclick: () => { ctrl.autoFire = !ctrl.autoFire; majActBtns(); envoyerCtrl(true); } }, 'Auto');
+    const asBtn = h('button', { class: 'dp-act-btn', onclick: () => { ctrl.autoSpin = !ctrl.autoSpin; majActBtns(); envoyerCtrl(true); } }, 'Spin');
+    const repBtn = h('button', { class: 'dp-act-btn dp-repel' }, 'Repel');
+
+    const stickLBase = h('div', { class: 'dp-stick-base' }, h('i', { class: 'dp-stick-knob' }));
+    const stickRBase = h('div', { class: 'dp-stick-base dp-stick-r' }, h('i', { class: 'dp-stick-knob' }));
+    const zoneL = h('div', { class: 'dp-zone-l' }, stickLBase);
+    const zoneR = h('div', { class: 'dp-zone-r' }, stickRBase);
+
+    const tvInfo = h('div', { class: 'dp-tv-ctrl-info hidden' });
+    const tourne = h('div', { class: 'mt-tourne' }, h('span', { class: 'mt-tourne-ic' }, '📱'), h('b', null, 'Tourne ton téléphone'), h('small', null, 'Diep.io se joue en paysage avec les deux pouces.'));
+
+    // Barre Sandbox (sans Boss IA)
+    const sbBtns = [
+      ['lvl', '+Niv (K)'], ['class', 'Classe (\\)'], ['god', 'God (;)'],
+      ['bot', '+Bot'], ['closer', '+Closer'], ['suicide', 'Reset (O)'],
+    ];
+    for (const [cmd, lbl] of sbBtns) {
+      sbBar.append(h('button', { class: 'dp-sb-btn', onclick: () => g.send({ type: 'sb', cmd }) }, lbl));
+    }
 
     const jeuWrap = h('div', { class: 'dp-wrap' },
       areneBox,
@@ -321,9 +313,9 @@ export const diepOnline = {
       evoBox,
       bannerBox,
       h('div', { class: 'dp-coin' }, miniCv, topOl),
-      h('div', { class: 'dp-bottom-left' }, statsToggle, statsBox),
+      h('div', { class: 'dp-bottom-left' }, statsBox, statsBtn),
       h('div', { class: 'dp-bottom-right' }, afBtn, asBtn, repBtn),
-      xpBar,
+      bottomCenter,
       respOverlay,
       tourne,
     );
@@ -331,15 +323,19 @@ export const diepOnline = {
     root.replaceChildren(jeuWrap, finEl);
 
     const rendu = creerRenduDiep(areneBox);
-    let dist = null;
-    let view = null;
-    let statsOpen = false;
-    let evoCle = '';
-    let fini = false;
-    let raf = 0;
-    let lastSend = 0;
+    let dist = null, view = null, evoCle = '', fini = false, raf = 0, lastSend = 0;
+    let statsManualOpen = false, currentPts = 0;
 
-    // État des contrôles
+    function majStatsVis() {
+      const hasPts = currentPts > 0;
+      const expanded = hasPts || statsManualOpen;
+      statsBox.classList.toggle('expanded', expanded);
+      statsBox.classList.toggle('has-pts', hasPts);
+      statsBtn.classList.toggle('hidden', hasPts);
+      statsBtn.classList.toggle('open', statsManualOpen);
+      setText(statsBtn, statsManualOpen ? 'STATS ▾' : 'STATS');
+    }
+
     const keys = new Set();
     const ctrl = { ix: 0, iy: 0, a: 0, fire: false, repel: false, autoFire: false, autoSpin: false, mx: null, my: null };
     const mouse = { x: 0, y: 0, active: false, downL: false, downR: false };
@@ -381,12 +377,12 @@ export const diepOnline = {
       ctrl.iy = stickL.id != null ? stickL.y : ky;
     }
 
-    // ---------- Clavier & Souris (PC) ----------
     const onKeyDown = (e) => {
       if (!view || view.phase !== 'jeu') return;
       if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
       const code = e.code;
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) e.preventDefault();
+      if (code === 'Enter' && view.me && !view.me.vivant) { g.send({ type: 'respawn' }); return; }
       if (!keys.has(code)) {
         keys.add(code);
         if (code === 'KeyE') { ctrl.autoFire = !ctrl.autoFire; majActBtns(); envoyerCtrl(true); }
@@ -433,13 +429,10 @@ export const diepOnline = {
     };
     const onContext = (e) => { e.preventDefault(); };
 
-    // ---------- Double-stick tactile (Téléphone) ----------
     function bindStick(zone, base, st, onMove) {
       const knob = base.firstChild;
       const R = 48;
-      const paint = () => {
-        knob.style.transform = `translate3d(${st.x * R}px, ${st.y * R}px, 0)`;
-      };
+      const paint = () => { knob.style.transform = `translate3d(${st.x * R}px, ${st.y * R}px, 0)`; };
       zone.addEventListener('pointerdown', (e) => {
         if (e.pointerType === 'mouse' || st.id != null) return;
         e.preventDefault();
@@ -472,22 +465,14 @@ export const diepOnline = {
       zone.addEventListener('pointercancel', end);
     }
 
-    bindStick(zoneL, stickLBase, stickL, () => {
-      majClavierVec();
-      envoyerCtrl(false);
-    });
+    bindStick(zoneL, stickLBase, stickL, () => { majClavierVec(); envoyerCtrl(false); });
     bindStick(zoneR, stickRBase, stickR, () => {
       const mag = Math.hypot(stickR.x, stickR.y);
-      if (mag > 0.12) {
-        ctrl.a = Math.atan2(stickR.y, stickR.x);
-        ctrl.mx = null; ctrl.my = null;
-      }
-      // Petit geste = viser ; pousser au-delà de 38 % = tirer !
+      if (mag > 0.12) { ctrl.a = Math.atan2(stickR.y, stickR.x); ctrl.mx = null; ctrl.my = null; }
       ctrl.fire = stickR.active && mag > 0.38;
       envoyerCtrl(false);
     });
 
-    // Bouton Repel / Zoom maintenu sur téléphone
     repBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); ctrl.repel = true; majActBtns(); envoyerCtrl(true); });
     const stopRep = () => { if (ctrl.repel && !mouse.downR) { ctrl.repel = false; majActBtns(); envoyerCtrl(true); } };
     repBtn.addEventListener('pointerup', stopRep);
@@ -500,14 +485,12 @@ export const diepOnline = {
     window.addEventListener('pointerup', onMouseUp);
     jeuWrap.addEventListener('contextmenu', onContext);
 
-    // Boucle de rendu 60-120 FPS + visée souris précise en coordonnées monde
     const loop = () => {
       raf = requestAnimationFrame(loop);
       if (!view || view.phase !== 'jeu') return;
       const loc = g.partieLocale && g.partieLocale();
       const w = loc ? loc.world : (dist ? dist.monde : null);
 
-      // Jouer les sons locaux si hôte/solo
       if (loc && loc.world && loc.world.sfxEv.length) {
         for (const ev of loc.world.sfxEv) diepSfx.play(ev);
         loc.world.sfxEv.length = 0;
@@ -563,11 +546,7 @@ export const diepOnline = {
       );
     }
 
-    areneBox.__diep = () => ({
-      view,
-      local: !!(g.partieLocale && g.partieLocale()),
-      dist: !!dist,
-    });
+    areneBox.__diep = () => ({ view, local: !!(g.partieLocale && g.partieLocale()), dist: !!dist });
 
     return {
       update(room, nv) {
@@ -587,17 +566,20 @@ export const diepOnline = {
         sbBar.classList.toggle('hidden', nv.mode !== 'sandbox');
         setText(modeTag, `${nv.modeNom}${nv.modeInfo ? ' · ' + nv.modeInfo : ''}${nv.temps ? ' · ⏱️ ' + tempsTxt(Math.max(0, nv.temps - nv.t)) : ''}`);
 
-        // Annonces (Boss, Dominator, Arena Closers)
         bannerBox.replaceChildren(...(nv.annonces || []).map((a) =>
           h('div', { class: 'dp-banner', style: `--bc:${a.color || '#333'}` }, a.text)));
 
-        // Top 5 en ligne / solo
+        // Leaderboard barres horizontales façon vrai Diep.io
         if (!nv.tele) {
-          topOl.replaceChildren(...(nv.top || []).slice(0, 5).map((p, i) =>
-            h('li', { class: p.pid === g.me ? 'moi' : '', style: `--c:${p.team >= 0 ? TEAM_COLORS[p.team] : (p.pid === g.me ? '#00b2e1' : '#f14e54')}` },
-              h('span', { class: 'dp-r' }, String(i + 1)),
-              h('span', { class: 'dp-n' }, (p.bot ? '🤖 ' : '') + p.nom),
-              h('b', null, scoreTxt(p.score)))));
+          const topList = (nv.top || []).slice(0, 6);
+          const maxScore = Math.max(100, topList[0] ? topList[0].score : 100);
+          topOl.replaceChildren(...topList.map((p) => {
+            const pct = Math.max(6, Math.round((p.score / maxScore) * 100));
+            const col = p.team >= 0 ? TEAM_COLORS[p.team] : (p.pid === g.me ? '#43d984' : '#43d984');
+            return h('li', { class: p.pid === g.me ? 'moi' : '', style: `--c:${col}` },
+              h('i', { class: 'dp-top-fill', style: `width:${pct}%` }),
+              h('span', { class: 'dp-top-txt' }, `${(p.bot ? '🤖 ' : '') + p.nom} - ${scoreTxt(p.score)}`));
+          }));
         }
 
         const me = nv.me;
@@ -606,11 +588,13 @@ export const diepOnline = {
           domBtn.classList.toggle('hidden', !me.domDispo);
           setText(domBtn, me.pilotingDom ? '↩ Quitter Dominator (H)' : '🛡️ Piloter Dominator (H)');
 
-          // Barre XP / Niveau / Classe
+          // Double barre Score (verte) + Niveau & Classe (jaune)
+          const leaderScore = Math.max(1000, (nv.top && nv.top[0] ? nv.top[0].score : 1000));
+          scoreFill.style.width = `${Math.min(100, Math.round((me.score / leaderScore) * 100))}%`;
+          setText(scoreSpan, `Score : ${scoreTxt(me.score)}`);
           xpBarFill.style.width = `${Math.round(me.xpPct * 100)}%`;
-          setText(xpTxt, `Niv. ${me.niv} ${me.tankNom} · ${scoreTxt(me.score)} pts`);
+          setText(xpTxt, `Niv. ${me.niv} ${me.tankNom}`);
 
-          // Écran TV Mode manette : résumé propre au milieu du téléphone
           if (nv.tele) {
             tvInfo.replaceChildren(
               h('b', null, `${me.nom} · ${me.tankNom}`),
@@ -619,31 +603,44 @@ export const diepOnline = {
             );
           }
 
-          // Stats
-          statsToggle.classList.toggle('hidden', false);
-          statsToggle.classList.toggle('pulse', me.pts > 0);
-          setText(statsToggle, me.pts > 0 ? `⚡ Stats (+${me.pts})` : '⚡ Stats');
-          statsBox.classList.toggle('has-pts', me.pts > 0);
+          // HUD Stats fidèle au vrai Diep.io : s'agrandit + fonce + "+" quand pts > 0, replié en "STATS" sinon
+          const prevPts = currentPts;
+          currentPts = me.pts || 0;
+          if (prevPts > 0 && currentPts === 0) statsManualOpen = false;
+          statsBadge.classList.toggle('hidden', currentPts <= 0);
+          if (currentPts > 0) setText(statsBadge, `x${currentPts}`);
+          majStatsVis();
+
           for (let i = 0; i < 8; i++) {
             const cap = me.statMax[i] || 0;
             const val = me.stats[i] || 0;
             statRows[i].btn.classList.toggle('hidden', cap === 0);
-            statRows[i].btn.disabled = me.pts <= 0 || val >= cap;
+            const canUp = currentPts > 0 && val < cap;
+            statRows[i].btn.disabled = !canUp;
+            statRows[i].btn.classList.toggle('can-up', canUp);
+            statRows[i].plus.classList.toggle('hidden', !canUp);
             for (let k = 0; k < 10; k++) {
               statRows[i].segs[k].classList.toggle('hidden', k >= cap);
               statRows[i].segs[k].classList.toggle('on', k < val);
             }
           }
 
-          // Évolutions
           peindreEvos(me.vivant ? (me.evos || []) : []);
 
-          // Respawn overlay
+          // Écran de mort fidèle au vrai Diep.io
           respOverlay.classList.toggle('hidden', me.vivant);
           if (!me.vivant) {
-            setText(respOverlay, nv.mode === 'survival'
-              ? '💀 Éliminé ! Regarde la fin du Battle Royale…'
-              : `💥 Détruit ! Réapparition dans ${Math.max(1, me.respawn)} s…`);
+            const di = me.deathInfo;
+            respOverlay.replaceChildren(h('div', { class: 'dp-death-card' },
+              h('h3', null, di ? `Tu as été détruit par ${di.by}` : '💥 Détruit !'),
+              di ? h('div', { class: 'dp-death-stats' },
+                h('span', null, `Score : `, h('b', null, scoreTxt(di.score))),
+                h('span', null, `Niveau : `, h('b', null, `${di.niv} (${di.tank})`)),
+                h('span', null, `Temps en vie : `, h('b', null, tempsTxt(di.tempsVie)))) : null,
+              nv.mode === 'survival'
+                ? h('p', { class: 'muted' }, 'Regarde la fin du Battle Royale…')
+                : h('button', { class: 'btn btn-primary dp-death-btn', onclick: () => g.send({ type: 'respawn' }) },
+                  `Continuer (${Math.max(1, me.respawn)} s)`)));
           }
         }
       },
@@ -770,7 +767,7 @@ function resumeMode(w) {
     return `🔵 ${p0}% · 🔴 ${p1}%`;
   }
   if (w.mode === 'survival') {
-    const n = w.tanks.filter((t) => !t.boss && !t.closer && t.vivant).length;
+    const n = w.tanks.filter((t) => !t.closer && t.vivant).length;
     return `${n} survivant${n > 1 ? 's' : ''}`;
   }
   if (w.mode === 'breakout' && w.breakout) {
@@ -780,7 +777,7 @@ function resumeMode(w) {
     return `🔵 ${Math.round(b / tot * 100)}% · 🔴 ${Math.round(r / tot * 100)}%`;
   }
   if (w.mode === 'tag') {
-    const counts = Array.from({ length: w.nbTeams }, (_, tm) => w.tanks.filter((t) => !t.boss && !t.closer && t.team === tm).length);
+    const counts = Array.from({ length: w.nbTeams }, (_, tm) => w.tanks.filter((t) => !t.closer && t.team === tm).length);
     return counts.map((c, i) => `${['🔵', '🔴', '🟢', '🟣'][i]}${c}`).join(' ');
   }
   return '';

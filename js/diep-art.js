@@ -436,13 +436,30 @@ function dessinerViewport(ctx, w, vx, vy, vw, vh, viewer, titre, isDark, nowSec)
       ctx.beginPath(); ctx.arc(s.x, s.y, s.r * 1.55 + Math.sin(w.t * 8) * 3, 0, TAU); ctx.fill();
       ctx.restore();
     }
-    ctx.fillStyle = def.color;
+    ctx.fillStyle = s.hitFlash > 0.25 ? '#ff7b7b' : def.color;
     ctx.strokeStyle = strokeCol;
     ctx.lineWidth = Math.max(2.5, s.r * 0.14);
     ctx.lineJoin = 'round';
     polyPath(ctx, s.x, s.y, s.r, def.sides, s.a);
     ctx.fill(); ctx.stroke();
     if (s.hp < s.maxHp) dessinerBarreVie(ctx, s.x, s.y + s.r + 9, s.r * 1.7, s.hp / s.maxHp);
+  }
+
+  // Effets d'explosion légers (polygones & chars détruits)
+  if (w.fx && w.fx.length) {
+    for (let i = 0; i < w.fx.length; i++) {
+      const f = w.fx[i];
+      if (!inView(f.x, f.y)) continue;
+      const p = Math.min(1, f.t / (f.dur || 0.28));
+      ctx.save();
+      ctx.globalAlpha = (1 - p) * 0.7;
+      ctx.strokeStyle = f.color || '#ffe869';
+      ctx.lineWidth = Math.max(2, (1 - p) * 5);
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r * (0.7 + p * 1.15), 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   // Base Drones
@@ -466,7 +483,6 @@ function dessinerViewport(ctx, w, vx, vy, vw, vh, viewer, titre, isDark, nowSec)
       trapPath(ctx, b.x, b.y, b.r, b.a);
       ctx.fill(); ctx.stroke();
     } else if (b.kind === 'skimmer' || b.kind === 'rocketeer' || b.kind === 'glider') {
-      // Petit canon propulseur dessiné sous le missile
       ctx.save();
       ctx.translate(b.x, b.y);
       ctx.rotate(b.kind === 'skimmer' ? (b.spin || w.t * 7.5) : b.a);
@@ -485,7 +501,7 @@ function dessinerViewport(ctx, w, vx, vy, vw, vh, viewer, titre, isDark, nowSec)
     }
   }
 
-  // Drones (Overseer/Overlord/Manager/Necromancer/Battleship/Factory)
+  // Drones
   for (const d of w.drones) {
     if (!inView(d.x, d.y)) continue;
     const col = couleurProj(d, viewer);
@@ -520,13 +536,13 @@ function dessinerViewport(ctx, w, vx, vy, vw, vh, viewer, titre, isDark, nowSec)
     const drawY = e.py != null ? e.py + (e.y - e.py) * interp : e.y;
     if (!inView(drawX, drawY)) continue;
 
-    // Invisibilité par spectateur (allié/soi-même = fantôme visible à 0.35 ; ennemi = vrai alpha !)
     const isSelfOrAlly = viewer && (e.id === viewer.id || (viewer.team >= 0 && e.team === viewer.team));
     const visAlpha = isSelfOrAlly ? Math.max(0.35, e.alpha) : e.alpha;
     if (visAlpha < 0.03) continue;
 
     const fakeE = drawX === e.x && drawY === e.y ? e : { ...e, x: drawX, y: drawY };
-    dessinerChar(ctx, fakeE, w.t, couleurEntite(e, viewer), strokeCol, barrelCol, visAlpha);
+    const bodyCol = e.hitFlash > 0.3 ? '#ff7b7b' : couleurEntite(e, viewer);
+    dessinerChar(ctx, fakeE, w.t, bodyCol, strokeCol, barrelCol, visAlpha);
 
     // Barre de vie + Nom + Score
     if (visAlpha > 0.2) {
@@ -752,6 +768,13 @@ export function creerRenduDiep(box, opts = {}) {
   return {
     cv,
     peindre,
+    peindreCamera(w, cx, cy) {
+      if (!w) return;
+      resize();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const fake = { id: -999, team: -99, x: cx, y: cy, tank: 'sniper', niv: 20, predOff: { x: 0, y: 0 } };
+      dessinerViewport(ctx, w, 0, 0, W, H, fake, '', estSombre(), performance.now() / 1000);
+    },
     ecranVersMonde(clientX, clientY, w, viewer) {
       if (!w || !viewer) return { x: 0, y: 0 };
       const r = cv.getBoundingClientRect();

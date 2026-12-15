@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '03dc1f250b';
+const VERSION = '0d994075f9';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-877104524e';
@@ -8,7 +8,7 @@ const LIB_CACHE = 'ambiance-3d-6f15fc42f9';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
   "./": "158d6a03a7a107fa",
-  "./css/jeux.css": "df41339de32ce5cb",
+  "./css/jeux.css": "f5f9014637d2de8f",
   "./css/radeau.css": "9ff8bdfc62d6ded8",
   "./css/style.css": "3241eb0014870449",
   "./css/tele.css": "1c635587a1469c6d",
@@ -69,8 +69,8 @@ const ASSETS = {
   "./js/data/tupreferes.js": "085276de87814e2c",
   "./js/data/unisson.js": "1decb35f59f015c5",
   "./js/data/vraifaux.js": "ed4f9d581e3464fb",
-  "./js/diep-art.js": "d70a3e2335e7d981",
-  "./js/diep-core.js": "2926ee701b653d21",
+  "./js/diep-art.js": "931cf190ba18d28e",
+  "./js/diep-core.js": "4683ba5a7e5a55bb",
   "./js/diep-tanks.js": "c14b23f8a240d896",
   "./js/favorites.js": "294e843fa87726ee",
   "./js/finder.js": "06d9b87f28a7d796",
@@ -85,14 +85,14 @@ const ASSETS = {
   "./js/games/couleurs.js": "7d1415034279b90b",
   "./js/games/debats.js": "800a776e41c2374e",
   "./js/games/dessin.js": "007efa567e653a01",
-  "./js/games/diep.js": "94267b12cd98f8ee",
+  "./js/games/diep.js": "de2cf7ed7761de4f",
   "./js/games/doigt.js": "52bdfb54891649d4",
   "./js/games/duel.js": "6dc7cb67251b9b27",
   "./js/games/enligne.js": "0988e04a15473055",
   "./js/games/front.js": "3df035a1b6f36dca",
   "./js/games/histoire.js": "4de4d8f4599c9aaa",
   "./js/games/imposteur.js": "7de9a41e59d384df",
-  "./js/games/index.js": "d4dcb872c370fd2b",
+  "./js/games/index.js": "d01cf8d7916bf938",
   "./js/games/loup.js": "f1ec6686a67d0a6c",
   "./js/games/morpion.js": "7a77bae85f0e8bac",
   "./js/games/motmystere.js": "534b72e052467292",
@@ -123,7 +123,7 @@ const ASSETS = {
   "./js/online/conquete.js": "0caa2e26aae83302",
   "./js/online/course.js": "8e9da46d0a16c507",
   "./js/online/dessin.js": "5d399e7f0218419b",
-  "./js/online/diep.js": "cb0e24cbe119dc5c",
+  "./js/online/diep.js": "13162314f092a48c",
   "./js/online/equipes.js": "da932cb1256d8ae0",
   "./js/online/foule.js": "55a2618ff633a7db",
   "./js/online/games.js": "29215c4594bb962f",

@@ -77,7 +77,7 @@ export const GAMES = [
       '<b>En TV Mode :</b> écran partagé jusqu\'à 4 joueurs (puis vue entière à 5+) pour garder le zoom Sniper/Predator et l\'invisibilité, avec les téléphones en manettes double-stick.',
       '<b>49 classes complètes :</b> évolue aux niveaux 15, 30 et 45 sur toutes les branches (Twin, Sniper, Machine Gun, Flank Guard, Smasher — Overlord, Penta Shot, Booster, Annihilator, Factory, Necromancer, Stalker, Predator, Glider…) + classes spéciales en Sandbox.',
       '<b>10 modes :</b> FFA, 2 Teams, 4 Teams, Domination (touche H pour piloter un Dominator allié), Tag, Maze, Survival, Sandbox (K niveau, \\ classe, ; God Mode, O reset), Mothership et Breakout.',
-      '<b>Arène vivante :</b> Pentagon Nest (Alpha Pentagons & Crashers roses), 5 Boss IA, Polygones verts rares, Arena Closers de fin de partie, et des bots qui réagissent au langage du canon (faire « non », tourner sur soi-même pour faire équipe… ou trahir !).',
+      '<b>Arène vivante :</b> grandes cartes (10 000 × 10 000), Pentagon Nest (Alpha Pentagons & Crashers roses), Polygones verts rares, Arena Closers de fin de partie, formules exactes Diep.io, et des bots qui réagissent au langage du canon (faire « non », tourner sur soi-même pour faire équipe… ou trahir !).',
     ],
     load: () => import('./diep.js'),
   },
