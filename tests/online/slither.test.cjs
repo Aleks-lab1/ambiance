@@ -65,8 +65,10 @@ run(async () => {
   check(/But : 1,5 m/.test(await m.at('B').locator('.mt-chip').innerText()), 'pastille : taille, rang et objectif', await m.at('B').locator('.mt-chip').innerText());
   check(await m.at('A').locator('.sl-fin').isVisible() && !(await m.at('B').locator('.sl-fin').isVisible()), 'bouton Terminer visible uniquement chez le chef');
   const vA = await M(() => document.querySelector('#v-A .sl-vue').__slither()), vB = await M(() => document.querySelector('#v-B .sl-vue').__slither());
-  check(vA.local && vA.arene.images > 8 && vA.arene.suit === 0, 'l\'hôte (Alice) dessine sa partie en direct, caméra sur sa saucisse', vA);
-  check(!vB.local && vB.distante.plein >= 1 && vB.distante.snaps > 3 && vB.arene.suit === 1 && vB.arene.images > 8, 'Bob reçoit le flux et la nourriture, caméra sur sa saucisse', vB);
+  const nbProiesA = await M(() => (window.__h.s.world.proies || []).length);
+  const nbProiesB = await M(() => { const w = document.querySelector('#v-B .sl-vue').__slither(); return w.distante ? w.distante.snaps : 0; });
+  check(vA.local && vA.arene.images > 8 && vA.arene.suit === 0 && nbProiesA > 0, 'l\'hôte (Alice) dessine sa partie en direct avec des gourmandises fuyardes', { vA, nbProiesA });
+  check(!vB.local && vB.distante.plein >= 1 && nbProiesB > 3 && vB.arene.suit === 1 && vB.arene.images > 8, 'Bob reçoit le flux et la nourriture, caméra sur sa saucisse', vB);
   const flux = await M(() => window.__h.flux);
   check(!flux.A && flux.B > 5, 'positions envoyées par le flux à Bob, rien à l\'hôte', flux);
 

@@ -239,6 +239,63 @@ export function creerArene(boite) {
     }
   }
 
+  /** Gourmandises dorées fuyardes qui brillent et laissent un petit sillage quand elles fuient. */
+  function dessinerProies(w, sc, ox, oy, suivre) {
+    const proies = w.proies;
+    if (!proies || !proies.length) return;
+    const S = sc * dpr;
+    const t = w.t || 0;
+    const vw = largeur / sc, vh = hauteur / sc;
+    const lw = Math.max(1.2, S * 0.1);
+    for (let i = 0; i < proies.length; i++) {
+      const pr = proies[i];
+      let wx = pr.x, wy = pr.y;
+      if (suivre) {
+        const dx = diffX(cam.x, pr.x, w.W), dy = diffY(cam.y, pr.y, w.H);
+        if (Math.abs(dx) > vw * 0.58 || Math.abs(dy) > vh * 0.58) continue;
+        wx = cam.x + dx; wy = cam.y + dy;
+      }
+      const sx = (wx - ox) * S, sy = (wy - oy) * S;
+      const pulse = !lite ? 1 + 0.14 * Math.sin(t * 8 + pr.id) : 1;
+      const r = Math.max(suivre ? 4.5 * dpr : 3.5 * dpr, (pr.r || 0.66) * S * pulse);
+      ctx.save();
+      ctx.translate(sx, sy);
+      if (pr.fuit && !lite) {
+        ctx.save();
+        ctx.rotate(pr.ang || 0);
+        ctx.strokeStyle = 'rgba(255, 226, 92, 0.72)';
+        ctx.lineCap = 'round';
+        ctx.lineWidth = Math.max(1.4, r * 0.24);
+        for (const dy of [-0.55, 0, 0.55]) {
+          ctx.beginPath();
+          ctx.moveTo(-r * 1.15, r * dy);
+          ctx.lineTo(-r * (1.95 + 0.35 * Math.sin(t * 18 + dy * 4)), r * dy);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      if (!lite) {
+        ctx.fillStyle = pr.fuit ? 'rgba(255, 232, 92, 0.42)' : 'rgba(255, 210, 64, 0.28)';
+        ctx.beginPath(); ctx.arc(0, 0, r * 1.7, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.rotate(t * (pr.fuit ? 3.5 : 1.4) + pr.id);
+      ctx.fillStyle = '#ffe14d';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = lw;
+      ctx.beginPath();
+      for (let k = 0; k < 10; k++) {
+        const a = (k * Math.PI) / 5;
+        const rad = k % 2 === 0 ? r * 1.12 : r * 0.58;
+        const px = Math.cos(a) * rad, py = Math.sin(a) * rad;
+        if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff9d6';
+      ctx.beginPath(); ctx.arc(-r * 0.18, -r * 0.18, r * 0.28, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+  }
+
   // ---------------- Corps de saucisse + petits pieds qui gigotent ----------------
   /** Découpe une liste de points en segments continus (en mode télé) ou la déroule sans coupure (en mode suivi). */
   function segmentsDe(w, pts, suivre) {
@@ -354,11 +411,13 @@ export function creerArene(boite) {
     dessinerPieds(runs[runs.length - 1], rPx, w.t || 0, e.boost, e.k, ox, oy, S);
 
     for (const run of runs) {
-      // 1. Halo de boost.
+      const t = w.t || 0;
+      const pulse = e.boost ? 0.5 + 0.5 * Math.sin(t * 14 + e.k) : 0;
+      // 1. Halo de boost pulsant.
       if (e.boost && !lite) {
         ctx.save();
-        ctx.strokeStyle = 'rgba(255, 224, 96, 0.55)';
-        ctx.lineWidth = rPx * 2 + contour * 3.6;
+        ctx.strokeStyle = `rgba(255, 224, 96, ${(0.38 + 0.28 * pulse).toFixed(2)})`;
+        ctx.lineWidth = rPx * 2 + contour * (3.2 + 1.2 * pulse);
         tracerChemin(run, ox, oy, S);
         ctx.stroke();
         ctx.restore();
@@ -384,6 +443,19 @@ export function creerArene(boite) {
       ctx.lineWidth = rPx * 2;
       tracerChemin(run, ox, oy, S);
       ctx.stroke();
+
+      // 4b. Onde lumineuse qui parcourt la saucisse pendant le boost.
+      if (e.boost && !lite) {
+        ctx.save();
+        const pasOnde = Math.max(16 * dpr, rPx * 2.6);
+        ctx.setLineDash([pasOnde * 0.42, pasOnde * 0.58]);
+        ctx.lineDashOffset = t * pasOnde * 4.2;
+        ctx.strokeStyle = `rgba(255, 248, 195, ${(0.46 + 0.28 * pulse).toFixed(2)})`;
+        ctx.lineWidth = rPx * 1.38;
+        tracerChemin(run, ox, oy, S);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       // 5. Reflet brillant cartoon le long du dos.
       if (rPx > 5) {
@@ -536,6 +608,7 @@ export function creerArene(boite) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     dessinerNappe(w, sc, ox, oy, suivre);
     dessinerNourriture(w, sc, ox, oy, suivre);
+    dessinerProies(w, sc, ox, oy, suivre);
 
     // Dessine des plus petites aux plus grosses saucisses (les géantes passent devant).
     const ordre = w.e.slice().sort((a, b) => a.taille - b.taille);
@@ -560,10 +633,18 @@ export function creerArene(boite) {
     g.fillStyle = NAPPE.bande;
     for (let x = 0; x < mw; x += 20) g.fillRect(x, 0, 10, mh);
     const sx = mw / w.W, sy = mh / w.H;
-    // Festins majeurs.
+    // Festins majeurs et gourmandises fuyardes.
     g.fillStyle = 'rgba(255, 160, 40, 0.7)';
     for (let i = 0; i < w.f.length; i++) {
       if (w.f[i].k === 7) g.fillRect(w.f[i].x * sx - 1, w.f[i].y * sy - 1, 2, 2);
+    }
+    if (w.proies) {
+      g.fillStyle = '#ffe14d';
+      for (let i = 0; i < w.proies.length; i++) {
+        g.beginPath();
+        g.arc(w.proies[i].x * sx, w.proies[i].y * sy, 2, 0, Math.PI * 2);
+        g.fill();
+      }
     }
     // Saucisses.
     for (const e of w.e) {

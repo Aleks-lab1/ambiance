@@ -177,14 +177,17 @@ export const slitherOnline = {
         const e = w.e[ev.e], par = ev.par >= 0 ? w.e[ev.par] : null;
         const qui = par ? (par.pid ? nameOf(room, par.pid) : par.nom) : '';
         if (e.pid) {
-          const txt = ev.comment === 'tete' ? `💥 ${qui} t'a avalé en tête-à-tête !`
+          const txt = ev.comment === 'boost' ? `⚡ ${qui} t'a percuté en plein boost !`
+            : ev.comment === 'tete' ? `💥 ${qui} t'a avalé en tête-à-tête !`
             : ev.comment === 'choc' ? `💥 Double K.-O. face à ${qui} !`
             : `💥 Tu as foncé dans ${qui} !`;
           tell(s, e.pid, txt, 'bad');
           oups(room, e.pid);
         }
         if (par && par.pid && ev.comment !== 'choc') {
-          tell(s, par.pid, `🎉 Tu as éliminé ${e.pid ? nameOf(room, e.pid) : e.nom} !`, 'good');
+          const msg = ev.comment === 'boost' ? `⚡ Coup de boost fatal sur ${e.pid ? nameOf(room, e.pid) : e.nom} !`
+            : `🎉 Tu as éliminé ${e.pid ? nameOf(room, e.pid) : e.nom} !`;
+          tell(s, par.pid, msg, 'good');
         }
         s.evs.push({ n: ev.n, k: 'mort', e: ev.e, par: ev.par, x: ev.x, y: ev.y, c: ev.c });
         change = true;

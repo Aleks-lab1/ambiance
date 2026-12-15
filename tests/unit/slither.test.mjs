@@ -81,7 +81,7 @@ check(wDef.e.length === 16 && wDef.e.filter((e) => e.bot).length === 15 && wDef.
   const [a, b] = w.e;
   a.inv = 0; b.inv = 0; a.taille = 120; b.taille = 120;
   b.pts = [[60, 50], [59.4, 50], [58.8, 50], [58.2, 50], [57.6, 50], [57, 50]];
-  a.ang = Math.PI / 2;
+  a.ang = Math.PI / 2; b.ang = 0;
   a.pts = [[58.2, 49.4], [58.2, 48.8], [58.2, 48.2], [58.2, 47.6]];
   const festins0 = w.f.filter((f) => f.k === 7).length;
   pas(w, REGLAGES.pas, () => ({ x: 0, y: 1, boost: false }), true);
@@ -128,13 +128,106 @@ check(wDef.e.length === 16 && wDef.e.filter((e) => e.bot).length === 15 && wDef.
   check(dist.recevoirNourriture({ a: -5, b: 1, d: [] }) === 'sync', 'trou dans les deltas : redemande toute la nourriture');
   dist.recevoirFlux(paquetMonde(w), 1.1);
   const copie = dist.monde(1.12);
-  check(copie && copie.e.length === 6 && copie.f.length === w.f.length, 'monde distant synchronisé avec l\'hôte', { e: copie && copie.e.length, f: copie && copie.f.length, wf: w.f.length });
+  check(copie && copie.e.length === 6 && copie.f.length === w.f.length && copie.proies.length === w.proies.length,
+    'monde distant synchronisé avec l\'hôte (saucisses, nourriture et proies fuyardes)', { e: copie && copie.e.length, f: copie && copie.f.length, wf: w.f.length, p: copie && copie.proies.length });
 
   // Reprise JSON.
   const clone = JSON.parse(JSON.stringify(w));
   pas(w, REGLAGES.pas, () => ({ x: 0, y: 1, boost: false }), true);
   pas(clone, REGLAGES.pas, () => ({ x: 0, y: 1, boost: false }), true);
   check(Math.abs(w.e[0].pts[0][0] - clone.e[0].pts[0][0]) < 1e-9 && w.seed === clone.seed, 'reprise JSON : la simulation repart à l\'identique');
+}
+
+// 9. Rayon de braquage : les grosses saucisses tournent nettement plus large (même vitesse linéaire).
+{
+  const w = creerMonde([{ pid: 'A', nom: 'Petite', couleur: 'rouge' }, { pid: 'B', nom: 'Geante', couleur: 'bleu' }], 0);
+  const [a, b] = w.e;
+  a.taille = 30; b.taille = 500;
+  a.ang = 0; b.ang = 0;
+  a.pts = [[40, 40], [39.4, 40], [38.8, 40]];
+  b.pts = [[80, 40], [79.4, 40], [78.8, 40]];
+  for (let i = 0; i < 10; i++) pas(w, REGLAGES.pas, () => ({ x: 0, y: 1, boost: false }), true);
+  check(a.ang > b.ang * 1.6, 'une grosse saucisse braque plus large qu\'une petite', { angPetite: a.ang, angGeante: b.ang });
+}
+
+// 10. Tête-à-tête avec boost : la saucisse qui booste bat la plus grosse qui ne booste pas.
+{
+  const w = creerMonde([{ pid: 'A', nom: 'PetiteBoost', couleur: 'rouge' }, { pid: 'B', nom: 'GrosseCalme', couleur: 'vert' }], 0);
+  const [a, b] = w.e;
+  a.inv = 0; b.inv = 0; a.taille = 55; b.taille = 180;
+  a.ang = 0; b.ang = Math.PI;
+  a.pts = [[50, 50], [49.4, 50], [48.8, 50], [48.2, 50]];
+  b.pts = [[51.2, 50], [51.8, 50], [52.4, 50], [53.0, 50]];
+  pas(w, REGLAGES.pas, (e) => ({ x: e.k === 0 ? 1 : -1, y: 0, boost: e.k === 0 }), true);
+  const evMort = w.ev.find((ev) => ev.k === 'mort');
+  check(a.vivant && !b.vivant && a.kills === 1 && evMort && evMort.comment === 'boost',
+    'tête-à-tête : la plus petite en boost bat la grosse sans boost', { aViv: a.vivant, bViv: b.vivant, comment: evMort && evMort.comment });
+}
+
+// 11. Coût de boost et taille des miettes proportionnels à la grosseur.
+{
+  const w = creerMonde([{ pid: 'A', nom: 'Moyenne', couleur: 'rouge' }, { pid: 'B', nom: 'Geante', couleur: 'bleu' }], 0);
+  w.f.length = 0; // isole la dépense de boost sans ramassage parasite
+  const [a, b] = w.e;
+  a.inv = 0; b.inv = 0; a.taille = 70; b.taille = 450;
+  a.pts = [[30, 30], [29.4, 30], [28.8, 30]];
+  b.pts = [[90, 90], [89.4, 90], [88.8, 90]];
+  const tA0 = a.taille, tB0 = b.taille;
+  for (let i = 0; i < 60; i++) {
+    w.f.length = w.f.filter((f) => f.k === 8).length ? w.f.length : 0; // pas de remplissage parasite
+    pas(w, REGLAGES.pas, () => ({ x: 1, y: 0, boost: true }), true);
+  }
+  const perteA = tA0 - a.taille, perteB = tB0 - b.taille;
+  const rMiettes = w.f.filter((f) => f.k === 8).map((f) => f.r);
+  check(perteB > perteA * 1.8 && Math.max(...rMiettes) > Math.min(...rMiettes) + 0.05,
+    'le boost coûte plus cher aux géantes et sème des miettes plus grosses', { perteA, perteB, minR: Math.min(...rMiettes), maxR: Math.max(...rMiettes) });
+}
+
+// 12. Gourmandises dorées fuyardes (w.proies) : fuient à l'approche et rapportent gros.
+{
+  const w = creerMonde([{ pid: 'A', nom: 'Chasseur', couleur: 'or' }], 0);
+  check(w.proies.length === REGLAGES.proies, 'les gourmandises dorées fuyardes sont présentes dès le départ', w.proies.length);
+  const a = w.e[0];
+  a.inv = 0; a.ang = 0;
+  a.pts = [[50, 50], [49.4, 50], [48.8, 50]];
+  w.proies[0].x = 54; w.proies[0].y = 50; w.proies[0].ang = 0;
+  pas(w, REGLAGES.pas, () => ({ x: 1, y: 0, boost: false }), true);
+  check(w.proies[0].fuit === true && w.proies[0].x > 54.1, 'la proie fuit quand une saucisse s\'approche', w.proies[0]);
+
+  // Capture directe en arrivant dessus.
+  const t0 = a.taille;
+  w.proies[0].x = a.pts[0][0] + 0.2; w.proies[0].y = a.pts[0][1];
+  pas(w, REGLAGES.pas, () => ({ x: 1, y: 0, boost: true }), true);
+  check(a.taille >= t0 + 10, 'attraper une gourmandise fuyarde donne une belle croissance', { avant: t0, apres: a.taille });
+}
+
+// 13. Expiration des miettes de boost et festins de mort.
+{
+  const w = creerMonde([{ pid: 'A', nom: 'A', couleur: 'rouge' }, { pid: 'B', nom: 'B', couleur: 'vert' }], 0);
+  const [a, b] = w.e;
+  a.inv = 0; b.inv = 0; a.taille = 120; b.taille = 120;
+  b.pts = [[60, 50], [59.4, 50], [58.8, 50], [58.2, 50]];
+  a.ang = Math.PI / 2;
+  a.pts = [[58.8, 49.4], [58.8, 48.8], [58.8, 48.2]];
+  pas(w, REGLAGES.pas, () => ({ x: 0, y: 1, boost: true }), true);
+  const festinsAvant = w.f.filter((f) => f.k === 7).length;
+  check(festinsAvant > 0, 'festin apparu après élimination', festinsAvant);
+  w.t += REGLAGES.vieFestin + 1;
+  pas(w, REGLAGES.pas, () => ({ x: 1, y: 0, boost: false }), true);
+  const festinsApres = w.f.filter((f) => f.k === 7).length;
+  check(festinsApres === 0, 'les festins expirent après vieFestin secondes', { festinsAvant, festinsApres });
+}
+
+// 14. Bots de tailles initiales variées (et plafonnés sous un objectif de partie).
+{
+  const wLib = creerMonde([{ pid: 'A', nom: 'Alice', couleur: 'rouge' }], 15, { but: 0 });
+  const taillesLib = wLib.e.filter((e) => e.bot).map((e) => e.taille);
+  check(Math.max(...taillesLib) > 80 && Math.min(...taillesLib) === REGLAGES.depart,
+    'en mode sans limite, les bots démarrent avec des tailles variées', { min: Math.min(...taillesLib), max: Math.max(...taillesLib) });
+
+  const wObj = creerMonde([{ pid: 'A', nom: 'Alice', couleur: 'rouge' }], 15, { but: 150 });
+  const maxObj = Math.max(...wObj.e.filter((e) => e.bot).map((e) => e.taille));
+  check(maxObj < 150, 'avec un objectif de 1,5 m, aucun bot ne démarre déjà vainqueur', maxObj);
 }
 
 done();

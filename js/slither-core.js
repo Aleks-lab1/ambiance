@@ -16,14 +16,16 @@ export const REGLAGES = {
   boostMin: 40,        // taille minimale pour booster (cm)
   vitesse: 10.5,       // unités / s en vitesse normale
   vitesseBoost: 18.8,  // unités / s en boost
-  boostCout: 11,       // cm perdus par seconde en boost
-  miettePas: 0.24,     // s entre deux miettes semées en boost
+  boostCout: 11,       // cm/s de base perdus en boost (augmente avec la taille)
   pasSeg: 0.32,        // distance entre deux points du corps (courbes fluides)
   retour: 3,           // s avant réapparition après élimination
   invuln: 2.5,         // s d'invincibilité après réapparition
   stale: 2.6,          // manette sans nouvelles : direction gardée, boost coupé
   nourriture: 360,     // nombre de condiments ambiants sur l'énorme nappe
   nourritureMax: 900,  // plafond total (ambiants + festins + miettes)
+  proies: 7,           // proies dorées mobiles qui fuient quand on s'approche
+  vieFestin: 35,       // s avant disparition des restes d'une saucisse
+  vieMiette: 18,       // s avant disparition d'une miette de boost
   teteEgalite: 0.05,   // écart relatif en dessous duquel un tête-à-tête élimine les deux
   journal: 2000,       // changements de nourriture gardés pour le delta réseau
   max: 60 * 60,        // garde-fou (1 h) même en mode sans limite
@@ -63,9 +65,9 @@ export function rayonDe(cm) {
   return 0.62 + Math.min(0.98, Math.sqrt(Math.max(0, cm - REGLAGES.depart)) * 0.042);
 }
 
-/** Longueur physique du corps sur la nappe (unités du monde) selon sa taille en cm. */
+/** Longueur physique du corps sur la nappe (unités du monde) : assez longue pour encercler les rivaux. */
 export function longueurDe(cm) {
-  return 2.6 + Math.pow(Math.max(0, cm - REGLAGES.depart), 0.84) * 0.22;
+  return 2.6 + Math.pow(Math.max(0, cm - REGLAGES.depart), 0.87) * 0.28;
 }
 
 // ---------------- Géométrie toroïdale (sans bord mortel) ----------------
@@ -135,7 +137,7 @@ function journalNourriture(w, op) {
   }
 }
 
-function ajouterNourriture(w, x, y, k, v, r, c = null) {
+function ajouterNourriture(w, x, y, k, v, r, c = null, exp = 0) {
   if (w.f.length >= REGLAGES.nourritureMax) {
     // Remplace la plus vieille miette/festin si plein, ou ignore si ambiante.
     const idx = w.f.findIndex((o) => o.k >= 7);
@@ -146,6 +148,7 @@ function ajouterNourriture(w, x, y, k, v, r, c = null) {
   }
   const item = { id: ++w.fid, x: wrapX(x, w.W), y: wrapY(y, w.H), k, v, r };
   if (c) item.c = c;
+  if (exp > 0) item.exp = exp;
   w.f.push(item);
   journalNourriture(w, [1, item.id, Math.round(item.x * 10), Math.round(item.y * 10), item.k, Math.round(item.r * 100), item.c || '']);
   return item;
@@ -170,6 +173,20 @@ function remplirCondiments(w) {
   }
 }
 
+function remplirProies(w) {
+  while (w.proies.length < REGLAGES.proies) {
+    w.proies.push({
+      id: ++w.fid,
+      x: hasard(w) * w.W,
+      y: hasard(w) * w.H,
+      ang: hasard(w) * Math.PI * 2,
+      v: 14,
+      r: 0.66,
+      fuit: false,
+    });
+  }
+}
+
 function couleurLibre(c, prises) {
   if (c && PALETTE.includes(c) && !prises.has(c)) return c;
   const libres = PALETTE.filter((p) => !prises.has(p));
@@ -186,7 +203,7 @@ function creerCorps(w, x, y, ang, cm) {
   return pts;
 }
 
-function apparaitre(w, e, depart = false) {
+function apparaitre(w, e, depart = false, tailleInit = REGLAGES.depart) {
   let bx = hasard(w) * w.W, by = hasard(w) * w.H, best = -1;
   for (let t = 0; t < 40; t++) {
     const x = hasard(w) * w.W, y = hasard(w) * w.H;
@@ -204,11 +221,12 @@ function apparaitre(w, e, depart = false) {
     if (dmin > 400) break;
   }
   const ang = hasard(w) * Math.PI * 2;
-  e.taille = REGLAGES.depart;
+  e.taille = tailleInit;
+  if (tailleInit > e.record) e.record = tailleInit;
   e.ang = ang;
   e.cibleAng = ang;
   e.boost = false;
-  e.mietteT = 0;
+  e.mietteAcc = 0;
   e.vivant = true;
   e.mort = 0;
   e.inv = depart ? 1.5 : REGLAGES.invuln;
@@ -236,7 +254,7 @@ export function creerMonde(persos, bots = BOTS_DEFAUT, opts = {}) {
     t: 0, acc: 0, goAt: null,
     but: BUTS.includes(opts.but) ? opts.but : 0,
     temps: TEMPS.includes(opts.temps) ? opts.temps : 0,
-    e: [], f: [], fid: 0, fjv: 0, fjb: 0, fjr: [],
+    e: [], f: [], proies: [], fid: 0, fjv: 0, fjb: 0, fjr: [],
     ev: [], evn: 0,
     seed: Math.floor((opts.hasard || Math.random)() * 1e9) || 1,
   };
@@ -244,14 +262,27 @@ export function creerMonde(persos, bots = BOTS_DEFAUT, opts = {}) {
     w.e.push({
       k, pid: p.pid, bot: p.bot, nom: p.nom, couleur: p.couleur,
       taille: REGLAGES.depart, record: REGLAGES.depart, kills: 0, morts: 0,
-      ang: 0, cibleAng: 0, boost: false, mietteT: 0,
+      ang: 0, cibleAng: 0, boost: false, mietteAcc: 0,
       vivant: false, mort: 0, inv: 0, absent: false,
       pts: [],
       ia: p.bot ? { revoir: 0, errAng: 0, boost: false } : null,
     });
   });
-  for (const e of w.e) apparaitre(w, e, true);
+  // Tailles variées pour les bots au départ (toujours bien sous l'objectif si un objectif est fixé).
+  const maxBot = w.but > 0 ? Math.max(REGLAGES.depart, Math.min(200, Math.floor(w.but * 0.55))) : 210;
+  let botIdx = 0;
+  for (const e of w.e) {
+    let tInit = REGLAGES.depart;
+    if (e.bot) {
+      const r = hasard(w);
+      if (botIdx % 4 === 3 && maxBot > 90) tInit = Math.round(90 + r * (maxBot - 90));
+      else if (botIdx % 2 === 1 && maxBot > 50) tInit = Math.round(45 + r * Math.min(65, maxBot - 45));
+      botIdx++;
+    }
+    apparaitre(w, e, true, tInit);
+  }
   remplirCondiments(w);
+  remplirProies(w);
   return w;
 }
 
@@ -262,7 +293,7 @@ export function ajouterPerso(w, p) {
   const e = {
     k, pid: p.pid, bot: false, nom: p.nom, couleur: p.couleur || 'rouge',
     taille: REGLAGES.depart, record: REGLAGES.depart, kills: 0, morts: 0,
-    ang: 0, cibleAng: 0, boost: false, mietteT: 0,
+    ang: 0, cibleAng: 0, boost: false, mietteAcc: 0,
     vivant: false, mort: 0, inv: 0, absent: false,
     pts: [], ia: null,
   };
@@ -279,58 +310,73 @@ function eliminer(w, e, par, comment) {
   e.mort = w.t + REGLAGES.retour;
   e.morts++;
   if (par >= 0 && w.e[par] && par !== e.k) w.e[par].kills++;
-  // Explosion en bouchées colorées le long du corps (plafonné pour rester fluide).
+  // Explosion en bouchées colorées le long du corps (avec durée de vie, plafonné pour la fluidité).
   const totalValeur = Math.max(18, e.taille * 0.72);
-  const nb = Math.min(55, Math.max(8, Math.round(e.pts.length * 0.75)));
+  const nb = Math.min(55, Math.max(8, Math.round(e.pts.length * 0.65)));
   const valPar = totalValeur / nb;
   const rayon = Math.min(0.95, 0.56 + Math.sqrt(valPar) * 0.1);
+  const exp = w.t + REGLAGES.vieFestin;
   for (let i = 0; i < nb; i++) {
     const idx = Math.min(e.pts.length - 1, Math.floor((i / nb) * e.pts.length));
     const pt = e.pts[idx];
     const jx = (hasard(w) - 0.5) * 1.4, jy = (hasard(w) - 0.5) * 1.4;
-    ajouterNourriture(w, pt[0] + jx, pt[1] + jy, 7, valPar, rayon, e.couleur);
+    ajouterNourriture(w, pt[0] + jx, pt[1] + jy, 7, valPar, rayon, e.couleur, exp);
   }
   const hx = e.pts[0][0], hy = e.pts[0][1];
   e.pts = [];
   evenement(w, 'mort', { e: e.k, par, comment, x: Math.round(hx * 10) / 10, y: Math.round(hy * 10) / 10, c: e.couleur });
 }
 
-// ---------------- IA des bots (15+ bots en < 1 ms) ----------------
+// ---------------- IA des bots (15+ bots : évitement, coupure de route, encerclement, proies) ----------------
 function piloteBot(w, e, dt) {
   const ia = e.ia;
   const hx = e.pts[0][0], hy = e.pts[0][1];
   const r = rayonDe(e.taille);
   ia.revoir -= dt;
 
-  // 1. Évitement prioritaire des autres corps (à chaque pas : réflexes propres).
+  // 1. Évitement prioritaire des autres corps + détection d'opportunités (couper la route / encercler).
   let dangerX = 0, dangerY = 0, dangerMax = 0;
-  let proieX = 0, proieY = 0, proieD = Infinity;
-  const seuil = 9 + r * 3;
+  let proieX = 0, proieY = 0, proieD = Infinity, proieBoost = false;
+  const seuil = 9.5 + r * 3.2;
   const seuil2 = seuil * seuil;
   for (const o of w.e) {
     if (o === e || !o.vivant || !o.pts.length) continue;
-    // Vérifie la tête adverse : si on est nettement plus gros, c'est une proie, sinon danger !
     const hdx = diffX(hx, o.pts[0][0], w.W), hdy = diffY(hy, o.pts[0][1], w.H);
     const hd2 = hdx * hdx + hdy * hdy;
-    if (hd2 < 260 && e.taille > o.taille * 1.25 && o.inv <= 0 && hd2 < proieD) {
-      proieD = hd2; proieX = hdx; proieY = hdy;
-    } else if (hd2 < seuil2 && o.taille >= e.taille * 0.92) {
+
+    // Opportunité offensive si rival non invulnérable proche :
+    if (o.inv <= 0 && hd2 < 260) {
+      if (e.taille > o.taille * 1.25 && !o.boost && hd2 < proieD) {
+        // Charge frontale ou interception devant son nez pour le couper.
+        proieD = hd2;
+        proieX = hdx + Math.cos(o.ang) * 4.5;
+        proieY = hdy + Math.sin(o.ang) * 4.5;
+        proieBoost = hd2 < 140;
+      } else if (e.taille >= 150 && o.taille < e.taille * 0.65 && hd2 > 20 && hd2 < proieD) {
+        // Encerclement (coiling) autour d'une petite saucisse : tangente autour d'elle.
+        const ang = Math.atan2(hdy, hdx) + 0.65;
+        proieD = hd2;
+        proieX = Math.cos(ang) * 8;
+        proieY = Math.sin(ang) * 8;
+        proieBoost = false;
+      }
+    }
+    if (hd2 < seuil2 && (o.taille >= e.taille * 0.92 || o.boost)) {
       const d = Math.sqrt(hd2) || 0.1;
       const p = (seuil - d) / seuil;
       dangerX -= (hdx / d) * p * 1.6;
       dangerY -= (hdy / d) * p * 1.6;
       if (p > dangerMax) dangerMax = p;
     }
-    // Corps adverse (échantillonné pour rester ultra-rapide avec 15-20 bots).
+    // Corps adverse (échantillonné pour rester rapide avec 15-20 bots).
     const pas = o.pts.length > 24 ? 3 : 2;
     for (let i = 1; i < o.pts.length; i += pas) {
       const dx = diffX(hx, o.pts[i][0], w.W), dy = diffY(hy, o.pts[i][1], w.H);
       const d2 = dx * dx + dy * dy;
       if (d2 < seuil2) {
         const d = Math.sqrt(d2) || 0.1;
-        // Surtout dangereux s'il est devant nous.
         const devant = (dx * Math.cos(e.ang) + dy * Math.sin(e.ang)) / d;
-        const p = ((seuil - d) / seuil) * (devant > -0.2 ? 1.5 : 0.45);
+        const p = ((seuil - d) / seuil) * (devant > -0.2 ? 1.55 : 0.45);
         dangerX -= (dx / d) * p;
         dangerY -= (dy / d) * p;
         if (p > dangerMax) dangerMax = p;
@@ -344,11 +390,21 @@ function piloteBot(w, e, dt) {
     return { ang: ia.errAng, boost: ia.boost };
   }
 
-  // 2. Recherche de festin / nourriture ou chasse périodique.
+  // 2. Recherche de festin, proies fuyantes, condiments ou manœuvre offensive.
   if (ia.revoir <= 0) {
-    ia.revoir = 0.22 + hasard(w) * 0.28;
-    let bestScore = -1, bx = 0, by = 0, festin = false;
-    // Échantillonne jusqu'à 45 aliments (dont les festins récents en fin de tableau).
+    ia.revoir = 0.2 + hasard(w) * 0.25;
+    let bestScore = -1, bx = 0, by = 0, veutBoost = false;
+
+    // Proies mobiles (très appétissantes si proches).
+    for (const pr of w.proies) {
+      const dx = diffX(hx, pr.x, w.W), dy = diffY(hy, pr.y, w.H);
+      const d2 = dx * dx + dy * dy;
+      if (d2 > 600) continue;
+      const sc = (pr.v * 3.0) / (Math.sqrt(d2) + 2);
+      if (sc > bestScore) { bestScore = sc; bx = dx; by = dy; veutBoost = d2 < 220 && e.taille > REGLAGES.boostMin + 25; }
+    }
+
+    // Échantillonne jusqu'à 45 aliments (condiments, festins, miettes).
     const len = w.f.length;
     const step = len > 45 ? Math.floor(len / 45) : 1;
     const start = Math.floor(hasard(w) * step);
@@ -357,15 +413,19 @@ function piloteBot(w, e, dt) {
       const dx = diffX(hx, f.x, w.W), dy = diffY(hy, f.y, w.H);
       const d2 = dx * dx + dy * dy;
       if (d2 > 1400) continue;
-      const sc = (f.k === 7 ? f.v * 3.5 : f.v) / (Math.sqrt(d2) + 2.5);
-      if (sc > bestScore) { bestScore = sc; bx = dx; by = dy; festin = f.k === 7; }
+      const sc = (f.k === 7 ? f.v * 3.6 : f.v) / (Math.sqrt(d2) + 2.5);
+      if (sc > bestScore) {
+        bestScore = sc; bx = dx; by = dy;
+        veutBoost = f.k === 7 && e.taille > REGLAGES.boostMin + 20 && sc > 0.45;
+      }
     }
-    if (proieD < 160 && hasard(w) < 0.45) {
+
+    if (proieD < 200 && hasard(w) < 0.55) {
       ia.errAng = Math.atan2(proieY, proieX);
-      ia.boost = e.taille > REGLAGES.boostMin + 25;
+      ia.boost = proieBoost && e.taille > REGLAGES.boostMin + 25;
     } else if (bestScore > 0) {
       ia.errAng = Math.atan2(by, bx);
-      ia.boost = festin && e.taille > REGLAGES.boostMin + 20 && bestScore > 0.45;
+      ia.boost = veutBoost;
     } else {
       ia.errAng = e.ang + (hasard(w) - 0.5) * 1.4;
       ia.boost = false;
@@ -383,7 +443,7 @@ export function pas(w, dt, cmd, go = true) {
   w.t += dt;
   if (!go) return;
 
-  // 1. Réapparitions & déplacements.
+  // 1. Réapparitions & déplacements des saucisses.
   for (const e of w.e) {
     if (!e.vivant) {
       if (!e.absent && w.t >= e.mort) apparaitre(w, e, false);
@@ -406,26 +466,32 @@ export function pas(w, dt, cmd, go = true) {
     }
     e.cibleAng = cible;
 
-    // Rotation douce (légèrement plus large pour les très grosses saucisses).
+    // Rayon de braquage des grosses saucisses nettement plus large (vitesse linéaire identique, rotation réduite avec le rayon ;
+    // booster ne fait pas tourner plus vite -> rayon de virage encore plus large en boost).
     const r = rayonDe(e.taille);
-    const rotMax = (5.0 / (1 + (r - 0.62) * 0.45)) * dt;
+    const rotMax = (5.4 / (1 + (r - 0.62) * 1.45)) * dt;
     const da = diffAngle(e.ang, cible);
     e.ang += Math.max(-rotMax, Math.min(rotMax, da));
 
-    // Boost : accélère mais consomme de la taille et sème des miettes.
+    // Boost : accélère mais brûle de la taille proportionnellement à la longueur et sème des miettes de cette taille.
     e.boost = veutBoost && e.taille > REGLAGES.boostMin;
     let vit = REGLAGES.vitesse;
     if (e.boost) {
       vit = REGLAGES.vitesseBoost;
-      e.taille = Math.max(REGLAGES.depart, e.taille - REGLAGES.boostCout * dt);
-      e.mietteT += dt;
-      if (e.mietteT >= REGLAGES.miettePas && e.pts.length) {
-        e.mietteT -= REGLAGES.miettePas;
+      const cout = REGLAGES.boostCout * (1 + Math.max(0, e.taille - REGLAGES.depart) / 220);
+      const perdu = Math.min(e.taille - REGLAGES.depart, cout * dt);
+      e.taille -= perdu;
+      e.mietteAcc = (e.mietteAcc || 0) + perdu;
+      const seuilMiette = Math.min(9.5, 2.4 + Math.max(0, e.taille - REGLAGES.depart) * 0.012);
+      if (e.mietteAcc >= seuilMiette && e.pts.length) {
+        e.mietteAcc -= seuilMiette;
         const tail = e.pts[e.pts.length - 1];
-        ajouterNourriture(w, tail[0], tail[1], 8, 2.4, 0.36, e.couleur);
+        const mVal = seuilMiette * 0.78;
+        const mRad = Math.min(0.66, 0.35 + Math.sqrt(mVal) * 0.07);
+        ajouterNourriture(w, tail[0], tail[1], 8, mVal, mRad, e.couleur, w.t + REGLAGES.vieMiette);
       }
     } else {
-      e.mietteT = 0;
+      e.mietteAcc = 0;
     }
 
     // Avance la tête sur la nappe toroïdale.
@@ -463,7 +529,6 @@ export function pas(w, dt, cmd, go = true) {
       accLen += seg;
     }
     if (!coupe && e.pts.length >= 2) {
-      // Corps encore trop court (vient de grandir vite) : prolonge la queue dans son axe.
       const fin = e.pts[e.pts.length - 1], av = e.pts[e.pts.length - 2];
       const dx = diffX(av[0], fin[0], w.W), dy = diffY(av[1], fin[1], w.H);
       const d = Math.hypot(dx, dy) || 1;
@@ -472,9 +537,54 @@ export function pas(w, dt, cmd, go = true) {
     }
   }
 
-  // 2. Manger la nourriture (avec léger magnétisme autour de la bouche).
+  // 2. Proies dorées mobiles qui fuient les saucisses + capture.
+  for (let pi = w.proies.length - 1; pi >= 0; pi--) {
+    const pr = w.proies[pi];
+    let fx = 0, fy = 0, fuit = false, mangePar = null;
+    for (const e of w.e) {
+      if (!e.vivant || !e.pts.length) continue;
+      const r = rayonDe(e.taille);
+      const dx = diffX(e.pts[0][0], pr.x, w.W), dy = diffY(e.pts[0][1], pr.y, w.H);
+      const d2 = dx * dx + dy * dy;
+      const eatR = r + pr.r + 0.35;
+      if (d2 <= eatR * eatR) { mangePar = e; break; }
+      if (d2 < 180) { // fuite dans un rayon de ~13,4 u
+        const d = Math.sqrt(d2) || 0.1;
+        const p = (13.4 - d) / 13.4;
+        fx += (dx / d) * p;
+        fy += (dy / d) * p;
+        fuit = true;
+      }
+    }
+    if (mangePar) {
+      const avant = mangePar.taille;
+      mangePar.taille += pr.v;
+      if (mangePar.taille > mangePar.record) mangePar.record = mangePar.taille;
+      if (Math.floor(mangePar.taille / 30) > Math.floor(avant / 30)) evenement(w, 'festin', { e: mangePar.k, taille: Math.round(mangePar.taille) });
+      w.proies.splice(pi, 1);
+      continue;
+    }
+    pr.fuit = fuit;
+    if (fuit) {
+      const cibleA = Math.atan2(fy, fx);
+      const da = diffAngle(pr.ang, cibleA);
+      pr.ang += Math.max(-7 * dt, Math.min(7 * dt, da));
+    } else {
+      pr.ang += (hasard(w) - 0.5) * 2.4 * dt;
+    }
+    const vitP = fuit ? 13.8 : 5.8;
+    pr.x = wrapX(pr.x + Math.cos(pr.ang) * vitP * dt, w.W);
+    pr.y = wrapY(pr.y + Math.sin(pr.ang) * vitP * dt, w.H);
+  }
+  remplirProies(w);
+
+  // 3. Manger la nourriture fixe + expiration des restes et miettes.
   for (let fi = w.f.length - 1; fi >= 0; fi--) {
     const f = w.f[fi];
+    if (f.exp && w.t >= f.exp) {
+      retirerNourriture(w, fi);
+      continue;
+    }
     let mangePar = null;
     for (const e of w.e) {
       if (!e.vivant || !e.pts.length) continue;
@@ -503,7 +613,7 @@ export function pas(w, dt, cmd, go = true) {
   }
   remplirCondiments(w);
 
-  // 3. Collisions entre saucisses (calculées simultanément avant d'appliquer les morts).
+  // 4. Collisions entre saucisses (calculées simultanément avant d'appliquer les morts).
   const morts = []; // { e, par, comment }
   const dejaMort = new Set();
   const battusPar = new Set(); // "gagnant:perdant" en tête-à-tête (évite de mourir sur le cou du perdant)
@@ -512,15 +622,21 @@ export function pas(w, dt, cmd, go = true) {
     if (!a.vivant || a.inv > 0 || !a.pts.length) continue;
     const ahx = a.pts[0][0], ahy = a.pts[0][1], ra = rayonDe(a.taille);
 
-    // a) Tête-à-tête (vérifié une fois par paire i < j).
+    // a) Tête-à-tête : celui qui booste face à celui qui ne booste pas gagne (même s'il est plus petit !) ;
+    // sinon la grosse saucisse élimine la petite (taille quasi égale = les deux meurent).
     for (let j = i + 1; j < w.e.length; j++) {
       const b = w.e[j];
       if (!b.vivant || b.inv > 0 || !b.pts.length) continue;
       const rb = rayonDe(b.taille);
       const lim = (ra + rb) * 0.84;
       if (dist2(ahx, ahy, b.pts[0][0], b.pts[0][1], w.W, w.H) <= lim * lim) {
-        // Règle validée : grosse saucisse vs petite -> la petite meurt ! Taille quasi égale -> les deux meurent.
-        if (a.taille > b.taille * (1 + REGLAGES.teteEgalite)) {
+        if (a.boost && !b.boost) {
+          battusPar.add(`${a.k}:${b.k}`);
+          if (!dejaMort.has(b.k)) { dejaMort.add(b.k); morts.push({ e: b, par: a.k, comment: 'boost' }); }
+        } else if (b.boost && !a.boost) {
+          battusPar.add(`${b.k}:${a.k}`);
+          if (!dejaMort.has(a.k)) { dejaMort.add(a.k); morts.push({ e: a, par: b.k, comment: 'boost' }); }
+        } else if (a.taille > b.taille * (1 + REGLAGES.teteEgalite)) {
           battusPar.add(`${a.k}:${b.k}`);
           if (!dejaMort.has(b.k)) { dejaMort.add(b.k); morts.push({ e: b, par: a.k, comment: 'tete' }); }
         } else if (b.taille > a.taille * (1 + REGLAGES.teteEgalite)) {
@@ -573,11 +689,11 @@ export function classementFinal(w) {
   });
 }
 
-// ---------------- Réseau (flux des saucisses + deltas de nourriture) ----------------
+// ---------------- Réseau (flux des saucisses + proies mobiles + deltas de nourriture) ----------------
 /** Échantillonne le corps d'une saucisse en coordonnées entières × 50 (précision 0,02 u, sans saccade). */
 function compresserCorps(pts) {
   if (!pts.length) return [];
-  const maxPts = 56;
+  const maxPts = 72;
   const out = [];
   if (pts.length <= maxPts) {
     for (let i = 0; i < pts.length; i++) out.push(Math.round(pts[i][0] * 50), Math.round(pts[i][1] * 50));
@@ -605,6 +721,13 @@ export function paquetMonde(w) {
       Math.round(e.inv * 10),
       compresserCorps(e.pts),
     ]),
+    p: (w.proies || []).map((pr) => [
+      pr.id,
+      Math.round(pr.x * 50),
+      Math.round(pr.y * 50),
+      Math.round(pr.ang * 100),
+      pr.fuit ? 1 : 0,
+    ]),
   };
 }
 
@@ -627,7 +750,7 @@ export function mondeDistant() {
   const fMap = new Map();
   let W = REGLAGES.W, H = REGLAGES.H, fv = -1, plein = 0, snaps = 0;
   let dernier = null, preced = null, recuA = 0, recuB = 0;
-  const w = { W, H, t: 0, e: [], f: [] };
+  const w = { W, H, t: 0, e: [], f: [], proies: [] };
 
   function syncF() { w.f = [...fMap.values()]; }
 
@@ -715,6 +838,19 @@ export function mondeDistant() {
       }
       return { k, vivant: !!viv, taille, ang, boost: !!boost, inv: inv10 / 10, pts };
     });
+    const pProies = preced && preced.p ? new Map(preced.p.map((x) => [x[0], x])) : null;
+    w.proies = (dernier.p || []).map((pr) => {
+      const [id, x50, y50, a100, fuit] = pr;
+      let x = x50 / 50, y = y50 / 50, ang = a100 / 100;
+      const prev = pProies && pProies.get(id);
+      if (prev && dist2(prev[1] / 50, prev[2] / 50, x, y, W, H) < 25) {
+        const ax = prev[1] / 50, ay = prev[2] / 50;
+        x = wrapX(ax + diffX(ax, x, W) * tLerp, W);
+        y = wrapY(ay + diffY(ay, y, H) * tLerp, H);
+        ang = prev[3] / 100 + diffAngle(prev[3] / 100, ang) * tLerp;
+      }
+      return { id, x, y, ang, fuit: !!fuit, r: 0.66, v: 14 };
+    });
     return w;
   }
 
@@ -724,7 +860,7 @@ export function mondeDistant() {
     recevoirNourriture,
     recevoirFlux,
     monde,
-    vider() { fMap.clear(); w.f = []; w.e = []; fv = -1; dernier = null; preced = null; },
+    vider() { fMap.clear(); w.f = []; w.e = []; w.proies = []; fv = -1; dernier = null; preced = null; },
     etat() { return { plein, snaps, fv, nbF: fMap.size }; },
   };
 }

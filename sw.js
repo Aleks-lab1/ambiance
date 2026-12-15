@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '70e62ceb15';
+const VERSION = 'f2b0347306';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-f6e0e58d0e';
@@ -88,7 +88,7 @@ const ASSETS = {
   "./js/games/front.js": "3df035a1b6f36dca",
   "./js/games/histoire.js": "4de4d8f4599c9aaa",
   "./js/games/imposteur.js": "7de9a41e59d384df",
-  "./js/games/index.js": "714ea3031e285c99",
+  "./js/games/index.js": "4675cf65c3caa899",
   "./js/games/loup.js": "f1ec6686a67d0a6c",
   "./js/games/morpion.js": "7a77bae85f0e8bac",
   "./js/games/motmystere.js": "534b72e052467292",
@@ -138,7 +138,7 @@ const ASSETS = {
   "./js/online/relay.js": "a3c4d0cab5f9f189",
   "./js/online/room.js": "b57a6622f9ce8186",
   "./js/online/save.js": "9895c36e88684304",
-  "./js/online/slither.js": "a184d8005e7ec21d",
+  "./js/online/slither.js": "a22a000704a2c47e",
   "./js/online/soiree.js": "cb8189a2fd841d01",
   "./js/online/telephone.js": "e4bd942591f6dcff",
   "./js/online/tour.js": "351b603b86d45d8c",
@@ -185,8 +185,8 @@ const ASSETS = {
   "./js/rangees.js": "f9d14c63f15fc181",
   "./js/sfx.js": "d27250b16342fe29",
   "./js/silent.js": "d978cd1bafa6259d",
-  "./js/slither-art.js": "f6ff1220e7169f71",
-  "./js/slither-core.js": "e4aa3cfed731aa90",
+  "./js/slither-art.js": "9f4df96d536a4dac",
+  "./js/slither-core.js": "0da2c3a41a8e98bd",
   "./js/sortable.js": "799fb7cf7b60bb01",
   "./js/store.js": "be89d60e533ce16d",
   "./js/themes.js": "81cac4d708be287a",
