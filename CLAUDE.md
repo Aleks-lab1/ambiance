@@ -436,6 +436,10 @@ export const monJeuOnline = {
   bonshommes de Dans la foule ; chacun **tape** le plus vite possible sur son téléphone (`{ type: 'tap', r, n }` : nombre de tapes
   de la manche, au plus 20 tapes/s comptées) ; taper avant « Partez ! » = faux départ (il repart 1,4 s en retard). Piste de 50 m,
   après le 1er arrivé les autres ont encore 10 s ; points 3-2-1 (rien pour qui n'a pas couru) ; 3 manches (réglable 1/3/5), podium.
+- **Diep.io** (`js/games/diep.js`, `js/online/diep.js`, `js/diep-core.js`, `js/diep-tanks.js`, `js/diep-art.js`, `js/diep-audio.js`,
+  décembre 2026 ; `docs/diep/SPEC.md`) : reproduction fidèle **solo** (`#/diep`) et **en ligne** (`tele: true`, Salon/TV Mode)
+  sans Boss IA. 49 classes de l'arbre + 5 spéciales Sandbox, 10 modes, bots IA sociaux, physique et champ de vision calibrés sur
+  le vrai jeu (1 gu = 50 du, frottement `0,9`/tick, dégâts au contact immédiat avant rebond), HUD authentique. Tests : `unit/diep.test.mjs`.
 
 ## Jeu du radeau en 3D (`js/radeau/`, page `#/radeau`) : en construction
 - But : recréer le jeu « Fart Together » (Steam) **sans rien inventer** : tout vient de `docs/fart-together/SPEC.md` (captures et
@@ -1725,6 +1729,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   retour, debout, clavier, fin). `unit/conquete.test.mjs` : la logique (traînée, boucle, coupe, retour, robots, reprise).
 - `tests/online/course.test.cjs` : La Grande Course (télé : faux départ, rythmes de tapes → classement, points, manche suivante,
   podium ; téléphones : bouton, faux départ, compteur, arrivée).
+- `tests/unit/diep.test.mjs` : Diep.io (49 classes de l'arbre + 5 Sandbox, courbe XP, dégâts/vitesse/cadence authentiques,
+  collision au contact sur les formes, évolutions Smasher/Spike/Predator, 10 modes, bots sociaux, snapshot réseau).
 - `tests/online/bonmot.test.cjs` : Le Bon Mot en ligne (saisie dans le cadre vue en direct, au début / à la fin / n'importe où /
   mélangé, mot refusé −3 s, tampon, BOUM, cœur brisé, temps qui raccourcit, thèmes, chaîne, seul, podium).
 - `tests/demo/` : pages de test avec faux joueurs (hors tests automatiques, voir `tests/demo/README.md`).

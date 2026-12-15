@@ -7,7 +7,7 @@ import {
 import {
   MODES, MODE_IDS,
   creerMonde, pas, gagnerXp, pointsLibres, monterStat, mettreEnFileStat, evoluerChar,
-  basculerDominator, actionSandbox, paquetMonde, paquetCarte, mondeDistant,
+  basculerDominator, actionSandbox, paquetMonde, paquetCarte, mondeDistant, bodyDmgDe, hpMaxDe, SHAPE_DEFS,
 } from '../../js/diep-core.js';
 
 let ok = 0;
@@ -208,6 +208,70 @@ test('Synchronisation réseau : paquetCarte + paquetMonde filtré par proximité
   assert.equal(dist.monde.mode, 'maze');
   assert.equal(dist.monde.murs.length, w.murs.length);
   assert.ok(dist.monde.tanks.length >= 2);
+});
+
+test('Collision volontaire char vs forme : dégâts immédiats au contact avant rebond', () => {
+  const w = creerMonde([{ pid: 'p1', nom: 'Ram' }], 0, { mode: 'ffa', seed: 12 });
+  const e = w.tanks[0];
+  e.invuln = 0;
+  const sq = w.shapes.find((s) => s.kind === 'square' && !s.dead);
+  assert.ok(sq);
+  sq.x = e.x + e.r + sq.r - 3;
+  sq.y = e.y;
+  sq.vx = 0; sq.vy = 0;
+  e.vx = 500; e.vy = 0;
+  pas(w, 0.01); // hors doDamageTick (w.hitAcc < 0.04) : le carré doit quand même prendre le coup et éclater
+  assert.equal(sq.dead, true);
+  assert.ok(e.xp >= SHAPE_DEFS.square.xp);
+
+  const tri = w.shapes.find((s) => s.kind === 'triangle' && !s.dead);
+  assert.ok(tri);
+  tri.x = e.x + e.r + tri.r - 4;
+  tri.y = e.y;
+  tri.vx = 0; tri.vy = 0;
+  e.vx = 450; e.vy = 0;
+  pas(w, 0.01);
+  assert.ok(tri.hp < SHAPE_DEFS.triangle.hp, `Triangle attendu endommagé immédiatement (${tri.hp})`);
+  for (let i = 0; i < 12 && !tri.dead; i++) {
+    e.vx = 450; e.vy = 0;
+    pas(w, 1 / 60);
+  }
+  assert.equal(tri.dead, true);
+});
+
+test('Équilibrage authentique Diep.io : Destroyer, Spread Shot, Smasher et Spike', () => {
+  assert.equal(TANKS.destroyer.barrels[0].reload, 4.0);
+  assert.ok(TANKS.destroyer.barrels[0].spd < TANKS.tank.barrels[0].spd);
+  assert.equal(TANKS.spread_shot.barrels[0].reload, 2.0);
+  assert.equal(TANKS.smasher.hpMult, 1.0);
+  assert.equal(TANKS.spike.hpMult, 1.0);
+
+  const wS = creerMonde([{ pid: 's1', nom: 'Smasher' }], 0, { mode: 'ffa', seed: 1 });
+  const sm = wS.tanks[0];
+  gagnerXp(wS, sm, XP_MAX);
+  evoluerChar(wS, sm, 'smasher');
+  for (let i = 0; i < 10; i++) { monterStat(wS, sm, 1); monterStat(wS, sm, 2); }
+  assert.equal(hpMaxDe(sm), 338);
+  const dmgSmasher = bodyDmgDe(sm);
+
+  const wK = creerMonde([{ pid: 'k1', nom: 'Spike' }], 0, { mode: 'ffa', seed: 2 });
+  const sp = wK.tanks[0];
+  gagnerXp(wK, sp, XP_MAX);
+  evoluerChar(wK, sp, 'smasher');
+  evoluerChar(wK, sp, 'spike');
+  for (let i = 0; i < 10; i++) { monterStat(wK, sp, 1); monterStat(wK, sp, 2); }
+  assert.equal(hpMaxDe(sp), 338);
+  assert.ok(bodyDmgDe(sp) > dmgSmasher);
+
+  const wB = creerMonde([{ pid: 'b1', nom: 'Basic' }], 0, { mode: 'ffa', seed: 3 });
+  const tb = wB.tanks[0]; tb.in.fire = true;
+  const wD = creerMonde([{ pid: 'd1', nom: 'Dest' }], 0, { mode: 'ffa', seed: 4 });
+  const td = wD.tanks[0]; gagnerXp(wD, td, XP_MAX); evoluerChar(wD, td, 'machine_gun'); evoluerChar(wD, td, 'destroyer'); td.in.fire = true;
+  pas(wB, 1 / 60); pas(wD, 1 / 60);
+  assert.ok(wB.bullets.length >= 1 && wD.bullets.length >= 1);
+  const spdB = Math.hypot(wB.bullets[0].vx, wB.bullets[0].vy);
+  const spdD = Math.hypot(wD.bullets[0].vx, wD.bullets[0].vy);
+  assert.ok(spdD < spdB, `Balle Destroyer (${spdD}) attendue plus lente que Basic (${spdB})`);
 });
 
 console.log(`Diep.io unitaires OK (${ok} tests)`);

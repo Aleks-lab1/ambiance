@@ -327,7 +327,7 @@ function dessinerViewport(ctx, w, vx, vy, vw, vh, viewer, titre, isDark, nowSec)
     camX = camTarget.x + (camTarget.predOff ? camTarget.predOff.x : 0);
     camY = camTarget.y + (camTarget.predOff ? camTarget.predOff.y : 0);
     const fov = champVueDe(camTarget);
-    const baseSpan = 1040 * fov;
+    const baseSpan = 1680 * fov;
     zoom = Math.max(vw, vh) / baseSpan;
   } else {
     zoom = Math.min((vw - 24) / w.W, (vh - 24) / w.H);
@@ -383,8 +383,8 @@ function dessinerViewport(ctx, w, vx, vy, vw, vh, viewer, titre, isDark, nowSec)
     ctx.fill();
   }
 
-  // Grille Diep.io
-  const step = 44;
+  // Grille Diep.io officielle (1 case = 50 du)
+  const step = 50;
   const x0 = Math.max(0, Math.floor((camX - vw / (2 * zoom)) / step) * step);
   const x1 = Math.min(w.W, Math.ceil((camX + vw / (2 * zoom)) / step) * step);
   const y0 = Math.max(0, Math.floor((camY - vh / (2 * zoom)) / step) * step);
@@ -782,7 +782,7 @@ export function creerRenduDiep(box, opts = {}) {
       const camX = camTarget.x + (camTarget.predOff ? camTarget.predOff.x : 0);
       const camY = camTarget.y + (camTarget.predOff ? camTarget.predOff.y : 0);
       const fov = champVueDe(camTarget);
-      const zoom = Math.max(r.width, r.height) / (1040 * fov);
+      const zoom = Math.max(r.width, r.height) / (1680 * fov);
       return {
         x: camX + (clientX - r.left - r.width / 2) / zoom,
         y: camY + (clientY - r.top - r.height / 2) / zoom,

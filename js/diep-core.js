@@ -115,7 +115,7 @@ const BOT_BUILDS = [
 // ---------- Formules officielles Diep.io ----------
 export function rayonChar(e) {
   const def = TANKS[e.tank] || TANKS.tank;
-  return REGLAGES.baseR * Math.pow(1.01, e.niv - 1) * (def.radiusScale || 1);
+  return REGLAGES.baseR * Math.pow(1.0051, e.niv - 1) * (def.radiusScale || 1);
 }
 
 export function hpMaxDe(e) {
@@ -135,13 +135,14 @@ export function bodyDmgDe(e) {
 export function vitesseDe(e) {
   const def = TANKS[e.tank] || TANKS.tank;
   if (def.immobile) return 0;
-  // Officiel : vitesse baisse légèrement en montant de niveau (niv. 1 agile, niv. 45 plus lourd)
-  return (255 + e.stats[7] * 24) * Math.pow(0.992, e.niv - 1) * (def.speedMult || 1);
+  // Officiel Motion Mechanics #1 (du/s, 1 case = 50 du) : 637.5 * 1.07^stat / 1.015^(niv-1)
+  return 637.5 * Math.pow(1.07, e.stats[7]) / Math.pow(1.015, e.niv - 1) * (def.speedMult || 1);
 }
 
 export function champVueDe(e) {
   const def = TANKS[e.tank] || TANKS.tank;
-  return (def.fov || 1) * Math.pow(1.006, e.niv - 1);
+  // Officiel : +0.5 % de champ de vision par niveau (+24.5 % au niv. 45)
+  return (def.fov || 1) * Math.pow(1.005, e.niv - 1);
 }
 
 export function scoreTxt(n) {
@@ -813,7 +814,7 @@ function compterDronesDe(w, ownerId) {
 
 function capDronesDe(e) {
   const def = TANKS[e.tank] || TANKS.tank;
-  if (def.necro) return 20 + e.stats[6] * 2;
+  if (def.necro) return 22 + e.stats[6] * 2;
   return def.droneCap || 0;
 }
 
@@ -826,24 +827,28 @@ function tirerCanon(w, e, bi, b) {
   const sx = e.x + cos * (b.l * R) + perpX * ((b.off || 0) * R);
   const sy = e.y + sin * (b.l * R) + perpY * ((b.off || 0) * R);
 
-  // Vitesse de balle officielle : toujours nettement plus rapide que le char + héritage de la composante avant !
-  const forwardVel = Math.max(0, e.vx * cos + e.vy * sin) * 0.35;
-  const bSpd = (430 + e.stats[3] * 62) * (b.spd || 1) + forwardVel;
+  // Vitesse de balle équilibrée (1 gu = 50 du) : 2 pts Vit.Balles ≈ vitesse max Tri-Angle
+  const baseSpd = 580 + e.stats[3] * 75;
+  const forwardVel = Math.max(0, e.vx * cos + e.vy * sin) * 0.25;
+  const bSpd = baseSpd * (b.spd || 1) + forwardVel;
   // Formules officielles Diep.io : Penetration = 8 + 6*stat (HP balle), Damage = 7 + 3*stat
-  const bPen = (8 + e.stats[4] * 6) * (b.pen || 1);
-  const bDmg = (7 + e.stats[5] * 3) * (b.dmg || 1);
+  const basePen = 8 + e.stats[4] * 6;
+  const baseDmg = 7 + e.stats[5] * 3;
+  const bPen = basePen * (b.pen || 1);
+  const bDmg = baseDmg * (b.dmg || 1);
   const bRad = Math.max(5.5, (b.size || (b.w * 0.48)) * R);
 
   const isDroneType = b.type === 'drone' || b.type === 'sunchip' || b.type === 'swarm' || b.type === 'minion';
   if (isDroneType) {
     const cap = b.max ? Math.min(b.max, capDronesDe(e) || b.max) : capDronesDe(e);
     if (cap > 0 && compterDronesDe(w, e.id) >= cap) return;
+    const dSpd = (640 + e.stats[3] * 78) * (b.spd || 1);
     w.drones.push({
       id: w.seq++, ownerId: e.id, team: e.team, closer: e.closer,
       kind: b.type, auto: !!b.auto,
-      x: sx, y: sy, vx: cos * bSpd * 0.55, vy: sin * bSpd * 0.55, a: ang,
-      r: bRad, hp: bPen * 1.35, maxHp: bPen * 1.35, dmg: bDmg * 0.9,
-      spd: bSpd * 0.65, life: b.type === 'swarm' ? (b.life || 4.0) : 999,
+      x: sx, y: sy, vx: cos * bSpd * 0.45, vy: sin * bSpd * 0.45, a: ang,
+      r: bRad, hp: bPen, maxHp: bPen, dmg: bDmg,
+      spd: dSpd, life: b.type === 'swarm' ? (b.life || 4.2) : 999,
       fireCd: 0.35, dead: false,
     });
   } else {
@@ -853,14 +858,15 @@ function tirerCanon(w, e, bi, b) {
       x: sx, y: sy, vx: cos * bSpd, vy: sin * bSpd, a: ang,
       r: bRad, hp: bPen, maxHp: bPen, dmg: bDmg,
       life: b.life || 3.0, maxLife: b.life || 3.0,
-      subCd: 0.14, spin: 0, ownerSpd: bSpd, ownerPen: bPen, ownerDmg: bDmg, dead: false,
+      subCd: 0.14, spin: 0, baseSpd, basePen, baseDmg, dead: false,
     });
   }
 
-  const rec = (b.recoil || 0) * 58 * (TANKS[e.tank].kbResist != null ? TANKS[e.tank].kbResist : 1);
-  if (!TANKS[e.tank].immobile && rec > 0) {
-    e.vx -= cos * rec;
-    e.vy -= sin * rec;
+  // Recul officiel Motion Mechanics #2 : Basic = 20 du (0.4 gu), friction 2.634/s
+  const recDisp = (b.recoil || 0) * 20 * (TANKS[e.tank].kbResist != null ? TANKS[e.tank].kbResist : 1);
+  if (!TANKS[e.tank].immobile && recDisp > 0) {
+    e.vx -= cos * recDisp * 2.634;
+    e.vy -= sin * recDisp * 2.634;
   }
   e.recoil[bi] = 1;
   e.stillT = 0;
@@ -877,15 +883,15 @@ function tirerTourelle(w, e, ti, tDef, tState) {
   const R = e.r;
   const sx = bx + Math.cos(ang) * (tDef.l * R * 0.72);
   const sy = by + Math.sin(ang) * (tDef.l * R * 0.72);
-  const bSpd = (430 + e.stats[3] * 58) * (tDef.spd || 1);
-  const bPen = (8 + e.stats[4] * 6) * (tDef.pen || 0.7);
-  const bDmg = (7 + e.stats[5] * 3) * (tDef.dmg || 0.65);
-  const bRad = Math.max(5.5, (tDef.size || 0.42) * R * 0.65);
+  const bSpd = (580 + e.stats[3] * 75) * (tDef.spd || 1);
+  const bPen = (8 + e.stats[4] * 6) * (tDef.pen || 1);
+  const bDmg = (7 + e.stats[5] * 3) * (tDef.dmg || 0.3);
+  const bRad = Math.max(5.5, (tDef.size || 0.42) * R * 0.62);
 
   w.bullets.push({
     id: w.seq++, ownerId: e.id, team: e.team, closer: e.closer, kind: 'bullet',
     x: sx, y: sy, vx: Math.cos(ang) * bSpd, vy: Math.sin(ang) * bSpd, a: ang,
-    r: bRad, hp: bPen, maxHp: bPen, dmg: bDmg, life: 2.3, maxLife: 2.3, dead: false,
+    r: bRad, hp: bPen, maxHp: bPen, dmg: bDmg, life: 2.6, maxLife: 2.6, dead: false,
   });
   tState.recoil = 1;
 }
@@ -963,7 +969,7 @@ function majBotSocialEtDecision(w, e, dt) {
     if (o === e || !o.vivant || o.closer || o.dominator) continue;
     if (sontAllies(e, o) || o.alpha < 0.25) continue;
     const d2 = hypot2(o.x - e.x, o.y - e.y);
-    if (d2 > 820 * 820) continue;
+    if (d2 > 1050 * 1050) continue;
     const d = Math.sqrt(d2);
 
     const lien = ia.allies.get(o.id);
@@ -1110,13 +1116,13 @@ function majBotSocialEtDecision(w, e, dt) {
   const isDrone = def.droneCap > 0 && def.barrels.some((b) => b.type === 'drone' || b.type === 'sunchip' || b.type === 'minion');
 
   let targetX = null, targetY = null, wantFire = false, isEnemy = false;
-  if (plusProcheEnnemi && distEnnemi < (isRam ? 560 : 660)) {
+  if (plusProcheEnnemi && distEnnemi < (isRam ? 780 : 920)) {
     targetX = plusProcheEnnemi.x + plusProcheEnnemi.vx * 0.25;
     targetY = plusProcheEnnemi.y + plusProcheEnnemi.vy * 0.25;
     wantFire = true; isEnemy = true;
   } else if (w.mode === 'domination') {
     const dom = w.tanks.find((t) => t.dominator && t.team !== e.team);
-    if (dom) { targetX = dom.x; targetY = dom.y; wantFire = hypot2(dom.x - e.x, dom.y - e.y) < 560 * 560; }
+    if (dom) { targetX = dom.x; targetY = dom.y; wantFire = hypot2(dom.x - e.x, dom.y - e.y) < 820 * 820; }
   } else if (w.mode === 'mothership') {
     const ms = w.tanks.find((t) => t.mothership && t.vivant && t.team !== e.team);
     if (ms && e.niv >= 18) { targetX = ms.x; targetY = ms.y; wantFire = hypot2(ms.x - e.x, ms.y - e.y) < 620 * 620; }
@@ -1476,9 +1482,9 @@ export function pas(w, dt = REGLAGES.pas) {
     const iy = e.pilotingDom ? 0 : clamp(e.in.iy || 0, -1, 1);
     const m = Math.hypot(ix, iy);
     const ax = m > 1 ? ix / m : ix, ay = m > 1 ? iy / m : iy;
-    e.vx += ax * spd * 6.5 * dt;
-    e.vy += ay * spd * 6.5 * dt;
-    const drag = Math.exp(-6.5 * dt);
+    e.vx += ax * spd * 2.634 * dt;
+    e.vy += ay * spd * 2.634 * dt;
+    const drag = Math.exp(-2.634 * dt);
     e.vx *= drag; e.vy *= drag;
     e.x += e.vx * dt; e.y += e.vy * dt;
 
@@ -1516,8 +1522,8 @@ export function pas(w, dt = REGLAGES.pas) {
     }
 
     if (def.predatorZoom) {
-      const tx = e.in.repel ? Math.cos(e.a) * 420 : 0;
-      const ty = e.in.repel ? Math.sin(e.a) * 420 : 0;
+      const tx = e.in.repel ? Math.cos(e.a) * 620 : 0;
+      const ty = e.in.repel ? Math.sin(e.a) * 620 : 0;
       e.predOff.x += (tx - e.predOff.x) * Math.min(1, dt * 6);
       e.predOff.y += (ty - e.predOff.y) * Math.min(1, dt * 6);
     } else {
@@ -1589,50 +1595,61 @@ export function pas(w, dt = REGLAGES.pas) {
     if (b.life <= 0 || b.hp <= 0) { b.dead = true; continue; }
 
     if (b.kind === 'trap') {
-      const f = Math.exp(-3.4 * dt);
+      const f = Math.exp(-6.2 * dt);
       b.vx *= f; b.vy *= f;
     } else if (b.kind === 'skimmer') {
       b.spin += dt * 7.5;
       b.subCd -= dt;
       if (b.subCd <= 0) {
         b.subCd = 0.14;
+        const sSpd = (b.baseSpd || 580) * 0.9;
+        const sPen = (b.basePen || 8) * 0.4;
+        const sDmg = (b.baseDmg || 7) * 0.6;
         for (const sgn of [-1, 1]) {
           const sa = b.spin + (sgn < 0 ? 0 : Math.PI);
           newBullets.push({
             id: w.seq++, ownerId: b.ownerId, team: b.team, closer: b.closer, kind: 'bullet',
             x: b.x + Math.cos(sa) * b.r, y: b.y + Math.sin(sa) * b.r,
-            vx: Math.cos(sa) * (b.ownerSpd * 0.9), vy: Math.sin(sa) * (b.ownerSpd * 0.9),
-            a: sa, r: Math.max(5, b.r * 0.42), hp: b.ownerPen * 0.25, maxHp: b.ownerPen * 0.25, dmg: b.ownerDmg * 0.24, life: 0.75, maxLife: 0.75, dead: false,
+            vx: Math.cos(sa) * sSpd, vy: Math.sin(sa) * sSpd,
+            a: sa, r: Math.max(5, b.r * 0.42), hp: sPen, maxHp: sPen, dmg: sDmg, life: 0.75, maxLife: 0.75, dead: false,
           });
         }
       }
     } else if (b.kind === 'rocketeer') {
-      b.vx += Math.cos(b.a) * 440 * dt;
-      b.vy += Math.sin(b.a) * 440 * dt;
+      const fr = Math.exp(-1.8 * dt);
+      b.vx = b.vx * fr + Math.cos(b.a) * 1150 * dt;
+      b.vy = b.vy * fr + Math.sin(b.a) * 1150 * dt;
       b.subCd -= dt;
       if (b.subCd <= 0) {
         b.subCd = 0.08;
+        const rSpd = (b.baseSpd || 580) * 1.5;
+        const rPen = (b.basePen || 8) * 0.3;
+        const rDmg = (b.baseDmg || 7) * 0.6;
         const ba = b.a + Math.PI + (w.rng() - 0.5) * 0.28;
         newBullets.push({
           id: w.seq++, ownerId: b.ownerId, team: b.team, closer: b.closer, kind: 'bullet',
           x: b.x + Math.cos(ba) * b.r, y: b.y + Math.sin(ba) * b.r,
-          vx: Math.cos(ba) * (b.ownerSpd * 0.95), vy: Math.sin(ba) * (b.ownerSpd * 0.95),
-          a: ba, r: Math.max(5, b.r * 0.38), hp: b.ownerPen * 0.2, maxHp: b.ownerPen * 0.2, dmg: b.ownerDmg * 0.2, life: 0.65, maxLife: 0.65, dead: false,
+          vx: Math.cos(ba) * rSpd, vy: Math.sin(ba) * rSpd,
+          a: ba, r: Math.max(5, b.r * 0.38), hp: rPen, maxHp: rPen, dmg: rDmg, life: 0.65, maxLife: 0.65, dead: false,
         });
       }
     } else if (b.kind === 'glider') {
-      b.vx += Math.cos(b.a) * 360 * dt;
-      b.vy += Math.sin(b.a) * 360 * dt;
+      const fg = Math.exp(-1.5 * dt);
+      b.vx = b.vx * fg + Math.cos(b.a) * 850 * dt;
+      b.vy = b.vy * fg + Math.sin(b.a) * 850 * dt;
       b.subCd -= dt;
       if (b.subCd <= 0) {
         b.subCd = 0.12;
+        const gSpd = (b.baseSpd || 580) * 0.5;
+        const gPen = (b.basePen || 8) * 0.6;
+        const gDmg = (b.baseDmg || 7) * 0.6;
         for (const off of [2.45, -2.45]) {
           const ba = b.a + off;
           newBullets.push({
             id: w.seq++, ownerId: b.ownerId, team: b.team, closer: b.closer, kind: 'bullet',
             x: b.x + Math.cos(ba) * b.r, y: b.y + Math.sin(ba) * b.r,
-            vx: Math.cos(ba) * (b.ownerSpd * 0.85), vy: Math.sin(ba) * (b.ownerSpd * 0.85),
-            a: ba, r: Math.max(5, b.r * 0.36), hp: b.ownerPen * 0.22, maxHp: b.ownerPen * 0.22, dmg: b.ownerDmg * 0.22, life: 0.72, maxLife: 0.72, dead: false,
+            vx: Math.cos(ba) * gSpd, vy: Math.sin(ba) * gSpd,
+            a: ba, r: Math.max(5, b.r * 0.36), hp: gPen, maxHp: gPen, dmg: gDmg, life: 0.72, maxLife: 0.72, dead: false,
           });
         }
       }
@@ -1692,8 +1709,9 @@ export function pas(w, dt = REGLAGES.pas) {
         const dd = hypot2(o.x - d.x, o.y - d.y);
         if (dd < bd) { bd = dd; cible = o; }
       }
-      if (!cible && (d.auto || d.kind === 'swarm')) {
-        const near = w._gShapes.query(d.x, d.y, 480, w._qBuf);
+      if (!cible) {
+        const range = (d.auto || d.kind === 'swarm') ? 480 : 340;
+        const near = w._gShapes.query(d.x, d.y, range, w._qBuf);
         for (let k = 0; k < near.length; k++) {
           const s = near[k];
           if (s.dead) continue;
@@ -1713,21 +1731,24 @@ export function pas(w, dt = REGLAGES.pas) {
     if (d.kind === 'minion') {
       d.a = Math.atan2(dy, dx);
       const pull = dist > 110 ? 1 : dist < 70 ? -0.4 : 0.2;
-      d.vx += (dx / dist) * d.spd * 4.5 * pull * dt;
-      d.vy += (dy / dist) * d.spd * 4.5 * pull * dt;
+      d.vx += (dx / dist) * d.spd * 4.0 * pull * dt;
+      d.vy += (dy / dist) * d.spd * 4.0 * pull * dt;
       d.fireCd -= dt;
       if (d.fireCd <= 0 && (controlled || dist < 440)) {
-        d.fireCd = Math.max(0.24, 0.58 * Math.pow(0.914, own.stats[6]));
+        d.fireCd = Math.max(0.18, 0.60 * Math.pow(0.914, own.stats[6]));
+        const mSpd = (580 + own.stats[3] * 75) * 0.8;
+        const mPen = (8 + own.stats[4] * 6) * 0.4;
+        const mDmg = (7 + own.stats[5] * 3) * 0.4;
         w.bullets.push({
           id: w.seq++, ownerId: own.id, team: own.team, closer: own.closer, kind: 'bullet',
           x: d.x + Math.cos(d.a) * (d.r * 1.4), y: d.y + Math.sin(d.a) * (d.r * 1.4),
-          vx: Math.cos(d.a) * (410 + own.stats[3] * 50), vy: Math.sin(d.a) * (410 + own.stats[3] * 50),
-          a: d.a, r: 7, hp: 8 + own.stats[4] * 5, maxHp: 8 + own.stats[4] * 5, dmg: 6 + own.stats[5] * 2.5, life: 1.5, maxLife: 1.5, dead: false,
+          vx: Math.cos(d.a) * mSpd, vy: Math.sin(d.a) * mSpd,
+          a: d.a, r: 7, hp: mPen, maxHp: mPen, dmg: mDmg, life: 1.5, maxLife: 1.5, dead: false,
         });
       }
     } else {
-      d.vx += (dx / dist) * d.spd * 5.2 * dt;
-      d.vy += (dy / dist) * d.spd * 5.2 * dt;
+      d.vx += (dx / dist) * d.spd * 4.0 * dt;
+      d.vy += (dy / dist) * d.spd * 4.0 * dt;
       d.a = Math.atan2(d.vy, d.vx);
     }
 
@@ -1958,7 +1979,7 @@ export function pas(w, dt = REGLAGES.pas) {
     }
   }
 
-  // 6e. Chars vs Formes (séparation continue + dégâts 25 Hz + conversion Necromancer)
+  // 6e. Chars vs Formes (dégâts immédiats au contact / hitTick avant rebond + séparation douce)
   for (let i = 0; i < w.tanks.length; i++) {
     const e = w.tanks[i];
     if (!e.vivant) continue;
@@ -1978,11 +1999,9 @@ export function pas(w, dt = REGLAGES.pas) {
         }
         const d = Math.sqrt(d2) || 1;
         const nx = dx / d, ny = dy / d;
-        const sep = (rr - d) * 0.52;
-        if (!TANKS[e.tank].immobile) { e.x += nx * sep; e.y += ny * sep; }
-        s.x -= nx * sep; s.y -= ny * sep;
-        s.vx -= nx * 180; s.vy -= ny * 180;
-        if (doDamageTick) {
+        const canHit = (w.t - (s._hitT ?? -1)) >= (REGLAGES.hitTick - 1e-4);
+        if (canHit) {
+          s._hitT = w.t;
           const eBody = bodyDmgDe(e);
           const dToS = degatsPartiels(eBody, e.hp, s.dmg);
           const dToE = degatsPartiels(s.dmg, s.hp, eBody);
@@ -1993,13 +2012,19 @@ export function pas(w, dt = REGLAGES.pas) {
             pushFx(w, s.x, s.y, SHAPE_DEFS[s.kind].color, s.r);
             gagnerXp(w, e, s.xp);
             if (!e.bot) pushSfx(w, 'pop', s.x, s.y, s.r);
+            continue;
           }
+          s.vx -= nx * 110; s.vy -= ny * 110;
+          if (!TANKS[e.tank].immobile) { e.vx += nx * 50; e.vy += ny * 50; }
         }
+        const sep = (rr - d) * 0.12;
+        if (!TANKS[e.tank].immobile) { e.x += nx * sep; e.y += ny * sep; }
+        s.x -= nx * sep; s.y -= ny * sep;
       }
     }
   }
 
-  // 6f. Chars vs Chars (séparation + rebond + dégâts 25 Hz avec ×1.5 officiel)
+  // 6f. Chars vs Chars (séparation douce + dégâts 25 Hz avec ×1.5 officiel puis rebond)
   for (let i = 0; i < w.tanks.length; i++) {
     const a = w.tanks[i];
     if (!a.vivant) continue;
@@ -2011,20 +2036,24 @@ export function pas(w, dt = REGLAGES.pas) {
       if (d2 < rr * rr) {
         const d = Math.sqrt(d2) || 1;
         const nx = dx / d, ny = dy / d;
-        const sep = (rr - d) * 0.55;
-        if (!TANKS[a.tank].immobile) { a.x -= nx * sep; a.y -= ny * sep; }
-        if (!TANKS[b.tank].immobile) { b.x += nx * sep; b.y += ny * sep; }
         if (!sontAllies(a, b) && doDamageTick) {
-          const kbA = (TANKS[a.tank].kbResist != null ? TANKS[a.tank].kbResist : 1) * 260;
-          const kbB = (TANKS[b.tank].kbResist != null ? TANKS[b.tank].kbResist : 1) * 260;
-          if (!TANKS[a.tank].immobile) { a.vx -= nx * kbA; a.vy -= ny * kbA; }
-          if (!TANKS[b.tank].immobile) { b.vx += nx * kbB; b.vy += ny * kbB; }
           const mult = (a.mothership && b.mothership) ? 5.5 : 1.5;
           const dmgA = bodyDmgDe(a) * mult, dmgB = bodyDmgDe(b) * mult;
           const hitB = degatsPartiels(dmgA, a.hp, dmgB);
           const hitA = degatsPartiels(dmgB, b.hp, dmgA);
           infligerDegatsChar(w, b, hitB, a.id);
           infligerDegatsChar(w, a, hitA, b.id);
+          const kbA = (TANKS[a.tank].kbResist != null ? TANKS[a.tank].kbResist : 1) * 180;
+          const kbB = (TANKS[b.tank].kbResist != null ? TANKS[b.tank].kbResist : 1) * 180;
+          if (!TANKS[a.tank].immobile) { a.vx -= nx * kbA; a.vy -= ny * kbA; }
+          if (!TANKS[b.tank].immobile) { b.vx += nx * kbB; b.vy += ny * kbB; }
+          const sepHit = (rr - d) * 0.45;
+          if (!TANKS[a.tank].immobile) { a.x -= nx * sepHit; a.y -= ny * sepHit; }
+          if (!TANKS[b.tank].immobile) { b.x += nx * sepHit; b.y += ny * sepHit; }
+        } else {
+          const sep = (rr - d) * 0.18;
+          if (!TANKS[a.tank].immobile) { a.x -= nx * sep; a.y -= ny * sep; }
+          if (!TANKS[b.tank].immobile) { b.x += nx * sep; b.y += ny * sep; }
         }
       }
     }
@@ -2048,9 +2077,9 @@ function compacter(arr) {
 }
 
 function convertirCarreNecro(w, own, s) {
-  const bSpd = (380 + own.stats[3] * 48) * 0.68;
-  const bPen = (8 + own.stats[4] * 6) * 1.45;
-  const bDmg = (7 + own.stats[5] * 3) * 0.88;
+  const bSpd = (640 + own.stats[3] * 78) * 0.78;
+  const bPen = (8 + own.stats[4] * 6) * 2.0;
+  const bDmg = (7 + own.stats[5] * 3) * 1.68;
   w.drones.push({
     id: w.seq++, ownerId: own.id, team: own.team, closer: false,
     kind: 'sunchip', auto: false,
@@ -2089,7 +2118,7 @@ export function classementFinal(w) {
 export function paquetMonde(w, focusTank = null) {
   const fx = focusTank ? focusTank.x : null;
   const fy = focusTank ? focusTank.y : null;
-  const maxD2 = focusTank ? 2200 * 2200 : Infinity;
+  const maxD2 = focusTank ? 2800 * 2800 : Infinity;
   const keep = (x, y) => fx == null || hypot2(x - fx, y - fy) <= maxD2;
 
   return {

@@ -1,6 +1,6 @@
 # Diep.io : règles validées (15 décembre 2026)
 
-Reproduction complète de **Diep.io** intégrée dans Ambiance : les 49 classes de l'arbre complet (+ 5 classes spéciales Sandbox), les 10 modes de jeu, les 5 Boss IA, le Pentagon Nest, les Polygones verts, les Arena Closers et des bots IA au comportement humain.
+Reproduction complète de **Diep.io** intégrée dans Ambiance : les 49 classes de l'arbre complet (+ 5 classes spéciales Sandbox), les 10 modes de jeu, le Pentagon Nest, les Polygones verts, les Arena Closers et des bots IA au comportement humain.
 
 ## Réponses de l'utilisateur
 | Question | Réponse |
@@ -8,7 +8,7 @@ Reproduction complète de **Diep.io** intégrée dans Ambiance : les 49 classes 
 | Où jouer | **Local solo** (contre des bots), **Online** (chacun sur son écran) et **TV Mode** (`tele: true`, `minPlayers: 1`) |
 | Style visuel | **Fidèle à Diep.io** : grille claire gris/blanc (ou sombre selon le thème Ambiance), formes géométriques nettes aux contours foncés épais (carrés jaunes, triangles rouges, pentagones bleus, alpha pentagones, crashers roses), chars vectoriels ultra-lisibles |
 | Modes de jeu (10) | **FFA**, **2 Teams**, **4 Teams**, **Domination**, **Tag**, **Maze**, **Survival**, **Sandbox**, **Mothership**, **Breakout** |
-| Classes & entités | **L'intégrale absolue** : les 49 classes de l'arbre complet (niv. 1 → 15 → 30 → 45, `Glider` inclus) + classes spéciales Sandbox (`Arena Closer`, `Dominator` Destroyer/Gunner/Trapper, `Mothership`) + Pentagon Nest (Pentagones, Alpha Pentagons, Crashers roses) + **5 Boss IA** (Guardian, Summoner, Fallen Booster, Fallen Overlord, Defender) + **Polygones verts** rares + **Arena Closers** de fin de partie |
+| Classes & entités | **L'intégrale absolue** : les 49 classes de l'arbre complet (niv. 1 → 15 → 30 → 45, `Glider` inclus) + classes spéciales Sandbox (`Arena Closer`, `Dominator` Destroyer/Gunner/Trapper, `Mothership`) + Pentagon Nest (Pentagones, Alpha Pentagons, Crashers roses) + **Polygones verts** rares + **Arena Closers** de fin de partie |
 | TV Mode | **Écran partagé (split-screen) jusqu'à 4 joueurs** (4e case = mini-carte/classement à 3 joueurs) pour préserver le zoom Sniper/Predator et l'invisibilité, puis **vue entière** à 5+ joueurs ; téléphones = manette plein écran double-stick + panneau stats/évolutions |
 | Commandes | **PC** : contrôles natifs Diep.io (`ZQSD`/`WASD`/flèches, souris, clic gauche tir, clic droit Repel/Zoom Predator, `E` Auto-Fire, `C` Auto-Spin, `1`–`8` / `M+1..8` stats, `H` prendre un Dominator, `K`/`\`/`;`/`O` Sandbox)<br>**Téléphone (paysage)** : double-stick naturel (gauche = déplacement, droite = visée + tir) + bouton Repel/Zoom + Auto-Fire / Auto-Spin + tiroir Stats/Évolutions + barre Sandbox tactile |
 | Progression XP | **×1 exact Diep.io par défaut**, avec choix **×2** et **×4** dans les réglages (accélération native en Survival/Tag, montée instantanée `K` en Sandbox) |
@@ -17,11 +17,11 @@ Reproduction complète de **Diep.io** intégrée dans Ambiance : les 49 classes 
 | Langue | **Noms officiels Diep.io** pour les classes et les 10 modes ; interface, noms des 8 stats et règles en **français** |
 | Équipes en multijoueur | Réglage rapide **Équilibrer les équipes** (défaut) ou **Tous ensemble** (coop contre les bots) |
 | Fin de partie & respawn | Modes ouverts : **sans limite par défaut** (bouton « Terminer » + record solo), chrono (`5`/`10`/`15 min`) ou score cible (`50k`/`100k`/`250k`) optionnels ; modes à objectif : victoire auto → Arena Closers → Podium Ambiance. Réapparition à **la moitié du niveau atteint** (plafonné niv. 22) + invincibilité au spawn (15 s tant qu'on ne bouge/tire pas) |
-| Audio & haptique | Sons synthétiques discrets et percutants (tirs selon calibre, pop polygones, level-up, évolution, kill, alertes Boss/Dominator) + légères vibrations téléphone, liés au réglage son d'Ambiance |
+| Audio & haptique | Sons synthétiques discrets et percutants (tirs selon calibre, pop polygones, level-up, évolution, kill, alertes Dominator/Mothership) + légères vibrations téléphone, liés au réglage son d'Ambiance |
 
 ## Architecture technique
-- `js/diep-tanks.js` : catalogue des 49 classes de l'arbre, 5 classes spéciales Sandbox et 5 Boss IA (géométrie des canons, stats de projectiles/drones/trappes/auto-tourelles, recul, FoV, invisibilité, évolutions).
-- `js/diep-core.js` : moteur sans DOM à pas fixe 60 Hz (physique, 10 modes, labyrinthe Maze, grille Breakout, bases + Base Drones, Pentagon Nest, Boss IA, Polygones verts, Arena Closers, bots humains avec détection de gestes du canon, snapshots réseau `mondeDistant`).
+- `js/diep-tanks.js` : catalogue des 49 classes de l'arbre et des 5 classes spéciales Sandbox (géométrie des canons, multiplicateurs officiels de dégâts/pénétration/vitesse/cadence/trappes/drones/auto-tourelles, recul, FoV, invisibilité, évolutions).
+- `js/diep-core.js` : moteur sans DOM à pas fixe 60 Hz (physique et frottements calibrés sur Diep.io, dégâts immédiats au contact sur les formes avant rebond, 10 modes, labyrinthe Maze, grille Breakout, bases + Base Drones, Pentagon Nest, Polygones verts, Arena Closers, bots humains avec détection de gestes du canon, snapshots réseau `mondeDistant`).
 - `js/diep-art.js` : rendu Canvas 2D fidèle (caméra solo/Online, split-screen TV 1–4 joueurs + vue globale 5+, aperçus de chars pour les cartes d'évolution, mini-carte, flèche du leader, effets sonores Web Audio `diepSfx`).
 - `js/online/diep.js` : module en ligne et TV Mode (`tele: true`, `minPlayers: 1`), manette plein écran double-stick, contrôles PC, HUD stats/évolutions/Sandbox.
 - `js/games/diep.js` : écran Local solo (réglages, record personnel, jeu local via le même module).
