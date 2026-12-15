@@ -18,9 +18,11 @@ import { pack, unpack, shiftTimes, saveHost, loadHost, clearHost, saveSeat, load
 import { sfx, buzz } from '../sfx.js';
 import { createTvUi } from './tv.js';
 import { isSilent, setSilent, hiddenOnlineWhenSilent } from '../silent.js';
-import { lirePerso, nettoyerPerso, creerPerso, clePerso, chargerPieces } from '../perso.js';
+import { creerPerso, clePerso, chargerPieces, lirePerso, nettoyerPerso } from '../perso.js';
 import { creerPlace } from '../perso-place.js';
 import { nouvelOrdre } from '../balade.js';
+import { creerMenuDiep } from './diep.js';
+import { BOTS_DEFAUT } from '../diep-core.js';
 
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
 const makeCode = () => Array.from({ length: 4 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join('');
@@ -1728,6 +1730,33 @@ export function start(ctx) {
     sfx.unlock(); sfx.pop();
     // Chez le chef, le jeu ouvert devient le jeu choisi (barre du bas, « prochain jeu » à la télé).
     if (lobby.lead && lobbyPick !== g.id) { lobbyPick = g.id; send({ type: 'lobby:pick', game: g.id }); }
+    if (g.id === 'diep') {
+      if (fiche) fermerFiche(true);
+      const m = metaOf(g);
+      const mod = onlineGame('diep');
+      const st = lobbySettings.diep || (lobbySettings.diep = { ...mod.defaults });
+      const votes = h('span', { class: 'sal-votes' });
+      const votesLine = h('div', { class: 'sal-fiche-votes dp-menu-votes hidden' }, h('span', null, '🗳️ Demandé par'), votes);
+      const note = h('p', { class: 'sal-fiche-note dp-menu-desc hidden' });
+      const act = h('div', { class: 'dp-menu-sub-row' });
+      const menu = creerMenuDiep({
+        mode: st.mode,
+        meta: m,
+        onBack: () => fermerFiche(),
+        onMode: (modeObj) => {
+          if (!lobby || !lobby.lead) return;
+          st.mode = modeObj.id;
+          if (modeObj.id === 'sandbox') st.bots = 0;
+          else if (st.bots === 0) st.bots = BOTS_DEFAUT;
+        },
+        centerSlot: act,
+        subSlot: h('div', { class: 'col', style: 'align-items:center;gap:6px;' }, note, votesLine),
+      });
+      document.body.append(menu.el);
+      fiche = { custom: true, g, el: menu.el, destroy: menu.destroy, setMode: menu.setMode, votes, votesLine, note, act, tiles: [], cle: '' };
+      updatePicker();
+      return;
+    }
     const precedente = fiche;
     const vue = ficheSalon(g);
     montrerFiche(vue, el, precedente);
@@ -1738,6 +1767,7 @@ export function start(ctx) {
     if (!fiche || (!vite && occupe())) return;
     const f = fiche;
     fiche = null;
+    if (f.custom) { f.destroy(); f.el.remove(); return; }
     cacherFiche(f, body || document.body, null, vite || !body || !body.isConnected);
   }
   function ficheSalon(g) {
@@ -1756,7 +1786,7 @@ export function start(ctx) {
     const votesLine = h('div', { class: 'sal-fiche-votes hidden' }, h('span', null, '🗳️ Demandé par'), votes);
     const note = h('p', { class: 'sal-fiche-note hidden' });
     const act = h('div', { class: 'col sal-fiche-act' });
-    const vue = ficheVue({ id: m.id, name: g.name, colors: m.colors, desc: m.desc || g.short, rules: m.rules, emoji: g.emoji }, {
+    const vue = ficheVue({ id: m.id, name: g.name, colors: m.colors, desc: m.desc || g.short, rules: m.rules, emoji: m.emoji }, {
       fermer: () => fermerFiche(),
       faits: [
         specialTele(g) ? '📺 Spécial télé' : null,
@@ -1795,15 +1825,27 @@ export function start(ctx) {
     setText(f.note, notes.join(' '));
     f.note.classList.toggle('hidden', !notes.length);
     if (s.lead) {
-      f.act.replaceChildren(
-        h('button', { class: 'btn btn-big btn-block loc-play', disabled: tooFew, onclick: () => { lobbyPick = g.id; sfx.go(); launch(); } }, `▶ Lancer ${g.name}`),
-        h('button', { class: 'btn btn-soft btn-block', onclick: () => { lobbyPick = g.id; openSettings(); } }, '⚙️ Réglages du jeu'));
+      if (f.custom) {
+        f.act.replaceChildren(
+          h('button', { class: 'dp-menu-go btn-big', disabled: tooFew, onclick: () => { lobbyPick = g.id; sfx.go(); launch(); } }, `▶ Lancer ${g.name}`),
+          h('button', { class: 'dp-menu-pill', onclick: () => { lobbyPick = g.id; openSettings(); } }, '⚙️ Options'));
+      } else {
+        f.act.replaceChildren(
+          h('button', { class: 'btn btn-big btn-block loc-play', disabled: tooFew, onclick: () => { lobbyPick = g.id; sfx.go(); launch(); } }, `▶ Lancer ${g.name}`),
+          h('button', { class: 'btn btn-soft btn-block', onclick: () => { lobbyPick = g.id; openSettings(); } }, '⚙️ Réglages du jeu'));
+      }
     } else {
       // Vote (toucher encore = retirer son vote).
       const voter = () => { send({ type: 'lobby:vote', game: g.id }); sfx.pop(); buzz(15); };
-      f.act.replaceChildren(...(voted
-        ? [h('p', { class: 'sal-fiche-ok' }, '✅ Tu as voté pour ce jeu'), h('button', { class: 'btn btn-soft btn-block', onclick: voter }, 'Retirer mon vote')]
-        : [h('button', { class: 'btn btn-big btn-block loc-play', onclick: voter }, '🗳️ Voter pour ce jeu')]));
+      if (f.custom) {
+        f.act.replaceChildren(...(voted
+          ? [h('span', { class: 'dp-menu-desc' }, '✅ Tu as voté pour ce jeu'), h('button', { class: 'dp-menu-pill', onclick: voter }, 'Retirer mon vote')]
+          : [h('button', { class: 'dp-menu-go btn-big', onclick: voter }, '🗳️ Voter pour ce jeu')]));
+      } else {
+        f.act.replaceChildren(...(voted
+          ? [h('p', { class: 'sal-fiche-ok' }, '✅ Tu as voté pour ce jeu'), h('button', { class: 'btn btn-soft btn-block', onclick: voter }, 'Retirer mon vote')]
+          : [h('button', { class: 'btn btn-big btn-block loc-play', onclick: voter }, '🗳️ Voter pour ce jeu')]));
+      }
     }
   }
 
@@ -1829,6 +1871,7 @@ export function start(ctx) {
         h('p', { class: 'muted small' }, `Minimum ${mod.minPlayers} joueurs connectés.`)),
       actions: [{ label: 'Fermer', value: false }, { label: `▶ Lancer`, value: true, primary: true }],
     });
+    if (fiche && fiche.setMode && st.mode) fiche.setMode(st.mode);
     if (ok) launch(true);
   }
 

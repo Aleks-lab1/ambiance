@@ -1,15 +1,12 @@
 // Diep.io en Local solo : vrai menu Diep.io (arène vivante en arrière-plan, rangée des 10 modes colorés en haut,
 // titre diep.io, pseudo + Jouer, modale Options, bouton Jouer en ligne et règles Info repliées).
-import { h, topbar, confirmBox, copyView, modal, setText, seg } from '../ui.js';
+import { h, topbar, confirmBox, copyView, modal, seg } from '../ui.js';
 import { get, set, getPlayers } from '../store.js';
 import { loadCss } from '../css.js';
-import { rulesInfo } from '../common.js';
-import { diepOnline } from '../online/diep.js';
+import { diepOnline, creerMenuDiep } from '../online/diep.js';
 import {
-  MODES, modeInfo, XP_CHOIX, BOTS_CHOIX, BOTS_DEFAUT, TEMPS_CHOIX, SCORE_CHOIX,
-  creerMonde, pas, scoreTxt,
+  modeInfo, XP_CHOIX, BOTS_CHOIX, BOTS_DEFAUT, TEMPS_CHOIX, SCORE_CHOIX, scoreTxt,
 } from '../diep-core.js';
-import { creerRenduDiep } from '../diep-art.js';
 
 const mod = diepOnline;
 
@@ -29,37 +26,6 @@ export function start(ctx) {
     const rec = get('diep-record', 0);
     const names = getPlayers();
     const defaultPseudo = get('diep-pseudo', (names && names[0]) || 'Toi');
-
-    // Arène animée en direct en arrière-plan (bots qui combattent dans le Pentagon Nest !)
-    const bgBox = h('div', { class: 'dp-menu-bg' });
-    const bgRendu = creerRenduDiep(bgBox);
-    const bgMonde = creerMonde([], 8, { mode: opts.mode === 'maze' ? 'maze' : 'ffa', bots: 8 });
-    // Placer les bots autour du centre pour que l'arrière-plan soit vivant immédiatement
-    for (let i = 0; i < bgMonde.tanks.length; i++) {
-      const t = bgMonde.tanks[i];
-      const a = (i / Math.max(1, bgMonde.tanks.length)) * Math.PI * 2;
-      t.x = bgMonde.nest.x + Math.cos(a) * 420;
-      t.y = bgMonde.nest.y + Math.sin(a) * 420;
-    }
-
-    const modeDesc = h('div', { class: 'dp-menu-desc' }, modeInfo(opts.mode).desc);
-    const modeBtns = new Map();
-    const modesBar = h('div', { class: 'dp-menu-modes' }, ...MODES.map((m) => {
-      const b = h('button', {
-        class: 'dp-mode-btn' + (m.id === opts.mode ? ' active' : ''),
-        style: `--mc:${m.color}`,
-        onclick: () => {
-          opts.mode = m.id;
-          if (m.id === 'sandbox') opts.bots = 0;
-          else if (opts.bots === 0) opts.bots = BOTS_DEFAUT;
-          save();
-          for (const [id, el] of modeBtns) el.classList.toggle('active', id === m.id);
-          setText(modeDesc, m.desc);
-        },
-      }, m.nom);
-      modeBtns.set(m.id, b);
-      return b;
-    }));
 
     const pseudoIn = h('input', {
       class: 'dp-menu-input',
@@ -92,46 +58,29 @@ export function start(ctx) {
       modal({ title: `⚙️ Options — ${mi.nom}`, content: body, actions: [{ label: 'Fermer', cls: 'btn-primary' }] });
     };
 
-    const backBtn = h('button', { class: 'dp-menu-back', 'aria-label': 'Retour', onclick: () => ctx.back() }, '←');
-    const infoRow = rulesInfo(meta, '');
-
-    const menuWrap = h('div', { class: 'dp-menu' },
-      bgBox,
-      h('div', { class: 'dp-menu-top' }, backBtn, modesBar, infoRow),
-      h('div', { class: 'dp-menu-center' },
-        h('h1', { class: 'dp-menu-logo' }, 'diep.io'),
-        modeDesc,
-        h('div', { class: 'dp-menu-play-row' },
-          pseudoIn,
-          h('button', { class: 'dp-menu-go btn-big', onclick: lancer }, 'Jouer'),
-        ),
-        h('div', { class: 'dp-menu-sub-row' },
-          h('button', { class: 'dp-menu-pill', onclick: () => ctx.open('online', { create: true, game: 'diep' }) }, '🌐 Jouer en ligne'),
-          h('button', { class: 'dp-menu-pill', onclick: ouvrirOptions }, '⚙️ Options'),
-          rec > 0 ? h('span', { class: 'dp-menu-rec' }, `🏆 Record : ${scoreTxt(rec)}`) : null,
-        ),
+    const menu = creerMenuDiep({
+      mode: opts.mode,
+      meta,
+      onBack: () => ctx.back(),
+      onMode: (m) => {
+        opts.mode = m.id;
+        if (m.id === 'sandbox') opts.bots = 0;
+        else if (opts.bots === 0) opts.bots = BOTS_DEFAUT;
+        save();
+      },
+      centerSlot: h('div', { class: 'dp-menu-play-row' },
+        pseudoIn,
+        h('button', { class: 'dp-menu-go btn-big', onclick: lancer }, 'Jouer'),
       ),
-    );
-    root.replaceChildren(menuWrap);
+      subSlot: h('div', { class: 'dp-menu-sub-row' },
+        h('button', { class: 'dp-menu-pill', onclick: () => ctx.open('online', { create: true, game: 'diep' }) }, '🌐 Jouer en ligne'),
+        h('button', { class: 'dp-menu-pill', onclick: ouvrirOptions }, '⚙️ Options'),
+        rec > 0 ? h('span', { class: 'dp-menu-rec' }, `🏆 Record : ${scoreTxt(rec)}`) : null,
+      ),
+    });
 
-    let raf = 0, lastTs = 0;
-    const tickBg = (ts) => {
-      raf = requestAnimationFrame(tickBg);
-      if (!menuWrap.isConnected) { clear(); return; }
-      const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 1 / 60;
-      lastTs = ts;
-      if (document.visibilityState === 'hidden') return;
-      pas(bgMonde, dt);
-      const cx = bgMonde.nest.x + Math.cos(bgMonde.t * 0.14) * 320;
-      const cy = bgMonde.nest.y + Math.sin(bgMonde.t * 0.11) * 260;
-      bgRendu.peindreCamera(bgMonde, cx, cy);
-    };
-    raf = requestAnimationFrame(tickBg);
-
-    stop = () => {
-      cancelAnimationFrame(raf);
-      bgRendu.destroy();
-    };
+    root.replaceChildren(menu.el);
+    stop = () => menu.destroy();
   }
 
   // ---------------- Partie solo locale ----------------

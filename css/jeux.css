@@ -1885,6 +1885,8 @@ body:not(.tv-mode) .game-screen .scoreboard { display: grid; grid-template-colum
   padding: 7px 14px; font: 800 13px/1.1 'Fredoka', var(--font, system-ui, sans-serif); cursor: pointer; box-shadow: 0 3px 0 rgba(0, 0, 0, .2); }
 .dp-menu-rec { padding: 6px 12px; border-radius: 999px; background: rgba(255, 232, 105, .95); border: 3px solid #2b2f3a; color: #1b2234;
   font: 800 13px/1.1 'Fredoka', var(--font, system-ui, sans-serif); }
+.dp-menu-votes { padding: 5px 12px; border-radius: 999px; background: rgba(255, 255, 255, .92); border: 2px solid #2b2f3a; color: #1b2234; }
+.dp-menu-votes.hidden { display: none; }
 
 /* Arène & HUD en jeu */
 .dp-wrap { position: fixed; inset: 0; z-index: 60; overflow: hidden; background: #cdcdcd; touch-action: none; user-select: none; -webkit-user-select: none; }

@@ -4,6 +4,7 @@
 import { h, setText, seg } from '../ui.js';
 import { sfx } from '../sfx.js';
 import { podium } from '../podium.js';
+import { rulesInfo } from '../common.js';
 import { activePids, addScore, playerOf, TV_PID, tvSay } from './kit.js';
 import {
   TANKS, STATS_INFO, MODES, MODE_IDS, modeInfo,
@@ -782,3 +783,75 @@ function resumeMode(w) {
   }
   return '';
 }
+
+/** Menu authentique Diep.io partagé entre Local (#/diep) et le salon Online / TV Mode. */
+export function creerMenuDiep({ mode = 'ffa', meta = null, onBack, onMode, centerSlot = null, subSlot = null } = {}) {
+  const bgBox = h('div', { class: 'dp-menu-bg' });
+  const bgRendu = creerRenduDiep(bgBox);
+  const bgMonde = creerMonde([], 8, { mode: mode === 'maze' ? 'maze' : 'ffa', bots: 8 });
+  for (let i = 0; i < bgMonde.tanks.length; i++) {
+    const t = bgMonde.tanks[i];
+    const a = (i / Math.max(1, bgMonde.tanks.length)) * Math.PI * 2;
+    t.x = bgMonde.nest.x + Math.cos(a) * 420;
+    t.y = bgMonde.nest.y + Math.sin(a) * 420;
+  }
+
+  const modeDesc = h('div', { class: 'dp-menu-desc' }, modeInfo(mode).desc);
+  const modeBtns = new Map();
+  const setMode = (id) => {
+    const mi = modeInfo(id);
+    for (const [k, el] of modeBtns) el.classList.toggle('active', k === mi.id);
+    setText(modeDesc, mi.desc);
+  };
+  const modesBar = h('div', { class: 'dp-menu-modes' }, ...MODES.map((m) => {
+    const b = h('button', {
+      class: 'dp-mode-btn' + (m.id === mode ? ' active' : ''),
+      style: `--mc:${m.color}`,
+      onclick: () => {
+        setMode(m.id);
+        if (onMode) onMode(m);
+      },
+    }, m.nom);
+    modeBtns.set(m.id, b);
+    return b;
+  }));
+
+  const backBtn = h('button', { class: 'dp-menu-back', 'aria-label': 'Retour', onclick: () => { if (onBack) onBack(); } }, '←');
+  const infoRow = meta ? rulesInfo(meta, '') : null;
+
+  const el = h('div', { class: 'dp-menu' },
+    bgBox,
+    h('div', { class: 'dp-menu-top' }, backBtn, modesBar, infoRow),
+    h('div', { class: 'dp-menu-center' },
+      h('h1', { class: 'dp-menu-logo' }, 'diep.io'),
+      modeDesc,
+      centerSlot,
+      subSlot,
+    ),
+  );
+
+  let raf = 0, lastTs = 0;
+  const tickBg = (ts) => {
+    raf = requestAnimationFrame(tickBg);
+    if (!el.isConnected) { destroy(); return; }
+    const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 1 / 60;
+    lastTs = ts;
+    if (document.visibilityState === 'hidden') return;
+    pas(bgMonde, dt);
+    const cx = bgMonde.nest.x + Math.cos(bgMonde.t * 0.14) * 320;
+    const cy = bgMonde.nest.y + Math.sin(bgMonde.t * 0.11) * 260;
+    bgRendu.peindreCamera(bgMonde, cx, cy);
+  };
+  raf = requestAnimationFrame(tickBg);
+
+  let destroyed = false;
+  function destroy() {
+    if (destroyed) return;
+    destroyed = true;
+    cancelAnimationFrame(raf);
+    bgRendu.destroy();
+  }
+
+  return { el, destroy, setMode };
+}
+

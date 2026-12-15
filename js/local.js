@@ -240,6 +240,7 @@ export function start(ctx, outils) {
   function ouvrir(g, el, avant) {
     if (occupe()) return;
     sfx.unlock(); sfx.pop();
+    if (g.id === 'diep') { if (avant) avant(); ctx.open('diep'); return; }
     const precedente = fiche;
     const vue = ficheJeu(g);
     montrerFiche(vue, el, precedente, avant);

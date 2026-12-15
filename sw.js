@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = 'c9baa0f97a';
+const VERSION = 'dbb2d3a0fb';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-877104524e';
@@ -8,7 +8,7 @@ const LIB_CACHE = 'ambiance-3d-6f15fc42f9';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
   "./": "158d6a03a7a107fa",
-  "./css/jeux.css": "f5f9014637d2de8f",
+  "./css/jeux.css": "9dc3f1d738c8642c",
   "./css/radeau.css": "9ff8bdfc62d6ded8",
   "./css/style.css": "a9f0c36942dfa212",
   "./css/tele.css": "1c635587a1469c6d",
@@ -85,7 +85,7 @@ const ASSETS = {
   "./js/games/couleurs.js": "7d1415034279b90b",
   "./js/games/debats.js": "800a776e41c2374e",
   "./js/games/dessin.js": "007efa567e653a01",
-  "./js/games/diep.js": "7714a34e6af2aaa5",
+  "./js/games/diep.js": "3119916c61a10a68",
   "./js/games/doigt.js": "52bdfb54891649d4",
   "./js/games/duel.js": "6dc7cb67251b9b27",
   "./js/games/enligne.js": "0988e04a15473055",
@@ -114,7 +114,7 @@ const ASSETS = {
   "./js/icons-data.js": "e2e974dd654e4d8a",
   "./js/icons-emoji.js": "551433b5a48baf15",
   "./js/icons.js": "cd5ec31949496b9d",
-  "./js/local.js": "4f902a107d8d3d53",
+  "./js/local.js": "1341886884ee8a09",
   "./js/modes-art.js": "7fb795feccbc3584",
   "./js/morpion-vue.js": "bc21ed2b8438a52e",
   "./js/online/bonmot.js": "7b4b4a6b7ec69412",
@@ -123,7 +123,7 @@ const ASSETS = {
   "./js/online/conquete.js": "0caa2e26aae83302",
   "./js/online/course.js": "8e9da46d0a16c507",
   "./js/online/dessin.js": "5d399e7f0218419b",
-  "./js/online/diep.js": "13162314f092a48c",
+  "./js/online/diep.js": "cf337a2a78bcb683",
   "./js/online/equipes.js": "da932cb1256d8ae0",
   "./js/online/foule.js": "55a2618ff633a7db",
   "./js/online/games.js": "29215c4594bb962f",
@@ -141,7 +141,7 @@ const ASSETS = {
   "./js/online/race.js": "1fb17043ad43a797",
   "./js/online/radeaux.js": "7b8a83a76e82f019",
   "./js/online/relay.js": "a3c4d0cab5f9f189",
-  "./js/online/room.js": "b57a6622f9ce8186",
+  "./js/online/room.js": "0d2fe2b79ba98125",
   "./js/online/save.js": "9895c36e88684304",
   "./js/online/slither.js": "a22a000704a2c47e",
   "./js/online/soiree.js": "cb8189a2fd841d01",
