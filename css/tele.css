@@ -646,3 +646,10 @@ html.manette-on, html.manette-on body { overflow: hidden; overscroll-behavior: n
 .sl-tv-root { display: flex; flex-direction: column; min-height: 0; }
 .sl-tv-carte { position: absolute; inset: 0; }
 
+/* ---------- Diep.io à la télé : split-screen 1-4 joueurs ou vue globale 5+, classement à droite ---------- */
+.tv-main:has(.dp-tv-root) { grid-template-columns: minmax(0, 1fr); }
+.tv-main:has(.dp-tv-root) .tv-side { display: none; }
+.dp-tv-root { display: flex; flex-direction: column; min-height: 0; }
+.dp-tv-carte { position: absolute; inset: 0; }
+
+

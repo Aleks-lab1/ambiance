@@ -23,13 +23,14 @@ import { courseOnline } from './course.js';
 import { radeauxOnline } from './radeaux.js';
 import { conqueteOnline } from './conquete.js';
 import { slitherOnline } from './slither.js';
+import { diepOnline } from './diep.js';
 
 export const ONLINE_GAMES = [dessin, imposteur, raceQuiz, writePunch, telephone, writeDico, menteur, raceEmoji, raceAnag, raceEstim, raceVf, raceCalc, bonmot, unisson, voteTP, voteDix, voteQui, voteOp, voteJamais,
   eqMI, eqMime, petitbacOnline, patateOnline, reflexesOnline, couleursOnline, motmystereOnline, morpionOnline,
   paranoiaOnline, debatsOnline, cinqOnline, deuxOnline, loupOnline,
   quiaecritOnline, curseurOnline, danssateteOnline, ordreOnline, quisuisjeOnline, chifoumiOnline, batailleOnline, memoryOnline, yamsOnline,
   actionOnline, capOnline, etsiOnline, bouteilleOnline, roueOnline, roiOnline, plusmoinsOnline, busOnline,
-  chapeauOnline, frontOnline, niouiOnline, histoireOnline, penduOnline, sequenceOnline, doigtOnline, outilsOnline, fouleOnline, courseOnline, radeauxOnline, conqueteOnline, slitherOnline];
+  chapeauOnline, frontOnline, niouiOnline, histoireOnline, penduOnline, sequenceOnline, doigtOnline, outilsOnline, fouleOnline, courseOnline, radeauxOnline, conqueteOnline, slitherOnline, diepOnline];
 export const onlineGame = (id) => ONLINE_GAMES.find((g) => g.id === id);
 
 // Jeu du catalogue (js/games/index.js) qui correspond à chaque jeu en ligne : image de la case, couleurs,

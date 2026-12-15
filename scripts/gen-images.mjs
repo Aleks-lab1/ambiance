@@ -434,6 +434,60 @@ function draw({ items, W, H }) {
         }
       },
     },
+    dieptank: { // Diep.io : char cyan Triplet qui tire vers un pentagone bleu, un triangle rouge et un carré jaune
+      shape: (x, S) => {
+        const poly = (cx, cy, r, n, rot) => {
+          x.beginPath();
+          for (let k = 0; k < n; k++) {
+            const a = rot + (k * Math.PI * 2) / n;
+            const px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r;
+            if (k) x.lineTo(px, py); else x.moveTo(px, py);
+          }
+          x.closePath(); x.fill();
+        };
+        // Canons Triplet + corps du char
+        x.save(); x.translate(-0.14 * S, 0.06 * S); x.rotate(-0.34);
+        x.fillRect(0, -0.145 * S, 0.28 * S, 0.11 * S);
+        x.fillRect(0, 0.035 * S, 0.28 * S, 0.11 * S);
+        x.fillRect(0, -0.065 * S, 0.34 * S, 0.13 * S);
+        x.beginPath(); x.arc(0, 0, 0.195 * S, 0, Math.PI * 2); x.fill();
+        x.restore();
+        // Balles & polygones autour
+        x.beginPath(); x.arc(0.24 * S, -0.07 * S, 0.068 * S, 0, Math.PI * 2); x.fill();
+        poly(0.39 * S, -0.22 * S, 0.13 * S, 5, -0.2);
+        poly(0.36 * S, 0.2 * S, 0.11 * S, 3, 0.4);
+        poly(-0.37 * S, -0.24 * S, 0.1 * S, 4, 0.35);
+      },
+      detail: (x, S) => {
+        const poly = (cx, cy, r, n, rot, fill) => {
+          x.beginPath();
+          for (let k = 0; k < n; k++) {
+            const a = rot + (k * Math.PI * 2) / n;
+            const px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r;
+            if (k) x.lineTo(px, py); else x.moveTo(px, py);
+          }
+          x.closePath(); x.fillStyle = fill; x.fill(); x.stroke();
+        };
+        x.lineJoin = 'round'; x.lineCap = 'round';
+        x.strokeStyle = '#3c404a'; x.lineWidth = S * 0.028;
+        // Polygones Diep.io : Pentagone bleu, Triangle rouge, Carré jaune
+        poly(0.39 * S, -0.22 * S, 0.125 * S, 5, -0.2, '#768dfc');
+        poly(0.36 * S, 0.2 * S, 0.105 * S, 3, 0.4, '#fc7677');
+        poly(-0.37 * S, -0.24 * S, 0.095 * S, 4, 0.35, '#ffe869');
+        // Balle cyan en plein vol
+        x.fillStyle = '#00b2e1';
+        x.beginPath(); x.arc(0.24 * S, -0.07 * S, 0.062 * S, 0, Math.PI * 2); x.fill(); x.stroke();
+        // Char Triplet : 3 canons gris métallique + corps rond cyan
+        x.save(); x.translate(-0.14 * S, 0.06 * S); x.rotate(-0.34);
+        x.fillStyle = '#999999';
+        x.fillRect(0, -0.145 * S, 0.28 * S, 0.11 * S); x.strokeRect(0, -0.145 * S, 0.28 * S, 0.11 * S);
+        x.fillRect(0, 0.035 * S, 0.28 * S, 0.11 * S); x.strokeRect(0, 0.035 * S, 0.28 * S, 0.11 * S);
+        x.fillRect(0, -0.065 * S, 0.34 * S, 0.13 * S); x.strokeRect(0, -0.065 * S, 0.34 * S, 0.13 * S);
+        x.fillStyle = '#00b2e1';
+        x.beginPath(); x.arc(0, 0, 0.195 * S, 0, Math.PI * 2); x.fill(); x.stroke();
+        x.restore();
+      },
+    },
     burst: { // Duel de réflexes : explosion de bande dessinée
       shape: (x, S) => star(x, 0, 0, S / 2, S * 0.34, 11),
       detail: (x, S, it) => {

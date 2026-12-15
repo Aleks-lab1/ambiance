@@ -68,9 +68,23 @@ export const GAMES = [
     load: () => import('./enligne.js').then((m) => m.launcher('radeaux', { tv: 'aussi' })),
   },
   {
-    id: 'slither', name: 'Slither.io', emoji: '🍟', colors: ['#ef4647', '#ff9f1c'], new: true,
+    id: 'diep', name: 'Diep.io', emoji: '🎯', colors: ['#00b2e1', '#768dfc'], new: true,
+    desc: 'Fais évoluer ton char parmi 49 classes, affronte des bots au comportement humain et domine les 10 modes de Diep.io !',
+    tags: ['rapide', 'equipes'], players: '1-16', badges: ['Nouveau'],
+    rules: [
+      '<b>En solo (Local) :</b> affronte les bots dans les 10 modes de Diep.io et bats ton record personnel !',
+      '<b>En ligne :</b> chacun sur son écran (PC : ZQSD/WASD + souris, clic gauche tir, clic droit Repel/Zoom, E Auto-Fire, C Auto-Spin, 1-8 stats ; téléphone paysage : double-stick + boutons rapides).',
+      '<b>En TV Mode :</b> écran partagé jusqu\'à 4 joueurs (puis vue entière à 5+) pour garder le zoom Sniper/Predator et l\'invisibilité, avec les téléphones en manettes double-stick.',
+      '<b>49 classes complètes :</b> évolue aux niveaux 15, 30 et 45 sur toutes les branches (Twin, Sniper, Machine Gun, Flank Guard, Smasher — Overlord, Penta Shot, Booster, Annihilator, Factory, Necromancer, Stalker, Predator, Glider…) + classes spéciales en Sandbox.',
+      '<b>10 modes :</b> FFA, 2 Teams, 4 Teams, Domination (touche H pour piloter un Dominator allié), Tag, Maze, Survival, Sandbox (K niveau, \\ classe, ; God Mode, O reset), Mothership et Breakout.',
+      '<b>Arène vivante :</b> Pentagon Nest (Alpha Pentagons & Crashers roses), 5 Boss IA, Polygones verts rares, Arena Closers de fin de partie, et des bots qui réagissent au langage du canon (faire « non », tourner sur soi-même pour faire équipe… ou trahir !).',
+    ],
+    load: () => import('./diep.js'),
+  },
+  {
+    id: 'slither', name: 'Slither.io', emoji: '🍟', colors: ['#ef4647', '#ff9f1c'],
     desc: 'Avec ton personnage saucisse, mange tout sur l\'énorme nappe de pique-nique pour devenir la plus longue saucisse !',
-    tags: ['rapide'], players: '1-16', badges: ['Nouveau'],
+    tags: ['rapide'], players: '1-16',
     rules: [
       '<b>En solo (Local) :</b> affronte les bots sur l\'énorme nappe de pique-nique avec ton personnage saucisse personnalisé, et bats ton record !',
       '<b>En ligne :</b> chacun sur son téléphone couché en paysage (joystick 360° à gauche, Boost à droite ; sur ordinateur : souris + clic ou flèches + Espace).',
