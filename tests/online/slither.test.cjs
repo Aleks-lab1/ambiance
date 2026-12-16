@@ -101,6 +101,8 @@ run(async () => {
   await M(async () => {
     const S = await import('/js/slither-core.js');
     const w = window.__h.s.world, a = w.e[0], b = w.e[1]; a.inv = 0; b.inv = 0; b.taille = 120; b.ang = Math.PI; b.cibleAng = Math.PI;
+    window.__bots = w.e.filter((e) => e.bot && e.vivant); for (const e of window.__bots) { e.vivant = false; e.absent = true; }   // les robots (au hasard) pourraient eux aussi menacer Alice : mis de côté le temps de ce test
+    window.__h.s.input.B = { x: -1, y: 0, boost: false, at: w.t + 1e6, q: null };   // le joystick de Bob le garde vers la gauche (sinon il se détournait et la menace disparaissait)
     const [hx, hy] = a.pts[0]; const bx = hx + 15, by = S.wrapY(hy + 6, w.H);   // il passera à côté d'elle : la menace est là, pas de collision
     const n = Math.max(4, Math.round(S.longueurDe(120) / S.REGLAGES.pasSeg) + 1);
     b.pts = Array.from({ length: n }, (_, i) => [S.wrapX(bx + i * S.REGLAGES.pasSeg, w.W), by]);
@@ -110,13 +112,15 @@ run(async () => {
   await M(async () => {   // Bob redevient petit et part loin (il ne gêne plus la suite)
     const S = await import('/js/slither-core.js');
     const w = window.__h.s.world, a = w.e[0], b = w.e[1]; b.taille = 30; b.ang = 0; b.cibleAng = 0;
+    delete window.__h.s.input.B;
     const bx = a.pts[0][0] + 90, by = S.wrapY(a.pts[0][1] + 40, w.H);
     const n = Math.max(4, Math.round(S.longueurDe(30) / S.REGLAGES.pasSeg) + 1);
     b.pts = Array.from({ length: n }, (_, i) => [S.wrapX(bx - i * S.REGLAGES.pasSeg, w.W), by]);
   });
   await W(1400);
-  check(await m.at('A').locator('.al-bord.n1, .al-bord.n2').count() === 0, 'alerte de danger : plus de menace, le bord redevient normal');
+  check(await m.at('A').locator('.al-bord.n1, .al-bord.n2').count() === 0, 'alerte de danger : plus de menace, le bord redevient normal', await M(async () => { const S = await import('/js/slither-core.js'); const w = window.__h.s.world; return [JSON.stringify(S.menace(w, 0)), w.e.map((e) => [e.k, e.bot ? 'bot' : 'j', Math.round(e.taille), e.vivant, e.pts && e.pts[0].map(Math.round)])]; }));
 
+  await M(() => { for (const e of window.__bots || []) { e.vivant = true; e.absent = false; } window.__bots = null; });   // les robots reviennent
   // Écran de mort : Bob fonce dans le corps d'un robot (Alice ne bouge pas : pas de double mort).
   await M(async () => {
     const S = await import('/js/slither-core.js');
