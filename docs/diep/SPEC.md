@@ -48,7 +48,7 @@ rayon 50 du : c'est **25√2 ≈ 35,4 du**. Donc 1 unité = √2 du (`DU = Math.
 Pas trouvés dans la source (restent nos réglages) : durée de vie des balles, rechargement exact, vitesse des drones,
 champ de vision, taille d'une case de la grille, nombre de formes.
 
-## Équilibrage (16 décembre 2026)
+## Équilibrage, 2e passe (16 décembre 2026) : recul, XP, nid, drones, Necromancer
 - Recul des formes d'après diepindepth §4 (pushFactor × absorbtionFactor) : carré/triangle 1, pentagone 0,5, alpha 0,05,
   petit crasher 2, gros crasher 0,1 ; poussée d'une balle = (7/3 + stat dégâts) × dégâts du canon. Frottement des formes 10 %/tick.
 - XP : plus de multiplicateur caché selon le mode (Domination ×2, Tag/Survival/Mothership/Breakout ×3 retirés). Tuer un char
