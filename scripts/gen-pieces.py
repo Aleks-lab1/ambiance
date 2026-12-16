@@ -447,11 +447,11 @@ def recaler_tete(C, box, F, Fr):
     w_C = float(xs_below.max() - xs_below.min())
     if w_C < 106: w_C = 108.0
 
-    sx = (w_F / w_C) * 0.93
-    sy = (eye_cy_F - red_top_F) / 86.0
-    tx = (eye_cx_F + 12.0) - sx * eye_cx_C
-    ty = eye_cy_F - sy * eye_cy_C
-    return [sx, sy, tx, ty]
+    s = (w_F / w_C) * 0.92
+    tx = (eye_cx_F + 12.0) - s * eye_cx_C
+    # Aligner le haut du crâne (~88 px au-dessus de eye_cy dans cheveux2-portes) sur entier.webp (y=146)
+    ty = (red_top_F + 4.0) - s * (eye_cy_C - 88.0)
+    return [s, s, tx, ty]
 
 
 def main():
