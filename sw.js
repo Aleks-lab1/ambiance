@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = 'b63fa71b11';
+const VERSION = '74e7b45bc7';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-877104524e';
@@ -70,7 +70,7 @@ const ASSETS = {
   "./js/data/unisson.js": "1decb35f59f015c5",
   "./js/data/vraifaux.js": "ed4f9d581e3464fb",
   "./js/diep-art.js": "12f42c2c5fe93dbd",
-  "./js/diep-core.js": "07e2d7b0fee1b46a",
+  "./js/diep-core.js": "0cac66c383efe95e",
   "./js/diep-tanks.js": "d57d6081fe96b5bc",
   "./js/favorites.js": "294e843fa87726ee",
   "./js/finder.js": "06d9b87f28a7d796",

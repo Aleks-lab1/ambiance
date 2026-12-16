@@ -444,7 +444,7 @@ export const monJeuOnline = {
   jeu = √2 « du » de Diep.io (`DU = Math.SQRT1_2` de `diep-core.js` ; char de niv. 1 de rayon 25 = 25√2 du) ; chiffres
   et formules tirés de **diepindepth** (github.com/ABCxFF/diepindepth, `physics/README.txt`, `extras/stats.md`) :
   vitesse 637,5 du/s, taille 1,01^(niv-1), rayons des formes, balles qui partent à finale + 30 du/tick puis ralentissent
-  (`acc`), Hyper Regen +10 %/s, Arena Closer ×3,5. Tout chiffre en du passe par `DU`. Formes : 800 pour 10 000 × 10 000 (densité de Diep.io, `shapeCap`). **État
+  (`acc`), Hyper Regen +10 %/s, Arena Closer ×3,5. Recul des formes = absorbtion (`absorb` de `SHAPE_DEFS` : pentagone 0,5, alpha 0,05, petit crasher 2, gros 0,1) × poussée de la balle (`b.dmg / 3`), frottement 10 %/tick pour les formes aussi ; XP d'un char tué = son score (plafonné au niv. 45), pas de multiplicateur d'XP selon le mode, 1 alpha au plus, nid ≈ 8 % des formes ; drones abîmés par les murs du Maze (`REGLAGES.murDrone`, chiffre à nous) ; Necromancer : carré touché ou tué par ses drones = un drone + son XP. Tout chiffre en du passe par `DU`. Formes : 800 pour 10 000 × 10 000 (densité de Diep.io, `shapeCap`). **État
   sauvegardable** : hasard = `w.graine` (`alea(w)` ; `w.hasardFixe` pour les tests), grilles de collision hors de l'état
   (`G(w)`, WeakMap). Tests : `unit/diep.test.mjs`.
 

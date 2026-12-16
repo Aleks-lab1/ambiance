@@ -30,13 +30,13 @@ export const MODES = [
   { id: 'ffa', nom: 'FFA', teams: 0, open: true, xpBase: 1, color: '#00b2e1', desc: 'Chacun pour soi : grimpe au sommet du classement.' },
   { id: '2teams', nom: '2 Teams', teams: 2, open: true, xpBase: 1, color: '#f14e54', desc: 'Bleus contre Rouges, avec bases protégées.' },
   { id: '4teams', nom: '4 Teams', teams: 4, open: true, xpBase: 1, color: '#bf7ff5', desc: 'Quatre équipes aux quatre coins de l\'arène.' },
-  { id: 'domination', nom: 'Domination', teams: 2, open: false, xpBase: 2, color: '#ffe869', desc: 'Capture les 4 Dominators pour gagner (H pour en piloter un).' },
-  { id: 'tag', nom: 'Tag', teams: 4, open: false, xpBase: 3, color: '#ff9f1c', desc: 'Éliminé ? Tu rejoins l\'équipe de ton tueur !' },
+  { id: 'domination', nom: 'Domination', teams: 2, open: false, xpBase: 1, color: '#ffe869', desc: 'Capture les 4 Dominators pour gagner (H pour en piloter un).' },
+  { id: 'tag', nom: 'Tag', teams: 4, open: false, xpBase: 1, color: '#ff9f1c', desc: 'Éliminé ? Tu rejoins l\'équipe de ton tueur !' },
   { id: 'maze', nom: 'Maze', teams: 0, open: true, xpBase: 1, color: '#8d99ae', desc: 'FFA dans un grand labyrinthe de murs.' },
-  { id: 'survival', nom: 'Survival', teams: 0, open: false, xpBase: 3, color: '#00e16e', desc: 'Battle Royale : arène qui rétrécit, pas de réapparition.' },
+  { id: 'survival', nom: 'Survival', teams: 0, open: false, xpBase: 1, color: '#00e16e', desc: 'Battle Royale : arène qui rétrécit, pas de réapparition.' },
   { id: 'sandbox', nom: 'Sandbox', teams: 0, open: true, xpBase: 1, color: '#4cc9f0', desc: 'Bac à sable : niveau K, toutes classes \\, God mode ;, Reset O.' },
-  { id: 'mothership', nom: 'Mothership', teams: 2, open: false, xpBase: 3, color: '#f177dd', desc: 'Protège ton vaisseau-mère à 16 canons et détruis celui d\'en face.' },
-  { id: 'breakout', nom: 'Breakout', teams: 4, open: false, xpBase: 3, color: '#768dfc', desc: 'Conquiers les cases de territoire en tirant dessus jusqu\'à tout dominer.' },
+  { id: 'mothership', nom: 'Mothership', teams: 2, open: false, xpBase: 1, color: '#f177dd', desc: 'Protège ton vaisseau-mère à 16 canons et détruis celui d\'en face.' },
+  { id: 'breakout', nom: 'Breakout', teams: 4, open: false, xpBase: 1, color: '#768dfc', desc: 'Conquiers les cases de territoire en tirant dessus jusqu\'à tout dominer.' },
 ];
 export const MODE_IDS = MODES.map((m) => m.id);
 export const modeInfo = (id) => MODES.find((m) => m.id === id) || MODES[0];
@@ -60,6 +60,7 @@ export const REGLAGES = {
   spawnInvincSec: 15.0,
   closingSec: 4.5,
   hyperRegenDelay: 30.0, // Hyper Regeneration officielle après 30 s sans dégâts
+  murDrone: 200, // PV perdus par seconde par un drone contre un mur du Maze (8 par tick à 25 Hz ; chiffre à nous)
 };
 
 const BOT_NOMS = [
@@ -72,13 +73,13 @@ const BOT_NOMS = [
 export const SHAPE_DEFS = {
   square: { sides: 4, r: 27.5, hp: 10, dmg: 8, xp: 10, color: '#ffe869' },
   triangle: { sides: 3, r: 27.5, hp: 30, dmg: 8, xp: 25, color: '#fc7677' },
-  pentagon: { sides: 5, r: 37.5, hp: 100, dmg: 12, xp: 130, color: '#768dfc' },
-  alpha: { sides: 5, r: 100, hp: 3000, dmg: 20, xp: 3000, color: '#768dfc' },
-  crasher_s: { sides: 3, r: 17.5, hp: 10, dmg: 8, xp: 15, color: '#f177dd', crasher: true, spd: 210 },
-  crasher_l: { sides: 3, r: 27.5, hp: 30, dmg: 10, xp: 25, color: '#f177dd', crasher: true, spd: 165 },
+  pentagon: { sides: 5, r: 37.5, hp: 100, dmg: 12, xp: 130, absorb: 0.5, color: '#768dfc' },
+  alpha: { sides: 5, r: 100, hp: 3000, dmg: 20, xp: 3000, absorb: 0.05, color: '#768dfc' },
+  crasher_s: { sides: 3, r: 17.5, hp: 10, dmg: 8, xp: 15, absorb: 2, color: '#f177dd', crasher: true, spd: 210 },
+  crasher_l: { sides: 3, r: 27.5, hp: 30, dmg: 10, xp: 25, absorb: 0.1, color: '#f177dd', crasher: true, spd: 165 },
   gsquare: { sides: 4, r: 27.5, hp: 100, dmg: 8, xp: 1000, color: '#76ff7a', green: true },
   gtriangle: { sides: 3, r: 27.5, hp: 300, dmg: 8, xp: 2500, color: '#76ff7a', green: true },
-  gpentagon: { sides: 5, r: 37.5, hp: 1000, dmg: 12, xp: 13000, color: '#76ff7a', green: true },
+  gpentagon: { sides: 5, r: 37.5, hp: 1000, dmg: 12, xp: 13000, absorb: 0.5, color: '#76ff7a', green: true },
 };
 
 const BOT_BUILDS = [
@@ -616,7 +617,7 @@ function peuplerFormes(w, cible) {
     if (k === 'alpha') alphas++;
     if (k === 'pentagon' || k === 'alpha' || w.shapes[i].crasher) nestCount++;
   }
-  const maxAlphas = w.mode === 'sandbox' ? 2 : 7;
+  const maxAlphas = 1;
   if (alphas < maxAlphas && w.mode !== 'breakout') {
     const a = alea(w) * TAU, d = alea(w) * (w.nest.r * 0.72);
     const x = w.nest.x + Math.cos(a) * d, y = w.nest.y + Math.sin(a) * d;
@@ -624,7 +625,7 @@ function peuplerFormes(w, cible) {
   }
   let guard = 0;
   while (w.shapes.length < cible && guard++ < 60) {
-    const inNest = w.mode !== 'breakout' && nestCount < cible * 0.22 && alea(w) < 0.25;
+    const inNest = w.mode !== 'breakout' && nestCount < cible * 0.08 && alea(w) < 0.25;
     let x, y, kind;
     if (inNest) {
       const a = alea(w) * TAU, d = alea(w) * w.nest.r;
@@ -1320,7 +1321,7 @@ function tuerChar(w, vic, tueur) {
 
   if (tueur && tueur !== vic && tueur.vivant) {
     tueur.kills++;
-    const xpGain = Math.max(120, Math.min(23537, vic.xp * 0.75 + 200));
+    const xpGain = Math.min(XP_MAX, vic.xp); // le score du vaincu (plafonné au niv. 45)
     gagnerXp(w, tueur, xpGain / w.xpMult);
     if (!tueur.bot) {
       pushSfx(w, 'kill', vic.x, vic.y);
@@ -1787,7 +1788,7 @@ export function pas(w, dt = REGLAGES.pas) {
     d.vx *= fd; d.vy *= fd;
     d.x = clamp(d.x + d.vx * dt, d.r, w.W - d.r);
     d.y = clamp(d.y + d.vy * dt, d.r, w.H - d.r);
-    if (w.murs.length) resoudreMurCercle(w, d, 0.2);
+    if (w.murs.length && resoudreMurCercle(w, d, 0.2)) d.hp -= REGLAGES.murDrone * dt; // les drones s'abîment contre les murs
   }
 
   // Répulsion douce entre drones d'un même char
@@ -1857,7 +1858,7 @@ export function pas(w, dt = REGLAGES.pas) {
       s.vx *= fd; s.vy *= fd;
     } else {
       s.a += s.va * dt;
-      const fd = Math.exp(-1.2 * dt);
+      const fd = Math.exp(-2.634 * dt); // frottement de 10 %/tick, comme tout dans Diep.io
       s.vx *= fd; s.vy *= fd;
     }
     s.x = clamp(s.x + s.vx * dt, s.r, w.W - s.r);
@@ -1891,7 +1892,11 @@ export function pas(w, dt = REGLAGES.pas) {
           const dToB = degatsPartiels(s.dmg, s.hp, b.dmg);
           s.hp -= dToS; s.hitFlash = 1;
           b.hp -= dToB;
-          s.vx += b.vx * 0.06; s.vy += b.vy * 0.06;
+          { // recul diepindepth §4 : absorbtion(forme) × push(balle) = (7/3 + stat) × dégâts du canon = b.dmg / 3, en du/tick
+            const dn = Math.hypot(s.x - b.x, s.y - b.y) || 1;
+            const kb = (SHAPE_DEFS[s.kind].absorb ?? 1) * (b.dmg / 3) * 25 * DU;
+            s.vx += ((s.x - b.x) / dn) * kb; s.vy += ((s.y - b.y) / dn) * kb;
+          }
           if (s.hp <= 0) {
             s.dead = true;
             pushFx(w, s.x, s.y, SHAPE_DEFS[s.kind].color, s.r);
@@ -1970,9 +1975,8 @@ export function pas(w, dt = REGLAGES.pas) {
             if (own) {
               if (TANKS[own.tank].necro && s.kind === 'square' && compterDronesDe(w, own.id) < capDronesDe(own)) {
                 convertirCarreNecro(w, own, s);
-              } else {
-                gagnerXp(w, own, s.xp);
               }
+              gagnerXp(w, own, s.xp);
             }
           }
           if (d.hp <= 0) { d.dead = true; break; }
@@ -2026,6 +2030,7 @@ export function pas(w, dt = REGLAGES.pas) {
         if (isNecro && s.kind === 'square' && compterDronesDe(w, e.id) < capDronesDe(e)) {
           convertirCarreNecro(w, e, s);
           s.dead = true;
+          gagnerXp(w, e, s.xp);
           continue;
         }
         const d = Math.sqrt(d2) || 1;
@@ -2046,7 +2051,8 @@ export function pas(w, dt = REGLAGES.pas) {
             continue;
           }
           // Rebonds à l'échelle des vitesses (×DU, comme le déplacement des chars)
-          s.vx -= nx * 110 * DU; s.vy -= ny * 110 * DU;
+          const ab = SHAPE_DEFS[s.kind].absorb ?? 1;
+          s.vx -= nx * 110 * DU * ab; s.vy -= ny * 110 * DU * ab;
           if (!TANKS[e.tank].immobile) { e.vx += nx * 50 * DU; e.vy += ny * 50 * DU; }
         }
         const sep = (rr - d) * 0.12;

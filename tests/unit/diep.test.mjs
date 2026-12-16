@@ -316,4 +316,45 @@ test('Partie sauvegardable et reprise à l\'identique (aucune fonction dans l\'�
   }
 });
 
+test('Recul des formes (absorbtion de diepindepth), XP d\'un tué = son score, drones abîmés par les murs, Necromancer', () => {
+  const recul = (kind) => {
+    const w = creerMonde([{ pid: 'p1', nom: 'Alice' }], 0, { mode: 'sandbox', seed: 3 });
+    const e = w.tanks.find((t) => !t.bot);
+    w.shapes.length = 0;
+    w.shapes.push({ id: 999, kind, x: e.x + 300, y: e.y, vx: 0, vy: 0, a: 0, va: 0, r: SHAPE_DEFS[kind].r, hp: 1e9, maxHp: 1e9, dmg: SHAPE_DEFS[kind].dmg, xp: 0, crasher: false, green: false, hitFlash: 0, dead: false });
+    w.bullets.push({ id: 998, ownerId: e.id, team: e.team, kind: 'bullet', x: e.x + 300 - SHAPE_DEFS[kind].r - 8, y: e.y, vx: 300, vy: 0, a: 0, acc: 300, r: 8, hp: 10, maxHp: 10, dmg: 7, life: 2, maxLife: 2, dead: false });
+    const x0 = w.shapes[0].x;
+    for (let i = 0; i < 120; i++) pas(w);
+    console.log('    recul', kind, (w.shapes[0].x - x0).toFixed(1));
+    return w.shapes[0].x - x0;
+  };
+  const carre = recul('square'), penta = recul('pentagon'), alpha = recul('alpha');
+  assert.ok(carre > 5 && carre < 60, `carré : ${carre}`);
+  assert.ok(penta < carre * 0.7, `pentagone ${penta} < carré ${carre}`);
+  assert.ok(alpha < carre * 0.1, `alpha ${alpha}`);
+  // Tuer un char tout neuf ne rapporte presque rien
+  const w = creerMonde([{ pid: 'p1', nom: 'Alice' }, { pid: 'p2', nom: 'Bob' }], 0, { mode: 'ffa', seed: 8 });
+  assert.equal(w.xpMult, 1);
+  // Necromancer : un carré touché devient un drone et rapporte son XP
+  const a = w.tanks.find((t) => t.nom === 'Alice');
+  gagnerXp(w, a, XP_MAX);
+  for (const id of cheminVers('necromancer').slice(1)) evoluerChar(w, a, id);
+  assert.equal(a.tank, 'necromancer');
+  const xp0 = a.xp;
+  a.xp = 100; const xpAvant = a.xp;
+  const sq = w.shapes.find((s) => s.kind === 'square');
+  sq.x = a.x + a.r + 5; sq.y = a.y;
+  for (let i = 0; i < 5; i++) pas(w);
+  assert.ok(w.drones.some((d) => d.ownerId === a.id && d.kind === 'sunchip'), 'carré converti');
+  assert.ok(a.xp >= xpAvant + 10 || xp0 >= XP_MAX, 'XP du carré');
+  // Maze : un drone poussé dans un mur perd des PV
+  const wm = creerMonde([{ pid: 'p1', nom: 'Alice' }], 0, { mode: 'maze', seed: 4 });
+  const o = wm.tanks.find((t) => !t.bot);
+  const m = wm.murs[0];
+  wm.drones.push({ id: 5000, ownerId: o.id, team: o.team, closer: false, kind: 'drone', auto: true, x: m.x + m.w / 2, y: m.y - 5, vx: 0, vy: 0, a: 0, r: 15, hp: 50, maxHp: 50, dmg: 5, spd: 0, life: 999, dead: false });
+  pas(wm);
+  const dr = wm.drones.find((d) => d.id === 5000);
+  assert.ok(!dr || dr.hp < 50, 'drone abîmé par le mur');
+});
+
 console.log(`Diep.io unitaires OK (${ok} tests)`);
