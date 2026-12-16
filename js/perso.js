@@ -432,6 +432,7 @@ export function creerPerso({ perso = null, couleur = null, saut = true, toucher 
   // sienne (« libre » : null). Couleur imposée (silhouette du podium) : tout à cette couleur.
   const couleurDe = (piece, id) => {
     if (impose) return piece.joueur === 'coiffure' ? teinteCorps + '|' + teinteCorps : teinteCorps;
+    if (piece.joueur === 'corps') return teinteCorps; // haut de la tête sous une coiffure : toujours la couleur du corps
     const t = piece.joueur !== 'peau' && reglages.teintes && reglages.teintes[id];
     // Cheveux : leur couleur (celle choisie, sinon la leur) et celle du corps (peau des côtés rasés).
     if (piece.joueur === 'coiffure') return (t ? couleurPerso(t) : '') + '|' + teinteCorps;
@@ -450,14 +451,14 @@ export function creerPerso({ perso = null, couleur = null, saut = true, toucher 
       cadrer([]);
       return;
     }
-    const dessiner = (piece, nom, id) => {
+    const dessiner = (piece, nom, id, boite = piece.boite) => {
       const g = svgEl('g', { 'data-piece': nom }); // « tete:casquette » (lu par les tests)
       const [x, y, w, hh] = piece.place;
       const im = svgEl('image', { x, y, width: w, height: hh, preserveAspectRatio: 'none' });
       if (piece.joueur) { couleurs.push([im, piece, id]); teindre(im, piece, couleurDe(piece, id)); } else im.setAttribute('href', piece.img);
       g.append(im);
-      const [x0, y0, x1, y1] = piece.boite;
-      return { g, ax: (x0 + x1) / 2, ay: (y0 + y1) / 2, cligne: !!piece.cligne, boite: piece.boite };
+      const [x0, y0, x1, y1] = boite;
+      return { g, ax: (x0 + x1) / 2, ay: (y0 + y1) / 2, cligne: !!piece.cligne, boite };
     };
     const boites = [];
     // Dans une catégorie : par couche (le t-shirt sous la veste), puis dans l'ordre où elles ont été choisies.
@@ -469,7 +470,14 @@ export function creerPerso({ perso = null, couleur = null, saut = true, toucher 
       if (!piece) continue;
       const q = dessiner(piece, cat + ':' + id, id);
       q.corps = CORPS.includes(cat);
-      if (cat === 'yeux' && !piece.pardessus) { yeuxPiece = q; gYeux.append(q.g); } else {
+      if (piece.sous) {
+        // Coiffure reprise du dessin : le haut de la tête dessinée dessous, la coiffure sous les yeux (comme sur le
+        // dessin), les mèches qui passent devant les yeux par-dessus. Tout bouge ensemble (même ancre).
+        const qs = dessiner(piece.sous, cat + ':' + id + ':tete', id, piece.boite);
+        portees.push(qs, q);
+        gDerriere.append(qs.g, q.g);
+        if (piece.avant) { const qa = dessiner(piece.avant, cat + ':' + id + ':avant', id, piece.boite); portees.push(qa); gDevant.append(qa.g); }
+      } else if (cat === 'yeux' && !piece.pardessus) { yeuxPiece = q; gYeux.append(q.g); } else {
         portees.push(q);
         (piece.derriere || q.corps ? gDerriere : gDevant).append(q.g);
       }

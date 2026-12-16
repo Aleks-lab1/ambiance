@@ -14,7 +14,7 @@
 # Écrit js/perso-pieces.js (les dessins, chargés à la demande) et js/perso-choix.js (la liste des pièces, petit).
 import os, sys, io, json, math, base64, importlib.util
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageFilter, ImageDraw
 
 sys.dont_write_bytecode = True  # pas de scripts/__pycache__ en chargeant gen-perso.py
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
@@ -165,7 +165,21 @@ def case(C, box, marge=24):
     return (max(x0, x0 + xs.min() - marge), max(y0, y0 + ys.min() - marge), min(x1, x0 + xs.max() + marge), min(y1, y0 + ys.max() + marge))
 
 
+_CACHE_F = os.environ.get('PIECES_CACHE')  # fichier où garder les recalages (essais plus rapides), facultatif
+_CACHE = json.load(open(_CACHE_F)) if _CACHE_F and os.path.exists(_CACHE_F) else {}
+
+
 def recaler(C, P, box, Fr, roiF, echelle=None):
+    cle = '%s|%s|%s|%s' % (id(C) and C.shape, box, echelle, float(C[box[1]:box[3], box[0]:box[2], 0].sum()))
+    if _CACHE_F and cle in _CACHE: return _CACHE[cle]
+    r = _recaler(C, P, box, Fr, roiF, echelle)
+    if _CACHE_F:
+        _CACHE[cle] = [list(map(float, r[0])), float(r[1])]
+        json.dump(_CACHE, open(_CACHE_F, 'w'))
+    return r
+
+
+def _recaler(C, P, box, Fr, roiF, echelle=None):
     """Recalage (sx, sy, tx, ty) du personnage de la case box (planche portée) sur le dessin entier : planche -> entier.
     echelle = (sx, sy) donnée : seule la position est cherchée."""
     x0, y0, x1, y1 = box
@@ -425,40 +439,123 @@ def nettoyer_cheveux(P):
     P[halo | (a < 0.08), 3] = 0.0
     noir_aa = (P[..., 3] > 0) & (P[..., 3] < 0.85) & (mx < 0.22)
     P[noir_aa, :3] = 0.0
-    # Bord net : le contour de la coiffure est noir jusqu'au bout. Tout pixel du bord (à moins de 2 px du vide) qui n'est
-    # pas franchement opaque ou qui a la couleur des cheveux devient noir : plus de couleur qui dépasse du contour.
-    P[P[..., 3] < 0.5, 3] = 0.0
-    vide = P[..., 3] == 0
-    bord = (P[..., 3] > 0) & (dilate(vide * 1.0, 2) > 0.5)
-    mx = P[..., :3].max(axis=2)
-    sale = bord & ((mx > 0.12) | (P[..., 3] < 0.95))
-    P[sale, :3] = 0.0
-    P[sale, 3] = 1.0
+    # Bord adouci gardé (pas d'escalier) : les pixels à demi transparents au bord sont du contour noir, sans la couleur
+    # des cheveux (sinon elle dépasserait du contour une fois recolorée).
+    a = P[..., 3]
+    bord = (a > 0) & (a < 0.98) & (dilate((a == 0) * 1.0, 1) > 0.5)
+    P[bord, :3] = 0.0
     return P
 
 
-def combler_tete(P, C, box, T, Fr):
-    """Coiffure : là où la tête dessinée avec la coiffure est plus large que la nôtre (rouge du dessin porté, pas de rouge
-    chez nous), la pièce est complétée par du rouge du corps : plus de fente blanche entre la coiffure et la tête."""
+def remplir(m):
+    """Le masque m avec ses trous bouchés (les pupilles dans le blanc des yeux)."""
+    im = Image.fromarray(np.pad(~m, 1, constant_values=True).astype(np.uint8) * 255).copy()
+    ImageDraw.floodfill(im, (0, 0), 128)
+    return np.asarray(im)[1:-1, 1:-1] != 128
+
+
+def grossir(m, r):
+    """Le masque m agrandi de r pixels (octogone : en croix, puis en carré, l'un après l'autre)."""
+    a = m.copy()
+    for i in range(r):
+        b = a.copy(); b[1:] |= a[:-1]; b[:-1] |= a[1:]; b[:, 1:] |= a[:, :-1]; b[:, :-1] |= a[:, 1:]
+        if i % 2: b[1:, 1:] |= a[:-1, :-1]; b[:-1, :-1] |= a[1:, 1:]; b[1:, :-1] |= a[:-1, 1:]; b[:-1, 1:] |= a[1:, :-1]
+        a = b
+    return a
+
+
+ANNEAU = 52  # épaisseur du contour des yeux dans entier.webp (pixels), un peu plus
+
+
+def yeux_entier(F):
+    """Les yeux du personnage (entier.webp) : blanc, pupilles et contour ; et la hauteur de leur milieu (la coupe)."""
+    w = (F[..., :3].min(axis=2) > 0.8) & (F[..., 3] > 0.5)
+    w[800:] = False
+    e = remplir(w)
+    ys, _ = np.nonzero(e)
+    # seulement le blanc, les pupilles et le contour noir : pas le rouge de la tête autour, ni le vide
+    zone = grossir(e, ANNEAU) & (F[..., 3] > 0.3) & ~(rouge(F) > 0.5)
+    # bords de notre tête sous les yeux (côté intérieur du contour), repris entre la rangée au-dessus et celle en dessous
+    rg, lignes = rouge(F) > 0.5, np.nonzero(zone.any(axis=1))[0]
+    def bords(y, pas):
+        while True:
+            xs = np.nonzero(rg[y] & ~zone[y])[0]
+            if len(xs) > 3: return y, xs.min(), xs.max()
+            y += pas
+    h, b = bords(lignes.min() - 1, -1), bords(lignes.max() + 1, 1)
+    sous = {}
+    for y in range(lignes.min(), lignes.max() + 1):
+        k = (y - h[0]) / (b[0] - h[0])
+        sous[y] = (h[1] + k * (b[1] - h[1]), h[2] + k * (b[2] - h[2]))
+    return zone, (ys.min() + ys.max()) / 2.0, sous
+
+
+def tete_coiffee(P, C, box, T, zoneF, coupeF, sousF):
+    """Coiffure reprise telle quelle du dessin porté (la planche des pièces et celle des personnages sont alignées au
+    pixel près) : renvoie (tête, devant), deux images de la taille de la planche.
+    - tête : le haut de la tête dessinée sous la coiffure (rouge et contour), au-dessus de la coupe (milieu des yeux),
+      sans les yeux ; posée sous les cheveux et sous nos yeux, qui cachent la coupe. Sa forme est celle du dessin : la
+      coiffure tombe dessus comme sur l'image.
+    - devant : les mèches qui, sur le dessin, passent devant les yeux (mèche sur l'œil, vanilles…) ; le reste de la
+      coiffure est sous les yeux, comme sur le dessin."""
     x0, y0, x1, y1 = box
-    Cc = C[y0:y1, x0:x1]
-    wC = (Cc[..., 0] > 0.9) & (Cc[..., 1] > 0.9) & (Cc[..., 2] > 0.9) & (Cc[..., 3] > 0.5)
-    wy, _ = np.nonzero(wC[:int(Cc.shape[0] * 0.5), :])
-    ymax = int(wy.max()) if len(wy) else Cc.shape[0] // 4
+    Pc, Cc = P[y0:y1, x0:x1], C[y0:y1, x0:x1]
     yy, xx = np.mgrid[y0:y1, x0:x1]
-    ey = np.clip(np.round(T[1] * yy + T[3]).astype(int), 0, Fr.shape[0] - 1)
-    ex = np.clip(np.round(T[0] * xx + T[2]).astype(int), 0, Fr.shape[1] - 1)
-    chez_nous = Fr[ey, ex] > 0.5
-    extra = (rouge(Cc) > 0.5) & ~chez_nous & (P[y0:y1, x0:x1, 3] < 0.3)
-    extra[ymax:, :] = False
-    extra = dilate(extra * 1.0, 1) > 0.5
-    extra[ymax:, :] = False
-    extra &= P[y0:y1, x0:x1, 3] < 0.3
+    fy, fx = T[1] * yy + T[3], T[0] * xx + T[2]
+    ey = np.clip(np.round(fy).astype(int), 0, zoneF.shape[0] - 1)
+    ex = np.clip(np.round(fx).astype(int), 0, zoneF.shape[1] - 1)
+    cheveux = Pc[..., 3] > 0.05
+    # les yeux : ceux de notre personnage (ramenés sur la planche) et ceux du dessin
+    blanc = (Cc[..., :3].min(axis=2) > 0.8) & (Cc[..., 3] > 0.5) & ~cheveux
+    blanc[int(Cc.shape[0] * 0.6):] = False
+    yeuxC = grossir(remplir(blanc), int(math.ceil(ANNEAU / T[0])) + 1) & (Cc[..., 3] > 0.3) & ~(rouge(Cc) > 0.5)
+    yeux = zoneF[ey, ex] | yeuxC
+    # tête : le dessin porté, sans les cheveux (rouge dessous s'il y a du rouge tout près), sans les yeux, au-dessus de la coupe
     rc = np.array([int(ROUGE_CORPS[i:i + 2], 16) / 255 for i in (1, 3, 5)])
-    Q = P.copy()
-    Q[y0:y1, x0:x1][extra, :3] = rc
-    Q[y0:y1, x0:x1][extra, 3] = 1.0
-    return Q
+    S = Cc.copy()
+    sous = cheveux & grossir(rouge(Cc) > 0.5, 3)
+    S[cheveux, 3] = 0.0
+    S[sous, :3] = rc
+    S[sous, 3] = 1.0
+    # Sous les yeux (quand ils se ferment, on voit dessous) : la tête dessinée continue. Ses bords sont repris entre la
+    # rangée juste au-dessus des yeux et celle juste en dessous (le rouge du dessin, de part et d'autre).
+    # Les yeux retirés (un peu plus large : pas de liseré du contour du dessin autour)
+    trou = grossir(yeux, 2)
+    S[trou, 3] = 0.0
+    lignes = np.nonzero(trou.any(axis=1))[0]
+    if len(lignes):
+        rg = (rouge(Cc) > 0.5) & ~cheveux
+        def bords(y, pas):
+            while 0 <= y < rg.shape[0]:
+                xs = np.nonzero(rg[y] & ~trou[y])[0]
+                if len(xs) > 3: return y, xs.min(), xs.max()
+                y += pas
+            return None
+        h_, b_ = bords(lignes.min() - 1, -1), bords(lignes.max() + 1, 1)
+        if h_ and b_:
+            ep = max(2, int(round(ANNEAU * 0.55 / T[0])))  # épaisseur du contour du corps sur la planche
+            xs = np.arange(S.shape[1])
+            for y in range(lignes.min(), lignes.max() + 1):
+                k = (y - h_[0]) / max(1, b_[0] - h_[0])
+                g, d = h_[1] + k * (b_[1] - h_[1]), h_[2] + k * (b_[2] - h_[2])
+                # la plus large des deux têtes (le dessin, la nôtre) : notre contour est toujours recouvert, jamais doublé
+                f = sousF.get(int(round(T[1] * (y + y0) + T[3])))
+                if f: g, d = min(g, (f[0] - T[2]) / T[0] - x0), max(d, (f[1] - T[2]) / T[0] - x0)
+                dans = trou[y] & (xs >= g) & (xs <= d)
+                bord = trou[y] & (((xs >= g - ep) & (xs < g)) | ((xs > d) & (xs <= d + ep)))
+                S[y, dans, :3] = rc; S[y, dans, 3] = 1.0
+                S[y, bord, :3] = 0.0; S[y, bord, 3] = 1.0
+    S[(fy >= coupeF) | (S[..., :3].min(axis=2) > 0.8), 3] = 0.0
+    S[S[..., 3] < 0.06, 3] = 0.0
+    # devant : les cheveux là où, sur le dessin, ils recouvrent les yeux
+    pareil = (np.abs(Cc[..., :3] - Pc[..., :3]).max(axis=2) < 0.15) & (Cc[..., 3] > 0.5)
+    av = yeux & cheveux & pareil
+    av = grossir(av, 1) & yeux & cheveux
+    A = Pc.copy()
+    A[~av, 3] = 0.0
+    tete, devant = np.zeros_like(P), np.zeros_like(P)
+    tete[y0:y1, x0:x1], devant[y0:y1, x0:x1] = S, A
+    return tete, devant
 
 
 def recaler_tete(C, box, F, Fr):
@@ -494,6 +591,7 @@ def main():
     F = load('entier.webp')
     Fr = rouge(F)
     roiF = np.zeros(F.shape[:2]); roiF[:1250, :] = 1  # la tête et le haut du corps
+    zoneF, coupeF, sousF = yeux_entier(F)
     pieces = {c: {} for c, _ in CATEGORIES}
     ordre = {c: [] for c, _ in CATEGORIES}
     rapport = []
@@ -526,11 +624,10 @@ def main():
             cs = couleur_joueur(calques(P, box, T, fine), cat)
             dv, k = devant(C, P, box)
             x0, y0, x1, y1 = box
-            Pi = combler_tete(P, C, box, T, Fr) if fp in ('cheveux.webp', 'cheveux2.webp') else P
-            ys, xs = np.nonzero(Pi[y0:y1, x0:x1, 3] > 0.3)
+            ys, xs = np.nonzero(P[y0:y1, x0:x1, 3] > 0.3)
             bx = [(T[0] * (xs.min() + x0) + T[2] - OX) / K, (T[1] * (ys.min() + y0) + T[3] - OY) / K,
                   (T[0] * (xs.max() + x0) + T[2] - OX) / K, (T[1] * (ys.max() + y0) + T[3] - OY) / K]
-            img, place, poids = image(Pi, box, T)
+            img, place, poids = image(P, box, T)
             piece = {'boite': [round(b, 1) for b in bx], 'place': place}
             # À la couleur du joueur : « peau » (yeux : les cernes, toujours la couleur du corps) ou « piece » (sa couleur se
             # choisit, la couleur du corps sinon). La teinte est refaite dans le téléphone, pixel par pixel (js/perso.js).
@@ -548,6 +645,18 @@ def main():
                 blanc = sum(c.get('n', 0) for c in cs if 'o' not in c and clair(c['c']))
                 piece['cligne'] = blanc > 0.18 * sum(c.get('n', 0) for c in cs)
             piece['img'] = img
+            if cat == 'cheveux':
+                # la coiffure telle que sur le dessin : la tête dessinée dessous, les mèches de devant par-dessus les yeux
+                piece.pop('derriere', None)
+                tete, avant = tete_coiffee(P, C, box, T, zoneF, coupeF, sousF)
+                ti, tp, tn = image(tete, box, T)
+                piece['sous'] = {'place': tp, 'img': ti, 'joueur': 'corps'}
+                poids += tn
+                if (avant[..., 3] > 0.3).sum() > 30:
+                    ai, ap, an = image(avant, box, T)
+                    piece['avant'] = {k: piece[k] for k in ('joueur', 'base', 'cheveux') if k in piece}
+                    piece['avant'].update({'place': ap, 'img': ai})
+                    poids += an
             pieces[cat][pid] = piece
             taille = poids
             rapport.append('%-9s %-11s ressemblance %.1f %%  échelle %.3f × %.3f  %s  %d couleurs  %5d octets%s' % (
