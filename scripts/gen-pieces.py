@@ -414,6 +414,46 @@ def devant(C, P, box):
     return k < 0.02, round(float(k), 3)
 
 
+def nettoyer_cheveux(P):
+    """Supprime le halo gris semi-transparent laissé par le détourage autour du contour noir."""
+    P = P.copy()
+    a = P[..., 3]
+    rgb = P[..., :3]
+    mx = rgb.max(axis=2)
+    chroma = mx - rgb.min(axis=2)
+    halo = (a < 0.82) & (mx > 0.16) & (chroma < 0.14)
+    P[halo | (a < 0.08), 3] = 0.0
+    noir_aa = (P[..., 3] > 0) & (P[..., 3] < 0.85) & (mx < 0.22)
+    P[noir_aa, :3] = 0.0
+    return P
+
+
+def recaler_tete(C, box, F, Fr):
+    """Aligne une coiffure de cheveux2 sur la tête d'entier.webp (yeux, sommet du crâne et largeur de tête)."""
+    x0, y0, x1, y1 = box
+    Cc = C[y0:y1, x0:x1]
+    wF = (F[..., 0] > 0.9) & (F[..., 1] > 0.9) & (F[..., 2] > 0.9) & (F[..., 3] > 0.5)
+    wyF, wxF = np.nonzero(wF[:700, :])
+    eye_cy_F, eye_cx_F = (wyF.min() + wyF.max()) / 2.0, (wxF.min() + wxF.max()) / 2.0
+    red_top_F = float(np.nonzero(Fr)[0].min())
+    xsF_below = np.nonzero(Fr[640:700, :].any(axis=0))[0]
+    w_F = float(xsF_below.max() - xsF_below.min())
+
+    wC = (Cc[..., 0] > 0.9) & (Cc[..., 1] > 0.9) & (Cc[..., 2] > 0.9) & (Cc[..., 3] > 0.5)
+    wy, wx = np.nonzero(wC[:250, :])
+    eye_cy_C, eye_cx_C = (wy.min() + wy.max()) / 2.0 + y0, (wx.min() + wx.max()) / 2.0 + x0
+    yb = int(round(wy.max() + 10))
+    xs_below = np.nonzero(rouge(Cc[yb:yb + 15, :]) > 0.5)[1]
+    w_C = float(xs_below.max() - xs_below.min())
+    if w_C < 106: w_C = 108.0
+
+    sx = (w_F / w_C) * 0.93
+    sy = (eye_cy_F - red_top_F) / 86.0
+    tx = (eye_cx_F + 12.0) - sx * eye_cx_C
+    ty = eye_cy_F - sy * eye_cy_C
+    return [sx, sy, tx, ty]
+
+
 def main():
     global ROUGE_CORPS
     data = open(os.path.join(ROOT, 'js', 'perso-data.js')).read()
@@ -427,20 +467,22 @@ def main():
     only = sys.argv[1:]  # ids donnés = essai sur ces pièces seulement, rien n'est écrit
     for fp, fc, cols, rows, noms in PLANCHES:
         P, C = load(fp), load(fc)
+        if fp in ('cheveux.webp', 'cheveux2.webp'): P = nettoyer_cheveux(P)
         cases = [(cols[i], rows[j], cols[i + 1], rows[j + 1]) for j in range(len(rows) - 1) for i in range(len(cols) - 1)]
         cases = [(case(C, b), n) for b, n in zip(cases, noms) if n]
         for b, (cat, pid, libelle, *_) in cases: ordre[cat].append((pid, libelle))
         # Tous les personnages d'une planche ont la même taille : échelle commune (médiane des cases bien reconnues),
         # puis seulement la position de chacun.
         echelle = None
-        if len(cases) > 2:
+        if len(cases) > 2 and fp != 'cheveux2.webp':
             essais = [recaler(C, P, b, Fr, roiF) for b, _ in cases]
             bons = [T for T, v in essais if v > 0.95] or [T for T, v in essais]
             echelle = (float(np.median([T[0] for T in bons])), float(np.median([T[1] for T in bons])))
             print('%s : échelle commune %.3f × %.3f (%d cases sur %d)' % (fc, echelle[0], echelle[1], len(bons), len(cases)), flush=True)
         for box, (cat, pid, libelle, *opts) in cases:
             if only and pid not in only: continue
-            T, v = recaler(C, P, box, Fr, roiF, echelle)
+            if fp == 'cheveux2.webp': T, v = recaler_tete(C, box, F, Fr), 1.0
+            else: T, v = recaler(C, P, box, Fr, roiF, echelle)
             opts = dict(opts[0]) if opts else {}
             bas = opts.pop('bas', None)
             teinte = opts.pop('teinte', None)

@@ -189,7 +189,7 @@ export function recolorer(src, c, mode, base) {
     // pour les couleurs claires (une ombre grise du rose compte, le noir et le blanc non).
     // cheveux : toute la coiffure (le contour noir reste noir par la clarté), sauf les couleurs vives d'une autre teinte
     // (élastiques rouges) ; marche aussi pour des cheveux noirs ou gris (base sans teinte nette).
-    const w = mode === 'cheveux' ? 1 - lisse(0.35, 0.5, s) * lisse(0.2, 0.3, l) * (cr < 0.12 ? 1 : lisse(22, 36, dh))
+    const w = mode === 'cheveux' ? (1 - lisse(0.35, 0.5, s) * lisse(0.2, 0.3, l) * (cr < 0.12 ? 1 : lisse(22, 36, dh))) * lisse(0.04, 0.09, l) * lisse(128, 220, out[i + 3])
       : mode === 'peau' ? lisse(0.1, 0.18, s) * (1 - lisse(16, 26, dh)) * (1 - lisse(0.52, 0.62, l))
       : libre ? lisse(0.3 * cr, 0.6 * cr, Math.max(r, g, b) - Math.min(r, g, b)) * (1 - lisse(8, 14, dh))
         : lisse(0.14, 0.28, s) * (1 - lisse(18, 30, dh));
@@ -223,7 +223,7 @@ function recolorerCoiffure(src, c, base) {
     const wp = lisse(0.2, 0.32, s) * (1 - lisse(11, 17, dr)) * lisse(0.17, 0.25, l);
     // Cheveux : pas le contour (presque noir), ni ce qui est vif (perles) ou clair (coquillages), ni la peau.
     let dh = chev ? Math.abs(h - chev[0][0]) : 0; if (dh > 180) dh = 360 - dh;
-    const wc = chev ? (1 - wp) * lisse(0.035, 0.07, l) * (1 - lisse(0.42, 0.58, l)) * (1 - lisse(0.2, 0.3, vif)) * (1 - lisse(24, 40, dh) * lisse(0.04, 0.08, vif)) : 0;
+    const wc = chev ? (1 - wp) * lisse(0.035, 0.07, l) * (1 - lisse(0.42, 0.58, l)) * (1 - lisse(0.2, 0.3, vif)) * (1 - lisse(24, 40, dh) * lisse(0.04, 0.08, vif)) * lisse(128, 220, out[i + 3]) : 0;
     const ws = peau ? wp : 0;
     if (wc <= 0 && ws <= 0) continue;
     let R = r, G = g, B = b;
