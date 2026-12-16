@@ -526,10 +526,10 @@ def main():
             cs = couleur_joueur(calques(P, box, T, fine), cat)
             dv, k = devant(C, P, box)
             x0, y0, x1, y1 = box
-            ys, xs = np.nonzero(P[y0:y1, x0:x1, 3] > 0.3)
+            Pi = combler_tete(P, C, box, T, Fr) if fp in ('cheveux.webp', 'cheveux2.webp') else P
+            ys, xs = np.nonzero(Pi[y0:y1, x0:x1, 3] > 0.3)
             bx = [(T[0] * (xs.min() + x0) + T[2] - OX) / K, (T[1] * (ys.min() + y0) + T[3] - OY) / K,
                   (T[0] * (xs.max() + x0) + T[2] - OX) / K, (T[1] * (ys.max() + y0) + T[3] - OY) / K]
-            Pi = combler_tete(P, C, box, T, Fr) if fp in ('cheveux.webp', 'cheveux2.webp') else P
             img, place, poids = image(Pi, box, T)
             piece = {'boite': [round(b, 1) for b in bx], 'place': place}
             # À la couleur du joueur : « peau » (yeux : les cernes, toujours la couleur du corps) ou « piece » (sa couleur se
