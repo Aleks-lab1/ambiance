@@ -296,7 +296,7 @@ const RAW_TANKS = {
         const tierIdx = Math.floor(idx / 2); // 0 (ext) -> 4 (proche)
         return B({
           a: deg * DEG, l: 1.24 + tierIdx * 0.14, w: 0.5,
-          delay: 0, reload: 2.0,
+          delay: (5 - tierIdx) * 0.06, reload: 2.0,
           dmg: 0.55, pen: 1.0, spd: 1.0, size: 0.34, recoil: 0.1, back: true,
         });
       }),
@@ -454,7 +454,7 @@ const RAW_TANKS = {
   sprayer: {
     name: 'Sprayer', tier: 3, fov: 1.0, upgrades: [],
     barrels: [
-      B({ l: 2.15, w: 0.62, delay: 0.5, reload: 1.0, dmg: 0.1, pen: 1.0, spd: 1.0, size: 0.32, spread: 0.05, recoil: 0.05 }),
+      B({ l: 2.15, w: 0.62, delay: 0.25, reload: 1.0, dmg: 0.1, pen: 1.0, spd: 1.0, size: 0.32, spread: 0.05, recoil: 0.05 }),
       B({ l: 1.85, w: 1.1, delay: 0, reload: 0.5, dmg: 0.7, pen: 1.0, spd: 1.0, spread: 0.28, recoil: 1.0, shape: 'mg' }),
     ],
   },

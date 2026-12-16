@@ -280,6 +280,7 @@ test('Vitesses de Diep.io (diepindepth, 1 unité = √2 du) : char ≈ 451 u/s a
   const w = creerMonde([{ pid: 'p1', nom: 'Alice' }], 0, { mode: 'ffa', seed: 11 });
   const e = w.tanks[0];
   assert.ok(Math.abs(vitesseDe(e) - 637.5 * Math.SQRT1_2) < 0.01, `vitesse ${vitesseDe(e)}`);
+  w.shapes.length = 0;
   e.x = 2000; e.y = 5000; e.vx = 0; e.vy = 0; e.in.ix = 1; e.in.iy = 0; e.in.fire = false; e.invinc = 0;
   for (let i = 0; i < 180; i++) pas(w, 1 / 60);
   const x0 = e.x;
@@ -313,6 +314,128 @@ test('Partie sauvegardable et reprise à l\'identique (aucune fonction dans l\'�
     assert.equal(w2.tanks.length, w.tanks.length, mode);
     assert.equal(Math.round(w2.tanks[0].x), Math.round(w.tanks[0].x), mode);
     assert.equal(w2.graine, w.graine, `${mode} : même hasard après la reprise`);
+  }
+});
+
+test('Mitrailleurs sans paquets (Gunner, Streamliner, Sprayer à Cadence 7 et Vit. balles 7)', () => {
+  for (const [chemin, cls] of [
+    [['machine_gun'], 'gunner'],
+    [['sniper', 'hunter'], 'streamliner'],
+    [['machine_gun'], 'sprayer'],
+  ]) {
+    const w = creerMonde([{ pid: 'm1', nom: 'Spray' }], 0, { mode: 'ffa', seed: 30 });
+    const e = w.tanks[0];
+    gagnerXp(w, e, XP_MAX);
+    for (const st of chemin) evoluerChar(w, e, st);
+    evoluerChar(w, e, cls);
+    for (let k = 0; k < 7; k++) { monterStat(w, e, 3); monterStat(w, e, 6); }
+    for (let i = 0; i < 60; i++) pas(w, 1 / 60);
+    e.in.fire = true;
+    let total = 0;
+    let prevN = w.bullets.length;
+    for (let i = 0; i < 45; i++) {
+      pas(w, 1 / 60);
+      const curN = w.bullets.length;
+      const spawned = Math.max(0, curN - prevN);
+      assert.ok(spawned <= 1, `${cls}: ${spawned} balles sorties sur la même frame ${i} (salve groupée !)`);
+      total += spawned;
+      prevN = curN;
+    }
+    assert.ok(total >= 5, `${cls}: trop peu de balles tirées (${total})`);
+  }
+});
+
+test('Bots sociaux plus vifs et méfiants : attente_spin, recul et rupture si trop près', () => {
+  // 1. attente_spin : tourne vite, recule si on approche, s'allie seulement quand le joueur spin aussi
+  const w1 = creerMonde([{ pid: 'p1', nom: 'Alice' }], 1, { mode: 'ffa', seed: 201 });
+  const p1 = w1.tanks[0], b1 = w1.tanks[1];
+  p1.x = 5000; p1.y = 5000; b1.x = 5240; b1.y = 5000;
+  b1.ia.perso = 'prudent'; b1.ia.mefiance = 0.7; b1.ia.socialCd = 0;
+  b1.ia.social = {
+    mode: 'attente_spin', cible: p1.id, spinFin: w1.t + 1.1, confirmAt: w1.t + 0.25, fin: w1.t + 5.0, dir: 1, spinSpd: 20,
+  };
+  let maxRot = 0;
+  const xAvant = b1.x;
+  for (let i = 0; i < 20; i++) {
+    const a0 = b1.a;
+    pas(w1, 1 / 60);
+    let da = Math.abs(b1.a - a0);
+    if (da > Math.PI) da = Math.PI * 2 - da;
+    maxRot = Math.max(maxRot, da * 60);
+  }
+  assert.ok(maxRot >= 15, `Vitesse de spin trop lente: ${maxRot}`);
+  assert.ok(b1.x > xAvant, 'Le bot en attente_spin doit reculer si le joueur est trop près');
+  assert.ok(!b1.ia.allies.has(p1.id), 'Ne doit pas s\'allier tant que le joueur ne tourne pas');
+
+  p1.in.autoSpin = true;
+  for (let i = 0; i < 60; i++) pas(w1, 1 / 60);
+  assert.ok(b1.ia.allies.has(p1.id), 'Doit s\'allier après que le joueur tourne aussi');
+
+  // 2. Peur : hochement de canon rapide (>= 4 inversions en 1 s)
+  const w2 = creerMonde([{ pid: 'p1', nom: 'Chef' }], 1, { mode: 'ffa', seed: 202 });
+  const p2 = w2.tanks[0], b2 = w2.tanks[1];
+  p2.x = 5000; p2.y = 5000; b2.x = 5280; b2.y = 5000;
+  b2.ia.social = { mode: 'peur', cible: p2.id, fin: w2.t + 2.5, baseA: Math.PI, freq: 36 };
+  let flips = 0, lastSign = 0, prevA = b2.a;
+  for (let i = 0; i < 60; i++) {
+    pas(w2, 1 / 60);
+    let da = b2.a - prevA;
+    if (da > Math.PI) da -= Math.PI * 2;
+    if (da < -Math.PI) da += Math.PI * 2;
+    if (Math.abs(da) > 0.02) {
+      const sg = Math.sign(da);
+      if (lastSign && sg !== lastSign) flips++;
+      lastSign = sg;
+    }
+    prevA = b2.a;
+  }
+  assert.ok(flips >= 4, `Le "non" de peur est trop lent (${flips} inversions/s)`);
+
+  // 3. Bot allié méfiant : recule vers 250 du, puis tire et rompt l'alliance quand collé à 110 du
+  const w3 = creerMonde([{ pid: 'p1', nom: 'Proche' }], 1, { mode: 'ffa', seed: 203 });
+  const p3 = w3.tanks[0], b3 = w3.tanks[1];
+  p3.x = 5000; p3.y = 5000; b3.x = 5250; b3.y = 5000;
+  b3.ia.perso = 'prudent'; b3.ia.mefiance = 0.9;
+  b3.ia.allies.set(p3.id, { t: 0, hits: 0, closeT: 0 });
+  const x3Before = b3.x;
+  for (let i = 0; i < 15; i++) pas(w3, 1 / 60);
+  assert.ok(b3.x > x3Before, 'Bot allié méfiant doit reculer quand le joueur s\'approche à 250 du');
+
+  p3.x = b3.x - 110; p3.y = b3.y;
+  pas(w3, 1 / 60);
+  assert.ok(b3.in.fire && !b3.ia.allies.has(p3.id), 'Bot méfiant doit tirer et rompre l\'alliance si on colle à 110 du');
+});
+
+test('Grande map Maze (18000x18000) : labyrinthe dense, spawns sains et 100% connecté', () => {
+  const w = creerMonde([{ pid: 'p1', nom: 'Alice' }], 8, { mode: 'maze', seed: 777 });
+  assert.ok(w.W >= 18000 && w.H >= 18000, `Map Maze attendue >= 18000, reçu ${w.W}x${w.H}`);
+  assert.ok(w.murs.length >= 40, `Pas assez de murs (${w.murs.length})`);
+  const cols = 36, rows = 36, cw = w.W / cols, ch = w.H / rows;
+  const blocked = new Uint8Array(cols * rows);
+  for (const m of w.murs) {
+    const c0 = Math.max(0, Math.round(m.x / cw)), c1 = Math.min(cols, Math.round((m.x + m.w) / cw));
+    const r0 = Math.max(0, Math.round(m.y / ch)), r1 = Math.min(rows, Math.round((m.y + m.h) / ch));
+    for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++) blocked[r * cols + c] = 1;
+  }
+  const vis = new Uint8Array(cols * rows);
+  const q = [18 * cols + 18];
+  vis[q[0]] = 1;
+  let openTotal = 0;
+  for (let i = 0; i < blocked.length; i++) if (!blocked[i]) openTotal++;
+  for (let qi = 0; qi < q.length; qi++) {
+    const u = q[qi], uc = u % cols, ur = (u / cols) | 0;
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nc = uc + dc, nr = ur + dr;
+      if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) continue;
+      const v = nr * cols + nc;
+      if (!blocked[v] && !vis[v]) { vis[v] = 1; q.push(v); }
+    }
+  }
+  assert.equal(q.length, openTotal, `Zones isolées dans Maze : ${q.length}/${openTotal} atteignables`);
+  for (const t of w.tanks) {
+    for (const m of w.murs) {
+      assert.ok(!(t.x + t.r * 0.9 > m.x && t.x - t.r * 0.9 < m.x + m.w && t.y + t.r * 0.9 > m.y && t.y - t.r * 0.9 < m.y + m.h), 'Tank spawn dans un mur');
+    }
   }
 });
 

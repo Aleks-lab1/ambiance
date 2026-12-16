@@ -163,8 +163,30 @@ export function scoreTxt(n) {
 const OUTILS = new WeakMap();
 function G(w) {
   let o = OUTILS.get(w);
-  if (!o) { o = { s: creerGrille(), b: creerGrille(), q: [] }; OUTILS.set(w, o); }
+  if (!o) { o = { s: creerGrille(), b: creerGrille(), q: [], maze: null }; OUTILS.set(w, o); }
   return o;
+}
+function mazeGrid(w) {
+  if (!w.murs || !w.murs.length) return null;
+  const o = G(w);
+  let mz = o.maze;
+  if (!mz || mz.n !== w.murs.length || mz.W !== w.W || mz.H !== w.H) {
+    const cols = 36, rows = 36, cw = w.W / cols, ch = w.H / rows;
+    const cellRect = new Int16Array(cols * rows);
+    cellRect.fill(-1);
+    for (let i = 0; i < w.murs.length; i++) {
+      const m = w.murs[i];
+      const c0 = Math.max(0, Math.round(m.x / cw)), c1 = Math.min(cols, Math.round((m.x + m.w) / cw));
+      const r0 = Math.max(0, Math.round(m.y / ch)), r1 = Math.min(rows, Math.round((m.y + m.h) / ch));
+      for (let r = r0; r < r1; r++) {
+        const off = r * cols;
+        for (let c = c0; c < c1; c++) cellRect[off + c] = i;
+      }
+    }
+    mz = { cols, rows, cw, ch, cellRect, n: w.murs.length, W: w.W, H: w.H };
+    o.maze = mz;
+  }
+  return mz;
 }
 const CELL = 260;
 function creerGrille() {
@@ -238,6 +260,8 @@ function creerChar(w, o) {
     deathInfo: null, // { by, score, niv, tank, tempsVie }
     recoil: [],
     cd: [],
+    del: [],
+    bAct: [],
     turrets: [],
     domPilot: null,
     pilotingDom: null,
@@ -255,7 +279,9 @@ function creerChar(w, o) {
 
 function syncTankStruct(e, resetHp = false) {
   const def = TANKS[e.tank] || TANKS.tank;
-  e.cd = def.barrels.map((b) => (b.delay || 0) * (b.reload || 1) * 0.5);
+  e.cd = def.barrels.map(() => 0);
+  e.del = def.barrels.map(() => 0);
+  e.bAct = def.barrels.map(() => false);
   e.recoil = def.barrels.map(() => 0);
   e.turrets = (def.turrets || []).map((t) => ({ a: e.a + t.a, cd: 0.2, recoil: 0 }));
   const oldMax = e.maxHp || 50;
@@ -268,15 +294,20 @@ function syncTankStruct(e, resetHp = false) {
 function initBotIA(w, e) {
   const r = alea(w);
   const perso = r < 0.28 ? 'amical' : r < 0.50 ? 'prudent' : r < 0.74 ? 'agressif' : r < 0.87 ? 'traitre' : 'troll';
+  const baseMef = perso === 'agressif' ? 0.8 : perso === 'prudent' ? 0.68 : perso === 'traitre' ? 0.5 : perso === 'troll' ? 0.4 : 0.15;
+  const ampMef = perso === 'agressif' ? 0.2 : perso === 'prudent' ? 0.3 : perso === 'amical' ? 0.45 : 0.35;
+  const mefiance = baseMef + alea(w) * ampMef;
   const build = BOT_BUILDS[Math.floor(alea(w) * BOT_BUILDS.length)];
   e.ia = {
     perso,
+    mefiance,
     chemin: cheminVers(build.fin),
     statsOrd: build.stats,
     allies: new Map(),
     treve: new Map(),
     social: null,
     socialCd: 0,
+    proposeCd: w.t + 3.0 + alea(w) * 4.0,
     wanderA: alea(w) * TAU,
     wanderT: 1 + alea(w) * 2,
     strafe: alea(w) < 0.5 ? 1 : -1,
@@ -291,7 +322,7 @@ function tailleArene(mode, nbTotal) {
     return { W: s, H: s };
   }
   if (mode === 'survival') return { W: 8000, H: 8000 };
-  if (mode === 'maze') return { W: 10000, H: 10000 };
+  if (mode === 'maze') return { W: 18000, H: 18000 };
   if (mode === 'breakout') return { W: 9600, H: 9600 };
   if (mode === 'domination') return { W: 10000, H: 10000 };
   if (mode === '2teams' || mode === 'mothership') return { W: 11000, H: 8000 };
@@ -327,35 +358,140 @@ function genererBases(mode, W, H) {
 }
 
 function genererMursMaze(W, H, rng) {
-  const cols = 25, rows = 25;
+  const cols = 36, rows = 36;
   const cw = W / cols, ch = H / rows;
-  const murs = [];
-  const occ = new Set();
-  const key = (c, r) => `${c},${r}`;
-  const mid = 12;
-  const estCentre = (c, r) => Math.abs(c - mid) <= 3 && Math.abs(r - mid) <= 3;
-  for (let n = 0; n < 72; n++) {
-    const c = 1 + Math.floor(rng() * (cols - 2));
-    const r = 1 + Math.floor(rng() * (rows - 2));
-    if (estCentre(c, r) || occ.has(key(c, r))) continue;
-    let vois = 0;
-    for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) {
-      if ((dc || dr) && occ.has(key(c + dc, r + dr))) vois++;
-    }
-    if (vois > 1) continue;
+  const cells = new Uint8Array(cols * rows);
+  const mid = (cols - 1) / 2;
+  const estCentre = (c, r) => Math.abs(c - mid) <= 4.0 && Math.abs(r - mid) <= 4.0;
+  const idx = (c, r) => r * cols + c;
+
+  let filled = 0;
+  const maxFilled = Math.floor(cols * rows * 0.28);
+  for (let n = 0; n < 130 && filled < maxFilled; n++) {
     const horiz = rng() < 0.5;
-    const len = rng() < 0.5 ? 2 : 1;
-    const c2 = horiz ? Math.min(cols - 2, c + len - 1) : c;
-    const r2 = horiz ? r : Math.min(rows - 2, r + len - 1);
-    if (estCentre(c2, r2) || occ.has(key(c2, r2))) continue;
-    occ.add(key(c, r));
-    occ.add(key(c2, r2));
-    murs.push({
-      x: Math.round(c * cw),
-      y: Math.round(r * ch),
-      w: Math.round((c2 - c + 1) * cw),
-      h: Math.round((r2 - r + 1) * ch),
-    });
+    let c = 1 + Math.floor(rng() * (cols - 2));
+    let r = 1 + Math.floor(rng() * (rows - 2));
+    if (rng() < 0.72) {
+      if (horiz) r = (r | 1) < rows - 1 ? (r | 1) : r;
+      else c = (c | 1) < cols - 1 ? (c | 1) : c;
+    }
+    const len = 2 + Math.floor(rng() * 5);
+    const dc = horiz ? 1 : 0, dr = horiz ? 0 : 1;
+    let blocked = false;
+    for (let s = 0; s < len; s++) {
+      const cc = c + dc * s, rr = r + dr * s;
+      if (cc <= 0 || cc >= cols - 1 || rr <= 0 || rr >= rows - 1 || estCentre(cc, rr)) { blocked = true; break; }
+    }
+    if (blocked) continue;
+    for (let s = 0; s < len; s++) {
+      const ii = idx(c + dc * s, r + dr * s);
+      if (!cells[ii]) { cells[ii] = 1; filled++; }
+    }
+  }
+
+  for (let n = 0; n < 24 && filled < maxFilled + 24; n++) {
+    const c = 1 + Math.floor(rng() * (cols - 3));
+    const r = 1 + Math.floor(rng() * (rows - 3));
+    if (estCentre(c, r) || estCentre(c + 1, r + 1) || estCentre(c + 1, r) || estCentre(c, r + 1)) continue;
+    for (let dr = 0; dr < 2; dr++) for (let dc = 0; dc < 2; dc++) {
+      const ii = idx(c + dc, r + dr);
+      if (!cells[ii]) { cells[ii] = 1; filled++; }
+    }
+  }
+
+  // Garantie de connexité 100 % depuis le centre par BFS
+  const vis = new Uint8Array(cols * rows);
+  const q = new Int16Array(cols * rows);
+  const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const start = idx(18, 18);
+  cells[start] = 0;
+  for (let guard = 0; guard < 80; guard++) {
+    vis.fill(0);
+    let qh = 0, qt = 0;
+    vis[start] = 1;
+    q[qt++] = start;
+    while (qh < qt) {
+      const u = q[qh++];
+      const uc = u % cols, ur = (u / cols) | 0;
+      for (let d = 0; d < 4; d++) {
+        const nc = uc + DIRS[d][0], nr = ur + DIRS[d][1];
+        if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) continue;
+        const v = idx(nc, nr);
+        if (!cells[v] && !vis[v]) { vis[v] = 1; q[qt++] = v; }
+      }
+    }
+
+    let firstUn = -1;
+    for (let i = 0; i < cols * rows; i++) {
+      if (!cells[i] && !vis[i]) { firstUn = i; break; }
+    }
+    if (firstUn === -1) break;
+
+    const compVis = new Uint8Array(cols * rows);
+    const comp = [];
+    let ch0 = 0;
+    compVis[firstUn] = 1;
+    comp.push(firstUn);
+    while (ch0 < comp.length) {
+      const u = comp[ch0++];
+      const uc = u % cols, ur = (u / cols) | 0;
+      for (let d = 0; d < 4; d++) {
+        const nc = uc + DIRS[d][0], nr = ur + DIRS[d][1];
+        if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) continue;
+        const v = idx(nc, nr);
+        if (!cells[v] && !compVis[v]) { compVis[v] = 1; comp.push(v); }
+      }
+    }
+    if (comp.length <= 3) {
+      for (let i = 0; i < comp.length; i++) cells[comp[i]] = 1;
+      continue;
+    }
+    let gate = -1, bestDist = Infinity;
+    for (let i = 0; i < comp.length; i++) {
+      const u = comp[i], uc = u % cols, ur = (u / cols) | 0;
+      for (let d = 0; d < 4; d++) {
+        const wc = uc + DIRS[d][0], wr = ur + DIRS[d][1];
+        if (wc < 0 || wc >= cols || wr < 0 || wr >= rows) continue;
+        const wi = idx(wc, wr);
+        if (!cells[wi]) continue;
+        const oc = wc + DIRS[d][0], or = wr + DIRS[d][1];
+        if (oc >= 0 && oc < cols && or >= 0 && or < rows && vis[idx(oc, or)]) {
+          gate = wi; break;
+        }
+        const dd = (wc - mid) * (wc - mid) + (wr - mid) * (wr - mid);
+        if (dd < bestDist) { bestDist = dd; gate = wi; }
+      }
+      if (gate !== -1 && bestDist === Infinity) break;
+    }
+    if (gate !== -1) cells[gate] = 0;
+    else break;
+  }
+
+  // Fusion en rectangles maximaux (données JSON simples ; index cellRect reconstruit paresseusement dans G(w))
+  const used = new Uint8Array(cols * rows);
+  const murs = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const ii = idx(c, r);
+      if (!cells[ii] || used[ii]) continue;
+      let w = 1;
+      while (c + w < cols && cells[idx(c + w, r)] && !used[idx(c + w, r)]) w++;
+      let h = 1;
+      outer: while (r + h < rows) {
+        for (let k = 0; k < w; k++) {
+          const jj = idx(c + k, r + h);
+          if (!cells[jj] || used[jj]) break outer;
+        }
+        h++;
+      }
+      for (let dr = 0; dr < h; dr++) for (let dc = 0; dc < w; dc++) used[idx(c + dc, r + dr)] = 1;
+      murs.push({
+        x: Math.round(c * cw),
+        y: Math.round(r * ch),
+        w: Math.round(w * cw),
+        h: Math.round(h * ch),
+      });
+    }
   }
   return murs;
 }
@@ -437,7 +573,7 @@ export function creerMonde(humains, nbBots = BOTS_DEFAUT, opts = {}) {
     bases: genererBases(mode, W, H),
     murs: mode === 'maze' ? genererMursMaze(W, H, rng) : [],
     breakout: mode === 'breakout' ? genererBreakout(W, H, nbTeams) : null,
-    nest: { x: W / 2, y: H / 2, r: mode === 'sandbox' ? 520 : 1150 },
+    nest: { x: W / 2, y: H / 2, r: mode === 'sandbox' ? 520 : mode === 'maze' ? 1550 : 1150 },
     tanks: [],
     shapes: [],
     bullets: [],
@@ -531,7 +667,7 @@ export function creerMonde(humains, nbBots = BOTS_DEFAUT, opts = {}) {
     }
   }
 
-  peuplerFormes(w, w.shapeCap);
+  peuplerFormes(w, w.shapeCap, w.shapeCap * 2);
   return w;
 }
 
@@ -551,10 +687,37 @@ function pushFx(w, x, y, color, r) {
 
 // ---------- Spawn ----------
 function pointDansMur(w, x, y, pad) {
+  const mz = mazeGrid(w);
+  if (mz) {
+    const c0 = Math.max(0, Math.floor((x - pad) / mz.cw));
+    const c1 = Math.min(mz.cols - 1, Math.floor((x + pad) / mz.cw));
+    const r0 = Math.max(0, Math.floor((y - pad) / mz.ch));
+    const r1 = Math.min(mz.rows - 1, Math.floor((y + pad) / mz.ch));
+    for (let r = r0; r <= r1; r++) {
+      const rowOff = r * mz.cols;
+      for (let c = c0; c <= c1; c++) {
+        const ri = mz.cellRect[rowOff + c];
+        if (ri >= 0) {
+          const m = w.murs[ri];
+          if (x + pad > m.x && x - pad < m.x + m.w && y + pad > m.y && y - pad < m.y + m.h) return true;
+        }
+      }
+    }
+    return false;
+  }
   for (const m of w.murs) {
     if (x + pad > m.x && x - pad < m.x + m.w && y + pad > m.y && y - pad < m.y + m.h) return true;
   }
   return false;
+}
+
+function ligneLibreMurs(w, x1, y1, x2, y2) {
+  if (!w.murs.length) return true;
+  for (let i = 1; i <= 4; i++) {
+    const t = i * 0.2;
+    if (pointDansMur(w, x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, 8)) return false;
+  }
+  return true;
 }
 
 function placerSpawn(w, e) {
@@ -610,21 +773,22 @@ function creerForme(w, kind, x, y) {
   };
 }
 
-function peuplerFormes(w, cible) {
+function peuplerFormes(w, cible, maxBatch = 60) {
   let nestCount = 0, alphas = 0;
   for (let i = 0; i < w.shapes.length; i++) {
     const k = w.shapes[i].kind;
     if (k === 'alpha') alphas++;
     if (k === 'pentagon' || k === 'alpha' || w.shapes[i].crasher) nestCount++;
   }
-  const maxAlphas = 1;
+  const maxAlphas = w.mode === 'maze' ? 2 : 1; // le grand Maze : 2
   if (alphas < maxAlphas && w.mode !== 'breakout') {
     const a = alea(w) * TAU, d = alea(w) * (w.nest.r * 0.72);
     const x = w.nest.x + Math.cos(a) * d, y = w.nest.y + Math.sin(a) * d;
     if (!pointDansMur(w, x, y, 100)) w.shapes.push(creerForme(w, 'alpha', x, y));
   }
   let guard = 0;
-  while (w.shapes.length < cible && guard++ < 60) {
+  const maxGuard = Math.max(60, maxBatch * 3);
+  while (w.shapes.length < cible && guard++ < maxGuard) {
     const inNest = w.mode !== 'breakout' && nestCount < cible * 0.08 && alea(w) < 0.25;
     let x, y, kind;
     if (inNest) {
@@ -939,7 +1103,7 @@ function majGestes(w, e) {
     if (Math.abs(h.da) > 0.025) {
       const sg = Math.sign(h.da);
       if (lastSign && sg !== lastSign) {
-        if (swing >= 0.22 && swing <= 1.75) flips++;
+        if (swing >= 0.20 && swing <= 2.6) flips++;
         swing = Math.abs(h.da);
       } else {
         swing += Math.abs(h.da);
@@ -958,6 +1122,17 @@ function majGestes(w, e) {
   } else if (w.t > e.gesteT) {
     e.geste = null;
   }
+}
+
+function botEpargne(e, o) {
+  const ia = e && e.ia;
+  if (!ia) return false;
+  if (ia.allies.has(o.id) || ia.treve.has(o.id)) return true;
+  if (ia.social && ia.social.cible === o.id) {
+    const m = ia.social.mode;
+    return m === 'attente_spin' || m === 'spin' || m === 'non_rassure';
+  }
+  return false;
 }
 
 // ---------- IA humaine des bots ----------
@@ -988,9 +1163,11 @@ function majBotSocialEtDecision(w, e, dt) {
   }
 
   const modeSolo = w.nbTeams === 0;
+  const mef = ia.mefiance != null ? ia.mefiance : 0.45;
   let plusProcheEnnemi = null, distEnnemi = Infinity;
   let dangerFort = null, distDanger = Infinity;
   let allieEnDanger = null, agresseurAllie = null;
+  let waryTarget = null, waryDist = Infinity, waryShoot = false;
 
   for (const o of w.tanks) {
     if (o === e || !o.vivant || o.closer || o.dominator) continue;
@@ -1000,8 +1177,9 @@ function majBotSocialEtDecision(w, e, dt) {
     const d = Math.sqrt(d2);
 
     const lien = ia.allies.get(o.id);
-    if (lien) {
-      if (ia.perso === 'traitre' && w.t - lien.t > 8.5 && d < 400) {
+    const inTreve = ia.treve.has(o.id);
+    if (lien || inTreve) {
+      if (lien && ia.perso === 'traitre' && w.t - lien.t > 8.5 && d < 400) {
         const cibleFaible = o.hp < o.maxHp * 0.48;
         const tourneLeDos = Math.abs(normA(o.a - Math.atan2(e.y - o.y, e.x - o.x))) > 1.75;
         if (cibleFaible || (tourneLeDos && alea(w) < dt * 0.45)) {
@@ -1011,24 +1189,60 @@ function majBotSocialEtDecision(w, e, dt) {
           break;
         }
       }
-      if (o.lastAttacker && o.lastAttacker !== e.id && w.t - o.lastHitT < 2.2) {
+      if (lien && o.lastAttacker && o.lastAttacker !== e.id && w.t - o.lastHitT < 2.2) {
         const agr = w.tanks.find((x) => x.id === o.lastAttacker && x.vivant);
         if (agr && !sontAllies(e, agr)) { allieEnDanger = o; agresseurAllie = agr; }
       }
-      continue;
+
+      const oDef = TANKS[o.tank] || TANKS.tank;
+      const isRammerO = oDef.body === 'smasher' || oDef.body === 'spike' || oDef.body === 'landmine' || o.stats[2] >= 5;
+      const vigile = inTreve || mef >= 0.42 || (lien && w.t - lien.t < 6.0 && mef >= 0.25) || isRammerO;
+      let broken = false;
+      if (vigile) {
+        const distRecul = 250 + mef * 165 + (isRammerO ? 75 : 0);
+        const distTropPres = 140 + mef * 65 + (isRammerO ? 55 : 0);
+        if (d < distTropPres) {
+          const ct = lien ? (lien.closeT = (lien.closeT || 0) + dt) : 0.4;
+          if (d < distTropPres * 0.76 || ct >= 0.35) {
+            waryTarget = o; waryDist = d; waryShoot = true;
+          }
+          if (d < distTropPres * 0.68 || ct >= 0.95 || mef >= 0.72 || inTreve) {
+            ia.allies.delete(o.id);
+            ia.treve.delete(o.id);
+            ia.socialCd = w.t + 6.0;
+            plusProcheEnnemi = o; distEnnemi = d;
+            broken = true;
+          }
+        } else {
+          if (lien && lien.closeT > 0) lien.closeT = Math.max(0, lien.closeT - dt * 1.5);
+          if (d < distRecul && d < waryDist) {
+            waryTarget = o; waryDist = d;
+          }
+        }
+      }
+      if (!broken) continue;
     }
 
-    if (ia.treve.has(o.id)) continue;
-
-    if (modeSolo && w.t > ia.socialCd && !ia.social && d < 540) {
+    if (modeSolo && w.t > ia.socialCd && !ia.social && d < 560) {
       if (o.geste === 'spin') {
         const baseP = ia.perso === 'amical' ? 0.62 : ia.perso === 'traitre' ? 0.58 : ia.perso === 'prudent' ? 0.36 : ia.perso === 'troll' ? 0.16 : 0.05;
         const proxNiv = 1 + Math.max(0, 1 - Math.abs(e.niv - o.niv) / 18) * 0.72;
         const proba = Math.min(0.92, baseP * proxNiv);
         ia.socialCd = w.t + 3.2;
         if (alea(w) < proba) {
-          ia.allies.set(o.id, { t: w.t, hits: 0 });
-          ia.social = { mode: 'spin', cible: o.id, fin: w.t + 1.55, baseA: e.a, dir: alea(w) < 0.5 ? 1 : -1 };
+          if (mef >= 0.55) {
+            ia.social = {
+              mode: 'attente_spin', cible: o.id,
+              spinFin: w.t + 0.9, confirmAt: w.t + 0.45, fin: w.t + 3.2,
+              dir: alea(w) < 0.5 ? 1 : -1, spinSpd: 18 + alea(w) * 5,
+            };
+          } else {
+            ia.allies.set(o.id, { t: w.t, hits: 0, closeT: 0 });
+            ia.social = {
+              mode: 'spin', cible: o.id, fin: w.t + 1.15 + alea(w) * 0.25,
+              baseA: e.a, dir: alea(w) < 0.5 ? 1 : -1, spinSpd: 18 + alea(w) * 5,
+            };
+          }
           break;
         }
       }
@@ -1037,11 +1251,18 @@ function majBotSocialEtDecision(w, e, dt) {
         ia.socialCd = w.t + 3.8;
         if (alea(w) < mercyP) {
           if (ia.perso === 'amical' && Math.abs(e.niv - o.niv) <= 10 && alea(w) < 0.45) {
-            ia.allies.set(o.id, { t: w.t, hits: 0 });
-            ia.social = { mode: 'spin', cible: o.id, fin: w.t + 1.5, baseA: e.a, dir: 1 };
+            ia.treve.set(o.id, w.t + 6.5);
+            ia.social = {
+              mode: 'attente_spin', cible: o.id,
+              spinFin: w.t + 1.15, confirmAt: w.t + 0.35, fin: w.t + 4.8,
+              dir: alea(w) < 0.5 ? 1 : -1, spinSpd: 19 + alea(w) * 4,
+            };
           } else {
             ia.treve.set(o.id, w.t + 15);
-            ia.social = { mode: 'non_rassure', cible: o.id, fin: w.t + 1.45, baseA: Math.atan2(o.y - e.y, o.x - e.x) };
+            ia.social = {
+              mode: 'non_rassure', cible: o.id, fin: w.t + 1.45,
+              baseA: Math.atan2(o.y - e.y, o.x - e.x), freq: 26 + alea(w) * 6,
+            };
           }
           break;
         }
@@ -1050,6 +1271,22 @@ function majBotSocialEtDecision(w, e, dt) {
         ia.socialCd = w.t + 9.0;
         ia.social = { mode: 'troll', cible: o.id, fin: w.t + 3.6 + alea(w) * 2.6, dir: alea(w) < 0.5 ? 1 : -1 };
         break;
+      }
+      if (w.t > ia.proposeCd && !o.geste && d > 190 && (ia.perso === 'amical' || ia.perso === 'prudent' || ia.perso === 'traitre') && Math.abs(e.niv - o.niv) <= 12) {
+        const oViseMoi = (o.in.fire || o.in.autoFire) && Math.abs(normA(o.a - Math.atan2(e.y - o.y, e.x - o.x))) < 0.5;
+        if (!oViseMoi) {
+          ia.proposeCd = w.t + 4.5 + alea(w) * 3.5;
+          const propP = ia.perso === 'amical' ? 0.38 : ia.perso === 'traitre' ? 0.26 : 0.18;
+          if (alea(w) < propP) {
+            ia.socialCd = w.t + 4.2;
+            ia.social = {
+              mode: 'attente_spin', cible: o.id,
+              spinFin: w.t + 1.15 + alea(w) * 0.35, confirmAt: w.t + 0.35, fin: w.t + 4.8 + alea(w) * 1.2,
+              dir: alea(w) < 0.5 ? 1 : -1, spinSpd: 18 + alea(w) * 5,
+            };
+            break;
+          }
+        }
       }
     }
 
@@ -1064,7 +1301,10 @@ function majBotSocialEtDecision(w, e, dt) {
       ia.socialCd = w.t + 5.5;
       if (alea(w) < peurP) {
         const src = dangerFort || plusProcheEnnemi;
-        ia.social = { mode: 'peur', cible: src.id, fin: w.t + 2.3 + alea(w) * 1.1, baseA: Math.atan2(src.y - e.y, src.x - e.x) };
+        ia.social = {
+          mode: 'peur', cible: src.id, fin: w.t + 2.3 + alea(w) * 1.1,
+          baseA: Math.atan2(src.y - e.y, src.x - e.x), freq: 34 + alea(w) * 8,
+        };
       }
     }
   }
@@ -1081,36 +1321,91 @@ function majBotSocialEtDecision(w, e, dt) {
       const cible = w.tanks.find((x) => x.id === ia.social.cible && x.vivant);
       if (ia.social.mode === 'peur') {
         const angVers = cible ? Math.atan2(cible.y - e.y, cible.x - e.x) : ia.social.baseA;
-        e.in.ix = -Math.cos(angVers) * 0.72; e.in.iy = -Math.sin(angVers) * 0.72;
-        e.in.a = angVers + Math.sin(w.t * 15) * 0.62;
+        const freq = ia.social.freq || 36;
+        const perp = angVers + Math.PI / 2;
+        const zig = Math.sin(w.t * 9) * 0.25;
+        e.in.ix = clamp(-Math.cos(angVers) * 0.92 + Math.cos(perp) * zig, -1, 1);
+        e.in.iy = clamp(-Math.sin(angVers) * 0.92 + Math.sin(perp) * zig, -1, 1);
+        e.in.a = angVers + Math.tanh(Math.sin(w.t * freq) * 1.5) * 0.85;
         e.in.fire = false; e.in.repel = false; e.in.autoSpin = false;
         return;
       }
       if (ia.social.mode === 'non_rassure') {
         const angVers = cible ? Math.atan2(cible.y - e.y, cible.x - e.x) : ia.social.baseA;
-        e.in.ix = -Math.cos(angVers) * 0.35; e.in.iy = -Math.sin(angVers) * 0.35;
-        e.in.a = angVers + Math.sin(w.t * 13) * 0.55;
+        const freq = ia.social.freq || 28;
+        e.in.ix = -Math.cos(angVers) * 0.42; e.in.iy = -Math.sin(angVers) * 0.42;
+        e.in.a = angVers + Math.tanh(Math.sin(w.t * freq) * 1.4) * 0.72;
         e.in.fire = false; e.in.repel = false; e.in.autoSpin = false;
         return;
       }
       if (ia.social.mode === 'spin') {
-        e.in.ix *= 0.6; e.in.iy *= 0.6;
-        e.in.a = normA(e.a + ia.social.dir * dt * 7.5);
+        const spinSpd = ia.social.spinSpd || 20;
+        const dC = cible ? Math.hypot(cible.x - e.x, cible.y - e.y) : Infinity;
+        if (cible && dC < 260 + mef * 120) {
+          const angVers = Math.atan2(cible.y - e.y, cible.x - e.x);
+          e.in.ix = -Math.cos(angVers) * 0.8; e.in.iy = -Math.sin(angVers) * 0.8;
+        } else {
+          e.in.ix = Math.cos(w.t * 11) * 0.22; e.in.iy = Math.sin(w.t * 11) * 0.22;
+        }
+        e.in.a = normA(e.a + ia.social.dir * dt * spinSpd);
         e.in.fire = false; e.in.repel = false; e.in.autoSpin = false;
         return;
       }
-      if (ia.social.mode === 'troll' && cible) {
+      if (ia.social.mode === 'attente_spin') {
+        if (!cible) {
+          ia.social = null;
+        } else {
+          const dx = cible.x - e.x, dy = cible.y - e.y, dC = Math.hypot(dx, dy) || 1;
+          const angVers = Math.atan2(dy, dx);
+          const cibleViseMoi = (cible.in.fire || cible.in.autoFire) && Math.abs(normA(cible.a - (angVers + Math.PI))) < 0.48 && dC < 640;
+          if (cible.geste === 'spin' && w.t >= (ia.social.confirmAt || 0) && !cibleViseMoi) {
+            ia.treve.delete(cible.id);
+            ia.allies.set(cible.id, { t: w.t, hits: 0, closeT: 0 });
+            ia.social = { mode: 'spin', cible: cible.id, fin: w.t + 0.75, dir: ia.social.dir, spinSpd: 20 + alea(w) * 3 };
+            e.in.a = normA(e.a + ia.social.dir * dt * ia.social.spinSpd);
+            e.in.fire = false; e.in.repel = false; e.in.autoSpin = false;
+            return;
+          }
+          if (cible.geste === 'non') {
+            ia.treve.set(cible.id, w.t + 12);
+            ia.social = { mode: 'non_rassure', cible: cible.id, fin: w.t + 1.35, baseA: angVers, freq: 26 + alea(w) * 6 };
+            e.in.fire = false; e.in.repel = false; e.in.autoSpin = false;
+            return;
+          }
+          if (cibleViseMoi || dC < 165 + mef * 55) {
+            ia.social = null;
+            ia.treve.delete(cible.id);
+            ia.socialCd = w.t + 6.0;
+            plusProcheEnnemi = cible; distEnnemi = dC;
+          } else {
+            const safeD = 320 + mef * 130;
+            if (dC < safeD) {
+              e.in.ix = -Math.cos(angVers) * 0.85; e.in.iy = -Math.sin(angVers) * 0.85;
+            } else {
+              e.in.ix = Math.cos(w.t * 10) * 0.16; e.in.iy = Math.sin(w.t * 10) * 0.16;
+            }
+            if (w.t < ia.social.spinFin) {
+              e.in.a = normA(e.a + ia.social.dir * dt * (ia.social.spinSpd || 20));
+            } else {
+              e.in.a = angVers + Math.sin(w.t * 7) * 0.08;
+            }
+            e.in.fire = false; e.in.repel = false; e.in.autoSpin = false;
+            return;
+          }
+        }
+      }
+      if (ia.social && ia.social.mode === 'troll' && cible) {
         const dx = cible.x - e.x, dy = cible.y - e.y, d = Math.hypot(dx, dy) || 1;
         const ang = Math.atan2(dy, dx), tangent = ang + ia.social.dir * (Math.PI / 2);
         const pull = d > 220 ? 0.85 : d < 150 ? -0.6 : 0.1;
         e.in.ix = Math.cos(ang) * pull + Math.cos(tangent) * 0.75;
         e.in.iy = Math.sin(ang) * pull + Math.sin(tangent) * 0.75;
-        if (Math.sin(w.t * 2.4) > 0.35) { e.in.a = normA(e.a + dt * 7.0); e.in.fire = false; }
+        if (Math.sin(w.t * 2.4) > 0.35) { e.in.a = normA(e.a + dt * 19.5); e.in.fire = false; }
         else { e.in.a = ang + ia.social.dir * 0.62; e.in.fire = Math.sin(w.t * 5) > 0.55; }
         e.in.repel = false;
         return;
       }
-      if (ia.social.mode === 'trahi' && cible) {
+      if (ia.social && ia.social.mode === 'trahi' && cible) {
         plusProcheEnnemi = cible; distEnnemi = Math.hypot(cible.x - e.x, cible.y - e.y);
       }
     }
@@ -1171,25 +1466,39 @@ function majBotSocialEtDecision(w, e, dt) {
       if (s.dead) continue;
       const d2 = hypot2(s.x - e.x, s.y - e.y);
       if (d2 > 560 * 560) continue;
+      if (w.murs.length && !ligneLibreMurs(w, e.x, e.y, s.x, s.y)) continue;
       const val = (s.xp + (s.crasher ? 80 : 0)) / (Math.sqrt(d2) + 80);
       if (val > bestScore) { bestScore = val; bestS = s; }
     }
     if (bestS) { targetX = bestS.x; targetY = bestS.y; wantFire = true; }
   }
 
-  if (!isEnemy && ia.allies.size > 0 && !allieEnDanger) {
+  if (targetX != null && wantFire && w.murs.length && !ligneLibreMurs(w, e.x, e.y, targetX, targetY)) {
+    wantFire = false;
+  }
+
+  if (!isEnemy && ia.allies.size > 0 && !allieEnDanger && !waryTarget) {
     const firstId = ia.allies.keys().next().value;
     const al = w.tanks.find((x) => x.id === firstId && x.vivant);
     if (al) {
       const dAl = Math.hypot(al.x - e.x, al.y - e.y);
-      if (dAl > 320) { steerX += ((al.x - e.x) / dAl) * 0.9; steerY += ((al.y - e.y) / dAl) * 0.9; }
+      if (dAl > 380 + mef * 160) { steerX += ((al.x - e.x) / dAl) * 0.9; steerY += ((al.y - e.y) / dAl) * 0.9; }
     }
   }
 
   ia.strafeT -= dt;
   if (ia.strafeT <= 0) { ia.strafe = -ia.strafe; ia.strafeT = 1.4 + alea(w) * 2.2; }
 
-  if (targetX != null) {
+  if (waryTarget && !isEnemy) {
+    const wx = waryTarget.x - e.x, wy = waryTarget.y - e.y, wd = Math.hypot(wx, wy) || 1;
+    const wAng = Math.atan2(wy, wx);
+    steerX -= (wx / wd) * 1.25;
+    steerY -= (wy / wd) * 1.25;
+    e.in.a = lerpA(e.a, wAng, Math.min(1, dt * 14));
+    e.in.mx = waryTarget.x; e.in.my = waryTarget.y; e.in.hasM = true;
+    e.in.fire = !!waryShoot;
+    e.in.repel = false;
+  } else if (targetX != null) {
     const dx = targetX - e.x, dy = targetY - e.y, d = Math.hypot(dx, dy) || 1;
     const ang = Math.atan2(dy, dx);
     e.in.a = lerpA(e.a, ang, Math.min(1, dt * 11));
@@ -1215,7 +1524,25 @@ function majBotSocialEtDecision(w, e, dt) {
     e.in.fire = false; e.in.repel = false;
   }
 
-  const m = Math.hypot(steerX, steerY);
+  let m = Math.hypot(steerX, steerY);
+  if (w.murs.length && m > 0.1) {
+    const look = e.r + 65;
+    const baseA = Math.atan2(steerY, steerX);
+    if (pointDansMur(w, e.x + Math.cos(baseA) * look, e.y + Math.sin(baseA) * look, e.r * 0.85)) {
+      const s = ia.strafe || 1;
+      const offs = [s * 1.05, -s * 1.05, s * 2.1, -s * 2.1];
+      for (let k = 0; k < offs.length; k++) {
+        const na = baseA + offs[k];
+        if (!pointDansMur(w, e.x + Math.cos(na) * look, e.y + Math.sin(na) * look, e.r * 0.85)) {
+          steerX = Math.cos(na) * Math.min(1, m);
+          steerY = Math.sin(na) * Math.min(1, m);
+          if (targetX == null && !waryTarget) ia.wanderA = na;
+          break;
+        }
+      }
+      m = Math.hypot(steerX, steerY);
+    }
+  }
   if (m > 1) { steerX /= m; steerY /= m; }
   e.in.ix = steerX; e.in.iy = steerY;
 }
@@ -1266,10 +1593,19 @@ function infligerDegatsChar(w, vic, dmg, attackerId) {
   vic.stillT = 0;
   if (attackerId != null) {
     vic.lastAttacker = attackerId;
+    if (vic.ia && vic.ia.social && vic.ia.social.cible === attackerId) {
+      const m = vic.ia.social.mode;
+      if (m === 'attente_spin' || m === 'spin' || m === 'non_rassure') {
+        vic.ia.social = null;
+        vic.ia.socialCd = w.t + 6.0;
+      }
+    }
     if (vic.ia && vic.ia.allies.has(attackerId)) {
       const l = vic.ia.allies.get(attackerId);
       l.hits++;
-      if (l.hits >= 3 || dmg > vic.maxHp * 0.18) vic.ia.allies.delete(attackerId);
+      const mef = vic.ia.mefiance != null ? vic.ia.mefiance : 0.45;
+      const maxHits = mef >= 0.6 ? 1 : mef >= 0.35 ? 2 : 3;
+      if (l.hits >= maxHits || dmg > vic.maxHp * 0.15) vic.ia.allies.delete(attackerId);
     }
     if (vic.ia && vic.ia.treve.has(attackerId)) vic.ia.treve.delete(attackerId);
   }
@@ -1409,8 +1745,7 @@ function verifierVictoireMode(w) {
 
 function resoudreMurCercle(w, obj, rebond = 0) {
   let hit = false;
-  for (let i = 0; i < w.murs.length; i++) {
-    const m = w.murs[i];
+  const resolveOne = (m) => {
     const cx = clamp(obj.x, m.x, m.x + m.w);
     const cy = clamp(obj.y, m.y, m.y + m.h);
     const dx = obj.x - cx, dy = obj.y - cy;
@@ -1431,7 +1766,29 @@ function resoudreMurCercle(w, obj, rebond = 0) {
         obj.y = m.y - obj.r;
       }
     }
+  };
+  const mz = mazeGrid(w);
+  if (mz) {
+    const c0 = Math.max(0, Math.floor((obj.x - obj.r) / mz.cw));
+    const c1 = Math.min(mz.cols - 1, Math.floor((obj.x + obj.r) / mz.cw));
+    const r0 = Math.max(0, Math.floor((obj.y - obj.r) / mz.ch));
+    const r1 = Math.min(mz.rows - 1, Math.floor((obj.y + obj.r) / mz.ch));
+    let u0 = -1, u1 = -1, u2 = -1, u3 = -1;
+    for (let r = r0; r <= r1; r++) {
+      const rowOff = r * mz.cols;
+      for (let c = c0; c <= c1; c++) {
+        const ri = mz.cellRect[rowOff + c];
+        if (ri < 0 || ri === u0 || ri === u1 || ri === u2 || ri === u3) continue;
+        if (u0 < 0) u0 = ri;
+        else if (u1 < 0) u1 = ri;
+        else if (u2 < 0) u2 = ri;
+        else if (u3 < 0) u3 = ri;
+        resolveOne(w.murs[ri]);
+      }
+    }
+    return hit;
   }
+  for (let i = 0; i < w.murs.length; i++) resolveOne(w.murs[i]);
   return hit;
 }
 
@@ -1558,17 +1915,68 @@ export function pas(w, dt = REGLAGES.pas) {
     }
 
     // Reload officiel Diep.io : 0.60 * 0.914^stat * barrel.reload
+    // Machine à cycle normalisé [0, 1] : préserve toujours le décalage (delay) même après une pause ou un up de Cadence.
     const reloadFactor = 0.60 * Math.pow(0.914, e.stats[6]);
     const wantShoot = !e.pilotingDom && (e.in.fire || e.in.autoFire);
+    if (!e.del || e.del.length !== def.barrels.length) {
+      e.del = def.barrels.map(() => 0);
+      e.bAct = def.barrels.map(() => false);
+    }
     for (let bi = 0; bi < def.barrels.length; bi++) {
       const b = def.barrels[bi];
       if (e.recoil[bi] > 0) e.recoil[bi] = Math.max(0, e.recoil[bi] - dt * 6.5);
       if (b.shape === 'visual') continue;
-      e.cd[bi] -= dt;
+      const period = Math.max(0.04, reloadFactor * (b.reload || 1));
+      const step = dt / period;
       const isAuto = b.auto || b.type === 'drone' || b.type === 'minion';
-      if ((wantShoot || isAuto) && e.cd[bi] <= 0) {
-        tirerCanon(w, e, bi, b);
-        e.cd[bi] = Math.max(0.06, reloadFactor * (b.reload || 1));
+      const shooting = wantShoot || isAuto;
+      const delay = b.delay || 0;
+
+      if (e.cd[bi] > 0) {
+        e.cd[bi] -= step;
+        if (e.cd[bi] <= 0) {
+          const over = Math.min(0.95, -e.cd[bi]);
+          e.cd[bi] = 0;
+          if (shooting) {
+            if (e.bAct[bi] || delay <= 0) {
+              tirerCanon(w, e, bi, b);
+              e.cd[bi] = Math.max(0.05, 1 - over);
+              e.bAct[bi] = true;
+              e.del[bi] = 0;
+            } else {
+              e.del[bi] += over;
+              if (e.del[bi] >= delay) {
+                const overD = Math.min(0.95, e.del[bi] - delay);
+                tirerCanon(w, e, bi, b);
+                e.cd[bi] = Math.max(0.05, 1 - overD);
+                e.bAct[bi] = true;
+                e.del[bi] = 0;
+              }
+            }
+          } else {
+            e.bAct[bi] = false;
+            e.del[bi] = 0;
+          }
+        }
+      } else if (shooting) {
+        if (delay <= 0 || e.bAct[bi]) {
+          tirerCanon(w, e, bi, b);
+          e.cd[bi] = 1;
+          e.bAct[bi] = true;
+          e.del[bi] = 0;
+        } else {
+          e.del[bi] += step;
+          if (e.del[bi] >= delay) {
+            const overD = Math.min(0.95, e.del[bi] - delay);
+            tirerCanon(w, e, bi, b);
+            e.cd[bi] = Math.max(0.05, 1 - overD);
+            e.bAct[bi] = true;
+            e.del[bi] = 0;
+          }
+        }
+      } else {
+        e.bAct[bi] = false;
+        e.del[bi] = 0;
       }
     }
 
@@ -1588,7 +1996,7 @@ export function pas(w, dt = REGLAGES.pas) {
           let best = null, bd = td.range * td.range;
           for (const o of w.tanks) {
             if (o === e || !o.vivant || sontAllies(e, o) || o.alpha < 0.25) continue;
-            if (e.ia && (e.ia.allies.has(o.id) || e.ia.treve.has(o.id))) continue;
+            if (botEpargne(e, o)) continue;
             const d2 = hypot2(o.x - bx, o.y - by);
             if (d2 < bd) { bd = d2; best = o; }
           }
@@ -1737,7 +2145,7 @@ export function pas(w, dt = REGLAGES.pas) {
       let cible = null, bd = 520 * 520;
       for (const o of w.tanks) {
         if (o === own || !o.vivant || sontAllies(own, o) || o.alpha < 0.25) continue;
-        if (own.ia && (own.ia.allies.has(o.id) || own.ia.treve.has(o.id))) continue;
+        if (botEpargne(own, o)) continue;
         const dd = hypot2(o.x - d.x, o.y - d.y);
         if (dd < bd) { bd = dd; cible = o; }
       }
