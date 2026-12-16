@@ -8,6 +8,7 @@
 // - Online : le téléphone du chef fait tourner la partie ; chaque téléphone suit sa saucisse (flux positions + deltas nourriture).
 import { h, setText, seg } from '../ui.js';
 import { sfx, buzz } from '../sfx.js';
+import { secouer, motifVibration } from '../secousse.js';
 import { podium } from '../podium.js';
 import { activePids, addScore, oups, playerOf, TV_PID, tvSay } from './kit.js';
 import {
@@ -492,7 +493,8 @@ export const slitherOnline = {
           if (ev.k === 'mort') {
             arene.exploser(ev.x, ev.y, ev.c);
             arene.reagir(ev.par, 'joie');
-            if (ev.e === v.me) buzz(220);
+            if (ev.e === v.me) { secouer(areneBox, 0.9); buzz(motifVibration(0.9)); }
+            else if (ev.par === v.me) { secouer(areneBox, 0.5); buzz(motifVibration(0.5)); }
           } else if (ev.k === 'festin') {
             arene.reagir(ev.e, 'joie');
           }
@@ -658,7 +660,7 @@ export const slitherOnline = {
         for (const ev of v.evs || []) {
           if (ev.n <= evVu) continue;
           evVu = ev.n;
-          if (ev.k === 'mort') { arene.exploser(ev.x, ev.y, ev.c); arene.reagir(ev.par, 'joie'); sfx.bad(); }
+          if (ev.k === 'mort') { arene.exploser(ev.x, ev.y, ev.c); arene.reagir(ev.par, 'joie'); sfx.bad(); secouer(areneBox, 0.25); }
           else if (ev.k === 'festin') { arene.reagir(ev.e, 'joie'); sfx.pop(); }
         }
       },

@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = 'e225bea966';
+const VERSION = '0ea7bb18df';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-877104524e';
@@ -120,7 +120,7 @@ const ASSETS = {
   "./js/online/bonmot.js": "47fd3fb5e5652bab",
   "./js/online/cartes.js": "1636a2c7bbbc61d1",
   "./js/online/catalogue.js": "2bc2e459fec94d94",
-  "./js/online/conquete.js": "05d8a8d25aeb4d1f",
+  "./js/online/conquete.js": "6905232e7d7a38e9",
   "./js/online/course.js": "8e9da46d0a16c507",
   "./js/online/dessin.js": "4c312c7c2cffed13",
   "./js/online/diep.js": "cf337a2a78bcb683",
@@ -143,7 +143,7 @@ const ASSETS = {
   "./js/online/relay.js": "a3c4d0cab5f9f189",
   "./js/online/room.js": "d65845f057a03299",
   "./js/online/save.js": "9895c36e88684304",
-  "./js/online/slither.js": "222bb2ef017dd03a",
+  "./js/online/slither.js": "84dd5d0d7c0834fe",
   "./js/online/soiree.js": "409408d44cc42854",
   "./js/online/telephone.js": "e4bd942591f6dcff",
   "./js/online/tour.js": "351b603b86d45d8c",
@@ -188,6 +188,7 @@ const ASSETS = {
   "./js/radeaux-art.js": "ce598e32d1b487ef",
   "./js/radeaux-core.js": "9bf67a82dabc2f8c",
   "./js/rangees.js": "92555398ee5ba357",
+  "./js/secousse.js": "47fb8bf7a214b127",
   "./js/sfx.js": "d27250b16342fe29",
   "./js/silent.js": "d978cd1bafa6259d",
   "./js/slither-art.js": "d2a9ed55dd300231",

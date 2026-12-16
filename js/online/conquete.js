@@ -11,6 +11,7 @@
 //   branchée sur un salon Online reçoit la même chose.
 import { h, setText, seg } from '../ui.js';
 import { sfx, buzz } from '../sfx.js';
+import { secouer, motifVibration } from '../secousse.js';
 import { podium } from '../podium.js';
 import { activePids, addScore, oups, playerOf, TV_PID, tvSay } from './kit.js';
 import { REGLAGES, BUTS, TEMPS, BOTS_MAX, creerMonde, champVue, casesDe, VUE, ajouterPerso, pas, part, classement, changements, carteEntiere,
@@ -371,8 +372,12 @@ export const conqueteOnline = {
         for (const ev of v.evs || []) {
           if (ev.n <= evVu) continue;
           evVu = ev.n;
-          if (ev.k === 'prise') carte.reagir(ev.e, 'joie');
-          else if (ev.k === 'perdu') { carte.reagir(ev.par, 'joie'); if (ev.e === v.me) buzz(220); }
+          if (ev.k === 'prise') { carte.reagir(ev.e, 'joie'); if (ev.e === v.me && ev.gain >= 25) buzz(motifVibration(0.3)); }
+          else if (ev.k === 'perdu') {
+            carte.reagir(ev.par, 'joie');
+            if (ev.e === v.me) { secouer(carteBox, 0.9); buzz(motifVibration(0.9)); }
+            else if (ev.par === v.me) { secouer(carteBox, 0.5); buzz(motifVibration(0.5)); }
+          }
         }
         if (v.msg && v.msg.n !== lastMsg) {
           const first = !lastMsg; lastMsg = v.msg.n;
@@ -516,7 +521,7 @@ export const conqueteOnline = {
           if (ev.n <= evVu) continue;
           evVu = ev.n;
           if (ev.k === 'prise') { carte.reagir(ev.e, 'joie'); sfx.pop(); }
-          else if (ev.k === 'perdu') { carte.reagir(ev.par, 'joie'); sfx.bad(); }
+          else if (ev.k === 'perdu') { carte.reagir(ev.par, 'joie'); sfx.bad(); secouer(carteBox, 0.25); }
         }
       },
       onMessage(msg) {

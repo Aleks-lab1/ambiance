@@ -937,6 +937,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - Divers : `.reveal-in` (carte secrète qu'on retourne : rôle, mot), `drawing(n, true)` du Pendu (trait qui se trace),
   sons `sfx.clack`, `card`, `rattle`, `splash`, `scribble`.
 - **Podium de fin** : `podium` / `celebrate` (`js/podium.js`, voir plus bas).
+- **Secousse d'écran et vibration graduée** (`js/secousse.js`, décembre 2026, plan d'amélioration des jeux .io, lot 1.5) : `secouer(élément, force 0…1)` (Web Animations, rien en animations réduites ni en `html.lite`, un tremblement faible ne remplace pas un fort) et `motifVibration(force)` pour `buzz`. Branchés sur Slither.io et La conquête (mort = 0,9, kill = 0,5, télé = 0,25) ; pas encore sur Diep.io (ses événements sonores `sfxEv` ne disent pas quel joueur est concerné). Test : `unit/secousse.test.mjs`.
 - **Règle d'or en ligne** : `update` est appelé à chaque changement (un autre joueur qui valide…). Un élément animé ou qu'on manipule
   (liste, plateau, cartes) doit **rester le même** d'un `update` à l'autre : ne remplacer que les textes autour, et n'animer que ce qui est
   nouveau (comparer avec l'état affiché, ex. `shown` du 4 en ligne, `lastKey`). Sinon l'animation repart ou le glissement en cours est coupé.
