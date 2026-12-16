@@ -408,22 +408,24 @@ function dessinerViewport(ctx, w, vx, vy, vw, vh, viewer, titre, isDark, nowSec)
     ctx.strokeRect(p, p, w.W - p * 2, w.H - p * 2);
   }
 
-  // Murs Maze
+  // Culling viewport
+  const halfW = vw / (2 * zoom) + 140;
+  const halfH = vh / (2 * zoom) + 140;
+  const inView = (x, y) => Math.abs(x - camX) <= halfW && Math.abs(y - camY) <= halfH;
+
+  // Murs Maze (cullés hors écran pour garder 60 FPS sur grande map 18000×18000)
   if (w.murs.length) {
+    const x0 = camX - halfW, x1 = camX + halfW, y0 = camY - halfH, y1 = camY + halfH;
     ctx.fillStyle = isDark ? '#3a4457' : '#bbbbbb';
     ctx.strokeStyle = strokeCol;
     ctx.lineWidth = 5;
     ctx.lineJoin = 'round';
     for (const m of w.murs) {
+      if (m.x + m.w < x0 || m.x > x1 || m.y + m.h < y0 || m.y > y1) continue;
       ctx.fillRect(m.x, m.y, m.w, m.h);
       ctx.strokeRect(m.x, m.y, m.w, m.h);
     }
   }
-
-  // Culling viewport
-  const halfW = vw / (2 * zoom) + 140;
-  const halfH = vh / (2 * zoom) + 140;
-  const inView = (x, y) => Math.abs(x - camX) <= halfW && Math.abs(y - camY) <= halfH;
 
   // Formes (polygones, alpha pentagons, crashers, polygones verts)
   for (const s of w.shapes) {
