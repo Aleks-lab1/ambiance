@@ -1,0 +1,277 @@
+// Diep.io : tests unitaires complets (js/diep-tanks.js + js/diep-core.js), sans navigateur.
+import assert from 'node:assert/strict';
+import {
+  TANKS, TREE_TANK_IDS, SANDBOX_CYCLE_IDS, STATS_INFO,
+  XP_NIVEAU, NIV_MAX, XP_MAX, pointsPourNiveau, niveauPourXp, maxStatDe, cheminVers,
+} from '../../js/diep-tanks.js';
+import {
+  MODES, MODE_IDS,
+  creerMonde, pas, gagnerXp, pointsLibres, monterStat, mettreEnFileStat, evoluerChar,
+  basculerDominator, actionSandbox, paquetMonde, paquetCarte, mondeDistant, bodyDmgDe, hpMaxDe, SHAPE_DEFS,
+} from '../../js/diep-core.js';
+
+let ok = 0;
+function test(nom, fn) {
+  fn();
+  ok++;
+  console.log(`  ✓ ${nom}`);
+}
+
+console.log('Diep.io — tests unitaires');
+
+test('Catalogue complet : 49 classes arbre + 5 spéciales Sandbox, toutes atteignables', () => {
+  assert.equal(TREE_TANK_IDS.length, 49);
+  assert.equal(SANDBOX_CYCLE_IDS.length, 54);
+  assert.equal(STATS_INFO.length, 8);
+  for (const id of TREE_TANK_IDS) {
+    const ch = cheminVers(id);
+    assert.equal(ch[0], 'tank');
+    assert.equal(ch[ch.length - 1], id);
+  }
+  assert.ok(TANKS.glider && TANKS.overlord && TANKS.necromancer && TANKS.factory && TANKS.predator && TANKS.spike && TANKS.landmine && TANKS.skimmer && TANKS.rocketeer && TANKS.battleship);
+});
+
+test('Courbe XP officielle Diep.io : niv 1 -> 45 (23536 XP) et 33 points de stats', () => {
+  assert.equal(XP_NIVEAU[0], 0);
+  assert.equal(XP_MAX, 23536);
+  assert.equal(niveauPourXp(0), 1);
+  assert.equal(niveauPourXp(XP_MAX), NIV_MAX);
+  assert.equal(pointsPourNiveau(1), 0);
+  assert.equal(pointsPourNiveau(28), 27);
+  assert.equal(pointsPourNiveau(45), 33);
+});
+
+test('Formules exactes Diep.io : dégâts partiels réalistes, pas de one-shot au niv. 1, zéro Boss IA', () => {
+  const w = creerMonde([{ pid: 'p1', nom: 'Alice' }, { pid: 'p2', nom: 'Bob' }], 0, { mode: 'ffa', xp: 1, seed: 5 });
+  assert.ok(w.W >= 10000 && w.H >= 10000, `grande map FFA (${w.W}x${w.H})`);
+  const a = w.tanks[0], b = w.tanks[1];
+  a.invinc = 0; b.invinc = 0;
+  a.x = 2000; a.y = 2000; b.x = 2160; b.y = 2000;
+  w.shapes = w.shapes.filter((s) => Math.hypot(s.x - 2080, s.y - 2000) > 400);
+  a.in.a = 0; a.in.fire = true;
+  // Un seul tir de niveau 1 sur Bob niveau 1 (50 HP)
+  for (let i = 0; i < 3; i++) pas(w, 1 / 60);
+  a.in.fire = false;
+  for (let i = 0; i < 45; i++) pas(w, 1 / 60);
+  assert.ok(b.vivant && b.hp > 42 && b.hp < 49, `une balle niv. 1 inflige ~2.8 HP à Bob (hp restant=${b.hp.toFixed(2)})`);
+  assert.ok(!w.tanks.some((t) => t.boss), 'aucun Boss IA dans l\'arène');
+});
+
+test('Bug corrigé : tirer en avançant ne fait jamais disparaître sa balle, même avec clash de balles ailleurs', () => {
+  const w = creerMonde([{ pid: 'p1', nom: 'Alice' }], 0, { mode: 'ffa', seed: 12 });
+  const a = w.tanks[0];
+  a.x = 2000; a.y = 2000;
+  a.in.ix = 1; a.in.iy = 0; a.in.a = 0; a.in.fire = true;
+  // Injecter 2 balles ennemies qui se détruisent entre elles plus loin pour vérifier l'absence de corruption d'index
+  w.bullets.push(
+    { id: 9001, ownerId: 88, team: 0, kind: 'bullet', x: 1000, y: 1000, vx: 0, vy: 0, a: 0, r: 10, hp: 1, maxHp: 1, dmg: 10, life: 2, maxLife: 2, dead: false },
+    { id: 9002, ownerId: 89, team: 1, kind: 'bullet', x: 1002, y: 1000, vx: 0, vy: 0, a: 0, r: 10, hp: 1, maxHp: 1, dmg: 10, life: 2, maxLife: 2, dead: false },
+  );
+  // Retirer les formes juste devant Alice
+  w.shapes = w.shapes.filter((s) => Math.hypot(s.x - 2000, s.y - 2000) > 600);
+  for (let i = 0; i < 6; i++) pas(w, 1 / 60);
+  a.in.fire = false;
+  const maBalle = w.bullets.find((b) => b.ownerId === a.id);
+  assert.ok(maBalle, 'la balle tirée en avançant existe');
+  const startX = maBalle.x;
+  for (let i = 0; i < 30; i++) pas(w, 1 / 60);
+  assert.ok(w.bullets.includes(maBalle) && maBalle.x > startX + 180, 'la balle continue de voler loin devant le char sans disparaître');
+});
+
+test('Évolutions, stats, Smasher (0-10), file d\'attente M+1..8, invisibilité, zoom Predator', () => {
+  const w = creerMonde([{ pid: 'p1', nom: 'Alice' }], 0, { mode: 'ffa', xp: 1, seed: 42 });
+  const e = w.tanks[0];
+  mettreEnFileStat(e, 5);
+  mettreEnFileStat(e, 4);
+  gagnerXp(w, e, XP_MAX);
+  assert.equal(e.niv, 45);
+  assert.equal(e.stats[5], 1);
+  assert.equal(e.stats[4], 1);
+  assert.equal(pointsLibres(e), 31);
+
+  assert.ok(evoluerChar(w, e, 'sniper'));
+  assert.ok(evoluerChar(w, e, 'assassin'));
+  assert.ok(evoluerChar(w, e, 'stalker'));
+  e.in.fire = false; e.in.ix = 0; e.in.iy = 0;
+  for (let i = 0; i < 120; i++) pas(w, 1 / 60);
+  assert.ok(e.alpha < 0.25);
+
+  const w2 = creerMonde([{ pid: 'p1', nom: 'Bob' }], 0, { mode: 'ffa', seed: 7 });
+  const e2 = w2.tanks[0];
+  gagnerXp(w2, e2, XP_MAX);
+  evoluerChar(w2, e2, 'sniper'); evoluerChar(w2, e2, 'hunter'); evoluerChar(w2, e2, 'predator');
+  e2.in.a = 0; e2.in.repel = true;
+  for (let i = 0; i < 45; i++) pas(w2, 1 / 60);
+  assert.ok(e2.predOff.x > 250);
+
+  const w3 = creerMonde([{ pid: 'p1', nom: 'Ram' }], 0, { mode: 'ffa', seed: 9 });
+  const e3 = w3.tanks[0];
+  gagnerXp(w3, e3, XP_MAX);
+  assert.ok(evoluerChar(w3, e3, 'smasher'));
+  assert.equal(maxStatDe(TANKS.smasher, 2), 10);
+  assert.equal(maxStatDe(TANKS.smasher, 5), 0);
+  for (let k = 0; k < 10; k++) assert.ok(monterStat(w3, e3, 2));
+  assert.ok(!monterStat(w3, e3, 5));
+});
+
+test('Tous les 10 modes se lancent et tournent sans erreur sur les grandes maps', () => {
+  assert.equal(MODES.length, 10);
+  for (const mode of MODE_IDS) {
+    const w = creerMonde([{ pid: 'p1', nom: 'Alice' }, { pid: 'p2', nom: 'Bob' }], mode === 'sandbox' ? 2 : 6, { mode, seed: 123 });
+    for (let i = 0; i < 90; i++) pas(w, 1 / 60);
+    for (const t of w.tanks) assert.ok(Number.isFinite(t.x) && Number.isFinite(t.y));
+    if (mode === 'maze') assert.ok(w.murs.length > 20);
+    if (mode === 'domination') assert.equal(w.tanks.filter((t) => t.dominator).length, 4);
+    if (mode === 'mothership') assert.equal(w.tanks.filter((t) => t.mothership).length, 2);
+    if (mode === 'breakout') assert.equal(w.breakout.tiles.length, 144);
+    if (mode === 'survival') assert.ok(w.safePad > 10);
+  }
+});
+
+test('Domination (H) & Sandbox (K, \\, ;, Closer)', () => {
+  const w = creerMonde([{ pid: 'p1', nom: 'Alice' }], 2, { mode: 'domination', seed: 11 });
+  const p = w.tanks.find((t) => t.pid === 'p1');
+  const doms = w.tanks.filter((t) => t.dominator);
+  doms[0].team = p.team;
+  assert.ok(basculerDominator(w, p) && p.pilotingDom === doms[0].id);
+  assert.ok(basculerDominator(w, p) && p.pilotingDom === null);
+
+  const sb = creerMonde([{ pid: 'p1', nom: 'Alice' }], 0, { mode: 'sandbox', seed: 19 });
+  const ps = sb.tanks[0];
+  assert.ok(actionSandbox(sb, ps, 'lvl') && ps.niv === 2);
+  assert.ok(actionSandbox(sb, ps, 'class') && ps.tank !== 'tank');
+  assert.ok(actionSandbox(sb, ps, 'god') && ps.god === true);
+  assert.ok(actionSandbox(sb, ps, 'closer') && sb.tanks.some((t) => t.closer));
+});
+
+test('Comportements humains des bots : spin-to-team, « non » clément, peur, traître, troll', () => {
+  const w1 = creerMonde([{ pid: 'p1', nom: 'Alice' }], 1, { mode: 'ffa', seed: 101 });
+  w1.rng = () => 0.1;
+  const p1 = w1.tanks[0], b1 = w1.tanks[1];
+  p1.x = 5000; p1.y = 5000; b1.x = 5220; b1.y = 5000;
+  b1.ia.perso = 'amical'; b1.ia.socialCd = 0;
+  p1.in.autoSpin = true; p1.in.fire = false;
+  let allie = false;
+  for (let i = 0; i < 180; i++) { pas(w1, 1 / 60); if (b1.ia.allies.has(p1.id)) { allie = true; break; } }
+  assert.equal(p1.geste, 'spin');
+  assert.ok(allie);
+
+  const w2 = creerMonde([{ pid: 'p1', nom: 'Alice' }], 1, { mode: 'ffa', seed: 102 });
+  w2.rng = () => 0.1;
+  const p2 = w2.tanks[0], b2 = w2.tanks[1];
+  p2.x = 5000; p2.y = 5000; b2.x = 5220; b2.y = 5000;
+  b2.ia.perso = 'prudent'; b2.ia.socialCd = 0;
+  let vuNon = false, clement = false;
+  for (let i = 0; i < 180; i++) {
+    p2.in.a = Math.sin(i * 0.45) * 0.7; p2.in.fire = false;
+    pas(w2, 1 / 60);
+    if (p2.geste === 'non') vuNon = true;
+    if (b2.ia.treve.has(p2.id) || b2.ia.allies.has(p2.id)) { clement = true; break; }
+  }
+  assert.ok(vuNon && clement);
+
+  const w3 = creerMonde([{ pid: 'p1', nom: 'BossPlayer' }], 1, { mode: 'ffa', seed: 103 });
+  w3.rng = () => 0.1;
+  const p3 = w3.tanks[0], b3 = w3.tanks[1];
+  gagnerXp(w3, p3, XP_MAX);
+  p3.x = 5000; p3.y = 5000; b3.x = 5180; b3.y = 5000;
+  b3.ia.perso = 'prudent'; b3.ia.socialCd = 0;
+  b3.hp = b3.maxHp * 0.25; b3.lastHitT = w3.t;
+  let peur = false;
+  for (let i = 0; i < 120; i++) { pas(w3, 1 / 60); if (b3.ia.social && b3.ia.social.mode === 'peur') { peur = true; break; } }
+  assert.ok(peur);
+
+  const w4 = creerMonde([{ pid: 'p1', nom: 'Victime' }], 1, { mode: 'ffa', seed: 104 });
+  const p4 = w4.tanks[0], b4 = w4.tanks[1];
+  p4.x = 5000; p4.y = 5000; b4.x = 5200; b4.y = 5000;
+  b4.ia.perso = 'traitre'; b4.ia.allies.set(p4.id, { t: -20, hits: 0 });
+  p4.hp = p4.maxHp * 0.3;
+  pas(w4, 1 / 60);
+  assert.ok(!b4.ia.allies.has(p4.id) && b4.ia.social && b4.ia.social.mode === 'trahi');
+
+  const w5 = creerMonde([{ pid: 'p1', nom: 'Petit' }], 1, { mode: 'ffa', seed: 105 });
+  w5.rng = () => 0.1;
+  const p5 = w5.tanks[0], b5 = w5.tanks[1];
+  gagnerXp(w5, b5, XP_MAX);
+  p5.x = 5000; p5.y = 5000; b5.x = 5220; b5.y = 5000;
+  b5.ia.perso = 'troll'; b5.ia.socialCd = 0;
+  let troll = false;
+  for (let i = 0; i < 120; i++) { pas(w5, 1 / 60); if (b5.ia.social && b5.ia.social.mode === 'troll') { troll = true; break; } }
+  assert.ok(troll);
+});
+
+test('Synchronisation réseau : paquetCarte + paquetMonde filtré par proximité -> mondeDistant', () => {
+  const w = creerMonde([{ pid: 'A', nom: 'Alice' }, { pid: 'B', nom: 'Bob' }], 4, { mode: 'maze', seed: 77 });
+  for (let i = 0; i < 20; i++) pas(w, 1 / 60);
+  const dist = mondeDistant(paquetCarte(w));
+  dist.recevoir(paquetMonde(w, w.tanks[0]), 1.0);
+  assert.equal(dist.monde.mode, 'maze');
+  assert.equal(dist.monde.murs.length, w.murs.length);
+  assert.ok(dist.monde.tanks.length >= 2);
+});
+
+test('Collision volontaire char vs forme : dégâts immédiats au contact avant rebond', () => {
+  const w = creerMonde([{ pid: 'p1', nom: 'Ram' }], 0, { mode: 'ffa', seed: 12 });
+  const e = w.tanks[0];
+  e.invuln = 0;
+  const sq = w.shapes.find((s) => s.kind === 'square' && !s.dead);
+  assert.ok(sq);
+  sq.x = e.x + e.r + sq.r - 3;
+  sq.y = e.y;
+  sq.vx = 0; sq.vy = 0;
+  e.vx = 500; e.vy = 0;
+  pas(w, 0.01); // hors doDamageTick (w.hitAcc < 0.04) : le carré doit quand même prendre le coup et éclater
+  assert.equal(sq.dead, true);
+  assert.ok(e.xp >= SHAPE_DEFS.square.xp);
+
+  const tri = w.shapes.find((s) => s.kind === 'triangle' && !s.dead);
+  assert.ok(tri);
+  tri.x = e.x + e.r + tri.r - 4;
+  tri.y = e.y;
+  tri.vx = 0; tri.vy = 0;
+  e.vx = 450; e.vy = 0;
+  pas(w, 0.01);
+  assert.ok(tri.hp < SHAPE_DEFS.triangle.hp, `Triangle attendu endommagé immédiatement (${tri.hp})`);
+  for (let i = 0; i < 12 && !tri.dead; i++) {
+    e.vx = 450; e.vy = 0;
+    pas(w, 1 / 60);
+  }
+  assert.equal(tri.dead, true);
+});
+
+test('Équilibrage authentique Diep.io : Destroyer, Spread Shot, Smasher et Spike', () => {
+  assert.equal(TANKS.destroyer.barrels[0].reload, 4.0);
+  assert.ok(TANKS.destroyer.barrels[0].spd < TANKS.tank.barrels[0].spd);
+  assert.equal(TANKS.spread_shot.barrels[0].reload, 2.0);
+  assert.equal(TANKS.smasher.hpMult, 1.0);
+  assert.equal(TANKS.spike.hpMult, 1.0);
+
+  const wS = creerMonde([{ pid: 's1', nom: 'Smasher' }], 0, { mode: 'ffa', seed: 1 });
+  const sm = wS.tanks[0];
+  gagnerXp(wS, sm, XP_MAX);
+  evoluerChar(wS, sm, 'smasher');
+  for (let i = 0; i < 10; i++) { monterStat(wS, sm, 1); monterStat(wS, sm, 2); }
+  assert.equal(hpMaxDe(sm), 338);
+  const dmgSmasher = bodyDmgDe(sm);
+
+  const wK = creerMonde([{ pid: 'k1', nom: 'Spike' }], 0, { mode: 'ffa', seed: 2 });
+  const sp = wK.tanks[0];
+  gagnerXp(wK, sp, XP_MAX);
+  evoluerChar(wK, sp, 'smasher');
+  evoluerChar(wK, sp, 'spike');
+  for (let i = 0; i < 10; i++) { monterStat(wK, sp, 1); monterStat(wK, sp, 2); }
+  assert.equal(hpMaxDe(sp), 338);
+  assert.ok(bodyDmgDe(sp) > dmgSmasher);
+
+  const wB = creerMonde([{ pid: 'b1', nom: 'Basic' }], 0, { mode: 'ffa', seed: 3 });
+  const tb = wB.tanks[0]; tb.in.fire = true;
+  const wD = creerMonde([{ pid: 'd1', nom: 'Dest' }], 0, { mode: 'ffa', seed: 4 });
+  const td = wD.tanks[0]; gagnerXp(wD, td, XP_MAX); evoluerChar(wD, td, 'machine_gun'); evoluerChar(wD, td, 'destroyer'); td.in.fire = true;
+  pas(wB, 1 / 60); pas(wD, 1 / 60);
+  assert.ok(wB.bullets.length >= 1 && wD.bullets.length >= 1);
+  const spdB = Math.hypot(wB.bullets[0].vx, wB.bullets[0].vy);
+  const spdD = Math.hypot(wD.bullets[0].vx, wD.bullets[0].vy);
+  assert.ok(spdD < spdB, `Balle Destroyer (${spdD}) attendue plus lente que Basic (${spdB})`);
+});
+
+console.log(`Diep.io unitaires OK (${ok} tests)`);

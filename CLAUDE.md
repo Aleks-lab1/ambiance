@@ -437,6 +437,10 @@ export const monJeuOnline = {
   bonshommes de Dans la foule ; chacun **tape** le plus vite possible sur son téléphone (`{ type: 'tap', r, n }` : nombre de tapes
   de la manche, au plus 20 tapes/s comptées) ; taper avant « Partez ! » = faux départ (il repart 1,4 s en retard). Piste de 50 m,
   après le 1er arrivé les autres ont encore 10 s ; points 3-2-1 (rien pour qui n'a pas couru) ; 3 manches (réglable 1/3/5), podium.
+- **Diep.io** (`js/games/diep.js`, `js/online/diep.js`, `js/diep-core.js`, `js/diep-tanks.js`, `js/diep-art.js`, `js/diep-audio.js`,
+  décembre 2026 ; `docs/diep/SPEC.md`) : reproduction fidèle **solo** (`#/diep`) et **en ligne** (`tele: true`, Salon/TV Mode)
+  sans Boss IA. 49 classes de l'arbre + 5 spéciales Sandbox, 10 modes, bots IA sociaux, physique et champ de vision calibrés sur
+  le vrai jeu (1 gu = 50 du, frottement `0,9`/tick, dégâts au contact immédiat avant rebond), HUD authentique. Tests : `unit/diep.test.mjs`.
 
 ## Jeu du radeau en 3D (`js/radeau/`, page `#/radeau`) : en construction
 - But : recréer le jeu « Fart Together » (Steam) **sans rien inventer** : tout vient de `docs/fart-together/SPEC.md` (captures et
@@ -1299,6 +1303,21 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   **passe dessus** sans coupure. L'hôte garde la connexion du `hello` le plus récent (`n`, une date) : un `hello` plus
   ancien qui arrive après (relais plus lent) est refusé. Avant : 4 s d'attente du serveur PeerJS + 8 s d'essai direct,
   puis seulement le relais. `tries` = essais en cours ; `settle` = plus rien → reconnexion ou échec.
+- **Rejoindre en ~0,4 s : tout est prêt avant « Rejoindre »** (15 décembre 2026 : « rejoindre avec le code est très
+  lent ») : mesuré avec le vrai relais, ~2 s après le toucher (ouvrir la connexion au serveur 0,7 s, attente fixe de
+  0,25 s avant de frapper, 2 allers-retours), maintenant ~0,45 s si le code a été tapé une seconde avant, ~0,9 s sinon.
+  `relay.js` : **réserve** de connexions aux serveurs relais ouverte dès l'écran d'entrée Online / TV Mode
+  (`relayWarm`, appelé par `entry()` ; `prendre` / `rendre`, connexion reprise seulement si le serveur a répondu
+  depuis moins de 25 s et depuis le dernier retour dans l'appli : `utilisable`, `reveiller` ; `RelayHub` de l'hôte y
+  puise aussi) ; **code complet tapé (4 lettres, collé ou venu du lien) = on frappe déjà à la porte**
+  (`relayPrepare(code)` depuis `codeBox` : échange des clés `open`/`ok`, sans `hello` : l'hôte ne voit personne) ;
+  `relayConnect(code)` reprend cette demande (`conn.prepare`, déjà ouverte : `on('open')` est rappelé), « Rejoindre »
+  n'envoie plus que le `hello`. Code changé = `relayForget` (`x` à l'hôte). Salon rejoint ou créé, écran quitté =
+  `relayCool()` (fermé 3 s plus tard : « Je suis un joueur » du TV Mode rouvre l'écran et reprend la demande). Plus
+  d'attente de 250 ms avant de frapper, clés calculées pendant l'ouverture, l'hôte garde une clé prête (`this.cle`).
+  Protections : connexion de la réserve sans réponse en 1,5 s → même serveur essayé avec une neuve (`secours`) ;
+  `Client` : pas de `welcome` 12 s après le `hello` (6 s pour une demande préparée) = essai abandonné ; demande
+  préparée que l'hôte ne connaît plus (page rechargée : `x`) = nouvelle demande aussitôt (`giveUp`).
 - **Canal rapide** (`openFast`, une fois en direct) : 2e connexion PeerJS `reliable: false` (non ordonnée : un paquet
   perdu ne bloque pas les suivants), `metadata: { fast: pid }`, rangée à part par l'hôte (`attachFast` : seulement les
   `act`, du même appareil que la connexion principale, ne compte pas pour la présence). Jeux : `g.vite(action)` (canal
@@ -1711,6 +1730,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   retour, debout, clavier, fin). `unit/conquete.test.mjs` : la logique (traînée, boucle, coupe, retour, robots, reprise).
 - `tests/online/course.test.cjs` : La Grande Course (télé : faux départ, rythmes de tapes → classement, points, manche suivante,
   podium ; téléphones : bouton, faux départ, compteur, arrivée).
+- `tests/unit/diep.test.mjs` : Diep.io (49 classes de l'arbre + 5 Sandbox, courbe XP, dégâts/vitesse/cadence authentiques,
+  collision au contact sur les formes, évolutions Smasher/Spike/Predator, 10 modes, bots sociaux, snapshot réseau).
 - `tests/online/bonmot.test.cjs` : Le Bon Mot en ligne (saisie dans le cadre vue en direct, au début / à la fin / n'importe où /
   mélangé, mot refusé −3 s, tampon, BOUM, cœur brisé, temps qui raccourcit, thèmes, chaîne, seul, podium).
 - `tests/demo/` : pages de test avec faux joueurs (hors tests automatiques, voir `tests/demo/README.md`).
@@ -1724,6 +1745,11 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   (en **https://app.test/**, nécessaire pour `crypto.subtle` : `serveRepo` sert les deux). `phone(options)` crée aussi un écran
   télé (`{ viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false }`) : `relay/tele.test.cjs` (personnages du salon, télé branchée sur
   un salon Online) et `relay/tvmode.test.cjs` (la télé crée le salon, QR code en `/tv` et plein écran des téléphones, chef, votes, rechargement de la télé, relève du chef).
+- `tests/relay/rejoindre-vite.test.cjs` : rejoindre vite (connexions ouvertes dès l'écran Online, demande partie à
+  la 4e lettre, « Rejoindre » sans nouvelle connexion ni demande, code corrigé, hôte rechargé entre le code et
+  « Rejoindre », connexions de réserve muettes → connexions neuves, écran quitté = tout refermé, TV Mode → « Je suis un
+  joueur »). `phone({ nom })` + `broker.muet(nom)` de `mock-relay.cjs` : connexions d'un téléphone qui restent
+  ouvertes mais où plus rien ne passe (réseau changé). Le faux relais comprend `unsubscribe`.
 - `tests/relay/direct.test.cjs` : **connexion directe réelle** entre les onglets (faux serveur PeerJS
   `makePeerServer` de `mock-relay.cjs`, option `relayWorld({ peer: true, peerDelay })`) : entrée rapide, passage en
   direct, canal rapide, commandes de La course des radeaux hors du relais, joystick progressif, serveur PeerJS lent

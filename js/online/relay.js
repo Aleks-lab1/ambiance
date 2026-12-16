@@ -181,6 +181,13 @@ export class Mqtt {
     this.ws.send(packet(0x82, [id >> 8, id & 255, ...str(topic), 0]));
   }
 
+  /** Fin d'un abonnement (connexion gardée pour resservir : voir rendre()). */
+  unsubscribe(topic) {
+    if (!this.subs.delete(topic)) return;
+    const id = this.pid++ & 0xffff || 1;
+    try { if (this.ws && this.ws.readyState === 1) this.ws.send(packet(0xa2, [id >> 8, id & 255, ...str(topic)])); } catch { /* */ }
+  }
+
   publish(topic, text) {
     if (!this.ws || this.ws.readyState !== 1) return false;
     const payload = enc.encode(text);
@@ -205,6 +212,114 @@ const base = (code) => `${CONFIG.relayPrefix || 'ambiance-soiree-v1'}/${code}`;
 // Pour les manettes du radeau (js/radeau/transport.js), qui ouvrent leurs propres connexions côté téléphone.
 export { brokers as relayServers, base as relayBase };
 
+// ---------------- Connexions prêtes d'avance (écrans Online et TV Mode) ----------------
+// Ouvrir une connexion à un serveur relais (WebSocket chiffré, puis MQTT) prend 0,5 à 1,5 s sur un téléphone : c'était
+// la plus grosse partie de l'attente après « Rejoindre ». Dès que l'écran pour créer ou rejoindre un salon s'affiche,
+// on les ouvre (relayWarm) ; quand le code est tapé, on frappe même déjà à la porte de l'hôte (relayPrepare : échange
+// des clés, sans se présenter). « Rejoindre » n'a alors plus qu'un aller-retour à faire. Tout est refermé quand on
+// quitte l'écran ou qu'on est dans le salon (relayCool).
+const reserve = new Map(); // serveur → { p: Promise<Mqtt>, mq (une fois ouverte) }
+const rates = new Map();   // serveur → date du dernier échec (pas de nouvel essai avant 10 s)
+let chaud = false;  // un écran veut des connexions prêtes
+let froidT = 0;
+let reveil = 0;     // retour dans l'appli ou du réseau : une connexion n'est sûre qu'après une réponse du serveur
+let ecoute = false;
+let prepare = null; // { code, conn, at } : demande faite dès que le code est tapé
+
+/** Connexion encore bonne ? Le serveur répond toutes les 20 s à notre « ping » : sans nouvelles, elle est peut-être morte. */
+function utilisable(mq) {
+  return !!mq && mq.ready && !mq.closed && !!mq.ws && mq.ws.readyState === 1 && mq.lastIn >= reveil && Date.now() - mq.lastIn < 25000;
+}
+
+function garder(url) {
+  if (reserve.has(url) || Date.now() - (rates.get(url) || 0) < 10000) return;
+  const mq = new Mqtt(url);
+  const e = { mq: null, p: mq.connect(6000) };
+  reserve.set(url, e);
+  e.p.then(() => {
+    e.mq = mq;
+    mq.onclose = () => { if (reserve.get(url) === e) reserve.delete(url); };
+    if (!chaud && reserve.get(url) === e) { reserve.delete(url); mq.close(); }
+  }, () => { if (reserve.get(url) === e) reserve.delete(url); rates.set(url, Date.now()); });
+}
+
+/** Connexion à ce serveur : celle de la réserve si elle est encore bonne (reprise), sinon une neuve. */
+function prendre(url, timeout = 5000) {
+  const e = reserve.get(url);
+  if (e) {
+    reserve.delete(url);
+    if (!e.mq) return { p: e.p, reprise: false }; // encore en train de s'ouvrir : comme une neuve
+    if (utilisable(e.mq)) { e.mq.onclose = null; return { p: Promise.resolve(e.mq), reprise: true }; }
+    e.mq.close();
+  }
+  return { p: new Mqtt(url).connect(timeout), reprise: false };
+}
+
+/** Connexion qui ne sert plus : remise en réserve si un écran en veut encore, sinon fermée. */
+function rendre(mq) {
+  if (!mq || mq.closed) return;
+  const url = mq.server;
+  if (chaud && !reserve.has(url) && utilisable(mq)) {
+    const e = { mq, p: Promise.resolve(mq) };
+    mq.onclose = () => { if (reserve.get(url) === e) reserve.delete(url); };
+    reserve.set(url, e);
+  } else setTimeout(() => mq.close(), 300); // le temps d'envoyer un dernier message
+}
+
+function reveiller() {
+  reveil = Date.now();
+  if (!chaud) return;
+  for (const e of reserve.values()) if (e.mq) e.mq.probe();
+  if (prepare && prepare.conn.mq) prepare.conn.mq.probe();
+  for (const url of brokers()) garder(url);
+}
+
+/** L'écran pour créer ou rejoindre un salon s'affiche : connexions aux serveurs relais ouvertes d'avance. */
+export function relayWarm() {
+  clearTimeout(froidT); froidT = 0;
+  chaud = true;
+  if (!ecoute && typeof document !== 'undefined') {
+    ecoute = true;
+    addEventListener('online', reveiller);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reveiller(); });
+  }
+  for (const url of brokers()) garder(url);
+}
+
+/** Plus besoin de connexions d'avance (écran quitté, salon rejoint ou créé) : fermées dans `delai` ms (un autre écran peut les reprendre d'ici là). */
+export function relayCool(delai = 3000) {
+  clearTimeout(froidT);
+  froidT = setTimeout(() => {
+    froidT = 0;
+    chaud = false;
+    relayForget();
+    const tout = [...reserve.values()];
+    reserve.clear();
+    for (const e of tout) { if (e.mq) e.mq.close(); else e.p.then((mq) => mq.close(), () => {}); }
+  }, delai);
+}
+
+/** Le code est tapé (4 lettres) : on frappe déjà à la porte de l'hôte. Rejoindre ne fera plus que se présenter. */
+export function relayPrepare(code) {
+  relayWarm();
+  if (prepare && prepare.code === code && valable(prepare)) return;
+  relayForget();
+  prepare = { code, conn: ouvrir(code), at: Date.now() };
+}
+
+/** Code effacé ou changé : la demande faite d'avance est abandonnée (l'hôte l'oublie). */
+export function relayForget() {
+  const p = prepare;
+  prepare = null;
+  if (p) { try { p.conn.close(); } catch { /* */ } }
+}
+
+function valable(p) {
+  const c = p.conn;
+  if (c.closedOnce || Date.now() - p.at > 5 * 60000) return false;
+  return !c.open || utilisable(c.mq);
+}
+
 // ---------------- Connexion « façon PeerJS » ----------------
 class RelayConn {
   constructor(mq, topicOut, head = {}) {
@@ -216,7 +331,12 @@ class RelayConn {
     this.cipher = null; // chiffrement négocié à l'ouverture
     this.ls = { open: [], data: [], close: [], error: [] };
   }
-  on(ev, fn) { (this.ls[ev] || (this.ls[ev] = [])).push(fn); return this; }
+  on(ev, fn) {
+    (this.ls[ev] || (this.ls[ev] = [])).push(fn);
+    // Demande faite d'avance (relayPrepare) : elle peut être déjà ouverte quand le joueur s'y branche.
+    if (ev === 'open' && this.open && this.topicIn) setTimeout(() => { if (this.open) fn(); }, 0);
+    return this;
+  }
   emit(ev, x) { for (const fn of this.ls[ev] || []) { try { fn(x); } catch (e) { console.error(e); } } }
   send(obj) {
     if (!this.open) return;
@@ -249,6 +369,7 @@ export class RelayHub {
     this.timers = new Map();  // serveur -> prochain essai
     this.onOnline = () => this.wake();
     window.addEventListener('online', this.onOnline);
+    this.cle = newKeys(); // clé prête pour le prochain joueur (une par connexion) : l'hôte répond sans attendre
     for (const server of brokers()) this.join(server, 0);
   }
 
@@ -258,8 +379,7 @@ export class RelayHub {
     if (this.dead || this.joining.has(server)) return;
     clearTimeout(this.timers.get(server));
     this.joining.add(server);
-    const mq = new Mqtt(server);
-    mq.connect().then(() => {
+    prendre(server, 6000).p.then((mq) => { // connexion ouverte d'avance par l'écran (relayWarm), sinon neuve
       this.joining.delete(server);
       if (this.dead) { mq.close(); return; }
       this.mqs.push(mq);
@@ -317,7 +437,9 @@ export class RelayHub {
       (async () => {
         const ok = { t: 'ok' };
         if (k) {
-          const keys = await newKeys();
+          const pret = this.cle;
+          this.cle = newKeys();
+          const keys = await pret;
           if (keys) { try { c.cipher = cipher(await sharedKey(keys, k, this.code + '/' + m.c)); ok.k = keys.pub; } catch { c.cipher = null; } }
         }
         if (this.dead || this.conns.get(m.c) !== c) return;
@@ -346,36 +468,58 @@ export class RelayHub {
   }
 }
 
-// Côté joueur : se connecte à l'hôte par le relais (premier serveur où l'hôte répond).
+// Côté joueur : se connecte à l'hôte par le relais (premier serveur où l'hôte répond). Si le code a été tapé avant
+// (relayPrepare), la demande est déjà faite, souvent déjà acceptée : on la reprend.
 export function relayConnect(code) {
+  const p = prepare;
+  if (p && p.code === code) {
+    prepare = null;
+    if (valable(p)) { p.conn.prepare = true; return p.conn; }
+    try { p.conn.close(); } catch { /* */ }
+  }
+  return ouvrir(code);
+}
+
+function ouvrir(code) {
   const conn = new RelayConn(null, null, { c: rid() + rid() });
   conn.close = () => {
     const mq = conn.mq;
     const cid = conn.head.c;
-    if (mq) conn.later(() => { mq.publish(base(code) + '/h', JSON.stringify({ c: cid, t: 'x' })); setTimeout(() => mq.close(), 300); });
+    const sujet = conn.topicIn;
+    if (mq) conn.later(() => { mq.publish(base(code) + '/h', JSON.stringify({ c: cid, t: 'x' })); mq.unsubscribe(sujet); rendre(mq); });
     conn.closeLocal();
+    arreter();
   };
   // Tous les serveurs relais en même temps (avant : l'un après l'autre, jusqu'à 11 s perdues par serveur
-  // injoignable). Un identifiant par serveur ; le premier où l'hôte répond gagne, les autres sont refermés.
-  (async () => {
-    const keys = await newKeys();
-    const list = brokers();
-    let left = list.length;
-    let won = false;
-    const lose = () => { if (--left === 0 && !won) { conn.emit('error', { type: 'relay' }); conn.closeLocal(); } };
-    if (!left) { left = 1; lose(); return; }
-    for (const url of list) {
-      (async () => {
-        const cid = rid() + rid();
-        const mq = new Mqtt(url);
-        try { await mq.connect(5000); } catch { lose(); return; }
-        if (won || conn.closedOnce) { mq.close(); lose(); return; }
-        let knock = null;
-        let ciph = null;
-        const ok = await new Promise((resolve) => {
-          const t = setTimeout(() => resolve(false), 8000);
-          let answered = false;
-          mq.subscribe(base(code) + '/c/' + cid, async (txt) => {
+  // injoignable). Un identifiant par serveur ; le premier où l'hôte répond gagne, les autres sont rendus.
+  const cles = newKeys(); // calculée pendant que les connexions s'ouvrent
+  let left = 0;
+  let won = false;
+  // Essais qui attendent la réponse de l'hôte : arrêtés dès qu'un serveur gagne ou que la demande est abandonnée
+  // (code changé), pour que leurs connexions resservent tout de suite.
+  const arrets = new Set();
+  const arreter = () => { for (const f of [...arrets]) f(); };
+  const lose = () => { if (--left === 0 && !won) { conn.emit('error', { type: 'relay' }); conn.closeLocal(); } };
+  const essai = (url, { p, reprise }) => {
+    left++;
+    (async () => {
+      const cid = rid() + rid();
+      const sujet = base(code) + '/c/' + cid;
+      let mq;
+      try { mq = await p; } catch { lose(); return; }
+      const keys = await cles;
+      if (won || conn.closedOnce) { rendre(mq); lose(); return; }
+      let knock = null;
+      let secours = null;
+      let ciph = null;
+      let stop = null;
+      const ok = await new Promise((resolve) => {
+        stop = () => resolve(false);
+        arrets.add(stop);
+        const t = setTimeout(() => resolve(false), 8000);
+        let answered = false;
+        try {
+          mq.subscribe(sujet, async (txt) => {
             let m; try { m = JSON.parse(txt); } catch { return; }
             if (m.t === 'ok') {
               if (answered) return; // réponse répétée (on a frappé plusieurs fois)
@@ -390,31 +534,44 @@ export function relayConnect(code) {
             if (!conn.open || conn.mq !== mq) return;
             if (m.t === 'x') conn.closeLocal(); else conn.receive(m);
           });
-          // On frappe à la porte (après la prise en compte de l'abonnement), puis toutes les 2 s : un hôte qui
-          // revient (partie reprise) n'entend que les demandes faites après son retour.
-          const hello = JSON.stringify({ c: cid, t: 'open', ...(keys ? { k: keys.pub } : {}) });
-          setTimeout(() => { if (!answered) mq.publish(base(code) + '/h', hello); }, 250);
-          knock = setInterval(() => { if (!answered) mq.publish(base(code) + '/h', hello); }, 2000);
-        });
-        clearInterval(knock);
-        if (!ok || won || conn.closedOnce) {
-          // Perdant : l'hôte oublie cette demande.
-          if (ok) mq.publish(base(code) + '/h', JSON.stringify({ c: cid, t: 'x' }));
-          setTimeout(() => mq.close(), ok ? 300 : 0);
-          lose();
-          return;
-        }
-        won = true;
-        conn.head = { c: cid };
-        conn.cipher = ciph;
-        conn.mq = mq;
-        conn.server = url;
-        conn.topicOut = base(code) + '/h';
-        mq.onclose = () => { if (conn.mq === mq) conn.closeLocal(); };
-        conn.open = true;
-        conn.emit('open');
-      })();
-    }
-  })();
+        } catch { clearTimeout(t); resolve(false); return; }
+        // On frappe à la porte tout de suite (le serveur traite l'abonnement avant, les paquets d'une connexion
+        // passent dans l'ordre), puis toutes les 2 s : un hôte qui revient (partie reprise) n'entend que les
+        // demandes faites après son retour.
+        const hello = JSON.stringify({ c: cid, t: 'open', ...(keys ? { k: keys.pub } : {}) });
+        const frapper = () => { if (!answered) mq.publish(base(code) + '/h', hello); };
+        frapper();
+        knock = setInterval(frapper, 2000);
+        // Connexion reprise de la réserve : elle a pu mourir sans prévenir (Wi-Fi qui change…). Sans réponse
+        // rapide, on essaie aussi ce serveur avec une connexion neuve.
+        if (reprise) secours = setTimeout(() => { if (!answered && !won && !conn.closedOnce) essai(url, { p: new Mqtt(url).connect(5000), reprise: false }); }, 1500);
+      });
+      clearInterval(knock);
+      clearTimeout(secours);
+      arrets.delete(stop);
+      if (!ok || won || conn.closedOnce) {
+        // Perdant : l'hôte oublie cette demande (s'il l'a reçue), la connexion resservira peut-être (réserve).
+        mq.publish(base(code) + '/h', JSON.stringify({ c: cid, t: 'x' }));
+        mq.unsubscribe(sujet);
+        rendre(mq);
+        lose();
+        return;
+      }
+      won = true;
+      conn.head = { c: cid };
+      conn.cipher = ciph;
+      conn.mq = mq;
+      conn.server = url;
+      conn.topicOut = base(code) + '/h';
+      conn.topicIn = sujet;
+      mq.onclose = () => { if (conn.mq === mq) conn.closeLocal(); };
+      conn.open = true;
+      arreter();
+      conn.emit('open');
+    })();
+  };
+  const list = brokers();
+  if (!list.length) { left = 1; setTimeout(lose, 0); return conn; }
+  for (const url of list) essai(url, prendre(url));
   return conn;
 }

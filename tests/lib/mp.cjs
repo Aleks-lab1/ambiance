@@ -8,8 +8,8 @@
 // l'état avec g.partieLocale()). Messages livrés un peu plus tard (queueMicrotask), comme par le réseau.
 const { open } = require('./pw-helper.cjs');
 
-async function mp(modPath, exportName, settings = {}, n = 3) {
-  const { browser, page, errors } = await open('', { viewport: { width: 1200, height: 900 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
+async function mp(modPath, exportName, settings = {}, n = 3, ctxOpts = {}) {
+  const { browser, page, errors } = await open('', { viewport: { width: 1200, height: 900 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1, ...ctxOpts });
   await page.waitForTimeout(400);
   await page.evaluate(async ({ modPath, exportName, settings, n }) => {
     const mod = await import(modPath);

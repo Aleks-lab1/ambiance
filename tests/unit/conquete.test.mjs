@@ -146,11 +146,13 @@ run(async () => {
     const trajet = [];
     const longe = (dx, dy, s) => { cmds.A = { x: dx, y: dy }; for (let n = Math.round(s / P); n > 0; n--) { pas(wb, P, cmd); e.vivant = true; } return { x: e.x, y: e.y }; };
     e.x = xg + 2; e.y = 3;
+    // Durées selon la taille de la carte (vitesse réduite par la poussée de côté, et une marge).
+    const tH = (yb / REGLAGES.vitesse) * 1.6 + 1, tW = (xd / REGLAGES.vitesse) * 1.6 + 1;
     trajet.push(longe(-1, 0, 2));                 // contre le mur de gauche
-    trajet.push(longe(-0.25, 1, 12));             // descend en poussant contre le mur
-    trajet.push(longe(1, 0.25, 14));              // longe le bas vers la droite
-    trajet.push(longe(1, -1, 14));                // remonte en poussant contre le mur de droite
-    trajet.push(longe(-1, -0.25, 14));            // longe le haut vers la gauche
+    trajet.push(longe(-0.25, 1, tH));             // descend en poussant contre le mur
+    trajet.push(longe(1, 0.25, tW));              // longe le bas vers la droite
+    trajet.push(longe(1, -1, tH * 1.5));          // remonte en poussant contre le mur de droite
+    trajet.push(longe(-1, -0.25, tW));            // longe le haut vers la gauche
     cmds.A = null;
     const [g0, g1, b1, d1, h1] = trajet;
     check(Math.abs(g0.x - xg) < 0.01 && Math.abs(g1.x - xg) < 0.01 && g1.y > yb - 0.05 && Math.abs(b1.y - yb) < 0.01 && b1.x > xd - 0.05

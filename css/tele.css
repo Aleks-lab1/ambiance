@@ -521,15 +521,11 @@ html.manette-on, html.manette-on body { overflow: hidden; overscroll-behavior: n
 .mt-bouton.appui { transform: translateY(calc(var(--d) * .03)) scale(.96);
   box-shadow: 0 calc(var(--d) * .012) 0 var(--mt-ink), 0 calc(var(--d) * .03) calc(var(--d) * .05) rgba(10, 30, 70, .32); transition-duration: .03s; }
 .mt-bouton.bloque { animation: mt-tremble .3s ease-in-out infinite alternate; filter: saturate(.85); }
-/* Touches du clavier, écrites au-dessus du joystick et du bouton, seulement avec une souris (ordinateur) */
+/* Sur ordinateur (souris / clavier) : aucun bouton ni joystick tactile sur l'écran (Slither.io, La conquête,
+   La course des radeaux, Dans la foule). Sur mobile / tactile, toutes les commandes restent affichées. */
 .mt-touches { display: none; }
 @media (hover: hover) and (pointer: fine) {
-  .mt-touches { display: flex; gap: 6px; position: absolute; left: 50%; bottom: calc(100% + 10px); transform: translateX(-50%); pointer-events: none; }
-  .mt-bouton .mt-touches { bottom: calc(100% + var(--d) * .14); }
-  .mt-touches kbd { font: 700 clamp(12px, 3.4cqh, 18px)/1 'Fredoka', var(--font, ui-rounded, system-ui, sans-serif); color: var(--mt-ink);
-    background: rgba(255, 255, 255, .92); border: 2px solid var(--mt-ink); border-radius: 7px; box-shadow: 0 3px 0 var(--mt-ink);
-    padding: .22em .55em .18em; white-space: nowrap; -webkit-text-stroke: 0; text-shadow: none; }
-  .mt[data-etat="fini"] .mt-touches { display: none; }
+  .mt .mt-base, .mt .mt-bouton, .mt .mt-touches, .fp-ctrl { display: none; }
 }
 @keyframes mt-tremble { from { translate: -3px 0; } to { translate: 3px 0; } }
 .mt-bouton-ic { font-size: 1.35em; filter: drop-shadow(0 .07em 0 var(--mt-ink)); }
@@ -586,12 +582,6 @@ html.manette-on, html.manette-on body { overflow: hidden; overscroll-behavior: n
 .mt.mt-2d .mt-base { background: radial-gradient(circle, rgba(16, 38, 86, .1) 0 40%, rgba(16, 38, 86, .3) 41%); }
 .mt.sans-bouton .mt-milieu { width: min(78cqw, 420px); }
 .mt.mt-libre .mt-tourne { display: none; }
-/* Touches en 2D, en croix comme sur un clavier, à droite du joystick (au-dessus, elles cachaient le personnage) */
-@media (hover: hover) and (pointer: fine) {
-  .mt.mt-2d .mt-touches { display: grid; grid-template-columns: repeat(3, auto); gap: 4px; left: calc(100% + 12px); bottom: 0; transform: none; }
-  .mt.mt-2d .mt-touches .mt-k-h { grid-column: 2; grid-row: 1; }
-  .mt.mt-2d .mt-touches kbd:not(.mt-k-h) { grid-row: 2; }
-}
 /* Télé : une colonne par radeau (le classement de côté est caché : toute la largeur pour les colonnes). */
 .tv-main:has(.rdx-tv-root) { grid-template-columns: minmax(0, 1fr); }
 .tv-main:has(.rdx-tv-root) .tv-side { display: none; }
@@ -649,3 +639,17 @@ html.manette-on, html.manette-on body { overflow: hidden; overscroll-behavior: n
 .cq-tv-barre i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--c); transition: width .4s ease-out; }
 .cq-tv-chrono { margin-top: auto; font-size: 1.6em; font-weight: 900; text-align: center; font-variant-numeric: tabular-nums; }
 .cq-tv-chrono.low { color: var(--bad, #e5484d); }
+
+/* ---------- Slither.io à la télé : toute la nappe à gauche, classement à droite ---------- */
+.tv-main:has(.sl-tv-root) { grid-template-columns: minmax(0, 1fr); }
+.tv-main:has(.sl-tv-root) .tv-side { display: none; }
+.sl-tv-root { display: flex; flex-direction: column; min-height: 0; }
+.sl-tv-carte { position: absolute; inset: 0; }
+
+/* ---------- Diep.io à la télé : split-screen 1-4 joueurs ou vue globale 5+, classement à droite ---------- */
+.tv-main:has(.dp-tv-root) { grid-template-columns: minmax(0, 1fr); }
+.tv-main:has(.dp-tv-root) .tv-side { display: none; }
+.dp-tv-root { display: flex; flex-direction: column; min-height: 0; }
+.dp-tv-carte { position: absolute; inset: 0; }
+
+

@@ -68,7 +68,7 @@ run(async () => {
     const mt = col.querySelector('.mt'), a = col.getBoundingClientRect(), b = mt.getBoundingClientRect();
     return !mt.classList.contains('hidden') && Math.abs(a.width - b.width) < 3 && Math.abs(a.height - b.height) < 3 && mt.classList.contains('sans-bouton');
   });
-  check(couvre && !(await m.at('B').locator('.mt-bouton').isVisible()), 'manette : elle couvre tout l\'écran, sans bouton (le joystick a toute la place)');
+  check(couvre && !(await m.at('B').locator('.mt-bouton').isVisible()) && !(await m.at('B').locator('.mt-base').isVisible()), 'manette : sur PC, aucun joystick ni bouton tactile affiché sur la carte');
   for (let k = 0; k < 30 && (await m.state()).phase !== 'jeu'; k++) await W(200);
   await W(500);
   check(/\d+(,\d)? % · \d(er|e)/.test(await m.at('B').locator('.mt-chip').innerText()) && /But : 40 %/.test(await m.at('B').locator('.mt-chip').innerText()), 'pastille : sa part de la carte, son rang, le but', await m.at('B').locator('.mt-chip').innerText());

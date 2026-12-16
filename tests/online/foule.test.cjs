@@ -186,7 +186,7 @@ run(async () => {
   await t.browser.close();
 
   // ---------- 3. La manette des téléphones ----------
-  const m = await mp('/js/online/foule.js', 'fouleOnline', { rounds: 1, time: 90 }, 3);
+  const m = await mp('/js/online/foule.js', 'fouleOnline', { rounds: 1, time: 90 }, 3, { isMobile: true, hasTouch: true });
   const M = (fn, arg) => m.get(fn, arg);
   await m.page.waitForTimeout(400);
   check(/Manche 1 \/ 1/.test(await m.txt('A')) && await m.at('A').locator('.fp-goal').count() === 4, 'téléphone : manche, 4 fontaines à toucher dans l\'ordre');

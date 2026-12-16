@@ -40,15 +40,15 @@ run(async () => {
   check(true, `Bob a rejoint en ${Date.now() - t1} ms`);
   await salon.lancer(host, 'Le Bon Mot');
   await cli.waitForSelector('.bm-card', { timeout: 20000 });
-  await host.waitForFunction(() => document.querySelector('.bm-tiles'), null, { timeout: 20000 });
-  // Celui dont c'est le tour a un champ de saisie actif.
+  // Celui dont c'est le tour a un champ de saisie actif (après le compte à rebours du premier mot).
   const canType = (pg) => pg.evaluate(() => { const i = document.querySelector('.bm-input'); return !!i && !i.disabled && i.offsetParent !== null; });
-  await host.waitForFunction(() => document.querySelector('.bm-tiles'), null, { timeout: 20000 });
+  await host.waitForSelector('.bm-t', { timeout: 20000 }); // lettres imposées affichées : le mot a commencé
+  for (let i = 0; i < 40 && !(await canType(host)) && !(await canType(cli)); i++) await host.waitForTimeout(500);
   const hostTurn = await canType(host);
   const actor = hostTurn ? host : cli, watcher = hostTurn ? cli : host;
   await actor.locator('.bm-input').fill('zzqq'); await actor.locator('.bm-input').press('Enter'); await actor.waitForTimeout(800);
   const msg = await watcher.locator('.bm-card').innerText();
-  check(/zzqq|-3|commence|connais/i.test(msg), 'l\'autre téléphone voit le mot refusé', msg);
+  check(/zzqq|-3|commence|connais/i.test(msg.replace(/\s+/g, '')), 'l\'autre téléphone voit le mot (lettre par lettre) puis refusé', msg);
   const sealed = frames.filter((f) => /"t":"e"/.test(f)).length;
   const clear = frames.filter((f) => /Alice|Bob|zzqq|"state"/.test(f));
   if (process.env.PLAIN) check(sealed === 0, 'http : messages en clair (pas de chiffrement sans https)', sealed);
