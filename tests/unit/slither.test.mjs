@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import {
   REGLAGES, BOTS_DEFAUT, tailleTxt, rayonDe, longueurDe, champVue,
   wrapX, diffX, diffY, creerMonde, pas,
-  paquetMonde, nourritureEntiere, changementsNourriture, mondeDistant,
+  paquetMonde, nourritureEntiere, changementsNourriture, mondeDistant, rejouerMaintenant,
 } from '../../js/slither-core.js';
 
 const { check, done } = createRequire(import.meta.url)('../lib/check.cjs');
@@ -228,6 +228,26 @@ check(wDef.e.length === 16 && wDef.e.filter((e) => e.bot).length === 15 && wDef.
   const wObj = creerMonde([{ pid: 'A', nom: 'Alice', couleur: 'rouge' }], 15, { but: 150 });
   const maxObj = Math.max(...wObj.e.filter((e) => e.bot).map((e) => e.taille));
   check(maxObj < 150, 'avec un objectif de 1,5 m, aucun bot ne démarre déjà vainqueur', maxObj);
+}
+
+// 12. Écran de mort : bilan de la vie qui finit + « rejouer tout de suite ».
+{
+  const w = creerMonde([{ pid: 'A', nom: 'Alice', couleur: 'rouge' }, { pid: 'B', nom: 'Bob', couleur: 'ciel' }], 0, { hasard: () => 0.5 });
+  const [a, b] = w.e;
+  a.inv = 0; b.inv = 0;
+  check(a.bilan === null && a.vieMax === REGLAGES.depart, 'au départ : pas de bilan, taille max de la vie = taille de départ');
+  a.taille = 80; // elle a grandi pendant sa vie
+  for (let i = 0; i < 60; i++) pas(w, REGLAGES.pas, () => ({ x: 0, y: 0, boost: false }), true); // 1 s
+  const p = b.pts[Math.floor(b.pts.length / 2)];
+  a.pts[0][0] = p[0]; a.pts[0][1] = p[1];
+  for (let i = 0; i < 5 && a.vivant; i++) pas(w, REGLAGES.pas, () => ({ x: 0, y: 0, boost: false }), true);
+  check(!a.vivant && a.bilan && a.bilan.par === 1 && a.bilan.max >= 80 && a.bilan.duree >= 1 && a.bilan.kills === 0,
+    'mort : le bilan dit qui, la taille max et la durée de la vie', a.bilan);
+  check(rejouerMaintenant(w, a) === false, 'rejouer tout de suite : refusé juste après la mort (le pouce tient encore le joystick)');
+  for (let i = 0; i < 50; i++) pas(w, REGLAGES.pas, () => ({ x: 0, y: 0, boost: false }), true); // ≈ 0,83 s
+  check(rejouerMaintenant(w, a) === true && (pas(w, REGLAGES.pas, () => ({ x: 0, y: 0, boost: false }), true), a.vivant) && a.bilan === null && a.vieMax === REGLAGES.depart,
+    'rejouer tout de suite : accepté ensuite, il revient sans attendre les 3 s, nouvelle vie remise à zéro');
+  check(a.vivant && rejouerMaintenant(w, a) === false, 'rejouer tout de suite : refusé pour une saucisse vivante');
 }
 
 done();

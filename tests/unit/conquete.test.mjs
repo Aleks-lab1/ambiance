@@ -4,7 +4,7 @@
 // joueur parti qui ne revient pas, corps qui se poussent, robots qui prennent du terrain, partie reprise d'une sauvegarde
 // (JSON) qui continue à l'identique, copie de la carte chez un téléphone (cases changées, toute la carte, trou = « sync »).
 import { champVue, casesDe, creerMonde, pas, part, classement, tailleCarte, caseEn, centreX, centreY, changements, carteEntiere, positions,
-  carteDistante, couleursTerritoires, largeurMonde, hauteurMonde, REGLAGES, PALETTE, ZONE } from '../../js/conquete-core.js';
+  carteDistante, couleursTerritoires, largeurMonde, hauteurMonde, REGLAGES, PALETTE, ZONE, rejouerMaintenant } from '../../js/conquete-core.js';
 import { check, run } from '../lib/check.cjs';
 
 run(async () => {
@@ -174,6 +174,27 @@ run(async () => {
   tel2.positions({ t: 10.1, v: w.jv, e: pos.map((v, i) => (i % 4 === 1 ? 1100 : v)) }, 10.15);
   const m = tel2.monde(10.15 + 0.05);
   check(m.e.length === w.e.length && m.e[0].x > 10 && m.e[0].x < 11, 'positions reçues : le téléphone glisse entre deux paquets (sans à-coups)', m.e[0]);
+
+  // ---- Écran de mort : bilan de la vie + « rejouer tout de suite » ----
+  {
+    const wm = deux();
+    const [ea, eb] = wm.e;
+    check(ea.bilan === null && ea.vieMax === ea.cnt && ea.vieMax > 0, 'au départ : pas de bilan, terrain max de la vie = zone de départ');
+    ea.x = ea.x; // sort de sa zone, Bob pose le pied sur sa traînée
+    cmds.A = { x: 1, y: 0 };
+    avance(wm, 1.2);
+    cmds.A = { x: 0, y: 0 };
+    const i = ea.trail[0];
+    if (i !== undefined) { const r = (i / wm.W) | 0; eb.x = centreX(i - r * wm.W, r); eb.y = centreY(r); avance(wm, 0.1); }
+    check(!ea.vivant && ea.bilan && ea.bilan.par === 1 && ea.bilan.comment === 'coupe' && ea.bilan.maxCases >= 19 && ea.bilan.duree >= 1,
+      'traînée coupée : le bilan dit qui l\'a coupée, le terrain max et la durée de la vie', ea.bilan);
+    check(rejouerMaintenant(wm, ea) === false, 'rejouer tout de suite : refusé juste après (le pouce tient encore le joystick)');
+    avance(wm, 0.8);
+    check(rejouerMaintenant(wm, ea) === true && (avance(wm, 0.05), ea.vivant) && ea.bilan === null && wm.e[0].cnt >= 19,
+      'rejouer tout de suite : il revient sans attendre les 3 s, sur une zone neuve, nouvelle vie à zéro');
+    check(rejouerMaintenant(wm, eb) === false, 'rejouer tout de suite : refusé pour un personnage vivant');
+    cmds.A = undefined; delete cmds.A;
+  }
 
   // ---- Partie reprise (sauvegarde JSON) : elle continue à l'identique ----
   const w1 = JSON.parse(sauve), w2 = JSON.parse(sauve);

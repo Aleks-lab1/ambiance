@@ -253,6 +253,8 @@ function apparaitre(w, e, depart = false, tailleInit = REGLAGES.depart) {
   e.mietteAcc = 0;
   e.vivant = true;
   e.mort = 0;
+  e.bilan = null;
+  e.vieT0 = w.t; e.vieMax = tailleInit; e.vieK0 = e.kills || 0; // chiffres de cette vie (écran de mort)
   e.inv = depart ? 1.5 : REGLAGES.invuln;
   e.pts = creerCorps(w, bx, by, ang, e.taille);
   if (e.ia) { e.ia.revoir = 0; e.ia.errAng = ang; e.ia.boost = false; }
@@ -333,6 +335,9 @@ function eliminer(w, e, par, comment) {
   e.boost = false;
   e.mort = w.t + REGLAGES.retour;
   e.morts++;
+  // Bilan de la vie qui s'arrête, pour l'écran de mort (données seulement : sauvegardable).
+  e.bilan = { par: par >= 0 && w.e[par] && par !== e.k ? par : -1, comment: comment || '', max: Math.round(Math.max(e.vieMax || 0, e.taille)),
+    duree: Math.round((w.t - (e.vieT0 || 0)) * 10) / 10, kills: e.kills - (e.vieK0 || 0) };
   if (par >= 0 && w.e[par] && par !== e.k) w.e[par].kills++;
   // Explosion en bouchées colorées le long du corps (avec durée de vie, plafonné pour la fluidité).
   const totalValeur = Math.max(18, e.taille * 0.72);
@@ -474,6 +479,7 @@ export function pas(w, dt, cmd, go = true) {
       continue;
     }
     if (e.inv > 0) e.inv = Math.max(0, e.inv - dt);
+    if (e.taille > e.vieMax) e.vieMax = e.taille;
 
     // Commande (joueur ou bot).
     let cible = e.ang, veutBoost = false;
@@ -697,6 +703,17 @@ export function pas(w, dt, cmd, go = true) {
     }
   }
   for (const m of morts) eliminer(w, m.e, m.par, m.comment);
+}
+
+/**
+ * « Rejouer tout de suite » : le joueur éliminé revient sans attendre la fin des `retour` secondes. Refusé pendant les
+ * premières `delaiMin` secondes (un pouce qui tient encore le joystick ne doit pas le déclencher). Renvoie vrai si accepté.
+ */
+export function rejouerMaintenant(w, e, delaiMin = 0.7) {
+  if (!e || e.vivant || e.absent) return false;
+  if (w.t - (e.mort - REGLAGES.retour) < delaiMin) return false;
+  e.mort = w.t;
+  return true;
 }
 
 /** Classement actuel : taille actuelle décroissante, puis record, puis kills. */

@@ -97,6 +97,19 @@ run(async () => {
   }
   check(!/\p{Extended_Pictographic}/u.test(await m.txt('A') + await m.txt('B')), 'aucun emoji affiché (icônes)', await m.txt('B'));
 
+  // Écran de mort : Bob fonce dans le corps d'Alice.
+  await M(() => { const w = window.__h.s.world, a = w.e[0], b = w.e[1]; a.inv = 0; b.inv = 0; const p = a.pts[Math.floor(a.pts.length / 2)]; b.pts[0][0] = p[0]; b.pts[0][1] = p[1]; });
+  for (let k = 0; k < 20 && await M(() => window.__h.s.world.e[1].vivant); k++) await W(50);
+  await W(300);
+  const carteB = m.at('B').locator('.mort-carte:not(.hidden)');
+  check(!(await M(() => window.__h.s.world.e[1].vivant)) && await carteB.count() === 1 && /Tu as foncé dans Alice/.test(await carteB.innerText()) && await carteB.locator('.mort-stat').count() === 3
+    && await m.at('A').locator('.mort-carte:not(.hidden)').count() === 0,
+  'écran de mort : Bob voit qui l\'a éliminé, 3 chiffres et « Rejouer tout de suite » ; pas chez Alice', await carteB.innerText().catch(() => 'aucune carte'));
+  await W(500);
+  await carteB.locator('.mort-rejouer').click();
+  await W(500);
+  check(await M(() => window.__h.s.world.e[1].vivant) && await m.at('B').locator('.mort-carte:not(.hidden)').count() === 0, '« Rejouer tout de suite » : Bob revient avant les 3 s, la carte disparaît');
+
   // Victoire par objectif (Alice atteint 150 cm).
   await M(() => { window.__h.s.world.e[0].taille = 155; window.__h.s.world.e[0].record = 155; });
   await W(400);

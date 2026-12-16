@@ -653,3 +653,34 @@ html.manette-on, html.manette-on body { overflow: hidden; overscroll-behavior: n
 .dp-tv-carte { position: absolute; inset: 0; }
 
 
+
+/* Aide du premier lancement des jeux .io (js/online/aide.js) : encadré qui s'efface au premier geste */
+.aide-debut { position: absolute; z-index: 4; left: 50%; bottom: max(10px, 4cqh); transform: translateX(-50%); width: min(62%, 440px); display: grid; gap: 5px; padding: 8px 14px 10px;
+  border-radius: 18px; background: rgba(255, 255, 255, .94); color: #26114f; border: 3px solid #26114f; box-shadow: 0 5px 0 #26114f; pointer-events: none;
+  animation: aide-entre .35s cubic-bezier(.2, .9, .3, 1.2) both; transition: opacity .35s, transform .35s; font-size: clamp(12px, 3.2cqh, 17px); line-height: 1.2; }
+.aide-debut.part { opacity: 0; transform: translate(-50%, 8px); }
+.aide-titre { font-size: 1.1em; text-align: center; }
+.aide-ligne { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.aide-ic { flex: none; display: grid; place-items: center; width: 1.7em; aspect-ratio: 1; border-radius: 50%; background: #f0e9ff; font-size: 1.1em; }
+@keyframes aide-entre { from { opacity: 0; transform: translate(-50%, 14px) scale(.94); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .aide-debut { animation: none; transition: none; } }
+html.lite .aide-debut { animation: none; transition: none; }
+
+/* Écran de mort de Slither.io et de La conquête (js/online/mort.js) */
+.mort-carte { position: absolute; z-index: 4; left: 50%; bottom: max(10px, 4cqh); transform: translateX(-50%); width: min(70%, 400px); display: grid; gap: 6px; justify-items: center; padding: 8px 16px 12px;
+  border-radius: 20px; background: rgba(255, 255, 255, .96); color: #26114f; border: 3px solid #26114f; box-shadow: 0 6px 0 #26114f; pointer-events: none; text-align: center; font-size: clamp(12px, 3.2cqh, 17px); }
+.mort-carte.entre { animation: mort-entre .3s cubic-bezier(.2, .9, .3, 1.25) both; }
+.mort-titre { font-size: 1.2em; color: #d6372b; line-height: 1.1; }
+.mort-tueur { display: flex; align-items: center; gap: 10px; font-weight: 700; line-height: 1.2; }
+.mort-tete { flex: none; width: 2.8em; height: 2.8em; border-radius: 50%; background: #f0e9ff; border: 2px solid #26114f; overflow: hidden; display: block; }
+.mort-tete > * { width: 100%; height: 100%; display: block; }
+.mort-carte.sans-tueur .mort-tete { display: none; }
+.mort-stats { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.mort-stat { display: flex; flex-direction: column; align-items: center; min-width: 4.2em; padding: 2px 8px; border-radius: 12px; background: #f0e9ff; }
+.mort-stat b { font-size: 1.2em; }
+.mort-stat small { font-size: .75em; font-weight: 600; opacity: .8; }
+.mort-rejouer { pointer-events: auto; }
+.mort-rejouer:disabled { opacity: .55; }
+@keyframes mort-entre { from { opacity: 0; transform: translate(-50%, 18px) scale(.94); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .mort-carte.entre { animation: none; } }
+html.lite .mort-carte.entre { animation: none; }

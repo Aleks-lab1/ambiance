@@ -14,6 +14,7 @@ import {
   basculerDominator, actionSandbox, reapparaitreMaintenant, evolutionsPour, maxStatDe,
   classement, classementFinal, scoreTxt, paquetMonde, paquetCarte, mondeDistant,
 } from '../diep-core.js';
+import { aideDebut } from './aide.js';
 import { creerRenduDiep, dessinerMiniCarte, dessinerApercuChar, diepSfx } from '../diep-art.js';
 
 const PAS = REGLAGES.pas;
@@ -322,6 +323,11 @@ export const diepOnline = {
     );
     const finEl = h('div', { class: 'col hidden' });
     root.replaceChildren(jeuWrap, finEl);
+    const aide = aideDebut(jeuWrap, 'diep', {
+      tactile: [['🕹️', 'Pouce gauche : te déplacer'], ['🎯', 'Pouce droit : viser et tirer'], ['📈', 'Touche « Stats » pour améliorer ton char quand tu montes de niveau']],
+      clavier: [['💻', 'ZQSD ou flèches pour bouger, souris pour viser, clic pour tirer'], ['🔢', 'Touches 1 à 8 : améliorer tes stats'],
+        ['🎮', 'E : tir automatique · clic droit : Repel / Zoom']],
+    });
 
     const rendu = creerRenduDiep(areneBox);
     let dist = null, view = null, evoCle = '', fini = false, raf = 0, lastSend = 0;
@@ -555,6 +561,7 @@ export const diepOnline = {
         view = nv;
         if (nv.phase === 'end') { peindreFin(nv); return; }
         fini = false;
+        if (nv.phase === 'jeu' && nv.me) { if (nv.me.vivant) aide.montrer(); else aide.cacher(); }
         jeuWrap.classList.remove('hidden');
         finEl.classList.add('hidden');
 
@@ -664,6 +671,7 @@ export const diepOnline = {
         jeuWrap.removeEventListener('pointerdown', onMouseDown);
         window.removeEventListener('pointerup', onMouseUp);
         jeuWrap.removeEventListener('contextmenu', onContext);
+        aide.destroy();
         rendu.destroy();
       },
     };
