@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import {
   REGLAGES, BOTS_DEFAUT, tailleTxt, rayonDe, longueurDe, champVue,
   wrapX, diffX, diffY, creerMonde, pas,
-  paquetMonde, nourritureEntiere, changementsNourriture, mondeDistant,
+  paquetMonde, nourritureEntiere, changementsNourriture, mondeDistant, rejouerMaintenant, menace, DANGER,
 } from '../../js/slither-core.js';
 
 const { check, done } = createRequire(import.meta.url)('../lib/check.cjs');
@@ -228,6 +228,56 @@ check(wDef.e.length === 16 && wDef.e.filter((e) => e.bot).length === 15 && wDef.
   const wObj = creerMonde([{ pid: 'A', nom: 'Alice', couleur: 'rouge' }], 15, { but: 150 });
   const maxObj = Math.max(...wObj.e.filter((e) => e.bot).map((e) => e.taille));
   check(maxObj < 150, 'avec un objectif de 1,5 m, aucun bot ne démarre déjà vainqueur', maxObj);
+}
+
+// 12. Écran de mort : bilan de la vie qui finit + « rejouer tout de suite ».
+{
+  const w = creerMonde([{ pid: 'A', nom: 'Alice', couleur: 'rouge' }, { pid: 'B', nom: 'Bob', couleur: 'ciel' }], 0, { hasard: () => 0.5 });
+  const [a, b] = w.e;
+  a.inv = 0; b.inv = 0;
+  check(a.bilan === null && a.vieMax === REGLAGES.depart, 'au départ : pas de bilan, taille max de la vie = taille de départ');
+  a.taille = 80; // elle a grandi pendant sa vie
+  for (let i = 0; i < 60; i++) pas(w, REGLAGES.pas, () => ({ x: 0, y: 0, boost: false }), true); // 1 s
+  const p = b.pts[Math.floor(b.pts.length / 2)];
+  a.pts[0][0] = p[0]; a.pts[0][1] = p[1];
+  for (let i = 0; i < 5 && a.vivant; i++) pas(w, REGLAGES.pas, () => ({ x: 0, y: 0, boost: false }), true);
+  check(!a.vivant && a.bilan && a.bilan.par === 1 && a.bilan.max >= 80 && a.bilan.duree >= 1 && a.bilan.kills === 0,
+    'mort : le bilan dit qui, la taille max et la durée de la vie', a.bilan);
+  check(rejouerMaintenant(w, a) === false, 'rejouer tout de suite : refusé juste après la mort (le pouce tient encore le joystick)');
+  for (let i = 0; i < 50; i++) pas(w, REGLAGES.pas, () => ({ x: 0, y: 0, boost: false }), true); // ≈ 0,83 s
+  check(rejouerMaintenant(w, a) === true && (pas(w, REGLAGES.pas, () => ({ x: 0, y: 0, boost: false }), true), a.vivant) && a.bilan === null && a.vieMax === REGLAGES.depart,
+    'rejouer tout de suite : accepté ensuite, il revient sans attendre les 3 s, nouvelle vie remise à zéro');
+  check(a.vivant && rejouerMaintenant(w, a) === false, 'rejouer tout de suite : refusé pour une saucisse vivante');
+}
+
+// 13. Alerte de danger (`menace`).
+{
+  const w = creerMonde([{ pid: 'A', nom: 'Alice', couleur: 'rouge' }, { pid: 'B', nom: 'Bob', couleur: 'ciel' }], 0, { hasard: () => 0.5 });
+  const [a, b] = w.e;
+  a.inv = 0; b.inv = 0;
+  const pose = (e, x, y, ang) => { e.ang = ang; e.pts = [[x, y], [x - Math.cos(ang) * 0.32, y - Math.sin(ang) * 0.32], [x - Math.cos(ang) * 0.64, y - Math.sin(ang) * 0.64]]; };
+  pose(a, 100, 60, 0); pose(b, 200, 20, 0);
+  check(menace(w, 0) === null, 'danger : personne près de moi, aucune menace');
+  b.taille = 80; pose(b, 112, 60, Math.PI);   // grosse saucisse, tête vers moi, à 12 unités
+  const m1 = menace(w, 0);
+  check(m1 && m1.type === 'tete' && m1.niveau === 1 && Math.abs(m1.d - 12) < 0.01, 'danger : grosse tête qui fonce sur moi (niveau 1)', m1);
+  pose(b, 106, 60, Math.PI);
+  check(menace(w, 0).niveau === 2, 'danger : plus près = niveau 2');
+  pose(b, 112, 60, 0);   // elle s'éloigne
+  check(menace(w, 0) === null, 'danger : une grosse saucisse qui s\'éloigne n\'est pas une menace');
+  b.taille = 20; pose(b, 112, 60, Math.PI);
+  check(menace(w, 0) === null, 'danger : une plus petite qui fonce sur moi n\'est pas une menace');
+  b.boost = true; b.taille = a.taille; pose(b, 108, 60, Math.PI);
+  check(menace(w, 0) && menace(w, 0).type === 'tete', 'danger : même taille mais elle booste, pas moi : elle gagnerait le tête-à-tête');
+  b.boost = false; b.taille = 20; pose(b, 150, 60, 0); b.pts = [[150, 60], [103, 60.1], [150, 61]];   // un point de son corps juste devant moi
+  const m2 = menace(w, 0);
+  check(m2 && m2.type === 'corps' && m2.niveau === 2, 'danger : un corps juste devant ma tête (écrasement imminent)', m2);
+  b.pts = [[150, 60], [97, 60.1], [150, 61]];   // derrière moi : sans danger
+  check(menace(w, 0) === null, 'danger : un corps derrière moi n\'est pas une menace');
+  b.pts = [[150, 60], [103, 60.1], [150, 61]]; a.inv = 1;
+  check(menace(w, 0) === null, 'danger : invincible (vient d\'apparaître) : rien à craindre du corps des autres');
+  a.inv = 0; b.pts = [[150, 60], [103, 60.1], [150, 61]]; b.vivant = false;
+  check(menace(w, 0) === null && DANGER.proche < DANGER.portee, 'danger : une saucisse éliminée n\'est pas une menace');
 }
 
 done();

@@ -11,10 +11,14 @@
 //   branchée sur un salon Online reçoit la même chose.
 import { h, setText, seg } from '../ui.js';
 import { sfx, buzz } from '../sfx.js';
+import { secouer, motifVibration } from '../secousse.js';
+import { aideDebut } from './aide.js';
+import { ecranMort, dureeTxt } from './mort.js';
+import { alerteDanger } from './alerte.js';
 import { podium } from '../podium.js';
 import { activePids, addScore, oups, playerOf, TV_PID, tvSay } from './kit.js';
 import { REGLAGES, BUTS, TEMPS, BOTS_MAX, creerMonde, champVue, casesDe, VUE, ajouterPerso, pas, part, classement, changements, carteEntiere,
-  positions, carteDistante, couleurHex } from '../conquete-core.js';
+  positions, carteDistante, couleurHex, rejouerMaintenant, menace } from '../conquete-core.js';
 import { creerCarte } from '../conquete-art.js';
 import { nettoyerPerso } from '../perso.js';
 import { manette } from './manette.js';
@@ -109,6 +113,7 @@ export const conqueteOnline = {
       return false;
     }
     if (a.type === 'sync') { s.envoye[pid] = -1; return false; }
+    if (a.type === 'respawn') { if (s.phase === 'jeu') rejouerMaintenant(s.world, entiteDe(s, pid)); return false; }
     return false;
   },
 
@@ -206,6 +211,10 @@ export const conqueteOnline = {
     const e = entiteDe(s, pid);
     v.me = e ? e.k : -1;
     v.msg = s.msg[pid] || null;
+    // Écran de mort : bilan de la vie qui vient de finir (seulement pendant les secondes avant le retour).
+    v.mort = e && !e.vivant && e.bilan && s.phase === 'jeu'
+      ? { id: e.morts, par: e.bilan.par, comment: e.bilan.comment, pct: Math.round(e.bilan.maxCases / (w.W * w.H) * 1000) / 10, duree: e.bilan.duree,
+          prises: e.bilan.prises, retour: Math.max(0, e.mort - w.t) } : null;
     return v;
   },
   tv(room, s) { return this.view(room, s, TV_PID); },
@@ -229,6 +238,24 @@ export const conqueteOnline = {
       onXY: (vx, vy) => { x = vx; y = vy; envoyer(); },
     });
     m.el.classList.add('cq-manette');
+    const aide = aideDebut(m.el, 'conquete', {
+      tactile: [['👆', 'Pose le pouce n\'importe où et glisse pour avancer'], ['🔁', 'Sors de ta zone, fais une boucle et reviens : tout ce que tu entoures devient à toi'],
+        ['✂️', 'Si quelqu\'un marche sur ta traînée, tu perds : reviens vite chez toi']],
+      clavier: [['💻', 'Flèches ou ZQSD pour avancer'], ['🔁', 'Sors de ta zone, fais une boucle et reviens : tout ce que tu entoures devient à toi'],
+        ['✂️', 'Si quelqu\'un marche sur ta traînée, tu perds : reviens vite chez toi']],
+    });
+    const mort = ecranMort(m.el, { onRejouer: () => g.send({ type: 'respawn' }) });
+    const alerte = alerteDanger(m.el);
+    /** Ce que dit l'écran de mort : qui, comment, et les chiffres de la vie qui vient de finir. */
+    function infoMort(v) {
+      const d = v.mort;
+      if (!d) return null;
+      const t = d.par >= 0 ? v.persos[d.par] : null, qui = t ? t.nom : '';
+      const phrase = !t ? 'Tu as perdu ton terrain' : d.comment === 'entoure' ? `${qui} t'a encerclé`
+        : d.comment === 'terrain' ? `${qui} a pris tout ton terrain` : `${qui} a coupé ta traînée`;
+      return { id: d.id, tueur: t ? { nom: t.nom, perso: t.perso, couleur: t.couleur } : null, phrase, retour: d.retour,
+        stats: [[pctTxt(d.pct), 'terrain max'], [dureeTxt(d.duree), 'en vie'], [d.prises, d.prises > 1 ? 'boucles fermées' : 'boucle fermée']] };
+    }
     m.infos.append(chip);
     const endBox = h('div', { class: 'col hidden' });
     const spect = h('p', { class: 'status-line hidden' }, '👀 La partie est pleine : tu joueras à la prochaine.');
@@ -253,7 +280,7 @@ export const conqueteOnline = {
     // ---- La carte sur le téléphone (en ligne, sans télé) ----
     const carte = creerCarte(carteBox);
     const distante = carteDistante();
-    let raf = 0, lastTs = 0, lastSec = null, parti = false, gidVu = null, syncAt = 0, retard = 0, miniAt = 0, detruit = false;
+    let raf = 0, lastTs = 0, lastSec = null, parti = false, gidVu = null, syncAt = 0, retard = 0, miniAt = 0, alerteAt = 0, detruit = false;
     const enLigne = () => !!view && !view.tele && view.phase !== 'end';
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => carte.resize()) : null;
     if (ro) ro.observe(carteBox);
@@ -280,6 +307,11 @@ export const conqueteOnline = {
       // Le champ de vision suit la taille de sa zone, en douceur (il rétrécit aussi après avoir perdu).
       info.vue += (vueBut - info.vue) * Math.min(1, dt * 1.6);
       if (carteBox.isConnected && carteBox.clientWidth) carte.draw(w, info, dt);
+      if (ts - alerteAt > 220) {   // danger : un personnage près de ma traînée
+        alerteAt = ts;
+        const moiW = view.me >= 0 && view.phase === 'jeu' ? w.e.find((e) => e.k === view.me) : null;
+        alerte.maj(moiW && moiW.vivant ? menace(w, view.me) : null, { de: moiW ? { x: moiW.x, y: moiW.y } : null, vue: info.vue });
+      }
     };
     raf = requestAnimationFrame(boucle);
     /** Pour les tests : ce que dessine le téléphone. */
@@ -356,6 +388,9 @@ export const conqueteOnline = {
           setText(who, `${pctTxt(moi.pct)} · ${ordinal(rang)}`);
           setText(status, `But : ${v.but} %` + (v.temps ? ` · ${v.temps} min` : ''));
         }
+        const dMort = v.phase === 'jeu' ? infoMort(v) : null;
+        if (dMort) aide.cacher(); else if (v.me >= 0 && v.phase === 'jeu') aide.montrer();
+        mort.maj(dMort);
         m.etat(v.phase === 'jeu' ? '' : 'attente');
         peindreTop(v);
         m.centre(v.phase === 'ready' ? (v.tele ? '🗺️ Regarde la télé : tu es le personnage avec ton prénom !' : '🗺️ Sors de ta zone, fais une boucle et reviens chez toi pour prendre du terrain !') : null);
@@ -371,12 +406,16 @@ export const conqueteOnline = {
         for (const ev of v.evs || []) {
           if (ev.n <= evVu) continue;
           evVu = ev.n;
-          if (ev.k === 'prise') carte.reagir(ev.e, 'joie');
-          else if (ev.k === 'perdu') { carte.reagir(ev.par, 'joie'); if (ev.e === v.me) buzz(220); }
+          if (ev.k === 'prise') { carte.reagir(ev.e, 'joie'); if (ev.e === v.me && ev.gain >= 25) buzz(motifVibration(0.3)); }
+          else if (ev.k === 'perdu') {
+            carte.reagir(ev.par, 'joie');
+            if (ev.e === v.me) { secouer(carteBox, 0.9); buzz(motifVibration(0.9)); }
+            else if (ev.par === v.me) { secouer(carteBox, 0.5); buzz(motifVibration(0.5)); }
+          }
         }
         if (v.msg && v.msg.n !== lastMsg) {
           const first = !lastMsg; lastMsg = v.msg.n;
-          if (!first || v.phase === 'jeu') { m.message(v.msg.text, v.msg.tone); if (v.msg.tone === 'good') sfx.ok(); else if (v.msg.tone === 'bad') sfx.bad(); }
+          if (!first || v.phase === 'jeu') { if (!(dMort && v.msg.tone === 'bad')) m.message(v.msg.text, v.msg.tone); if (v.msg.tone === 'good') sfx.ok(); else if (v.msg.tone === 'bad') sfx.bad(); }
         }
       },
       onMessage(msg) {
@@ -396,6 +435,9 @@ export const conqueteOnline = {
         if (ro) ro.disconnect();
         if (figTete) figTete.destroy();
         carte.destroy();
+        aide.destroy();
+        mort.destroy();
+        alerte.destroy();
         m.destroy();
         if (x || y) g.send({ type: 'c', x: 0, y: 0, q: Math.max(q + 1, Date.now()) });
       },
@@ -516,7 +558,7 @@ export const conqueteOnline = {
           if (ev.n <= evVu) continue;
           evVu = ev.n;
           if (ev.k === 'prise') { carte.reagir(ev.e, 'joie'); sfx.pop(); }
-          else if (ev.k === 'perdu') { carte.reagir(ev.par, 'joie'); sfx.bad(); }
+          else if (ev.k === 'perdu') { carte.reagir(ev.par, 'joie'); sfx.bad(); secouer(carteBox, 0.25); }
         }
       },
       onMessage(msg) {

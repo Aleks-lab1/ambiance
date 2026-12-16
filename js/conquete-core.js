@@ -211,6 +211,7 @@ function apparaitre(w, e) {
     setOwn(w, j, e.k + 1);
   }
   e.x = centreX(c, r); e.y = centreY(r); e.cell = best; e.vivant = true; e.mv = 0; e.trail.length = 0;
+  e.bilan = null; e.vieT0 = w.t; e.vieMax = e.cnt; e.vieP0 = e.prises; // chiffres de cette vie (écran de mort)
   if (e.ia) { e.ia.mode = 'base'; e.ia.pts = null; e.ia.cible = null; }
   evenement(w, 'retour', { e: e.k });
 }
@@ -218,6 +219,9 @@ function apparaitre(w, e) {
 /** Le personnage k perd (par : personnage qui l'a fait perdre, -1 = personne). */
 function perdre(w, e, par, comment) {
   if (!e.vivant) return;
+  // Bilan de la vie qui s'arrête, pour l'écran de mort (données seulement : sauvegardable).
+  e.bilan = { par: par >= 0 && w.e[par] && par !== e.k ? par : -1, comment: comment || '', maxCases: Math.max(e.vieMax || 0, e.cnt), cases: e.cnt,
+    duree: Math.round((w.t - (e.vieT0 || 0)) * 10) / 10, prises: e.prises - (e.vieP0 || 0) };
   e.vivant = false; e.mort = w.t + REGLAGES.retour; e.morts++; e.mv = 0;
   for (const i of e.trail) if (w.tr[i] === e.k + 1) setTr(w, i, 0);
   e.trail.length = 0;
@@ -264,6 +268,7 @@ function fermer(w, e) {
   // Ceux dont tout le territoire vient d'être pris perdent aussi.
   for (const o of w.e) if (o !== e && o.vivant && o.cnt <= 0) perdre(w, o, e.k, 'terrain');
   if (e.cnt > e.record) e.record = e.cnt;
+  if (e.cnt > (e.vieMax || 0)) e.vieMax = e.cnt;
 }
 
 /** Le personnage arrive sur une nouvelle case. */
@@ -343,6 +348,44 @@ export function pas(w, dt, cmd, go = true) {
   // Retours après avoir perdu (un joueur parti ne revient pas tant qu'il n'est pas là : `absent`).
   for (const e of w.e) if (!e.vivant && !e.absent && w.t >= e.mort) apparaitre(w, e);
   w.t += dt;
+}
+
+/**
+ * « Rejouer tout de suite » : le personnage éliminé revient sans attendre. Refusé pendant les premières `delaiMin`
+ * secondes (un pouce qui tient encore le joystick ne doit pas le déclencher). Renvoie vrai si accepté.
+ */
+export function rejouerMaintenant(w, e, delaiMin = 0.7) {
+  if (!e || e.vivant || e.absent) return false;
+  if (w.t - (e.mort - REGLAGES.retour) < delaiMin) return false;
+  e.mort = w.t;
+  return true;
+}
+
+/** Distances d'alerte (unités du monde ; un personnage à fond fait 7 unités par seconde). */
+export const DANGER = { portee: 9, proche: 4.5 };
+
+/**
+ * Menace pour le personnage k : un autre personnage vivant près de SA traînée (c'est elle qu'on lui coupe : sa
+ * boucle n'est pas fermée). Sans traînée dehors, rien ne peut le faire perdre : null. Marche sur le monde de l'hôte
+ * comme sur la copie d'un téléphone (cases `tr`, positions `e`). Renvoie { k, x, y, d, niveau } (niveau 1 = à
+ * ≈ 1,3 s de la traînée, 2 = à ≈ 0,6 s) pour l'adversaire le plus proche de la traînée, ou null.
+ */
+export function menace(w, k, portee = DANGER.portee) {
+  const moi = w.e.find((e) => e.k === k);
+  if (!moi || !moi.vivant || !w.tr) return null;
+  const W = w.W;
+  const cases = [];
+  for (let i = 0; i < w.tr.length; i++) if (w.tr[i] === k + 1) { const r = (i / W) | 0; cases.push(centreX(i - r * W, r), centreY(r)); }
+  if (!cases.length) return null;
+  let best = null;
+  for (const o of w.e) {
+    if (o.k === k || !o.vivant) continue;
+    let d2 = Infinity;
+    for (let n = 0; n < cases.length; n += 2) { const dx = o.x - cases[n], dy = o.y - cases[n + 1]; const q = dx * dx + dy * dy; if (q < d2) d2 = q; }
+    const d = Math.sqrt(d2);
+    if (d <= portee && (!best || d < best.d)) best = { k: o.k, x: o.x, y: o.y, d, niveau: d <= DANGER.proche ? 2 : 1 };
+  }
+  return best;
 }
 
 /** Classement : du plus grand territoire au plus petit (à égalité : le plus grand record). */

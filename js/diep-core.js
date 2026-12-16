@@ -243,6 +243,8 @@ function creerChar(w, o) {
     niv,
     stats: [0, 0, 0, 0, 0, 0, 0, 0],
     queue: [],
+    assist: false,      // visée assistée (réglage du joueur, voir viseeAssistee)
+    autoStats: false,   // répartition automatique des points de stats (voir statAuto)
     kills: 0,
     morts: 0,
     x: 0, y: 0, vx: 0, vy: 0, a: 0,
@@ -835,6 +837,7 @@ export function gagnerXp(w, e, amount) {
       const idx = e.queue.shift();
       monterStat(w, e, idx);
     }
+    if (e.autoStats) appliquerAutoStats(w, e);
   }
 }
 
@@ -851,6 +854,78 @@ export function monterStat(w, e, idx) {
   }
   if (!e.bot) pushSfx(w, 'stat', e.x, e.y, idx);
   return true;
+}
+
+// ---------- Répartition automatique des stats (plan jeux .io, lot 1.6) ----------
+// Pour jouer sur téléphone sans toucher le panneau : à chaque point gagné, on monte la stat « conseillée ».
+// Le build vient de BOT_BUILDS (celui de la classe qu'on joue, sinon un build de tireur) ; les points sont
+// répartis en gardant les stats importantes devant (poids décroissants), jamais au-delà du maximum de la classe.
+const BUILD_DEFAUT = [6, 5, 4, 3, 7, 1, 0, 2];
+const POIDS_AUTO = [5, 4, 3, 3, 2, 2, 1, 1];
+export function buildConseille(tankId) {
+  const def = TANKS[tankId] || TANKS.tank;
+  const b = BOT_BUILDS.find((x) => x.fin === tankId);
+  let ordre = b ? b.stats.slice() : null;
+  if (!ordre && def.body === 'spike') ordre = [2, 1, 7, 0];
+  if (!ordre) ordre = BUILD_DEFAUT.slice();
+  for (let i = 0; i < 8; i++) if (!ordre.includes(i)) ordre.push(i);
+  return ordre;
+}
+
+/** La stat à monter maintenant (indice 0 à 7), ou -1 si tout est au maximum. */
+export function statAuto(e) {
+  const def = TANKS[e.tank] || TANKS.tank;
+  const ordre = buildConseille(e.tank);
+  let meilleur = -1, mScore = Infinity;
+  for (let r = 0; r < ordre.length; r++) {
+    const i = ordre[r];
+    if (e.stats[i] >= maxStatDe(def, i)) continue;
+    const sc = e.stats[i] / POIDS_AUTO[r];
+    if (sc < mScore - 1e-9) { mScore = sc; meilleur = i; }
+  }
+  return meilleur;
+}
+
+/** Dépense tous les points libres du joueur selon le build conseillé (rien si le réglage est coupé). */
+export function appliquerAutoStats(w, e) {
+  if (!e || !e.autoStats || !e.vivant || e.bot) return false;
+  let fait = false, garde = 0;
+  while (pointsLibres(e) > 0 && garde++ < 40) {
+    const i = statAuto(e);
+    if (i < 0 || !monterStat(w, e, i)) break;
+    fait = true;
+  }
+  return fait;
+}
+
+// ---------- Visée assistée (plan jeux .io, lot 1.6) ----------
+// Au téléphone, viser au pouce est imprécis : quand le joueur tire, sa visée est attirée vers la cible la plus
+// proche de la direction où il vise (un char d'abord, puis une forme). Ce n'est pas un verrouillage : il garde la
+// main (la visée n'est tirée que de `force` vers la cible, seulement dans le cône). Chiffres à nous.
+export const ASSIST = { portee: 1100, cone: 0.3, force: 0.7 };
+export function viseeAssistee(w, e, a) {
+  const portee = ASSIST.portee * champVueDe(e);
+  const R2 = portee * portee;
+  let mScore = Infinity, mDiff = 0, trouve = false;
+  const essai = (o, poids) => {
+    const dx = o.x - e.x, dy = o.y - e.y, d2 = dx * dx + dy * dy;
+    if (d2 > R2 || d2 < 1) return;
+    const d = Math.sqrt(d2);
+    const diff = normA(Math.atan2(dy, dx) - a);
+    const ad = Math.abs(diff);
+    if (ad > ASSIST.cone + Math.atan2(o.r || 20, d)) return;
+    const sc = (ad + d / 5000) * poids;
+    if (sc < mScore) { mScore = sc; mDiff = diff; trouve = true; }
+  };
+  for (const o of w.tanks) {
+    if (o === e || !o.vivant || o.closer || o.dominator || o.alpha < 0.25 || sontAllies(e, o)) continue;
+    essai(o, 1);
+  }
+  for (let i = 0; i < w.shapes.length; i++) {
+    const sh = w.shapes[i];
+    if (!sh.dead) essai(sh, 1.4);
+  }
+  return trouve ? normA(a + mDiff * ASSIST.force) : a;
 }
 
 export function mettreEnFileStat(e, idx) {
@@ -876,6 +951,7 @@ export function evoluerChar(w, e, targetId) {
   w.drones = w.drones.filter((d) => d.ownerId !== e.id);
   syncTankStruct(e, false);
   if (!e.bot) pushSfx(w, 'evo', e.x, e.y);
+  if (e.autoStats) appliquerAutoStats(w, e);
   return true;
 }
 
@@ -1857,7 +1933,7 @@ export function pas(w, dt = REGLAGES.pas) {
 
     const def = TANKS[e.tank] || TANKS.tank;
     if (e.in.autoSpin && !e.bot) e.in.a = normA(e.a + dt * 2.8);
-    e.a = e.in.a;
+    e.a = (e.assist && !e.bot && !e.in.autoSpin && (e.in.fire || e.in.autoFire)) ? viseeAssistee(w, e, e.in.a) : e.in.a;
 
     if (!e.closer && !e.dominator) majGestes(w, e);
 

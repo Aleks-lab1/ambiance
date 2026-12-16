@@ -71,6 +71,7 @@ run(async () => {
   check(couvre && !(await m.at('B').locator('.mt-bouton').isVisible()) && !(await m.at('B').locator('.mt-base').isVisible()), 'manette : sur PC, aucun joystick ni bouton tactile affiché sur la carte');
   for (let k = 0; k < 30 && (await m.state()).phase !== 'jeu'; k++) await W(200);
   await W(500);
+  check(await m.at('B').locator('.aide-debut .aide-ligne').count() === 3 && /Comment jouer/.test(await m.at('B').locator('.aide-debut').innerText()), 'aide du premier lancement : 3 lignes sur la manette dès « Partez ! »', await m.at('B').locator('.aide-debut').count());
   check(/\d+(,\d)? % · \d(er|e)/.test(await m.at('B').locator('.mt-chip').innerText()) && /But : 40 %/.test(await m.at('B').locator('.mt-chip').innerText()), 'pastille : sa part de la carte, son rang, le but', await m.at('B').locator('.mt-chip').innerText());
   check(await m.at('B').locator('.cq-top li').count() === 3 && await m.at('B').locator('.cq-top li.moi').count() === 1, 'classement en haut à droite (sa ligne en couleur)');
   const vA = await M(() => document.querySelector('#v-A .cq-vue').__conquete()), vB = await M(() => document.querySelector('#v-B .cq-vue').__conquete());
@@ -89,6 +90,8 @@ run(async () => {
   const inB2 = await M(() => window.__h.s.input.B);
   const xB1 = await M(() => window.__h.s.world.e[1].x);
   check(inB.x > 0.5 && inB.y < -0.5 && inB2.x === 0 && inB2.y === 0 && xB1 - xB0 > 1, 'joystick : en diagonale (haut à droite), le personnage avance ; lâché, il s\'arrête', [inB, inB2, xB1 - xB0]);
+  await W(2600); await m.page.mouse.move(px + 20, py); await W(500);   // 2,5 s de lecture, puis le premier geste ferme l'aide
+  check(await m.at('B').locator('.aide-debut:not(.part)').count() === 0 && (await M(() => Object.keys(localStorage).some((k) => k.endsWith('aide:conquete')))), 'aide : disparue au premier geste, et retenue (plus montrée ensuite)');
   // Debout : pas de « Tourne ton téléphone », la manette reste.
   await m.page.setViewportSize({ width: 900, height: 1100 }); await W(300);
   check(!(await m.at('B').locator('.mt-tourne').isVisible()) && !(await m.at('B').locator('.mt').evaluate((e) => e.classList.contains('hidden'))), 'téléphone debout : on joue aussi (pas de « Tourne ton téléphone »)');
@@ -117,6 +120,17 @@ run(async () => {
   await M((s) => window.__h.G.action(window.__h.room, window.__h.s, 'A', { type: 'c', x: s, y: 0, q: Date.now() + 1e5 }), sens);
   for (let k = 0; k < 20 && (await M(() => window.__h.s.world.e[0].trail.length)) < 3; k++) await W(100);
   await M(() => window.__h.G.action(window.__h.room, window.__h.s, 'A', { type: 'c', x: 0, y: 0, q: Date.now() + 2e5 }));
+  // Alerte de danger : Bob tout près de la traînée d'Alice (rouge chez elle), puis loin (plus rien).
+  await M(async () => {
+    const K = await import('/js/conquete-core.js');
+    const w = window.__h.s.world, i = w.e[0].trail[w.e[0].trail.length - 1], r = (i / w.W) | 0;
+    w.e[1].x = K.centreX(i - r * w.W, r); w.e[1].y = K.centreY(r) + (r < w.H - 5 ? 3 : -3);   // à côté de la traînée, pas dessus
+  });
+  await W(700);
+  check(await m.at('A').locator('.al-bord.n2').count() === 1, 'alerte de danger : le bord d\'Alice rougit quand Bob est près de sa traînée');
+  await M(async () => { const w = window.__h.s.world; w.e[1].x = 5; w.e[1].y = 5; });
+  await W(1300);
+  check(await m.at('A').locator('.al-bord.n1, .al-bord.n2').count() === 0, 'alerte de danger : Bob loin, le bord redevient normal');
   await M(async () => {
     const K = await import('/js/conquete-core.js');
     const w = window.__h.s.world, i = w.e[0].trail[0], r = (i / w.W) | 0;
@@ -125,10 +139,18 @@ run(async () => {
   await W(400);
   const coupe = await M(() => ({ vivant: window.__h.s.world.e[0].vivant, oups: window.__h.room.players[0].oups || 0 }));
   const msgA = await m.at('A').locator('.mt-msg').innerText(), msgB = await m.at('B').locator('.mt-msg').innerText();
-  check(!coupe.vivant && coupe.oups === 1 && /Bob a coupé ta traînée/.test(msgA) && /Tu as coupé Alice/.test(msgB),
-    'Bob marche sur la traînée d\'Alice : elle perd (son personnage fait la tête), chacun a son message', { coupe, msgA, msgB });
-  await W(3300);
-  check(await M(() => window.__h.s.world.e[0].vivant && window.__h.s.world.e[0].cnt > 10), 'Alice revient 3 s plus tard sur une petite zone neuve');
+  check(!coupe.vivant && coupe.oups === 1 && /Tu as coupé Alice/.test(msgB),
+    'Bob marche sur la traînée d\'Alice : elle perd (son personnage fait la tête), Bob a son message (Alice a la carte de mort)', { coupe, msgA, msgB });
+  const carteA = m.at('A').locator('.mort-carte:not(.hidden)');
+  check(await carteA.count() === 1 && /Bob a coupé ta traînée/.test(await carteA.innerText()) && await carteA.locator('.mort-stat').count() === 3
+    && /Rejouer tout de suite/.test(await carteA.locator('.mort-rejouer').innerText()) && await m.at('B').locator('.mort-carte:not(.hidden)').count() === 0,
+  'écran de mort : le tueur, la cause, 3 chiffres et « Rejouer tout de suite » chez Alice seulement', await carteA.innerText().catch(() => ''));
+  await W(500);
+  await carteA.locator('.mort-rejouer').click();
+  await W(500);
+  check(await M(() => window.__h.s.world.e[0].vivant) && await m.at('A').locator('.mort-carte:not(.hidden)').count() === 0, '« Rejouer tout de suite » : Alice revient avant les 3 s, la carte disparaît');
+  await W(2900);
+  check(await M(() => window.__h.s.world.e[0].vivant && window.__h.s.world.e[0].cnt > 10), 'Alice revient sur une petite zone neuve');
   if (process.env.SHOTS) {
     const dir = path.join(__dirname, '..', 'out'); fs.mkdirSync(dir, { recursive: true });
     await m.page.screenshot({ path: path.join(dir, 'conquete-telephones.png') });

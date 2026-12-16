@@ -253,6 +253,8 @@ function apparaitre(w, e, depart = false, tailleInit = REGLAGES.depart) {
   e.mietteAcc = 0;
   e.vivant = true;
   e.mort = 0;
+  e.bilan = null;
+  e.vieT0 = w.t; e.vieMax = tailleInit; e.vieK0 = e.kills || 0; // chiffres de cette vie (écran de mort)
   e.inv = depart ? 1.5 : REGLAGES.invuln;
   e.pts = creerCorps(w, bx, by, ang, e.taille);
   if (e.ia) { e.ia.revoir = 0; e.ia.errAng = ang; e.ia.boost = false; }
@@ -333,6 +335,9 @@ function eliminer(w, e, par, comment) {
   e.boost = false;
   e.mort = w.t + REGLAGES.retour;
   e.morts++;
+  // Bilan de la vie qui s'arrête, pour l'écran de mort (données seulement : sauvegardable).
+  e.bilan = { par: par >= 0 && w.e[par] && par !== e.k ? par : -1, comment: comment || '', max: Math.round(Math.max(e.vieMax || 0, e.taille)),
+    duree: Math.round((w.t - (e.vieT0 || 0)) * 10) / 10, kills: e.kills - (e.vieK0 || 0) };
   if (par >= 0 && w.e[par] && par !== e.k) w.e[par].kills++;
   // Explosion en bouchées colorées le long du corps (avec durée de vie, plafonné pour la fluidité).
   const totalValeur = Math.max(18, e.taille * 0.72);
@@ -474,6 +479,7 @@ export function pas(w, dt, cmd, go = true) {
       continue;
     }
     if (e.inv > 0) e.inv = Math.max(0, e.inv - dt);
+    if (e.taille > e.vieMax) e.vieMax = e.taille;
 
     // Commande (joueur ou bot).
     let cible = e.ang, veutBoost = false;
@@ -697,6 +703,61 @@ export function pas(w, dt, cmd, go = true) {
     }
   }
   for (const m of morts) eliminer(w, m.e, m.par, m.comment);
+}
+
+/** Distances d'alerte (unités du monde ; vitesse normale 10,5 unités par seconde, en boost 18,8). */
+export const DANGER = { portee: 18, proche: 9 };
+
+/**
+ * Menace pour la saucisse k (aussi sur la copie d'un téléphone) :
+ * - « tete » : la tête d'une saucisse plus grosse (ou qui booste alors que k ne booste pas : elle gagnerait le
+ *   tête-à-tête) qui fonce vers elle ;
+ * - « corps » : le corps d'une autre saucisse juste devant sa tête (on va s'y écraser).
+ * Une saucisse invincible (qui vient d'apparaître) n'est pas une menace. Renvoie { type, k, x, y, d, niveau }
+ * (niveau 2 = très proche) pour la menace la plus proche, ou null.
+ */
+export function menace(w, k, portee = DANGER.portee) {
+  const moi = w.e.find((e) => e.k === k);
+  if (!moi || !moi.vivant || !moi.pts || !moi.pts.length) return null;
+  const hx = moi.pts[0][0], hy = moi.pts[0][1];
+  const cx = Math.cos(moi.ang), cy = Math.sin(moi.ang);
+  let best = null;
+  const proposer = (type, o, x, y, d, niveau = d <= DANGER.proche ? 2 : 1) => {
+    if (!best || d < best.d) best = { type, k: o.k, x, y, d, niveau };
+  };
+  for (const o of w.e) {
+    if (o.k === k || !o.vivant || !o.pts || !o.pts.length) continue;
+    // Tête qui fonce vers moi.
+    const ox = o.pts[0][0], oy = o.pts[0][1];
+    const dx = diffX(hx, ox, w.W), dy = diffY(hy, oy, w.H);     // de moi vers elle
+    const d = Math.hypot(dx, dy);
+    if (!(o.inv > 0) && d <= portee) {
+      const grosse = o.taille > moi.taille * (1 + REGLAGES.teteEgalite), boostFatal = o.boost && !moi.boost && o.taille >= moi.taille * (1 - REGLAGES.teteEgalite);
+      const vers = d > 0.01 ? -(Math.cos(o.ang) * dx + Math.sin(o.ang) * dy) / d : 1; // 1 = elle va droit sur moi
+      if ((grosse || boostFatal) && (vers > 0.35 || d <= DANGER.proche * 0.6)) proposer('tete', o, ox, oy, d);
+    }
+    // Corps devant moi : un point du corps dans le cône de ma direction.
+    if (moi.inv > 0) continue;
+    const pas = Math.max(1, Math.floor(o.pts.length / 48));
+    for (let i = 1; i < o.pts.length; i += pas) {
+      const bx = diffX(hx, o.pts[i][0], w.W), by = diffY(hy, o.pts[i][1], w.H);
+      const db = Math.hypot(bx, by);
+      if (db > DANGER.proche * 0.7 || db < 0.01) continue;          // ≈ 0,6 s devant soi : l'écrasement est imminent
+      if ((bx * cx + by * cy) / db > 0.55) proposer('corps', o, o.pts[i][0], o.pts[i][1], db, 2);
+    }
+  }
+  return best;
+}
+
+/**
+ * « Rejouer tout de suite » : le joueur éliminé revient sans attendre la fin des `retour` secondes. Refusé pendant les
+ * premières `delaiMin` secondes (un pouce qui tient encore le joystick ne doit pas le déclencher). Renvoie vrai si accepté.
+ */
+export function rejouerMaintenant(w, e, delaiMin = 0.7) {
+  if (!e || e.vivant || e.absent) return false;
+  if (w.t - (e.mort - REGLAGES.retour) < delaiMin) return false;
+  e.mort = w.t;
+  return true;
 }
 
 /** Classement actuel : taille actuelle décroissante, puis record, puis kills. */

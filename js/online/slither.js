@@ -8,11 +8,15 @@
 // - Online : le téléphone du chef fait tourner la partie ; chaque téléphone suit sa saucisse (flux positions + deltas nourriture).
 import { h, setText, seg } from '../ui.js';
 import { sfx, buzz } from '../sfx.js';
+import { secouer, motifVibration } from '../secousse.js';
+import { aideDebut } from './aide.js';
+import { ecranMort, dureeTxt } from './mort.js';
+import { alerteDanger } from './alerte.js';
 import { podium } from '../podium.js';
 import { activePids, addScore, oups, playerOf, TV_PID, tvSay } from './kit.js';
 import {
   REGLAGES, BUTS, TEMPS, BOTS_CHOIX, BOTS_DEFAUT, BOTS_MAX, VUE, champVue, tailleTxt, couleurHex,
-  creerMonde, ajouterPerso, pas, classement, classementFinal,
+  creerMonde, ajouterPerso, pas, classement, classementFinal, rejouerMaintenant, menace, diffX, diffY,
   paquetMonde, nourritureEntiere, changementsNourriture, mondeDistant, BOTS_PERSO,
 } from '../slither-core.js';
 import { creerArene } from '../slither-art.js';
@@ -116,6 +120,7 @@ export const slitherOnline = {
       return false;
     }
     if (a.type === 'sync') { s.envoye[pid] = -1; return false; }
+    if (a.type === 'respawn') { if (s.phase === 'jeu') rejouerMaintenant(s.world, entiteDe(s, pid)); return false; }
     if (a.type === 'stop' && pid === room.host && s.phase === 'jeu') {
       const g = classementFinal(s.world)[0];
       s.gagnant = g ? g.k : -1;
@@ -244,6 +249,9 @@ export const slitherOnline = {
     const e = entiteDe(s, pid);
     v.me = e ? e.k : -1;
     v.msg = s.msg[pid] || null;
+    // Écran de mort : bilan de la vie qui vient de finir (seulement pendant les secondes avant le retour).
+    v.mort = e && !e.vivant && e.bilan && s.phase === 'jeu'
+      ? { id: e.morts, par: e.bilan.par, comment: e.bilan.comment, max: e.bilan.max, duree: e.bilan.duree, kills: e.bilan.kills, retour: Math.max(0, e.mort - w.t) } : null;
     return v;
   },
   tv(room, s) { return this.view(room, s, TV_PID); },
@@ -275,11 +283,29 @@ export const slitherOnline = {
       onBouton: (v) => { boostStick = v; majBoost(); },
     });
     m.el.classList.add('sl-manette');
+    const aide = aideDebut(m.el, 'slither', {
+      tactile: [['👆', 'Glisse le pouce gauche pour tourner ta saucisse'], ['⚡', 'Maintiens Boost à droite pour foncer (ça coûte de la longueur)'],
+        ['💥', 'Ta tête contre le corps d\'un autre : tu explose. Fais-les foncer dans toi !']],
+      clavier: [['💻', 'La souris guide ta saucisse, clic pour booster'], ['🎮', 'Ou flèches / ZQSD, Espace pour booster'],
+        ['💥', 'Ta tête contre le corps d\'un autre : tu explose. Fais-les foncer dans toi !']],
+    });
     m.infos.append(chip, finBtn);
     const endBox = h('div', { class: 'col hidden' });
     const spect = h('p', { class: 'status-line hidden' }, '👀 La partie est pleine : tu joueras à la prochaine.');
     root.append(m.el, spect, endBox);
 
+    const mort = ecranMort(m.el, { onRejouer: () => g.send({ type: 'respawn' }) });
+    const alerte = alerteDanger(m.el);
+    /** Ce que dit l'écran de mort : qui, comment, et les chiffres de la vie qui vient de finir. */
+    function infoMort(v) {
+      const d = v.mort;
+      if (!d) return null;
+      const t = d.par >= 0 ? v.persos[d.par] : null, qui = t ? t.nom : '';
+      const phrase = !t ? 'Tu as foncé dans une autre saucisse' : d.comment === 'boost' ? `${qui} t'a percuté en plein boost`
+        : d.comment === 'tete' ? `${qui} t'a avalé en tête-à-tête` : d.comment === 'choc' ? `Double K.-O. face à ${qui}` : `Tu as foncé dans ${qui}`;
+      return { id: d.id, tueur: t ? { nom: t.nom, perso: t.perso, couleur: t.couleur } : null, phrase, retour: d.retour,
+        stats: [[tailleTxt(d.max), 'taille max'], [dureeTxt(d.duree), 'en vie'], [d.kills, d.kills > 1 ? 'éliminations' : 'élimination']] };
+    }
     let view = null, lastMsg = 0, ended = false, teteCle = '', figTete = null, lastSay = 0, evVu = 0;
     let x = 0, y = 0, boostStick = false, boostSouris = false, boost = false, modeSouris = false;
     let sentAt = 0, sendT = null, lastSent = '', q = Date.now();
@@ -346,7 +372,7 @@ export const slitherOnline = {
     // ---- L'arène sur téléphone / ordinateur (Online sans télé ou Local) ----
     const arene = creerArene(areneBox);
     const distante = mondeDistant();
-    let raf = 0, lastTs = 0, lastSec = null, parti = false, gidVu = null, syncAt = 0, retard = 0, miniAt = 0, detruit = false;
+    let raf = 0, lastTs = 0, lastSec = null, parti = false, gidVu = null, syncAt = 0, retard = 0, miniAt = 0, alerteAt = 0, detruit = false;
     const enLigne = () => !!view && !view.tele && view.phase !== 'end';
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => arene.resize()) : null;
     if (ro) ro.observe(areneBox);
@@ -380,6 +406,12 @@ export const slitherOnline = {
       }
       info.vue += (vueBut - info.vue) * Math.min(1, dt * 1.8);
       if (areneBox.isConnected && areneBox.clientWidth) arene.draw(w, info, dt);
+      if (ts - alerteAt > 220) {   // danger : tête plus grosse qui fonce sur moi, corps juste devant
+        alerteAt = ts;
+        const tete = moiW && moiW.vivant && moiW.pts && moiW.pts[0];
+        alerte.maj(tete && view.phase === 'jeu' ? menace(w, view.me) : null,
+          { de: tete ? { x: tete[0], y: tete[1] } : null, vue: info.vue, diff: (a, b, ax) => (ax === 'x' ? diffX(a, b, w.W) : diffY(a, b, w.H)) });
+      }
       // Grise le bouton Boost quand la saucisse est trop courte.
       if (moiW) m.bouton.classList.toggle('bloque', moiW.vivant && moiW.taille <= REGLAGES.boostMin);
     };
@@ -473,6 +505,9 @@ export const slitherOnline = {
           const sous = v.but ? `But : ${tailleTxt(v.but)}` : `Record : ${tailleTxt(moi.record)}`;
           setText(status, sous + (v.temps ? ` · ${v.temps} min` : ''));
         }
+        const dMort = v.phase === 'jeu' ? infoMort(v) : null;
+        if (dMort) aide.cacher(); else if (v.me >= 0 && v.phase === 'jeu') aide.montrer();
+        mort.maj(dMort);
         m.etat(v.phase === 'jeu' ? '' : 'attente');
         peindreTop(v);
         m.centre(v.phase === 'ready'
@@ -492,7 +527,8 @@ export const slitherOnline = {
           if (ev.k === 'mort') {
             arene.exploser(ev.x, ev.y, ev.c);
             arene.reagir(ev.par, 'joie');
-            if (ev.e === v.me) buzz(220);
+            if (ev.e === v.me) { secouer(areneBox, 0.9); buzz(motifVibration(0.9)); }
+            else if (ev.par === v.me) { secouer(areneBox, 0.5); buzz(motifVibration(0.5)); }
           } else if (ev.k === 'festin') {
             arene.reagir(ev.e, 'joie');
           }
@@ -500,7 +536,7 @@ export const slitherOnline = {
         if (v.msg && v.msg.n !== lastMsg) {
           const first = !lastMsg; lastMsg = v.msg.n;
           if (!first || v.phase === 'jeu') {
-            m.message(v.msg.text, v.msg.tone);
+            if (!(dMort && v.msg.tone === 'bad')) m.message(v.msg.text, v.msg.tone);
             if (v.msg.tone === 'good') sfx.ok(); else if (v.msg.tone === 'bad') sfx.bad();
           }
         }
@@ -527,6 +563,9 @@ export const slitherOnline = {
         if (ro) ro.disconnect();
         if (figTete) figTete.destroy();
         arene.destroy();
+        aide.destroy();
+        mort.destroy();
+        alerte.destroy();
         m.destroy();
         if (x || y || boost) g.send({ type: 'c', x: 0, y: 0, b: 0, q: Math.max(q + 1, Date.now()) });
       },
@@ -658,7 +697,7 @@ export const slitherOnline = {
         for (const ev of v.evs || []) {
           if (ev.n <= evVu) continue;
           evVu = ev.n;
-          if (ev.k === 'mort') { arene.exploser(ev.x, ev.y, ev.c); arene.reagir(ev.par, 'joie'); sfx.bad(); }
+          if (ev.k === 'mort') { arene.exploser(ev.x, ev.y, ev.c); arene.reagir(ev.par, 'joie'); sfx.bad(); secouer(areneBox, 0.25); }
           else if (ev.k === 'festin') { arene.reagir(ev.e, 'joie'); sfx.pop(); }
         }
       },

@@ -4,7 +4,7 @@
 // joueur parti qui ne revient pas, corps qui se poussent, robots qui prennent du terrain, partie reprise d'une sauvegarde
 // (JSON) qui continue à l'identique, copie de la carte chez un téléphone (cases changées, toute la carte, trou = « sync »).
 import { champVue, casesDe, creerMonde, pas, part, classement, tailleCarte, caseEn, centreX, centreY, changements, carteEntiere, positions,
-  carteDistante, couleursTerritoires, largeurMonde, hauteurMonde, REGLAGES, PALETTE, ZONE } from '../../js/conquete-core.js';
+  carteDistante, couleursTerritoires, largeurMonde, hauteurMonde, REGLAGES, PALETTE, ZONE, rejouerMaintenant, menace, DANGER } from '../../js/conquete-core.js';
 import { check, run } from '../lib/check.cjs';
 
 run(async () => {
@@ -174,6 +174,48 @@ run(async () => {
   tel2.positions({ t: 10.1, v: w.jv, e: pos.map((v, i) => (i % 4 === 1 ? 1100 : v)) }, 10.15);
   const m = tel2.monde(10.15 + 0.05);
   check(m.e.length === w.e.length && m.e[0].x > 10 && m.e[0].x < 11, 'positions reçues : le téléphone glisse entre deux paquets (sans à-coups)', m.e[0]);
+
+  // ---- Écran de mort : bilan de la vie + « rejouer tout de suite » ----
+  {
+    const wm = deux();
+    const [ea, eb] = wm.e;
+    check(ea.bilan === null && ea.vieMax === ea.cnt && ea.vieMax > 0, 'au départ : pas de bilan, terrain max de la vie = zone de départ');
+    ea.x = ea.x; // sort de sa zone, Bob pose le pied sur sa traînée
+    cmds.A = { x: 1, y: 0 };
+    avance(wm, 1.2);
+    cmds.A = { x: 0, y: 0 };
+    const i = ea.trail[0];
+    if (i !== undefined) { const r = (i / wm.W) | 0; eb.x = centreX(i - r * wm.W, r); eb.y = centreY(r); avance(wm, 0.1); }
+    check(!ea.vivant && ea.bilan && ea.bilan.par === 1 && ea.bilan.comment === 'coupe' && ea.bilan.maxCases >= 19 && ea.bilan.duree >= 1,
+      'traînée coupée : le bilan dit qui l\'a coupée, le terrain max et la durée de la vie', ea.bilan);
+    check(rejouerMaintenant(wm, ea) === false, 'rejouer tout de suite : refusé juste après (le pouce tient encore le joystick)');
+    avance(wm, 0.8);
+    check(rejouerMaintenant(wm, ea) === true && (avance(wm, 0.05), ea.vivant) && ea.bilan === null && wm.e[0].cnt >= 19,
+      'rejouer tout de suite : il revient sans attendre les 3 s, sur une zone neuve, nouvelle vie à zéro');
+    check(rejouerMaintenant(wm, eb) === false, 'rejouer tout de suite : refusé pour un personnage vivant');
+    cmds.A = undefined; delete cmds.A;
+  }
+
+  // ---- Alerte de danger : un personnage près de MA traînée ----
+  {
+    const wd = deux();
+    const [ea, eb] = wd.e;
+    check(menace(wd, 0) === null, 'danger : sans traînée dehors, aucune menace (rien ne peut le faire perdre)');
+    cmds.A = { x: 1, y: 0 }; avance(wd, 1.0); cmds.A = { x: 0, y: 0 };
+    check(ea.trail.length > 0, 'danger : Alice est sortie, sa traînée existe', ea.trail.length);
+    const i = ea.trail[ea.trail.length - 1], r = (i / wd.W) | 0, cx = centreX(i - r * wd.W, r), cy = centreY(r);
+    eb.x = cx + 8; eb.y = cy;
+    const m1 = menace(wd, 0);
+    check(m1 && m1.k === 1 && m1.niveau === 1 && Math.abs(m1.d - 8) < 0.6, 'danger : Bob à 8 unités de sa traînée (niveau 1)', m1);
+    eb.x = cx + 3;
+    check(menace(wd, 0).niveau === 2, 'danger : Bob tout près : niveau 2');
+    eb.x = cx + DANGER.portee + 5;
+    check(menace(wd, 0) === null, 'danger : Bob loin : aucune menace');
+    eb.x = cx + 3; eb.vivant = false;
+    check(menace(wd, 0) === null, 'danger : un personnage éliminé n\'est pas une menace');
+    check(menace(wd, 1) === null, 'danger : Bob n\'a pas de traînée : aucune menace pour lui');
+    delete cmds.A;
+  }
 
   // ---- Partie reprise (sauvegarde JSON) : elle continue à l'identique ----
   const w1 = JSON.parse(sauve), w2 = JSON.parse(sauve);
