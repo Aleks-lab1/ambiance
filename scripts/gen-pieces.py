@@ -425,7 +425,40 @@ def nettoyer_cheveux(P):
     P[halo | (a < 0.08), 3] = 0.0
     noir_aa = (P[..., 3] > 0) & (P[..., 3] < 0.85) & (mx < 0.22)
     P[noir_aa, :3] = 0.0
+    # Bord net : le contour de la coiffure est noir jusqu'au bout. Tout pixel du bord (à moins de 2 px du vide) qui n'est
+    # pas franchement opaque ou qui a la couleur des cheveux devient noir : plus de couleur qui dépasse du contour.
+    P[P[..., 3] < 0.5, 3] = 0.0
+    vide = P[..., 3] == 0
+    bord = (P[..., 3] > 0) & (dilate(vide * 1.0, 2) > 0.5)
+    mx = P[..., :3].max(axis=2)
+    sale = bord & ((mx > 0.12) | (P[..., 3] < 0.95))
+    P[sale, :3] = 0.0
+    P[sale, 3] = 1.0
     return P
+
+
+def combler_tete(P, C, box, T, Fr):
+    """Coiffure : là où la tête dessinée avec la coiffure est plus large que la nôtre (rouge du dessin porté, pas de rouge
+    chez nous), la pièce est complétée par du rouge du corps : plus de fente blanche entre la coiffure et la tête."""
+    x0, y0, x1, y1 = box
+    Cc = C[y0:y1, x0:x1]
+    wC = (Cc[..., 0] > 0.9) & (Cc[..., 1] > 0.9) & (Cc[..., 2] > 0.9) & (Cc[..., 3] > 0.5)
+    wy, _ = np.nonzero(wC[:int(Cc.shape[0] * 0.5), :])
+    ymax = int(wy.max()) if len(wy) else Cc.shape[0] // 4
+    yy, xx = np.mgrid[y0:y1, x0:x1]
+    ey = np.clip(np.round(T[1] * yy + T[3]).astype(int), 0, Fr.shape[0] - 1)
+    ex = np.clip(np.round(T[0] * xx + T[2]).astype(int), 0, Fr.shape[1] - 1)
+    chez_nous = Fr[ey, ex] > 0.5
+    extra = (rouge(Cc) > 0.5) & ~chez_nous & (P[y0:y1, x0:x1, 3] < 0.3)
+    extra[ymax:, :] = False
+    extra = dilate(extra * 1.0, 1) > 0.5
+    extra[ymax:, :] = False
+    extra &= P[y0:y1, x0:x1, 3] < 0.3
+    rc = np.array([int(ROUGE_CORPS[i:i + 2], 16) / 255 for i in (1, 3, 5)])
+    Q = P.copy()
+    Q[y0:y1, x0:x1][extra, :3] = rc
+    Q[y0:y1, x0:x1][extra, 3] = 1.0
+    return Q
 
 
 def recaler_tete(C, box, F, Fr):
@@ -474,15 +507,14 @@ def main():
         # Tous les personnages d'une planche ont la même taille : échelle commune (médiane des cases bien reconnues),
         # puis seulement la position de chacun.
         echelle = None
-        if len(cases) > 2 and fp != 'cheveux2.webp':
+        if len(cases) > 2:
             essais = [recaler(C, P, b, Fr, roiF) for b, _ in cases]
             bons = [T for T, v in essais if v > 0.95] or [T for T, v in essais]
             echelle = (float(np.median([T[0] for T in bons])), float(np.median([T[1] for T in bons])))
             print('%s : échelle commune %.3f × %.3f (%d cases sur %d)' % (fc, echelle[0], echelle[1], len(bons), len(cases)), flush=True)
         for box, (cat, pid, libelle, *opts) in cases:
             if only and pid not in only: continue
-            if fp == 'cheveux2.webp': T, v = recaler_tete(C, box, F, Fr), 1.0
-            else: T, v = recaler(C, P, box, Fr, roiF, echelle)
+            T, v = recaler(C, P, box, Fr, roiF, echelle)
             opts = dict(opts[0]) if opts else {}
             bas = opts.pop('bas', None)
             teinte = opts.pop('teinte', None)
@@ -494,10 +526,11 @@ def main():
             cs = couleur_joueur(calques(P, box, T, fine), cat)
             dv, k = devant(C, P, box)
             x0, y0, x1, y1 = box
-            ys, xs = np.nonzero(P[y0:y1, x0:x1, 3] > 0.3)
+            Pi = combler_tete(P, C, box, T, Fr) if fp in ('cheveux.webp', 'cheveux2.webp') else P
+            ys, xs = np.nonzero(Pi[y0:y1, x0:x1, 3] > 0.3)
             bx = [(T[0] * (xs.min() + x0) + T[2] - OX) / K, (T[1] * (ys.min() + y0) + T[3] - OY) / K,
                   (T[0] * (xs.max() + x0) + T[2] - OX) / K, (T[1] * (ys.max() + y0) + T[3] - OY) / K]
-            img, place, poids = image(P, box, T)
+            img, place, poids = image(Pi, box, T)
             piece = {'boite': [round(b, 1) for b in bx], 'place': place}
             # À la couleur du joueur : « peau » (yeux : les cernes, toujours la couleur du corps) ou « piece » (sa couleur se
             # choisit, la couleur du corps sinon). La teinte est refaite dans le téléphone, pixel par pixel (js/perso.js).
