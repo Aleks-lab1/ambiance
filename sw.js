@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = 'e225bea966';
+const VERSION = 'ba2935be31';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-877104524e';
@@ -151,10 +151,10 @@ const ASSETS = {
   "./js/online/unisson.js": "d052c95a0ae9d30e",
   "./js/online/vote.js": "087e1a934c7a145c",
   "./js/online/write.js": "7d181cc875637f6c",
-  "./js/perso-choix.js": "f1361a39f667de60",
+  "./js/perso-choix.js": "e642a166d7eb2ea4",
   "./js/perso-data.js": "366c7e3b377aac23",
   "./js/perso-ecran.js": "949cb251cb5186cf",
-  "./js/perso-pieces.js": "9b8f6c686d48d95e",
+  "./js/perso-pieces.js": "cd53d657622c430a",
   "./js/perso-place.js": "2d05a87465164c49",
   "./js/perso.js": "fd12f4db7424b0bb",
   "./js/plateau-core.js": "3d62acbc16cf9d18",
