@@ -12,6 +12,7 @@ import { sfx } from './sfx.js';
 // Un jeu peut être dans plusieurs rangées (ids du catalogue `js/games/index.js`). `auto` : rangée calculée, `si` :
 // seulement si…, `max` : pas au-delà de ce nombre de joueurs (écran Local).
 export const RANGEES = [
+  { id: 'arcade', titre: '🕹️ Arcade & .io', jeux: ['slither', 'diep', 'conquete', 'radeaux', 'foule', 'course'] },
   { id: 'nouveaux', titre: '🆕 Nouveaux', auto: (g) => !!g.new },
   { id: 'soiree', titre: '🚀 Pour lancer la soirée', jeux: ['qui', 'tupreferes', 'jamais', 'dix', 'unisson', 'cinq', 'opinions', 'quiz', 'bouteille'] },
   { id: 'rire', titre: '😂 Pour rire', jeux: ['diep', 'slither', 'dessin', 'mime', 'front', 'histoire', 'patate', 'nioui', 'debats', 'chapeau', 'dix', 'cinq'] },

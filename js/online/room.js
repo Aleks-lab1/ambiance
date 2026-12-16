@@ -1648,16 +1648,21 @@ export function start(ctx) {
    * (tele : La course des radeaux), dans le salon d'une télé seulement.
    */
   const specialTele = (g) => g.tvOnly || (!!g.tele && !!room && !!room.tvHost);
-  /** Les groupes : « Spécial télé » (salon de la télé), « Seulement en ligne », puis les rangées par envie. */
+  /** Les groupes : « Arcade & .io », « Spécial télé » (salon de la télé), « Seulement en ligne », puis les rangées par envie. */
   function groupesSalon(list) {
     const byLocal = new Map(list.map((g) => [metaOf(g).id, g]));
     const out = [];
+    const arc = RANGEES.find((r) => r.id === 'arcade');
+    if (arc && rangeeActive(arc)) {
+      const l = jeuxRangee(arc, list.map(metaOf)).map((m) => byLocal.get(m.id)).filter(Boolean);
+      if (l.length) out.push({ id: arc.id, titre: arc.titre, list: l });
+    }
     const tele = list.filter(specialTele);
     if (tele.length) out.push({ id: 'tele', titre: '📺 Spécial télé', list: tele });
     const seul = list.filter((g) => !specialTele(g) && metaOf(g).onlineOnly);
     if (seul.length) out.push({ id: 'enligne', titre: '🌐 Seulement en ligne', list: seul });
     for (const r of RANGEES) {
-      if (!rangeeActive(r)) continue;
+      if (r.id === 'arcade' || !rangeeActive(r)) continue;
       const l = jeuxRangee(r, list.map(metaOf)).map((m) => byLocal.get(m.id)).filter(Boolean);
       if (l.length) out.push({ id: r.id, titre: r.titre, list: l });
     }

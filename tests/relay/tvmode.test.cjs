@@ -54,7 +54,7 @@ run(async () => {
   check(/Bob choisit le jeu/.test(await txt(tv)), 'télé : Bob, premier arrivé, est le chef 👑');
   check(/Choisis le jeu/i.test(await txt(bob)) && /Vote pour ton jeu/i.test(await txt(chloe)), 'Bob choisit le jeu, Chloé et David votent');
   check(!(await bob.locator('.room-code').count()), 'les téléphones n\'affichent pas le code (il est sur la télé)');
-  check(await bob.locator('.sal-jeux .rg-rangee').first().getAttribute('data-groupe') === 'tele' && /Dans la foule/.test(await bob.locator('.sal-jeux .pick-tile').first().innerText()) && /Spécial télé/.test(await bob.locator('.sal-jeux .pick-tile').first().innerText()), 'salon de la télé : « Dans la foule » (spécial télé) en premier');
+  check(await bob.locator('.sal-jeux .rg-rangee').first().getAttribute('data-groupe') === 'arcade' && /Dans la foule/.test(await bob.locator('.sal-jeux .rg-rangee[data-groupe="tele"] .pick-tile').first().innerText()) && /Spécial télé/.test(await bob.locator('.sal-jeux .rg-rangee[data-groupe="tele"] .pick-tile').first().innerText()), 'salon de la télé : « Arcade & .io » en premier, « Dans la foule » (spécial télé) en tête de Spécial télé');
 
   // ---- Votes ----
   // Le jeu touché s'ouvre en fiche (comme dans Local) : on y vote.
