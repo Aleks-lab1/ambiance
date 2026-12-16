@@ -116,7 +116,7 @@ export function start(ctx) {
     clear();
     const box = h('div', { class: 'col' });
     const render = () => box.replaceChildren(
-      h('label', { class: 'field' }, 'Jeu', seg([{ value: 'morpion', label: '❌⭕ Morpion' }, { value: 'quatre', label: '🔴🟡 4 en ligne' }], opts.game, (v) => { opts.game = v; save(); })),
+      h('label', { class: 'field' }, 'Jeu', seg([{ value: 'morpion', label: '❌⭕ Morpion' }, { value: 'quatre', label: '🔴🟡 Puissance 4' }], opts.game, (v) => { opts.game = v; save(); })),
       h('label', { class: 'field' }, 'Adversaire', seg([{ value: 'deux', label: '👥 À deux' }, { value: 'ia', label: '📱 Le téléphone' }], opts.vs, (v) => { opts.vs = v; save(); render(); })),
       opts.vs === 'ia' ? h('label', { class: 'field' }, 'Niveau du téléphone', seg([{ value: 'facile', label: '😌 Facile' }, { value: 'normal', label: '😤 Coriace' }], opts.level, (v) => { opts.level = v; save(); })) : null,
       opts.vs === 'deux' ? h('p', { class: 'muted small' }, `Joueurs : ${names().join(' contre ')} (les deux premiers de la liste des joueurs).`) : null);

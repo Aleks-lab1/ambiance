@@ -96,7 +96,7 @@ function endTurn(room, s, reason) {
 
 export default {
   id: 'dessin',
-  name: 'Je dessine, tu devines',
+  name: 'Pictionary',
   short: 'Dessin et devinettes',
   emoji: '🎨',
   minPlayers: 2,

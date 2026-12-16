@@ -78,7 +78,7 @@ function envoyer(room, s, api) {
 }
 
 export const conqueteOnline = {
-  id: 'conquete', name: 'La conquête', short: 'Prends le plus de terrain : ferme des boucles, coupe la traînée des autres !', emoji: '🗺️',
+  id: 'conquete', name: 'Paper.io', short: 'Prends le plus de terrain : ferme des boucles, coupe la traînée des autres !', emoji: '🗺️',
   // tele : pensé pour la télé (groupe « Spécial télé » dans le salon du TV Mode), mais jouable aussi en ligne sans télé.
   minPlayers: 1, tele: true,
   defaults: { but: 40, temps: 0, bots: 0 },
@@ -410,7 +410,7 @@ export const conqueteOnline = {
     const titre = h('div', { class: 'cq-tv-titre' });
     const liste = h('ol', { class: 'cq-tv-liste' });
     const chrono = h('div', { class: 'cq-tv-chrono' });
-    const cote = h('div', { class: 'cq-tv-cote' }, h('h2', null, '🗺️ La conquête'), titre, liste, chrono);
+    const cote = h('div', { class: 'cq-tv-cote' }, h('h2', null, '🗺️ Paper.io'), titre, liste, chrono);
     const jeu = h('div', { class: 'cq-tv-jeu' }, carteBox, sayBox);
     const finEl = h('div', { class: 'tv-end hidden' });
     const main = h('div', { class: 'tv-fill cq-tv-root' }, h('div', { class: 'cq-tv' }, jeu, cote), finEl);

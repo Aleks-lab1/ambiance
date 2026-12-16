@@ -354,7 +354,7 @@ function colorRound(s) {
 const seqStep = (len) => Math.max(260, 620 - len * 22);
 
 export const sequenceOnline = {
-  id: 'sequence', name: 'La Séquence', short: 'Retiens la suite de couleurs, le dernier en lice gagne', emoji: '🔴', minPlayers: 1,
+  id: 'sequence', name: 'Simon', short: 'Retiens la suite de couleurs, le dernier en lice gagne', emoji: '🔴', minPlayers: 1,
   defaults: {},
   settingsForm: () => h('p', { class: 'muted small' }, 'Tout le monde voit la même suite de couleurs et la reproduit sur son téléphone. Elle s\'allonge à chaque manche : une erreur et tu es éliminé. +1 point par manche réussie, +3 pour le dernier en lice.'),
   init(room, st) {

@@ -63,7 +63,7 @@ function resolve(room, s, caller) {
 
 export default {
   id: 'menteur',
-  name: 'Menteur !',
+  name: 'Perudo',
   short: 'Dés de bluff',
   emoji: '🎲',
   minPlayers: 2,

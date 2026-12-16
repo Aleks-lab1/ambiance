@@ -21,7 +21,7 @@ Aucun framework, aucune étape de build : ce sont des fichiers statiques à héb
 | 🍟 | **Slither.io** | Avec ton personnage saucisse personnalisé, slalome sur une énorme nappe de pique-nique (sans bord mortel) pour manger sauces, mini-frites et condiments et devenir la plus longue saucisse. Maintiens **Boost** pour foncer plus vite en perdant un peu de taille, coupe la route aux autres pour les faire exploser en festin (en tête-à-tête, la grosse élimine la petite). 15 bots et mode sans limite par défaut (objectif de taille et chrono réglables). **TV Mode**, **en ligne sans télé** et **Local solo** (avec record personnel). |
 | 👥 | **Dans la foule** | La télé montre une place pleine de bonshommes en gelée, tous pareils. Chacun pilote le sien en secret (joystick + bouton « Pousser » sur le téléphone) et doit toucher ses 4 fontaines dans l'ordre sans se faire repérer. Les passants ne poussent jamais : pousser te démasque ! Faire tomber un joueur l'élimine de la manche, le dernier debout gagne. Révélation de qui était qui à la fin de chaque manche. Se joue uniquement en TV Mode (la télé fait tourner la partie en temps réel). |
 | 🛶 | **La course des radeaux** | Le radeau du jeu 3D, en 2D vu de dessus et en course : une colonne par radeau sur la télé. Le chef forme les équipes (1 à 4 radeaux, jusqu'à 4 joueurs chacun, ou « Mélanger au hasard »). Chaque joueur est un hippo sur le bord : il glisse autour (gauche / droite) et maintient « Péter » pour pousser le radeau ; ses fesses rougissent, toutes rouges il est bloqué. Piques touchées = le radeau éclate et revient au dernier point de passage. Le premier à l'arrivée gagne, les autres ont encore 45 s, puis podium des équipes. Mêmes sons que le radeau 3D. **Se joue aussi en ligne, sans télé** : le téléphone du chef fait tourner la course et chaque téléphone couché montre son radeau en grand derrière la manette (joystick à gauche, « Péter » à droite). |
-| 🗺️ | **La conquête** | Une carte en petits hexagones et ton personnage dessus : sors de ta zone, ta traînée colore légèrement les cases où tu marches, reviens chez toi et tout ce que tu as entouré devient à toi. Marche sur la traînée d'un autre pour l'éliminer (il revient 3 s plus tard avec une petite zone) ; ta propre traînée est sans danger, et les personnages se poussent. Le premier à 40 % de la carte gagne (but, limite de temps et robots dans les réglages). Joystick libre sur tout l'écran du téléphone. **TV Mode** (toute la carte en grand) **et en ligne sans télé** (chaque téléphone suit son personnage). |
+| 🗺️ | **Paper.io** | Une carte en petits hexagones et ton personnage dessus : sors de ta zone, ta traînée colore légèrement les cases où tu marches, reviens chez toi et tout ce que tu as entouré devient à toi. Marche sur la traînée d'un autre pour l'éliminer (il revient 3 s plus tard avec une petite zone) ; ta propre traînée est sans danger, et les personnages se poussent. Le premier à 40 % de la carte gagne (but, limite de temps et robots dans les réglages). Joystick libre sur tout l'écran du téléphone. **TV Mode** (toute la carte en grand) **et en ligne sans télé** (chaque téléphone suit son personnage). |
 | 🏃 | **La Grande Course** | Un couloir par joueur, avec les bonshommes de Dans la foule : tape le plus vite possible sur ton téléphone pour faire courir le tien. Taper avant « Partez ! » = faux départ. 3 manches, points 3-2-1, podium. |
 
 ### 🌐 En ligne : tous les jeux (chacun sur son téléphone)
@@ -30,34 +30,34 @@ Dans les jeux où un seul joueur agit à la fois (Et si…, La Bouteille, Le Roi
 
 | | Jeu | Principe |
 |---|---|---|
-| 🎨 | **Je dessine, tu devines** | Un joueur dessine, les autres tapent leurs réponses ; points selon la vitesse, indices progressifs. Aussi jouable sur un seul écran. |
+| 🎨 | **Pictionary** | Un joueur dessine, les autres tapent leurs réponses ; points selon la vitesse, indices progressifs. Aussi jouable sur un seul écran. |
 | 🕵️ | **Undercover** | Tout le monde a le même mot sauf l'imposteur ; vote pour le démasquer. Aussi en se passant le téléphone. |
 | 🧠 | **Le Quiz** | Plus de 1 800 questions (QCM), environ 200 dans chacun des 9 thèmes : avant de lancer, on choisit son thème ou « Tout mélanger ». Le plus rapide marque le plus. Mode ∞ sans limite. Aussi sur un seul téléphone. |
 | ✍️ | **Punchlines** | Complète la phrase de la façon la plus drôle, votes anonymes. Niveaux Fun, Trash, Hot++. |
-| 📞 | **Téléphone dessiné** | Écrire → dessiner → deviner → dessiner… puis révélation des chaînes : les dessins se retracent trait par trait, réactions qui s'envolent, chaîne à enregistrer en image. Outils de dessin complets et défis (éclair, une couleur, un seul trait, à l'aveugle, miroir, gros pinceau). Bouton « Une idée » : plus de 300 phrases rangées en 8 thèmes, choisi par le chef au lancement. |
-| 📖 | **Dico bluff** | Invente une fausse définition pour un mot rare et piège les autres (100 mots). |
-| 🎲 | **Menteur !** | Dés secrets sur chaque téléphone, enchères et bluff. |
+| 📞 | **Gartic Phone** | Écrire → dessiner → deviner → dessiner… puis révélation des chaînes : les dessins se retracent trait par trait, réactions qui s'envolent, chaîne à enregistrer en image. Outils de dessin complets et défis (éclair, une couleur, un seul trait, à l'aveugle, miroir, gros pinceau). Bouton « Une idée » : plus de 300 phrases rangées en 8 thèmes, choisi par le chef au lancement. |
+| 📖 | **Balderdash** | Invente une fausse définition pour un mot rare et piège les autres (100 mots). |
+| 🎲 | **Perudo** | Dés secrets sur chaque téléphone, enchères et bluff. |
 | 🧩 | **Émojis mystères** | Films, séries et expressions cachés derrière des émojis (réponses libres tolérantes). |
 | 🔀 | **Anagrammes** | Remets les lettres dans l'ordre le plus vite possible. |
 | 📏 | **À vue de nez** | Plus de 200 estimations : le plus proche gagne. Mode ∞ sans limite. |
-| 🔠 | **Le Bon Mot** | Chacun son tour, tout le monde voit le mot s'écrire en direct ; l'hôte vérifie les mots. |
+| 🔠 | **Bomb Party** | Chacun son tour, tout le monde voit le mot s'écrire en direct ; l'hôte vérifie les mots. |
 | ✅ | **Vrai ou faux** | Plus de 200 affirmations étonnantes (« Les pieuvres ont trois cœurs ») avec explication. |
 | 🧮 | **Calcul express** | Calcul mental chronométré, 3 niveaux. |
-| 🤝 | **À l'unisson** | Tout le monde doit écrire la même réponse que les autres. Aussi sur un seul téléphone. |
-| 🚫 🤸 | **Jeux en équipes** | Mots interdits, Mime express : le mot s'affiche sur le téléphone de celui qui fait deviner, l'équipe adverse surveille sur le sien. |
+| 🤝 | **Herd Mentality** | Tout le monde doit écrire la même réponse que les autres. Aussi sur un seul téléphone. |
+| 🚫 🤸 | **Jeux en équipes** | Taboo, Mime express : le mot s'affiche sur le téléphone de celui qui fait deviner, l'équipe adverse surveille sur le sien. |
 | 🔤 | **Petit bac** | Chacun écrit sur son téléphone, points comptés automatiquement (2 si unique, 1 si partagé), l'hôte peut refuser une réponse. |
 | 💣 | **Patate chaude** | La bombe passe de téléphone en téléphone. |
 | ⚡ | **Réflexes** | Le plus rapide quand l'écran passe au vert (version à plusieurs du Duel). |
 | 🌈 | **Couleurs pièges** | Tout le monde joue la même manche en même temps. |
-| 🟩 | **Le Mot mystère** | Course : le premier qui trouve le mot gagne. |
-| ⭕ | **Morpion & 4 en ligne** | Le gagnant reste et affronte le suivant. |
+| 🟩 | **Wordle** | Course : le premier qui trouve le mot gagne. |
+| ⭕ | **Morpion & Puissance 4** | Le gagnant reste et affronte le suivant. |
 | 🤫 🎤 ⏱️ 🤥 | **Chacun son tour** | Paranoïa (question secrète), Pour ou contre (débat + vote), 3 en 5 secondes, Deux vérités un mensonge. |
 | 🐺 | **Loup-garou** | Rôles secrets sur chaque téléphone, l'hôte est le meneur. |
 | 🙊 | **Je n'ai jamais** | Vote secret « déjà fait / jamais », puis les noms s'affichent. |
 | 🕵️‍♀️ | **Qui a écrit ça ?** | Réponses anonymes à une question perso, puis on devine l'auteur de chacune. |
-| 🎚️ | **Le Curseur** | Une échelle entre deux opposés, un indice, chacun place son curseur. Aussi sur un seul téléphone. |
+| 🎚️ | **Wavelength** | Une échelle entre deux opposés, un indice, chacun place son curseur. Aussi sur un seul téléphone. |
 | 🧠 | **Dans sa tête** | Devine comment un ami classe 5 éléments, en faisant glisser les cartes. |
-| 📅 | **Dans l'ordre !** | Remets 4 événements dans l'ordre chronologique en faisant glisser les cartes. Aussi sur un seul téléphone. |
+| 📅 | **Timeline** | Remets 4 événements dans l'ordre chronologique en faisant glisser les cartes. Aussi sur un seul téléphone. |
 | 🎭 | **Qui suis-je ?** | Tout le monde voit ton identité secrète… sauf toi. |
 | ✂️ | **Chifoumi** | Pierre, feuille, ciseaux, chacun contre tous. Seul : contre le téléphone. |
 | 🚢 🧩 🎲 | **Bataille navale, Memory, Yam's** | Jeux de plateau : en ligne, ou sur un seul téléphone (contre le téléphone, ou chacun son tour). |
@@ -65,12 +65,12 @@ Dans les jeux où un seul joueur agit à la fois (Et si…, La Bouteille, Le Roi
 | 🌀 💪 🎯 | **Et si…, Cap ou pas cap, Action ou vérité** | La carte s'affiche sur tous les téléphones ; le joueur désigné (ou l'hôte) agit, les autres regardent. Défi relevé : +1 point. |
 | 🍾 🎡 | **La Bouteille, La roue des gages** | Elles tournent sur tous les téléphones en même temps, chacun son tour. |
 | 👑 🃏 🚌 | **Le Roi, Plus ou moins, Le Bus** | Chacun son tour pioche ou devine sur son téléphone, les autres suivent la partie. |
-| 🎩 | **Le Chapeau** | 3 manches par équipes ; les noms s'affichent chez celui qui fait deviner. |
-| 🤳 | **Sur le front** | Le mot s'affiche chez tous les autres… sauf toi ! Ils valident quand tu as trouvé. |
+| 🎩 | **Time's Up!** | 3 manches par équipes ; les noms s'affichent chez celui qui fait deviner. |
+| 🤳 | **Heads Up!** | Le mot s'affiche chez tous les autres… sauf toi ! Ils valident quand tu as trouvé. |
 | 🙅 📚 | **Ni oui ni non, Histoire folle** | Les questions (ou le mot imposé) et le chrono sur tous les téléphones ; buzzer « oui ou non entendu ! ». |
 | 🪢 | **Le Pendu** | Chacun propose une lettre à son tour ; mot au hasard ou choisi en secret par un joueur. |
-| 🔴 | **La Séquence** | Tout le monde reproduit la même suite en même temps ; une erreur et tu es éliminé. |
-| ☝️ 🧰 | **Qui commence ?, Boîte à outils** | Chacun garde son doigt sur son téléphone ; dés, pièce, équipes, chrono et points partagés. |
+| 🔴 | **Simon** | Tout le monde reproduit la même suite en même temps ; une erreur et tu es éliminé. |
+| ☝️ 🧰 | **Chwazi, Boîte à outils** | Chacun garde son doigt sur son téléphone ; dés, pièce, équipes, chrono et points partagés. |
 
 ### 🔕 Mode « Sans parler »
 
@@ -106,29 +106,29 @@ Pour jouer à distance (sans appel) ou en silence. Il s'active d'un geste avec l
 
 | | Jeu | Principe |
 |---|---|---|
-| 🚫 | **Mots interdits** | Faire deviner sans les 5 mots interdits |
+| 🚫 | **Taboo** | Faire deviner sans les 5 mots interdits |
 | 🤸 | **Mime express** | Mimer un maximum de mots en 60 s |
-| 🎩 | **Le Chapeau** | 3 manches : décrire, un mot, mimer |
-| 🤳 | **Sur le front** | Téléphone sur le front, inclinaison pour valider |
+| 🎩 | **Time's Up!** | 3 manches : décrire, un mot, mimer |
+| 🤳 | **Heads Up!** | Téléphone sur le front, inclinaison pour valider |
 | 💣 | **Patate chaude** | Bombe à retardement aléatoire |
 | ⏱️ | **3 en 5 secondes** | Citer 3 choses en 5 secondes |
 | 🔤 | **Petit bac** | Lettre + catégories + chrono |
-| 🔠 | **Le Bon Mot** | Lettres tirées au hasard (« DE » → « dernier »), de plus en plus nombreuses au fil de la partie, ou mots en chaîne sur la dernière lettre ; 3 vies par joueur, le dernier en vie gagne ; mots vérifiés dans un dictionnaire de 500 000 mots (argot, verlan et prénoms compris) |
+| 🔠 | **Bomb Party** | Lettres tirées au hasard (« DE » → « dernier »), de plus en plus nombreuses au fil de la partie, ou mots en chaîne sur la dernière lettre ; 3 vies par joueur, le dernier en vie gagne ; mots vérifiés dans un dictionnaire de 500 000 mots (argot, verlan et prénoms compris) |
 | 🙅 | **Ni oui ni non** | Tenir sans dire oui ni non face aux questions pièges |
 | 📚 | **Histoire folle** | Histoire à tour de rôle avec des mots imposés |
 | ⚡ | **Duel de réflexes** | Deux joueurs face à face sur le même écran |
 | 🌈 | **Couleurs pièges** | « ROUGE » écrit en bleu : touche la couleur de l'encre |
 | 🪢 | **Le Pendu** | Mot au hasard ou choisi par un joueur, dessin en 7 étapes |
-| 🟩 | **Le Mot mystère** | 5, 6 ou 7 lettres en 6 essais, lettres bien ou mal placées |
-| ⭕ | **Morpion & 4 en ligne** | À deux ou contre le téléphone. Morpion dessiné au feutre ; 4 en ligne sur un vrai plateau : une main lâche le jeton, qui tombe et rebondit |
+| 🟩 | **Wordle** | 5, 6 ou 7 lettres en 6 essais, lettres bien ou mal placées |
+| ⭕ | **Morpion & Puissance 4** | À deux ou contre le téléphone. Morpion dessiné au feutre ; Puissance 4 sur un vrai plateau : une main lâche le jeton, qui tombe et rebondit |
 | 🍾 | **La Bouteille** | Cercle des joueurs, bouteille qui tourne, défi à deux (jusqu'au Hot) |
 | 🃏 | **Plus ou moins** | Carte plus haute ou plus basse, la série fait monter les gorgées |
 | 🚌 | **Le Bus** | 4 cartes, 4 questions : rouge/noir, plus/moins, entre/dehors, couleur |
-| 🔴 | **La Séquence** | Mémoire : suite de couleurs et de sons qui s'allonge, compte à rebours de 3 s entre chaque joueur |
+| 🔴 | **Simon** | Mémoire : suite de couleurs et de sons qui s'allonge, compte à rebours de 3 s entre chaque joueur |
 | 👑 | **Le Roi** | Jeu de cartes, une règle par carte |
 | 🐺 | **Loup-garou** | Distribution des rôles + script du meneur |
 | 🎡 | **La roue des gages** | Roue animée, niveaux jusqu'au Hot++ |
-| ☝️ | **Qui commence ?** | Chacun pose un doigt, le hasard choisit |
+| ☝️ | **Chwazi** | Chacun pose un doigt, le hasard choisit |
 | 🧰 | **Boîte à outils** | Dés, pile ou face, équipes, chrono, compteur de points |
 
 **En plus :**
