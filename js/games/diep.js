@@ -61,7 +61,7 @@ export function start(ctx) {
     const menu = creerMenuDiep({
       mode: opts.mode,
       meta,
-      onBack: () => ctx.back(),
+      onBack: () => ctx.exit(),
       onMode: (m) => {
         opts.mode = m.id;
         if (m.id === 'sandbox') opts.bots = 0;

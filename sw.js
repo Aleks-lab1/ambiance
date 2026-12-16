@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '00b059c40c';
+const VERSION = 'f1c1aafba3';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-877104524e';
@@ -8,7 +8,7 @@ const LIB_CACHE = 'ambiance-3d-6f15fc42f9';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
   "./": "158d6a03a7a107fa",
-  "./css/jeux.css": "9dc3f1d738c8642c",
+  "./css/jeux.css": "af9dac75af8c01cb",
   "./css/radeau.css": "9ff8bdfc62d6ded8",
   "./css/style.css": "a9f0c36942dfa212",
   "./css/tele.css": "1c635587a1469c6d",
@@ -85,7 +85,7 @@ const ASSETS = {
   "./js/games/couleurs.js": "7d1415034279b90b",
   "./js/games/debats.js": "800a776e41c2374e",
   "./js/games/dessin.js": "007efa567e653a01",
-  "./js/games/diep.js": "3119916c61a10a68",
+  "./js/games/diep.js": "4032e34171d22675",
   "./js/games/doigt.js": "52bdfb54891649d4",
   "./js/games/duel.js": "6dc7cb67251b9b27",
   "./js/games/enligne.js": "0988e04a15473055",
@@ -108,7 +108,7 @@ const ASSETS = {
   "./js/games/roi.js": "522e80a6602559ba",
   "./js/games/roue.js": "bfff5464abb6cf0c",
   "./js/games/sequence.js": "c1bdc47a0c46e6d6",
-  "./js/games/slither.js": "147f6a59ebe7892b",
+  "./js/games/slither.js": "0b063783d6542d9f",
   "./js/games/soiree.js": "f349b95ecf84745e",
   "./js/games/teamwords.js": "59e95740cac048aa",
   "./js/icons-data.js": "e2e974dd654e4d8a",
@@ -141,9 +141,9 @@ const ASSETS = {
   "./js/online/race.js": "1fb17043ad43a797",
   "./js/online/radeaux.js": "7b8a83a76e82f019",
   "./js/online/relay.js": "a3c4d0cab5f9f189",
-  "./js/online/room.js": "0d2fe2b79ba98125",
+  "./js/online/room.js": "bc39337fe22d2641",
   "./js/online/save.js": "9895c36e88684304",
-  "./js/online/slither.js": "a22a000704a2c47e",
+  "./js/online/slither.js": "222bb2ef017dd03a",
   "./js/online/soiree.js": "cb8189a2fd841d01",
   "./js/online/telephone.js": "e4bd942591f6dcff",
   "./js/online/tour.js": "351b603b86d45d8c",
@@ -190,8 +190,9 @@ const ASSETS = {
   "./js/rangees.js": "13eb590143b10d0a",
   "./js/sfx.js": "d27250b16342fe29",
   "./js/silent.js": "d978cd1bafa6259d",
-  "./js/slither-art.js": "9f4df96d536a4dac",
-  "./js/slither-core.js": "0da2c3a41a8e98bd",
+  "./js/slither-art.js": "d2a9ed55dd300231",
+  "./js/slither-core.js": "77b7b91cb7096aef",
+  "./js/slither-menu.js": "bf969fb95946cfdf",
   "./js/sortable.js": "799fb7cf7b60bb01",
   "./js/store.js": "be89d60e533ce16d",
   "./js/themes.js": "81cac4d708be287a",

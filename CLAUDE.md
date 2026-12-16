@@ -447,6 +447,17 @@ export const monJeuOnline = {
   (`acc`), Hyper Regen +10 %/s, Arena Closer ×3,5. Recul des formes = absorbtion (`absorb` de `SHAPE_DEFS` : pentagone 0,5, alpha 0,05, petit crasher 2, gros 0,1) × poussée de la balle (`b.dmg / 3`), frottement 10 %/tick pour les formes aussi ; XP d'un char tué = son score (plafonné au niv. 45), pas de multiplicateur d'XP selon le mode, 1 alpha au plus, nid ≈ 8 % des formes ; drones abîmés par les murs du Maze (`REGLAGES.murDrone`, chiffre à nous) ; Necromancer : carré touché ou tué par ses drones = un drone + son XP. Tout chiffre en du passe par `DU`. Formes : 800 pour 10 000 × 10 000 (densité de Diep.io, `shapeCap`). **État
   sauvegardable** : hasard = `w.graine` (`alea(w)` ; `w.hasardFixe` pour les tests), grilles de collision hors de l'état
   (`G(w)`, WeakMap). Tests : `unit/diep.test.mjs`.
+- **Slither.io** (`js/games/slither.js`, `js/online/slither.js`, `js/slither-core.js`, `js/slither-art.js`,
+  `js/slither-menu.js`, décembre 2026 ; règles validées : `docs/slither/SPEC.md`) : saucisses = personnages des joueurs
+  sur une nappe de pique-nique sans bord mortel, Local solo et en ligne (`tele: true`). **Menu à nous** (pendant du menu
+  de Diep.io, 16 décembre 2026) : `creerMenuSlither({ meta, onBack, centerSlot, subSlot })` = vraie partie de bots en
+  fond (caméra sur un gros bot, `info.cadre` de `creerArene` : tête suivie placée hors du centre), titre **en ketchup
+  qui coule** (`titreKetchup`, SVG : gouttes sous les lettres, `getExtentOfChar`), phrase au hasard, saucisse du joueur
+  sur une assiette. Local : prénom (`getName` / `setName`) + « Jouer », « Jouer en ligne », « Options » (fenêtre),
+  « Mon perso », record ; fin de partie → « Menu ». Salon : **ouvert à la place de la fiche** par `ouvrirFiche` de
+  `room.js` (chargé à la demande, `ficheJeton` : refermé ou Retour pendant le chargement = rien ne s'ouvre), boutons
+  du chef / vote comme pour Diep.io (`fiche.cls` : `CLS_DIEP`, `CLS_SLITHER`). Styles « Slither.io : menu » de
+  `css/jeux.css` (`.sl-menu-…`, `.slk-…`). Tests : `online/slither.test.cjs`, `relay/slither-menu.test.cjs`.
 
 ## Jeu du radeau en 3D (`js/radeau/`, page `#/radeau`) : en construction
 - But : recréer le jeu « Fart Together » (Steam) **sans rien inventer** : tout vient de `docs/fart-together/SPEC.md` (captures et

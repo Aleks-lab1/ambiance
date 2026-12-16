@@ -4,7 +4,7 @@
 //    et victoire par objectif (150 cm).
 // 2. Téléphones en ligne sans télé (mp.cjs) : manette plein écran en paysage (joystick 360° + Boost), « Tourne ton
 //    téléphone » en portrait, flux + deltas nourriture, souris + clavier, bouton Terminer du chef, aucun emoji affiché.
-// 3. Local solo (#/slither) : écran de réglages, partie solo contre les bots, bouton Terminer, record gardé.
+// 3. Local solo (#/slither) : menu (titre en ketchup, bots en fond, Options), partie solo contre les bots, bouton Terminer, record gardé.
 // Avec SHOTS=1 : captures dans tests/out/.
 const path = require('path');
 const fs = require('fs');
@@ -108,10 +108,29 @@ run(async () => {
 
   // ---------- 3. Local solo mobile (#/slither sur iPhone paysage) ----------
   const { browser, page, errors } = await open('#/slither', { viewport: { width: 844, height: 390 } });
-  await W(500);
-  const setupTxt = await page.locator('.screen').innerText();
-  check(/Sans limite/.test(setupTxt) && /15/.test(setupTxt) && /En ligne/.test(setupTxt), 'Local solo : réglages (Sans limite + 15 bots) et bandeau en ligne', setupTxt);
-  await page.locator('.btn-big').last().click();
+  await page.waitForSelector('.sl-menu');
+  await W(600);
+  const menu = await page.evaluate(() => ({
+    titre: document.querySelector('.slk')?.getAttribute('aria-label'),
+    gouttes: document.querySelectorAll('.slk-goutte').length,
+    fond: document.querySelectorAll('.sl-menu-bg .sl-h').length,
+    perso: !!document.querySelector('.sl-menu-heros svg.perso'),
+    phrase: document.querySelector('.sl-menu-phrase')?.innerText || '',
+    dehors: [...document.querySelectorAll('.sl-menu-centre *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.bottom > innerHeight + 1 || r.top < -1); }).length,
+  }));
+  check(menu.titre === 'Slither.io' && menu.gouttes === 5 && menu.fond >= 9 && menu.perso && menu.phrase && !menu.dehors,
+    'Local solo : menu Slither.io (titre en ketchup qui coule, partie de bots en fond, sa saucisse sur l\'assiette, tout dans l\'écran)', menu);
+  check(await page.getByRole('button', { name: /Jouer en ligne/ }).isVisible() && await page.getByRole('button', { name: 'Info' }).count() === 1,
+    'Local solo : boutons « Jouer en ligne » et « Info »');
+  await page.getByRole('button', { name: 'Options' }).click();
+  await W(300);
+  const opt = await page.locator('.modal').innerText();
+  check(/Sans limite/.test(opt) && /15/.test(opt), 'Local solo : Options (Sans limite + 15 bots)', opt);
+  await page.locator('.modal').getByRole('button', { name: 'Fermer' }).click();
+  await W(300);
+  await shot(page, 'slither-menu');
+  await page.locator('.sl-menu-nom').fill('Zoé');
+  await page.locator('.sl-menu-go').click();
   await W(400);
   for (let k = 0; k < 30 && !(await page.locator('.sl-fin').isVisible()); k++) await W(200);
   check(await page.locator('.sl-fin').isVisible() && await page.locator('.mt-base').isVisible() && await page.locator('.mt-bouton').isVisible(),
@@ -120,6 +139,14 @@ run(async () => {
   await page.locator('.sl-fin').click();
   for (let k = 0; k < 25 && !(/Fin du festin/.test(await page.locator('.screen').innerText())); k++) await W(200);
   check(/Fin du festin/.test(await page.locator('.screen').innerText()), 'Local solo : fin de partie et podium');
+  check(/Zoé/.test(await page.locator('.screen').innerText()) && await page.evaluate(() => localStorage.getItem('ambiance:name')) === '"Zoé"',
+    'Local solo : le prénom tapé dans le menu sert pendant la partie et reste gardé', await page.evaluate(() => localStorage.getItem('ambiance:name')));
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.waitForSelector('.sl-menu');
+  check(await page.locator('.sl-menu-nom').inputValue() === 'Zoé', 'Local solo : « Menu » ramène au menu, prénom rempli');
+  await page.locator('.sl-menu-back').click();
+  await W(500);
+  check(!(await page.locator('.sl-menu').count()), 'Local solo : ← quitte le menu');
   check(!errors.length, 'Local solo : aucune erreur JS', errors);
   await browser.close();
 });

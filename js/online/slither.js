@@ -13,7 +13,7 @@ import { activePids, addScore, oups, playerOf, TV_PID, tvSay } from './kit.js';
 import {
   REGLAGES, BUTS, TEMPS, BOTS_CHOIX, BOTS_DEFAUT, BOTS_MAX, VUE, champVue, tailleTxt, couleurHex,
   creerMonde, ajouterPerso, pas, classement, classementFinal,
-  paquetMonde, nourritureEntiere, changementsNourriture, mondeDistant,
+  paquetMonde, nourritureEntiere, changementsNourriture, mondeDistant, BOTS_PERSO,
 } from '../slither-core.js';
 import { creerArene } from '../slither-art.js';
 import { nettoyerPerso } from '../perso.js';
@@ -24,29 +24,6 @@ const FIN = 2.6;   // annonce du vainqueur avant podium
 const PAS = REGLAGES.pas;
 const FLUX = { direct: 1 / 20, relais: 1 / 10 };
 
-// Pièces variées pour les 15+ bots (tous les ids existent dans js/perso-choix.js).
-const BOTS_PERSO = [
-  { tete: ['casquette'], yeux: ['heureux'] },
-  { tete: ['cornes'], yeux: ['colere'] },
-  { oreilles: ['casque'], bouche: ['sucette'] },
-  { tete: ['fete'], barbe: ['moustache'] },
-  { tete: ['moto'] },
-  { tete: ['bonnet'], bouche: ['curedent'] },
-  { tete: ['couronne'], yeux: ['clin'] },
-  { tete: ['bandana'], yeux: ['mefiant'] },
-  { cheveux: ['iroquois'], oreilles: ['ecouteurs'] },
-  { tete: ['chapeau'], barbe: ['bouc'] },
-  { tete: ['licorne'], yeux: ['ronds'] },
-  { cheveux: ['afro'], bouche: ['bulle'] },
-  { tete: ['heaume'] },
-  { tete: ['tricorne'], yeux: ['pirate'] },
-  { tete: ['aureole'], yeux: ['emu'] },
-  { cheveux: ['pics'], bouche: ['sifflet'] },
-  { tete: ['diademe'], yeux: ['fou'] },
-  { tete: ['fourchette'], barbe: ['grande'] },
-  { tete: ['belier'], yeux: ['mechant'] },
-  { cheveux: ['bol'], bouche: ['paille'] },
-];
 
 const nameOf = (room, pid) => (room.players.find((p) => p.pid === pid) || {}).name || '?';
 const say = (s, text) => { s.say = { n: (s.say ? s.say.n : 0) + 1, text }; };

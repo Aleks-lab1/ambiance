@@ -16,10 +16,12 @@ Jeu d'arène façon Slither.io à la sauce Ambiance : les serpents sont les pers
 | Taille & mode par défaut | Taille affichée en **cm / m** (départ 30 cm) ; **mode sans limite par défaut partout** (Local, Online, TV Mode), avec objectif de taille (1,5 m / 3 m / 5 m / 10 m) et limite de temps (2 à 10 min) réglables ; bouton « Terminer » pour le chef / joueur solo ; record personnel gardé en Local solo |
 | Élimination | **Réapparition** après 3 s (courte invincibilité clignotante de 2,5 s) |
 | Bots | **15 bots par défaut** partout (réglable : 0, 5, 10, 15, 20) avec tailles de départ variées ; IA qui chasse les gourmandises fuyardes, coupe la route des rivaux et encercle les plus petites ; **les bots peuvent gagner** (podium sans marquer de points de salon) |
+| Menu (16 déc. 2026) | **Menu à nous**, comme Diep.io en a un : partie de bots en fond, titre **en ketchup qui coule**, sa saucisse sur une assiette ; **partout** (Local et salon Online / TV Mode, à la place de la fiche du jeu) |
 | Commandes | **Téléphone** : paysage uniquement (`manette.js`, pouce gauche = joystick 360°, pouce droit = Boost) ; **Ordinateur** : souris (suit le curseur + clic pour booster) ou clavier (flèches / ZQSD + Espace) |
 
 ## Architecture technique
 - `js/slither-core.js` : moteur sans DOM (nappe toroïdale `240 × 135`, physique à pas fixe 60 Hz, rayon de braquage inversement lié à la grosseur, gourmandises fuyardes `w.proies`, boost proportionnel avec miettes et festins périssables, collisions avec avantage boost en tête-à-tête, IA de chasse/interception/encerclement, synchronisation par flux + delta nourriture `mondeDistant`).
 - `js/slither-art.js` : rendu Canvas 2D de la nappe de pique-nique (motif en cache), des condiments, des gourmandises dorées fuyardes, des corps-saucisses souples (avec onde lumineuse de boost et gestion des traversées de bords) et des petits pieds qui gigotent, plus têtes `creerPerso` posées par-dessus sans couture.
 - `js/online/slither.js` : module en ligne et TV Mode (`tele: true`, `minPlayers: 1`).
-- `js/games/slither.js` : écran Local solo (réglages, record personnel, jeu local via le même module).
+- `js/slither-menu.js` : menu d'accueil (fond vivant, titre en ketchup, assiette), partagé par Local et le salon (`room.js`).
+- `js/games/slither.js` : écran Local solo (menu, Options, record personnel, jeu local via le même module).

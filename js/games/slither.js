@@ -1,12 +1,12 @@
 // Slither.io en Local solo : joue seul sur ton téléphone ou ordinateur contre les bots, avec ton personnage saucisse
-// personnalisé, et garde ton record personnel. Fait tourner le module en ligne (js/online/slither.js) directement ici.
-import { h, topbar, confirmBox, copyView } from '../ui.js';
-import { get, set, getPlayers } from '../store.js';
+// personnalisé, et garde ton record personnel. Menu d'accueil : js/slither-menu.js. Fait tourner le module en ligne (js/online/slither.js) directement ici.
+import { h, topbar, confirmBox, copyView, modal } from '../ui.js';
+import { get, set, getPlayers, getName, setName } from '../store.js';
 import { loadCss } from '../css.js';
-import { onlineBanner, rulesInfo } from '../common.js';
 import { lirePerso } from '../perso.js';
 import { slitherOnline } from '../online/slither.js';
-import { tailleTxt } from '../slither-core.js';
+import { tailleTxt, REGLAGES } from '../slither-core.js';
+import { creerMenuSlither } from '../slither-menu.js';
 
 const mod = slitherOnline;
 
@@ -20,28 +20,47 @@ export function start(ctx) {
   // Charge tele.css d'avance (styles de la manette plein écran .mt).
   loadCss('tele');
 
-  // ---------------- Réglages ----------------
+  // ---------------- Menu d'accueil (nappe vivante, titre en ketchup, sa saucisse sur l'assiette) ----------------
   function setup() {
     clear();
     ctx.setGuard(null);
     const rec = get('slither-record', 0);
-    const startBtn = h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => play() }, '🍟 C\'est parti !');
-    root.replaceChildren(
-      topbar(ctx),
-      onlineBanner(ctx, 'slither', { text: 'Affronte tes amis en ligne ou sur la télé, chacun avec sa propre saucisse personnalisée !' }),
-      rulesInfo(meta, 'Ou en solo contre les bots'),
-      rec > 30 ? h('div', { class: 'panel center small' }, `🏆 Ton record solo : `, h('b', null, tailleTxt(rec))) : null,
-      mod.settingsForm(opts, (patch) => { Object.assign(opts, patch); save(); }),
-      h('div', { class: 'grow' }),
-      startBtn);
+    const names = getPlayers();
+    const nomIn = h('input', {
+      class: 'sl-menu-nom', type: 'text', maxlength: '16', value: getName() || (names && names[0]) || '',
+      placeholder: 'Ton prénom', 'aria-label': 'Ton prénom', autocomplete: 'off',
+      onkeydown: (e) => { if (e.key === 'Enter') lancer(); },
+    });
+    const lancer = () => {
+      const nom = (nomIn.value || '').replace(/\s+/g, ' ').trim().slice(0, 16);
+      if (nom) setName(nom);
+      play(nom || 'Toi');
+    };
+    const ouvrirOptions = () => modal({
+      title: '⚙️ Options',
+      content: mod.settingsForm(opts, (patch) => { Object.assign(opts, patch); save(); }),
+      actions: [{ label: 'Fermer', cls: 'btn-primary' }],
+    });
+    const menu = creerMenuSlither({
+      meta,
+      onBack: () => ctx.exit(),
+      centerSlot: h('div', { class: 'sl-menu-row' }, nomIn, h('button', { class: 'sl-menu-go', onclick: lancer }, 'Jouer')),
+      subSlot: h('div', { class: 'sl-menu-sub' },
+        h('button', { class: 'sl-menu-pill', onclick: () => ctx.open('online', { create: true, game: 'slither' }) }, '🌐 Jouer en ligne'),
+        h('button', { class: 'sl-menu-pill', onclick: ouvrirOptions }, '⚙️ Options'),
+        h('button', { class: 'sl-menu-pill', onclick: () => ctx.open('perso') }, '🙂 Mon perso'),
+        rec > REGLAGES.depart ? h('span', { class: 'sl-menu-rec' }, `🏆 Record : ${tailleTxt(rec)}`) : null),
+    });
+    root.replaceChildren(menu.el);
+    stop = () => menu.destroy();
   }
 
   // ---------------- Partie solo locale ----------------
-  async function play() {
+  async function play(nomJoueur = '') {
     clear();
     await loadCss('tele');
     const names = getPlayers();
-    const monNom = (names && names[0]) || 'Toi';
+    const monNom = nomJoueur || (names && names[0]) || 'Toi';
     const room = {
       host: 'p0',
       players: [{ pid: 'p0', name: monNom, score: 0, on: true, perso: lirePerso() }],
@@ -59,8 +78,8 @@ export function start(ctx) {
       menu: () => quit(),
       pleinEcran: () => document.documentElement.requestFullscreen ? document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}) : Promise.resolve(),
       hostBar: () => h('div', { class: 'row' },
-        h('button', { class: 'btn btn-ghost grow', onclick: setup }, '⚙️ Réglages'),
-        h('button', { class: 'btn btn-primary grow', onclick: play }, '🔁 Rejouer')),
+        h('button', { class: 'btn btn-ghost grow', onclick: setup }, '🏠 Menu'),
+        h('button', { class: 'btn btn-primary grow', onclick: () => play(nomJoueur) }, '🔁 Rejouer')),
       send: (a) => { if (mod.action(room, s, 'p0', a)) push(); },
       vite: (a) => { if (mod.action(room, s, 'p0', a)) push(); },
       rapide: () => true,

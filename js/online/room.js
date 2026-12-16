@@ -24,6 +24,10 @@ import { nouvelOrdre } from '../balade.js';
 import { creerMenuDiep } from './diep.js';
 import { BOTS_DEFAUT } from '../diep-core.js';
 
+// Classes des boutons dans les menus de jeu en plein écran (Diep.io, Slither.io) qui remplacent la fiche du salon.
+const CLS_DIEP = { go: 'dp-menu-go btn-big', pill: 'dp-menu-pill', desc: 'dp-menu-desc' };
+const CLS_SLITHER = { go: 'sl-menu-go large', pill: 'sl-menu-pill', desc: 'sl-menu-desc' };
+
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
 const makeCode = () => Array.from({ length: 4 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join('');
 const cleanName = (n) => String(n || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16) || 'Joueur';
@@ -1499,6 +1503,7 @@ export function start(ctx) {
   // montre les jeux votés. Le code du salon (QR) se replie en bandeau quand les joueurs sont là.
   let lobbyPick = null;
   let fiche = null;      // fiche ouverte : { id, g, el, hero, origine, votes, note, act, tiles, cle }
+  let ficheJeton = null; // menu Slither.io en cours de chargement (oublié si la fiche est refermée entre-temps)
   let pickGroupe = null; // rangée affichée en grand (« Tout voir »)
   let hautAvant = 0;     // hauteur de défilement avant d'ouvrir un groupe
   let codeFolded = false; // QR code replié en bandeau
@@ -1527,7 +1532,7 @@ export function start(ctx) {
   if (ctx.setBack) ctx.setBack(() => {
     if (!lobby || !room || room.game) return false;
     if (occupe()) return true;
-    if (fiche) { fermerFiche(); return true; }
+    if (fiche || ficheJeton) { fermerFiche(); return true; } // aussi un menu encore en chargement (Slither.io)
     if (pickGroupe) { quitterGroupe(); return true; }
     return false;
   });
@@ -1753,8 +1758,30 @@ export function start(ctx) {
         subSlot: h('div', { class: 'col', style: 'align-items:center;gap:6px;' }, note, votesLine),
       });
       document.body.append(menu.el);
-      fiche = { custom: true, g, el: menu.el, destroy: menu.destroy, setMode: menu.setMode, votes, votesLine, note, act, tiles: [], cle: '' };
+      fiche = { custom: true, cls: CLS_DIEP, g, el: menu.el, destroy: menu.destroy, setMode: menu.setMode, votes, votesLine, note, act, tiles: [], cle: '' };
       updatePicker();
+      return;
+    }
+    if (g.id === 'slither') {
+      // Menu Slither.io (nappe vivante, titre en ketchup) : chargé à la demande, comme le reste du jeu.
+      if (fiche) fermerFiche(true);
+      const jeton = (ficheJeton = {});
+      import('../slither-menu.js').then(({ creerMenuSlither }) => {
+        if (jeton !== ficheJeton || fiche || !lobby) return; // fiche refermée ou autre jeu ouvert entre-temps
+        const votes = h('span', { class: 'sal-votes' });
+        const votesLine = h('div', { class: 'sal-fiche-votes sl-menu-desc hidden' }, h('span', null, '🗳️ Demandé par'), votes);
+        const note = h('p', { class: 'sal-fiche-note sl-menu-desc hidden' });
+        const act = h('div', { class: 'sl-menu-sub' });
+        const menu = creerMenuSlither({
+          meta: metaOf(g),
+          onBack: () => fermerFiche(),
+          centerSlot: act,
+          subSlot: h('div', { class: 'col', style: 'align-items:center;gap:6px;' }, note, votesLine),
+        });
+        document.body.append(menu.el);
+        fiche = { custom: true, cls: CLS_SLITHER, g, el: menu.el, destroy: menu.destroy, votes, votesLine, note, act, tiles: [], cle: '' };
+        updatePicker();
+      }).catch((e) => { console.error(e); toast('Oups, le menu n\'a pas pu se charger'); });
       return;
     }
     const precedente = fiche;
@@ -1764,6 +1791,7 @@ export function start(ctx) {
     updatePicker();
   }
   function fermerFiche(vite) {
+    ficheJeton = null;
     if (!fiche || (!vite && occupe())) return;
     const f = fiche;
     fiche = null;
@@ -1827,8 +1855,8 @@ export function start(ctx) {
     if (s.lead) {
       if (f.custom) {
         f.act.replaceChildren(
-          h('button', { class: 'dp-menu-go btn-big', disabled: tooFew, onclick: () => { lobbyPick = g.id; sfx.go(); launch(); } }, `▶ Lancer ${g.name}`),
-          h('button', { class: 'dp-menu-pill', onclick: () => { lobbyPick = g.id; openSettings(); } }, '⚙️ Options'));
+          h('button', { class: f.cls.go, disabled: tooFew, onclick: () => { lobbyPick = g.id; sfx.go(); launch(); } }, `▶ Lancer ${g.name}`),
+          h('button', { class: f.cls.pill, onclick: () => { lobbyPick = g.id; openSettings(); } }, '⚙️ Options'));
       } else {
         f.act.replaceChildren(
           h('button', { class: 'btn btn-big btn-block loc-play', disabled: tooFew, onclick: () => { lobbyPick = g.id; sfx.go(); launch(); } }, `▶ Lancer ${g.name}`),
@@ -1839,8 +1867,8 @@ export function start(ctx) {
       const voter = () => { send({ type: 'lobby:vote', game: g.id }); sfx.pop(); buzz(15); };
       if (f.custom) {
         f.act.replaceChildren(...(voted
-          ? [h('span', { class: 'dp-menu-desc' }, '✅ Tu as voté pour ce jeu'), h('button', { class: 'dp-menu-pill', onclick: voter }, 'Retirer mon vote')]
-          : [h('button', { class: 'dp-menu-go btn-big', onclick: voter }, '🗳️ Voter pour ce jeu')]));
+          ? [h('span', { class: f.cls.desc }, '✅ Tu as voté pour ce jeu'), h('button', { class: f.cls.pill, onclick: voter }, 'Retirer mon vote')]
+          : [h('button', { class: f.cls.go, onclick: voter }, '🗳️ Voter pour ce jeu')]));
       } else {
         f.act.replaceChildren(...(voted
           ? [h('p', { class: 'sal-fiche-ok' }, '✅ Tu as voté pour ce jeu'), h('button', { class: 'btn btn-soft btn-block', onclick: voter }, 'Retirer mon vote')]

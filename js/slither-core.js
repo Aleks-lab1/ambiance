@@ -31,6 +31,30 @@ export const REGLAGES = {
   max: 60 * 60,        // garde-fou (1 h) même en mode sans limite
 };
 
+// Pièces variées pour les 15+ bots (tous les ids existent dans js/perso-choix.js).
+export const BOTS_PERSO = [
+  { tete: ['casquette'], yeux: ['heureux'] },
+  { tete: ['cornes'], yeux: ['colere'] },
+  { oreilles: ['casque'], bouche: ['sucette'] },
+  { tete: ['fete'], barbe: ['moustache'] },
+  { tete: ['moto'] },
+  { tete: ['bonnet'], bouche: ['curedent'] },
+  { tete: ['couronne'], yeux: ['clin'] },
+  { tete: ['bandana'], yeux: ['mefiant'] },
+  { cheveux: ['iroquois'], oreilles: ['ecouteurs'] },
+  { tete: ['chapeau'], barbe: ['bouc'] },
+  { tete: ['licorne'], yeux: ['ronds'] },
+  { cheveux: ['afro'], bouche: ['bulle'] },
+  { tete: ['heaume'] },
+  { tete: ['tricorne'], yeux: ['pirate'] },
+  { tete: ['aureole'], yeux: ['emu'] },
+  { cheveux: ['pics'], bouche: ['sifflet'] },
+  { tete: ['diademe'], yeux: ['fou'] },
+  { tete: ['fourchette'], barbe: ['grande'] },
+  { tete: ['belier'], yeux: ['mechant'] },
+  { cheveux: ['bol'], bouche: ['paille'] },
+];
+
 /** Réglages proposés : 0 = sans limite (par défaut partout). */
 export const BUTS = [0, 150, 300, 500, 1000];
 export const TEMPS = [0, 2, 3, 5, 10];

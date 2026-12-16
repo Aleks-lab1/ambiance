@@ -596,8 +596,10 @@ export function creerArene(boite) {
         cam.viv = false;
       }
       cam.sc = sc;
-      ox = cam.x - largeur / (2 * sc);
-      oy = cam.y - hauteur / (2 * sc);
+      // `info.cadre` = [x, y] : où se trouve la tête suivie à l'écran (0…1, milieu par défaut ; menu : en haut à gauche).
+      const fx = info.cadre ? info.cadre[0] : 0.5, fy = info.cadre ? info.cadre[1] : 0.5;
+      ox = cam.x - (largeur * fx) / sc;
+      oy = cam.y - (hauteur * fy) / sc;
     } else {
       sc = Math.min(largeur / w.W, hauteur / w.H);
       ox = -(largeur / sc - w.W) / 2;
