@@ -4,7 +4,7 @@
 // joueur parti qui ne revient pas, corps qui se poussent, robots qui prennent du terrain, partie reprise d'une sauvegarde
 // (JSON) qui continue à l'identique, copie de la carte chez un téléphone (cases changées, toute la carte, trou = « sync »).
 import { champVue, casesDe, creerMonde, pas, part, classement, tailleCarte, caseEn, centreX, centreY, changements, carteEntiere, positions,
-  carteDistante, couleursTerritoires, largeurMonde, hauteurMonde, REGLAGES, PALETTE } from '../../js/conquete-core.js';
+  carteDistante, couleursTerritoires, largeurMonde, hauteurMonde, REGLAGES, PALETTE, ZONE } from '../../js/conquete-core.js';
 import { check, run } from '../lib/check.cjs';
 
 run(async () => {
@@ -133,6 +133,30 @@ run(async () => {
     'téléphone : la carte recopiée par les cases changées est exactement celle de l\'hôte', { ok, n });
   check(tel.recevoir({ a: w.jv - 5, b: w.jv + 1, d: '' }) === 'sync', 'des changements manquent (trou) : le téléphone redemande la carte');
   check(changements(w, w.jb - 1) === null, 'changements trop anciens (journal raccourci) : toute la carte sera renvoyée');
+
+  // ---- Longer les bords de la carte (les rangées décalées faisaient des « dents » qui bloquaient) ----
+  for (const tt of [tailleCarte(2), tailleCarte(8)]) {
+    let trous = 0;
+    for (let x = ZONE.gauche(tt.W); x <= ZONE.droite(tt.W); x += 0.02) for (let y = ZONE.haut; y <= ZONE.bas(tt.H); y += 0.02) if (caseEn(tt.W, tt.H, x, y) < 0) trous++;
+    check(trous === 0, `carte ${tt.W} × ${tt.H} : toute la zone où l'on marche est couverte de cases`, trous);
+  }
+  {
+    const wb = creerMonde([{ pid: 'A', nom: 'Alice', couleur: 'vert' }], 0, { hasard });
+    const e = wb.e[0], xg = ZONE.gauche(wb.W), xd = ZONE.droite(wb.W), yb = ZONE.bas(wb.H);
+    const trajet = [];
+    const longe = (dx, dy, s) => { cmds.A = { x: dx, y: dy }; for (let n = Math.round(s / P); n > 0; n--) { pas(wb, P, cmd); e.vivant = true; } return { x: e.x, y: e.y }; };
+    e.x = xg + 2; e.y = 3;
+    trajet.push(longe(-1, 0, 2));                 // contre le mur de gauche
+    trajet.push(longe(-0.25, 1, 12));             // descend en poussant contre le mur
+    trajet.push(longe(1, 0.25, 14));              // longe le bas vers la droite
+    trajet.push(longe(1, -1, 14));                // remonte en poussant contre le mur de droite
+    trajet.push(longe(-1, -0.25, 14));            // longe le haut vers la gauche
+    cmds.A = null;
+    const [g0, g1, b1, d1, h1] = trajet;
+    check(Math.abs(g0.x - xg) < 0.01 && Math.abs(g1.x - xg) < 0.01 && g1.y > yb - 0.05 && Math.abs(b1.y - yb) < 0.01 && b1.x > xd - 0.05
+      && Math.abs(d1.x - xd) < 0.01 && d1.y < ZONE.haut + 0.05 && h1.x < xg + 0.05,
+    'collé aux murs de gauche, du bas, de droite et du haut : il glisse le long, rien ne le bloque', trajet);
+  }
 
   // ---- Champ de vision du téléphone ----
   const vs = [19, 50, 150, 400, 5000].map(champVue);

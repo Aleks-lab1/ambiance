@@ -128,7 +128,7 @@ run(async () => {
   await clean(t, 'Mélangé'); await t.browser.close();
 
   console.log('Thème : un thème différent à chaque tour');
-  t = await mp('/js/online/bonmot.js', 'default', { theme: 'all', len: 1, time: 15 }, 2);
+  t = await mp('/js/online/bonmot.js', 'default', { theme: 'all', len: 1, time: 15, pos: 'start' }, 2);
   const seen = new Set();
   for (let k = 0; k < 3; k++) {
     s = await phase(t, 'play');

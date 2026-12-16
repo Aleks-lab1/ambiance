@@ -68,6 +68,10 @@ export function tailleCarte(n) {
 }
 export const largeurMonde = (W) => R3 * (W + 0.5);
 export const hauteurMonde = (H) => 1.5 * H + 0.5;
+/** Zone où l'on peut marcher : un rectangle entièrement couvert de cases. Les rangées sont décalées d'une demi-case :
+ *  au bord gauche et droit, les cases d'une rangée sur deux dépassent ; on s'arrête au bord droit des autres, sinon
+ *  un personnage qui longe le bord se coince contre la case qui dépasse. */
+export const ZONE = { gauche: (W) => R3 / 2 + 0.02, droite: (W) => R3 * W - 0.02, haut: 0.6, bas: (H) => 1.5 * H - 0.1 };
 export const centreX = (c, r) => R3 * (c + 0.5 * (r & 1)) + R3 / 2;
 export const centreY = (r) => 1.5 * r + 1;
 
@@ -294,7 +298,7 @@ export function casesDe(w, k) {
  * ne bouge pas).
  */
 export function pas(w, dt, cmd, go = true) {
-  const V = REGLAGES.vitesse, Wm = largeurMonde(w.W), Hm = hauteurMonde(w.H);
+  const V = REGLAGES.vitesse, xMin = ZONE.gauche(w.W), xMax = ZONE.droite(w.W), yMax = ZONE.bas(w.H);
   for (const e of w.e) {
     if (!e.vivant) continue;
     const c = go ? (e.bot ? piloteBot(w, e, dt) : cmd(e)) : null;
@@ -307,7 +311,7 @@ export function pas(w, dt, cmd, go = true) {
     e.mv = f;
     if (Math.abs(x) > 0.15) e.sens = x < 0 ? -1 : 1;
     // Déplacement ; au bord de la carte, il glisse le long du bord.
-    const nx = Math.max(0.5, Math.min(Wm - 0.5, e.x + x * v)), ny = Math.max(0.6, Math.min(Hm - 0.6, e.y + y * v));
+    const nx = Math.max(xMin, Math.min(xMax, e.x + x * v)), ny = Math.max(ZONE.haut, Math.min(yMax, e.y + y * v));
     if (caseEn(w.W, w.H, nx, ny) >= 0) { e.x = nx; e.y = ny; }
     else if (caseEn(w.W, w.H, nx, e.y) >= 0) e.x = nx;
     else if (caseEn(w.W, w.H, e.x, ny) >= 0) e.y = ny;
@@ -324,7 +328,8 @@ export function pas(w, dt, cmd, go = true) {
       if (d >= R2) continue;
       const ux = d > 1e-6 ? dx / d : 1, uy = d > 1e-6 ? dy / d : 0, p = (R2 - d) / 2;
       for (const [P, s] of [[A, -1], [B, 1]]) {
-        const nx = P.x + ux * p * s, ny = P.y + uy * p * s;
+        // Poussé contre le bord : il reste dans la zone (l'autre est poussé seul).
+        const nx = Math.max(xMin, Math.min(xMax, P.x + ux * p * s)), ny = Math.max(ZONE.haut, Math.min(yMax, P.y + uy * p * s));
         if (caseEn(w.W, w.H, nx, ny) >= 0) { P.x = nx; P.y = ny; }
       }
     }

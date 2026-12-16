@@ -412,7 +412,8 @@ export const monJeuOnline = {
   le recopier, l'utilisateur a voulu « à notre sauce »). **TV Mode et Online** (`tele: true`). Chacun joue avec **son
   personnage** (`creerPerso`, la couleur de son territoire = celle de son personnage, ou la plus proche encore libre :
   `couleursTerritoires`, `PALETTE` sans blanc ni beige) sur une carte de **petits hexagones** (« pointe en haut », taille
-  selon le nombre : `tailleCarte`). Hors de sa zone, **sa traînée colore légèrement les cases** où il marche ; revenu chez
+  selon le nombre : `tailleCarte` ; on marche dans un rectangle entièrement couvert de cases, `ZONE` : les rangées
+  décalées faisaient des « dents » au bord gauche et droit qui bloquaient le personnage qui longe le mur). Hors de sa zone, **sa traînée colore légèrement les cases** où il marche ; revenu chez
   lui, la boucle se ferme et tout ce qu'elle entoure est à lui (`fermer` : remplissage depuis le bord de la carte). Marcher
   sur la traînée d'un autre le fait perdre (territoire et traînée effacés), **sa propre traînée est sans danger**, il
   **revient 3 s plus tard** sur une petite zone neuve (19 cases) ; les personnages **se poussent**. Gagne le premier à
