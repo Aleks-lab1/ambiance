@@ -8,7 +8,7 @@ import {
   MODES, MODE_IDS,
   creerMonde, pas, gagnerXp, pointsLibres, monterStat, mettreEnFileStat, evoluerChar,
   basculerDominator, actionSandbox, paquetMonde, paquetCarte, mondeDistant, bodyDmgDe, hpMaxDe, SHAPE_DEFS,
-  vitesseDe, rayonChar,
+  vitesseDe, rayonChar, buildConseille, statAuto, appliquerAutoStats, viseeAssistee, ASSIST,
 } from '../../js/diep-core.js';
 import { pack, unpack } from '../../js/online/save.js';
 
@@ -478,6 +478,75 @@ test('Recul des formes (absorbtion de diepindepth), XP d\'un tué = son score, d
   pas(wm);
   const dr = wm.drones.find((d) => d.id === 5000);
   assert.ok(!dr || dr.hp < 50, 'drone abîmé par le mur');
+});
+
+test('Stats auto (lot 1.6) : build conseillé par classe, points répartis, jamais au-delà du maximum', () => {
+  // Build de la classe jouée, sinon build de tireur ; les 8 stats y sont toutes
+  assert.deepEqual(buildConseille('overlord').slice(0, 3), [5, 4, 3]);
+  assert.deepEqual(buildConseille('tank').slice(0, 3), [6, 5, 4]);
+  assert.deepEqual(buildConseille('spike').slice(0, 3), [2, 1, 7]);
+  for (const id of TREE_TANK_IDS) assert.deepEqual([...buildConseille(id)].sort(), [0, 1, 2, 3, 4, 5, 6, 7], id);
+  const w = creerMonde([{ pid: 'p1', nom: 'Alice' }], 0, { mode: 'ffa', seed: 21 });
+  const a = w.tanks.find((t) => t.pid === 'p1');
+  // Réglage coupé : rien ne bouge tout seul
+  gagnerXp(w, a, XP_NIVEAU[14]);
+  assert.ok(pointsLibres(a) > 10 && a.stats.every((x) => x === 0), 'sans le réglage, les points restent libres');
+  // Réglage activé : tout est dépensé, avec la stat de cadence devant
+  a.autoStats = true;
+  assert.equal(appliquerAutoStats(w, a), true);
+  assert.equal(pointsLibres(a), 0, 'tous les points dépensés');
+  assert.ok(a.stats[6] >= a.stats[0] && a.stats[5] >= a.stats[2], 'cadence et dégâts de balle devant : ' + a.stats);
+  assert.ok(a.stats.every((x) => x <= 7));
+  // Chaque niveau gagné ensuite dépense son point tout seul
+  gagnerXp(w, a, XP_NIVEAU[20] - a.xp);
+  assert.equal(pointsLibres(a), 0, 'point du niveau gagné dépensé tout de suite');
+  // Au maximum : rien à monter
+  gagnerXp(w, a, XP_MAX);
+  for (let i = 0; i < 40; i++) { const k = statAuto(a); if (k < 0) break; a.stats[k]++; }
+  const reste = a.stats.map((x, i) => maxStatDe(TANKS[a.tank], i) - x);
+  assert.ok(reste.every((x) => x >= 0));
+  // Un bot n'est jamais touché par le réglage
+  const bot = w.tanks.find((t) => t.bot);
+  if (bot) { bot.autoStats = true; assert.equal(appliquerAutoStats(w, bot), false); }
+});
+
+test('Visée assistée (lot 1.6) : attire la visée vers la cible proche, sans verrouiller', () => {
+  const w = creerMonde([{ pid: 'p1', nom: 'Alice' }, { pid: 'p2', nom: 'Bob' }], 0, { mode: 'ffa', seed: 22, bots: 0 });
+  w.shapes.length = 0;
+  const a = w.tanks.find((t) => t.pid === 'p1'), b = w.tanks.find((t) => t.pid === 'p2');
+  a.x = 1000; a.y = 1000; a.team = 0; b.team = 1; b.alpha = 1; b.vivant = true;
+  b.x = 1500; b.y = 1000;                          // pile à l'est
+  // Je vise un peu trop haut (0,2 rad) : la visée descend vers Bob, sans aller jusqu'à lui
+  const v = viseeAssistee(w, a, -0.2);
+  assert.ok(v > -0.2 && v < 0, `attirée vers la cible : ${v}`);
+  assert.ok(Math.abs(v - (-0.2 * (1 - ASSIST.force))) < 0.02, 'tirée de `force` vers la cible');
+  // Hors du cône : aucune aide
+  assert.equal(viseeAssistee(w, a, 1.2), 1.2);
+  // Trop loin : aucune aide
+  b.x = 1000 + ASSIST.portee * 1.5;
+  assert.equal(viseeAssistee(w, a, -0.1), -0.1);
+  // Un allié, un char invisible ou mort ne comptent pas
+  b.x = 1500; b.team = 0;
+  assert.equal(viseeAssistee(w, a, -0.2), -0.2, 'allié ignoré');
+  b.team = 1; b.alpha = 0.1;
+  assert.equal(viseeAssistee(w, a, -0.2), -0.2, 'char invisible ignoré');
+  b.alpha = 1; b.vivant = false;
+  assert.equal(viseeAssistee(w, a, -0.2), -0.2, 'char mort ignoré');
+  // Une forme proche compte aussi, mais un char passe avant
+  b.vivant = true;
+  w.shapes.push({ id: 9001, kind: 'square', x: 1450, y: 1010, r: 27, hp: 10, maxHp: 10, dmg: 8, xp: 10, vx: 0, vy: 0, a: 0, va: 0, dead: false });
+  const v2 = viseeAssistee(w, a, -0.2);
+  assert.ok(v2 > -0.2 && v2 < 0.1, `attirée : ${v2}`);
+  // Dans la partie : le réglage coupé = visée du joueur telle quelle ; activé + tir = visée corrigée
+  a.in.a = -0.2; a.in.fire = true; a.in.hasM = false;
+  pas(w);
+  assert.ok(Math.abs(a.a - (-0.2)) < 1e-9, 'sans le réglage, la visée ne bouge pas');
+  a.assist = true; a.in.a = -0.2; a.in.fire = true;
+  pas(w);
+  assert.ok(a.a > -0.2 + 0.05, `avec le réglage, la visée est corrigée : ${a.a}`);
+  a.in.fire = false; a.in.autoFire = false; a.in.a = -0.2;
+  pas(w);
+  assert.ok(Math.abs(a.a - (-0.2)) < 1e-9, 'sans tirer, aucune aide');
 });
 
 console.log(`Diep.io unitaires OK (${ok} tests)`);

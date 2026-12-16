@@ -2,7 +2,8 @@
 // 10 modes (FFA, 2 Teams, 4 Teams, Domination, Tag, Maze, Survival, Sandbox, Mothership, Breakout),
 // grandes arènes, formules exactes Diep.io, bots IA humains, split-screen TV 1-4 joueurs, HUD fidèle.
 import { h, setText, seg } from '../ui.js';
-import { sfx } from '../sfx.js';
+import { sfx, buzz } from '../sfx.js';
+import { secouer, motifVibration } from '../secousse.js';
 import { podium } from '../podium.js';
 import { rulesInfo } from '../common.js';
 import { activePids, addScore, playerOf, TV_PID, tvSay } from './kit.js';
@@ -11,10 +12,11 @@ import {
   XP_CHOIX, BOTS_CHOIX, BOTS_DEFAUT, BOTS_MAX, TEMPS_CHOIX, SCORE_CHOIX, EQUIPES_CHOIX,
   TEAM_COLORS, REGLAGES, XP_NIVEAU, NIV_MAX,
   creerMonde, pas, pointsLibres, monterStat, mettreEnFileStat, evoluerChar,
-  basculerDominator, actionSandbox, reapparaitreMaintenant, evolutionsPour, maxStatDe,
+  basculerDominator, actionSandbox, reapparaitreMaintenant, evolutionsPour, maxStatDe, appliquerAutoStats,
   classement, classementFinal, scoreTxt, paquetMonde, paquetCarte, mondeDistant,
 } from '../diep-core.js';
-import { aideDebut } from './aide.js';
+import { aideDebut, surOrdinateur } from './aide.js';
+import { get, set } from '../store.js';
 import { creerRenduDiep, dessinerMiniCarte, dessinerApercuChar, diepSfx } from '../diep-art.js';
 
 const PAS = REGLAGES.pas;
@@ -159,6 +161,12 @@ export const diepOnline = {
       return false;
     }
     if (a.type === 'stat' && e) return a.queue ? mettreEnFileStat(e, a.i | 0) : monterStat(w, e, a.i | 0);
+    if (a.type === 'opt' && e) {   // réglages du joueur : visée assistée et répartition automatique des stats (lot 1.6)
+      e.assist = !!a.assist;
+      e.autoStats = !!a.auto;
+      appliquerAutoStats(w, e);
+      return true;
+    }
     if (a.type === 'evo' && e) return evoluerChar(w, e, String(a.id || ''));
     if (a.type === 'dom' && e) return basculerDominator(w, e);
     if (a.type === 'sb' && e) return actionSandbox(w, e, String(a.cmd || ''));
@@ -223,6 +231,7 @@ export const diepOnline = {
         pts: pointsLibres(me),
         evos: evolutionsPour(me.tank, me.niv),
         kills: me.kills, god: me.god,
+        assist: !!me.assist, auto: !!me.autoStats,
         predZoom: !!def.predatorZoom,
         domDispo: !!domDispo, pilotingDom: !!me.pilotingDom,
       };
@@ -290,6 +299,14 @@ export const diepOnline = {
     const asBtn = h('button', { class: 'dp-act-btn', onclick: () => { ctrl.autoSpin = !ctrl.autoSpin; majActBtns(); envoyerCtrl(true); } }, 'Spin');
     const repBtn = h('button', { class: 'dp-act-btn dp-repel' }, 'Repel');
 
+    // Réglages du joueur (lot 1.6) : gardés dans l'appareil ; sur téléphone ils sont activés au départ
+    // (viser au pouce est imprécis, et le panneau de stats est petit), sur ordinateur coupés.
+    const opts = Object.assign({ assist: !surOrdinateur(), auto: !surOrdinateur() }, get('diep:opts', {}) || {});
+    const optSave = () => { set('diep:opts', { assist: !!opts.assist, auto: !!opts.auto }); majOptBtns(); envoyerOpts(true); };
+    const assistBtn = h('button', { class: 'dp-opt-btn', 'aria-pressed': 'false', title: 'Visée assistée : ta visée est attirée vers la cible proche (V)', onclick: (ev) => { ev.stopPropagation(); opts.assist = !opts.assist; optSave(); } }, 'Visée');
+    const autoStatBtn = h('button', { class: 'dp-opt-btn', 'aria-pressed': 'false', title: 'Stats automatiques : tes points sont répartis pour toi (B)', onclick: (ev) => { ev.stopPropagation(); opts.auto = !opts.auto; optSave(); } }, 'Stats auto');
+    const optsRow = h('div', { class: 'dp-opts' }, assistBtn, autoStatBtn);
+
     const stickLBase = h('div', { class: 'dp-stick-base' }, h('i', { class: 'dp-stick-knob' }));
     const stickRBase = h('div', { class: 'dp-stick-base dp-stick-r' }, h('i', { class: 'dp-stick-knob' }));
     const zoneL = h('div', { class: 'dp-zone-l' }, stickLBase);
@@ -315,7 +332,7 @@ export const diepOnline = {
       evoBox,
       bannerBox,
       h('div', { class: 'dp-coin' }, miniCv, topOl),
-      h('div', { class: 'dp-bottom-left' }, statsBox, statsBtn),
+      h('div', { class: 'dp-bottom-left' }, statsBox, statsBtn, optsRow),
       h('div', { class: 'dp-bottom-right' }, afBtn, asBtn, repBtn),
       bottomCenter,
       respOverlay,
@@ -324,14 +341,14 @@ export const diepOnline = {
     const finEl = h('div', { class: 'col hidden' });
     root.replaceChildren(jeuWrap, finEl);
     const aide = aideDebut(jeuWrap, 'diep', {
-      tactile: [['🕹️', 'Pouce gauche : te déplacer'], ['🎯', 'Pouce droit : viser et tirer'], ['📈', 'Touche « Stats » pour améliorer ton char quand tu montes de niveau']],
+      tactile: [['🕹️', 'Pouce gauche : te déplacer'], ['🎯', 'Pouce droit : viser et tirer'], ['📈', 'En bas à gauche : « Visée » et « Stats auto »']],
       clavier: [['💻', 'ZQSD ou flèches pour bouger, souris pour viser, clic pour tirer'], ['🔢', 'Touches 1 à 8 : améliorer tes stats'],
-        ['🎮', 'E : tir automatique · clic droit : Repel / Zoom']],
+        ['🎮', 'E : tir automatique · V : visée assistée · B : stats auto · clic droit : Repel / Zoom']],
     });
 
     const rendu = creerRenduDiep(areneBox);
     let dist = null, view = null, evoCle = '', fini = false, raf = 0, lastSend = 0;
-    let statsManualOpen = false, currentPts = 0;
+    let statsManualOpen = false, currentPts = 0, vuMoi = null;
 
     function majStatsVis() {
       const hasPts = currentPts > 0;
@@ -348,6 +365,22 @@ export const diepOnline = {
     const mouse = { x: 0, y: 0, active: false, downL: false, downR: false };
     const stickL = { id: null, cx: 0, cy: 0, x: 0, y: 0 };
     const stickR = { id: null, cx: 0, cy: 0, x: 0, y: 0, active: false };
+
+    function majOptBtns() {
+      assistBtn.classList.toggle('on', !!opts.assist); assistBtn.setAttribute('aria-pressed', opts.assist ? 'true' : 'false');
+      autoStatBtn.classList.toggle('on', !!opts.auto); autoStatBtn.setAttribute('aria-pressed', opts.auto ? 'true' : 'false');
+    }
+    let optT = 0;
+    /** Dit à l'hôte nos réglages ; refait seulement si ce qu'il voit n'est pas ce qu'on veut (nouveau char, reprise…). */
+    function envoyerOpts(force) {
+      if (!view || !view.me) return;
+      if (!force && !!view.me.assist === !!opts.assist && !!view.me.auto === !!opts.auto) return;
+      const t = performance.now();
+      if (!force && t - optT < 900) return;
+      optT = t;
+      g.send({ type: 'opt', assist: !!opts.assist, auto: !!opts.auto });
+    }
+    majOptBtns();
 
     function majActBtns() {
       afBtn.classList.toggle('on', ctrl.autoFire);
@@ -395,6 +428,8 @@ export const diepOnline = {
         if (code === 'KeyE') { ctrl.autoFire = !ctrl.autoFire; majActBtns(); envoyerCtrl(true); }
         else if (code === 'KeyC') { ctrl.autoSpin = !ctrl.autoSpin; majActBtns(); envoyerCtrl(true); }
         else if (code === 'KeyH') g.send({ type: 'dom' });
+        else if (code === 'KeyV') { opts.assist = !opts.assist; optSave(); }
+        else if (code === 'KeyB') { opts.auto = !opts.auto; optSave(); }
         else if (code === 'Space') { ctrl.fire = true; envoyerCtrl(true); }
         else if (code === 'ShiftLeft' || code === 'ShiftRight') { ctrl.repel = true; majActBtns(); envoyerCtrl(true); }
         else if (code >= 'Digit1' && code <= 'Digit8') {
@@ -562,6 +597,7 @@ export const diepOnline = {
         if (nv.phase === 'end') { peindreFin(nv); return; }
         fini = false;
         if (nv.phase === 'jeu' && nv.me) { if (nv.me.vivant) aide.montrer(); else aide.cacher(); }
+        if (nv.phase === 'jeu' && nv.me) envoyerOpts(false);
         jeuWrap.classList.remove('hidden');
         finEl.classList.add('hidden');
 
@@ -612,6 +648,14 @@ export const diepOnline = {
           }
 
           // HUD Stats fidèle au vrai Diep.io : s'agrandit + fonce + "+" quand pts > 0, replié en "STATS" sinon
+          // Retours physiques (lot 1.5) : tremblement quand on est éliminé ou qu'on élimine quelqu'un (lu dans la vue :
+          // marche aussi sur les téléphones qui ne reçoivent pas les sons ; l'hôte vibre déjà par ses sons, `diepSfx`)
+          if (vuMoi) {
+            const hote = !!(g.partieLocale && g.partieLocale());
+            if (vuMoi.vivant && !me.vivant) { secouer(jeuWrap, 0.9); if (!hote) buzz(motifVibration(0.9)); }
+            else if (me.vivant && me.kills > vuMoi.kills) { secouer(jeuWrap, 0.5); if (!hote) buzz(motifVibration(0.5)); }
+          }
+          vuMoi = { vivant: !!me.vivant, kills: me.kills || 0 };
           const prevPts = currentPts;
           currentPts = me.pts || 0;
           if (prevPts > 0 && currentPts === 0) statsManualOpen = false;

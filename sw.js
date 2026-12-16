@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '0b01033dde';
+const VERSION = '721973fdd4';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-877104524e';
@@ -8,10 +8,10 @@ const LIB_CACHE = 'ambiance-3d-6f15fc42f9';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
   "./": "158d6a03a7a107fa",
-  "./css/jeux.css": "af9dac75af8c01cb",
+  "./css/jeux.css": "b8029f6c37a338a0",
   "./css/radeau.css": "9ff8bdfc62d6ded8",
   "./css/style.css": "a9f0c36942dfa212",
-  "./css/tele.css": "3147be531f39034a",
+  "./css/tele.css": "79c6177efb495b03",
   "./fonts/OFL.txt": "9bbd4f5f107895d5",
   "./fonts/fredoka-600.woff2": "b62f2898de150f01",
   "./fonts/fredoka-700.woff2": "ee61b48acab42fcf",
@@ -70,7 +70,7 @@ const ASSETS = {
   "./js/data/unisson.js": "1decb35f59f015c5",
   "./js/data/vraifaux.js": "ed4f9d581e3464fb",
   "./js/diep-art.js": "996604a149e83420",
-  "./js/diep-core.js": "d71788a44ea6ee38",
+  "./js/diep-core.js": "75be0649e683302d",
   "./js/diep-tanks.js": "2de3f1df65265c2e",
   "./js/favorites.js": "294e843fa87726ee",
   "./js/finder.js": "06d9b87f28a7d796",
@@ -125,7 +125,7 @@ const ASSETS = {
   "./js/online/conquete.js": "92c4869f0dff0074",
   "./js/online/course.js": "8e9da46d0a16c507",
   "./js/online/dessin.js": "4c312c7c2cffed13",
-  "./js/online/diep.js": "1552423bf3e5c0e3",
+  "./js/online/diep.js": "2feeecf53f21e967",
   "./js/online/equipes.js": "adc470f3e69b5745",
   "./js/online/foule.js": "55a2618ff633a7db",
   "./js/online/games.js": "29215c4594bb962f",

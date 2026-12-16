@@ -2074,6 +2074,11 @@ html.lite .slk-chute { display: none; }
 .dp-act-btn.dp-repel { background: #ffe869; }
 .dp-act-btn.dp-repel.on { background: #ff9f1c; color: #1a1f2e; }
 
+.dp-opts { display: flex; gap: 5px; }
+.dp-opt-btn { border: 2px solid #222; border-radius: 999px; background: rgba(255, 255, 255, .8); color: #1a1f2e;
+  font: 800 11px/1.1 'Fredoka', var(--font, system-ui, sans-serif); padding: 5px 10px; cursor: pointer; box-shadow: 0 2px 0 rgba(0, 0, 0, .25); }
+.dp-opt-btn.on { background: #00b2e1; color: #fff; }
+
 /* Écran de mort fidèle Diep.io */
 .dp-respawn { position: absolute; z-index: 12; inset: 0; display: grid; place-items: center; background: rgba(15, 20, 30, .52); }
 .dp-death-card { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 20px 26px; border-radius: 16px;

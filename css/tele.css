@@ -658,6 +658,7 @@ html.manette-on, html.manette-on body { overflow: hidden; overscroll-behavior: n
 .aide-debut { position: absolute; z-index: 4; left: 50%; bottom: max(10px, 4cqh); transform: translateX(-50%); width: min(62%, 440px); display: grid; gap: 5px; padding: 8px 14px 10px;
   border-radius: 18px; background: rgba(255, 255, 255, .94); color: #26114f; border: 3px solid #26114f; box-shadow: 0 5px 0 #26114f; pointer-events: none;
   animation: aide-entre .35s cubic-bezier(.2, .9, .3, 1.2) both; transition: opacity .35s, transform .35s; font-size: clamp(12px, 3.2cqh, 17px); line-height: 1.2; }
+.dp-wrap .aide-debut { bottom: 78px; z-index: 9; width: min(70%, 460px); }   /* Diep.io : au-dessus des barres de score et de niveau */
 .aide-debut.part { opacity: 0; transform: translate(-50%, 8px); }
 .aide-titre { font-size: 1.1em; text-align: center; }
 .aide-ligne { display: flex; align-items: center; gap: 8px; font-weight: 600; }
