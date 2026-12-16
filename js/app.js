@@ -449,7 +449,7 @@ async function openSettings() {
     h('button', { class: 'btn btn-soft', onclick: () => { resetSeen(); toast('Les cartes déjà vues pourront revenir'); } }, '🔄 Revoir toutes les cartes'),
     h('p', { class: 'muted tiny' }, 'Ambiance mémorise les cartes déjà tirées pour ne pas les répéter d\'une soirée à l\'autre.'),
     h('p', { class: 'muted tiny center' }, 'Ambiance · fonctionne hors ligne une fois installé · le jeu en ligne utilise une connexion directe entre téléphones (WebRTC) ou, à défaut, un relais public avec messages chiffrés.'),
-    h('p', { class: 'muted tiny center' }, 'Illustrations des jeux : game-icons.net (Lorc, Delapouite et leurs contributeurs, licence CC BY 3.0). Icônes : Phosphor Icons (licence MIT). Main du 4 en ligne : Fluent Emoji de Microsoft (licence MIT). Police des titres : Fredoka (licence OFL). 3D : Three.js (licence MIT) et Rapier (licence Apache 2.0).'),
+    h('p', { class: 'muted tiny center' }, 'Illustrations des jeux : game-icons.net (Lorc, Delapouite et leurs contributeurs, licence CC BY 3.0). Icônes : Phosphor Icons (licence MIT). Main du Puissance 4 : Fluent Emoji de Microsoft (licence MIT). Police des titres : Fredoka (licence OFL). 3D : Three.js (licence MIT) et Rapier (licence Apache 2.0).'),
     h('button', { class: 'btn btn-soft', onclick: () => fermer && fermer('radeau') }, '🚢 Radeau 3D (en construction)'),
     versionRow(),
   );

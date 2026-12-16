@@ -30,7 +30,7 @@ export const curPid = (s) => (s.phase === 'end' || s.phase === 'loading' ? null 
 
 const bonmot = {
   id: 'bonmot',
-  name: 'Le Bon Mot',
+  name: 'Bomb Party',
   short: 'Lettres imposées, thèmes ou mots en chaîne, 3 vies',
   emoji: '🔠',
   minPlayers: 2,

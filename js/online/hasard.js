@@ -339,7 +339,7 @@ const DOIGT_MODES = [{ value: 'one', label: '1 gagnant' }, { value: 'teams', lab
 const COUNT_MS = 2200;
 
 export const doigtOnline = {
-  id: 'doigt', name: 'Qui commence ?', short: 'Chacun pose son doigt, le hasard choisit', emoji: '☝️', minPlayers: 2,
+  id: 'doigt', name: 'Chwazi', short: 'Chacun pose son doigt, le hasard choisit', emoji: '☝️', minPlayers: 2,
   defaults: { mode: 'one' },
   settingsForm(st, set) {
     return h('div', { class: 'col' },

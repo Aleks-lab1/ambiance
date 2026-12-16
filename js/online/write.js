@@ -68,7 +68,7 @@ function makeWrite(mode) {
 
   return {
     id: 'write-' + mode,
-    name: dico ? 'Dico bluff' : 'Punchlines',
+    name: dico ? 'Balderdash' : 'Punchlines',
     short: dico ? 'Fausses définitions' : 'La réponse la plus drôle',
     emoji: dico ? '📖' : '✍️',
     minPlayers: dico ? 2 : 3,

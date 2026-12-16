@@ -176,7 +176,7 @@ const ensureDico = () => loadDico().then((d) => { dico = d; }).catch(() => {});
 const TRIES = 6;
 
 export const motmystereOnline = {
-  id: 'motmystere', name: 'Le Mot mystère', short: 'Course : trouve le mot avant les autres', emoji: '🟩', minPlayers: 2,
+  id: 'motmystere', name: 'Wordle', short: 'Course : trouve le mot avant les autres', emoji: '🟩', minPlayers: 2,
   defaults: { len: 5, rounds: 3, time: 180 },
   settingsForm(st, set) {
     ensureDico();
@@ -403,9 +403,9 @@ function mmRound(s) {
 // MORPION & 4 EN LIGNE (le gagnant reste, le suivant prend la place du perdant)
 // =====================================================================
 export const morpionOnline = {
-  id: 'morpion', name: 'Morpion & 4 en ligne', short: 'Le gagnant reste, au suivant !', emoji: '⭕', minPlayers: 2,
+  id: 'morpion', name: 'Morpion & Puissance 4', short: 'Le gagnant reste, au suivant !', emoji: '⭕', minPlayers: 2,
   defaults: { game: 'morpion' },
-  settingsForm(st, set) { return h('label', { class: 'field' }, 'Jeu', seg([{ value: 'morpion', label: '❌⭕ Morpion' }, { value: 'quatre', label: '🔴🟡 4 en ligne' }], st.game, (v) => set({ game: v }))); },
+  settingsForm(st, set) { return h('label', { class: 'field' }, 'Jeu', seg([{ value: 'morpion', label: '❌⭕ Morpion' }, { value: 'quatre', label: '🔴🟡 Puissance 4' }], st.game, (v) => set({ game: v }))); },
   init(room, st) {
     const order = activePids(room);
     const s = { gid: uid(), st, quatre: st.game === 'quatre', duo: [order[0], order[1]], queue: order.slice(2), first: 0, n: 0 };

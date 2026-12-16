@@ -14,7 +14,7 @@ export const FILTERS = [
 
 export const GAMES = [
   {
-    id: 'dessin', name: 'Je dessine, tu devines', emoji: '🎨', colors: ['#ff6b6b', '#f7a531'],
+    id: 'dessin', name: 'Pictionary', emoji: '🎨', colors: ['#ff6b6b', '#f7a531'],
     desc: 'Un joueur dessine, les autres devinent. En ligne ou sur un seul écran.',
     tags: ['equipes'], players: '2-16',
     rules: [
@@ -97,7 +97,7 @@ export const GAMES = [
     load: () => import('./slither.js'),
   },
   {
-    id: 'conquete', name: 'La conquête', emoji: '🗺️', colors: ['#7b5cff', '#2fc4a4'],
+    id: 'conquete', name: 'Paper.io', emoji: '🗺️', colors: ['#7b5cff', '#2fc4a4'],
     desc: 'Avec ton personnage, prends le plus de terrain : sors de ta zone, fais une boucle et rentre chez toi… sans te faire couper !',
     tags: ['rapide'], players: '1-16',
     rules: [
@@ -137,7 +137,7 @@ export const GAMES = [
     load: () => import('./enligne.js').then((m) => m.launcher('quiaecrit')),
   },
   {
-    id: 'curseur', name: 'Le Curseur', emoji: '🎚️', colors: ['#ff6a00', '#ee0979'],
+    id: 'curseur', name: 'Wavelength', emoji: '🎚️', colors: ['#ff6a00', '#ee0979'],
     desc: 'Froid ↔ Chaud : un indice, et tout le monde place le curseur au bon endroit.',
     tags: ['equipes'], players: '2-16',
     rules: [
@@ -158,7 +158,7 @@ export const GAMES = [
     load: () => import('./enligne.js').then((m) => m.launcher('danssatete')),
   },
   {
-    id: 'ordre', name: 'Dans l\'ordre !', emoji: '📅', colors: ['#2193b0', '#6dd5ed'],
+    id: 'ordre', name: 'Timeline', emoji: '📅', colors: ['#2193b0', '#6dd5ed'],
     desc: 'Pyramides, iPhone, Titanic… Remets 4 événements dans l\'ordre chronologique.',
     tags: ['rapide'], players: '1-16',
     rules: [
@@ -252,7 +252,7 @@ export const GAMES = [
     load: () => import('./enligne.js').then((m) => m.launcher('telephone')),
   },
   {
-    id: 'dico', name: 'Dico bluff', emoji: '📖', colors: ['#3d2c8d', '#c3aed6'],
+    id: 'dico', name: 'Balderdash', emoji: '📖', colors: ['#3d2c8d', '#c3aed6'],
     desc: 'Invente une fausse définition pour un mot rare et piège les autres.',
     tags: ['bluff'], players: '3-16', rules: [
       'Un mot rare s\'affiche (« callipyge », « billevesée »…). Chacun invente une définition crédible sur son téléphone.',
@@ -262,7 +262,7 @@ export const GAMES = [
     load: () => import('./enligne.js').then((m) => m.launcher('write-dico')),
   },
   {
-    id: 'menteur', name: 'Menteur !', emoji: '🎲', colors: ['#870000', '#190a05'],
+    id: 'menteur', name: 'Perudo', emoji: '🎲', colors: ['#870000', '#190a05'],
     desc: 'Dés secrets sur ton téléphone, enchères et bluff. Ose dire « Menteur ! »',
     tags: ['bluff'], players: '2-10', rules: [
       'Chacun voit ses dés en secret sur son téléphone. À tour de rôle, on annonce combien de dés d\'une valeur il y a <b>en tout sur la table</b> (ex. « cinq 4 »). Chaque annonce doit être plus haute que la précédente.',
@@ -324,7 +324,7 @@ export const GAMES = [
     load: () => import('./race.js').then((m) => m.calcul),
   },
   {
-    id: 'unisson', name: 'À l\'unisson', emoji: '🤝', colors: ['#00b09b', '#96c93d'],
+    id: 'unisson', name: 'Herd Mentality', emoji: '🤝', colors: ['#00b09b', '#96c93d'],
     desc: '« Un fruit jaune » : tout le monde doit répondre la même chose !',
     tags: ['cartes'], players: '3-16',
     rules: [
@@ -445,7 +445,7 @@ export const GAMES = [
     load: () => import('./debats.js'),
   },
   {
-    id: 'motsinterdits', name: 'Mots interdits', emoji: '🚫', colors: ['#ff512f', '#dd2476'],
+    id: 'motsinterdits', name: 'Taboo', emoji: '🚫', colors: ['#ff512f', '#dd2476'],
     desc: 'Fais deviner un mot sans dire les mots interdits.',
     tags: ['equipes'], players: '4+',
     rules: [
@@ -466,7 +466,7 @@ export const GAMES = [
     load: () => import('./teamwords.js').then((m) => m.mime),
   },
   {
-    id: 'chapeau', name: 'Le Chapeau', emoji: '🎩', colors: ['#614385', '#516395'],
+    id: 'chapeau', name: 'Time\'s Up!', emoji: '🎩', colors: ['#614385', '#516395'],
     desc: '3 manches avec les mêmes noms : décrire, un seul mot, puis mimer.',
     tags: ['equipes'], players: '4+',
     rules: [
@@ -478,7 +478,7 @@ export const GAMES = [
     load: () => import('./chapeau.js'),
   },
   {
-    id: 'front', name: 'Sur le front', emoji: '🤳', colors: ['#fc4a1a', '#f7b733'],
+    id: 'front', name: 'Heads Up!', emoji: '🤳', colors: ['#fc4a1a', '#f7b733'],
     desc: 'Téléphone sur le front, les autres te font deviner le mot.',
     tags: ['rapide', 'equipes'], players: '2+',
     rules: [
@@ -519,7 +519,7 @@ export const GAMES = [
     load: () => import('./petitbac.js'),
   },
   {
-    id: 'bonmot', name: 'Le Bon Mot', emoji: '🔠', colors: ['#4776e6', '#8e54e9'],
+    id: 'bonmot', name: 'Bomb Party', emoji: '🔠', colors: ['#4776e6', '#8e54e9'],
     desc: 'Des lettres au hasard (« DE »…) : écris vite la suite du mot avant que la bombe explose. Thèmes, « finit par », mots en chaîne !',
     tags: ['rapide'], players: '1+',
     rules: [
@@ -544,7 +544,7 @@ export const GAMES = [
     load: () => import('./pendu.js'),
   },
   {
-    id: 'motmystere', name: 'Le Mot mystère', emoji: '🟩', colors: ['#1d976c', '#f0b429'],
+    id: 'motmystere', name: 'Wordle', emoji: '🟩', colors: ['#1d976c', '#f0b429'],
     desc: 'Trouve le mot en 6 essais grâce aux lettres bien ou mal placées.',
     tags: ['rapide'], players: '1+',
     rules: [
@@ -572,17 +572,17 @@ export const GAMES = [
     load: () => import('./duel.js'),
   },
   {
-    id: 'morpion', name: 'Morpion & 4 en ligne', emoji: '⭕', colors: ['#2193b0', '#6dd5ed'],
+    id: 'morpion', name: 'Morpion & Puissance 4', emoji: '⭕', colors: ['#2193b0', '#6dd5ed'],
     desc: 'Les grands classiques à deux, ou contre le téléphone.',
     tags: ['rapide'], players: '1-2',
     rules: [
-      '<b>Morpion :</b> aligne 3 symboles (ligne, colonne ou diagonale) avant l\'autre. <b>4 en ligne :</b> fais tomber tes jetons dans les colonnes et aligne-en 4.',
+      '<b>Morpion :</b> aligne 3 symboles (ligne, colonne ou diagonale) avant l\'autre. <b>Puissance 4 :</b> fais tomber tes jetons dans les colonnes et aligne-en 4.',
       'À deux sur le même téléphone, ou contre le téléphone (facile ou coriace). Le perdant prend une pénalité, et on alterne qui commence.',
     ],
     load: () => import('./morpion.js'),
   },
   {
-    id: 'sequence', name: 'La Séquence', emoji: '🔴', colors: ['#00c9ff', '#92fe9d'],
+    id: 'sequence', name: 'Simon', emoji: '🔴', colors: ['#00c9ff', '#92fe9d'],
     desc: 'Retiens la suite de couleurs. Elle s\'allonge à chaque tour…',
     tags: ['rapide'], players: '1+', rules: [
       'Le téléphone joue une suite de couleurs et de sons. Le joueur doit la reproduire. Réussi : on passe le téléphone au suivant et la suite s\'allonge d\'une couleur. Celui qui se trompe prend une pénalité et la suite repart de zéro.',
@@ -652,7 +652,7 @@ export const GAMES = [
     load: () => import('./roue.js'),
   },
   {
-    id: 'doigt', name: 'Qui commence ?', emoji: '☝️', colors: ['#8e2de2', '#4a00e0'],
+    id: 'doigt', name: 'Chwazi', emoji: '☝️', colors: ['#8e2de2', '#4a00e0'],
     desc: 'Chacun pose un doigt sur l\'écran, le hasard choisit.',
     tags: ['outils'], players: '2-10',
     rules: ['Tout le monde pose un doigt sur l\'écran. Après quelques secondes, un doigt est choisi au hasard. Mode équipes : les doigts sont répartis en 2 équipes.', '<b>En ligne :</b> chacun garde le doigt sur son propre téléphone. Quand tout le monde est prêt, le hasard choisit !'],

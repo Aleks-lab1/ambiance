@@ -502,7 +502,7 @@ export function ordreQuestion() {
   return shuffle(ORDRE.slice()).slice(0, 4);
 }
 export const ordreOnline = {
-  id: 'ordre', name: 'Dans l\'ordre !', short: 'Remets les événements dans l\'ordre', emoji: '📅', minPlayers: 2,
+  id: 'ordre', name: 'Timeline', short: 'Remets les événements dans l\'ordre', emoji: '📅', minPlayers: 2,
   defaults: { rounds: 8, time: 30 },
   settingsForm(st, set) {
     return h('div', { class: 'col' }, roundsSeg(st, set, [5, 8, 12], 'Nombre de questions'),

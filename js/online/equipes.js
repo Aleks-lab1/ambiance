@@ -15,7 +15,7 @@ import MIME from '../data/mime.js';
 const TEAMS = [{ name: 'Équipe rouge', emo: '🔴', c: '#ff4d6d' }, { name: 'Équipe bleue', emo: '🔵', c: '#2ec5ff' }];
 
 const TYPES = {
-  mi: { key: 'motsinterdits', name: 'Mots interdits', emoji: '🚫', short: 'Par équipes, sans les mots interdits', verb: 'fait deviner', tu: 'fais deviner', buzz: true, items: () => MI, card: (it) => ({ w: it[0], forbid: it.slice(1), hint: 'Mots interdits' }), label: (it) => it[0] },
+  mi: { key: 'motsinterdits', name: 'Taboo', emoji: '🚫', short: 'Par équipes, sans les mots interdits', verb: 'fait deviner', tu: 'fais deviner', buzz: true, items: () => MI, card: (it) => ({ w: it[0], forbid: it.slice(1), hint: 'Mots interdits' }), label: (it) => it[0] },
   mime: { key: 'mime', name: 'Mime express', emoji: '🤸', short: 'Par équipes, mimer sans parler', verb: 'mime', tu: 'mimes', items: () => MIME, card: (it) => ({ w: it, top: '🤫 Mime' }), label: (it) => it },
 };
 
@@ -274,7 +274,7 @@ function drawWord(s, T) {
 // LE CHAPEAU : 3 manches avec les mêmes cartes (décrire, un seul mot, mimer).
 // =====================================================================
 export const chapeauOnline = {
-  id: 'chapeau', name: 'Le Chapeau', short: 'Par équipes : décrire, un mot, puis mimer', emoji: '🎩', minPlayers: 4,
+  id: 'chapeau', name: 'Time\'s Up!', short: 'Par équipes : décrire, un mot, puis mimer', emoji: '🎩', minPlayers: 4,
   defaults: { time: 30, cards: 30 },
   settingsForm(st, set) {
     return h('div', { class: 'col' },

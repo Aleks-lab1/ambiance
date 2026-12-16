@@ -31,7 +31,7 @@ function group(answers) {
 
 const unisson = {
   id: 'unisson',
-  name: 'À l\'unisson',
+  name: 'Herd Mentality',
   short: 'Répondez tous pareil',
   emoji: '🤝',
   minPlayers: 3,

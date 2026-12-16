@@ -22,7 +22,7 @@ const frontWords = (cat) => {
 };
 
 export const frontOnline = {
-  id: 'front', name: 'Sur le front', short: 'Les autres voient ton mot, pas toi !', emoji: '🤳', minPlayers: 2,
+  id: 'front', name: 'Heads Up!', short: 'Les autres voient ton mot, pas toi !', emoji: '🤳', minPlayers: 2,
   defaults: { cat: 'mix', time: 60, rounds: 1 },
   settingsForm(st, set) {
     const cats = [{ id: 'mix', name: 'Grand mélange', emoji: '🎲' }, ...FRONT];

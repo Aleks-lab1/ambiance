@@ -20,7 +20,7 @@ check(find('LOUP-garou').includes('loup') && find('Garou').includes('loup'), 'ma
 check(find('equipe').includes('motsinterdits') && find('équipe').includes('motsinterdits'), '« equipe » et « équipe » → jeux en équipes (catégorie)');
 const des = find('dés');
 check(des.includes('yams') && des.includes('menteur') && !des.includes('dessin'), '« dés » → jeux de dés, pas « Je dessine »', des);
-check(find('4 en ligne').includes('morpion'), '« 4 en ligne » → Morpion & 4 en ligne');
+check(find('puissance 4').includes('morpion'), '« puissance 4 » → Morpion & Puissance 4');
 check(find('zzzz').length === 0 && find('').length === GAMES.length, 'mot inconnu → rien ; vide → tout');
 
 const list = GAMES.slice(0, 6);
