@@ -113,6 +113,8 @@ const BOT_BUILDS = [
 ];
 
 // ---------- Formules officielles Diep.io ----------
+// 1 unité du jeu = 2 « du » de Diep.io (rayon d'un char de niv. 1 : 50 du = 25 unités).
+const DU = 0.5;
 export function rayonChar(e) {
   const def = TANKS[e.tank] || TANKS.tank;
   return REGLAGES.baseR * Math.pow(1.0051, e.niv - 1) * (def.radiusScale || 1);
@@ -135,8 +137,10 @@ export function bodyDmgDe(e) {
 export function vitesseDe(e) {
   const def = TANKS[e.tank] || TANKS.tank;
   if (def.immobile) return 0;
-  // Officiel Motion Mechanics #1 (du/s, 1 case = 50 du) : 637.5 * 1.07^stat / 1.015^(niv-1)
-  return 637.5 * Math.pow(1.07, e.stats[7]) / Math.pow(1.015, e.niv - 1) * (def.speedMult || 1);
+  // Officiel Motion Mechanics #1 : 637.5 du/s * 1.07^stat / 1.015^(niv-1).
+  // Les « du » de Diep.io valent 2 unités ici (char de niv. 1 : rayon 50 du = 25 unités, champ de vision
+  // ≈ 3 400 du = 1 680 unités) : d'où ×0.5 (DU). Sans cette conversion les chars allaient 2 fois trop vite.
+  return 637.5 * DU * Math.pow(1.07, e.stats[7]) / Math.pow(1.015, e.niv - 1) * (def.speedMult || 1);
 }
 
 export function champVueDe(e) {
@@ -153,6 +157,15 @@ export function scoreTxt(n) {
 }
 
 // ---------- Grille spatiale (pour grandes arènes 10 000+ px à 60 FPS) ----------
+// Gardée HORS du monde (WeakMap) : l'état de la partie doit rester des données pour être
+// sauvegardé chez l'hôte et repris (save.js). Recréée à la demande après une reprise ;
+// elle est remplie de nouveau à chaque pas.
+const OUTILS = new WeakMap();
+function G(w) {
+  let o = OUTILS.get(w);
+  if (!o) { o = { s: creerGrille(), b: creerGrille(), q: [] }; OUTILS.set(w, o); }
+  return o;
+}
 const CELL = 260;
 function creerGrille() {
   const cells = new Map();
@@ -253,9 +266,9 @@ function syncTankStruct(e, resetHp = false) {
 }
 
 function initBotIA(w, e) {
-  const r = w.rng();
+  const r = alea(w);
   const perso = r < 0.28 ? 'amical' : r < 0.50 ? 'prudent' : r < 0.74 ? 'agressif' : r < 0.87 ? 'traitre' : 'troll';
-  const build = BOT_BUILDS[Math.floor(w.rng() * BOT_BUILDS.length)];
+  const build = BOT_BUILDS[Math.floor(alea(w) * BOT_BUILDS.length)];
   e.ia = {
     perso,
     chemin: cheminVers(build.fin),
@@ -264,10 +277,10 @@ function initBotIA(w, e) {
     treve: new Map(),
     social: null,
     socialCd: 0,
-    wanderA: w.rng() * TAU,
-    wanderT: 1 + w.rng() * 2,
-    strafe: w.rng() < 0.5 ? 1 : -1,
-    strafeT: 1.5 + w.rng() * 2,
+    wanderA: alea(w) * TAU,
+    wanderT: 1 + alea(w) * 2,
+    strafe: alea(w) < 0.5 ? 1 : -1,
+    strafeT: 1.5 + alea(w) * 2,
   };
 }
 
@@ -377,6 +390,13 @@ function creerRng(seed = Date.now()) {
   };
 }
 
+// Hasard du monde : la graine est gardée dans l'état (w.graine), une partie reprise continue pareil.
+function alea(w) {
+  if (w.hasardFixe != null) return w.hasardFixe; // tests : hasard imposé (un nombre)
+  w.graine = (w.graine * 1664525 + 1013904223) >>> 0;
+  return w.graine / 4294967296;
+}
+
 // ---------- Création du monde ----------
 export function creerMonde(humains, nbBots = BOTS_DEFAUT, opts = {}) {
   const mode = MODE_IDS.includes(opts.mode) ? opts.mode : 'ffa';
@@ -393,7 +413,8 @@ export function creerMonde(humains, nbBots = BOTS_DEFAUT, opts = {}) {
   if (mode === 'breakout' && totalParticipants <= 5) nbTeams = 2;
 
   const { W, H } = tailleArene(mode, totalParticipants);
-  const rng = creerRng(opts.seed || (Date.now() ^ Math.floor(Math.random() * 1e9)));
+  const graine = (opts.seed || (Date.now() ^ Math.floor(Math.random() * 1e9))) >>> 0 || 1;
+  const rng = creerRng(graine);
 
   const w = {
     seq: 1,
@@ -411,7 +432,7 @@ export function creerMonde(humains, nbBots = BOTS_DEFAUT, opts = {}) {
     winTeam: -1,
     winText: '',
     gagnantId: null,
-    rng,
+    graine, // hasard du monde : un nombre (pas de fonction dans l'état, voir alea)
     safePad: 0,
     bases: genererBases(mode, W, H),
     murs: mode === 'maze' ? genererMursMaze(W, H, rng) : [],
@@ -426,10 +447,9 @@ export function creerMonde(humains, nbBots = BOTS_DEFAUT, opts = {}) {
     annonces: [],
     annonceSeq: 0,
     sfxEv: [],
-    shapeCap: mode === 'sandbox' ? 95 : mode === 'survival' ? 280 : 420,
-    _gShapes: creerGrille(),
-    _gBullets: creerGrille(),
-    _qBuf: [],
+    // Densité de Diep.io (12,5 formes par carré de 2 500 du de côté ≈ 800 formes pour 10 000 × 10 000 unités ;
+    // avant : 420, soit 2 fois trop peu de formes à l'écran pour farmer).
+    shapeCap: mode === 'sandbox' ? 95 : Math.round(clamp(800 * (W * H) / 1e8, 400, 1000)),
   };
 
   const teamCounts = Array.from({ length: Math.max(1, nbTeams) }, () => 0);
@@ -542,23 +562,23 @@ function placerSpawn(w, e) {
   if (w.mode === 'breakout' && w.breakout && e.team >= 0) {
     const mesCases = w.breakout.tiles.filter((t) => t.team === e.team);
     if (mesCases.length) {
-      const c = mesCases[Math.floor(w.rng() * mesCases.length)];
-      e.x = c.x + c.w * (0.25 + w.rng() * 0.5);
-      e.y = c.y + c.h * (0.25 + w.rng() * 0.5);
+      const c = mesCases[Math.floor(alea(w) * mesCases.length)];
+      e.x = c.x + c.w * (0.25 + alea(w) * 0.5);
+      e.y = c.y + c.h * (0.25 + alea(w) * 0.5);
       e.vx = 0; e.vy = 0; e.invinc = REGLAGES.spawnInvincSec; e.spawnT = w.t;
       return;
     }
   }
   const base = e.team >= 0 ? w.bases.find((b) => b.team === e.team) : null;
   if (base) {
-    e.x = base.x + 80 + w.rng() * Math.max(40, base.w - 160);
-    e.y = base.y + 80 + w.rng() * Math.max(40, base.h - 160);
+    e.x = base.x + 80 + alea(w) * Math.max(40, base.w - 160);
+    e.y = base.y + 80 + alea(w) * Math.max(40, base.h - 160);
     e.vx = 0; e.vy = 0; e.invinc = REGLAGES.spawnInvincSec; e.spawnT = w.t;
     return;
   }
   for (let essai = 0; essai < 45; essai++) {
-    const x = pad + w.safePad + w.rng() * Math.max(200, w.W - (pad + w.safePad) * 2);
-    const y = pad + w.safePad + w.rng() * Math.max(200, w.H - (pad + w.safePad) * 2);
+    const x = pad + w.safePad + alea(w) * Math.max(200, w.W - (pad + w.safePad) * 2);
+    const y = pad + w.safePad + alea(w) * Math.max(200, w.H - (pad + w.safePad) * 2);
     if (pointDansMur(w, x, y, e.r + 30)) continue;
     if (essai < 28 && hypot2(x - w.nest.x, y - w.nest.y) < (w.nest.r + 220) ** 2) continue;
     let proche = false;
@@ -570,8 +590,8 @@ function placerSpawn(w, e) {
       return;
     }
   }
-  e.x = w.W * 0.2 + w.rng() * w.W * 0.6;
-  e.y = w.H * 0.2 + w.rng() * w.H * 0.6;
+  e.x = w.W * 0.2 + alea(w) * w.W * 0.6;
+  e.y = w.H * 0.2 + alea(w) * w.H * 0.6;
   e.vx = 0; e.vy = 0; e.invinc = REGLAGES.spawnInvincSec; e.spawnT = w.t;
 }
 
@@ -581,10 +601,10 @@ function creerForme(w, kind, x, y) {
   return {
     id: w.seq++,
     kind, x, y,
-    vx: (w.rng() - 0.5) * 14,
-    vy: (w.rng() - 0.5) * 14,
-    a: w.rng() * TAU,
-    va: (w.rng() < 0.5 ? -1 : 1) * (0.2 + w.rng() * 0.45),
+    vx: (alea(w) - 0.5) * 14,
+    vy: (alea(w) - 0.5) * 14,
+    a: alea(w) * TAU,
+    va: (alea(w) < 0.5 ? -1 : 1) * (0.2 + alea(w) * 0.45),
     r: def.r, hp: def.hp, maxHp: def.hp, dmg: def.dmg, xp: def.xp,
     crasher: !!def.crasher, green: !!def.green, hitFlash: 0, dead: false,
   };
@@ -599,26 +619,26 @@ function peuplerFormes(w, cible) {
   }
   const maxAlphas = w.mode === 'sandbox' ? 2 : 7;
   if (alphas < maxAlphas && w.mode !== 'breakout') {
-    const a = w.rng() * TAU, d = w.rng() * (w.nest.r * 0.72);
+    const a = alea(w) * TAU, d = alea(w) * (w.nest.r * 0.72);
     const x = w.nest.x + Math.cos(a) * d, y = w.nest.y + Math.sin(a) * d;
     if (!pointDansMur(w, x, y, 100)) w.shapes.push(creerForme(w, 'alpha', x, y));
   }
   let guard = 0;
   while (w.shapes.length < cible && guard++ < 60) {
-    const inNest = w.mode !== 'breakout' && nestCount < cible * 0.22 && w.rng() < 0.25;
+    const inNest = w.mode !== 'breakout' && nestCount < cible * 0.22 && alea(w) < 0.25;
     let x, y, kind;
     if (inNest) {
-      const a = w.rng() * TAU, d = w.rng() * w.nest.r;
+      const a = alea(w) * TAU, d = alea(w) * w.nest.r;
       x = w.nest.x + Math.cos(a) * d;
       y = w.nest.y + Math.sin(a) * d;
-      const rr = w.rng();
+      const rr = alea(w);
       kind = rr < 0.004 ? 'gpentagon' : rr < 0.66 ? 'pentagon' : rr < 0.87 ? 'crasher_s' : 'crasher_l';
       nestCount++;
     } else {
-      x = 120 + w.safePad + w.rng() * Math.max(120, w.W - (120 + w.safePad) * 2);
-      y = 120 + w.safePad + w.rng() * Math.max(120, w.H - (120 + w.safePad) * 2);
+      x = 120 + w.safePad + alea(w) * Math.max(120, w.W - (120 + w.safePad) * 2);
+      y = 120 + w.safePad + alea(w) * Math.max(120, w.H - (120 + w.safePad) * 2);
       if (w.bases.some((b) => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h)) continue;
-      const rr = w.rng();
+      const rr = alea(w);
       if (rr < 0.003) kind = rr < 0.0015 ? 'gsquare' : rr < 0.0025 ? 'gtriangle' : 'gpentagon';
       else kind = rr < 0.66 ? 'square' : rr < 0.92 ? 'triangle' : 'pentagon';
     }
@@ -749,7 +769,7 @@ export function actionSandbox(w, e, cmd) {
   }
   if (cmd === 'bot') {
     if (w.tanks.filter((t) => t.bot && !t.closer).length >= BOTS_MAX) return false;
-    const nom = BOT_NOMS[Math.floor(w.rng() * BOT_NOMS.length)];
+    const nom = BOT_NOMS[Math.floor(alea(w) * BOT_NOMS.length)];
     const b = creerChar(w, { nom, team: -1, bot: true });
     w.tanks.push(b);
     placerSpawn(w, b);
@@ -820,7 +840,7 @@ function capDronesDe(e) {
 
 function tirerCanon(w, e, bi, b) {
   if (b.shape === 'visual') return;
-  const ang = e.a + (b.a || 0) + (w.rng() - 0.5) * (b.spread || 0);
+  const ang = e.a + (b.a || 0) + (alea(w) - 0.5) * (b.spread || 0);
   const cos = Math.cos(ang), sin = Math.sin(ang);
   const perpX = -sin, perpY = cos;
   const R = e.r;
@@ -862,8 +882,8 @@ function tirerCanon(w, e, bi, b) {
     });
   }
 
-  // Recul officiel Motion Mechanics #2 : Basic = 20 du (0.4 gu), friction 2.634/s
-  const recDisp = (b.recoil || 0) * 20 * (TANKS[e.tank].kbResist != null ? TANKS[e.tank].kbResist : 1);
+  // Recul officiel Motion Mechanics #2 : Basic = 20 du (0.4 gu), friction 2.634/s ; en unités du jeu : ×DU
+  const recDisp = (b.recoil || 0) * 20 * DU * (TANKS[e.tank].kbResist != null ? TANKS[e.tank].kbResist : 1);
   if (!TANKS[e.tank].immobile && recDisp > 0) {
     e.vx -= cos * recDisp * 2.634;
     e.vy -= sin * recDisp * 2.634;
@@ -951,7 +971,7 @@ function majBotSocialEtDecision(w, e, dt) {
   const evos = evolutionsPour(e.tank, e.niv);
   if (evos.length) {
     const pref = ia.chemin.find((id) => evos.includes(id));
-    evoluerChar(w, e, pref || evos[Math.floor(w.rng() * evos.length)]);
+    evoluerChar(w, e, pref || evos[Math.floor(alea(w) * evos.length)]);
   }
 
   for (const [id, exp] of ia.treve) if (w.t > exp) ia.treve.delete(id);
@@ -977,7 +997,7 @@ function majBotSocialEtDecision(w, e, dt) {
       if (ia.perso === 'traitre' && w.t - lien.t > 8.5 && d < 400) {
         const cibleFaible = o.hp < o.maxHp * 0.48;
         const tourneLeDos = Math.abs(normA(o.a - Math.atan2(e.y - o.y, e.x - o.x))) > 1.75;
-        if (cibleFaible || (tourneLeDos && w.rng() < dt * 0.45)) {
+        if (cibleFaible || (tourneLeDos && alea(w) < dt * 0.45)) {
           ia.allies.delete(o.id);
           ia.social = { mode: 'trahi', cible: o.id, fin: w.t + 6.0 };
           plusProcheEnnemi = o; distEnnemi = d;
@@ -999,17 +1019,17 @@ function majBotSocialEtDecision(w, e, dt) {
         const proxNiv = 1 + Math.max(0, 1 - Math.abs(e.niv - o.niv) / 18) * 0.72;
         const proba = Math.min(0.92, baseP * proxNiv);
         ia.socialCd = w.t + 3.2;
-        if (w.rng() < proba) {
+        if (alea(w) < proba) {
           ia.allies.set(o.id, { t: w.t, hits: 0 });
-          ia.social = { mode: 'spin', cible: o.id, fin: w.t + 1.55, baseA: e.a, dir: w.rng() < 0.5 ? 1 : -1 };
+          ia.social = { mode: 'spin', cible: o.id, fin: w.t + 1.55, baseA: e.a, dir: alea(w) < 0.5 ? 1 : -1 };
           break;
         }
       }
       if (o.geste === 'non' && d < 480) {
         const mercyP = ia.perso === 'amical' ? 0.75 : ia.perso === 'prudent' ? 0.55 : ia.perso === 'traitre' ? 0.16 : ia.perso === 'troll' ? 0.10 : 0.07;
         ia.socialCd = w.t + 3.8;
-        if (w.rng() < mercyP) {
-          if (ia.perso === 'amical' && Math.abs(e.niv - o.niv) <= 10 && w.rng() < 0.45) {
+        if (alea(w) < mercyP) {
+          if (ia.perso === 'amical' && Math.abs(e.niv - o.niv) <= 10 && alea(w) < 0.45) {
             ia.allies.set(o.id, { t: w.t, hits: 0 });
             ia.social = { mode: 'spin', cible: o.id, fin: w.t + 1.5, baseA: e.a, dir: 1 };
           } else {
@@ -1019,9 +1039,9 @@ function majBotSocialEtDecision(w, e, dt) {
           break;
         }
       }
-      if (ia.perso === 'troll' && e.niv >= 24 && e.niv - o.niv >= 12 && d < 450 && w.rng() < 0.68) {
+      if (ia.perso === 'troll' && e.niv >= 24 && e.niv - o.niv >= 12 && d < 450 && alea(w) < 0.68) {
         ia.socialCd = w.t + 9.0;
-        ia.social = { mode: 'troll', cible: o.id, fin: w.t + 3.6 + w.rng() * 2.6, dir: w.rng() < 0.5 ? 1 : -1 };
+        ia.social = { mode: 'troll', cible: o.id, fin: w.t + 3.6 + alea(w) * 2.6, dir: alea(w) < 0.5 ? 1 : -1 };
         break;
       }
     }
@@ -1035,9 +1055,9 @@ function majBotSocialEtDecision(w, e, dt) {
     if (menace) {
       const peurP = ia.perso === 'prudent' ? 0.62 : ia.perso === 'amical' ? 0.52 : ia.perso === 'traitre' ? 0.34 : ia.perso === 'troll' ? 0.22 : 0.14;
       ia.socialCd = w.t + 5.5;
-      if (w.rng() < peurP) {
+      if (alea(w) < peurP) {
         const src = dangerFort || plusProcheEnnemi;
-        ia.social = { mode: 'peur', cible: src.id, fin: w.t + 2.3 + w.rng() * 1.1, baseA: Math.atan2(src.y - e.y, src.x - e.x) };
+        ia.social = { mode: 'peur', cible: src.id, fin: w.t + 2.3 + alea(w) * 1.1, baseA: Math.atan2(src.y - e.y, src.x - e.x) };
       }
     }
   }
@@ -1137,7 +1157,7 @@ function majBotSocialEtDecision(w, e, dt) {
   }
 
   if (targetX == null) {
-    const near = w._gShapes.query(e.x, e.y, 560, w._qBuf);
+    const near = G(w).s.query(e.x, e.y, 560, G(w).q);
     let bestS = null, bestScore = -1;
     for (let i = 0; i < near.length; i++) {
       const s = near[i];
@@ -1160,7 +1180,7 @@ function majBotSocialEtDecision(w, e, dt) {
   }
 
   ia.strafeT -= dt;
-  if (ia.strafeT <= 0) { ia.strafe = -ia.strafe; ia.strafeT = 1.4 + w.rng() * 2.2; }
+  if (ia.strafeT <= 0) { ia.strafe = -ia.strafe; ia.strafeT = 1.4 + alea(w) * 2.2; }
 
   if (targetX != null) {
     const dx = targetX - e.x, dy = targetY - e.y, d = Math.hypot(dx, dy) || 1;
@@ -1179,8 +1199,8 @@ function majBotSocialEtDecision(w, e, dt) {
   } else {
     ia.wanderT -= dt;
     if (ia.wanderT <= 0) {
-      ia.wanderA = Math.atan2(w.nest.y - e.y, w.nest.x - e.x) + (w.rng() - 0.5) * 2.2;
-      ia.wanderT = 2.0 + w.rng() * 3.0;
+      ia.wanderA = Math.atan2(w.nest.y - e.y, w.nest.x - e.x) + (alea(w) - 0.5) * 2.2;
+      ia.wanderT = 2.0 + alea(w) * 3.0;
     }
     steerX += Math.cos(ia.wanderA) * 0.85;
     steerY += Math.sin(ia.wanderA) * 0.85;
@@ -1447,8 +1467,8 @@ export function pas(w, dt = REGLAGES.pas) {
   }
 
   // Reconstruire la grille spatiale des formes pour l'IA et les collisions
-  w._gShapes.clear();
-  for (let i = 0; i < w.shapes.length; i++) w._gShapes.add(w.shapes[i]);
+  G(w).s.clear();
+  for (let i = 0; i < w.shapes.length; i++) G(w).s.add(w.shapes[i]);
 
   // 1. Mise à jour des chars
   for (const e of w.tanks) {
@@ -1566,7 +1586,7 @@ export function pas(w, dt = REGLAGES.pas) {
             if (d2 < bd) { bd = d2; best = o; }
           }
           if (!best) {
-            const near = w._gShapes.query(bx, by, td.range, w._qBuf);
+            const near = G(w).s.query(bx, by, td.range, G(w).q);
             for (let k = 0; k < near.length; k++) {
               const s = near[k];
               if (s.dead) continue;
@@ -1625,7 +1645,7 @@ export function pas(w, dt = REGLAGES.pas) {
         const rSpd = (b.baseSpd || 580) * 1.5;
         const rPen = (b.basePen || 8) * 0.3;
         const rDmg = (b.baseDmg || 7) * 0.6;
-        const ba = b.a + Math.PI + (w.rng() - 0.5) * 0.28;
+        const ba = b.a + Math.PI + (alea(w) - 0.5) * 0.28;
         newBullets.push({
           id: w.seq++, ownerId: b.ownerId, team: b.team, closer: b.closer, kind: 'bullet',
           x: b.x + Math.cos(ba) * b.r, y: b.y + Math.sin(ba) * b.r,
@@ -1711,7 +1731,7 @@ export function pas(w, dt = REGLAGES.pas) {
       }
       if (!cible) {
         const range = (d.auto || d.kind === 'swarm') ? 480 : 340;
-        const near = w._gShapes.query(d.x, d.y, range, w._qBuf);
+        const near = G(w).s.query(d.x, d.y, range, G(w).q);
         for (let k = 0; k < near.length; k++) {
           const s = near[k];
           if (s.dead) continue;
@@ -1840,17 +1860,17 @@ export function pas(w, dt = REGLAGES.pas) {
   if (doDamageTick) w.hitAcc -= REGLAGES.hitTick;
 
   // Grilles spatiales à jour pour les collisions rapides
-  w._gShapes.clear();
-  for (let i = 0; i < w.shapes.length; i++) if (!w.shapes[i].dead) w._gShapes.add(w.shapes[i]);
-  w._gBullets.clear();
-  for (let i = 0; i < w.bullets.length; i++) if (!w.bullets[i].dead) w._gBullets.add(w.bullets[i]);
+  G(w).s.clear();
+  for (let i = 0; i < w.shapes.length; i++) if (!w.shapes[i].dead) G(w).s.add(w.shapes[i]);
+  G(w).b.clear();
+  for (let i = 0; i < w.bullets.length; i++) if (!w.bullets[i].dead) G(w).b.add(w.bullets[i]);
 
   // 6a. Balles vs Formes
   if (doDamageTick) {
     for (let i = 0; i < w.bullets.length; i++) {
       const b = w.bullets[i];
       if (b.dead) continue;
-      const near = w._gShapes.query(b.x, b.y, b.r + 92, w._qBuf);
+      const near = G(w).s.query(b.x, b.y, b.r + 92, G(w).q);
       for (let j = 0; j < near.length; j++) {
         const s = near[j];
         if (s.dead) continue;
@@ -1904,7 +1924,7 @@ export function pas(w, dt = REGLAGES.pas) {
     for (let i = 0; i < w.bullets.length; i++) {
       const a = w.bullets[i];
       if (a.dead) continue;
-      const near = w._gBullets.query(a.x, a.y, a.r + 36, w._qBuf);
+      const near = G(w).b.query(a.x, a.y, a.r + 36, G(w).q);
       for (let k = 0; k < near.length; k++) {
         const b = near[k];
         if (b.dead || b.id <= a.id || a.ownerId === b.ownerId) continue;
@@ -1926,7 +1946,7 @@ export function pas(w, dt = REGLAGES.pas) {
       const d = w.drones[i];
       if (d.dead) continue;
       const own = w.tanks.find((t) => t.id === d.ownerId);
-      const nearS = w._gShapes.query(d.x, d.y, d.r + 92, w._qBuf);
+      const nearS = G(w).s.query(d.x, d.y, d.r + 92, G(w).q);
       for (let j = 0; j < nearS.length; j++) {
         const s = nearS[j];
         if (s.dead) continue;
@@ -1963,7 +1983,7 @@ export function pas(w, dt = REGLAGES.pas) {
         }
       }
       if (d.dead) continue;
-      const nearB = w._gBullets.query(d.x, d.y, d.r + 36, w._qBuf);
+      const nearB = G(w).b.query(d.x, d.y, d.r + 36, G(w).q);
       for (let j = 0; j < nearB.length; j++) {
         const b = nearB[j];
         if (b.dead || b.ownerId === d.ownerId || (b.team >= 0 && d.team >= 0 && b.team === d.team)) continue;
@@ -1984,7 +2004,7 @@ export function pas(w, dt = REGLAGES.pas) {
     const e = w.tanks[i];
     if (!e.vivant) continue;
     const isNecro = !!TANKS[e.tank].necro;
-    const near = w._gShapes.query(e.x, e.y, e.r + 96, w._qBuf);
+    const near = G(w).s.query(e.x, e.y, e.r + 96, G(w).q);
     for (let j = 0; j < near.length; j++) {
       const s = near[j];
       if (s.dead) continue;
@@ -2014,8 +2034,9 @@ export function pas(w, dt = REGLAGES.pas) {
             if (!e.bot) pushSfx(w, 'pop', s.x, s.y, s.r);
             continue;
           }
-          s.vx -= nx * 110; s.vy -= ny * 110;
-          if (!TANKS[e.tank].immobile) { e.vx += nx * 50; e.vy += ny * 50; }
+          // Rebonds à l'échelle des vitesses (×DU, comme le déplacement des chars)
+          s.vx -= nx * 110 * DU; s.vy -= ny * 110 * DU;
+          if (!TANKS[e.tank].immobile) { e.vx += nx * 50 * DU; e.vy += ny * 50 * DU; }
         }
         const sep = (rr - d) * 0.12;
         if (!TANKS[e.tank].immobile) { e.x += nx * sep; e.y += ny * sep; }
@@ -2043,8 +2064,8 @@ export function pas(w, dt = REGLAGES.pas) {
           const hitA = degatsPartiels(dmgB, b.hp, dmgA);
           infligerDegatsChar(w, b, hitB, a.id);
           infligerDegatsChar(w, a, hitA, b.id);
-          const kbA = (TANKS[a.tank].kbResist != null ? TANKS[a.tank].kbResist : 1) * 180;
-          const kbB = (TANKS[b.tank].kbResist != null ? TANKS[b.tank].kbResist : 1) * 180;
+          const kbA = (TANKS[a.tank].kbResist != null ? TANKS[a.tank].kbResist : 1) * 180 * DU;
+          const kbB = (TANKS[b.tank].kbResist != null ? TANKS[b.tank].kbResist : 1) * 180 * DU;
           if (!TANKS[a.tank].immobile) { a.vx -= nx * kbA; a.vy -= ny * kbA; }
           if (!TANKS[b.tank].immobile) { b.vx += nx * kbB; b.vy += ny * kbB; }
           const sepHit = (rr - d) * 0.45;

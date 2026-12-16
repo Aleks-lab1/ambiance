@@ -25,3 +25,12 @@ Reproduction complète de **Diep.io** intégrée dans Ambiance : les 49 classes 
 - `js/diep-art.js` : rendu Canvas 2D fidèle (caméra solo/Online, split-screen TV 1–4 joueurs + vue globale 5+, aperçus de chars pour les cartes d'évolution, mini-carte, flèche du leader, effets sonores Web Audio `diepSfx`).
 - `js/online/diep.js` : module en ligne et TV Mode (`tele: true`, `minPlayers: 1`), manette plein écran double-stick, contrôles PC, HUD stats/évolutions/Sandbox.
 - `js/games/diep.js` : écran Local solo (réglages, record personnel, jeu local via le même module).
+
+## Équilibrage (16 décembre 2026)
+- Retour de l'utilisateur : « les personnages vont trop vite ». Cause : les chiffres officiels de Diep.io sont en « du »,
+  et ici 1 unité = 2 du (char de niv. 1 de rayon 25 au lieu de 50 du, champ de vision 1 680 au lieu de ≈ 3 400 du) ; la
+  vitesse (637,5 du/s), le recul et les rebonds n'étaient pas convertis : **les chars allaient 2 fois trop vite** (écran
+  traversé en 2,7 s au niv. 1 au lieu de ≈ 5,5 s). Corrigé par `DU = 0.5`.
+- Grille dessinée : case de 25 unités (un char de niv. 1 = 2 cases de large).
+- Formes : 800 pour une arène de 10 000 × 10 000 (12,5 par carré de 2 500 du de côté, comme Diep.io) au lieu de 420.
+- Arena Closer : vitesse ×2 (≈ 520 u/s), plus rapide que tout char.

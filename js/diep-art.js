@@ -383,8 +383,7 @@ function dessinerViewport(ctx, w, vx, vy, vw, vh, viewer, titre, isDark, nowSec)
     ctx.fill();
   }
 
-  // Grille Diep.io officielle (1 case = 50 du)
-  const step = 50;
+  const step = 25; // 1 case = 25 unités = 50 du : un char de niv. 1 fait 2 cases de large, comme dans Diep.io
   const x0 = Math.max(0, Math.floor((camX - vw / (2 * zoom)) / step) * step);
   const x1 = Math.min(w.W, Math.ceil((camX + vw / (2 * zoom)) / step) * step);
   const y0 = Math.max(0, Math.floor((camY - vh / (2 * zoom)) / step) * step);

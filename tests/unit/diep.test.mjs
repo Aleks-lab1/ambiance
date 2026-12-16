@@ -8,7 +8,9 @@ import {
   MODES, MODE_IDS,
   creerMonde, pas, gagnerXp, pointsLibres, monterStat, mettreEnFileStat, evoluerChar,
   basculerDominator, actionSandbox, paquetMonde, paquetCarte, mondeDistant, bodyDmgDe, hpMaxDe, SHAPE_DEFS,
+  vitesseDe, rayonChar,
 } from '../../js/diep-core.js';
+import { pack, unpack } from '../../js/online/save.js';
 
 let ok = 0;
 function test(nom, fn) {
@@ -146,7 +148,7 @@ test('Domination (H) & Sandbox (K, \\, ;, Closer)', () => {
 
 test('Comportements humains des bots : spin-to-team, « non » clément, peur, traître, troll', () => {
   const w1 = creerMonde([{ pid: 'p1', nom: 'Alice' }], 1, { mode: 'ffa', seed: 101 });
-  w1.rng = () => 0.1;
+  w1.hasardFixe = 0.1;
   const p1 = w1.tanks[0], b1 = w1.tanks[1];
   p1.x = 5000; p1.y = 5000; b1.x = 5220; b1.y = 5000;
   b1.ia.perso = 'amical'; b1.ia.socialCd = 0;
@@ -157,7 +159,7 @@ test('Comportements humains des bots : spin-to-team, « non » clément, peur, t
   assert.ok(allie);
 
   const w2 = creerMonde([{ pid: 'p1', nom: 'Alice' }], 1, { mode: 'ffa', seed: 102 });
-  w2.rng = () => 0.1;
+  w2.hasardFixe = 0.1;
   const p2 = w2.tanks[0], b2 = w2.tanks[1];
   p2.x = 5000; p2.y = 5000; b2.x = 5220; b2.y = 5000;
   b2.ia.perso = 'prudent'; b2.ia.socialCd = 0;
@@ -171,7 +173,7 @@ test('Comportements humains des bots : spin-to-team, « non » clément, peur, t
   assert.ok(vuNon && clement);
 
   const w3 = creerMonde([{ pid: 'p1', nom: 'BossPlayer' }], 1, { mode: 'ffa', seed: 103 });
-  w3.rng = () => 0.1;
+  w3.hasardFixe = 0.1;
   const p3 = w3.tanks[0], b3 = w3.tanks[1];
   gagnerXp(w3, p3, XP_MAX);
   p3.x = 5000; p3.y = 5000; b3.x = 5180; b3.y = 5000;
@@ -190,7 +192,7 @@ test('Comportements humains des bots : spin-to-team, « non » clément, peur, t
   assert.ok(!b4.ia.allies.has(p4.id) && b4.ia.social && b4.ia.social.mode === 'trahi');
 
   const w5 = creerMonde([{ pid: 'p1', nom: 'Petit' }], 1, { mode: 'ffa', seed: 105 });
-  w5.rng = () => 0.1;
+  w5.hasardFixe = 0.1;
   const p5 = w5.tanks[0], b5 = w5.tanks[1];
   gagnerXp(w5, b5, XP_MAX);
   p5.x = 5000; p5.y = 5000; b5.x = 5220; b5.y = 5000;
@@ -272,6 +274,35 @@ test('Équilibrage authentique Diep.io : Destroyer, Spread Shot, Smasher et Spik
   const spdB = Math.hypot(wB.bullets[0].vx, wB.bullets[0].vy);
   const spdD = Math.hypot(wD.bullets[0].vx, wD.bullets[0].vy);
   assert.ok(spdD < spdB, `Balle Destroyer (${spdD}) attendue plus lente que Basic (${spdB})`);
+});
+
+test('Vitesse des chars à l\'échelle de Diep.io (1 unité = 2 du) : ≈ 319 u/s au niv. 1, ≈ 5,3 s pour traverser l\'écran', () => {
+  const w = creerMonde([{ pid: 'p1', nom: 'Alice' }], 0, { mode: 'ffa', seed: 11 });
+  const e = w.tanks[0];
+  assert.ok(Math.abs(vitesseDe(e) - 318.75) < 0.01, `vitesse ${vitesseDe(e)}`);
+  e.x = 2000; e.y = 5000; e.vx = 0; e.vy = 0; e.in.ix = 1; e.in.iy = 0; e.in.fire = false; e.invinc = 0;
+  for (let i = 0; i < 180; i++) pas(w, 1 / 60);
+  const x0 = e.x;
+  for (let i = 0; i < 60; i++) pas(w, 1 / 60);
+  const v = e.x - x0;
+  assert.ok(v > 290 && v < 325, `vitesse mesurée ${v}`);
+  assert.ok(1680 / v > 5, 'il faut plus de 5 s pour traverser l\'écran au niv. 1');
+  // Une balle de base va nettement plus vite qu'un char de niveau 1.
+  assert.ok(580 / vitesseDe(e) > 1.7);
+  e.niv = 45; e.r = rayonChar(e);
+  assert.ok(vitesseDe(e) < 170, 'plus lent au niv. 45 sans points de vitesse');
+});
+
+test('Partie sauvegardable et reprise à l\'identique (aucune fonction dans l\'état, 10 modes)', () => {
+  for (const mode of MODE_IDS) {
+    const w = creerMonde([{ pid: 'p1', nom: 'Alice' }], 4, { mode, seed: 21 });
+    for (let i = 0; i < 120; i++) pas(w, 1 / 60);
+    const w2 = unpack(JSON.parse(JSON.stringify(pack(w))));
+    for (let i = 0; i < 120; i++) { pas(w, 1 / 60); pas(w2, 1 / 60); }
+    assert.equal(w2.tanks.length, w.tanks.length, mode);
+    assert.equal(Math.round(w2.tanks[0].x), Math.round(w.tanks[0].x), mode);
+    assert.equal(w2.graine, w.graine, `${mode} : même hasard après la reprise`);
+  }
 });
 
 console.log(`Diep.io unitaires OK (${ok} tests)`);

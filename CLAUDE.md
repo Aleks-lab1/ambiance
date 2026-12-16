@@ -440,7 +440,12 @@ export const monJeuOnline = {
 - **Diep.io** (`js/games/diep.js`, `js/online/diep.js`, `js/diep-core.js`, `js/diep-tanks.js`, `js/diep-art.js`, `js/diep-audio.js`,
   décembre 2026 ; `docs/diep/SPEC.md`) : reproduction fidèle **solo** (`#/diep`) et **en ligne** (`tele: true`, Salon/TV Mode)
   sans Boss IA. 49 classes de l'arbre + 5 spéciales Sandbox, 10 modes, bots IA sociaux, physique et champ de vision calibrés sur
-  le vrai jeu (1 gu = 50 du, frottement `0,9`/tick, dégâts au contact immédiat avant rebond), HUD authentique. Tests : `unit/diep.test.mjs`.
+  le vrai jeu (frottement `0,9`/tick, dégâts au contact immédiat avant rebond), HUD authentique. **Échelle** : 1 unité du
+  jeu = 2 « du » de Diep.io (`DU = 0.5` de `diep-core.js` : char de niv. 1 de rayon 25, champ de vision 1 680, case de la
+  grille 25) ; tout chiffre officiel en du (vitesse 637,5 du/s, recul, rebonds) passe par `DU` (16 décembre 2026 : les
+  chars allaient 2 fois trop vite). Formes : 800 pour 10 000 × 10 000 (densité de Diep.io, `shapeCap`). **État
+  sauvegardable** : hasard = `w.graine` (`alea(w)` ; `w.hasardFixe` pour les tests), grilles de collision hors de l'état
+  (`G(w)`, WeakMap). Tests : `unit/diep.test.mjs`.
 
 ## Jeu du radeau en 3D (`js/radeau/`, page `#/radeau`) : en construction
 - But : recréer le jeu « Fart Together » (Steam) **sans rien inventer** : tout vient de `docs/fart-together/SPEC.md` (captures et

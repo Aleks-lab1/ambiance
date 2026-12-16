@@ -505,7 +505,7 @@ const RAW_TANKS = {
   // ===== CLASSES SPÉCIALES SANDBOX / MODES (5) =====
   arena_closer: {
     name: 'Arena Closer', tier: 9, special: true, fov: 1.38, radiusScale: 1.45,
-    hpMult: 12, bodyDmgMult: 5, speedMult: 1.35, invincible: false,
+    hpMult: 12, bodyDmgMult: 5, speedMult: 2.0, invincible: false, // ≈ 520 u/s : plus rapide que tout char (max ≈ 320), comme dans Diep.io
     upgrades: [],
     barrels: [B({ l: 1.75, w: 0.96, reload: 0.52, dmg: 6.5, pen: 9, spd: 2.0, size: 0.58, recoil: 0, life: 3.5, type: 'closer' })],
   },
