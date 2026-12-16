@@ -418,7 +418,14 @@ export const monJeuOnline = {
   sur la traînée d'un autre le fait perdre (territoire et traînée effacés), **sa propre traînée est sans danger**, il
   **revient 3 s plus tard** sur une petite zone neuve (19 cases) ; les personnages **se poussent**. Gagne le premier à
   **40 %** (réglage `but` : 25 à 75), **sans limite de temps** par défaut (`temps` : 2 à 10 min), **robots** seulement si
-  on en met (`bots` : 0 à 6, IA `piloteBot`, ils ne marquent pas de points). Points du salon : 3-2-1 aux 3 premiers.
+  on en met (`bots` : 0 à 6, IA `piloteBot`, ils ne marquent pas de points). **Niveau des robots** (16 décembre 2026, plan jeux
+  .io lot 2.1, « bots plus difficiles ») : `normal` / `difficile` (**par défaut**) / `expert`, réglage `niveau` du chef
+  (`NIVEAUX`, `NIVEAU_DEFAUT`, table `NIVEAUX_BOT` de `conquete-core.js` : vitesse 0,90 / 0,95 / 1, revue toutes les 0,25 / 0,15 /
+  0,10 s, boucles ×1 / 1,3 / 1,6 avec 1 / 3 / 6 plans comparés (`gainBoucle` : cases pas encore à lui par case parcourue),
+  chasse aux traînées 30 / 55 / 80 %, retour plus tôt devant un danger, en expert comparé au chemin du retour, petit tremblement
+  et rare hésitation). `w.niveau` + `ia.niv` de chaque robot (un test peut mélanger des niveaux) ; un monde sans `niveau`
+  (ancienne sauvegarde) = `normal`, **à l'identique d'avant** (mêmes tirages au hasard dans le même ordre : ne pas ajouter
+  d'appel à `hasard(w)` dans la branche « normal »). Points du salon : 3-2-1 aux 3 premiers.
   Joystick **libre** sur tout l'écran du téléphone (`manette({ deuxD, bouton: null, libre })`), debout ou couché.
   - **Réseau** (Online : le téléphone de l'hôte fait tourner la partie ; TV Mode : la télé, qui lit `s.world` sans copie) :
     positions par le **flux** (`{ t: 'cq-w', gid, q, m: { t, v, e } }`, 20/s en direct, 10/s par le relais) ; **cases
@@ -453,7 +460,15 @@ export const monJeuOnline = {
   de Diep.io, 16 décembre 2026) : `creerMenuSlither({ meta, onBack, centerSlot, subSlot })` = vraie partie de bots en
   fond (caméra sur un gros bot, `info.cadre` de `creerArene` : tête suivie placée hors du centre), titre **en ketchup
   qui coule** (`titreKetchup`, SVG : gouttes sous les lettres, `getExtentOfChar`), phrase au hasard, saucisse du joueur
-  sur une assiette. Local : prénom (`getName` / `setName`) + « Jouer », « Jouer en ligne », « Options » (fenêtre),
+  sur une assiette. **Niveau des bots** (16 décembre 2026, plan jeux .io lot 2.1) : `normal` / `difficile` (**par défaut**) /
+  `expert`, réglage `niveau` (« Niveau des bots » dans Options et les réglages du salon ; `NIVEAUX`, `NIVEAU_DEFAUT`, table
+  `NIVEAUX_BOT` de `slither-core.js`, lue par `piloteBot` : revue plus fréquente, portée de détection, **interception là où
+  sera la tête de la proie**, attaque et encerclement plus tôt, fuite des gros avant la collision (`fuiteDir`), boost dosé,
+  plus d'aliments examinés, cap qui bave et distraction pour rester battables). `w.niveau` + `ia.niv` de chaque bot ; un
+  monde sans `niveau` (ancienne sauvegarde) = `normal`, **à l'identique d'avant** (même suite de tirages au hasard : pas
+  d'appel de plus dans la branche « normal »). Mesuré par des duels (`unit/slither.test.mjs`) : à nappe égale, expert ≈ 24 %
+  plus gros et deux fois moins souvent mangé que normal ; difficile ≈ 11 % plus gros et un tiers de morts en moins.
+  Local : prénom (`getName` / `setName`) + « Jouer », « Jouer en ligne », « Options » (fenêtre),
   « Mon perso », record ; fin de partie → « Menu ». Salon : **ouvert à la place de la fiche** par `ouvrirFiche` de
   `room.js` (chargé à la demande, `ficheJeton` : refermé ou Retour pendant le chargement = rien ne s'ouvre), boutons
   du chef / vote comme pour Diep.io (`fiche.cls` : `CLS_DIEP`, `CLS_SLITHER`). Styles « Slither.io : menu » de
@@ -1749,7 +1764,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - `tests/online/conquete.test.cjs` : La conquête (télé : compte à rebours, toute la carte, classement avec les robots, joystick,
   message plus ancien ignoré, victoire à 40 %, podium, points ; téléphones en ligne : manette sans bouton sur tout l'écran,
   carte derrière (l'hôte la lit, les autres la reçoivent), copie exacte, carte redemandée après un trou, traînée coupée,
-  retour, debout, clavier, fin). `unit/conquete.test.mjs` : la logique (traînée, boucle, coupe, retour, robots, reprise).
+  retour, debout, clavier, fin). `unit/conquete.test.mjs` : la logique (traînée, boucle, coupe, retour, robots, reprise, niveaux des robots :
+  duels normal / difficile / expert dans la même carte).
 - `tests/online/course.test.cjs` : La Grande Course (télé : faux départ, rythmes de tapes → classement, points, manche suivante,
   podium ; téléphones : bouton, faux départ, compteur, arrivée).
 - `tests/unit/diep.test.mjs` : Diep.io (49 classes de l'arbre + 5 Sandbox, courbe XP, dégâts/vitesse/cadence authentiques,

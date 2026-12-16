@@ -30,6 +30,8 @@ run(async () => {
   check(/Le premier à 40 % de la carte gagne/.test(txt0) && await t.page.locator('.cq-tv-liste li').count() === 5 && /Bip/.test(txt0) && /Zorg/.test(txt0),
     'télé : le but, le classement des 3 joueurs et des 2 robots', txt0);
   check((await t.get(() => window.__tv.s.phase)) === 'ready', 'télé : compte à rebours avant de partir');
+  const niv0 = await t.get(() => ({ monde: window.__tv.s.world.niveau, robots: window.__tv.s.world.e.filter((e) => e.bot).map((e) => e.ia.niv) }));
+  check(niv0.monde === 'difficile' && niv0.robots.length === 2 && niv0.robots.every((n) => n === 'difficile'), 'télé : les robots sont « difficile » par défaut', niv0);
   for (let k = 0; k < 30 && (await t.get(() => window.__tv.s.phase)) !== 'jeu'; k++) await W(200);
   check((await t.get(() => window.__tv.s.phase)) === 'jeu', '« Partez ! » : la partie commence');
   const avant = await t.get(() => window.__tv.s.world.e[1].x);
@@ -57,8 +59,9 @@ run(async () => {
   await t.browser.close();
 
   // ---------- 2. Téléphones en ligne (sans télé) ----------
-  const m = await mp('/js/online/conquete.js', 'conqueteOnline', {}, 3);
+  const m = await mp('/js/online/conquete.js', 'conqueteOnline', { niveau: 'expert' }, 3);
   const M = (fn, arg) => m.page.evaluate(fn, arg);
+  check((await M(() => window.__h.s.world.niveau)) === 'expert', 'en ligne : le niveau choisi par le chef (expert) arrive dans la partie');
   // Chaque joueur a sa colonne : `contain: layout` y garde la manette (position: fixed), comme un vrai téléphone.
   await m.page.addStyleTag({ content: '#app > div { min-height: 100dvh; box-sizing: border-box; } .screen.game-screen { contain: layout; }' });
   await m.page.setViewportSize({ width: 1500, height: 700 });

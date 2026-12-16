@@ -47,7 +47,9 @@ jeu existant (ni nom, ni look).
 - Joueur qui part pendant la partie : son personnage s'arrête et reste là ; s'il perd, il ne revient pas tant que le
   joueur n'est pas revenu. Un nouveau venu entre dans la partie en cours.
 - Réglages : but 25 / 30 / 40 / 50 / 60 / 75 % (40 par défaut), temps sans limite / 2 / 3 / 5 / 10 min (sans limite
-  par défaut), bots 0 à 6 (0 par défaut).
+  par défaut), bots 0 à 6 (0 par défaut), **niveau des bots** : Normal / **Difficile (par défaut)** / Expert (16 déc. 2026,
+  demande : « bots plus difficiles » ; plus rapides, boucles plus grandes et mieux choisies, chasse aux traînées plus
+  fréquente, retour à temps devant un danger ; petites imperfections pour rester battables).
 - Téléphone : la manette est le joystick seul, sur tout l'écran (le joystick apparaît sous le pouce), dans les deux
   sens (debout ou couché : un seul pouce suffit).
 

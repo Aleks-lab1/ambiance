@@ -63,6 +63,43 @@ export const BOTS_DEFAUT = 15;
 export const BOTS_MAX = 20;
 export const MAX_SAUCISSES = 36;
 
+/**
+ * Niveau des bots (plan jeux .io, lot 2.1). « normal » = l'IA d'avant, à l'identique (parties reprises, tests) ; « difficile »
+ * (par défaut) et « expert » réagissent plus vite, voient plus loin, interceptent là où sera la tête de la proie, encerclent
+ * plus tôt, fuient avant la collision et boostent à bon escient. Ils gardent de petites imperfections (cap qui bave,
+ * distraction) pour rester battables. Un bot lit `e.ia.niv` (sinon `w.niveau`, sinon « normal » : ancienne sauvegarde).
+ */
+export const NIVEAUX = ['normal', 'difficile', 'expert'];
+export const NIVEAU_DEFAUT = 'difficile';
+export const NIVEAUX_BOT = {
+  normal: {
+    revoirMin: 0.2, revoirPlage: 0.25,   // s entre deux revues de cible
+    vue: 1,              // portée de détection (proies, aliments) : multiplicateur du rayon
+    ratioAttaque: 1.25,  // taille relative à partir de laquelle il coupe la route d'un rival
+    devance: 0,          // 0 = point fixe 4,5 unités devant la tête ; sinon part de la distance où il vise (interception)
+    attaque: 0.55,       // chance d'attaquer quand une proie est à portée (à chaque revue)
+    coilMin: 150, coilRatio: 0.65,       // encerclement : sa taille minimale, taille de la proie / la sienne
+    fuite: 1,            // rayon de sécurité autour des corps et des grosses têtes
+    fuiteDir: 0,         // 1 = il fuit aussi avant la collision (direction de la tête adverse)
+    boostFuite: 0.62, boostMarge: 15,    // danger et marge de taille (au-dessus de boostMin) pour booster en fuyant
+    aliments: 45,        // aliments examinés à chaque revue
+    festin: 3.6,         // poids des restes d'une saucisse
+    bruit: 0,            // écart de cap aléatoire (± rad)
+    distrait: 0,         // chance de continuer tout droit à une revue
+  },
+  difficile: {
+    revoirMin: 0.12, revoirPlage: 0.16, vue: 1.5, ratioAttaque: 1.18, devance: 0.7, attaque: 0.8,
+    coilMin: 90, coilRatio: 0.72, fuite: 1.15, fuiteDir: 1, boostFuite: 0.6, boostMarge: 18,
+    aliments: 90, festin: 5, bruit: 0.1, distrait: 0.025,
+  },
+  expert: {
+    revoirMin: 0.07, revoirPlage: 0.1, vue: 1.7, ratioAttaque: 1.1, devance: 1.15, attaque: 1,
+    coilMin: 70, coilRatio: 0.8, fuite: 1.3, fuiteDir: 1, boostFuite: 0.55, boostMarge: 25,
+    aliments: 110, festin: 6, bruit: 0.04, distrait: 0.008,
+  },
+};
+const paramsBot = (w, e) => NIVEAUX_BOT[(e.ia && e.ia.niv) || w.niveau] || NIVEAUX_BOT.normal;
+
 /** Champ de vision sur téléphone (unités visibles sur le plus petit côté) : s'élargit en douceur quand on grandit. */
 export const VUE = { min: 17, max: 32 };
 export function champVue(cm) {
@@ -264,7 +301,7 @@ function apparaitre(w, e, depart = false, tailleInit = REGLAGES.depart) {
 /**
  * Nouveau monde Slither.io.
  * persos : [{ pid, nom, couleur }] ; bots : nombre de bots (15 par défaut).
- * opts : { but (cm, 0 = sans limite), temps (min, 0 = aucune), hasard (tests) }.
+ * opts : { but (cm, 0 = sans limite), temps (min, 0 = aucune), niveau (des bots : « normal », « difficile », « expert »), hasard (tests) }.
  */
 export function creerMonde(persos, bots = BOTS_DEFAUT, opts = {}) {
   const nBots = Math.max(0, Math.min(BOTS_MAX, Math.floor(Number(bots) || 0)));
@@ -280,6 +317,7 @@ export function creerMonde(persos, bots = BOTS_DEFAUT, opts = {}) {
     t: 0, acc: 0, goAt: null,
     but: BUTS.includes(opts.but) ? opts.but : 0,
     temps: TEMPS.includes(opts.temps) ? opts.temps : 0,
+    niveau: NIVEAUX.includes(opts.niveau) ? opts.niveau : NIVEAU_DEFAUT,
     e: [], f: [], proies: [], fid: 0, fjv: 0, fjb: 0, fjr: [],
     ev: [], evn: 0,
     seed: Math.floor((opts.hasard || Math.random)() * 1e9) || 1,
@@ -291,7 +329,7 @@ export function creerMonde(persos, bots = BOTS_DEFAUT, opts = {}) {
       ang: 0, cibleAng: 0, boost: false, mietteAcc: 0,
       vivant: false, mort: 0, inv: 0, absent: false,
       pts: [],
-      ia: p.bot ? { revoir: 0, errAng: 0, boost: false } : null,
+      ia: p.bot ? { revoir: 0, errAng: 0, boost: false, niv: w.niveau } : null,
     });
   });
   // Tailles variées pour les bots au départ (toujours bien sous l'objectif si un objectif est fixé).
@@ -358,15 +396,16 @@ function eliminer(w, e, par, comment) {
 
 // ---------------- IA des bots (15+ bots : évitement, coupure de route, encerclement, proies) ----------------
 function piloteBot(w, e, dt) {
-  const ia = e.ia;
+  const ia = e.ia, P = paramsBot(w, e);
   const hx = e.pts[0][0], hy = e.pts[0][1];
   const r = rayonDe(e.taille);
+  const vue2 = P.vue * P.vue;
   ia.revoir -= dt;
 
   // 1. Évitement prioritaire des autres corps + détection d'opportunités (couper la route / encercler).
   let dangerX = 0, dangerY = 0, dangerMax = 0;
   let proieX = 0, proieY = 0, proieD = Infinity, proieBoost = false;
-  const seuil = 9.5 + r * 3.2;
+  const seuil = (9.5 + r * 3.2) * P.fuite;
   const seuil2 = seuil * seuil;
   for (const o of w.e) {
     if (o === e || !o.vivant || !o.pts.length) continue;
@@ -374,14 +413,15 @@ function piloteBot(w, e, dt) {
     const hd2 = hdx * hdx + hdy * hdy;
 
     // Opportunité offensive si rival non invulnérable proche :
-    if (o.inv <= 0 && hd2 < 260) {
-      if (e.taille > o.taille * 1.25 && !o.boost && hd2 < proieD) {
-        // Charge frontale ou interception devant son nez pour le couper.
+    if (o.inv <= 0 && hd2 < 260 * vue2) {
+      if (e.taille > o.taille * P.ratioAttaque && !o.boost && hd2 < proieD) {
+        // Charge frontale ou interception devant son nez pour le couper (niveaux élevés : là où sera sa tête à notre arrivée).
         proieD = hd2;
-        proieX = hdx + Math.cos(o.ang) * 4.5;
-        proieY = hdy + Math.sin(o.ang) * 4.5;
+        const avance = P.devance > 0 ? Math.max(3, Math.min(12, Math.sqrt(hd2) * P.devance)) : 4.5;
+        proieX = hdx + Math.cos(o.ang) * avance;
+        proieY = hdy + Math.sin(o.ang) * avance;
         proieBoost = hd2 < 140;
-      } else if (e.taille >= 150 && o.taille < e.taille * 0.65 && hd2 > 20 && hd2 < proieD) {
+      } else if (e.taille >= P.coilMin && o.taille < e.taille * P.coilRatio && hd2 > 20 && hd2 < proieD) {
         // Encerclement (coiling) autour d'une petite saucisse : tangente autour d'elle.
         const ang = Math.atan2(hdy, hdx) + 0.65;
         proieD = hd2;
@@ -396,6 +436,19 @@ function piloteBot(w, e, dt) {
       dangerX -= (hdx / d) * p * 1.6;
       dangerY -= (hdy / d) * p * 1.6;
       if (p > dangerMax) dangerMax = p;
+    }
+    // Niveaux élevés : une grosse tête qui fonce droit sur nous est fuie avant d'être dans le rayon de sécurité.
+    if (P.fuiteDir && hd2 < seuil2 * 2.2 && hd2 >= seuil2 && o.inv <= 0 && (o.taille >= e.taille * 0.92 || o.boost)) {
+      const d = Math.sqrt(hd2);
+      const vers = -(Math.cos(o.ang) * hdx + Math.sin(o.ang) * hdy) / d;   // 1 = elle va droit sur nous
+      if (vers > 0.6) {
+        const p = ((seuil * 1.48 - d) / (seuil * 1.48)) * vers * 0.9;
+        if (p > 0) {
+          dangerX -= (hdx / d) * p * 1.6;
+          dangerY -= (hdy / d) * p * 1.6;
+          if (p > dangerMax) dangerMax = p;
+        }
+      }
     }
     // Corps adverse (échantillonné pour rester rapide avec 15-20 bots).
     const pas = o.pts.length > 24 ? 3 : 2;
@@ -415,41 +468,47 @@ function piloteBot(w, e, dt) {
 
   if (dangerMax > 0.28) {
     ia.errAng = Math.atan2(dangerY, dangerX);
-    ia.boost = dangerMax > 0.62 && e.taille > REGLAGES.boostMin + 15;
+    ia.boost = dangerMax > P.boostFuite && e.taille > REGLAGES.boostMin + P.boostMarge;
     return { ang: ia.errAng, boost: ia.boost };
   }
 
   // 2. Recherche de festin, proies fuyantes, condiments ou manœuvre offensive.
   if (ia.revoir <= 0) {
-    ia.revoir = 0.2 + hasard(w) * 0.25;
+    ia.revoir = P.revoirMin + hasard(w) * P.revoirPlage;
+    // Petite distraction (niveaux élevés) : il file tout droit jusqu'à la prochaine revue.
+    if (P.distrait > 0 && hasard(w) < P.distrait) {
+      ia.errAng = e.ang;
+      ia.boost = false;
+      return { ang: ia.errAng, boost: false };
+    }
     let bestScore = -1, bx = 0, by = 0, veutBoost = false;
 
     // Proies mobiles (très appétissantes si proches).
     for (const pr of w.proies) {
       const dx = diffX(hx, pr.x, w.W), dy = diffY(hy, pr.y, w.H);
       const d2 = dx * dx + dy * dy;
-      if (d2 > 600) continue;
+      if (d2 > 600 * vue2) continue;
       const sc = (pr.v * 3.0) / (Math.sqrt(d2) + 2);
       if (sc > bestScore) { bestScore = sc; bx = dx; by = dy; veutBoost = d2 < 220 && e.taille > REGLAGES.boostMin + 25; }
     }
 
-    // Échantillonne jusqu'à 45 aliments (condiments, festins, miettes).
+    // Échantillonne des aliments (condiments, festins, miettes).
     const len = w.f.length;
-    const step = len > 45 ? Math.floor(len / 45) : 1;
+    const step = len > P.aliments ? Math.floor(len / P.aliments) : 1;
     const start = Math.floor(hasard(w) * step);
     for (let i = start; i < len; i += step) {
       const f = w.f[i];
       const dx = diffX(hx, f.x, w.W), dy = diffY(hy, f.y, w.H);
       const d2 = dx * dx + dy * dy;
-      if (d2 > 1400) continue;
-      const sc = (f.k === 7 ? f.v * 3.6 : f.v) / (Math.sqrt(d2) + 2.5);
+      if (d2 > 1400 * vue2) continue;
+      const sc = (f.k === 7 ? f.v * P.festin : f.v) / (Math.sqrt(d2) + 2.5);
       if (sc > bestScore) {
         bestScore = sc; bx = dx; by = dy;
         veutBoost = f.k === 7 && e.taille > REGLAGES.boostMin + 20 && sc > 0.45;
       }
     }
 
-    if (proieD < 200 && hasard(w) < 0.55) {
+    if (proieD < 200 * vue2 && hasard(w) < P.attaque) {
       ia.errAng = Math.atan2(proieY, proieX);
       ia.boost = proieBoost && e.taille > REGLAGES.boostMin + 25;
     } else if (bestScore > 0) {
@@ -459,6 +518,8 @@ function piloteBot(w, e, dt) {
       ia.errAng = e.ang + (hasard(w) - 0.5) * 1.4;
       ia.boost = false;
     }
+    // Imprécision voulue (niveaux élevés) : le cap n'est jamais parfait.
+    if (P.bruit > 0) ia.errAng += (hasard(w) - 0.5) * 2 * P.bruit;
   }
   return { ang: ia.errAng, boost: ia.boost };
 }

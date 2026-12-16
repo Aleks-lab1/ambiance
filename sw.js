@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = 'ee6bfe42af';
+const VERSION = '7c1f64921b';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-877104524e';
@@ -28,7 +28,7 @@ const ASSETS = {
   "./js/common.js": "4275e6929e28256e",
   "./js/config.js": "fcb0ef8f5fb2c6c0",
   "./js/conquete-art.js": "8e1f2a66b7d5ede2",
-  "./js/conquete-core.js": "20f42698d8ecf915",
+  "./js/conquete-core.js": "aae6073f3edcc61d",
   "./js/css.js": "4a246cfe212ebe24",
   "./js/data/action.js": "d902c2ef673ac572",
   "./js/data/anagrammes.js": "5c83de79c3496a8a",
@@ -122,7 +122,7 @@ const ASSETS = {
   "./js/online/bonmot.js": "47fd3fb5e5652bab",
   "./js/online/cartes.js": "1636a2c7bbbc61d1",
   "./js/online/catalogue.js": "2bc2e459fec94d94",
-  "./js/online/conquete.js": "92c4869f0dff0074",
+  "./js/online/conquete.js": "9d3f7d3a424293fa",
   "./js/online/course.js": "8e9da46d0a16c507",
   "./js/online/dessin.js": "4c312c7c2cffed13",
   "./js/online/diep.js": "2feeecf53f21e967",
@@ -146,7 +146,7 @@ const ASSETS = {
   "./js/online/relay.js": "a3c4d0cab5f9f189",
   "./js/online/room.js": "d65845f057a03299",
   "./js/online/save.js": "9895c36e88684304",
-  "./js/online/slither.js": "cdbb99ac6cdd44f8",
+  "./js/online/slither.js": "a72a262ddb4238e7",
   "./js/online/soiree.js": "409408d44cc42854",
   "./js/online/telephone.js": "e4bd942591f6dcff",
   "./js/online/tour.js": "351b603b86d45d8c",
@@ -195,7 +195,7 @@ const ASSETS = {
   "./js/sfx.js": "d27250b16342fe29",
   "./js/silent.js": "d978cd1bafa6259d",
   "./js/slither-art.js": "d2a9ed55dd300231",
-  "./js/slither-core.js": "b5212d30d858c81e",
+  "./js/slither-core.js": "856a2172679c1f37",
   "./js/slither-menu.js": "bf969fb95946cfdf",
   "./js/sortable.js": "799fb7cf7b60bb01",
   "./js/store.js": "be89d60e533ce16d",

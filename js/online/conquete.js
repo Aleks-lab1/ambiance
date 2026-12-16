@@ -18,7 +18,7 @@ import { alerteDanger } from './alerte.js';
 import { podium } from '../podium.js';
 import { activePids, addScore, oups, playerOf, TV_PID, tvSay } from './kit.js';
 import { REGLAGES, BUTS, TEMPS, BOTS_MAX, creerMonde, champVue, casesDe, VUE, ajouterPerso, pas, part, classement, changements, carteEntiere,
-  positions, carteDistante, couleurHex, rejouerMaintenant, menace } from '../conquete-core.js';
+  positions, carteDistante, couleurHex, rejouerMaintenant, menace, NIVEAUX, NIVEAU_DEFAUT } from '../conquete-core.js';
 import { creerCarte } from '../conquete-art.js';
 import { nettoyerPerso } from '../perso.js';
 import { manette } from './manette.js';
@@ -81,18 +81,21 @@ function envoyer(room, s, api) {
   }
 }
 
+const NIVEAU_LIB = { normal: 'Normal', difficile: 'Difficile', expert: 'Expert' };
+
 export const conqueteOnline = {
   id: 'conquete', name: 'Paper.io', short: 'Prends le plus de terrain : ferme des boucles, coupe la traînée des autres !', emoji: '🗺️',
   // tele : pensé pour la télé (groupe « Spécial télé » dans le salon du TV Mode), mais jouable aussi en ligne sans télé.
   minPlayers: 1, tele: true,
-  defaults: { but: 40, temps: 0, bots: 0 },
+  defaults: { but: 40, temps: 0, bots: 0, niveau: NIVEAU_DEFAUT },
   settingsForm: (st, set) => h('div', { class: 'col' },
     h('label', { class: 'field' }, 'Pour gagner : la part de la carte', seg(BUTS.map((n) => ({ value: n, label: `${n} %` })), st.but, (v) => set({ but: v }))),
     h('label', { class: 'field' }, 'Limite de temps', seg(TEMPS.map((n) => ({ value: n, label: n ? `${n} min` : 'Aucune' })), st.temps, (v) => set({ temps: v }))),
-    h('label', { class: 'field' }, 'Bots (personnages de l\'ordinateur)', seg(Array.from({ length: BOTS_MAX + 1 }, (_, n) => ({ value: n, label: n ? String(n) : 'Aucun' })), st.bots, (v) => set({ bots: v })))),
+    h('label', { class: 'field' }, 'Bots (personnages de l\'ordinateur)', seg(Array.from({ length: BOTS_MAX + 1 }, (_, n) => ({ value: n, label: n ? String(n) : 'Aucun' })), st.bots, (v) => set({ bots: v }))),
+    h('label', { class: 'field' }, 'Niveau des bots', seg(NIVEAUX.map((n) => ({ value: n, label: NIVEAU_LIB[n] })), NIVEAUX.includes(st.niveau) ? st.niveau : NIVEAU_DEFAUT, (v) => set({ niveau: v })))),
 
   init(room, st) {
-    const opts = { but: BUTS.includes(st.but) ? st.but : 40, temps: TEMPS.includes(st.temps) ? st.temps : 0 };
+    const opts = { but: BUTS.includes(st.but) ? st.but : 40, temps: TEMPS.includes(st.temps) ? st.temps : 0, niveau: NIVEAUX.includes(st.niveau) ? st.niveau : NIVEAU_DEFAUT };
     const bots = Math.max(0, Math.min(BOTS_MAX, Math.floor(Number(st.bots) || 0)));
     const w = creerMonde(persosDe(room), bots, opts);
     w.goAt = null;

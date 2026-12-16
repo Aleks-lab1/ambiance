@@ -4,7 +4,8 @@
 // joueur parti qui ne revient pas, corps qui se poussent, robots qui prennent du terrain, partie reprise d'une sauvegarde
 // (JSON) qui continue à l'identique, copie de la carte chez un téléphone (cases changées, toute la carte, trou = « sync »).
 import { champVue, casesDe, creerMonde, pas, part, classement, tailleCarte, caseEn, centreX, centreY, changements, carteEntiere, positions,
-  carteDistante, couleursTerritoires, largeurMonde, hauteurMonde, REGLAGES, PALETTE, ZONE, rejouerMaintenant, menace, DANGER } from '../../js/conquete-core.js';
+  carteDistante, couleursTerritoires, largeurMonde, hauteurMonde, REGLAGES, PALETTE, ZONE, rejouerMaintenant, menace, DANGER,
+  NIVEAUX, NIVEAU_DEFAUT, NIVEAUX_BOT } from '../../js/conquete-core.js';
 import { check, run } from '../lib/check.cjs';
 
 run(async () => {
@@ -222,4 +223,44 @@ run(async () => {
   for (let i = 0; i < 30 * 60; i++) { pas(w1, P, cmd); pas(w2, P, cmd); }
   check(w1.own.join() === w2.own.join() && JSON.stringify(positions(w1)) === JSON.stringify(positions(w2)) && comptesJustes(w1),
     'partie reprise d\'une sauvegarde : le hasard est dans le monde, elle continue pareil');
+
+  // ---- Niveau des robots (plan jeux .io, lot 2.1) ----
+  check(NIVEAUX.join() === 'normal,difficile,expert' && NIVEAU_DEFAUT === 'difficile' && NIVEAUX_BOT.normal.vitesse === REGLAGES.bot,
+    'niveaux des robots : normal, difficile, expert ; difficile par défaut ; « normal » garde la vitesse d\'avant (0,9)');
+  check(creerMonde([], 2).niveau === 'difficile' && creerMonde([], 2, { niveau: 'expert' }).niveau === 'expert' && creerMonde([], 2, { niveau: 'nul' }).niveau === 'difficile',
+    'niveau du monde : difficile par défaut, expert accepté, valeur inconnue = difficile');
+  const wn = creerMonde([], 3, { niveau: 'expert', hasard });
+  check(wn.e.every((e) => e.ia.niv === 'expert') && JSON.parse(JSON.stringify(wn)).niveau === 'expert', 'chaque robot garde son niveau (monde sauvegardable)');
+  // Une ancienne sauvegarde (sans niveau) se joue comme « normal » : exactement la même partie.
+  {
+    const a1 = creerMonde([], 4, { niveau: 'normal', hasard: () => 0.42 });
+    const a2 = JSON.parse(JSON.stringify(a1));
+    delete a2.niveau; for (const e of a2.e) if (e.ia) delete e.ia.niv;
+    for (let i = 0; i < 60 * 40; i++) { pas(a1, P, cmd); pas(a2, P, cmd); }
+    check(JSON.stringify(a1.own) === JSON.stringify(a2.own) && JSON.stringify(positions(a1)) === JSON.stringify(positions(a2)),
+      'ancienne sauvegarde sans niveau : les robots jouent comme « normal » (même partie)');
+  }
+  // Duel : dans la même carte, la moitié des robots à un niveau, l'autre moitié à l'autre (niveaux échangés d'une partie à l'autre).
+  const duel = (A, B, graines, secondes) => {
+    const T = { [A]: { p: 0, n: 0, morts: 0 }, [B]: { p: 0, n: 0, morts: 0 } };
+    for (const gr of graines) for (const swap of [0, 1]) {
+      const w = creerMonde([], 6, { hasard: () => gr, niveau: 'normal' });
+      w.e.forEach((e, i) => { e.ia.niv = (i + swap) % 2 === 0 ? A : B; });
+      for (let i = 0; i < 60 * secondes; i++) {
+        pas(w, P, () => ({ x: 0, y: 0 }));
+        if (i % 300 === 299) for (const e of w.e) { const t = T[e.ia.niv]; t.p += part(w, e); t.n++; }
+      }
+      for (const e of w.e) T[e.ia.niv].morts += e.morts;
+    }
+    return { [A]: T[A].p / T[A].n, [B]: T[B].p / T[B].n, mortsA: T[A].morts, mortsB: T[B].morts };
+  };
+  const GR = [0.06, 0.17, 0.28, 0.39, 0.5, 0.61];
+  const t0 = performance.now();
+  const dN = duel('normal', 'difficile', GR, 150), dE = duel('normal', 'expert', GR, 150);
+  const msParSeconde = (performance.now() - t0) / (4 * GR.length * 150);
+  const rD = dN.difficile / dN.normal, rE = dE.expert / dE.normal;
+  check(rD >= 1.2 && rD < 4, 'robots difficiles : au moins 20 % de terrain en plus que les « normal » dans la même carte', { normal: dN.normal, difficile: dN.difficile, rapport: rD });
+  check(rE >= 1.3 && rE < 4, 'robots experts : au moins 30 % de terrain en plus que les « normal », sans être imbattables (< 4 ×)', { normal: dE.normal, expert: dE.expert, rapport: rE });
+  check(rE > rD, 'expert meilleur que difficile (même mesure)', { difficile: rD, expert: rE });
+  check(msParSeconde < 15, 'les robots ne coûtent presque rien au téléphone de l\'hôte (< 15 ms par seconde simulée)', msParSeconde);
 });

@@ -43,6 +43,11 @@ run(async () => {
   await host.locator('.sl-menu').getByRole('button', { name: 'Options' }).click();
   await W(host, 300);
   check(/Bots sur la nappe/.test(await host.locator('.modal').innerText()), 'chef : Options = réglages du jeu');
+  check(/Niveau des bots/.test(await host.locator('.modal').innerText()) && await host.locator('.modal [role=radio][aria-checked=true]', { hasText: 'Difficile' }).count() === 1,
+    'chef : « Niveau des bots » proposé, Difficile coché par défaut');
+  await host.locator('.modal').getByRole('radio', { name: 'Expert', exact: true }).click();
+  await W(host, 200);
+  check(await host.locator('.modal [role=radio][aria-checked=true]', { hasText: 'Expert' }).count() === 1, 'chef : le niveau Expert se coche');
   await host.locator('.modal').getByRole('button', { name: 'Fermer' }).click();
   await W(host, 300);
 

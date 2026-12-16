@@ -22,6 +22,8 @@ run(async () => {
   await W(400);
   const txt0 = await t.txt();
   const nbEnt = await t.get(() => window.__tv.s.world.e.length);
+  const niv0 = await t.get(() => ({ monde: window.__tv.s.world.niveau, bots: window.__tv.s.world.e.filter((e) => e.bot).every((e) => e.ia.niv === 'difficile') }));
+  check(niv0.monde === 'difficile' && niv0.bots, 'télé : les bots sont « difficile » par défaut', niv0);
   check(/Mode sans limite/.test(txt0) && nbEnt === 18 && await t.page.locator('.cq-tv-liste li').count() <= 11,
     'télé : mode sans limite + 15 bots par défaut (18 saucisses), classement compact', { nbEnt, txt0 });
   check((await t.get(() => window.__tv.s.phase)) === 'ready', 'télé : compte à rebours avant de partir');

@@ -17,7 +17,7 @@ import { activePids, addScore, oups, playerOf, TV_PID, tvSay } from './kit.js';
 import {
   REGLAGES, BUTS, TEMPS, BOTS_CHOIX, BOTS_DEFAUT, BOTS_MAX, VUE, champVue, tailleTxt, couleurHex,
   creerMonde, ajouterPerso, pas, classement, classementFinal, rejouerMaintenant, menace, diffX, diffY,
-  paquetMonde, nourritureEntiere, changementsNourriture, mondeDistant, BOTS_PERSO,
+  paquetMonde, nourritureEntiere, changementsNourriture, mondeDistant, BOTS_PERSO, NIVEAUX, NIVEAU_DEFAUT,
 } from '../slither-core.js';
 import { creerArene } from '../slither-art.js';
 import { nettoyerPerso } from '../perso.js';
@@ -86,17 +86,20 @@ function envoyer(room, s, api) {
   }
 }
 
+const NIVEAU_LIB = { normal: 'Normal', difficile: 'Difficile', expert: 'Expert' };
+
 export const slitherOnline = {
   id: 'slither', name: 'Slither.io', short: 'Mange tout sur la nappe pour devenir la plus longue saucisse !', emoji: '🍟',
   minPlayers: 1, tele: true,
-  defaults: { but: 0, temps: 0, bots: BOTS_DEFAUT },
+  defaults: { but: 0, temps: 0, bots: BOTS_DEFAUT, niveau: NIVEAU_DEFAUT },
   settingsForm: (st, set) => h('div', { class: 'col' },
     h('label', { class: 'field' }, 'Objectif de taille', seg(BUTS.map((n) => ({ value: n, label: n ? tailleTxt(n) : 'Sans limite' })), st.but, (v) => set({ but: v }))),
     h('label', { class: 'field' }, 'Limite de temps', seg(TEMPS.map((n) => ({ value: n, label: n ? `${n} min` : 'Aucune' })), st.temps, (v) => set({ temps: v }))),
-    h('label', { class: 'field' }, 'Bots sur la nappe', seg(BOTS_CHOIX.map((n) => ({ value: n, label: n ? String(n) : 'Aucun' })), st.bots, (v) => set({ bots: v })))),
+    h('label', { class: 'field' }, 'Bots sur la nappe', seg(BOTS_CHOIX.map((n) => ({ value: n, label: n ? String(n) : 'Aucun' })), st.bots, (v) => set({ bots: v }))),
+    h('label', { class: 'field' }, 'Niveau des bots', seg(NIVEAUX.map((n) => ({ value: n, label: NIVEAU_LIB[n] })), NIVEAUX.includes(st.niveau) ? st.niveau : NIVEAU_DEFAUT, (v) => set({ niveau: v })))),
 
   init(room, st) {
-    const opts = { but: BUTS.includes(st.but) ? st.but : 0, temps: TEMPS.includes(st.temps) ? st.temps : 0 };
+    const opts = { but: BUTS.includes(st.but) ? st.but : 0, temps: TEMPS.includes(st.temps) ? st.temps : 0, niveau: NIVEAUX.includes(st.niveau) ? st.niveau : NIVEAU_DEFAUT };
     const bots = Math.max(0, Math.min(BOTS_MAX, st.bots == null ? BOTS_DEFAUT : Math.floor(Number(st.bots) || 0)));
     const w = creerMonde(persosDe(room), bots, opts);
     w.goAt = null;

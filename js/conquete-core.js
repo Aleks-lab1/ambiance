@@ -30,6 +30,41 @@ export const TEMPS = [0, 2, 3, 5, 10];
 export const BOTS_MAX = 6;
 export const MAX_PERSOS = 20;
 
+/**
+ * Niveau des robots (plan jeux .io, lot 2.1). « normal » = l'IA d'avant, à l'identique (parties reprises, tests) ; « difficile »
+ * (par défaut) et « expert » vont plus vite, réagissent plus tôt, font de plus grandes boucles choisies pour leur gain, coupent
+ * plus souvent les traînées voisines et rentrent à temps quand un adversaire approche. Ils gardent de petites imperfections
+ * (trajectoire qui tremble, rare hésitation chez eux) pour rester battables. Un robot lit `e.ia.niv` (sinon `w.niveau`, sinon
+ * « normal » : ancienne sauvegarde).
+ */
+export const NIVEAUX = ['normal', 'difficile', 'expert'];
+export const NIVEAU_DEFAUT = 'difficile';
+export const NIVEAUX_BOT = {
+  normal: {
+    vitesse: REGLAGES.bot,  // part de la vitesse des joueurs
+    revoir: 0.25,           // s entre deux revues de la situation
+    ampleur: 1,             // taille des boucles (×)
+    traineMax: 70,          // cases de traînée au-delà desquelles il rentre
+    essais: 1,              // plans de boucle comparés (le meilleur gain par distance est gardé)
+    chasseProba: 0.3, chasseRayon: 4.5, chasseTraine: 4,   // couper la traînée d'un autre : chance, portée, traînée à lui au plus
+    dangerMoi: 6, dangerTraine: 4.5,   // un adversaire à moins de ça de lui / de sa traînée : il rentre
+    retour: 0,              // > 0 : il compare aussi avec le chemin du retour (un adversaire qui l'atteindrait avant lui)
+    tremble: 0,             // écart de trajectoire aléatoire (± rad)
+    hesite: 0,              // chance de rester sur place 0,4 s chez lui à une revue
+  },
+  difficile: {
+    vitesse: 0.95, revoir: 0.15, ampleur: 1.3, traineMax: 85, essais: 3,
+    chasseProba: 0.55, chasseRayon: 6.5, chasseTraine: 10, dangerMoi: 7.5, dangerTraine: 6,
+    retour: 0, tremble: 0.05, hesite: 0.01,
+  },
+  expert: {
+    vitesse: 1, revoir: 0.1, ampleur: 1.6, traineMax: 100, essais: 6,
+    chasseProba: 0.8, chasseRayon: 8.5, chasseTraine: 16, dangerMoi: 9, dangerTraine: 7.5,
+    retour: 0.9, tremble: 0.08, hesite: 0.02,
+  },
+};
+const paramsBot = (w, e) => NIVEAUX_BOT[(e.ia && e.ia.niv) || w.niveau] || NIVEAUX_BOT.normal;
+
 /** Couleurs des territoires : celles des personnages, dans l'ordre où on les prend (les plus différentes d'abord). Pas de
  * blanc, beige ni gris clair : on ne les verrait pas sur la carte claire. */
 export const PALETTE = ['rouge', 'ciel', 'jaune', 'vert', 'violet', 'orange', 'rose', 'turquoise', 'bleu', 'sapin', 'fuchsia',
@@ -119,7 +154,7 @@ const NOMS_BOTS = ['Bip', 'Zorg', 'Pixel', 'Turbo', 'Gizmo', 'Blip'];
 
 /**
  * Nouveau monde. persos : [{ pid, nom, couleur (id de couleur du personnage) }] (joueurs), bots : nombre de bots.
- * opts : { but (%), temps (min, 0 = sans limite), hasard (fonction 0…1, tests) }.
+ * opts : { but (%), temps (min, 0 = sans limite), niveau (des robots : « normal », « difficile », « expert »), hasard (fonction 0…1, tests) }.
  */
 export function creerMonde(persos, bots = 0, opts = {}) {
   const liste = persos.slice(0, MAX_PERSOS).map((p) => ({ pid: p.pid, nom: p.nom, couleur: p.couleur, bot: false }));
@@ -130,11 +165,12 @@ export function creerMonde(persos, bots = 0, opts = {}) {
     W, H, own: new Array(W * H).fill(0), tr: new Array(W * H).fill(0),
     jv: 0, jb: 0, jr: [], t: 0, acc: 0, goAt: null, fin: null, gagnant: -1,
     but: BUTS.includes(opts.but) ? opts.but : 40, temps: TEMPS.includes(opts.temps) ? opts.temps : 0,
+    niveau: NIVEAUX.includes(opts.niveau) ? opts.niveau : NIVEAU_DEFAUT,
     e: [], ev: [], evn: 0, seed: Math.floor((opts.hasard || Math.random)() * 1e9) || 1,
   };
   liste.forEach((p, k) => {
     w.e.push({ k, pid: p.pid, bot: p.bot, nom: p.nom, couleur: terr[k], x: 0, y: 0, sens: 1, mv: 0, vivant: false, mort: 0,
-      cell: -1, trail: [], cnt: 0, morts: 0, prises: 0, record: 0, ia: p.bot ? { mode: 'base', pts: null, etape: 0, cible: null, revoir: 0 } : null });
+      cell: -1, trail: [], cnt: 0, morts: 0, prises: 0, record: 0, ia: p.bot ? { mode: 'base', pts: null, etape: 0, cible: null, revoir: 0, niv: w.niveau, err: 0, pause: 0 } : null });
   });
   for (const e of w.e) apparaitre(w, e);
   return w;
@@ -311,7 +347,7 @@ export function pas(w, dt, cmd, go = true) {
     let m = Math.hypot(x, y);
     if (m > 1) { x /= m; y /= m; m = 1; }
     if (m <= REGLAGES.zoneMorte) { e.mv = 0; continue; }
-    const f = (REGLAGES.lent + (1 - REGLAGES.lent) * Math.min(1, (m - REGLAGES.zoneMorte) / 0.5)) * (e.bot ? REGLAGES.bot : 1);
+    const f = (REGLAGES.lent + (1 - REGLAGES.lent) * Math.min(1, (m - REGLAGES.zoneMorte) / 0.5)) * (e.bot ? paramsBot(w, e).vitesse : 1);
     const v = V * f * dt / m;
     e.mv = f;
     if (Math.abs(x) > 0.15) e.sens = x < 0 ? -1 : 1;
@@ -409,8 +445,28 @@ function plusProcheAMoi(w, e) {
   }
   return best;
 }
-/** Plan d'une boucle : une case juste hors de son territoire (parmi les plus proches), puis vers l'extérieur. */
-function planBoucle(w, e) {
+/** Gain estimé d'une boucle p0 → p1 → p2 (et retour) : cases du triangle qui ne sont pas encore à lui (celles d'un autre comptent plus). */
+function gainBoucle(w, e, a, b, c) {
+  const k1 = e.k + 1;
+  const x0 = Math.min(a.x, b.x, c.x), x1 = Math.max(a.x, b.x, c.x), y0 = Math.min(a.y, b.y, c.y), y1 = Math.max(a.y, b.y, c.y);
+  let g = 0;
+  for (let y = y0; y <= y1; y += 1.5) {
+    for (let x = x0; x <= x1; x += R3) {
+      const d1 = (x - b.x) * (a.y - b.y) - (a.x - b.x) * (y - b.y);
+      const d2 = (x - c.x) * (b.y - c.y) - (b.x - c.x) * (y - c.y);
+      const d3 = (x - a.x) * (c.y - a.y) - (c.x - a.x) * (y - a.y);
+      if ((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0)) continue;   // hors du triangle
+      const i = caseEn(w.W, w.H, x, y);
+      if (i < 0) continue;
+      const o = w.own[i];
+      if (o !== k1) g += o ? 1.5 : 1;
+    }
+  }
+  return g;
+}
+/** Plan d'une boucle : une case juste hors de son territoire (parmi les plus proches), puis vers l'extérieur. Aux niveaux
+ *  élevés, plusieurs plans sont tirés et on garde celui qui rapporte le plus par case parcourue. */
+function planBoucle(w, e, P) {
   const k1 = e.k + 1, { W, H } = w;
   let sx = 0, sy = 0, n = 0;
   const bords = [];
@@ -425,38 +481,54 @@ function planBoucle(w, e) {
   const cx = sx / n, cy = sy / n;
   const Wm = largeurMonde(W), Hm = hauteurMonde(H);
   const dans = (p) => p.x > 1.5 && p.x < Wm - 1.5 && p.y > 1.5 && p.y < Hm - 1.5;
-  for (let essai = 0; essai < 6; essai++) {
-    const a = Math.atan2(p0.y - cy, p0.x - cx) + (hasard(w) - 0.5) * (1.2 + essai * 0.6);
-    const d = (4 + hasard(w) * 9) * R3, l = (6 + hasard(w) * 10) * R3, s = hasard(w) < 0.5 ? -1 : 1;
+  let meilleur = null, meilleurGain = -1, valides = 0;
+  const essaisMax = P.essais > 1 ? 6 + P.essais * 3 : 6;
+  for (let essai = 0; essai < essaisMax && valides < P.essais; essai++) {
+    const a = Math.atan2(p0.y - cy, p0.x - cx) + (hasard(w) - 0.5) * (1.2 + Math.min(essai, 5) * 0.6);
+    const d = (4 + hasard(w) * 9) * R3 * P.ampleur, l = (6 + hasard(w) * 10) * R3 * P.ampleur, s = hasard(w) < 0.5 ? -1 : 1;
     const p1 = { x: p0.x + Math.cos(a) * d, y: p0.y + Math.sin(a) * d };
     const p2 = { x: p1.x + Math.cos(a + s * Math.PI / 2) * l, y: p1.y + Math.sin(a + s * Math.PI / 2) * l };
-    if (dans(p1) && dans(p2)) return [p0, p1, p2];
+    if (!dans(p1) || !dans(p2)) continue;
+    const plan = [p0, p1, p2];
+    if (P.essais <= 1) return plan;
+    valides++;
+    const gain = gainBoucle(w, e, p0, p1, p2) / (d + l + Math.hypot(p2.x - p0.x, p2.y - p0.y));
+    if (gain > meilleurGain) { meilleurGain = gain; meilleur = plan; }
   }
-  return null;
+  return meilleur;
 }
 const CMD = { x: 0, y: 0 };
 function piloteBot(w, e, dt) {
-  const ia = e.ia;
+  const ia = e.ia, P = paramsBot(w, e);
   ia.revoir -= dt;
+  if (ia.pause > 0) { ia.pause -= dt; CMD.x = 0; CMD.y = 0; return CMD; }
   const dehors = e.trail.length > 0;
   if (ia.revoir <= 0) {
-    ia.revoir = 0.25;
-    let danger = false, proie = -1, dp = 4.5, pres = false;
+    ia.revoir = P.revoir;
+    // Petite hésitation chez lui (niveaux élevés) : il reste un instant sur place.
+    if (!dehors && P.hesite > 0 && hasard(w) < P.hesite) { ia.pause = 0.4; CMD.x = 0; CMD.y = 0; return CMD; }
+    let danger = false, proie = -1, dp = P.chasseRayon, pres = false;
+    // Expert : la distance du chemin du retour au territoire ; un adversaire plus près de sa traînée que ça est un danger.
+    let rayonTraine = P.dangerTraine;
+    if (P.retour > 0 && dehors) {
+      const ic = plusProcheAMoi(w, e);
+      if (ic >= 0) { versCase(w, ic); rayonTraine = Math.min(12, Math.max(rayonTraine, Math.hypot(PT.x - e.x, PT.y - e.y) * P.retour)); }
+    }
     for (const o of w.e) {
       if (o === e || !o.vivant) continue;
       if (Math.hypot(o.x - e.x, o.y - e.y) < 4) pres = true;
       // Danger : un autre près de moi ou de ma traînée.
       if (dehors) {
-        if (Math.hypot(o.x - e.x, o.y - e.y) < 6) danger = true;
-        for (let n = 0; n < e.trail.length && !danger; n += 2) { versCase(w, e.trail[n]); if (Math.hypot(o.x - PT.x, o.y - PT.y) < 4.5) danger = true; }
+        if (Math.hypot(o.x - e.x, o.y - e.y) < P.dangerMoi) danger = true;
+        for (let n = 0; n < e.trail.length && !danger; n += 2) { versCase(w, e.trail[n]); if (Math.hypot(o.x - PT.x, o.y - PT.y) < rayonTraine) danger = true; }
       }
       // Une traînée à couper tout près (seulement si la mienne est courte).
-      if (e.trail.length < 4) for (let n = 0; n < o.trail.length; n += 2) { versCase(w, o.trail[n]); const d = Math.hypot(PT.x - e.x, PT.y - e.y); if (d < dp) { dp = d; proie = o.trail[n]; } }
+      if (e.trail.length < P.chasseTraine) for (let n = 0; n < o.trail.length; n += 2) { versCase(w, o.trail[n]); const d = Math.hypot(PT.x - e.x, PT.y - e.y); if (d < dp) { dp = d; proie = o.trail[n]; } }
     }
-    // Il ne chasse pas à chaque fois (sinon les bots passent leur temps à couper les traînées des joueurs).
-    if (proie >= 0 && (ia.mode === 'chasse' || hasard(w) < 0.3)) { ia.mode = 'chasse'; versCase(w, proie); ia.cible = { x: PT.x, y: PT.y }; }
+    // Il ne chasse pas à chaque fois (sinon les robots passent leur temps à couper les traînées des joueurs).
+    if (proie >= 0 && (ia.mode === 'chasse' || hasard(w) < P.chasseProba)) { ia.mode = 'chasse'; versCase(w, proie); ia.cible = { x: PT.x, y: PT.y }; }
     else if (ia.mode === 'chasse') ia.mode = dehors ? 'rentrer' : 'base';
-    if (ia.mode !== 'chasse' && dehors && (danger || e.trail.length > 70)) ia.mode = 'rentrer';
+    if (ia.mode !== 'chasse' && dehors && (danger || e.trail.length > P.traineMax)) ia.mode = 'rentrer';
     if (ia.mode === 'rentrer') {
       if (!dehors && w.own[e.cell] === e.k + 1) ia.mode = 'base';
       else { const i = plusProcheAMoi(w, e); if (i >= 0) { versCase(w, i); ia.cible = { x: PT.x, y: PT.y }; } }
@@ -464,9 +536,11 @@ function piloteBot(w, e, dt) {
     // Chez lui, il attend qu'il n'y ait personne tout près pour sortir.
     ia.attente = pres && ia.mode === 'base' ? (ia.attente || 0) + 0.25 : 0;
     if ((!ia.mode || ia.mode === 'base') && (!pres || ia.attente > 2)) {
-      const p = planBoucle(w, e);
+      const p = planBoucle(w, e, P);
       if (p) { ia.mode = 'aller'; ia.pts = p; ia.etape = 0; }
     }
+    // Imprécision voulue (niveaux élevés) : la trajectoire n'est jamais parfaite.
+    ia.err = P.tremble > 0 ? (hasard(w) - 0.5) * 2 * P.tremble : 0;
   }
   let cible = null;
   if (ia.mode === 'aller') {
@@ -478,6 +552,7 @@ function piloteBot(w, e, dt) {
   if (!cible) { CMD.x = 0; CMD.y = 0; return CMD; }
   const dx = cible.x - e.x, dy = cible.y - e.y, d = Math.hypot(dx, dy) || 1;
   CMD.x = dx / d; CMD.y = dy / d;
+  if (ia.err) { const c = Math.cos(ia.err), sn = Math.sin(ia.err), x = CMD.x * c - CMD.y * sn; CMD.y = CMD.x * sn + CMD.y * c; CMD.x = x; }
   return CMD;
 }
 

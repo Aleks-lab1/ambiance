@@ -7,6 +7,7 @@ import {
   REGLAGES, BOTS_DEFAUT, tailleTxt, rayonDe, longueurDe, champVue,
   wrapX, diffX, diffY, creerMonde, pas,
   paquetMonde, nourritureEntiere, changementsNourriture, mondeDistant, rejouerMaintenant, menace, DANGER,
+  NIVEAUX, NIVEAU_DEFAUT, NIVEAUX_BOT,
 } from '../../js/slither-core.js';
 
 const { check, done } = createRequire(import.meta.url)('../lib/check.cjs');
@@ -24,7 +25,7 @@ check(wDef.e.length === 16 && wDef.e.filter((e) => e.bot).length === 15 && wDef.
 
 // 3. Traversée des bords sans bord mortel (toroïdal).
 {
-  const w = creerMonde([{ pid: 'A', nom: 'Alice', couleur: 'rouge' }], 0);
+  const w = creerMonde([{ pid: 'A', nom: 'Alice', couleur: 'rouge' }], 0, { hasard: () => 0.5 });
   const a = w.e[0];
   a.inv = 0; a.ang = 0; a.pts = [[w.W - 0.3, 50], [w.W - 0.85, 50], [w.W - 1.4, 50], [w.W - 1.95, 50]];
   for (let i = 0; i < 15; i++) pas(w, REGLAGES.pas, () => ({ x: 1, y: 0, boost: false }), true);
@@ -32,9 +33,9 @@ check(wDef.e.length === 16 && wDef.e.filter((e) => e.bot).length === 15 && wDef.
     'traversée du bord droit : la saucisse ressort à gauche vivante et continue', a.pts[0]);
 
   // Fluidité de la queue : à chaque image, la queue avance en continu (jamais figée ni de saut brusque).
-  w.f.length = 0;
   const pasQueue = [];
   for (let i = 0; i < 12; i++) {
+    w.f.length = 0; w.proies.length = 0;   // rien à manger sur le chemin (la nappe se remplit au hasard : le test échouait une fois sur trois)
     const q0 = a.pts[a.pts.length - 1];
     pas(w, REGLAGES.pas, () => ({ x: 1, y: 0, boost: false }), true);
     const q1 = a.pts[a.pts.length - 1];
@@ -278,6 +279,48 @@ check(wDef.e.length === 16 && wDef.e.filter((e) => e.bot).length === 15 && wDef.
   check(menace(w, 0) === null, 'danger : invincible (vient d\'apparaître) : rien à craindre du corps des autres');
   a.inv = 0; b.pts = [[150, 60], [103, 60.1], [150, 61]]; b.vivant = false;
   check(menace(w, 0) === null && DANGER.proche < DANGER.portee, 'danger : une saucisse éliminée n\'est pas une menace');
+}
+
+// 13. Niveau des bots (plan jeux .io, lot 2.1).
+{
+  check(NIVEAUX.join() === 'normal,difficile,expert' && NIVEAU_DEFAUT === 'difficile', 'niveaux des bots : normal, difficile, expert ; difficile par défaut');
+  check(creerMonde([], 2).niveau === 'difficile' && creerMonde([], 2, { niveau: 'expert' }).niveau === 'expert' && creerMonde([], 2, { niveau: 'nul' }).niveau === 'difficile',
+    'niveau du monde : difficile par défaut, expert accepté, valeur inconnue = difficile');
+  const wn = creerMonde([], 3, { niveau: 'expert' });
+  check(wn.e.every((e) => e.ia.niv === 'expert') && JSON.parse(JSON.stringify(wn)).niveau === 'expert', 'chaque bot garde son niveau (monde sauvegardable)');
+  // Duel : dans la même nappe, un bot sur deux à un niveau, les autres à l'autre (niveaux échangés d'une partie à l'autre).
+  const duel = (A, B, graines, secondes) => {
+    const T = { [A]: { t: 0, n: 0, morts: 0 }, [B]: { t: 0, n: 0, morts: 0 } };
+    for (const gr of graines) for (const swap of [0, 1]) {
+      const w = creerMonde([], 16, { hasard: () => gr, niveau: 'normal' });
+      w.e.forEach((e, i) => { e.ia.niv = (i + swap) % 2 === 0 ? A : B; });
+      for (let i = 0; i < 60 * secondes; i++) {
+        pas(w, REGLAGES.pas, () => null, true);
+        if (i % 60 === 59) for (const e of w.e) if (e.vivant) { const t = T[e.ia.niv]; t.t += e.taille; t.n++; }
+      }
+      for (const e of w.e) T[e.ia.niv].morts += e.morts;
+    }
+    return { [A]: T[A].t / T[A].n, [B]: T[B].t / T[B].n, mortsA: T[A].morts, mortsB: T[B].morts };
+  };
+  const GR = [0.08, 0.21, 0.34, 0.47, 0.6, 0.73];
+  const t0 = performance.now();
+  const dN = duel('normal', 'difficile', GR, 150), dE = duel('normal', 'expert', GR, 150);
+  const msParSeconde = (performance.now() - t0) / (4 * GR.length * 150);
+  const rD = dN.difficile / dN.normal, rE = dE.expert / dE.normal;
+  check(rD >= 1.07 && rD < 4 && dN.mortsB <= dN.mortsA * 0.8, 'bots difficiles : plus gros (≥ 7 %) et bien moins souvent mangés (≤ 80 % des morts) que les « normal »',
+    { normal: dN.normal, difficile: dN.difficile, mortsNormal: dN.mortsA, mortsDifficile: dN.mortsB });
+  check(rE >= 1.15 && rE < 4 && dE.mortsB <= dE.mortsA * 0.65, 'bots experts : plus gros (≥ 15 %) et deux fois moins souvent mangés (≤ 65 % des morts), sans être imbattables',
+    { normal: dE.normal, expert: dE.expert, mortsNormal: dE.mortsA, mortsExpert: dE.mortsB });
+  check(rE > rD, 'expert meilleur que difficile (même mesure)', { difficile: rD, expert: rE });
+  check(msParSeconde < 25, 'les bots ne coûtent presque rien au téléphone de l\'hôte (< 25 ms par seconde simulée avec 16 saucisses)', msParSeconde);
+  check(NIVEAUX_BOT.expert.revoirMin < NIVEAUX_BOT.difficile.revoirMin && NIVEAUX_BOT.difficile.revoirMin < NIVEAUX_BOT.normal.revoirMin, 'plus le niveau est haut, plus le bot réagit vite');
+  // Une ancienne sauvegarde (sans niveau) se joue comme « normal » : exactement la même partie.
+  const a1 = creerMonde([], 8, { niveau: 'normal', hasard: () => 0.42 });
+  const a2 = JSON.parse(JSON.stringify(a1));
+  delete a2.niveau; for (const e of a2.e) if (e.ia) delete e.ia.niv;
+  for (let i = 0; i < 60 * 30; i++) { pas(a1, REGLAGES.pas, () => null); pas(a2, REGLAGES.pas, () => null); }
+  check(JSON.stringify(a1.e.map((e) => [e.taille, e.kills, e.pts[0]])) === JSON.stringify(a2.e.map((e) => [e.taille, e.kills, e.pts[0]])),
+    'ancienne sauvegarde sans niveau : les bots jouent comme « normal » (même partie)');
 }
 
 done();
