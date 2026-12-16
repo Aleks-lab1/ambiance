@@ -1140,15 +1140,24 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   `optionsPiece(cat, id)`).
   Ajouter une pièce : une case de plus dans `PLANCHES` (ou une image en grand au cadrage d'`entier.webp`), relancer.
   - **Cheveux** (38 coiffures : 22 de la 1re planche + 16 de `cheveux2.webp`, voir `joueur: 'coiffure'` plus haut ;
-    1re planche : dessins de l'utilisateur faits avec **Gemini** sur fond gris tacheté, 13-14 décembre 2026) :
-    `scripts/perso/cheveux.webp` + `cheveux-portes.webp` = ses deux planches **seulement détourées** (fond gris et halo
-    sombre rendus transparents par remplissage depuis les bords, puis ramenées de 1752 × 2336 à 1500 × 2000 ; alignées au
-    pixel près) : à refaire pareil s'il en envoie d'autres. **Une seule coiffure à la fois** (`nettoyerPerso`, `basculer`).
-    Option `teinte: 'cheveux'` de `PLANCHES` : `joueur: 'libre'` + `base` (couleur la plus présente, même noire ou grise)
-    + `cheveux: true` : la coiffure garde sa couleur dessinée (« D'origine ») tant qu'on n'en choisit pas une parmi les 25
-    (« Sa couleur », comme les habits) ; `recolorer(…, 'cheveux', base)` recolore toute la coiffure, même noire (le
-    contour reste noir par la clarté), sauf les couleurs vives d'une autre teinte (élastiques rouges). Le chauve n'a pas
-    de couleur. Cheveux sous la barbe et les chapeaux (`ORDRE`) : l'afro et les pics dépassent d'un chapeau.
+    1re planche : dessins de l'utilisateur faits avec **Gemini**) : planches **redonnées par l'utilisateur le 16
+    décembre 2026, fond transparent**, cheveux seuls alignés au pixel sur les saucisses coiffées. Leurs saucisses sont
+    des **modèles réduits de la nôtre** (vérifié en superposant le contour d'`entier.webp` : 1re planche 6,35 × 6,74,
+    un peu tassée ; 2e 4,30 × 4,41). **Les cheveux sont l'image de l'utilisateur, posée telle quelle** : aucune
+    retouche (le 15-16 décembre, des « corrections » — bords forcés en noir, rouge ajouté sous la coiffure, tête
+    redessinée dessous — ont été jugées « dégueulasses » : **ne pas recommencer**). Recalage `recaler_silhouette` de
+    `gen-pieces.py` : silhouette de la saucisse (contour, yeux, pieds) hors cheveux, haut du corps × 3, échelle commune
+    à la planche. Comme sur le dessin : la coiffure est **sous les yeux** (`derriere`), sauf les mèches qui passent
+    par-dessus les yeux sur le dessin porté (`avant` : image à part, dans `gDevant`, `meches_devant`). Si de nouvelles
+    coiffures arrivent : les demander dessinées sur `entier.webp` (ou un modèle réduit exact), fond transparent, avec la
+    version portée ; vérifier la forme de la saucisse avant de les poser. **Une seule coiffure à la fois**
+    (`nettoyerPerso`, `basculer`). Option `teinte: 'cheveux'` de `PLANCHES` : `joueur: 'libre'` + `base` (couleur la
+    plus présente, même noire ou grise) + `cheveux: true` : la coiffure garde sa couleur dessinée (« D'origine ») tant
+    qu'on n'en choisit pas une parmi les 25 (« Sa couleur », comme les habits) ; `recolorer(…, 'cheveux', base)`
+    recolore toute la coiffure, même noire (le contour reste noir par la clarté), sauf les couleurs vives d'une autre
+    teinte (élastiques rouges). Option `peau` (`CHP` : Court, Rasé, Épi) : la peau dessinée (crâne rasé, tempe, rouge du
+    corps dans l'ombre, `poidsPeau`) prend la couleur du corps ; couleur passée en « cheveux|corps » comme « coiffure ».
+    Le chauve n'a que son étoile de reflet. Cheveux sous la barbe et les chapeaux (`ORDRE`).
   - Dans `creerPerso` : `chargerPieces()` charge `perso-pieces.js` à la demande (le salon et la télé le préchargent) ;
     un personnage qui porte des pièces les pose à l'arrivée du fichier. Chaque pièce = un `<image>` SVG (dans
     `<g data-piece>`), caché le temps que son image recolorée soit prête. Pièces = groupes rigides qui suivent la tête
