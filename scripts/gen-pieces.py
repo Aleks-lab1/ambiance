@@ -444,14 +444,15 @@ def combler_tete(P, C, box, T, Fr):
     Cc = C[y0:y1, x0:x1]
     wC = (Cc[..., 0] > 0.9) & (Cc[..., 1] > 0.9) & (Cc[..., 2] > 0.9) & (Cc[..., 3] > 0.5)
     wy, _ = np.nonzero(wC[:int(Cc.shape[0] * 0.5), :])
-    ymax = int(wy.mean()) if len(wy) else Cc.shape[0] // 4
+    ymax = int(wy.max()) if len(wy) else Cc.shape[0] // 4
     yy, xx = np.mgrid[y0:y1, x0:x1]
     ey = np.clip(np.round(T[1] * yy + T[3]).astype(int), 0, Fr.shape[0] - 1)
     ex = np.clip(np.round(T[0] * xx + T[2]).astype(int), 0, Fr.shape[1] - 1)
-    chez_nous = dilate(Fr[ey, ex], 3) > 0.5
+    chez_nous = Fr[ey, ex] > 0.5
     extra = (rouge(Cc) > 0.5) & ~chez_nous & (P[y0:y1, x0:x1, 3] < 0.3)
     extra[ymax:, :] = False
     extra = dilate(extra * 1.0, 1) > 0.5
+    extra[ymax:, :] = False
     extra &= P[y0:y1, x0:x1, 3] < 0.3
     rc = np.array([int(ROUGE_CORPS[i:i + 2], 16) / 255 for i in (1, 3, 5)])
     Q = P.copy()
