@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '9dc24477b9';
+const VERSION = '6fb362e47c';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-877104524e';
@@ -85,7 +85,7 @@ const ASSETS = {
   "./js/games/couleurs.js": "7d1415034279b90b",
   "./js/games/debats.js": "800a776e41c2374e",
   "./js/games/dessin.js": "007efa567e653a01",
-  "./js/games/diep.js": "3119916c61a10a68",
+  "./js/games/diep.js": "4032e34171d22675",
   "./js/games/doigt.js": "52bdfb54891649d4",
   "./js/games/duel.js": "6dc7cb67251b9b27",
   "./js/games/enligne.js": "0988e04a15473055",
