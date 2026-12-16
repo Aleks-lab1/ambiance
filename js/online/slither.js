@@ -11,11 +11,12 @@ import { sfx, buzz } from '../sfx.js';
 import { secouer, motifVibration } from '../secousse.js';
 import { aideDebut } from './aide.js';
 import { ecranMort, dureeTxt } from './mort.js';
+import { alerteDanger } from './alerte.js';
 import { podium } from '../podium.js';
 import { activePids, addScore, oups, playerOf, TV_PID, tvSay } from './kit.js';
 import {
   REGLAGES, BUTS, TEMPS, BOTS_CHOIX, BOTS_DEFAUT, BOTS_MAX, VUE, champVue, tailleTxt, couleurHex,
-  creerMonde, ajouterPerso, pas, classement, classementFinal, rejouerMaintenant,
+  creerMonde, ajouterPerso, pas, classement, classementFinal, rejouerMaintenant, menace, diffX, diffY,
   paquetMonde, nourritureEntiere, changementsNourriture, mondeDistant, BOTS_PERSO,
 } from '../slither-core.js';
 import { creerArene } from '../slither-art.js';
@@ -294,6 +295,7 @@ export const slitherOnline = {
     root.append(m.el, spect, endBox);
 
     const mort = ecranMort(m.el, { onRejouer: () => g.send({ type: 'respawn' }) });
+    const alerte = alerteDanger(m.el);
     /** Ce que dit l'écran de mort : qui, comment, et les chiffres de la vie qui vient de finir. */
     function infoMort(v) {
       const d = v.mort;
@@ -370,7 +372,7 @@ export const slitherOnline = {
     // ---- L'arène sur téléphone / ordinateur (Online sans télé ou Local) ----
     const arene = creerArene(areneBox);
     const distante = mondeDistant();
-    let raf = 0, lastTs = 0, lastSec = null, parti = false, gidVu = null, syncAt = 0, retard = 0, miniAt = 0, detruit = false;
+    let raf = 0, lastTs = 0, lastSec = null, parti = false, gidVu = null, syncAt = 0, retard = 0, miniAt = 0, alerteAt = 0, detruit = false;
     const enLigne = () => !!view && !view.tele && view.phase !== 'end';
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => arene.resize()) : null;
     if (ro) ro.observe(areneBox);
@@ -404,6 +406,12 @@ export const slitherOnline = {
       }
       info.vue += (vueBut - info.vue) * Math.min(1, dt * 1.8);
       if (areneBox.isConnected && areneBox.clientWidth) arene.draw(w, info, dt);
+      if (ts - alerteAt > 220) {   // danger : tête plus grosse qui fonce sur moi, corps juste devant
+        alerteAt = ts;
+        const tete = moiW && moiW.vivant && moiW.pts && moiW.pts[0];
+        alerte.maj(tete && view.phase === 'jeu' ? menace(w, view.me) : null,
+          { de: tete ? { x: tete[0], y: tete[1] } : null, vue: info.vue, diff: (a, b, ax) => (ax === 'x' ? diffX(a, b, w.W) : diffY(a, b, w.H)) });
+      }
       // Grise le bouton Boost quand la saucisse est trop courte.
       if (moiW) m.bouton.classList.toggle('bloque', moiW.vivant && moiW.taille <= REGLAGES.boostMin);
     };
@@ -557,6 +565,7 @@ export const slitherOnline = {
         arene.destroy();
         aide.destroy();
         mort.destroy();
+        alerte.destroy();
         m.destroy();
         if (x || y || boost) g.send({ type: 'c', x: 0, y: 0, b: 0, q: Math.max(q + 1, Date.now()) });
       },

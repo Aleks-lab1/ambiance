@@ -4,7 +4,7 @@
 // joueur parti qui ne revient pas, corps qui se poussent, robots qui prennent du terrain, partie reprise d'une sauvegarde
 // (JSON) qui continue à l'identique, copie de la carte chez un téléphone (cases changées, toute la carte, trou = « sync »).
 import { champVue, casesDe, creerMonde, pas, part, classement, tailleCarte, caseEn, centreX, centreY, changements, carteEntiere, positions,
-  carteDistante, couleursTerritoires, largeurMonde, hauteurMonde, REGLAGES, PALETTE, ZONE, rejouerMaintenant } from '../../js/conquete-core.js';
+  carteDistante, couleursTerritoires, largeurMonde, hauteurMonde, REGLAGES, PALETTE, ZONE, rejouerMaintenant, menace, DANGER } from '../../js/conquete-core.js';
 import { check, run } from '../lib/check.cjs';
 
 run(async () => {
@@ -194,6 +194,27 @@ run(async () => {
       'rejouer tout de suite : il revient sans attendre les 3 s, sur une zone neuve, nouvelle vie à zéro');
     check(rejouerMaintenant(wm, eb) === false, 'rejouer tout de suite : refusé pour un personnage vivant');
     cmds.A = undefined; delete cmds.A;
+  }
+
+  // ---- Alerte de danger : un personnage près de MA traînée ----
+  {
+    const wd = deux();
+    const [ea, eb] = wd.e;
+    check(menace(wd, 0) === null, 'danger : sans traînée dehors, aucune menace (rien ne peut le faire perdre)');
+    cmds.A = { x: 1, y: 0 }; avance(wd, 1.0); cmds.A = { x: 0, y: 0 };
+    check(ea.trail.length > 0, 'danger : Alice est sortie, sa traînée existe', ea.trail.length);
+    const i = ea.trail[ea.trail.length - 1], r = (i / wd.W) | 0, cx = centreX(i - r * wd.W, r), cy = centreY(r);
+    eb.x = cx + 8; eb.y = cy;
+    const m1 = menace(wd, 0);
+    check(m1 && m1.k === 1 && m1.niveau === 1 && Math.abs(m1.d - 8) < 0.6, 'danger : Bob à 8 unités de sa traînée (niveau 1)', m1);
+    eb.x = cx + 3;
+    check(menace(wd, 0).niveau === 2, 'danger : Bob tout près : niveau 2');
+    eb.x = cx + DANGER.portee + 5;
+    check(menace(wd, 0) === null, 'danger : Bob loin : aucune menace');
+    eb.x = cx + 3; eb.vivant = false;
+    check(menace(wd, 0) === null, 'danger : un personnage éliminé n\'est pas une menace');
+    check(menace(wd, 1) === null, 'danger : Bob n\'a pas de traînée : aucune menace pour lui');
+    delete cmds.A;
   }
 
   // ---- Partie reprise (sauvegarde JSON) : elle continue à l'identique ----

@@ -705,6 +705,50 @@ export function pas(w, dt, cmd, go = true) {
   for (const m of morts) eliminer(w, m.e, m.par, m.comment);
 }
 
+/** Distances d'alerte (unités du monde ; vitesse normale 10,5 unités par seconde, en boost 18,8). */
+export const DANGER = { portee: 18, proche: 9 };
+
+/**
+ * Menace pour la saucisse k (aussi sur la copie d'un téléphone) :
+ * - « tete » : la tête d'une saucisse plus grosse (ou qui booste alors que k ne booste pas : elle gagnerait le
+ *   tête-à-tête) qui fonce vers elle ;
+ * - « corps » : le corps d'une autre saucisse juste devant sa tête (on va s'y écraser).
+ * Une saucisse invincible (qui vient d'apparaître) n'est pas une menace. Renvoie { type, k, x, y, d, niveau }
+ * (niveau 2 = très proche) pour la menace la plus proche, ou null.
+ */
+export function menace(w, k, portee = DANGER.portee) {
+  const moi = w.e.find((e) => e.k === k);
+  if (!moi || !moi.vivant || !moi.pts || !moi.pts.length) return null;
+  const hx = moi.pts[0][0], hy = moi.pts[0][1];
+  const cx = Math.cos(moi.ang), cy = Math.sin(moi.ang);
+  let best = null;
+  const proposer = (type, o, x, y, d, niveau = d <= DANGER.proche ? 2 : 1) => {
+    if (!best || d < best.d) best = { type, k: o.k, x, y, d, niveau };
+  };
+  for (const o of w.e) {
+    if (o.k === k || !o.vivant || !o.pts || !o.pts.length) continue;
+    // Tête qui fonce vers moi.
+    const ox = o.pts[0][0], oy = o.pts[0][1];
+    const dx = diffX(hx, ox, w.W), dy = diffY(hy, oy, w.H);     // de moi vers elle
+    const d = Math.hypot(dx, dy);
+    if (!(o.inv > 0) && d <= portee) {
+      const grosse = o.taille > moi.taille * (1 + REGLAGES.teteEgalite), boostFatal = o.boost && !moi.boost && o.taille >= moi.taille * (1 - REGLAGES.teteEgalite);
+      const vers = d > 0.01 ? -(Math.cos(o.ang) * dx + Math.sin(o.ang) * dy) / d : 1; // 1 = elle va droit sur moi
+      if ((grosse || boostFatal) && (vers > 0.35 || d <= DANGER.proche * 0.6)) proposer('tete', o, ox, oy, d);
+    }
+    // Corps devant moi : un point du corps dans le cône de ma direction.
+    if (moi.inv > 0) continue;
+    const pas = Math.max(1, Math.floor(o.pts.length / 48));
+    for (let i = 1; i < o.pts.length; i += pas) {
+      const bx = diffX(hx, o.pts[i][0], w.W), by = diffY(hy, o.pts[i][1], w.H);
+      const db = Math.hypot(bx, by);
+      if (db > DANGER.proche * 0.7 || db < 0.01) continue;          // ≈ 0,6 s devant soi : l'écrasement est imminent
+      if ((bx * cx + by * cy) / db > 0.55) proposer('corps', o, o.pts[i][0], o.pts[i][1], db, 2);
+    }
+  }
+  return best;
+}
+
 /**
  * « Rejouer tout de suite » : le joueur éliminé revient sans attendre la fin des `retour` secondes. Refusé pendant les
  * premières `delaiMin` secondes (un pouce qui tient encore le joystick ne doit pas le déclencher). Renvoie vrai si accepté.

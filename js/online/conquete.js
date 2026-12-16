@@ -14,10 +14,11 @@ import { sfx, buzz } from '../sfx.js';
 import { secouer, motifVibration } from '../secousse.js';
 import { aideDebut } from './aide.js';
 import { ecranMort, dureeTxt } from './mort.js';
+import { alerteDanger } from './alerte.js';
 import { podium } from '../podium.js';
 import { activePids, addScore, oups, playerOf, TV_PID, tvSay } from './kit.js';
 import { REGLAGES, BUTS, TEMPS, BOTS_MAX, creerMonde, champVue, casesDe, VUE, ajouterPerso, pas, part, classement, changements, carteEntiere,
-  positions, carteDistante, couleurHex, rejouerMaintenant } from '../conquete-core.js';
+  positions, carteDistante, couleurHex, rejouerMaintenant, menace } from '../conquete-core.js';
 import { creerCarte } from '../conquete-art.js';
 import { nettoyerPerso } from '../perso.js';
 import { manette } from './manette.js';
@@ -244,6 +245,7 @@ export const conqueteOnline = {
         ['✂️', 'Si quelqu\'un marche sur ta traînée, tu perds : reviens vite chez toi']],
     });
     const mort = ecranMort(m.el, { onRejouer: () => g.send({ type: 'respawn' }) });
+    const alerte = alerteDanger(m.el);
     /** Ce que dit l'écran de mort : qui, comment, et les chiffres de la vie qui vient de finir. */
     function infoMort(v) {
       const d = v.mort;
@@ -278,7 +280,7 @@ export const conqueteOnline = {
     // ---- La carte sur le téléphone (en ligne, sans télé) ----
     const carte = creerCarte(carteBox);
     const distante = carteDistante();
-    let raf = 0, lastTs = 0, lastSec = null, parti = false, gidVu = null, syncAt = 0, retard = 0, miniAt = 0, detruit = false;
+    let raf = 0, lastTs = 0, lastSec = null, parti = false, gidVu = null, syncAt = 0, retard = 0, miniAt = 0, alerteAt = 0, detruit = false;
     const enLigne = () => !!view && !view.tele && view.phase !== 'end';
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => carte.resize()) : null;
     if (ro) ro.observe(carteBox);
@@ -305,6 +307,11 @@ export const conqueteOnline = {
       // Le champ de vision suit la taille de sa zone, en douceur (il rétrécit aussi après avoir perdu).
       info.vue += (vueBut - info.vue) * Math.min(1, dt * 1.6);
       if (carteBox.isConnected && carteBox.clientWidth) carte.draw(w, info, dt);
+      if (ts - alerteAt > 220) {   // danger : un personnage près de ma traînée
+        alerteAt = ts;
+        const moiW = view.me >= 0 && view.phase === 'jeu' ? w.e.find((e) => e.k === view.me) : null;
+        alerte.maj(moiW && moiW.vivant ? menace(w, view.me) : null, { de: moiW ? { x: moiW.x, y: moiW.y } : null, vue: info.vue });
+      }
     };
     raf = requestAnimationFrame(boucle);
     /** Pour les tests : ce que dessine le téléphone. */
@@ -430,6 +437,7 @@ export const conqueteOnline = {
         carte.destroy();
         aide.destroy();
         mort.destroy();
+        alerte.destroy();
         m.destroy();
         if (x || y) g.send({ type: 'c', x: 0, y: 0, q: Math.max(q + 1, Date.now()) });
       },

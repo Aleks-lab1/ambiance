@@ -361,6 +361,33 @@ export function rejouerMaintenant(w, e, delaiMin = 0.7) {
   return true;
 }
 
+/** Distances d'alerte (unités du monde ; un personnage à fond fait 7 unités par seconde). */
+export const DANGER = { portee: 9, proche: 4.5 };
+
+/**
+ * Menace pour le personnage k : un autre personnage vivant près de SA traînée (c'est elle qu'on lui coupe : sa
+ * boucle n'est pas fermée). Sans traînée dehors, rien ne peut le faire perdre : null. Marche sur le monde de l'hôte
+ * comme sur la copie d'un téléphone (cases `tr`, positions `e`). Renvoie { k, x, y, d, niveau } (niveau 1 = à
+ * ≈ 1,3 s de la traînée, 2 = à ≈ 0,6 s) pour l'adversaire le plus proche de la traînée, ou null.
+ */
+export function menace(w, k, portee = DANGER.portee) {
+  const moi = w.e.find((e) => e.k === k);
+  if (!moi || !moi.vivant || !w.tr) return null;
+  const W = w.W;
+  const cases = [];
+  for (let i = 0; i < w.tr.length; i++) if (w.tr[i] === k + 1) { const r = (i / W) | 0; cases.push(centreX(i - r * W, r), centreY(r)); }
+  if (!cases.length) return null;
+  let best = null;
+  for (const o of w.e) {
+    if (o.k === k || !o.vivant) continue;
+    let d2 = Infinity;
+    for (let n = 0; n < cases.length; n += 2) { const dx = o.x - cases[n], dy = o.y - cases[n + 1]; const q = dx * dx + dy * dy; if (q < d2) d2 = q; }
+    const d = Math.sqrt(d2);
+    if (d <= portee && (!best || d < best.d)) best = { k: o.k, x: o.x, y: o.y, d, niveau: d <= DANGER.proche ? 2 : 1 };
+  }
+  return best;
+}
+
 /** Classement : du plus grand territoire au plus petit (à égalité : le plus grand record). */
 export function classement(w) {
   return w.e.slice().sort((a, b) => b.cnt - a.cnt || b.record - a.record || a.k - b.k);

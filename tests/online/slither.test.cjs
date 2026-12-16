@@ -97,12 +97,39 @@ run(async () => {
   }
   check(!/\p{Extended_Pictographic}/u.test(await m.txt('A') + await m.txt('B')), 'aucun emoji affiché (icônes)', await m.txt('B'));
 
-  // Écran de mort : Bob fonce dans le corps d'Alice.
-  await M(() => { const w = window.__h.s.world, a = w.e[0], b = w.e[1]; a.inv = 0; b.inv = 0; const p = a.pts[Math.floor(a.pts.length / 2)]; b.pts[0][0] = p[0]; b.pts[0][1] = p[1]; });
+  // Alerte de danger : une grosse saucisse de Bob fonce sur Alice (rouge chez Alice, pas chez Bob).
+  await M(async () => {
+    const S = await import('/js/slither-core.js');
+    const w = window.__h.s.world, a = w.e[0], b = w.e[1]; a.inv = 0; b.inv = 0; b.taille = 120; b.ang = Math.PI; b.cibleAng = Math.PI;
+    const [hx, hy] = a.pts[0]; const bx = hx + 15, by = S.wrapY(hy + 6, w.H);   // il passera à côté d'elle : la menace est là, pas de collision
+    const n = Math.max(4, Math.round(S.longueurDe(120) / S.REGLAGES.pasSeg) + 1);
+    b.pts = Array.from({ length: n }, (_, i) => [S.wrapX(bx + i * S.REGLAGES.pasSeg, w.W), by]);
+  });
+  await W(450);
+  check(await m.at('A').locator('.al-bord.n1, .al-bord.n2').count() === 1, 'alerte de danger : le bord d\'Alice rougit quand une grosse saucisse fonce sur elle', await M(async () => { const S = await import('/js/slither-core.js'); const w = window.__h.s.world; return [document.querySelector('#v-A .al-bord').className, JSON.stringify(S.menace(w, 0)), w.e[0].vivant, w.e[1].vivant, w.e[0].pts[0], w.e[1].pts[0]]; }));
+  await M(async () => {   // Bob redevient petit et part loin (il ne gêne plus la suite)
+    const S = await import('/js/slither-core.js');
+    const w = window.__h.s.world, a = w.e[0], b = w.e[1]; b.taille = 30; b.ang = 0; b.cibleAng = 0;
+    const bx = a.pts[0][0] + 90, by = S.wrapY(a.pts[0][1] + 40, w.H);
+    const n = Math.max(4, Math.round(S.longueurDe(30) / S.REGLAGES.pasSeg) + 1);
+    b.pts = Array.from({ length: n }, (_, i) => [S.wrapX(bx - i * S.REGLAGES.pasSeg, w.W), by]);
+  });
+  await W(1400);
+  check(await m.at('A').locator('.al-bord.n1, .al-bord.n2').count() === 0, 'alerte de danger : plus de menace, le bord redevient normal');
+
+  // Écran de mort : Bob fonce dans le corps d'un robot (Alice ne bouge pas : pas de double mort).
+  await M(async () => {
+    const S = await import('/js/slither-core.js');
+    const w = window.__h.s.world, bot = w.e[2], b = w.e[1]; bot.inv = 0; b.inv = 0; w.e[0].inv = 3;
+    const p = bot.pts[Math.floor(bot.pts.length / 2)];
+    const n = Math.max(4, Math.round(S.longueurDe(b.taille) / S.REGLAGES.pasSeg) + 1);
+    b.pts = Array.from({ length: n }, (_, i) => [S.wrapX(p[0] - i * S.REGLAGES.pasSeg, w.W), p[1]]);
+  });
   for (let k = 0; k < 20 && await M(() => window.__h.s.world.e[1].vivant); k++) await W(50);
   await W(300);
   const carteB = m.at('B').locator('.mort-carte:not(.hidden)');
-  check(!(await M(() => window.__h.s.world.e[1].vivant)) && await carteB.count() === 1 && /Tu as foncé dans Alice/.test(await carteB.innerText()) && await carteB.locator('.mort-stat').count() === 3
+  const botNom = await M(() => window.__h.s.world.e[2].nom);
+  check(!(await M(() => window.__h.s.world.e[1].vivant)) && await carteB.count() === 1 && (await carteB.innerText()).includes('Tu as foncé dans ' + botNom) && await carteB.locator('.mort-stat').count() === 3
     && await m.at('A').locator('.mort-carte:not(.hidden)').count() === 0,
   'écran de mort : Bob voit qui l\'a éliminé, 3 chiffres et « Rejouer tout de suite » ; pas chez Alice', await carteB.innerText().catch(() => 'aucune carte'));
   await W(500);

@@ -120,6 +120,17 @@ run(async () => {
   await M((s) => window.__h.G.action(window.__h.room, window.__h.s, 'A', { type: 'c', x: s, y: 0, q: Date.now() + 1e5 }), sens);
   for (let k = 0; k < 20 && (await M(() => window.__h.s.world.e[0].trail.length)) < 3; k++) await W(100);
   await M(() => window.__h.G.action(window.__h.room, window.__h.s, 'A', { type: 'c', x: 0, y: 0, q: Date.now() + 2e5 }));
+  // Alerte de danger : Bob tout près de la traînée d'Alice (rouge chez elle), puis loin (plus rien).
+  await M(async () => {
+    const K = await import('/js/conquete-core.js');
+    const w = window.__h.s.world, i = w.e[0].trail[w.e[0].trail.length - 1], r = (i / w.W) | 0;
+    w.e[1].x = K.centreX(i - r * w.W, r); w.e[1].y = K.centreY(r) + (r < w.H - 5 ? 3 : -3);   // à côté de la traînée, pas dessus
+  });
+  await W(700);
+  check(await m.at('A').locator('.al-bord.n2').count() === 1, 'alerte de danger : le bord d\'Alice rougit quand Bob est près de sa traînée');
+  await M(async () => { const w = window.__h.s.world; w.e[1].x = 5; w.e[1].y = 5; });
+  await W(1300);
+  check(await m.at('A').locator('.al-bord.n1, .al-bord.n2').count() === 0, 'alerte de danger : Bob loin, le bord redevient normal');
   await M(async () => {
     const K = await import('/js/conquete-core.js');
     const w = window.__h.s.world, i = w.e[0].trail[0], r = (i / w.W) | 0;
