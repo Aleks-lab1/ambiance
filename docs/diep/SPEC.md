@@ -34,3 +34,16 @@ Reproduction complète de **Diep.io** intégrée dans Ambiance : les 49 classes 
 - Grille dessinée : case de 25 unités (un char de niv. 1 = 2 cases de large).
 - Formes : 800 pour une arène de 10 000 × 10 000 (12,5 par carré de 2 500 du de côté, comme Diep.io) au lieu de 420.
 - Arena Closer : vitesse ×2 (≈ 520 u/s), plus rapide que tout char.
+
+## Chiffres vérifiés sur diepindepth (16 décembre 2026, 2e passe)
+Source : github.com/ABCxFF/diepindepth (`physics/README.txt`, `extras/stats.md`). La 1re passe supposait un char de
+rayon 50 du : c'est **25√2 ≈ 35,4 du**. Donc 1 unité = √2 du (`DU = Math.SQRT1_2`) et :
+- vitesse des chars 637,5 du/s → ≈ 451 u/s au niv. 1 (≈ 9 diamètres de char par seconde, comme le vrai jeu) ;
+- taille des chars 1,01^(niv-1) (au lieu de 1,0051) ; Arena Closer 3,5 fois un char ;
+- formes (rayons de collision) : carré et triangle 55√2/2 du, petit crasher 35√2/2, grand 55√2/2, pentagone 75√2/2,
+  alpha 200√2/2 → 27,5 / 17,5 / 27,5 / 37,5 / 100 unités ;
+- balles : accélération (2 + 0,3 × stat) × vitesse du canon du/tick, frottement 10 %/tick, départ à finale + 30 du/tick
+  (une balle de base part à ≈ 884 u/s et ralentit vers ≈ 354 u/s) ;
+- Hyper Regen : +10 % de la vie par seconde, en plus de la régénération normale.
+Pas trouvés dans la source (restent nos réglages) : durée de vie des balles, rechargement exact, vitesse des drones,
+champ de vision, taille d'une case de la grille, nombre de formes.

@@ -70,15 +70,15 @@ const BOT_NOMS = [
 
 // Formes géométriques (polygones) officielles Diep.io.
 export const SHAPE_DEFS = {
-  square: { sides: 4, r: 19, hp: 10, dmg: 8, xp: 10, color: '#ffe869' },
-  triangle: { sides: 3, r: 22, hp: 30, dmg: 8, xp: 25, color: '#fc7677' },
-  pentagon: { sides: 5, r: 33, hp: 100, dmg: 12, xp: 130, color: '#768dfc' },
-  alpha: { sides: 5, r: 88, hp: 3000, dmg: 20, xp: 3000, color: '#768dfc' },
-  crasher_s: { sides: 3, r: 12, hp: 10, dmg: 8, xp: 15, color: '#f177dd', crasher: true, spd: 210 },
-  crasher_l: { sides: 3, r: 20, hp: 30, dmg: 10, xp: 25, color: '#f177dd', crasher: true, spd: 165 },
-  gsquare: { sides: 4, r: 20, hp: 100, dmg: 8, xp: 1000, color: '#76ff7a', green: true },
-  gtriangle: { sides: 3, r: 23, hp: 300, dmg: 8, xp: 2500, color: '#76ff7a', green: true },
-  gpentagon: { sides: 5, r: 35, hp: 1000, dmg: 12, xp: 13000, color: '#76ff7a', green: true },
+  square: { sides: 4, r: 27.5, hp: 10, dmg: 8, xp: 10, color: '#ffe869' },
+  triangle: { sides: 3, r: 27.5, hp: 30, dmg: 8, xp: 25, color: '#fc7677' },
+  pentagon: { sides: 5, r: 37.5, hp: 100, dmg: 12, xp: 130, color: '#768dfc' },
+  alpha: { sides: 5, r: 100, hp: 3000, dmg: 20, xp: 3000, color: '#768dfc' },
+  crasher_s: { sides: 3, r: 17.5, hp: 10, dmg: 8, xp: 15, color: '#f177dd', crasher: true, spd: 210 },
+  crasher_l: { sides: 3, r: 27.5, hp: 30, dmg: 10, xp: 25, color: '#f177dd', crasher: true, spd: 165 },
+  gsquare: { sides: 4, r: 27.5, hp: 100, dmg: 8, xp: 1000, color: '#76ff7a', green: true },
+  gtriangle: { sides: 3, r: 27.5, hp: 300, dmg: 8, xp: 2500, color: '#76ff7a', green: true },
+  gpentagon: { sides: 5, r: 37.5, hp: 1000, dmg: 12, xp: 13000, color: '#76ff7a', green: true },
 };
 
 const BOT_BUILDS = [
@@ -113,11 +113,11 @@ const BOT_BUILDS = [
 ];
 
 // ---------- Formules officielles Diep.io ----------
-// 1 unité du jeu = 2 « du » de Diep.io (rayon d'un char de niv. 1 : 50 du = 25 unités).
-const DU = 0.5;
+// Échelle : 1 unité du jeu = √2 « du » de Diep.io (rayon d'un char de niv. 1 : 25√2 du = 25 unités).
+const DU = Math.SQRT1_2; // 25 unités = rayon d'un char de niv. 1 (25√2 du, diepindepth §2.2)
 export function rayonChar(e) {
   const def = TANKS[e.tank] || TANKS.tank;
-  return REGLAGES.baseR * Math.pow(1.0051, e.niv - 1) * (def.radiusScale || 1);
+  return REGLAGES.baseR * Math.pow(1.01, e.niv - 1) /* diepindepth §2.2 */ * (def.radiusScale || 1);
 }
 
 export function hpMaxDe(e) {
@@ -138,8 +138,7 @@ export function vitesseDe(e) {
   const def = TANKS[e.tank] || TANKS.tank;
   if (def.immobile) return 0;
   // Officiel Motion Mechanics #1 : 637.5 du/s * 1.07^stat / 1.015^(niv-1).
-  // Les « du » de Diep.io valent 2 unités ici (char de niv. 1 : rayon 50 du = 25 unités, champ de vision
-  // ≈ 3 400 du = 1 680 unités) : d'où ×0.5 (DU). Sans cette conversion les chars allaient 2 fois trop vite.
+  // Les chiffres de Diep.io sont en « du » : ×DU pour passer en unités du jeu (≈ 451 u/s au niv. 1).
   return 637.5 * DU * Math.pow(1.07, e.stats[7]) / Math.pow(1.015, e.niv - 1) * (def.speedMult || 1);
 }
 
@@ -856,6 +855,10 @@ function tirerCanon(w, e, bi, b) {
   const baseDmg = 7 + e.stats[5] * 3;
   const bPen = basePen * (b.pen || 1);
   const bDmg = baseDmg * (b.dmg || 1);
+  // Balles ordinaires (diepindepth §3.5.1) : accélération b_A = (2 + 0,3 × stat) × vitesse du canon (du/tick),
+  // frottement 10 %/tick -> vitesse finale 10 × b_A ; vitesse de départ = finale + 30 du/tick.
+  const accBalle = (500 + 75 * e.stats[3]) * (b.spd || 1) * DU; // vitesse finale en u/s
+  const departBalle = accBalle + 750 * DU;
   const bRad = Math.max(5.5, (b.size || (b.w * 0.48)) * R);
 
   const isDroneType = b.type === 'drone' || b.type === 'sunchip' || b.type === 'swarm' || b.type === 'minion';
@@ -872,10 +875,13 @@ function tirerCanon(w, e, bi, b) {
       fireCd: 0.35, dead: false,
     });
   } else {
+    const ordinaire = !b.type || b.type === 'bullet' || b.type === 'closer';
     w.bullets.push({
       id: w.seq++, ownerId: e.id, team: e.team, closer: e.closer,
       kind: b.type || 'bullet',
-      x: sx, y: sy, vx: cos * bSpd, vy: sin * bSpd, a: ang,
+      x: sx, y: sy,
+      vx: cos * (ordinaire ? departBalle : bSpd), vy: sin * (ordinaire ? departBalle : bSpd), a: ang,
+      acc: ordinaire ? accBalle : 0,
       r: bRad, hp: bPen, maxHp: bPen, dmg: bDmg,
       life: b.life || 3.0, maxLife: b.life || 3.0,
       subCd: 0.14, spin: 0, baseSpd, basePen, baseDmg, dead: false,
@@ -1525,11 +1531,11 @@ export function pas(w, dt = REGLAGES.pas) {
 
     // Régénération officielle Diep.io :
     // - Avant 30 s sans dégâts : (maxHp / 30) * (0.03 + 0.12 * regenStat) par seconde
-    // - Après 30 s (Hyper Regen) : +14 % de maxHp par seconde !
+    // - Après 30 s (Hyper Regen) : +10 % de maxHp par seconde, en plus
     if (e.hp < e.maxHp && !e.dominator) {
       const hyper = (w.t - e.lastHitT) >= REGLAGES.hyperRegenDelay;
       const baseRate = (e.maxHp / 30) * (0.03 + 0.12 * e.stats[0]);
-      const rate = hyper ? Math.max(baseRate * 4, e.maxHp * 0.14) : baseRate;
+      const rate = hyper ? baseRate + e.maxHp * 0.10 : baseRate; // Hyper : +10 %/s, cumulée (diepindepth)
       e.hp = Math.min(e.maxHp, e.hp + rate * dt);
     }
 
@@ -1675,6 +1681,11 @@ export function pas(w, dt = REGLAGES.pas) {
       }
     }
 
+    if (b.acc) { // balle ordinaire : frottement 10 %/tick et accélération vers sa vitesse finale
+      const f = Math.exp(-2.634 * dt), cA = Math.cos(b.a), sA = Math.sin(b.a);
+      b.vx = b.vx * f + cA * b.acc * (1 - f);
+      b.vy = b.vy * f + sA * b.acc * (1 - f);
+    }
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     if (b.x < 0 || b.x > w.W || b.y < 0 || b.y > w.H) { b.dead = true; continue; }

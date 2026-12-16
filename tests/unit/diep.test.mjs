@@ -276,21 +276,32 @@ test('Équilibrage authentique Diep.io : Destroyer, Spread Shot, Smasher et Spik
   assert.ok(spdD < spdB, `Balle Destroyer (${spdD}) attendue plus lente que Basic (${spdB})`);
 });
 
-test('Vitesse des chars à l\'échelle de Diep.io (1 unité = 2 du) : ≈ 319 u/s au niv. 1, ≈ 5,3 s pour traverser l\'écran', () => {
+test('Vitesses de Diep.io (diepindepth, 1 unité = √2 du) : char ≈ 451 u/s au niv. 1, balle qui part vite puis ralentit', () => {
   const w = creerMonde([{ pid: 'p1', nom: 'Alice' }], 0, { mode: 'ffa', seed: 11 });
   const e = w.tanks[0];
-  assert.ok(Math.abs(vitesseDe(e) - 318.75) < 0.01, `vitesse ${vitesseDe(e)}`);
+  assert.ok(Math.abs(vitesseDe(e) - 637.5 * Math.SQRT1_2) < 0.01, `vitesse ${vitesseDe(e)}`);
   e.x = 2000; e.y = 5000; e.vx = 0; e.vy = 0; e.in.ix = 1; e.in.iy = 0; e.in.fire = false; e.invinc = 0;
   for (let i = 0; i < 180; i++) pas(w, 1 / 60);
   const x0 = e.x;
   for (let i = 0; i < 60; i++) pas(w, 1 / 60);
   const v = e.x - x0;
-  assert.ok(v > 290 && v < 325, `vitesse mesurée ${v}`);
-  assert.ok(1680 / v > 5, 'il faut plus de 5 s pour traverser l\'écran au niv. 1');
-  // Une balle de base va nettement plus vite qu'un char de niveau 1.
-  assert.ok(580 / vitesseDe(e) > 1.7);
+  assert.ok(v > 420 && v < 455, `vitesse mesurée ${v}`);
+  // Même rapport taille / vitesse que Diep.io : ≈ 9 diamètres par seconde au niv. 1.
+  assert.ok(Math.abs(v / (2 * e.r) - 637.5 / (50 * Math.SQRT2)) < 0.6, `${v / (2 * e.r)} diamètres/s`);
+  // Balle de base : part à (20 + 30) du/tick puis ralentit vers 20 du/tick (×√½ en unités du jeu).
+  e.in.ix = 0; e.in.fire = true; e.in.a = 0;
+  w.shapeCap = 0; w.shapes.length = 0; // rien sur le chemin de la balle
+  let b = null;
+  for (let i = 0; i < 60 && !b; i++) { pas(w, 1 / 60); b = w.bullets.find((x) => x.ownerId === e.id && !x.dead); }
+  assert.ok(b, 'une balle tirée');
+  const v0 = Math.hypot(b.vx, b.vy);
+  assert.ok(v0 > 820 && v0 < 890, `départ ${v0}`);
+  for (let i = 0; i < 90; i++) pas(w, 1 / 60);
+  const v1 = Math.hypot(b.vx, b.vy);
+  assert.ok(!b.dead && v1 > 353 && v1 < 380, `après 1,5 s ${v1}`);
   e.niv = 45; e.r = rayonChar(e);
-  assert.ok(vitesseDe(e) < 170, 'plus lent au niv. 45 sans points de vitesse');
+  assert.ok(Math.abs(e.r / 25 - Math.pow(1.01, 44)) < 1e-9, 'taille : 1,01^(niv-1)');
+  assert.ok(vitesseDe(e) < 240, 'plus lent au niv. 45 sans points de vitesse');
 });
 
 test('Partie sauvegardable et reprise à l\'identique (aucune fonction dans l\'état, 10 modes)', () => {
