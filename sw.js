@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '5e1d1ea9fa';
+const VERSION = '4dad4d38cf';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-36f89d7025';
@@ -8,7 +8,7 @@ const LIB_CACHE = 'ambiance-3d-6f15fc42f9';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
   "./": "158d6a03a7a107fa",
-  "./css/jeux.css": "9da20a902d62a0f7",
+  "./css/jeux.css": "ac30fb9c5d1c0021",
   "./css/radeau.css": "9ff8bdfc62d6ded8",
   "./css/style.css": "a9f0c36942dfa212",
   "./css/tele.css": "7c9018503ab13e86",
@@ -134,11 +134,12 @@ const ASSETS = {
   "./js/online/oral.js": "bb0dd733cd6be277",
   "./js/online/paquet.js": "ea8bbd5adf46b3cc",
   "./js/online/plateau.js": "76eb8d64cfee8721",
+  "./js/online/profil.js": "73da650f53514d46",
   "./js/online/raccourcis.js": "e5419edfbee9c40e",
   "./js/online/race.js": "1fb17043ad43a797",
   "./js/online/radeaux.js": "96d9922ffb36cb97",
   "./js/online/relay.js": "04351efd95fef397",
-  "./js/online/room.js": "6eeba5cb0041723c",
+  "./js/online/room.js": "aa2b65776c663fb3",
   "./js/online/save.js": "9895c36e88684304",
   "./js/online/slither.js": "aa06671028bc8f0f",
   "./js/online/soiree.js": "4b158b97ef6495e2",

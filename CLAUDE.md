@@ -22,7 +22,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/perso.js`, `js/perso-data.js`, `js/perso-pieces.js`, `js/perso-choix.js`, `js/perso-ecran.js`, `js/perso-place.js`, `js/balade.js` | **Personnage des joueurs** (en construction) : dessin animé, réglages gardés, pièces (cheveux, yeux, tête, barbe, bouche, oreilles, cou, habits), écran « Ton personnage » (`#/perso`), **le salon = une pièce où se promènent les personnages** (`creerPlace` ; où est chacun : `js/balade.js`, sans DOM), réactions pendant les parties : voir « Personnage des joueurs » ; `perso-data.js` est **généré** par `scripts/gen-perso.py`, `perso-pieces.js` (images des pièces, chargé à la demande) et `perso-choix.js` (liste des pièces) par `scripts/gen-pieces.py` |
 | `js/sortable.js`, `js/morpion-vue.js` | Composants animés partagés local + en ligne : liste à classer en glissant (`sortList`), plateaux du Morpion et du 4 en ligne (`tttView`, `c4View`) |
 | `js/games/` | Jeux sur un seul téléphone + **catalogue `js/games/index.js`** (les 61 jeux) |
-| `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `catalogue.js` (catalogue des jeux chargé en fond), `save.js` (partie enregistrée chez l'hôte, place du joueur), `tv.js` (écran télé), `relay.js` (relais MQTT chiffré), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non, Histoire folle), `foule.js` (Dans la foule, TV Mode seulement), `radeaux.js` (La course des radeaux, TV Mode et Online), `conquete.js` (La conquête, TV Mode et Online), `manette.js` (**manette plein écran façon jeu mobile** de La course des radeaux et de La conquête, voir « Manette plein écran »), `course.js` (La Grande Course, TV Mode seulement), `loupmuet.js` (Loup-garou sans parler)…) |
+| `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `catalogue.js` (catalogue des jeux chargé en fond), `save.js` (partie enregistrée chez l'hôte, place du joueur), `tv.js` (écran télé), `relay.js` (relais MQTT chiffré), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non, Histoire folle), `foule.js` (Dans la foule, TV Mode seulement), `radeaux.js` (La course des radeaux, TV Mode et Online), `conquete.js` (La conquête, TV Mode et Online), `manette.js` (**manette plein écran façon jeu mobile** de La course des radeaux et de La conquête, voir « Manette plein écran »), `profil.js` (écran « Ton personnage » ouvert par-dessus le salon : voir « Personnage des joueurs »), `course.js` (La Grande Course, TV Mode seulement), `loupmuet.js` (Loup-garou sans parler)…) |
 | `js/data/` | Contenu des jeux (questions, mots, défis…) : `ordre.js`, `quiaecrit.js`, `curseur.js`… et le dictionnaire généré `mots.js` |
 | `img/jeux/` | Image de chaque jeu pour l'accueil (`<id>.webp`), **générée** par `scripts/gen-images.mjs` : ne pas modifier à la main |
 | `img/ui/` | Images de l'interface : `main.webp` (main du 4 en ligne, emoji Fluent 3D 🫳 `1faf3`, recadré, compressé par Pillow) |
@@ -1160,6 +1160,23 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   début de `start`, pas pour la télé) ; l'hôte le garde **nettoyé** (`p.perso = nettoyerPerso(m.perso)` : seulement des
   valeurs connues, rien d'autre ne passe) dans `room.players[]` (donc dans la sauvegarde) et l'envoie dans les vues
   (`viewFor`, `viewForTv` : `players[].perso`). Un joueur sans personnage (ancienne version, tests) = personnage par défaut.
+- **Modifier son prénom et son personnage depuis le salon** (17 décembre 2026, demande de l'utilisateur : « pouvoir les modifier
+  après dans les différents salons ») : bouton « Mon personnage et mon prénom » (`.pl-moi`) sur la ligne du titre « Le salon »
+  (`.pl-titre`), sur les téléphones d'un salon Online **et** du TV Mode (pas à la télé). Il ouvre **le même écran que `#/perso`**
+  (`start(ctx)` de `perso-ecran.js`, inchangé) dans une couche plein écran **par-dessus le salon** : `ouvrirProfil({ onFerme })` de
+  `js/online/profil.js` → `{ fermer(), ouvert() }` (faux `ctx` : `root`, `meta`, `exit` = fermer ; styles `.pe-voile` et `html.pe-lock`
+  de `css/jeux.css`). **Ne pas y aller par l'adresse `#/perso`** : `openScreen` quitterait le salon (et fermerait la partie de l'hôte).
+  L'écran garde déjà tout dans le téléphone à chaque changement ; **à la fermeture** (« C'est moi ! », ←, Échap, touche Retour : le
+  `ctx.setBack` de `room.js` le ferme en premier) `envoyerProfil()` compare avec ce que le salon connaît de moi et envoie
+  `{ type: 'lobby:profil', perso?, name? }`, et met `me.perso` à jour (renvoyé par `hello` si la connexion est refaite).
+  **L'hôte** (`handle`, cas `lobby:profil`, 400 ms entre deux) : le **personnage** est nettoyé (`nettoyerPerso`) et appliqué **à
+  tout moment** (c'est seulement du dessin) ; le **prénom** seulement **hors partie** (`!room.game` : un jeu peut le copier dans son
+  état), nettoyé (`cleanName`), jamais le même qu'un autre joueur (« Robert 2 », casse ignorée), avec un toast « Bob s'appelle
+  maintenant Robert » aux autres. `render` recopie dans `me.name` le prénom que le salon me donne (« Bob 2 » compris). Prénom
+  effacé dans l'écran : le salon garde l'ancien et `setName` le remet. L'écran se ferme tout seul quand la partie commence
+  (`fermerProfil()` dans `render`, avec envoi : le personnage suit), quand on quitte le salon (`fermerProfil(false)`, sans envoi),
+  dans `entry` et `busy`. La télé n'a pas de bouton : elle reçoit les nouveaux `players[]` (`viewForTv`) et `creerPlace` renomme et
+  rhabille. Rien en Local (pas de personnages). Test : `relay/profil.test.cjs`.
 - **Le salon = une petite pièce où les personnages se promènent** (demande de l'utilisateur, décembre 2026 : « un petit
   espace sympa où on peut voir les personnages des joueurs se balader ») : `creerPlace({ classe, classeCase, now,
   interactif, onGo, onHop })` de `js/perso-place.js` → `{ el, maj({ joueurs, balade, sauts }), destroy() }`, sur le
@@ -1762,6 +1779,9 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   de l'écran (`seul`), et ce qu'il faudrait faire défiler (`deborde`).
 - `tests/local/perso.test.cjs` : personnage des joueurs (bouton de l'accueil, écran « Ton personnage », prénom, couleur et
   pièces gardés, valeurs abîmées, 320 px, animations réduites) ; `tests/unit/perso.test.mjs` : réglages et pièces.
+- `tests/relay/profil.test.cjs` : modifier son prénom et son personnage depuis le salon (écran par-dessus le salon sans le quitter,
+  prénom / couleur / casquette chez le chef, le joueur et la télé, prénom déjà pris, prénom effacé, Échap / ← / touche Retour, partie
+  qui commence pendant que l'écran est ouvert : prénom inchangé, personnage qui suit).
 - `tests/relay/salon.test.cjs` : la pièce du salon en ligne (4 téléphones dont un en animations réduites + une télé) ;
   `tests/unit/balade.test.mjs` : positions de la balade (`js/balade.js`).
 - `tests/local/podium.test.cjs` : podium de fin (déroulé du spectacle, podium refait par une mise à jour, sortie de l'écran,

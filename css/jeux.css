@@ -1443,6 +1443,16 @@ html.loc-lock, html.loc-lock body { overflow: hidden; }
 /* ---------- Ton personnage (#/perso, js/perso-ecran.js) : le grand personnage, son prénom, sa couleur et ses pièces ----------
    Téléphone : l'écran tient dans la hauteur, le personnage reste en vue et seule la grille des choix défile vers le bas.
    Grand écran : le personnage à gauche, la feuille des choix à droite. */
+/* Le même écran, ouvert par-dessus le salon en ligne (js/online/profil.js) : une couche plein écran au fond de la page.
+   Le salon derrière ne défile plus (html.pe-lock). */
+html.pe-lock, html.pe-lock body { overflow: hidden; }
+.pe-voile {
+  position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; overflow: auto; overscroll-behavior: contain;
+  background: var(--page-bg, var(--bg)); background-attachment: fixed;
+}
+/* « Le salon » + le bouton « Mon personnage et mon prénom » sur la même ligne (à la ligne si la place manque). */
+.pl-titre { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; }
+.pl-titre .section-title { margin: 0; }
 .screen.pe-ecran { height: 100vh; height: 100dvh; min-height: 0; gap: 12px; overflow: hidden; overflow: clip; padding-bottom: calc(var(--sb) + 14px); }
 .pe-hasard {
   display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 8px 14px 8px 11px; border: 0; border-radius: 999px;
