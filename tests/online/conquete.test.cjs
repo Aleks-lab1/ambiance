@@ -109,7 +109,7 @@ run(async () => {
   check(/\d+(,\d)? % · \d(er|e)/.test(await m.at('B').locator('.mt-chip').innerText()) && /But : 40 %/.test(await m.at('B').locator('.mt-chip').innerText()), 'pastille : sa part de la carte, son rang, le but', await m.at('B').locator('.mt-chip').innerText());
   check(await m.at('B').locator('.cq-top li').count() === 3 && await m.at('B').locator('.cq-top li.moi').count() === 1, 'classement en haut à droite (sa ligne en couleur)');
   const vA = await M(() => document.querySelector('#v-A .cq-vue').__conquete()), vB = await M(() => document.querySelector('#v-B .cq-vue').__conquete());
-  check(vA.local && vA.carte.images > 10 && vA.carte.suit === 0 && !vA.carte.cache, 'l\'hôte (Alice) dessine sa partie lui-même, la caméra suit son personnage', vA);
+  check(vA.local && vA.carte.images > 10 && vA.carte.suit === 0 && vA.carte.cache, 'l\'hôte (Alice) dessine sa partie lui-même (carte gardée en cache, comme la télé), la caméra suit son personnage', vA);
   check(!vB.local && vB.distante.plein >= 1 && vB.distante.snaps > 3 && vB.carte.suit === 1 && vB.carte.images > 10, 'Bob reçoit la carte et les positions, sa caméra suit son personnage', vB);
   const flux = await M(() => window.__h.flux);
   check(!flux.A && flux.B > 8 && flux.C > 8, 'positions : 20 fois par seconde aux autres téléphones, rien à l\'hôte', flux);
