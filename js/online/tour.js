@@ -1,12 +1,10 @@
-// Jeux en ligne « chacun son tour » : Paranoïa, Pour ou contre, 3 en 5 secondes, Deux vérités un mensonge.
+// Jeux en ligne « chacun son tour » : Pour ou contre, 3 en 5 secondes, Deux vérités un mensonge.
 import { h, uid, shuffle, seg } from '../ui.js';
 import { gameColors } from '../themes.js';
 import { levelPicker } from '../common.js';
 import { sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
 import { activePids, addScore, oups, nextOn, playerOf, card, endScreen, timerPill, actBtn, drawNew, TV_PID, tvTurn, tvSay, tvStage, tvTimer, tvWho, cote } from './kit.js';
-import { LEVELS as PARA_LEVELS } from '../games/paranoia.js';
-import PARA from '../data/paranoia.js';
 import DEBATS from '../data/debats.js';
 import CINQ from '../data/cinq.js';
 import DEUX from '../data/deuxverites.js';
@@ -26,108 +24,6 @@ const lvOf = (data, levels) => (levels && levels.length ? levels : Object.keys(d
 const flat = (data, levels) => lvOf(data, levels).flatMap((l) => data[l] || []);
 const name = (g, pid) => (pid === g.me ? 'Toi' : g.nameOf(pid));
 const roundsForm = (st, set, label = 'Nombre de tours') => h('label', { class: 'field' }, label, seg([5, 10, 15].map((n) => ({ value: n, label: String(n) })), st.rounds, (v) => set({ rounds: v })));
-
-// =====================================================================
-// PARANOÏA
-// =====================================================================
-export const paranoiaOnline = {
-  id: 'paranoia', name: 'Paranoïa', short: 'Question secrète, pile ou face', emoji: '🤫', minPlayers: 3,
-  defaults: { levels: ['soft', 'epice'] },
-  settingsForm: (st, set) => levelsForm(PARA_LEVELS, st, set),
-  init(room, st) {
-    const order = shuffle(activePids(room));
-    const s = { gid: uid(), st, order, asker: order[0], n: 0 };
-    startAsk(s);
-    return s;
-  },
-  action(room, s, pid, a) {
-    if (a.type === 'pick' && s.phase === 'ask' && pid === s.asker && a.pid !== pid && room.players.some((p) => p.pid === a.pid)) {
-      s.target = a.pid; s.phase = 'flip'; s.until = Date.now() + 2600; s.revealed = Math.random() < 0.5;
-      return true;
-    }
-    if (a.type === 'next' && s.phase === 'result' && (pid === room.host || pid === s.asker)) {
-      s.asker = nextOn(room, s.order, s.asker);
-      startAsk(s);
-      return true;
-    }
-    return false;
-  },
-  tick(room, s) { if (s.phase === 'flip' && Date.now() >= s.until) { s.phase = 'result'; return true; } return false; },
-  onLeave(room, s, pid) { if (pid === s.asker && s.phase !== 'result') { s.asker = nextOn(room, s.order, s.asker); startAsk(s); } },
-  onJoin(room, s, pid) { if (!s.order.includes(pid)) s.order.push(pid); },
-  view(room, s, pid) {
-    const showQ = pid === s.asker || (s.phase === 'result' && s.revealed);
-    return { gid: s.gid, n: s.n, phase: s.phase, asker: s.asker, target: s.target, revealed: s.phase === 'result' ? s.revealed : null, q: showQ ? s.q : null };
-  },
-  // Écran télé : qui lit la question secrète, qui est désigné, la pièce qui tourne, la question révélée (ou pas).
-  tv(room, s) { return this.view(room, s, TV_PID); },
-  tvMount(root, g) {
-    const colors = gameColors('paranoia', ['#2b2d6e', '#d6336c']);
-    const style = { '--g1': colors[0], '--g2': colors[1] };
-    const main = h('div', { class: 'tv-fill' });
-    root.append(main);
-    let lastKey = null;
-    return {
-      update(r, v) {
-        const key = `${v.gid}:${v.n}:${v.phase}`;
-        if (key === lastKey) return;
-        const A = g.nameOf(v.asker), T = v.target ? g.nameOf(v.target) : '';
-        if (v.phase === 'ask') {
-          main.replaceChildren(h('div', { class: 'tv-big-emo' }, '🤫'), tvTurn('📱', `${A} lit une question en secret…`, '… et va désigner quelqu\'un parmi vous. Qui ? Et pourquoi ? 😈', playerOf(r, v.asker)));
-        } else if (v.phase === 'flip') {
-          main.replaceChildren(h('div', { class: 'tv-say' }, `${A} désigne… 👉 ${T} !`), h('div', { class: 'coin spin tv-coin' }, '🪙'), h('p', { class: 'tv-status' }, 'Pile ou face : la question va-t-elle être révélée ?'));
-          sfx.swoosh();
-        } else {
-          main.replaceChildren(h('div', { class: 'tv-say' }, `${A} a désigné ${T}`),
-            h('div', { class: 'tv-card tv-bigcard', style }, h('div', { class: 'kicker' }, v.revealed ? '🪙 Face : la question est révélée !' : '🪙 Pile !'),
-              h('div', { class: 'q' }, v.revealed ? v.q : '🤐 La question reste secrète…'),
-              v.revealed ? null : h('div', { class: 'foot' }, `${T} peut boire ${sip(1)} pour la découvrir… ou rester dans le doute.`)));
-          v.revealed ? sfx.end() : sfx.bad();
-        }
-        lastKey = key;
-      },
-      destroy() {},
-    };
-  },
-  mount(root, g) {
-    const colors = gameColors('paranoia', ['#2b2d6e', '#d6336c']);
-    const main = h('div', { class: 'col' });
-    root.append(main);
-    let lastKey = null;
-    return {
-      update(r, v) {
-        const key = `${v.gid}:${v.n}:${v.phase}`;
-        const me = v.asker === g.me;
-        const parts = [h('div', { class: 'row' }, h('span', { class: 'pill' }, `🤫 ${me ? 'À toi' : g.nameOf(v.asker)}`), h('div', { class: 'grow' }), h('span', { class: 'pill' }, `#${v.n}`))];
-        if (v.phase === 'ask') {
-          if (me) {
-            parts.push(card(colors, 'Question secrète (ne la lis pas à voix haute !)', v.q),
-              h('p', { class: 'muted small center' }, 'Réponds en désignant quelqu\'un :'),
-              h('div', { class: 'vote-grid' }, r.players.filter((p) => p.on && p.pid !== g.me).map((p) => h('button', { style: { background: 'var(--card2)' }, onclick: () => { g.send({ type: 'pick', pid: p.pid }); sfx.pop(); } }, p.name))));
-          } else {
-            parts.push(card(colors, '🤫 Chut…', `${g.nameOf(v.asker)} lit une question en secret…`, h('div', { class: 'foot' }, '… et va désigner quelqu\'un parmi vous. Qui ? Et pourquoi ? 😈')));
-          }
-        } else if (v.phase === 'flip') {
-          parts.push(card(colors, me ? 'Tu désignes…' : `${g.nameOf(v.asker)} désigne…`, `👉 ${name(g, v.target)} !`), h('div', { class: 'coin spin' }, '🪙'), h('p', { class: 'center muted' }, 'Pile ou face : la question va-t-elle être révélée ?'));
-        } else {
-          const who = me ? `Tu as désigné ${g.nameOf(v.target)}` : v.target === g.me ? `${g.nameOf(v.asker)} t'a désigné(e)` : `${g.nameOf(v.asker)} a désigné ${g.nameOf(v.target)}`;
-          parts.push(card(colors, who, v.revealed ? v.q : '🤐 La question reste secrète…',
-            h('div', { class: 'foot' }, v.revealed ? '🪙 Face : la question est révélée !' : `🪙 Pile ! ${v.target === g.me ? 'Tu peux boire ' + sip(1) + ' pour la découvrir… ou rester dans le doute.' : 'Le mystère reste entier.'}`)));
-          if (me || g.isHost) parts.push(actBtn(g, 'Joueur suivant →', 'next', 'btn-primary btn-big'));
-        }
-        if (key !== lastKey) {
-          if (v.phase === 'ask' && me) { sfx.go(); buzz([40, 30, 80]); }
-          if (v.phase === 'flip') sfx.swoosh();
-          if (v.phase === 'result') v.revealed ? sfx.end() : sfx.bad();
-        }
-        lastKey = key;
-        main.replaceChildren(...parts);
-      },
-      destroy() {},
-    };
-  },
-};
-function startAsk(s) { s.n++; s.phase = 'ask'; s.target = null; s.revealed = false; s.q = drawNew(s, 'paranoia:' + lvOf(PARA, s.st.levels), () => flat(PARA, s.st.levels)); }
 
 // =====================================================================
 // POUR OU CONTRE

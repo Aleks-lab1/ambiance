@@ -10,7 +10,7 @@ export const SILENT_HIDDEN = ['front', 'nioui', 'mime', 'chapeau', 'patate', 'ci
 export const SILENT_HIDDEN_ONLINE = ['front', 'nioui', 'eq-mime', 'chapeau', 'patate', 'cinq', 'debats',
   'roi', 'bouteille', 'roue', 'cap', 'action'];
 /** Jeux en ligne qui ont une version écrite. */
-export const SILENT_ADAPTED = ['imposteur', 'quisuisje', 'eq-mi', 'etsi', 'histoire', 'loup'];
+export const SILENT_ADAPTED = ['imposteur', 'quisuisje', 'eq-mi', 'etsi', 'loup'];
 
 export const isSilent = () => !!settings.silent;
 export function setSilent(v) { settings.silent = !!v; saveSettings(); }

@@ -3,7 +3,6 @@
 export const FILTERS = [
   { id: 'all', label: '✨ Tous' },
   { id: 'fav', label: '⭐ Favoris' },
-  { id: 'new', label: '🆕 Nouveaux' },
   { id: 'cartes', label: '🃏 Questions' },
   { id: 'equipes', label: '👥 Équipes' },
   { id: 'rapide', label: '⚡ Rapides' },
@@ -68,9 +67,9 @@ export const GAMES = [
     load: () => import('./enligne.js').then((m) => m.launcher('radeaux', { tv: 'aussi' })),
   },
   {
-    id: 'diep', name: 'Diep.io', emoji: '🎯', colors: ['#00b2e1', '#768dfc'], new: true,
+    id: 'diep', name: 'Diep.io', emoji: '🎯', colors: ['#00b2e1', '#768dfc'],
     desc: 'Fais évoluer ton char parmi 49 classes, affronte des bots au comportement humain et domine les 10 modes de Diep.io !',
-    tags: ['rapide', 'equipes'], players: '1-16', badges: ['Nouveau'],
+    tags: ['rapide', 'equipes'], players: '1-16',
     rules: [
       '<b>En solo (Local) :</b> affronte les bots dans les 10 modes de Diep.io et bats ton record personnel !',
       '<b>En ligne :</b> chacun sur son écran (PC : ZQSD/WASD + souris, clic gauche tir, clic droit Repel/Zoom, E Auto-Fire, C Auto-Spin, 1-8 stats ; téléphone paysage : double-stick + boutons rapides).',
@@ -127,17 +126,6 @@ export const GAMES = [
     onlineOnly: true, // n'existe qu'en ligne : pas dans « Local »
     tvOnly: true, // se joue uniquement en TV Mode (la télé fait tourner la partie)
     load: () => import('./enligne.js').then((m) => m.launcher('course', { tv: true })),
-  },
-  {
-    id: 'quiaecrit', name: 'Qui a écrit ça ?', emoji: '🕵️‍♀️', colors: ['#8e2de2', '#4a00e0'],
-    desc: 'Chacun répond en secret à une question perso… puis devinez qui a écrit quoi !',
-    tags: ['bluff', 'hot'], players: '3-16',
-    rules: [
-      'Une question perso s\'affiche (« Ton plus gros mensonge à tes parents »). Chacun écrit sa réponse en secret sur son téléphone.',
-      'Les réponses sont ensuite révélées une par une, anonymement : votez pour celui ou celle qui l\'a écrite ! +1 si tu trouves, et l\'auteur gagne +1 par joueur piégé.',
-    ],
-    onlineOnly: true, // n'existe qu'en ligne : pas dans « Local »
-    load: () => import('./enligne.js').then((m) => m.launcher('quiaecrit')),
   },
   {
     id: 'curseur', name: 'Wavelength', emoji: '🎚️', colors: ['#ff6a00', '#ee0979'],
@@ -230,17 +218,6 @@ export const GAMES = [
     load: () => import('./race.js').then((m) => m.quiz),
   },
   {
-    id: 'punchlines', name: 'Punchlines', emoji: '✍️', colors: ['#ff0844', '#ffb199'],
-    desc: 'Complète la phrase de la façon la plus drôle. Votes anonymes !',
-    tags: ['hot'], players: '3-16', rules: [
-      'Une phrase à trous s\'affiche, par exemple « Le pire cadeau pour un premier rendez-vous : ___ ». Chacun écrit sa réponse la plus drôle sur son téléphone.',
-      'Les réponses sont affichées anonymement et tout le monde vote pour sa préférée (pas la sienne !). Chaque vote reçu rapporte 100 points.',
-      'Trois niveaux : Fun, Trash (18+) et Hot++.',
-    ],
-    onlineOnly: true, // n'existe qu'en ligne : pas dans « Local »
-    load: () => import('./enligne.js').then((m) => m.launcher('write-punch')),
-  },
-  {
     id: 'telephone', name: 'Gartic Phone', emoji: '📞', colors: ['#00b09b', '#96c93d'],
     desc: 'Écris, dessine, devine… et regarde le message se déformer.',
     tags: [], players: '3-12', rules: [
@@ -253,16 +230,6 @@ export const GAMES = [
     ],
     onlineOnly: true, // n'existe qu'en ligne : pas dans « Local »
     load: () => import('./enligne.js').then((m) => m.launcher('telephone')),
-  },
-  {
-    id: 'dico', name: 'Balderdash', emoji: '📖', colors: ['#3d2c8d', '#c3aed6'],
-    desc: 'Invente une fausse définition pour un mot rare et piège les autres.',
-    tags: ['bluff'], players: '3-16', rules: [
-      'Un mot rare s\'affiche (« callipyge », « billevesée »…). Chacun invente une définition crédible sur son téléphone.',
-      'Toutes les définitions, plus la vraie, sont mélangées. Vote pour celle que tu crois vraie : +200 points si tu trouves, et +100 points pour chaque joueur piégé par ta fausse définition.',
-    ],
-    onlineOnly: true, // n'existe qu'en ligne : pas dans « Local »
-    load: () => import('./enligne.js').then((m) => m.launcher('write-dico')),
   },
   {
     id: 'menteur', name: 'Perudo', emoji: '🎲', colors: ['#870000', '#190a05'],
@@ -418,16 +385,6 @@ export const GAMES = [
     load: () => import('./cartes.js').then((m) => m.cap),
   },
   {
-    id: 'paranoia', name: 'Paranoïa', emoji: '🤫', colors: ['#2b2d6e', '#d6336c'],
-    desc: 'Une question chuchotée, un nom prononcé… et un pile ou face.',
-    tags: ['cartes', 'hot', 'bluff'], players: '3+',
-    rules: [
-      'Le téléphone passe de main en main. Le joueur lit une question <b>en secret</b> (ex. « Qui ici est le plus jaloux ? ») et répond à voix haute en donnant <b>le nom</b> d\'un joueur.',
-      'Puis on lance la pièce : si c\'est <b>révélé</b>, la question est montrée à tout le monde. Sinon, le mystère reste entier… 😈',
-    ],
-    load: () => import('./paranoia.js'),
-  },
-  {
     id: 'bouteille', name: 'La Bouteille', emoji: '🍾', colors: ['#1d976c', '#f7b733'],
     desc: 'Fais tourner la bouteille : elle désigne quelqu\'un… et un défi à deux.',
     tags: ['hot', 'rapide'], players: '2+', rules: [
@@ -561,12 +518,6 @@ export const GAMES = [
     desc: 'Réponds aux questions pièges sans jamais dire « oui » ni « non ».',
     tags: ['rapide'], players: '2+', rules: ['Un joueur pose les questions pièges affichées, très vite. Celui qui répond doit tenir 60 secondes sans dire « oui », « non », « ouais », « nan »… ni hocher la tête ! S\'il craque, il prend une pénalité.', '<b>En ligne :</b> les questions s\'affichent sur le téléphone de celui qui interroge, et tous les autres ont un buzzer « Oui ou non entendu ! ». Tenir jusqu\'au bout : +1 point.'],
     load: () => import('./nioui.js'),
-  },
-  {
-    id: 'histoire', name: 'Histoire folle', emoji: '📚', colors: ['#8360c3', '#2ebf91'],
-    desc: 'Inventez une histoire à tour de rôle en casant des mots imposés.',
-    tags: ['rapide'], players: '3+', rules: ['L\'histoire commence par une phrase. À tour de rôle, chaque joueur a 30 secondes pour la continuer en plaçant le mot imposé qui s\'affiche. Mot non placé ou blanc : pénalité !', '<b>En ligne :</b> le mot imposé et le chrono s\'affichent sur tous les téléphones. Le conteur (ou l\'hôte) valide si le mot est bien placé : +1 point.', '<b>🔕 Sans parler (en ligne) :</b> chacun écrit sa phrase (temps doublé), l\'appli vérifie que le mot imposé y est, et on relit toute l\'histoire à la fin.'],
-    load: () => import('./histoire.js'),
   },
   {
     id: 'duel', name: 'Duel de réflexes', emoji: '⚡', colors: ['#f7ff00', '#db36a4'],
