@@ -106,7 +106,7 @@ check(wDef.e.length === 16 && wDef.e.filter((e) => e.bot).length === 15 && wDef.
   check(a.vivant && !b.vivant && a.kills === 1, 'tête-à-tête grosse vs petite : la grosse survit, la petite meurt', { aViv: a.vivant, bViv: b.vivant });
 
   // Même taille -> les deux meurent.
-  const w2 = creerMonde([{ pid: 'A', nom: 'A', couleur: 'rouge' }, { pid: 'B', nom: 'B', couleur: 'vert' }], 0);
+  const w2 = creerMonde([{ pid: 'A', nom: 'A', couleur: 'rouge' }, { pid: 'B', nom: 'B', couleur: 'vert' }], 0, { hasard: () => 0.5 });
   const [c, d] = w2.e;
   c.inv = 0; d.inv = 0; c.taille = 100; d.taille = 102;
   c.ang = 0; d.ang = Math.PI;
@@ -328,6 +328,29 @@ check(wDef.e.length === 16 && wDef.e.filter((e) => e.bot).length === 15 && wDef.
   for (let i = 0; i < 60 * 30; i++) { pas(a1, REGLAGES.pas, () => null); pas(a2, REGLAGES.pas, () => null); }
   check(JSON.stringify(a1.e.map((e) => [e.taille, e.kills, e.pts[0]])) === JSON.stringify(a2.e.map((e) => [e.taille, e.kills, e.pts[0]])),
     'ancienne sauvegarde sans niveau : les bots jouent comme « normal » (même partie)');
+}
+
+// 14. Tirage souple du corps (`cst`) : en serpentant, le corps coupe les virages et la tête fait plus de distance que la queue.
+{
+  const w = creerMonde([{ pid: 'A', nom: 'Serpent', couleur: 'rouge' }], 0, { hasard: () => 0.5 });
+  w.f.length = 0; w.proies.length = 0;
+  const a = w.e[0];
+  a.inv = 0; a.taille = 200;
+  a.ang = 0;
+  const len = longueurDe(a.taille);
+  const n = Math.max(4, Math.round(len / REGLAGES.pasSeg) + 1);
+  a.pts = Array.from({ length: n }, (_, i) => [wrapX(60 - i * REGLAGES.pasSeg, w.W), 65]);
+  let distTete = 0, distQueue = 0;
+  for (let i = 0; i < 240; i++) {
+    w.f.length = 0;
+    const t0 = [...a.pts[0]], q0 = [...a.pts[a.pts.length - 1]];
+    const dir = Math.sin(i * REGLAGES.pas * 5) * 0.9;
+    pas(w, REGLAGES.pas, () => ({ x: Math.cos(dir), y: Math.sin(dir), boost: false }), true);
+    distTete += Math.hypot(diffX(t0[0], a.pts[0][0], w.W), diffY(t0[1], a.pts[0][1], w.H));
+    distQueue += Math.hypot(diffX(q0[0], a.pts[a.pts.length - 1][0], w.W), diffY(q0[1], a.pts[a.pts.length - 1][1], w.H));
+  }
+  check(distTete > distQueue + 1.5, 'en serpentant, le corps coupe les virages : la tête fait plus de distance que la queue',
+    { distTete: +distTete.toFixed(2), distQueue: +distQueue.toFixed(2) });
 }
 
 done();

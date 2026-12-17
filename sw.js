@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '274ca26ca9';
+const VERSION = '668c913dcf';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-877104524e';
@@ -195,7 +195,7 @@ const ASSETS = {
   "./js/sfx.js": "d27250b16342fe29",
   "./js/silent.js": "d978cd1bafa6259d",
   "./js/slither-art.js": "d2a9ed55dd300231",
-  "./js/slither-core.js": "856a2172679c1f37",
+  "./js/slither-core.js": "6257a2dfa0fdbd1d",
   "./js/slither-menu.js": "bf969fb95946cfdf",
   "./js/sortable.js": "799fb7cf7b60bb01",
   "./js/store.js": "be89d60e533ce16d",

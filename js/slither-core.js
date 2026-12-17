@@ -18,6 +18,7 @@ export const REGLAGES = {
   vitesseBoost: 18.8,  // unités / s en boost
   boostCout: 11,       // cm/s de base perdus en boost (augmente avec la taille)
   pasSeg: 0.32,        // distance entre deux points du corps (courbes fluides)
+  cst: 0.43,           // tirage souple des segments vers l'avant (coupe les virages comme Slither.io)
   retour: 3,           // s avant réapparition après élimination
   invuln: 2.5,         // s d'invincibilité après réapparition
   stale: 2.6,          // manette sans nouvelles : direction gardée, boost coupé
@@ -586,33 +587,62 @@ export function pas(w, dt, cmd, go = true) {
     }
 
     // Avance la tête sur la nappe toroïdale.
+    const avance = vit * dt;
     const head = e.pts[0];
-    const nx = wrapX(head[0] + Math.cos(e.ang) * vit * dt, w.W);
-    const ny = wrapY(head[1] + Math.sin(e.ang) * vit * dt, w.H);
+    const nx = wrapX(head[0] + Math.cos(e.ang) * avance, w.W);
+    const ny = wrapY(head[1] + Math.sin(e.ang) * avance, w.H);
     head[0] = nx;
     head[1] = ny;
 
-    // Ajoute un point quand la tête s'est éloignée d'au moins pasSeg du point 1.
+    // Ajoute un point quand la tête s'est éloignée d'au moins pasIns du point 1 (après tirage cst, le corps se stabilise autour de ~0,25 u).
+    const pasIns = REGLAGES.pasSeg / (1 - REGLAGES.cst * 0.62);
     while (e.pts.length >= 2) {
       const dx = diffX(e.pts[1][0], nx, w.W), dy = diffY(e.pts[1][1], ny, w.H);
-      const d = Math.hypot(dx, dy);
-      if (d < REGLAGES.pasSeg) break;
-      const frac = REGLAGES.pasSeg / d;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < pasIns * pasIns) break;
+      const frac = pasIns / Math.sqrt(d2);
       const px = wrapX(e.pts[1][0] + dx * frac, w.W);
       const py = wrapY(e.pts[1][1] + dy * frac, w.H);
       e.pts.splice(1, 0, [px, py]);
     }
 
+    // Tirage souple du corps (cst, comme Slither.io) : chaque point se rapproche de celui devant lui,
+    // si bien que le corps coupe les virages par l'intérieur et que la tête parcourt plus de distance que la queue.
+    const nPts = e.pts.length;
+    if (REGLAGES.cst > 0 && nPts > 4 && avance > 0) {
+      const base = 1 - Math.pow(1 - REGLAGES.cst, avance / pasIns);
+      const W = w.W, H = w.H, hW = W * 0.5, hH = H * 0.5;
+      let prev = e.pts[2];
+      const last = nPts - 1;
+      for (let m = 3, n = 1; m < nPts; m++, n++) {
+        const mv = n <= 4 ? (base * n) / 4 : base;
+        const p = e.pts[m];
+        let dx = prev[0] - p[0]; if (dx > hW) dx -= W; else if (dx < -hW) dx += W;
+        let dy = prev[1] - p[1]; if (dy > hH) dy -= H; else if (dy < -hH) dy += H;
+        let nx2 = p[0] + dx * mv; if (nx2 >= W) nx2 -= W; else if (nx2 < 0) nx2 += W;
+        let ny2 = p[1] + dy * mv; if (ny2 >= H) ny2 -= H; else if (ny2 < 0) ny2 += H;
+        if (m < last) {
+          p[0] = nx2; p[1] = ny2;
+          prev = p;
+        } else {
+          // Ne modifie pas la référence du dernier point sur place (des tests/vues peuvent la lire entre deux pas).
+          prev = e.pts[m] = [nx2, ny2];
+        }
+      }
+    }
+
     // Coupe la queue à la longueur exacte (interpolation continue sur le dernier segment : la queue glisse sans jamais saccader).
     const cibleLen = longueurDe(e.taille);
     let accLen = 0, coupe = false;
+    const W2 = w.W, H2 = w.H, hW2 = W2 * 0.5, hH2 = H2 * 0.5;
     for (let i = 0; i < e.pts.length - 1; i++) {
       const a = e.pts[i], b = e.pts[i + 1];
-      const dx = diffX(a[0], b[0], w.W), dy = diffY(a[1], b[1], w.H);
-      const seg = Math.hypot(dx, dy);
+      let dx = b[0] - a[0]; if (dx > hW2) dx -= W2; else if (dx < -hW2) dx += W2;
+      let dy = b[1] - a[1]; if (dy > hH2) dy -= H2; else if (dy < -hH2) dy += H2;
+      const seg = Math.sqrt(dx * dx + dy * dy);
       if (accLen + seg >= cibleLen) {
         const t = seg > 1e-6 ? (cibleLen - accLen) / seg : 0;
-        e.pts[i + 1] = [wrapX(a[0] + dx * t, w.W), wrapY(a[1] + dy * t, w.H)];
+        e.pts[i + 1] = [wrapX(a[0] + dx * t, W2), wrapY(a[1] + dy * t, H2)];
         e.pts.length = i + 2;
         coupe = true;
         break;
@@ -628,14 +658,20 @@ export function pas(w, dt, cmd, go = true) {
     }
   }
 
+  // Pré-calcul des rayons et têtes des saucisses vivantes (évite de recalculer rayonDe des milliers de fois).
+  const viv = [];
+  for (let i = 0; i < w.e.length; i++) {
+    const e = w.e[i];
+    if (e.vivant && e.pts.length) viv.push({ e, r: rayonDe(e.taille), hx: e.pts[0][0], hy: e.pts[0][1] });
+  }
+
   // 2. Proies dorées mobiles qui fuient les saucisses + capture.
   for (let pi = w.proies.length - 1; pi >= 0; pi--) {
     const pr = w.proies[pi];
     let fx = 0, fy = 0, fuit = false, mangePar = null;
-    for (const e of w.e) {
-      if (!e.vivant || !e.pts.length) continue;
-      const r = rayonDe(e.taille);
-      const dx = diffX(e.pts[0][0], pr.x, w.W), dy = diffY(e.pts[0][1], pr.y, w.H);
+    for (let vi = 0; vi < viv.length; vi++) {
+      const { e, r, hx, hy } = viv[vi];
+      const dx = diffX(hx, pr.x, w.W), dy = diffY(hy, pr.y, w.H);
       const d2 = dx * dx + dy * dy;
       const eatR = r + pr.r + 0.35;
       if (d2 <= eatR * eatR) { mangePar = e; break; }
@@ -670,6 +706,7 @@ export function pas(w, dt, cmd, go = true) {
   remplirProies(w);
 
   // 3. Manger la nourriture fixe + expiration des restes et miettes.
+  const W3 = w.W, H3 = w.H, hW3 = W3 * 0.5, hH3 = H3 * 0.5;
   for (let fi = w.f.length - 1; fi >= 0; fi--) {
     const f = w.f[fi];
     if (f.exp && w.t >= f.exp) {
@@ -677,19 +714,20 @@ export function pas(w, dt, cmd, go = true) {
       continue;
     }
     let mangePar = null;
-    for (const e of w.e) {
-      if (!e.vivant || !e.pts.length) continue;
-      const r = rayonDe(e.taille);
-      const eatR = r + f.r + 0.35;
-      const pullR = r * 2.5 + f.r;
-      const dx = diffX(f.x, e.pts[0][0], w.W), dy = diffY(f.y, e.pts[0][1], w.H);
+    const fx0 = f.x, fy0 = f.y, fr = f.r;
+    for (let vi = 0; vi < viv.length; vi++) {
+      const { e, r, hx, hy } = viv[vi];
+      const eatR = r + fr + 0.35;
+      const pullR = r * 2.5 + fr;
+      let dx = hx - fx0; if (dx > hW3) dx -= W3; else if (dx < -hW3) dx += W3;
+      let dy = hy - fy0; if (dy > hH3) dy -= H3; else if (dy < -hH3) dy += H3;
       const d2 = dx * dx + dy * dy;
       if (d2 <= eatR * eatR) { mangePar = e; break; }
       if (d2 <= pullR * pullR) {
         const d = Math.sqrt(d2) || 0.1;
         const pull = Math.min(d, 14 * dt);
-        f.x = wrapX(f.x + (dx / d) * pull, w.W);
-        f.y = wrapY(f.y + (dy / d) * pull, w.H);
+        f.x = wrapX(fx0 + (dx / d) * pull, W3);
+        f.y = wrapY(fy0 + (dy / d) * pull, H3);
       }
     }
     if (mangePar) {
