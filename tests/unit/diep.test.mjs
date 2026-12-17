@@ -513,6 +513,7 @@ test('Stats auto (lot 1.6) : build conseillé par classe, points répartis, jama
 test('Visée assistée (lot 1.6) : attire la visée vers la cible proche, sans verrouiller', () => {
   const w = creerMonde([{ pid: 'p1', nom: 'Alice' }, { pid: 'p2', nom: 'Bob' }], 0, { mode: 'ffa', seed: 22, bots: 0 });
   w.shapes.length = 0;
+  w.shapeCap = 0;                                  // `pas` ne recrée pas de formes au hasard (une forme apparue dans le cône passait avant Bob)
   const a = w.tanks.find((t) => t.pid === 'p1'), b = w.tanks.find((t) => t.pid === 'p2');
   a.x = 1000; a.y = 1000; a.team = 0; b.team = 1; b.alpha = 1; b.vivant = true;
   b.x = 1500; b.y = 1000;                          // pile à l'est

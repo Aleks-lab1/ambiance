@@ -220,8 +220,30 @@ function setTr(w, i, v) {
 }
 function evenement(w, k, o) { w.ev.push({ n: ++w.evn, k, ...o }); if (w.ev.length > 40) w.ev.splice(0, w.ev.length - 40); }
 
-/** Place un personnage sur une petite zone neuve, loin des autres (au départ et après avoir perdu). */
-function apparaitre(w, e) {
+/**
+ * Réapparition des JOUEURS (plan jeux .io, lot 2.3) : même idée que les 80 essais d'avant, mais on note aussi la place pour
+ * grandir (cases libres autour), les adversaires hors de leur zone (ils peuvent fermer une boucle autour de la petite zone
+ * neuve : on perd tout de suite), les traînées des autres et la proximité du leader. Les robots gardent `choisirAleatoire`
+ * (leur réglage de difficulté, lot 2.1, a été mesuré avec ce placement). Chiffres à retoucher en jouant.
+ */
+export const PLACE = {
+  essais: 80,       // centres tirés au hasard
+  zone: 3,          // points par case libre de la zone de départ (sur 19 : on évite de prendre les cases d'un autre)
+  distance: 1,      // points par unité de distance au personnage le plus proche (au plus `distanceMax`) : comme avant
+  distanceMax: 80,
+  aire: 30,         // points pour une aire de 5 cases entièrement libre (place pour grandir)
+  rayonAire: 5,     // rayon (cases) de l'aire mesurée
+  risque: 40,       // points perdus quand un adversaire dangereux est tout près
+  portee: 24,       // portée (unités) du risque d'un adversaire resté dans sa zone ; ×1,6 s'il est dehors avec une traînée
+  porteeDehors: 1.6,
+  porteeTrainee: 13, // unités : traînées d'autres dans ce rayon = boucle en cours
+  poidsTrainee: 0.12, // risque par case de traînée d'un autre à portée (au plus 1)
+  grosPart: 0.7,    // un « gros » a au moins cette part du territoire du leader
+  grosMin: 40,      // cases : en dessous, personne n'est gros
+};
+
+/** Ancien placement, tel quel : zone libre et loin des autres personnages (robots). Renvoie l'indice de la case centrale. */
+function choisirAleatoire(w, e) {
   const { W, H } = w, R = REGLAGES.depart;
   let best = -1, bs = -Infinity;
   for (let n = 0; n < 80; n++) {
@@ -239,6 +261,57 @@ function apparaitre(w, e) {
     const s = libres * 3 + dmin;
     if (s > bs) { bs = s; best = i; }
   }
+  return best;
+}
+
+/** Placement d'un joueur (voir `PLACE`). Renvoie l'indice de la case centrale de la zone neuve. */
+function choisirZone(w, e) {
+  const { W, H } = w, R = REGLAGES.depart, P = PLACE, k1 = e.k + 1;
+  // Les adversaires : position, dehors ou non, poids (leader et « gros » comptent plus).
+  let lead = 0;
+  for (const o of w.e) if (o !== e && o.cnt > lead) lead = o.cnt;
+  const autres = [];
+  for (const o of w.e) {
+    if (o === e || !o.vivant) continue;
+    const gros = lead >= P.grosMin && o.cnt >= lead * P.grosPart;
+    autres.push({ o, port: P.portee * (o.trail.length ? P.porteeDehors : 1), poids: 1 + (gros ? 1 : 0) + (o.cnt >= lead && lead > 0 ? 0.5 : 0) });
+  }
+  // Traînées des autres (positions), une seule fois.
+  const tx = [], ty = [];
+  for (let i = 0; i < w.tr.length; i++) {
+    if (!w.tr[i] || w.tr[i] === k1) continue;
+    const r = (i / W) | 0, c = i - r * W;
+    tx.push(centreX(c, r)); ty.push(centreY(r));
+  }
+  let best = -1, bs = -Infinity;
+  for (let n = 0; n < P.essais; n++) {
+    const r = R + Math.floor(hasard(w) * (H - 2 * R)), c = R + 1 + Math.floor(hasard(w) * (W - 2 * R - 2));
+    const i = r * W + c;
+    let libres = 0;
+    for (const j of casesAutour(W, H, i, R)) if (!w.own[j] && !w.tr[j]) libres++;
+    const aire = casesAutour(W, H, i, P.rayonAire);
+    let libresAire = 0;
+    for (const j of aire) if (!w.own[j] && !w.tr[j]) libresAire++;
+    const x = centreX(c, r), y = centreY(r);
+    let risque = 0, dmin = P.distanceMax;
+    for (const a of autres) {
+      const d = Math.hypot(a.o.x - x, a.o.y - y);
+      if (d < dmin) dmin = d;
+      if (d < a.port) risque += a.poids * (1 - d / a.port) ** 2;
+    }
+    let near = 0;
+    for (let t = 0; t < tx.length; t++) if (Math.hypot(tx[t] - x, ty[t] - y) < P.porteeTrainee) near++;
+    risque += Math.min(1, near * P.poidsTrainee);
+    const s = libres * P.zone + dmin * P.distance + (libresAire / aire.length) * P.aire - risque * P.risque;
+    if (s > bs) { bs = s; best = i; }
+  }
+  return best;
+}
+
+/** Place un personnage sur une petite zone neuve, loin des autres (au départ et après avoir perdu). */
+function apparaitre(w, e) {
+  const { W, H } = w, R = REGLAGES.depart;
+  const best = e.bot ? choisirAleatoire(w, e) : choisirZone(w, e);
   const r = (best / W) | 0, c = best - r * W;
   for (const j of casesAutour(W, H, best, R)) {
     if (w.tr[j]) continue;

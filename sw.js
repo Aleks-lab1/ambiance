@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = 'd13289cb2a';
+const VERSION = '02307da0d5';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-877104524e';
@@ -28,7 +28,7 @@ const ASSETS = {
   "./js/common.js": "4275e6929e28256e",
   "./js/config.js": "fcb0ef8f5fb2c6c0",
   "./js/conquete-art.js": "8e1f2a66b7d5ede2",
-  "./js/conquete-core.js": "aae6073f3edcc61d",
+  "./js/conquete-core.js": "cdc43c285893fd24",
   "./js/css.js": "4a246cfe212ebe24",
   "./js/data/action.js": "d902c2ef673ac572",
   "./js/data/anagrammes.js": "5c83de79c3496a8a",
@@ -70,7 +70,7 @@ const ASSETS = {
   "./js/data/unisson.js": "1decb35f59f015c5",
   "./js/data/vraifaux.js": "ed4f9d581e3464fb",
   "./js/diep-art.js": "996604a149e83420",
-  "./js/diep-core.js": "75be0649e683302d",
+  "./js/diep-core.js": "981b1182496473e2",
   "./js/diep-tanks.js": "2de3f1df65265c2e",
   "./js/favorites.js": "294e843fa87726ee",
   "./js/finder.js": "06d9b87f28a7d796",
@@ -197,7 +197,7 @@ const ASSETS = {
   "./js/sfx.js": "d27250b16342fe29",
   "./js/silent.js": "d978cd1bafa6259d",
   "./js/slither-art.js": "d2a9ed55dd300231",
-  "./js/slither-core.js": "f8accc2d0e32565a",
+  "./js/slither-core.js": "1118d6130487665e",
   "./js/slither-menu.js": "bf969fb95946cfdf",
   "./js/sortable.js": "799fb7cf7b60bb01",
   "./js/store.js": "7af365c3fb43a866",

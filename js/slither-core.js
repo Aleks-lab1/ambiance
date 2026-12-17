@@ -272,7 +272,23 @@ function creerCorps(w, x, y, ang, cm) {
   return pts;
 }
 
-function apparaitre(w, e, depart = false, tailleInit = REGLAGES.depart) {
+/**
+ * Réapparition des JOUEURS (plan jeux .io, lot 2.3) : on tire plusieurs endroits, on garde le meilleur. Les robots gardent
+ * `placeAleatoire` (leur réglage de difficulté, lot 2.1, a été mesuré avec ce placement). Chiffres à retoucher en jouant.
+ */
+export const PLACE = {
+  essais: 36,          // endroits tirés au hasard sur la nappe
+  marge: 8,            // unités minimales entre l'endroit choisi et le bord du corps d'une autre saucisse
+  rayonNourriture: 12, // la nourriture ambiante à portée qui compte (unités)
+  poidsRichesse: 1,    // points par tranche de 10 de valeur de nourriture à portée
+  poidsRisque: 6,      // points perdus quand une grosse tête est tout près
+  porteeTete: 22,      // portée du risque d'une petite tête (unités) ; une saucisse géante porte jusqu'à `porteeTeteMax`
+  porteeTeteMax: 46,
+  menaceCap: 0.15,     // risque (d'une seule saucisse) à partir duquel le cap de départ s'éloigne d'elle
+};
+
+/** Ancien placement, tel quel : le premier endroit au hasard assez loin des corps (robots). Renvoie { x, y, ang }. */
+function placeAleatoire(w, e) {
   let bx = hasard(w) * w.W, by = hasard(w) * w.H, best = -1;
   for (let t = 0; t < 40; t++) {
     const x = hasard(w) * w.W, y = hasard(w) * w.H;
@@ -289,7 +305,72 @@ function apparaitre(w, e, depart = false, tailleInit = REGLAGES.depart) {
     if (dmin > best) { best = dmin; bx = x; by = y; }
     if (dmin > 400) break;
   }
-  const ang = hasard(w) * Math.PI * 2;
+  return { x: bx, y: by, ang: hasard(w) * Math.PI * 2 };
+}
+
+/**
+ * Placement d'un joueur : loin de TOUS les points des corps (jamais dessus), loin de la tête des grosses saucisses (la plus
+ * grosse et celles qui boostent comptent plus), près de condiments ; cap de départ à l'opposé de la tête la plus
+ * menaçante, sinon vers la nourriture. Renvoie { x, y, ang }.
+ */
+function placeChoisie(w, e) {
+  const P = PLACE;
+  let maxT = 0;
+  for (const o of w.e) if (o !== e && o.vivant && o.pts.length && o.taille > maxT) maxT = o.taille;
+  const autres = [];
+  for (const o of w.e) {
+    if (o === e || !o.vivant || !o.pts.length) continue;
+    const gros = Math.min(1, Math.max(0, (o.taille - REGLAGES.depart) / 400));
+    autres.push({
+      o, r: rayonDe(o.taille),
+      poids: Math.min(4, o.taille / 60) + (o.taille >= maxT ? 1.5 : 0) + (o.boost ? 0.8 : 0),
+      port: P.porteeTete + (P.porteeTeteMax - P.porteeTete) * gros,
+    });
+  }
+  const R2 = P.rayonNourriture * P.rayonNourriture;
+  let bon = null, loin = null;
+  for (let t = 0; t < P.essais; t++) {
+    const x = hasard(w) * w.W, y = hasard(w) * w.H;
+    // Jamais sur un corps : écart au bord du corps le plus proche (tous les points, pas seulement quelques-uns).
+    let ecart = Infinity;
+    for (const a of autres) {
+      for (let i = 0; i < a.o.pts.length; i++) {
+        const d = Math.sqrt(dist2(x, y, a.o.pts[i][0], a.o.pts[i][1], w.W, w.H)) - a.r;
+        if (d < ecart) ecart = d;
+      }
+    }
+    if (!loin || ecart > loin.ecart) loin = { x, y, ecart, menace: null, nx: 0, ny: 0, nv: 0 };
+    if (ecart < P.marge) continue;
+    // Risque : têtes proches, pesées par la taille ; richesse : condiments ambiants à portée.
+    let risque = 0, pire = 0, menace = null;
+    for (const a of autres) {
+      const d = Math.sqrt(dist2(x, y, a.o.pts[0][0], a.o.pts[0][1], w.W, w.H));
+      if (d >= a.port) continue;
+      const c = a.poids * (1 - d / a.port) ** 2;
+      risque += c;
+      if (c > pire) { pire = c; menace = a.o; }
+    }
+    let nv = 0, nx = 0, ny = 0;
+    for (let i = 0; i < w.f.length; i++) {
+      const f = w.f[i];
+      if (f.k >= 7) continue;
+      const dx = diffX(x, f.x, w.W), dy = diffY(y, f.y, w.H);
+      if (dx * dx + dy * dy > R2) continue;
+      nv += f.v; nx += dx * f.v; ny += dy * f.v;
+    }
+    const score = P.poidsRichesse * nv / 10 - P.poidsRisque * risque;
+    if (!bon || score > bon.score) bon = { x, y, ecart, score, menace: pire >= P.menaceCap ? menace : null, nx, ny, nv };
+  }
+  const c = bon || loin;
+  let ang;
+  if (c.menace) ang = Math.atan2(diffY(c.menace.pts[0][1], c.y, w.H), diffX(c.menace.pts[0][0], c.x, w.W)); // à l'opposé de sa tête
+  else if (c.nv > 0 && Math.hypot(c.nx, c.ny) > 0.01) ang = Math.atan2(c.ny, c.nx);                         // vers la nourriture
+  else ang = hasard(w) * Math.PI * 2;
+  return { x: c.x, y: c.y, ang };
+}
+
+function apparaitre(w, e, depart = false, tailleInit = REGLAGES.depart) {
+  const { x: bx, y: by, ang } = e.bot ? placeAleatoire(w, e) : placeChoisie(w, e);
   e.taille = tailleInit;
   if (tailleInit > e.record) e.record = tailleInit;
   e.ang = ang;

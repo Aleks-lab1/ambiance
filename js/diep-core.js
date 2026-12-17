@@ -722,6 +722,57 @@ function ligneLibreMurs(w, x1, y1, x2, y2) {
   return true;
 }
 
+/**
+ * Réapparition des JOUEURS dans l'arène ouverte (plan jeux .io, lot 2.3) : on tire plusieurs endroits, on garde le meilleur.
+ * Les robots gardent l'ancien tirage (leur réglage de difficulté, lot 2.1, a été mesuré avec lui) ; les bases d'équipe et les
+ * cases du Breakout ne changent pas. Chiffres à retoucher en jouant.
+ */
+export const PLACE = {
+  essais: 45,         // endroits tirés au hasard
+  dur: 900,           // unités : jamais plus près d'un char vivant (avant : 620)
+  portee: 2000,       // unités : portée du risque d'un char bien plus fort
+  scoreFort: 2000,    // score à partir duquel un char pèse 1 dans le risque (plafonné à 3)
+  rayonFormes: 1100,  // unités : formes à manger qui comptent
+  plafondXpForme: 130, // un pentagone vaut 130 : les gros polygones (Alpha, verts) ne comptent pas
+  poidsRichesse: 1,   // points par tranche de 1 000 d'XP de formes à portée
+  poidsRisque: 4,     // points perdus quand un char bien plus fort est tout près
+};
+
+function placerSpawnChoisi(w, e) {
+  const P = PLACE, pad = Math.max(120, e.r + 40), mien = e.score || 0;
+  // Les chars à éviter : tous les vivants (Closers et Dominators aussi), plus forts = plus de risque, les 3 premiers aussi.
+  const vivants = w.tanks.filter((o) => o !== e && o.vivant);
+  const tete = new Set(vivants.filter((o) => !o.closer && !o.dominator).sort((a, b) => b.score - a.score).slice(0, 3));
+  const poids = (o) => clamp(((o.score || 0) - mien) / P.scoreFort, 0, 3) + (tete.has(o) ? 1 : 0);
+  const formes = w.shapes.filter((s) => !s.dead && !s.crasher && s.kind !== 'alpha' && !s.green);
+  const R2 = P.rayonFormes * P.rayonFormes;
+  const nid2 = (w.nest.r + 220) ** 2;
+  let bon = null, loin = null;
+  for (let essai = 0; essai < P.essais; essai++) {
+    const x = pad + w.safePad + alea(w) * Math.max(200, w.W - (pad + w.safePad) * 2);
+    const y = pad + w.safePad + alea(w) * Math.max(200, w.H - (pad + w.safePad) * 2);
+    if (pointDansMur(w, x, y, e.r + 30)) continue;
+    const dansNid = hypot2(x - w.nest.x, y - w.nest.y) < nid2;
+    let dmin = Infinity, risque = 0;
+    for (const o of vivants) {
+      const d = Math.sqrt(hypot2(x - o.x, y - o.y));
+      if (d < dmin) dmin = d;
+      const pw = poids(o);
+      if (pw > 0 && d < P.portee) risque += pw * (1 - d / P.portee) ** 2;
+    }
+    if (!loin || dmin > loin.dmin) loin = { x, y, dmin };
+    if (dansNid || dmin < P.dur) continue;
+    let xp = 0;
+    for (const s of formes) if (hypot2(x - s.x, y - s.y) < R2) xp += Math.min(s.xp, P.plafondXpForme);
+    const score = P.poidsRichesse * xp / 1000 - P.poidsRisque * risque;
+    if (!bon || score > bon.score) bon = { x, y, score };
+  }
+  const c = bon || loin;
+  if (!c) return false;
+  e.x = c.x; e.y = c.y; e.vx = 0; e.vy = 0; e.invinc = REGLAGES.spawnInvincSec; e.spawnT = w.t;
+  return true;
+}
+
 function placerSpawn(w, e) {
   const pad = Math.max(120, e.r + 40);
   if (w.mode === 'breakout' && w.breakout && e.team >= 0) {
@@ -741,6 +792,7 @@ function placerSpawn(w, e) {
     e.vx = 0; e.vy = 0; e.invinc = REGLAGES.spawnInvincSec; e.spawnT = w.t;
     return;
   }
+  if (!e.bot && !e.closer && !e.dominator && placerSpawnChoisi(w, e)) return;
   for (let essai = 0; essai < 45; essai++) {
     const x = pad + w.safePad + alea(w) * Math.max(200, w.W - (pad + w.safePad) * 2);
     const y = pad + w.safePad + alea(w) * Math.max(200, w.H - (pad + w.safePad) * 2);

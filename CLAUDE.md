@@ -984,6 +984,35 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   les **Options de Slither.io en Local** (pas dans `settingsForm` du salon : réglage personnel). Tests : `unit/raccourcis.test.mjs`
   (logique sans navigateur), `online/raccourcis.test.cjs` (les 3 jeux avec `mp.cjs`, le simulateur donne maintenant `g.menu` compté
   dans `H.menus`, Local sur ordinateur avec la vraie fenêtre de confirmation, téléphone sans raccourci, ligne de réglage).
+- **Réapparition mieux placée** (décembre 2026, plan jeux .io lot 2.3 ; demande d'origine : « près d'une zone riche, loin du
+  leader et des gros ») : **seulement pour les JOUEURS** (`!e.bot`) ; les **robots gardent EXACTEMENT leur ancien placement**
+  (`placeAleatoire` de `slither-core.js`, `choisirAleatoire` de `conquete-core.js`, tirage d'avant de `placerSpawn` de `diep-core.js` :
+  mêmes tirages au hasard dans le même ordre), parce que le réglage de difficulté du lot 2.1 a été mesuré avec lui et qu'un robot mieux
+  placé serait plus fort. Chaque jeu tire plusieurs endroits, les note et garde le meilleur ; chiffres dans une table **`PLACE`**
+  exportée en tête de chaque cœur (à retoucher en jouant ; hasard reproductible `hasard(w)` / `alea(w)` : une partie reprise continue
+  pareil, rien de nouveau dans l'état ni dans le réseau). **Slither.io** (`placeChoisie`, 36 essais) : règle dure = à plus de `marge`
+  (8) du bord du corps le plus proche de **tous** les points de toutes les saucisses (avant : 8 points par saucisse, 20 unités) ;
+  risque = têtes proches pesées par la taille (+ la plus grosse, + celles qui boostent, portée 22 → 46 selon la taille) ; richesse =
+  valeur des condiments ambiants (`k < 7`, **pas** les festins ni les miettes : c'est là que les chasseurs se rassemblent) à 12
+  unités ; **cap de départ** à l'opposé de la tête menaçante, sinon vers la nourriture (au téléphone, tant qu'on ne touche pas au
+  joystick, la saucisse file tout droit dans ce cap) ; si aucun endroit ne passe la règle dure : le plus éloigné des corps.
+  **La conquête** (`choisirZone`, 80 essais) : garde le score d'avant (`3 × cases libres de la zone + distance au personnage le plus
+  proche, plafonnée à 80`) et ajoute la place pour grandir (cases libres dans un rayon de 5), un risque pour les adversaires **hors de
+  leur zone** (portée × 1,6 : ils peuvent fermer une boucle autour de la petite zone neuve et le faire perdre aussitôt), les traînées
+  des autres à 13 unités et le leader / les « gros » (≥ 70 % du leader). **Piège (mesuré)** : une 1re version qui n'avait plus le critère
+  « loin de tout le monde » faisait 14,6 % d'éliminations dans les 25 s au lieu de 3,8 % : ne pas affaiblir `distance`. **Diep.io**
+  (`placerSpawnChoisi`, 45 essais) : bases d'équipe et cases du Breakout **inchangées** ; arène ouverte : hors murs, hors du nid
+  (toujours, avant : 28 premiers essais), à plus de 900 unités (avant 620) de tout char vivant, risque doux jusqu'à 2 000 unités pour
+  les chars bien plus forts que le joueur (`score`, plafonné à 3) et les 3 premiers, richesse = XP des formes à manger (carrés,
+  triangles, pentagones ; ni crashers, ni Alpha, ni verts) à 1 100 unités. **Mesuré** (script jetable, ancien code lu avec `git show`,
+  ~240 réapparitions par jeu clonées depuis les mêmes mondes de robots « difficile », le joueur piloté par l'IA des robots juste après) :
+  Diep.io **23,8 % → 16,7 %** d'éliminations en 20 s, formes à portée ×2,3, score à 20 s +12 % ; Slither.io éliminations en 20 s
+  3,8 % → 3,1 % (non significatif : l'ancien placement était déjà sûr), nourriture à portée ×2,2, taille à 20 s +3 % ; La conquête
+  **neutre** (3,8 % → 4,2 % puis 5,4 % → 5,0 %) : l'ancien critère de distance suffisait dans les parties de 5 robots, les règles
+  ajoutées protègent surtout les cas construits (traînée voisine, leader, carte pleine). Tests : `unit/reapparition.test.mjs`
+  (propriétés dans des mondes à graine fixe + positions et état des robots seuls figés avec les valeurs d'avant le lot).
+  `unit/diep.test.mjs` (visée assistée) : `w.shapeCap = 0` ajouté, `pas` recrée des formes au hasard et, selon le tirage du monde, une
+  forme dans le cône passait avant le char visé (le test dépendait de la chance).
 - **Règle d'or en ligne** : `update` est appelé à chaque changement (un autre joueur qui valide…). Un élément animé ou qu'on manipule
   (liste, plateau, cartes) doit **rester le même** d'un `update` à l'autre : ne remplacer que les textes autour, et n'animer que ce qui est
   nouveau (comparer avec l'état affiché, ex. `shown` du 4 en ligne, `lastKey`). Sinon l'animation repart ou le glissement en cours est coupé.
@@ -1807,6 +1836,9 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   podium ; téléphones : bouton, faux départ, compteur, arrivée).
 - `tests/unit/diep.test.mjs` : Diep.io (49 classes de l'arbre + 5 Sandbox, courbe XP, dégâts/vitesse/cadence authentiques,
   collision au contact sur les formes, évolutions Smasher/Spike/Predator, 10 modes, bots sociaux, snapshot réseau).
+- `tests/unit/reapparition.test.mjs` : réapparition des joueurs de Slither.io, La conquête et Diep.io (jamais sur un corps ni dans un mur, loin
+  des grosses têtes et du leader, près de nourriture / de formes, cap qui s'éloigne de la menace, même graine = même endroit, 10 modes de
+  Diep.io, bases et Breakout inchangés) ; robots seuls identiques à avant le lot.
 - `tests/online/raccourcis.test.cjs` + `tests/unit/raccourcis.test.mjs` : commandes PC (Échap, F, M dans Slither.io, La conquête et
   Diep.io ; M tenue + chiffre de Diep.io ; fenêtre ouverte ; Local sur ordinateur avec la vraie fenêtre « Quitter la partie en cours ? » ;
   téléphone sans raccourci ; sensibilité de la souris douce / normale / vive ; ligne de réglage dans Réglages et Options). Le plein
