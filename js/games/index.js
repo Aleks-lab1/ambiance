@@ -241,8 +241,8 @@ export const GAMES = [
     id: 'telephone', name: 'Gartic Phone', emoji: '📞', colors: ['#00b09b', '#96c93d'],
     desc: 'Écris, dessine, devine… et regarde le message se déformer.',
     tags: [], players: '3-12', rules: [
-      'Chacun écrit une phrase. Elle passe au joueur suivant qui doit la <b>dessiner</b>. Le suivant voit seulement le dessin et écrit ce qu\'il croit voir. Le suivant le redessine… et ainsi de suite.',
-      'À la fin, on révèle chaque chaîne étape par étape : chaque dessin se <b>retrace trait par trait</b> sous les yeux de tous. Fous rires garantis quand « un chat qui fait du ski » devient « une banane au volant ». Tout le monde peut envoyer des réactions qui s\'envolent sur les écrans, et chaque chaîne peut être <b>enregistrée en image</b> pour la partager.',
+      'Chacun écrit une phrase. Elle part au hasard chez un autre joueur qui doit la <b>dessiner</b> sans savoir de qui elle vient. Un autre joueur (tiré au hasard à chaque manche) voit seulement le dessin et écrit ce qu\'il croit voir… et ainsi de suite.',
+      'À la fin, on révèle chaque chaîne étape par étape avec les noms et les personnages de chacun : chaque dessin se <b>retrace trait par trait</b> sous les yeux de tous. Fous rires garantis quand « un chat qui fait du ski » devient « une banane au volant ». Tout le monde peut envoyer des réactions qui s\'envolent sur les écrans, et chaque chaîne peut être <b>enregistrée en image</b> pour la partager.',
       '<b>Outils de dessin :</b> crayon (feutre, plume, bombe, néon), gomme, pot de peinture, pipette, formes (trait droit, rectangle, ellipse, pleines ou non), miroir, zoom, annuler / refaire, toutes les couleurs, taille et opacité, et un mode plein écran.',
       '<b>Défis</b> (réglage) : certaines manches de dessin ont une contrainte : éclair (20 s), une seule couleur, d\'un seul trait, à l\'aveugle, miroir ou gros pinceau.',
       '<b>Pas d\'idée ?</b> Le bouton « Une idée » propose une phrase. Le chef choisit le thème au lancement : animaux, métiers, à table, sport, vacances, monstres et magie, contes et films, absurde… ou tout mélangé.',
