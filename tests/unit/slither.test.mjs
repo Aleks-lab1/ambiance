@@ -303,9 +303,16 @@ check(wDef.e.length === 16 && wDef.e.filter((e) => e.bot).length === 15 && wDef.
     return { [A]: T[A].t / T[A].n, [B]: T[B].t / T[B].n, mortsA: T[A].morts, mortsB: T[B].morts };
   };
   const GR = [0.08, 0.21, 0.34, 0.47, 0.6, 0.73];
-  const t0 = performance.now();
   const dN = duel('normal', 'difficile', GR, 150), dE = duel('normal', 'expert', GR, 150);
-  const msParSeconde = (performance.now() - t0) / (4 * GR.length * 150);
+  // Coût d'une seconde simulée au niveau le plus gourmand (expert, 16 saucisses) : la meilleure de 3 mesures,
+  // car une machine chargée fausse une mesure isolée (27 ms une fois sur une machine occupée, 11 ms d'habitude).
+  const coutExpert = () => {
+    const w = creerMonde([], 16, { hasard: () => 0.3, niveau: 'expert' });
+    const t0 = performance.now();
+    for (let i = 0; i < 60 * 20; i++) pas(w, REGLAGES.pas, () => null, true);
+    return (performance.now() - t0) / 20;
+  };
+  const msParSeconde = Math.min(coutExpert(), coutExpert(), coutExpert());
   const rD = dN.difficile / dN.normal, rE = dE.expert / dE.normal;
   check(rD >= 1.07 && rD < 4 && dN.mortsB <= dN.mortsA * 0.8, 'bots difficiles : plus gros (≥ 7 %) et bien moins souvent mangés (≤ 80 % des morts) que les « normal »',
     { normal: dN.normal, difficile: dN.difficile, mortsNormal: dN.mortsA, mortsDifficile: dN.mortsB });
