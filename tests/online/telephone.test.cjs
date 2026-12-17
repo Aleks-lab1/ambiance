@@ -46,8 +46,8 @@ const step = () => (window.__h.s.phase === 'reveal' ? `${window.__h.s.rc}:${wind
 run(async () => {
   let t = await mp('/js/online/telephone.js', 'default', { defis: 'non', drawTime: 60, writeTime: 30 }, 3);
   await t.page.evaluate(() => { window.__noShare = true; delete Navigator.prototype.canShare; delete Navigator.prototype.share; });
-  const order = await t.get(() => window.__h.s.order);
-  const nextOf = (pid, r) => { const i = order.indexOf(pid); const c = (i - r + 3) % 3; return order[(c + r + 1) % 3]; };
+  const plan = await t.get(() => window.__h.s.plan);
+  const senderOf = (pid, r) => { const c = plan[r].indexOf(pid); return plan[r - 1][c]; };
 
   console.log('Manche 1 : écrire');
   check(await t.at('A').locator('input.input').count() === 1 && /Manche 1\/3/.test(await t.txt('A')), 'chacun a un champ pour écrire sa phrase', await t.txt('A'));
@@ -55,7 +55,7 @@ run(async () => {
   check(await t.at('A').locator('.tel-theme').count() === 0, 'thème « Tout mélanger » : pas de ligne « Idées : … »');
   await t.at('A').locator('input.input').fill(phrases.A);
   await t.at('A').getByRole('button', { name: 'Envoyer', exact: true }).click();
-  // La phrase envoyée glisse jusqu'à la pastille du joueur suivant (en arc, en rétrécissant), qui sursaute à l'arrivée.
+  // La phrase envoyée glisse vers l'attente (sans révéler de destinataire).
   const flyA = await t.page.evaluate(() => {
     const gh = document.querySelector('.tel-ghost');
     return gh && { text: gh.textContent, anims: gh.getAnimations().length };
@@ -64,11 +64,12 @@ run(async () => {
   await W(1000);
   const gotA = await t.page.evaluate(() => ({
     ghosts: document.querySelectorAll('.tel-ghost').length,
-    got: [...document.querySelectorAll('#v-A .tel-chip.got')].map((c) => c.textContent),
+    chipGot: document.querySelectorAll('#v-A .tel-chip.got').length,
+    heroGot: document.querySelectorAll('#v-A .tel-wait .hero-emo.got').length,
   }));
-  check(gotA.ghosts === 0 && gotA.got.length === 1 && gotA.got[0] === NAMES[nextOf('A', 0)], 'elle arrive sur la pastille du joueur suivant, puis disparaît', gotA);
+  check(gotA.ghosts === 0 && gotA.chipGot === 0 && gotA.heroGot === 1, 'elle arrive dans l\'attente sans révéler la pastille d\'un joueur', gotA);
   const waitA = await t.txt('A');
-  check(/C'est envoyé/.test(waitA) && waitA.includes('Part chez') && waitA.includes(NAMES[nextOf('A', 0)]), 'attente : « Part chez » le bon joueur', waitA);
+  check(/C'est envoyé/.test(waitA) && !waitA.includes('Part chez') && /au hasard/.test(waitA), 'attente : destination secrète (aucun nom de destinataire)', waitA);
   check(await t.at('A').locator('.tel-chip').count() === 3 && await t.at('A').locator('.tel-chip.done').count() === 1, 'attente : 3 pastilles, celle d\'Alice en vert');
   check(/Plus que (Bob et Chloé|Chloé et Bob)/.test(waitA), 'attente : « Plus que Bob et Chloé… »', waitA);
   check(waitA.includes(phrases.A), 'attente : la phrase envoyée est rappelée');
@@ -83,8 +84,9 @@ run(async () => {
   console.log('Manche 2 : dessiner');
   check(await t.get(() => window.__h.s.round) === 1, 'tout le monde a écrit : manche de dessin');
   for (const p of P) {
-    const prev = order[((order.indexOf(p) - 1) % 3 + 3) % 3];
-    check((await t.txt(p)).includes(phrases[prev]) && await t.at(p).locator('.tel-draw canvas.board').count() === 1, `${NAMES[p]} dessine la phrase de ${NAMES[prev]}`);
+    const prev = senderOf(p, 1);
+    const txt = await t.txt(p);
+    check(txt.includes(phrases[prev]) && !txt.includes(NAMES[prev]) && await t.at(p).locator('.tel-draw canvas.board').count() === 1, `${NAMES[p]} dessine la phrase anonyme reçue`);
   }
   const missing = [];
   for (const n of ['Crayon', 'Gomme', 'Remplir', 'Pipette', 'Formes', 'Zoom', 'Annuler', 'Refaire', 'Feutre', 'Plume', 'Bombe', 'Néon', 'Miroir', 'Tout effacer', 'Agrandir']) {
@@ -154,7 +156,7 @@ run(async () => {
     for (let i = 0; i < d.length; i += 16) if (d[i] < 235 || d[i + 1] < 235 || d[i + 2] < 235) n++;
     return n;
   });
-  check(flyD > 500, 'envoi : le dessin part en glissant vers le joueur suivant', flyD);
+  check(flyD > 500, 'envoi : le dessin part en glissant vers l\'attente', flyD);
   await W(200);
   const logA = await t.get(() => { const s = window.__h.s; return s.chains.map((c) => c.items[1]).find((it) => it && it.by === 'A').content; });
   const kinds = logA.map((e) => e.k + (e.t || '') + (e.b || '') + (e.fl ? 'P' : ''));
@@ -174,16 +176,18 @@ run(async () => {
 
   console.log('Manche 3 : deviner');
   check(await t.get(() => window.__h.s.round) === 2, 'le chef passe : manche pour deviner');
-  const drewFor = (p) => order[((order.indexOf(p) - 1) % 3 + 3) % 3];
+  const drewFor = (p) => senderOf(p, 2);
   const early = {};
   for (const p of P) early[p] = await ink(t, p, '.board-wrap canvas.board');
   await W(4600);
   let guessP = null, lateInk = 0;
   for (const p of P) {
     const from = drewFor(p);
-    if (from === 'C') { check((await t.txt(p)).includes('rien dessiné'), `${NAMES[p]} : « n'a rien dessiné » (Chloé n'a pas dessiné)`); continue; }
+    const txt = await t.txt(p);
+    check(!txt.includes(NAMES[from]), `${NAMES[p]} : ne sait pas de qui vient le dessin`);
+    if (from === 'C') { check(txt.includes('rien dessiné'), `${NAMES[p]} : « n'a rien dessiné » (Chloé n'a pas dessiné)`); continue; }
     const late = await ink(t, p, '.board-wrap canvas.board');
-    check(late > 300 && early[p] < late * 0.9, `${NAMES[p]} : le dessin de ${NAMES[from]} se retrace trait par trait`, [early[p], late]);
+    check(late > 300 && early[p] < late * 0.9, `${NAMES[p]} : le dessin reçu se retrace trait par trait`, [early[p], late]);
     check(await t.at(p).getByRole('button', { name: 'Revoir le dessin' }).count() === 1, `${NAMES[p]} : bouton « Revoir le dessin »`);
     guessP = p; lateInk = late;
   }
@@ -198,6 +202,7 @@ run(async () => {
   check((await t.state()).phase === 'reveal', 'tout le monde a deviné : révélation', (await t.state()).phase);
   const owner0 = await t.get(() => window.__h.s.chains[0].owner);
   check((await t.txt('B')).includes('Chaîne de ' + NAMES[owner0]) && (await t.txt('B')).includes('Le chef dévoile'), 'les autres suivent la chaîne en direct');
+  check(await t.at('B').locator('.tel-step .tel-tete svg.perso').count() === 1, 'chaque étape dévoilée montre le personnage de son auteur');
   check(await t.at('A').getByRole('button', { name: /Étape suivante/ }).count() === 1 && await t.at('B').getByRole('button', { name: /Étape suivante/ }).count() === 0, 'seul le chef avance');
   await W(1800);
   check((await t.txt('C')).includes(phrases[owner0]), 'étape 1 : la phrase de départ s\'écrit');
@@ -252,7 +257,8 @@ run(async () => {
   }
   check((await t.state()).phase === 'end', 'fin après les 3 chaînes');
   await W(300);
-  check(await t.at('B').locator('.tel-save-list button').count() === 3 && (await t.txt('A')).includes('HOSTBAR'), 'fin : une image à enregistrer par chaîne, boutons du chef');
+  check(await t.at('B').locator('.tel-recap').count() === 3 && await t.at('B').locator('.tel-save-btn').count() === 3 && (await t.txt('A')).includes('HOSTBAR'), 'fin : 3 chaînes affichées avec enregistrement et boutons du chef');
+  check(await t.at('B').locator('.tel-recap .tel-perso svg.perso').count() === 9 && await t.at('B').locator('.tel-recap .tel-node-name').count() === 9, 'fin : chaque chaîne affiche les noms et personnages de tous les participants');
   check(!(await t.txt('A')).includes('Vote') && await t.at('A').locator('.podium').count() === 0, 'pas de vote ni de podium (demande de l\'utilisateur)');
 
   console.log('Envois refusés');

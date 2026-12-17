@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '1515e1327b';
+const VERSION = '274ca26ca9';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-877104524e';
@@ -8,7 +8,7 @@ const LIB_CACHE = 'ambiance-3d-6f15fc42f9';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
   "./": "158d6a03a7a107fa",
-  "./css/jeux.css": "b8029f6c37a338a0",
+  "./css/jeux.css": "e1bad100bddcaf3e",
   "./css/radeau.css": "9ff8bdfc62d6ded8",
   "./css/style.css": "a9f0c36942dfa212",
   "./css/tele.css": "79c6177efb495b03",
@@ -92,7 +92,7 @@ const ASSETS = {
   "./js/games/front.js": "3df035a1b6f36dca",
   "./js/games/histoire.js": "4de4d8f4599c9aaa",
   "./js/games/imposteur.js": "7de9a41e59d384df",
-  "./js/games/index.js": "cd3845359bb37ad3",
+  "./js/games/index.js": "6344901e781b5f4c",
   "./js/games/loup.js": "f1ec6686a67d0a6c",
   "./js/games/morpion.js": "be92ce983b52fcc4",
   "./js/games/motmystere.js": "534b72e052467292",
@@ -148,7 +148,7 @@ const ASSETS = {
   "./js/online/save.js": "9895c36e88684304",
   "./js/online/slither.js": "a72a262ddb4238e7",
   "./js/online/soiree.js": "409408d44cc42854",
-  "./js/online/telephone.js": "e4bd942591f6dcff",
+  "./js/online/telephone.js": "e6b65841117932de",
   "./js/online/tour.js": "351b603b86d45d8c",
   "./js/online/tv.js": "1e3f67732d3329f8",
   "./js/online/unisson.js": "d052c95a0ae9d30e",
