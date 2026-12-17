@@ -171,6 +171,15 @@ const lisse = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a)
  * clarté mises à l'échelle de celles de la couleur voulue (une ombre reste une ombre, un reflet un reflet). */
 export function recolorer(src, c, mode, base) {
   if (mode === 'coiffure') return recolorerCoiffure(src, c, base);
+  // Cheveux avec de la peau dessinée (crâne rasé, tempe) : c = « couleur des cheveux|couleur du corps » ; la peau
+  // (rouge du corps, souvent dans l'ombre) prend la couleur du corps, comme les cernes (mode « peau »).
+  let peau = null;
+  if (mode === 'cheveux' && String(c).includes('|')) {
+    const [cc, cp] = String(c).split('|');
+    if (cp && cp.toLowerCase() !== PERSO.rouge.toLowerCase()) peau = [hslDe(PERSO.rouge), hslDe(cp)];
+    c = cc || '';
+  }
+  if (!c) return peau ? recolorerPeau(src, peau) : new Uint8ClampedArray(src);
   const out = new Uint8ClampedArray(src);
   const libre = (mode === 'libre' || mode === 'cheveux') && !!base;
   const ref = libre ? base : PERSO.rouge;
@@ -189,17 +198,42 @@ export function recolorer(src, c, mode, base) {
     // pour les couleurs claires (une ombre grise du rose compte, le noir et le blanc non).
     // cheveux : toute la coiffure (le contour noir reste noir par la clarté), sauf les couleurs vives d'une autre teinte
     // (élastiques rouges) ; marche aussi pour des cheveux noirs ou gris (base sans teinte nette).
-    const w = mode === 'cheveux' ? (1 - lisse(0.35, 0.5, s) * lisse(0.2, 0.3, l) * (cr < 0.12 ? 1 : lisse(22, 36, dh))) * lisse(0.04, 0.09, l) * lisse(128, 220, out[i + 3])
+    const wp = peau ? poidsPeau(h, s, l) : 0;
+    if (wp > 0) peindrePeau(out, i, r, g, b, h, s, l, wp, peau, v);
+    const w = mode === 'cheveux' ? (1 - wp) * (1 - lisse(0.35, 0.5, s) * lisse(0.2, 0.3, l) * (cr < 0.12 ? 1 : lisse(22, 36, dh))) * lisse(0.04, 0.09, l) * lisse(128, 220, out[i + 3])
       : mode === 'peau' ? lisse(0.1, 0.18, s) * (1 - lisse(16, 26, dh)) * (1 - lisse(0.52, 0.62, l))
       : libre ? lisse(0.3 * cr, 0.6 * cr, Math.max(r, g, b) - Math.min(r, g, b)) * (1 - lisse(8, 14, dh))
         : lisse(0.14, 0.28, s) * (1 - lisse(18, 30, dh));
     if (w <= 0) continue;
+    const r0 = out[i] / 255, g0 = out[i + 1] / 255, b0 = out[i + 2] / 255;
     const l2 = l <= lr ? l * lp / lr : lp + (l - lr) * kClair;
     if (mode === 'cheveux') rgb(cr < 0.12 ? hp : hp + (h - hr), cr < 0.12 || !sr ? sp : Math.min(1, s * sp / sr), Math.min(1, l2), v);
     else rgb(hp + (h - hr), Math.min(1, sr ? s * sp / sr : 0), Math.min(1, l2), v);
-    out[i] = (r + (v[0] - r) * w) * 255 + 0.5;
-    out[i + 1] = (g + (v[1] - g) * w) * 255 + 0.5;
-    out[i + 2] = (b + (v[2] - b) * w) * 255 + 0.5;
+    out[i] = (r0 + (v[0] - r0) * w) * 255 + 0.5;
+    out[i + 1] = (g0 + (v[1] - g0) * w) * 255 + 0.5;
+    out[i + 2] = (b0 + (v[2] - b0) * w) * 255 + 0.5;
+  }
+  return out;
+}
+
+// Peau dessinée dans une coiffure : rouge du corps (teinte à moins de ~12°, assez saturé), même dans l'ombre ; pas le
+// brun des cheveux (≈ 18°) ni le contour.
+const poidsPeau = (h, s, l) => { let d = Math.abs(h); if (d > 180) d = 360 - d; return lisse(0.2, 0.28, s) * (1 - lisse(10, 14, d)) * lisse(0.1, 0.16, l); };
+function peindrePeau(out, i, r, g, b, h, s, l, w, [[hr, sr, lr], [hp, sp, lp]], v) {
+  const l2 = l <= lr ? l * lp / lr : lp + (l - lr) * (1 - lp) / (1 - lr);
+  rgb(hp + (h - hr), Math.min(1, sr ? s * sp / sr : 0), Math.min(1, l2), v);
+  out[i] = (r + (v[0] - r) * w) * 255 + 0.5;
+  out[i + 1] = (g + (v[1] - g) * w) * 255 + 0.5;
+  out[i + 2] = (b + (v[2] - b) * w) * 255 + 0.5;
+}
+function recolorerPeau(src, peau) {
+  const out = new Uint8ClampedArray(src), v = [0, 0, 0];
+  for (let i = 0; i < out.length; i += 4) {
+    if (!out[i + 3]) continue;
+    const r = out[i] / 255, g = out[i + 1] / 255, b = out[i + 2] / 255;
+    const [h, s, l] = hsl(r, g, b);
+    const w = poidsPeau(h, s, l);
+    if (w > 0) peindrePeau(out, i, r, g, b, h, s, l, w, peau, v);
   }
   return out;
 }
@@ -268,7 +302,7 @@ function pixelsDe(piece) {
  * promesse. */
 function imageTeinte(piece, c) {
   const ref = piece.joueur === 'libre' ? piece.base : PERSO.rouge;
-  if (piece.joueur === 'coiffure') {
+  if (piece.joueur === 'coiffure' || piece.peau) {
     const [cc, cp] = String(c || '').split('|');
     if ((!cc || cc.toLowerCase() === String(piece.base).toLowerCase()) && (!cp || cp.toLowerCase() === PERSO.rouge.toLowerCase())) return piece.img;
   } else if (!c || !piece.joueur || !ref || c.toLowerCase() === ref.toLowerCase()) return piece.img;
@@ -431,10 +465,10 @@ export function creerPerso({ perso = null, couleur = null, saut = true, toucher 
   // Couleur d'une pièce : celle choisie pour elle (pièce qui se colore), sinon celle du corps (« piece », cernes) ou la
   // sienne (« libre » : null). Couleur imposée (silhouette du podium) : tout à cette couleur.
   const couleurDe = (piece, id) => {
-    if (impose) return piece.joueur === 'coiffure' ? teinteCorps + '|' + teinteCorps : teinteCorps;
+    if (impose) return piece.joueur === 'coiffure' || piece.peau ? teinteCorps + '|' + teinteCorps : teinteCorps;
     const t = piece.joueur !== 'peau' && reglages.teintes && reglages.teintes[id];
     // Cheveux : leur couleur (celle choisie, sinon la leur) et celle du corps (peau des côtés rasés).
-    if (piece.joueur === 'coiffure') return (t ? couleurPerso(t) : '') + '|' + teinteCorps;
+    if (piece.joueur === 'coiffure' || piece.peau) return (t ? couleurPerso(t) : '') + '|' + teinteCorps;
     if (t) return couleurPerso(t);
     return piece.joueur === 'libre' ? null : teinteCorps;
   };
@@ -450,14 +484,14 @@ export function creerPerso({ perso = null, couleur = null, saut = true, toucher 
       cadrer([]);
       return;
     }
-    const dessiner = (piece, nom, id) => {
+    const dessiner = (piece, nom, id, boite = piece.boite) => {
       const g = svgEl('g', { 'data-piece': nom }); // « tete:casquette » (lu par les tests)
       const [x, y, w, hh] = piece.place;
       const im = svgEl('image', { x, y, width: w, height: hh, preserveAspectRatio: 'none' });
       if (piece.joueur) { couleurs.push([im, piece, id]); teindre(im, piece, couleurDe(piece, id)); } else im.setAttribute('href', piece.img);
       g.append(im);
-      const [x0, y0, x1, y1] = piece.boite;
-      return { g, ax: (x0 + x1) / 2, ay: (y0 + y1) / 2, cligne: !!piece.cligne, boite: piece.boite };
+      const [x0, y0, x1, y1] = boite;
+      return { g, ax: (x0 + x1) / 2, ay: (y0 + y1) / 2, cligne: !!piece.cligne, boite };
     };
     const boites = [];
     // Dans une catégorie : par couche (le t-shirt sous la veste), puis dans l'ordre où elles ont été choisies.
@@ -472,6 +506,13 @@ export function creerPerso({ perso = null, couleur = null, saut = true, toucher 
       if (cat === 'yeux' && !piece.pardessus) { yeuxPiece = q; gYeux.append(q.g); } else {
         portees.push(q);
         (piece.derriere || q.corps ? gDerriere : gDevant).append(q.g);
+      }
+      if (piece.avant) {
+        // Coiffure telle que sur le dessin : sous les yeux (derriere), et les mèches qui passent par-dessus les yeux
+        // devant eux. Tout bouge ensemble (même ancre).
+        const qa = dessiner(piece.avant, cat + ':' + id + ':avant', id, piece.boite);
+        portees.push(qa);
+        gDevant.append(qa.g);
       }
       // Barbe et bouche : sous la tête (la rose, le thermomètre la rapetisseraient) ; le cache-œil ne dépasse pas de la tête.
       if (cat !== 'barbe' && cat !== 'bouche' && !q.corps && !piece.pardessus) boites.push(q.boite);
