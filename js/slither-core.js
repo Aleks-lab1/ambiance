@@ -15,7 +15,8 @@ export const REGLAGES = {
   depart: 30,          // taille de départ (cm)
   boostMin: 40,        // taille minimale pour booster (cm)
   vitesse: 10.5,       // unités / s en vitesse normale
-  vitesseBoost: 18.8,  // unités / s en boost
+  vitesseBoost: 20.2,  // unités / s max en boost (plus fort pour les petites saucisses)
+  vitesseBoostMin: 14.5, // unités / s min en boost pour les géantes (reste plus rapide que les proies)
   boostCout: 11,       // cm/s de base perdus en boost (augmente avec la taille)
   pasSeg: 0.32,        // distance entre deux points du corps (courbes fluides)
   cst: 0.43,           // tirage souple des segments vers l'avant (coupe les virages comme Slither.io)
@@ -130,6 +131,12 @@ export function rayonDe(cm) {
 /** Longueur physique du corps sur la nappe (unités du monde) : assez longue pour encercler les rivaux. */
 export function longueurDe(cm) {
   return 2.6 + Math.pow(Math.max(0, cm - REGLAGES.depart), 0.87) * 0.28;
+}
+
+/** Vitesse en boost (unités / s) : les petites saucisses boostent nettement plus fort que les géantes. */
+export function vitesseBoostDe(cm) {
+  const k = Math.min(1, Math.max(0, (cm - REGLAGES.boostMin) / 960));
+  return REGLAGES.vitesseBoost - (REGLAGES.vitesseBoost - REGLAGES.vitesseBoostMin) * Math.pow(k, 0.58);
 }
 
 // ---------------- Géométrie toroïdale (sans bord mortel) ----------------
@@ -569,7 +576,7 @@ export function pas(w, dt, cmd, go = true) {
     e.boost = veutBoost && e.taille > REGLAGES.boostMin;
     let vit = REGLAGES.vitesse;
     if (e.boost) {
-      vit = REGLAGES.vitesseBoost;
+      vit = vitesseBoostDe(e.taille);
       const cout = REGLAGES.boostCout * (1 + Math.max(0, e.taille - REGLAGES.depart) / 220);
       const perdu = Math.min(e.taille - REGLAGES.depart, cout * dt);
       e.taille -= perdu;

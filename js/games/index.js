@@ -89,7 +89,7 @@ export const GAMES = [
       '<b>En solo (Local) :</b> affronte les bots sur l\'énorme nappe de pique-nique avec ton personnage saucisse personnalisé, et bats ton record !',
       '<b>En ligne :</b> chacun sur son téléphone couché en paysage (joystick 360° à gauche, Boost à droite ; sur ordinateur : souris + clic ou flèches + Espace).',
       '<b>En TV Mode :</b> la télé affiche toute la nappe en grand, les téléphones servent de manettes.',
-      'Mange les gouttes de sauces, mini-frites, tomates, fromage, olives et les <b>gourmandises dorées fuyardes</b> (à chasser en boost !). <b>Maintiens Boost</b> pour foncer : plus ta saucisse est grosse, plus elle consomme, plus ses miettes sont grosses et moins elle braque serré.',
+      'Mange les gouttes de sauces, mini-frites, tomates, fromage, olives et les <b>gourmandises dorées fuyardes</b> (à chasser en boost !). <b>Maintiens Boost</b> pour foncer : les petites saucisses boostent plus vite et braquent plus serré, alors que les grosses consomment plus et sèment de plus grosses miettes.',
       'La nappe n\'a <b>aucun bord mortel</b> : traverse un bord pour ressortir de l\'autre côté ! Passer sur ton propre corps est sans danger.',
       '<b>Fais foncer les autres dans ton corps</b> (ou encercle les plus petites !) pour les faire exploser en un festin temporaire. En tête-à-tête, celui qui <b>booste</b> l\'emporte sur une saucisse sans boost ; à boost égal, la <b>grosse saucisse élimine la petite</b>.',
       'Mode <b>sans limite</b> par défaut (15 bots de tailles variées sur la nappe ; touche le drapeau pour terminer et voir le podium). Objectif de taille, chrono et nombre de bots réglables.',

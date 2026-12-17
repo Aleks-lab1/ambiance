@@ -165,21 +165,25 @@ check(wDef.e.length === 16 && wDef.e.filter((e) => e.bot).length === 15 && wDef.
     'tête-à-tête : la plus petite en boost bat la grosse sans boost', { aViv: a.vivant, bViv: b.vivant, comment: evMort && evMort.comment });
 }
 
-// 11. Coût de boost et taille des miettes proportionnels à la grosseur.
+// 11. Boost des petites plus rapide, coût et taille des miettes proportionnels à la grosseur.
 {
-  const w = creerMonde([{ pid: 'A', nom: 'Moyenne', couleur: 'rouge' }, { pid: 'B', nom: 'Geante', couleur: 'bleu' }], 0);
+  const w = creerMonde([{ pid: 'A', nom: 'Petite', couleur: 'rouge' }, { pid: 'B', nom: 'Geante', couleur: 'bleu' }], 0);
   w.f.length = 0; // isole la dépense de boost sans ramassage parasite
   const [a, b] = w.e;
-  a.inv = 0; b.inv = 0; a.taille = 70; b.taille = 450;
+  a.inv = 0; b.inv = 0; a.taille = 70; b.taille = 500;
+  a.ang = 0; b.ang = 0;
   a.pts = [[30, 30], [29.4, 30], [28.8, 30]];
   b.pts = [[90, 90], [89.4, 90], [88.8, 90]];
-  const tA0 = a.taille, tB0 = b.taille;
+  const tA0 = a.taille, tB0 = b.taille, xA0 = a.pts[0][0], xB0 = b.pts[0][0];
   for (let i = 0; i < 60; i++) {
     w.f.length = w.f.filter((f) => f.k === 8).length ? w.f.length : 0; // pas de remplissage parasite
     pas(w, REGLAGES.pas, () => ({ x: 1, y: 0, boost: true }), true);
   }
+  const distA = diffX(xA0, a.pts[0][0], w.W), distB = diffX(xB0, b.pts[0][0], w.W);
   const perteA = tA0 - a.taille, perteB = tB0 - b.taille;
   const rMiettes = w.f.filter((f) => f.k === 8).map((f) => f.r);
+  check(distA > distB + 2.5 && distB > REGLAGES.vitesse + 1,
+    'les petites saucisses boostent nettement plus vite que les géantes', { distA, distB });
   check(perteB > perteA * 1.8 && Math.max(...rMiettes) > Math.min(...rMiettes) + 0.05,
     'le boost coûte plus cher aux géantes et sème des miettes plus grosses', { perteA, perteB, minR: Math.min(...rMiettes), maxR: Math.max(...rMiettes) });
 }

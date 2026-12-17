@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '668c913dcf';
+const VERSION = '1b975c41bb';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-877104524e';
@@ -92,7 +92,7 @@ const ASSETS = {
   "./js/games/front.js": "3df035a1b6f36dca",
   "./js/games/histoire.js": "4de4d8f4599c9aaa",
   "./js/games/imposteur.js": "7de9a41e59d384df",
-  "./js/games/index.js": "6344901e781b5f4c",
+  "./js/games/index.js": "b5d816dee7a7ac87",
   "./js/games/loup.js": "f1ec6686a67d0a6c",
   "./js/games/morpion.js": "be92ce983b52fcc4",
   "./js/games/motmystere.js": "534b72e052467292",
@@ -195,7 +195,7 @@ const ASSETS = {
   "./js/sfx.js": "d27250b16342fe29",
   "./js/silent.js": "d978cd1bafa6259d",
   "./js/slither-art.js": "d2a9ed55dd300231",
-  "./js/slither-core.js": "6257a2dfa0fdbd1d",
+  "./js/slither-core.js": "f8accc2d0e32565a",
   "./js/slither-menu.js": "bf969fb95946cfdf",
   "./js/sortable.js": "799fb7cf7b60bb01",
   "./js/store.js": "be89d60e533ce16d",
