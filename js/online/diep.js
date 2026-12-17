@@ -5,6 +5,7 @@ import { h, setText, seg } from '../ui.js';
 import { sfx, buzz } from '../sfx.js';
 import { secouer, motifVibration } from '../secousse.js';
 import { podium } from '../podium.js';
+import { cartesTitres } from './titres.js';
 import { rulesInfo } from '../common.js';
 import { activePids, addScore, playerOf, TV_PID, tvSay } from './kit.js';
 import {
@@ -13,7 +14,7 @@ import {
   TEAM_COLORS, REGLAGES, XP_NIVEAU, NIV_MAX,
   creerMonde, pas, pointsLibres, monterStat, mettreEnFileStat, evoluerChar,
   basculerDominator, actionSandbox, reapparaitreMaintenant, evolutionsPour, maxStatDe, appliquerAutoStats,
-  classement, classementFinal, scoreTxt, paquetMonde, paquetCarte, mondeDistant,
+  classement, classementFinal, scoreTxt, paquetMonde, paquetCarte, mondeDistant, titresFin,
 } from '../diep-core.js';
 import { aideDebut, surOrdinateur } from './aide.js';
 import { get, set } from '../store.js';
@@ -33,6 +34,13 @@ function joueursDe(room) {
   });
 }
 
+/** Qui est derrière un titre de fin (carte de `cartesTitres`) : pas de personnage dans Diep.io, une pastille à la couleur de l'équipe. */
+function qui(v, ref, me) {
+  const r = (v.results || []).find((x) => x.id === ref);
+  if (!r) return null;
+  return { nom: r.nom, bot: r.bot, moi: !!me && r.pid === me, fond: r.team >= 0 ? TEAM_COLORS[r.team] : '#f6b73c' };
+}
+
 function finir(room, s) {
   const w = s.world;
   const cl = classementFinal(w);
@@ -40,6 +48,7 @@ function finir(room, s) {
     id: e.id, pid: e.pid, nom: e.nom, bot: e.bot, team: e.team, tank: e.tank,
     place: i + 1, score: Math.round(e.record), niv: e.niv, kills: e.kills, morts: e.morts,
   }));
+  s.titres = titresFin(w); // résumé de fin avec titres (plan jeux .io, lot 2.4)
   if (cl.length > 1) {
     cl.slice(0, 3).forEach((e, i) => {
       if (e.pid && e.record > 0) addScore(room, e.pid, 3 - i);
@@ -211,6 +220,7 @@ export const diepOnline = {
       t: Math.round(w.t), temps: w.temps, scoreBut: w.scoreBut,
       top, annonces: w.annonces.slice(), winText: w.winText || '',
       results: s.results || null,
+      titres: s.titres || null,
       modeInfo: resumeMode(w),
     };
     if (pid === TV_PID) { v.world = w; return v; }
@@ -348,7 +358,7 @@ export const diepOnline = {
     });
 
     const rendu = creerRenduDiep(areneBox);
-    let dist = null, view = null, evoCle = '', fini = false, raf = 0, lastSend = 0;
+    let dist = null, view = null, evoCle = '', fini = false, raf = 0, lastSend = 0, titresUi = null;
     let statsManualOpen = false, currentPts = 0, vuMoi = null;
 
     function majStatsVis() {
@@ -582,11 +592,14 @@ export const diepOnline = {
         label: `${scoreTxt(r.score)} pts · Niv. ${r.niv}`,
         rank: r.place,
       }));
+      if (titresUi) titresUi.destroy();
+      titresUi = cartesTitres(v.titres, (ref) => qui(v, ref, g.me));
       finEl.replaceChildren(
         h('div', { class: 'card center' },
           h('h2', null, `🎯 Fin de ${v.modeNom}`),
           v.winText ? h('p', { class: 'muted' }, v.winText) : null,
-          podium(l)),
+          podium(l),
+          titresUi ? titresUi.el : null),
         g.hostBar ? g.hostBar() : null,
       );
     }
@@ -712,6 +725,7 @@ export const diepOnline = {
 
       destroy() {
         cancelAnimationFrame(raf);
+        if (titresUi) titresUi.destroy();
         window.removeEventListener('keydown', onKeyDown);
         window.removeEventListener('keyup', onKeyUp);
         raccourcis.destroy();
@@ -740,7 +754,7 @@ export const diepOnline = {
     root.append(main);
 
     const rendu = creerRenduDiep(areneBox);
-    let dist = null, v = null, raf = 0, fini = false, lastAnId = 0, sayT = null;
+    let dist = null, v = null, raf = 0, fini = false, lastAnId = 0, sayT = null, titresUi = null;
 
     const shout = (txt) => {
       clearTimeout(sayT);
@@ -778,7 +792,10 @@ export const diepOnline = {
               label: `${scoreTxt(r.score)} pts`,
               rank: r.place,
             }));
-            finEl.replaceChildren(h('h1', null, `🎯 Fin de ${v.modeNom} !`), v.winText ? h('p', { class: 'tv-sub' }, v.winText) : null, h('div', { class: 'tv-podium' }, podium(l)));
+            if (titresUi) titresUi.destroy();
+            titresUi = cartesTitres(v.titres, (ref) => qui(v, ref, null));
+            finEl.replaceChildren(h('h1', null, `🎯 Fin de ${v.modeNom} !`), v.winText ? h('p', { class: 'tv-sub' }, v.winText) : null,
+              h('div', { class: 'tv-end-corps' }, h('div', { class: 'tv-podium' }, podium(l)), titresUi ? titresUi.el : null));
           }
           return;
         }
@@ -804,7 +821,7 @@ export const diepOnline = {
         if (msg.t === 'dp-c' && msg.c) { dist = mondeDistant(msg.c); return; }
         if (msg.t === 'dp-w' && msg.m && dist) dist.recevoir(msg.m, performance.now() / 1000);
       },
-      destroy() { cancelAnimationFrame(raf); clearTimeout(sayT); rendu.destroy(); },
+      destroy() { cancelAnimationFrame(raf); clearTimeout(sayT); if (titresUi) titresUi.destroy(); rendu.destroy(); },
     };
   },
 };

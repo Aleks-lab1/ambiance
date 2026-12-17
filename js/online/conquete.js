@@ -16,9 +16,10 @@ import { aideDebut } from './aide.js';
 import { ecranMort, dureeTxt } from './mort.js';
 import { alerteDanger } from './alerte.js';
 import { podium } from '../podium.js';
+import { cartesTitres } from './titres.js';
 import { activePids, addScore, oups, playerOf, TV_PID, tvSay } from './kit.js';
 import { REGLAGES, BUTS, TEMPS, BOTS_MAX, creerMonde, champVue, casesDe, VUE, ajouterPerso, pas, part, classement, changements, carteEntiere,
-  positions, carteDistante, couleurHex, rejouerMaintenant, menace, NIVEAUX, NIVEAU_DEFAUT, chef } from '../conquete-core.js';
+  positions, carteDistante, couleurHex, rejouerMaintenant, menace, NIVEAUX, NIVEAU_DEFAUT, chef, titresFin } from '../conquete-core.js';
 import { creerCarte } from '../conquete-art.js';
 import { nettoyerPerso } from '../perso.js';
 import { manette } from './manette.js';
@@ -51,6 +52,7 @@ function finir(room, s) {
   const w = s.world;
   const cl = classement(w);
   s.results = cl.map((e, i) => ({ k: e.k, place: i + 1, pct: Math.round(part(w, e) * 1000) / 10, morts: e.morts }));
+  s.titres = titresFin(w); // résumé de fin avec titres (plan jeux .io, lot 2.4)
   // Points du salon : 3, 2, 1 aux joueurs classés 1er, 2e, 3e (les bots ne marquent rien).
   if (w.e.length > 1) cl.slice(0, 3).forEach((e, i) => { if (e.pid && e.cnt > 0) addScore(room, e.pid, 3 - i); });
   s.phase = 'end';
@@ -207,6 +209,7 @@ export const conqueteOnline = {
       reste: s.phase === 'ready' || s.phase === 'fin' ? Math.max(0, s.until - w.t) : 0,
       chrono: w.goAt != null ? Math.max(0, w.t - w.goAt) : 0, gagnant: s.gagnant, W: w.W, H: w.H };
     if (s.results) v.results = s.results;
+    if (s.titres) v.titres = s.titres;
     if (pid === TV_PID) {
       // La télé du TV Mode est l'hôte : elle lit le monde directement (sans copie). Une télé branchée sur un salon
       // Online reçoit la carte comme les téléphones (flux + cases changées), pas le monde dans la vue.
@@ -266,7 +269,7 @@ export const conqueteOnline = {
     const spect = h('p', { class: 'status-line hidden' }, '👀 La partie est pleine : tu joueras à la prochaine.');
     root.append(m.el, spect, endBox);
 
-    let view = null, lastMsg = 0, ended = false, teteCle = '', figTete = null, lastSay = 0, evVu = 0;
+    let view = null, lastMsg = 0, ended = false, teteCle = '', figTete = null, lastSay = 0, evVu = 0, titresUi = null;
     let x = 0, y = 0, sentAt = 0, sendT = null, lastSent = '', q = Date.now();
     const envoyer = (vite = false) => {
       const cle = `${x},${y}`;
@@ -357,9 +360,12 @@ export const conqueteOnline = {
         const p = v.persos.find((x2) => x2.k === r.k) || {};
         return { name: (p.bot ? '🤖 ' : '') + (p.nom || '?'), score: r.pct, label: pctTxt(r.pct), rank: r.place, me: r.k === v.me, perso: p.perso ? { ...p.perso, couleur: p.couleur } : { couleur: p.couleur } };
       });
+      if (titresUi) titresUi.destroy();
+      titresUi = cartesTitres(v.titres, (ref) => { const p = v.persos.find((x2) => x2.k === ref); return p ? { nom: p.nom, bot: p.bot, moi: p.k === v.me, perso: p.perso, couleur: p.couleur } : null; });
       return [
         h('div', { class: 'center' }, h('div', { class: 'hero-emo' }, '🗺️'), h('h2', null, 'Fin de la conquête !')),
         podium(liste),
+        titresUi ? titresUi.el : null,
         h('p', { class: 'muted small center' }, 'Part de la carte de chacun à la fin.'),
         g.hostBar(),
       ];
@@ -440,6 +446,7 @@ export const conqueteOnline = {
         clearInterval(keep); clearTimeout(sendT); cancelAnimationFrame(raf);
         if (ro) ro.disconnect();
         if (figTete) figTete.destroy();
+        if (titresUi) titresUi.destroy();
         carte.destroy();
         aide.destroy();
         mort.destroy();
@@ -467,7 +474,7 @@ export const conqueteOnline = {
     const distante = carteDistante();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => carte.resize()) : null;
     if (ro) ro.observe(carteBox);
-    let v = null, raf = 0, last = 0, lastSay = 0, sayT = null, fini = false, gidVu = null, evVu = 0, lastSec = null, deadline = 0, listeCle = '', chronoTxt = '';
+    let v = null, raf = 0, last = 0, lastSay = 0, sayT = null, fini = false, gidVu = null, evVu = 0, lastSec = null, deadline = 0, listeCle = '', chronoTxt = '', titresUi = null;
     const info = { persos: [], suivre: -1, lite: false };
     const lignes = new Map();
 
@@ -547,7 +554,9 @@ export const conqueteOnline = {
               const p = v.persos.find((x) => x.k === r.k) || {};
               return { name: (p.bot ? '🤖 ' : '') + (p.nom || '?'), score: r.pct, label: pctTxt(r.pct), rank: r.place, perso: p.perso ? { ...p.perso, couleur: p.couleur } : { couleur: p.couleur } };
             });
-            finEl.replaceChildren(h('h1', null, '🗺️ Fin de la conquête !'), h('div', { class: 'tv-podium' }, podium(l)));
+            if (titresUi) titresUi.destroy();
+            titresUi = cartesTitres(v.titres, (ref) => { const p = v.persos.find((x) => x.k === ref); return p ? { nom: p.nom, bot: p.bot, perso: p.perso, couleur: p.couleur } : null; });
+            finEl.replaceChildren(h('h1', null, '🗺️ Fin de la conquête !'), h('div', { class: 'tv-end-corps' }, h('div', { class: 'tv-podium' }, podium(l)), titresUi ? titresUi.el : null));
           }
           return;
         }
@@ -573,7 +582,7 @@ export const conqueteOnline = {
         if (msg.t === 'cq-g') distante.recevoir(msg);
         else if (msg.t === 'cq-w' && msg.m) distante.positions(msg.m, performance.now() / 1000);
       },
-      destroy() { cancelAnimationFrame(raf); clearTimeout(sayT); if (ro) ro.disconnect(); carte.destroy(); },
+      destroy() { cancelAnimationFrame(raf); clearTimeout(sayT); if (ro) ro.disconnect(); if (titresUi) titresUi.destroy(); carte.destroy(); },
     };
   },
 };

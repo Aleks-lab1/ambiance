@@ -5,14 +5,11 @@
 //   const mort = ecranMort(m.el, { onRejouer: () => g.send({ type: 'respawn' }) });
 //   mort.maj({ id, tueur: { nom, perso, couleur } | null, phrase, stats: [[valeur, libellé], …], retour })  // ou maj(null)
 import { h, setText } from '../ui.js';
+import { dureeTxt } from '../titres-core.js';
+
+export { dureeTxt }; // « 48 s » ou « 1 min 12 s » (la version commune est dans titres-core.js)
 
 const GRISE = 700; // ms pendant lesquelles le bouton est grisé
-
-/** Durée en secondes → « 48 s » ou « 1 min 12 s ». */
-export function dureeTxt(s) {
-  s = Math.max(0, Math.round(s));
-  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`;
-}
 
 export function ecranMort(parent, { onRejouer, titre = 'Éliminé !' } = {}) {
   const tete = h('span', { class: 'mort-tete', 'aria-hidden': 'true' });

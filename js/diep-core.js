@@ -10,6 +10,7 @@ import {
   TANKS, TREE_TANK_IDS, SANDBOX_CYCLE_IDS, STATS_INFO,
   XP_NIVEAU, NIV_MAX, XP_MAX, pointsPourNiveau, niveauPourXp, maxStatDe, evolutionsPour, cheminVers,
 } from './diep-tanks.js';
+import { attribuerTitres, dureeTxt } from './titres-core.js';
 
 export {
   TANKS, TREE_TANK_IDS, SANDBOX_CYCLE_IDS, STATS_INFO,
@@ -1767,6 +1768,7 @@ function tuerChar(w, vic, tueur) {
   vic.vivant = false;
   vic.hp = 0;
   vic.morts++;
+  vic.vieLongue = Math.max(vic.vieLongue || 0, w.t - vic.spawnT); // plus longue vie (titres de fin)
   vic.deathInfo = {
     by: tueur ? tueur.nom : (w.mode === 'survival' ? 'la zone' : 'un polygone'),
     score: Math.round(vic.score),
@@ -2439,6 +2441,7 @@ export function pas(w, dt = REGLAGES.pas) {
             const own = w.tanks.find((t) => t.id === b.ownerId);
             if (own) {
               gagnerXp(w, own, s.xp);
+              own.formes = (own.formes || 0) + 1; // formes détruites (titres de fin)
               if (!own.bot) pushSfx(w, s.green ? 'lvl' : 'pop', s.x, s.y, s.r);
             }
           }
@@ -2513,6 +2516,7 @@ export function pas(w, dt = REGLAGES.pas) {
                 convertirCarreNecro(w, own, s);
               }
               gagnerXp(w, own, s.xp);
+              own.formes = (own.formes || 0) + 1; // formes détruites (titres de fin)
             }
           }
           if (d.hp <= 0) { d.dead = true; break; }
@@ -2567,6 +2571,7 @@ export function pas(w, dt = REGLAGES.pas) {
           convertirCarreNecro(w, e, s);
           s.dead = true;
           gagnerXp(w, e, s.xp);
+          e.formes = (e.formes || 0) + 1; // formes détruites (titres de fin)
           continue;
         }
         const d = Math.sqrt(d2) || 1;
@@ -2583,6 +2588,7 @@ export function pas(w, dt = REGLAGES.pas) {
             s.dead = true;
             pushFx(w, s.x, s.y, SHAPE_DEFS[s.kind].color, s.r);
             gagnerXp(w, e, s.xp);
+            e.formes = (e.formes || 0) + 1; // formes détruites (titres de fin)
             if (!e.bot) pushSfx(w, 'pop', s.x, s.y, s.r);
             continue;
           }
@@ -2686,6 +2692,27 @@ export function classementFinal(w) {
       }
       return (b.record - a.record) || (b.kills - a.kills) || (a.id - b.id);
     });
+}
+
+/**
+ * Résumé de fin avec titres (plan jeux .io, lot 2.4). Seuils PROVISOIRES (retouchables en jouant). Compteurs du char :
+ * `kills`, `formes` (formes détruites), `vieLongue` (s ; la vie en cours compte pour qui est vivant), `morts`, 0 s'ils manquent.
+ * Les Closers et les Dominators ne comptent pas. `ref` = identifiant du char.
+ */
+export const TITRES = { kills: 3, formes: 60, vie: 90, morts: 4 };
+export function titresFin(w) {
+  const vie = (t) => Math.max(t.vieLongue || 0, t.vivant ? w.t - t.spawnT : 0);
+  const defs = [
+    { id: 'sniper', titre: 'Le sniper', mini: TITRES.kills, val: (c) => c.t.kills || 0, depart: (c) => c.t.record || 0,
+      texte: (v) => `${Math.round(v)} éliminations` },
+    { id: 'fermier', titre: 'Le fermier', mini: TITRES.formes, val: (c) => c.t.formes || 0,
+      texte: (v) => `${Math.round(v)} formes détruites` },
+    { id: 'survivant', titre: 'Le survivant', mini: TITRES.vie, val: (c) => vie(c.t),
+      texte: (v) => `${dureeTxt(v)} sans mourir` },
+    { id: 'kamikaze', titre: 'Le kamikaze', mini: TITRES.morts, val: (c) => c.t.morts || 0,
+      texte: (v) => `${Math.round(v)} fois éliminé` },
+  ];
+  return attribuerTitres(defs, w.tanks.filter((t) => !t.closer && !t.dominator).map((t) => ({ ref: t.id, t })));
 }
 
 // ---------- Sérialisation légère pour le réseau (filtrée autour du joueur si grande map) ----------

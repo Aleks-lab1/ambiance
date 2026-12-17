@@ -63,6 +63,8 @@ run(async () => {
   check(l2.length === 1 && /Alice/.test(l2[0]), 'télé : Alice passe devant (30 % contre 20 %), la lueur passe à Alice', l2);
   await t.get(donner, [1, 0.28]); await t.get(prise, 1); await W(500);
   check((await lueurTv()).length === 0, 'télé : Bob revient à 28 % contre 30 % (course serrée), plus de lueur du tout', await lueurTv());
+  // Chiffres de la partie pour les titres de fin (lot 2.4) : Alice la plus grosse boucle, Bob le plus sournois, Chloé la plus longue traînée.
+  await t.get(() => { const w = window.__tv.s.world; w.e[0].gainMax = Math.round(w.W * w.H * 0.06); w.e[1].coupes = 3; w.e[2].trailMax = Math.ceil(w.W * 0.8); });
   await t.get(donner, [0, 0.4]);
   await W(400);
   check((await t.get(() => window.__tv.s.phase)) === 'fin' && /Alice conquiert 40 % de la carte/.test(await t.txt()), 'Alice atteint 40 % : elle gagne', await t.txt());
@@ -71,6 +73,17 @@ run(async () => {
   const fin = await t.get(() => ({ phase: window.__tv.s.phase, res: window.__tv.s.results, scores: window.__tv.room.players.map((p) => p.score) }));
   check(fin.phase === 'end' && fin.res[0].k === 0 && fin.res[0].pct >= 40 && fin.scores[0] === 3 && /Fin de la conquête/.test(await t.txt()),
     'fin : podium à la télé, 3 points pour Alice', fin);
+  {
+    const cartes = await t.page.locator('.titre-carte').allInnerTexts();
+    const res = await t.page.evaluate(() => ({ viewport: [innerWidth, innerHeight], rects: [...document.querySelectorAll('.titre-carte')].map((c) => { const r = c.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }), podium: !!document.querySelector('.tv-end-corps .tv-podium') }));
+    check(cartes.length === 3 && /Roi de la boucle\s+Alice\s+6 % de la carte d'un coup/.test(cartes[0]) && /Le plus sournois\s+Bob\s+3 traînées coupées/.test(cartes[1]) && /Le casse-cou\s+Chloé\s+Une traînée de \d+ cases/.test(cartes[2]),
+      'fin à la télé : trois cartes de titres (roi de la boucle, sournois, casse-cou) avec le joueur et le chiffre', cartes);
+    check(res.podium && res.rects.every(([l, tp, r, b]) => l >= 0 && tp >= 0 && r <= res.viewport[0] && b <= res.viewport[1]), 'fin à la télé : podium gardé, cartes entièrement dans l\'écran', res);
+    await t.get(() => { document.querySelector('.titre-carte').__marque = 1; });
+    await t.get(() => window.__tv.push());
+    check(await t.get(() => document.querySelector('.titre-carte').__marque === 1), 'fin à la télé : cartes pas refaites par une mise à jour de plus');
+    check(await t.get(() => { const r = document.querySelector('.tv-end-corps').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; }), 'fin à la télé : podium et titres tiennent dans l\'écran (la mise en page, pas le podium qui monte)');
+  }
   check(!(await t.state()).log.length && !t.errors.length, 'télé : aucune erreur', [(await t.state()).log, t.errors]);
   await t.shot('conquete-fin');
   await t.browser.close();
@@ -212,7 +225,8 @@ run(async () => {
   await m.page.emulateMedia({ reducedMotion: 'no-preference' });
   check(sansAnim === 'none', 'animations réduites : la lueur ne bat pas', sansAnim);
 
-  // Fin : Bob atteint 40 %.
+  // Fin : Bob atteint 40 %. Titres : Alice la plus sournoise, Bob la plus grosse boucle, Chloé la plus longue traînée.
+  await M(() => { const w = window.__h.s.world; w.e[0].coupes = 4; w.e[1].gainMax = Math.round(w.W * w.H * 0.06); w.e[2].trailMax = Math.ceil(w.W * 0.9); });
   await M(donner, [1, 0.4]);
   for (let k = 0; k < 30 && (await m.state()).phase !== 'end'; k++) await W(200);
   await W(400);
@@ -220,6 +234,13 @@ run(async () => {
   check((await m.state()).phase === 'end' && /Fin de la conquête/.test(await m.txt('A')) && /Fin de la conquête/.test(await m.txt('C')) && scores[1] === 3,
     'fin : podium sur tous les téléphones, 3 points pour Bob', scores);
   check(await m.page.locator('.mt:not(.hidden)').count() === 0 && !(await M(() => document.documentElement.classList.contains('manette-on'))), 'fin : la manette disparaît');
+  {
+    const carte = (v, id) => m.at(v).locator(`.titre-carte[data-titre="${id}"]`).innerText().catch(() => '');
+    const [sA, sB, rA, rB, cA] = [await carte('A', 'sournois'), await carte('B', 'sournois'), await carte('A', 'boucle'), await carte('B', 'boucle'), await carte('A', 'cassecou')];
+    check(/Le plus sournois\s+Toi\s+4 traînées coupées/.test(sA) && /Le plus sournois\s+Alice/.test(sB), 'fin : « Le plus sournois » est « Toi » chez Alice et Alice chez Bob', [sA, sB]);
+    check(/Roi de la boucle\s+Bob/.test(rA) && /Roi de la boucle\s+Toi\s+6 %/.test(rB) && /Le casse-cou\s+Chloé/.test(cA), 'fin : Bob est le roi de la boucle, Chloé le casse-cou', [rA, rB, cA]);
+    check(await m.at('A').locator('.titre-carte').count() === 3 && await m.at('A').locator('.titres').count() === 1, 'fin : trois cartes posées avec le podium');
+  }
   check(!(await m.state()).log.length && !m.errors.length, 'téléphones : aucune erreur', [(await m.state()).log, m.errors]);
   await m.browser.close();
 });

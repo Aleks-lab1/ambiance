@@ -7,6 +7,7 @@
 //   meurt (si taille presque égale à ±5 %, les deux meurent). Réapparition 3 s plus tard avec 2,5 s d'invincibilité.
 // - État du monde (`w`) : données pures seulement (sauvegarde / reprise `pack`, hasard reproductible `w.seed`).
 import { COULEURS_PERSO } from './perso.js';
+import { attribuerTitres, dureeTxt } from './titres-core.js';
 
 export const REGLAGES = {
   pas: 1 / 60,         // pas de temps fixe (s)
@@ -478,6 +479,7 @@ function eliminer(w, e, par, comment) {
   // Bilan de la vie qui s'arrête, pour l'écran de mort (données seulement : sauvegardable).
   e.bilan = { par: par >= 0 && w.e[par] && par !== e.k ? par : -1, comment: comment || '', max: Math.round(Math.max(e.vieMax || 0, e.taille)),
     duree: Math.round((w.t - (e.vieT0 || 0)) * 10) / 10, kills: e.kills - (e.vieK0 || 0) };
+  e.vieLongue = Math.max(e.vieLongue || 0, w.t - (e.vieT0 || 0)); // plus longue vie (titres de fin)
   if (par >= 0 && w.e[par] && par !== e.k) w.e[par].kills++;
   // Explosion en bouchées colorées le long du corps (avec durée de vie, plafonné pour la fluidité).
   const totalValeur = Math.max(18, e.taille * 0.72);
@@ -668,6 +670,7 @@ export function pas(w, dt, cmd, go = true) {
 
     // Boost : accélère mais brûle de la taille proportionnellement à la longueur et sème des miettes de cette taille.
     e.boost = veutBoost && e.taille > REGLAGES.boostMin;
+    if (e.boost) e.tBoost = (e.tBoost || 0) + dt; // temps passé à booster (titres de fin)
     let vit = REGLAGES.vitesse;
     if (e.boost) {
       vit = vitesseBoostDe(e.taille);
@@ -787,6 +790,7 @@ export function pas(w, dt, cmd, go = true) {
     if (mangePar) {
       const avant = mangePar.taille;
       mangePar.taille += pr.v;
+      mangePar.mange = (mangePar.mange || 0) + pr.v; // total mangé (titres de fin)
       if (mangePar.taille > mangePar.record) mangePar.record = mangePar.taille;
       if (Math.floor(mangePar.taille / 30) > Math.floor(avant / 30)) evenement(w, 'festin', { e: mangePar.k, taille: Math.round(mangePar.taille) });
       w.proies.splice(pi, 1);
@@ -835,6 +839,7 @@ export function pas(w, dt, cmd, go = true) {
       const it = retirerNourriture(w, fi);
       const avant = mangePar.taille;
       mangePar.taille += it.v;
+      mangePar.mange = (mangePar.mange || 0) + it.v; // total mangé (titres de fin)
       if (mangePar.taille > mangePar.record) mangePar.record = mangePar.taille;
       if (it.k === 7 && Math.floor(mangePar.taille / 40) > Math.floor(avant / 40)) {
         evenement(w, 'festin', { e: mangePar.k, taille: Math.round(mangePar.taille) });
@@ -972,6 +977,27 @@ export function classementFinal(w) {
     const sb = w.but > 0 ? (b.vivant ? b.taille : 0) : Math.max(b.vivant ? b.taille : 0, b.record);
     return sb - sa || b.record - a.record || b.kills - a.kills || a.k - b.k;
   });
+}
+
+/**
+ * Résumé de fin avec titres (plan jeux .io, lot 2.4). Seuils PROVISOIRES : un titre n'apparaît que si le chiffre est assez
+ * grand pour être parlant (retouchables en jouant). Compteurs de l'entité (nombres, 0 s'ils manquent : ancienne sauvegarde) :
+ * `mange` (cm mangés), `kills`, `tBoost` (s à booster), `vieLongue` (s, la vie en cours compte pour qui est vivant).
+ */
+export const TITRES = { mange: 500, kills: 2, boost: 20, vie: 60 };
+export function titresFin(w) {
+  const vie = (e) => Math.max(e.vieLongue || 0, e.vivant ? w.t - (e.vieT0 || 0) : 0);
+  const defs = [
+    { id: 'chasseur', titre: 'Le chasseur', mini: TITRES.kills, val: (c) => c.e.kills || 0, depart: (c) => c.e.record || 0,
+      texte: (v) => `${Math.round(v)} éliminations` },
+    { id: 'gourmand', titre: 'Le plus gourmand', mini: TITRES.mange, val: (c) => c.e.mange || 0,
+      texte: (v) => `${tailleTxt(v)} de nourriture avalée` },
+    { id: 'fonceur', titre: 'Le fonceur', mini: TITRES.boost, val: (c) => c.e.tBoost || 0,
+      texte: (v) => `${dureeTxt(v)} à booster` },
+    { id: 'survivant', titre: 'Le survivant', mini: TITRES.vie, val: (c) => vie(c.e),
+      texte: (v) => `${dureeTxt(v)} sans se faire manger` },
+  ];
+  return attribuerTitres(defs, w.e.map((e) => ({ ref: e.k, e })));
 }
 
 // ---------------- Réseau (flux des saucisses + proies mobiles + deltas de nourriture) ----------------

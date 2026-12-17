@@ -5,7 +5,7 @@
 // (JSON) qui continue à l'identique, copie de la carte chez un téléphone (cases changées, toute la carte, trou = « sync »).
 import { champVue, casesDe, creerMonde, pas, part, classement, tailleCarte, caseEn, centreX, centreY, changements, carteEntiere, positions,
   carteDistante, couleursTerritoires, largeurMonde, hauteurMonde, REGLAGES, PALETTE, ZONE, rejouerMaintenant, menace, DANGER,
-  NIVEAUX, NIVEAU_DEFAUT, NIVEAUX_BOT, LUEUR, chef } from '../../js/conquete-core.js';
+  NIVEAUX, NIVEAU_DEFAUT, NIVEAUX_BOT, LUEUR, chef, TITRES, titresFin, voisines } from '../../js/conquete-core.js';
 import { check, run } from '../lib/check.cjs';
 
 run(async () => {
@@ -69,6 +69,7 @@ run(async () => {
   check(!A.trail.length && A.cnt > avant + 3 && prise && prise.gain === A.cnt - avant && !w.tr.includes(1) && comptesJustes(w),
     'revenu chez lui : la boucle se ferme, traînée et cases entourées sont à lui', [avant, A.cnt, prise]);
   check(part(w, A) === A.cnt / (w.W * w.H) && classement(w)[0] === A, 'part de la carte et classement');
+  check(A.gainMax === prise.gain && A.trailMax >= 3 && !A.coupes && !B.coupes, 'titres : la plus grosse prise d\'un coup et la plus longue traînée sont comptées, personne n\'a coupé de traînée', [A.gainMax, A.trailMax]);
 
   // ---- Coupé par un autre ----
   cmds.A = { x: dir, y: 0 };
@@ -82,6 +83,7 @@ run(async () => {
   check(!A.vivant && perdu && perdu.e === 0 && perdu.par === 1 && perdu.comment === 'coupe' && A.cnt === 0 && !w.own.includes(1) && !w.tr.includes(1) && A.morts === 1,
     'Bob marche sur la traînée d\'Alice : elle perd, son terrain et sa traînée disparaissent', perdu);
   check(B.vivant && comptesJustes(w), 'Bob, lui, continue');
+  check(B.coupes === 1 && !A.coupes, 'titres : Bob compte une traînée coupée (Alice, victime, rien)', [B.coupes, A.coupes]);
   avance(w, REGLAGES.retour - 0.2);
   check(!A.vivant, 'pas de retour avant 3 s');
   avance(w, 0.3);
@@ -278,5 +280,65 @@ run(async () => {
     check(chef(wL.e.map((e) => part(wL, e))) === -1, 'leader : personne dans le monde de départ');
     wL.e[1].cnt = Math.round(wL.W * wL.H * 0.2);
     check(chef(wL.e.map((e) => part(wL, e))) === 1 && classement(wL)[0].k === 1, 'leader : le plus grand territoire du classement, et lui seul', wL.e.map((e) => part(wL, e)));
+  }
+
+  // ---- Résumé de fin avec titres (lot 2.4) ----
+  {
+    // « Entouré » compte aussi : la boucle d'Alice se ferme autour d'une traînée de Bob (il perd, Alice compte une traînée coupée).
+    const w3 = deux();
+    const [A3, B3] = w3.e;
+    const d3 = A3.x < largeurMonde(w3.W) / 2 ? 1 : -1, y3 = A3.y < hauteurMonde(w3.H) / 2 ? 1 : -1;
+    const prefixe = (ww) => { // sort de sa zone (5 cases de traînée), tourne d'une rangée et demie
+      cmds.A = { x: d3, y: 0 };
+      for (let n = 0; n < 400 && ww.e[0].trail.length < 5; n++) pas(ww, P, cmd);
+      cmds.A = { x: 0, y: y3 };
+      avance(ww, 0.5);
+    };
+    const fin = (ww) => { cmds.A = { x: -d3, y: 0 }; for (let n = 0; n < 400 && ww.e[0].trail.length; n++) pas(ww, P, cmd); };
+    prefixe(w3);
+    const clone = structuredClone(w3);
+    const avantC = clone.own.slice(), traine = new Set(clone.e[0].trail);
+    cmds.A = { x: -d3, y: 0 };
+    for (let n = 0; n < 400 && clone.e[0].trail.length; n++) { pas(clone, P, cmd); for (const i of clone.e[0].trail) traine.add(i); }
+    const dedans = clone.own.findIndex((v, i) => v === 1 && avantC[i] === 0 && !traine.has(i)); // une case entourée, jamais traversée par Alice
+    check(dedans >= 0 && clone.e[0].prises === 1, 'préparation : la boucle d\'Alice entoure au moins une case libre', dedans);
+    w3.tr[dedans] = 2; B3.trail.push(dedans); // une traînée de Bob dans ce qui sera entouré
+    fin(w3);
+    check(!B3.vivant && B3.bilan && B3.bilan.comment === 'entoure' && A3.coupes === 1 && !B3.coupes, 'boucle fermée autour d\'une traînée : Bob perd, Alice compte une traînée coupée', [A3.coupes, B3.bilan]);
+    // Prendre tout le terrain de quelqu\'un ne compte pas comme « traînée coupée » (c'est une autre sorte de victoire).
+    const w4 = deux();
+    w4.e[1].cnt = 0; w4.e[1].vivant = true;
+    for (let i = 0; i < w4.own.length; i++) if (w4.own[i] === 2) w4.own[i] = 0;
+    pas(w4, P, cmd);
+    check(!w4.e[0].coupes, 'perdre parce qu\'on n\'a plus de terrain n\'est pas une traînée coupée (comment « terrain »)');
+  }
+  {
+    // Attribution : nombres connus, seuils, absence de compteurs.
+    const w = creerMonde([{ pid: 'A', nom: 'Alice', couleur: 'vert' }, { pid: 'B', nom: 'Bob', couleur: 'ciel' }], 2, { hasard });
+    check(titresFin(w).length === 0, 'aucun compteur (nouvelle partie ou ancienne sauvegarde) : aucun titre');
+    const N = w.W * w.H;
+    const [a, b, c, d] = w.e;
+    a.gainMax = Math.round(N * (TITRES.boucle + 0.03)); b.coupes = TITRES.coupes + 1; c.trailMax = Math.ceil(w.W * (TITRES.trainee + 0.1)); d.gainMax = Math.round(N * 0.01);
+    c.bot = true;
+    const t = titresFin(w);
+    check(t.map((x) => x.id).join() === 'boucle,sournois,cassecou' && t.map((x) => x.ref).join() === '0,1,2', 'trois titres, trois personnages différents (le robot compris)', t);
+    check(/% de la carte d'un coup/.test(t[0].texte) && /traînées coupées/.test(t[1].texte) && /^Une traînée de \d+ cases$/.test(t[2].texte), 'textes avec le chiffre', t.map((x) => x.texte));
+    a.gainMax = Math.round(N * (TITRES.boucle - 0.01));
+    check(titresFin(w).every((x) => x.id !== 'boucle'), 'une prise sous le seuil n\'est pas un titre');
+    a.coupes = b.coupes; // égalité de traînées coupées : le plus grand territoire départage
+    a.cnt = 30; b.cnt = 20;
+    check(titresFin(w).find((x) => x.id === 'sournois').ref === 0, 'égalité de traînées coupées : le plus grand territoire a le titre');
+    b.cnt = 30;
+    check(titresFin(w).every((x) => x.id !== 'sournois'), 'égalité parfaite : personne n\'est « le plus sournois »');
+    check(JSON.stringify(JSON.parse(JSON.stringify(titresFin(w)))) === JSON.stringify(titresFin(w)), 'titres = données seulement (sauvegarde, réseau)');
+    check(titresFin(creerMonde([{ pid: 'A', nom: 'Alice', couleur: 'vert' }], 0, { hasard })).length === 0, 'seul dans la partie (sans robot) : aucun titre');
+  }
+  {
+    // Des robots seuls pendant 3 min : les compteurs se remplissent (traînée la plus longue plafonnée par le robot) et rien ne plante.
+    const w = creerMonde([], 5, { hasard: () => 0.42, niveau: 'difficile', but: 75 });
+    for (let i = 0; i < 60 * 180; i++) pas(w, P, () => null, true);
+    check(w.e.every((e) => e.trailMax > 0) && w.e.some((e) => e.gainMax > 0) && w.e.reduce((a, e) => a + (e.coupes || 0), 0) >= 1, 'robots seuls, 3 min : traînées, prises et coupes comptées', w.e.map((e) => [e.trailMax, e.gainMax, e.coupes]));
+    const t = titresFin(w);
+    check(t.length >= 1 && new Set(t.map((x) => x.ref)).size === t.length && t.every((x) => w.e[x.ref]), 'robots seuls, 3 min : au moins un titre, un par personnage', t);
   }
 });

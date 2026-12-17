@@ -8,7 +8,7 @@ import {
   MODES, MODE_IDS,
   creerMonde, pas, gagnerXp, pointsLibres, monterStat, mettreEnFileStat, evoluerChar,
   basculerDominator, actionSandbox, paquetMonde, paquetCarte, mondeDistant, bodyDmgDe, hpMaxDe, SHAPE_DEFS,
-  vitesseDe, rayonChar, buildConseille, statAuto, appliquerAutoStats, viseeAssistee, ASSIST,
+  vitesseDe, rayonChar, buildConseille, statAuto, appliquerAutoStats, viseeAssistee, ASSIST, TITRES, titresFin,
 } from '../../js/diep-core.js';
 import { pack, unpack } from '../../js/online/save.js';
 
@@ -548,6 +548,74 @@ test('Visée assistée (lot 1.6) : attire la visée vers la cible proche, sans v
   a.in.fire = false; a.in.autoFire = false; a.in.a = -0.2;
   pas(w);
   assert.ok(Math.abs(a.a - (-0.2)) < 1e-9, 'sans tirer, aucune aide');
+});
+
+test('Titres de fin (lot 2.4) : formes détruites, vie la plus longue, éliminations, attribution', () => {
+  const carre = (id, x, y) => ({ id, kind: 'square', x, y, r: 27, hp: 10, maxHp: 10, dmg: 8, xp: 10, vx: 0, vy: 0, a: 0, va: 0, dead: false });
+  const w = creerMonde([{ pid: 'p1', nom: 'Alice' }, { pid: 'p2', nom: 'Bob' }], 0, { mode: 'ffa', seed: 33, bots: 0 });
+  w.shapes.length = 0;
+  w.shapeCap = 0;
+  const a = w.tanks.find((t) => t.pid === 'p1'), b = w.tanks.find((t) => t.pid === 'p2');
+  a.team = 0; b.team = 1; a.invinc = 0; b.invinc = 0; // plus d'invincibilité de départ
+  a.x = 1000; a.y = 1000; b.x = 6000; b.y = 6000;
+  assert.ok(!a.formes && !a.vieLongue, 'au départ : aucun compteur');
+  // Une forme détruite par une balle, puis une autre par le corps du char : deux formes.
+  const sq = carre(9101, 1250, 1000);
+  w.shapes.push(sq);
+  a.in.a = 0; a.in.fire = true; a.in.hasM = false;
+  for (let i = 0; i < 300 && !sq.dead; i++) pas(w, 1 / 60);
+  a.in.fire = false;
+  assert.equal(sq.dead, true);
+  assert.equal(a.formes, 1, 'forme détruite par une balle : +1');
+  const sq2 = carre(9102, a.x + a.r + 27 - 3, a.y);
+  w.shapes.push(sq2);
+  a.vx = 500; a.vy = 0;
+  pas(w, 0.01);
+  assert.equal(sq2.dead, true);
+  assert.equal(a.formes, 2, 'forme détruite au contact du corps : +1');
+  assert.ok(!b.formes, 'les formes d\'Alice ne comptent pas pour Bob');
+  // Une élimination : la vie de la victime est gardée.
+  for (let i = 0; i < 300; i++) pas(w, 1 / 60); // ≈ 5 s de plus
+  const tVie = w.t - b.spawnT;
+  assert.ok(tVie > 5);
+  b.x = a.x + 220; b.y = a.y; b.hp = 1;
+  a.in.a = 0; a.in.fire = true;
+  for (let i = 0; i < 600 && b.vivant; i++) pas(w, 1 / 60);
+  a.in.fire = false;
+  assert.equal(b.vivant, false, 'Bob est éliminé');
+  assert.equal(a.kills, 1);
+  assert.equal(b.morts, 1);
+  assert.ok(b.vieLongue >= tVie && b.vieLongue < tVie + 15, `vie gardée à la mort : ${b.vieLongue}`);
+  // Attribution : nombres connus, seuils, égalité, vie en cours, Dominators ignorés.
+  assert.ok(Array.isArray(titresFin(w)));
+  const w2 = creerMonde([{ pid: 'p1', nom: 'Alice' }, { pid: 'p2', nom: 'Bob' }], 2, { mode: 'ffa', seed: 34 });
+  w2.t = 300;
+  assert.equal(titresFin(w2).length, 0, 'aucun compteur (nouvelle partie ou ancienne sauvegarde) : aucun titre');
+  const [t1, t2, t3, t4] = w2.tanks;
+  for (const t of w2.tanks) t.spawnT = 290; // tout le monde vient d\'arriver...
+  t1.kills = TITRES.kills + 2; t2.formes = TITRES.formes + 50; t3.vieLongue = TITRES.vie + 30; t3.vivant = false; t4.morts = TITRES.morts + 3;
+  const t = titresFin(w2);
+  assert.equal(t.map((x) => x.id).join(), 'sniper,fermier,survivant,kamikaze');
+  assert.deepEqual(t.map((x) => x.ref), [t1.id, t2.id, t3.id, t4.id], 'quatre titres, quatre chars différents (robots compris)');
+  assert.ok(t.every((x) => typeof x.texte === 'string' && !x.texte.includes('undefined')) && JSON.stringify(JSON.parse(JSON.stringify(t))) === JSON.stringify(t), 'texte avec le chiffre, données seulement');
+  t2.kills = t1.kills; t1.record = 500; t2.record = 100;
+  assert.equal(titresFin(w2)[0].ref, t1.id, 'égalité d\'éliminations : le plus gros score a le titre');
+  t2.record = 500;
+  assert.ok(titresFin(w2).every((x) => x.id !== 'sniper'), 'égalité parfaite : personne n\'est « le sniper »');
+  // Vie en cours : celui qui est vivant depuis le plus longtemps (seul) est « le survivant ».
+  for (const x of w2.tanks) { x.vivant = true; x.vieLongue = 0; }
+  t1.spawnT = 0;
+  const sv = titresFin(w2).find((x) => x.id === 'survivant');
+  assert.ok(sv && sv.ref === t1.id, 'la vie en cours compte pour qui est vivant');
+  // Dominators et Closers n\'ont jamais de titre.
+  const wd = creerMonde([{ pid: 'p1', nom: 'Alice' }, { pid: 'p2', nom: 'Bob' }], 0, { mode: 'domination', seed: 11 });
+  const doms = wd.tanks.filter((x) => x.dominator || x.closer);
+  assert.ok(doms.length > 0);
+  for (const x of doms) { x.formes = 9999; x.kills = 99; x.morts = 99; }
+  wd.t = 200;
+  assert.ok(titresFin(wd).every((x) => !doms.some((d) => d.id === x.ref)), 'les Dominators ne gagnent aucun titre');
+  // Un seul participant : rien.
+  assert.equal(titresFin(creerMonde([{ pid: 'p1', nom: 'Alice' }], 0, { mode: 'ffa', seed: 35, bots: 0 })).length, 0);
 });
 
 console.log(`Diep.io unitaires OK (${ok} tests)`);

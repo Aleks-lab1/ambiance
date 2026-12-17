@@ -14,6 +14,7 @@ jeu existant (ni nom, ni look).
 | Commandes | **Joystick libre** : il avance seulement quand on pousse le joystick, et peut s'arrêter |
 | Élimination | **Il revient vite** : réapparaît après environ 3 s avec une petite zone neuve ; son ancien territoire disparaît. **Un joueur** revient (déc. 2026) loin des autres, avec de la place pour grandir, loin des adversaires restés dehors avec une traînée et du leader ; **les robots** gardent l'ancien choix |
 | Fin de partie | **Le premier à 40 %** de la carte gagne ; le pourcentage se change dans les réglages |
+| Résumé de fin (17 déc. 2026) | **Titres** posés avec le podium, robots compris, un seul par personne : « Roi de la boucle » (plus grosse prise de terrain d'un coup), « Le plus sournois » (traînées coupées), « Le casse-cou » (plus longue traînée avant de rentrer) ; seuils `TITRES` de `conquete-core.js` (PROVISOIRES) |
 | Limite de temps | **Sans limite par défaut**, réglable (au bout du temps, le plus grand territoire gagne) |
 | Où | **TV Mode et Online** (comme La course des radeaux) |
 | Bots | **Seulement si on les choisit dans les réglages** (aucun par défaut) |

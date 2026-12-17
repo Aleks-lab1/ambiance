@@ -13,11 +13,12 @@ import { aideDebut } from './aide.js';
 import { ecranMort, dureeTxt } from './mort.js';
 import { alerteDanger } from './alerte.js';
 import { podium } from '../podium.js';
+import { cartesTitres } from './titres.js';
 import { activePids, addScore, oups, playerOf, TV_PID, tvSay } from './kit.js';
 import {
   REGLAGES, BUTS, TEMPS, BOTS_CHOIX, BOTS_DEFAUT, BOTS_MAX, VUE, champVue, tailleTxt, couleurHex,
   creerMonde, ajouterPerso, pas, classement, classementFinal, rejouerMaintenant, menace, diffX, diffY,
-  paquetMonde, nourritureEntiere, changementsNourriture, mondeDistant, BOTS_PERSO, NIVEAUX, NIVEAU_DEFAUT,
+  paquetMonde, nourritureEntiere, changementsNourriture, mondeDistant, BOTS_PERSO, NIVEAUX, NIVEAU_DEFAUT, titresFin,
 } from '../slither-core.js';
 import { creerArene } from '../slither-art.js';
 import { nettoyerPerso } from '../perso.js';
@@ -52,6 +53,7 @@ function finir(room, s) {
     record: Math.round(e.record),
     kills: e.kills, morts: e.morts,
   }));
+  s.titres = titresFin(w); // résumé de fin avec titres (plan jeux .io, lot 2.4)
   // Points du salon : 3, 2, 1 aux joueurs humains classés dans le top 3 (les bots ne marquent rien).
   if (w.e.length > 1) cl.slice(0, 3).forEach((e, i) => { if (e.pid && e.record > REGLAGES.depart) addScore(room, e.pid, 3 - i); });
   s.phase = 'end';
@@ -246,6 +248,7 @@ export const slitherOnline = {
       gagnant: s.gagnant, W: w.W, H: w.H,
     };
     if (s.results) v.results = s.results;
+    if (s.titres) v.titres = s.titres;
     if (pid === TV_PID) {
       if (room.tvHost) v.world = w;
       return v;
@@ -310,7 +313,7 @@ export const slitherOnline = {
       return { id: d.id, tueur: t ? { nom: t.nom, perso: t.perso, couleur: t.couleur } : null, phrase, retour: d.retour,
         stats: [[tailleTxt(d.max), 'taille max'], [dureeTxt(d.duree), 'en vie'], [d.kills, d.kills > 1 ? 'éliminations' : 'élimination']] };
     }
-    let view = null, lastMsg = 0, ended = false, teteCle = '', figTete = null, lastSay = 0, evVu = 0;
+    let view = null, lastMsg = 0, ended = false, teteCle = '', figTete = null, lastSay = 0, evVu = 0, titresUi = null;
     let x = 0, y = 0, boostStick = false, boostSouris = false, boost = false, modeSouris = false;
     let sentAt = 0, sendT = null, lastSent = '', q = Date.now();
 
@@ -495,9 +498,12 @@ export const slitherOnline = {
           perso: p.perso ? { ...p.perso, couleur: p.couleur } : { couleur: p.couleur },
         };
       });
+      if (titresUi) titresUi.destroy();
+      titresUi = cartesTitres(v.titres, (ref) => { const p = v.persos.find((x2) => x2.k === ref); return p ? { nom: p.nom, bot: p.bot, moi: p.k === v.me, perso: p.perso, couleur: p.couleur } : null; });
       return [
         h('div', { class: 'center' }, h('div', { class: 'hero-emo' }, '🍟'), h('h2', null, 'Fin du festin !')),
         podium(liste),
+        titresUi ? titresUi.el : null,
         h('p', { class: 'muted small center' }, v.but ? `Objectif : ${tailleTxt(v.but)}.` : 'Meilleure longueur atteinte pendant la partie.'),
         g.hostBar(),
       ];
@@ -590,6 +596,7 @@ export const slitherOnline = {
         window.removeEventListener('blur', surBlur);
         if (ro) ro.disconnect();
         if (figTete) figTete.destroy();
+        if (titresUi) titresUi.destroy();
         arene.destroy();
         aide.destroy();
         mort.destroy();
@@ -618,7 +625,7 @@ export const slitherOnline = {
     const distante = mondeDistant();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => arene.resize()) : null;
     if (ro) ro.observe(areneBox);
-    let v = null, raf = 0, last = 0, lastSay = 0, sayT = null, fini = false, gidVu = null, evVu = 0, lastSec = null, deadline = 0, listeCle = '', chronoTxt = '';
+    let v = null, raf = 0, last = 0, lastSay = 0, sayT = null, fini = false, gidVu = null, evVu = 0, lastSec = null, deadline = 0, listeCle = '', chronoTxt = '', titresUi = null;
     const info = { persos: [], suivre: -1, lite: false };
     const lignes = new Map();
 
@@ -704,7 +711,9 @@ export const slitherOnline = {
                 rank: r.place, perso: p.perso ? { ...p.perso, couleur: p.couleur } : { couleur: p.couleur },
               };
             });
-            finEl.replaceChildren(h('h1', null, '🍟 Fin du festin !'), h('div', { class: 'tv-podium' }, podium(l)));
+            if (titresUi) titresUi.destroy();
+            titresUi = cartesTitres(v.titres, (ref) => { const p = v.persos.find((x) => x.k === ref); return p ? { nom: p.nom, bot: p.bot, perso: p.perso, couleur: p.couleur } : null; });
+            finEl.replaceChildren(h('h1', null, '🍟 Fin du festin !'), h('div', { class: 'tv-end-corps' }, h('div', { class: 'tv-podium' }, podium(l)), titresUi ? titresUi.el : null));
           }
           return;
         }
@@ -734,7 +743,7 @@ export const slitherOnline = {
         if (msg.t === 'sl-f') distante.recevoirNourriture(msg);
         else if (msg.t === 'sl-w' && msg.m) distante.recevoirFlux(msg.m, performance.now() / 1000);
       },
-      destroy() { cancelAnimationFrame(raf); clearTimeout(sayT); if (ro) ro.disconnect(); arene.destroy(); },
+      destroy() { cancelAnimationFrame(raf); clearTimeout(sayT); if (ro) ro.disconnect(); if (titresUi) titresUi.destroy(); arene.destroy(); },
     };
   },
 };

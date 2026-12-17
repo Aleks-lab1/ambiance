@@ -7,7 +7,7 @@ import {
   REGLAGES, BOTS_DEFAUT, tailleTxt, rayonDe, longueurDe, champVue,
   wrapX, diffX, diffY, creerMonde, pas,
   paquetMonde, nourritureEntiere, changementsNourriture, mondeDistant, rejouerMaintenant, menace, DANGER,
-  NIVEAUX, NIVEAU_DEFAUT, NIVEAUX_BOT, GEANT, braquageGeant,
+  NIVEAUX, NIVEAU_DEFAUT, NIVEAUX_BOT, GEANT, braquageGeant, TITRES, titresFin,
 } from '../../js/slither-core.js';
 
 const { check, done } = createRequire(import.meta.url)('../lib/check.cjs');
@@ -407,6 +407,56 @@ check(wDef.e.length === 16 && wDef.e.filter((e) => e.bot).length === 15 && wDef.
   check(sans.max < GEANT.debut && sans.etat === avec.etat, '90 s de robots où personne n\'est énorme : exactement la même partie avec ou sans la règle des géants', { max: sans.max });
   const gSans = joue(0, 800), gAvec = joue(GEANT.largeur, 800);
   check(gSans.etat !== gAvec.etat, 'avec un robot de 8 m dans la partie, la règle des géants agit (la partie diffère)');
+}
+
+// 15. Résumé de fin avec titres (lot 2.4) : compteurs de la partie et attribution.
+{
+  // Compteurs : nourriture mangée (condiment et proie), temps de boost, plus longue vie.
+  const w = creerMonde([{ pid: 'A', nom: 'Alice', couleur: 'rouge' }, { pid: 'B', nom: 'Bob', couleur: 'ciel' }], 0, { hasard: () => 0.5 });
+  const [a, b] = w.e;
+  a.inv = 0; b.inv = 0; a.taille = 120; a.ang = 0;
+  check((a.mange || 0) === 0 && (a.tBoost || 0) === 0 && (a.vieLongue || 0) === 0, 'au départ : aucun compteur de titres (ou 0)');
+  w.f.push({ id: ++w.fid, x: wrapX(a.pts[0][0] + 0.6, w.W), y: a.pts[0][1], k: 7, v: 50, r: 0.8, c: 'jaune' });
+  pas(w, REGLAGES.pas, () => ({ x: 1, y: 0, boost: false }), true);
+  check(a.mange === 50, 'manger un condiment de 50 : « mangé » = 50 cm', a.mange);
+  w.f.length = 0;
+  for (let i = 0; i < 120; i++) pas(w, REGLAGES.pas, (e) => ({ x: 1, y: 0, boost: e.k === 0 }), true); // 2 s de boost pour Alice
+  check(Math.abs(a.tBoost - 2) < 0.05 && !(b.tBoost > 0), 'boost : le temps passé à booster est compté (Alice seule)', [a.tBoost, b.tBoost]);
+  const t0 = w.t;
+  w.f.length = 0;
+  const p = b.pts[Math.floor(b.pts.length / 2)];
+  a.pts[0][0] = p[0]; a.pts[0][1] = p[1];
+  for (let i = 0; i < 5 && a.vivant; i++) pas(w, REGLAGES.pas, () => ({ x: 0, y: 0, boost: false }), true);
+  check(!a.vivant && a.vieLongue > 1.9 && Math.abs(a.vieLongue - (w.t - 0)) < 0.2 && t0 > 2, 'mort : la durée de la vie qui s\'arrête est gardée', [a.vieLongue, w.t]);
+  const long1 = a.vieLongue;
+  for (let i = 0; i < 400; i++) pas(w, REGLAGES.pas, () => ({ x: 0, y: 0, boost: false }), true); // retour : une vie plus courte ne l\'écrase pas
+  check(a.vivant && a.vieLongue === long1, 'une vie plus courte ensuite n\'écrase pas la plus longue');
+}
+{
+  // Attribution sur un monde fabriqué (nombres connus) : robots compris, un titre par saucisse, seuils, égalités, absence de compteurs.
+  const w = creerMonde([{ pid: 'A', nom: 'Alice', couleur: 'rouge' }, { pid: 'B', nom: 'Bob', couleur: 'ciel' }], 3, { hasard: () => 0.42 });
+  w.t = 300;
+  check(titresFin(w).length === 0, 'aucun compteur (nouvelle partie ou ancienne sauvegarde) : aucun titre', titresFin(w));
+  const [a, b, c, d, e5] = w.e;
+  c.bot = true;
+  a.kills = 4; b.mange = TITRES.mange + 100; c.tBoost = TITRES.boost + 30; d.vieLongue = TITRES.vie + 90; d.vivant = false; e5.kills = 1; e5.mange = TITRES.mange - 1;
+  for (const e of w.e) if (e !== d) e.vieT0 = 299; // tout le monde vient d\'arriver, sauf d (mort)
+  const t = titresFin(w);
+  check(t.map((x) => x.id).join() === 'chasseur,gourmand,fonceur,survivant' && t.map((x) => x.ref).join() === '0,1,2,3', 'quatre titres, quatre saucisses différentes (le robot compris)', t);
+  check(t[0].texte === '4 éliminations' && /de nourriture/.test(t[1].texte) && /à booster/.test(t[2].texte) && /sans se faire manger/.test(t[3].texte), 'textes avec le chiffre', t.map((x) => x.texte));
+  check(!JSON.stringify(t).includes('undefined') && JSON.stringify(JSON.parse(JSON.stringify(t))) === JSON.stringify(t), 'titres = données seulement (sauvegarde, réseau)');
+  e5.kills = 4; // a et e5 à égalité d'éliminations, a a le plus gros record : le départage donne le titre à a
+  a.record = 200; e5.record = 100;
+  check(titresFin(w)[0].ref === 0, 'égalité d\'éliminations : la saucisse au plus gros record a le titre');
+  e5.record = 200;
+  check(titresFin(w).every((x) => x.id !== 'chasseur'), 'égalité parfaite : personne n\'est « le chasseur »');
+  // « Le survivant » : la vie en cours compte pour qui est vivant ; tout le monde vivant depuis le départ = égalité = personne.
+  for (const x of w.e) { x.vieT0 = 0; x.vieLongue = 0; x.vivant = true; }
+  check(titresFin(w).every((x) => x.id !== 'survivant'), 'tout le monde a survécu toute la partie : personne n\'est « le survivant »');
+  w.e.forEach((x, i) => { x.vieT0 = i === 0 ? 0 : 100 + i * 10; }); // Alice vit depuis le début, les autres sont arrivées après
+  const sv = titresFin(w).find((x) => x.id === 'survivant');
+  check(sv && sv.ref === 0 && sv.val === 300, 'une saucisse vivante qui a vécu plus longtemps que les autres est « le survivant » (sa vie en cours compte)', sv);
+  check(titresFin(creerMonde([{ pid: 'A', nom: 'Alice', couleur: 'rouge' }], 0)).length === 0, 'seule dans la partie (sans robot) : aucun titre');
 }
 
 done();

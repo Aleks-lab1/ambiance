@@ -696,3 +696,16 @@ html.lite .mort-carte.entre { animation: none; }
 @media (prefers-reduced-motion: reduce) { .al-bord { transition: none; } .al-bord.n2 { animation: none; } }
 html.lite .al-bord { transition: none; }
 html.lite .al-bord.n2 { animation: none; }
+
+/* Titres de fin à la télé (js/online/titres.js, lot 2.4) : le podium à gauche, les cartes à droite ; en dessous sur un écran étroit */
+.tv-end-corps { display: flex; align-items: center; justify-content: center; gap: 2.2em; width: 100%; min-height: 0; }
+.tv-end-corps .titres { width: auto; margin: 0; grid-template-columns: repeat(2, 9.5em); gap: .7em; font-size: 1.15em; }
+.tv-end-corps .titres[data-n="1"] { grid-template-columns: 9.5em; }
+.tv-end-corps .titres[data-n="3"], .tv-end-corps .titres[data-n="4"] { grid-template-columns: repeat(2, 9.5em); }
+@media (max-width: 820px), (orientation: portrait) {
+  .tv-end-corps { flex-direction: column; gap: .5em; }
+  .tv-end-corps .tv-podium { zoom: .7; }
+  .tv-end-corps .titre-carte { padding: 6px 4px 7px; gap: 1px; }
+  .tv-end-corps .titre-tete { width: 2.1em; height: 2.1em; }
+  .tv-end-corps .titres, .tv-end-corps .titres[data-n] { grid-template-columns: repeat(auto-fit, minmax(7.2em, 1fr)); width: min(100%, 42em); font-size: .85em; gap: .5em; }
+}

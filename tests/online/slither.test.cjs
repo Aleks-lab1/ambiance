@@ -42,13 +42,30 @@ run(async () => {
   check(await t.fits(), 'télé : tout tient dans l\'écran même avec 15 bots');
   await t.shot('slither-tv-jeu');
 
-  // Le chef termine la partie sans limite -> annonce + podium.
+  // Le chef termine la partie sans limite -> annonce + podium (et, lot 2.4, les titres de la partie : chiffres forcés ici).
+  await t.get(() => { const e = window.__tv.s.world.e; e[0].kills = 5; e[1].mange = 1200; e[2].tBoost = 60; e[3].vieLongue = 600; }); // e[3] = un robot
   await t.act('A', { type: 'stop' });
   await W(300);
   check((await t.get(() => window.__tv.s.phase)) === 'fin' && /Partie terminée/.test(await t.txt()), 'chef : « Terminer » clôt la partie sans limite', await t.txt());
   for (let k = 0; k < 25 && (await t.get(() => window.__tv.s.phase)) !== 'end'; k++) await W(200);
   await W(300);
   check((await t.get(() => window.__tv.s.phase)) === 'end' && /Fin du festin/.test(await t.txt()), 'télé : podium affiché à la fin');
+  {
+    const cartes = await t.page.locator('.titre-carte').allInnerTexts();
+    const res = await t.page.evaluate(() => ({ viewport: [innerWidth, innerHeight], rects: [...document.querySelectorAll('.titre-carte')].map((c) => { const r = c.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)]; }),
+      podium: !!document.querySelector('.tv-end-corps .tv-podium'), tetes: document.querySelectorAll('.titre-tete .perso, .titre-tete svg').length }));
+    check(cartes.length === 4 && /Le chasseur\s+Alice\s+5 éliminations/.test(cartes[0]) && /Le plus gourmand\s+Bob\s+12 m/.test(cartes[1]) && /Le fonceur\s+Chloé\s+1 min 00 s à booster/.test(cartes[2]) && /Le survivant\s+.+\s+10 min 00 s/.test(cartes[3]),
+      'télé : quatre cartes de titres (chasseur, gourmand, fonceur, survivant) avec le joueur et le chiffre', cartes);
+    check(await t.page.locator('.titre-carte').nth(3).locator('.titre-qui svg').count() === 1 && await t.page.locator('.titre-carte').nth(0).locator('.titre-qui svg').count() === 0, 'télé : le robot gagne aussi un titre (icône robot devant son prénom), pas les joueurs');
+    check(res.podium && res.rects.every(([l, tp, r, b]) => l >= 0 && tp >= 0 && r <= res.viewport[0] && b <= res.viewport[1]), 'télé : le podium est gardé, les cartes tiennent entièrement dans l\'écran', res);
+    await W(600);
+    check(await t.page.locator('.titre-tete svg').count() >= 4, 'télé : la tête du personnage sur chaque carte', await t.page.locator('.titre-tete').count());
+    await t.get(() => { document.querySelector('.titre-carte').__marque = 1; });
+    await t.get(() => window.__tv.push()); await t.get(() => window.__tv.push());
+    check(await t.get(() => document.querySelector('.titre-carte').__marque === 1) && await t.page.locator('.titre-carte').count() === 4, 'télé : les cartes ne sont pas refaites par une mise à jour de plus');
+    check(await t.get(() => { const r = document.querySelector('.tv-end-corps').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; }), 'télé : podium et titres tiennent dans l\'écran (la mise en page, pas le podium qui monte)');
+    await t.shot('slither-tv-titres');
+  }
   check(!(await t.state()).log.length && !t.errors.length, 'télé : aucune erreur', [(await t.state()).log, t.errors]);
   await t.shot('slither-tv-fin');
   await t.browser.close();
@@ -144,12 +161,26 @@ run(async () => {
   check(await M(() => window.__h.s.world.e[1].vivant) && await m.at('B').locator('.mort-carte:not(.hidden)').count() === 0, '« Rejouer tout de suite » : Bob revient avant les 3 s, la carte disparaît');
 
   // Victoire par objectif (Alice atteint 150 cm).
-  await M(() => { window.__h.s.world.e[0].taille = 155; window.__h.s.world.e[0].record = 155; });
+  await M(() => { const e = window.__h.s.world.e; e[0].taille = 155; e[0].record = 155; e[0].kills = 3; e[1].mange = 900; });
   await W(400);
   check((await m.state()).phase === 'fin', 'objectif 1,5 m atteint : victoire déclenchée');
   for (let k = 0; k < 25 && (await m.state()).phase !== 'end'; k++) await W(200);
   await W(250);
   check((await m.state()).phase === 'end' && /Fin du festin/.test(await m.txt('A')), 'podium affiché sur les téléphones');
+  {
+    const carte = (v, id) => m.at(v).locator(`.titre-carte[data-titre="${id}"]`);
+    const cA = await carte('A', 'chasseur').innerText().catch(() => ''), cB = await carte('B', 'chasseur').innerText().catch(() => '');
+    const gA = await carte('A', 'gourmand').innerText().catch(() => ''), gB = await carte('B', 'gourmand').innerText().catch(() => '');
+    check(/Le chasseur\s+Toi\s+3 éliminations/.test(cA) && /Le chasseur\s+Alice\s+3 éliminations/.test(cB), 'téléphones : « Le chasseur » est « Toi » chez Alice et « Alice » chez Bob', [cA, cB]);
+    check(/Le plus gourmand\s+Bob/.test(gA) && /Le plus gourmand\s+Toi\s+9 m/.test(gB), 'téléphones : « Le plus gourmand » est Bob chez Alice et « Toi » chez Bob', [gA, gB]);
+    check(await carte('A', 'chasseur').evaluate((e) => e.classList.contains('moi')) && !(await carte('B', 'chasseur').evaluate((e) => e.classList.contains('moi'))), 'téléphones : ma carte est marquée (fond doré), pas celle des autres');
+    const n = await m.at('A').locator('.titre-carte').count();
+    check(n >= 2 && n <= 4 && await m.at('A').locator('.titres').count() === 1, 'téléphones : les cartes sont posées avec le podium (2 à 4 titres)', n);
+    await m.at('A').locator('.titre-carte').first().evaluate((e) => { e.__marque = 1; });
+    await M(() => window.__h.push && window.__h.push());
+    check(await m.at('A').locator('.titre-carte').first().evaluate((e) => e.__marque === 1), 'téléphones : les cartes ne sont pas refaites par une mise à jour de plus');
+    check(!(await m.at('A').locator('.titre-nom').first().evaluate((e) => e.scrollWidth > e.clientWidth + 1)), 'téléphones : le titre tient dans sa pastille');
+  }
   await m.browser.close();
 
   // ---------- 3. Local solo mobile (#/slither sur iPhone paysage) ----------

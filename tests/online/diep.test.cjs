@@ -22,9 +22,27 @@ run(async () => {
   await W(250);
   await t.shot('diep-tv-jeu');
 
+  // Chiffres forcés (lot 2.4, titres de fin) : un joueur tueur, un joueur fermier, un robot survivant, un robot kamikaze.
+  await t.get(() => { const k = window.__tv.s.world.tanks; k[0].kills = 5; k[1].formes = 200; k[3].vieLongue = 600; k[4].morts = 6; });
   await t.act('A', { type: 'stop' });
   await W(350);
   check((await t.get(() => window.__tv.s.phase)) === 'end' && /Fin de FFA/.test(await t.txt()), 'TV Mode : fin de partie -> podium affiché');
+  {
+    const cartes = await t.page.locator('.titre-carte').allInnerTexts();
+    const res = await t.page.evaluate(() => ({ viewport: [innerWidth, innerHeight], podium: !!document.querySelector('.tv-end-corps .tv-podium'),
+      rects: [...document.querySelectorAll('.titre-carte')].map((c) => { const r = c.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }) }));
+    check(cartes.length === 4 && /Le sniper\s+.+\s+5 éliminations/.test(cartes[0]) && /Le fermier\s+.+\s+200 formes détruites/.test(cartes[1])
+      && /Le survivant\s+.+\s+10 min 00 s sans mourir/.test(cartes[2]) && /Le kamikaze\s+.+\s+6 fois éliminé/.test(cartes[3]),
+      'TV Mode : quatre cartes de titres (sniper, fermier, survivant, kamikaze) avec le chiffre', cartes);
+    check(await t.page.locator('.titre-carte').nth(2).locator('.titre-qui svg').count() === 1 && await t.page.locator('.titre-carte').nth(0).locator('.titre-qui svg').count() === 0,
+      'TV Mode : le robot gagne aussi un titre (icône robot devant son nom), pas le joueur');
+    check(await t.page.locator('.titre-tete.pastille').count() === 4 && await t.page.locator('.titre-tete svg').count() === 0, 'TV Mode : pas de personnage dans Diep.io, une pastille avec l\'initiale', await t.page.locator('.titre-tete').count());
+    check(res.podium && res.rects.every(([l, tp, r, b]) => l >= 0 && tp >= 0 && r <= res.viewport[0] && b <= res.viewport[1]), 'TV Mode : podium gardé, cartes entièrement dans l\'écran', res);
+    await t.get(() => { document.querySelector('.titre-carte').__marque = 1; });
+    await t.get(() => window.__tv.push()); await t.get(() => window.__tv.push());
+    check(await t.get(() => document.querySelector('.titre-carte').__marque === 1) && await t.page.locator('.titre-carte').count() === 4, 'TV Mode : les cartes ne sont pas refaites par une mise à jour de plus');
+    await t.shot('diep-tv-titres');
+  }
   check(!(await t.state()).log.length && !t.errors.length, 'TV Mode : aucune erreur JS', [(await t.state()).log, t.errors]);
   await t.browser.close();
 
@@ -95,9 +113,25 @@ run(async () => {
   await W(450);
   check((await M(() => window.__h.s.world.tanks.find((x) => x.pid === 'A').tank)) === 'twin', 'clic sur la carte d\'évolution fait passer en Twin');
 
+  // Chiffres forcés (lot 2.4) : Alice fermière, Bob sniper (pas de titre pour Alice en double), un robot survivant.
+  await M(() => { const k = window.__h.s.world.tanks; const a = k.find((x) => x.pid === 'A'), b = k.find((x) => x.pid === 'B'), r = k.find((x) => x.bot); a.formes = 90; b.kills = 7; r.vieLongue = 400; });
   await m.at('A').locator('.dp-fin').click();
   await W(400);
   check((await m.state()).phase === 'end' && /Fin de Domination/.test(await m.txt('A')), 'Online : fin de partie et podium');
+  {
+    const carte = (v, id) => m.at(v).locator(`.titre-carte[data-titre="${id}"]`);
+    const fA = await carte('A', 'fermier').innerText().catch(() => ''), fB = await carte('B', 'fermier').innerText().catch(() => '');
+    const sA = await carte('A', 'sniper').innerText().catch(() => ''), sB = await carte('B', 'sniper').innerText().catch(() => '');
+    check(/Le fermier\s+Toi\s+90 formes détruites/.test(fA) && /Le fermier\s+Alice\s+90 formes/.test(fB), 'Online : « Le fermier » est « Toi » chez Alice et « Alice » chez Bob', [fA, fB]);
+    check(/Le sniper\s+Bob\s+7 éliminations/.test(sA) && /Le sniper\s+Toi\s+7 éliminations/.test(sB), 'Online : « Le sniper » est Bob chez Alice et « Toi » chez Bob', [sA, sB]);
+    check(await carte('A', 'fermier').evaluate((e) => e.classList.contains('moi')) && !(await carte('A', 'sniper').evaluate((e) => e.classList.contains('moi'))), 'Online : ma carte est marquée, pas celle des autres');
+    check(await m.at('A').locator('.titre-carte[data-titre="survivant"] .titre-qui svg').count() === 1, 'Online : le robot survivant a son titre avec l\'icône robot');
+    check(await m.at('A').locator('.titres').count() === 1 && await m.at('A').locator('.card .podium, .card [class*="pod"]').count() > 0, 'Online : les cartes sont dans la carte de fin, avec le podium');
+    await m.at('A').locator('.titre-carte').first().evaluate((e) => { e.__marque = 1; });
+    await M(() => window.__h.push && window.__h.push());
+    check(await m.at('A').locator('.titre-carte').first().evaluate((e) => e.__marque === 1), 'Online : les cartes ne sont pas refaites par une mise à jour de plus');
+    check(!(await m.at('A').locator('.titre-nom').first().evaluate((e) => e.scrollWidth > e.clientWidth + 1)), 'Online : le titre tient dans sa pastille');
+  }
   await m.browser.close();
 
   // ---------- 3. Local solo : vrai menu Diep.io + partie mobile paysage ----------

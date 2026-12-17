@@ -9,6 +9,7 @@
 //   la boucle se ferme (traînée + tout ce qui est entouré). Un autre qui marche sur sa traînée le fait perdre ; sa propre
 //   traînée est sans danger. Perdu : territoire et traînée effacés, retour 3 s plus tard sur une petite zone neuve.
 import { COULEURS_PERSO } from './perso.js';
+import { attribuerTitres } from './titres-core.js';
 
 export const R3 = Math.sqrt(3);
 export const REGLAGES = {
@@ -328,6 +329,8 @@ function apparaitre(w, e) {
 /** Le personnage k perd (par : personnage qui l'a fait perdre, -1 = personne). */
 function perdre(w, e, par, comment) {
   if (!e.vivant) return;
+  // Titres de fin : celui qui coupe ou entoure une traînée compte une victime (nombre, 0 s'il manque : ancienne sauvegarde).
+  if (par >= 0 && w.e[par] && par !== e.k && (comment === 'coupe' || comment === 'entoure')) w.e[par].coupes = (w.e[par].coupes || 0) + 1;
   // Bilan de la vie qui s'arrête, pour l'écran de mort (données seulement : sauvegardable).
   e.bilan = { par: par >= 0 && w.e[par] && par !== e.k ? par : -1, comment: comment || '', maxCases: Math.max(e.vieMax || 0, e.cnt), cases: e.cnt,
     duree: Math.round((w.t - (e.vieT0 || 0)) * 10) / 10, prises: e.prises - (e.vieP0 || 0) };
@@ -372,6 +375,7 @@ function fermer(w, e) {
   e.trail.length = 0;
   e.prises++;
   const gain = e.cnt - avant;
+  if (gain > (e.gainMax || 0)) e.gainMax = gain; // plus grosse prise d'un coup (titres de fin)
   evenement(w, 'prise', { e: e.k, gain });
   for (const v of victimes) perdre(w, w.e[v], e.k, 'entoure');
   // Ceux dont tout le territoire vient d'être pris perdent aussi.
@@ -386,11 +390,29 @@ function entrer(w, e, i) {
   const k1 = e.k + 1, t = w.tr[i];
   if (t && t !== k1) perdre(w, w.e[t - 1], e.k, 'coupe'); // il marche sur la traînée d'un autre
   if (w.own[i] === k1) { if (e.trail.length) fermer(w, e); return; }
-  if (w.tr[i] !== k1) { setTr(w, i, k1); e.trail.push(i); }
+  if (w.tr[i] !== k1) { setTr(w, i, k1); e.trail.push(i); if (e.trail.length > (e.trailMax || 0)) e.trailMax = e.trail.length; } // plus longue traînée (titres de fin)
 }
 
 /** Part de la carte (0…1) du personnage. */
 export const part = (w, e) => e.cnt / (w.W * w.H);
+
+/**
+ * Résumé de fin avec titres (plan jeux .io, lot 2.4). Seuils PROVISOIRES (retouchables en jouant) : `boucle` = part de la
+ * carte prise en une seule boucle, `coupes` = traînées coupées ou entourées, `trainee` = longueur de la plus longue traînée
+ * en largeurs de carte. Compteurs de l'entité : `gainMax` (cases), `coupes`, `trailMax` (cases), 0 s'ils manquent.
+ */
+export const TITRES = { boucle: 0.035, coupes: 2, trainee: 0.62 };
+export function titresFin(w) {
+  const defs = [
+    { id: 'boucle', titre: 'Roi de la boucle', mini: TITRES.boucle, val: (c) => (c.e.gainMax || 0) / (w.W * w.H),
+      texte: (v) => `${Math.max(1, Math.round(v * 100))} % de la carte d'un coup` },
+    { id: 'sournois', titre: 'Le plus sournois', mini: TITRES.coupes, val: (c) => c.e.coupes || 0, depart: (c) => c.e.cnt || 0,
+      texte: (v) => `${Math.round(v)} traînées coupées` },
+    { id: 'cassecou', titre: 'Le casse-cou', mini: TITRES.trainee, val: (c) => (c.e.trailMax || 0) / w.W,
+      texte: (v, c) => `Une traînée de ${c.e.trailMax} cases` },
+  ];
+  return attribuerTitres(defs, w.e.map((e) => ({ ref: e.k, e })));
+}
 
 /** Champ de vision du téléphone (unités dans le plus petit côté de l'écran) selon le nombre de cases de sa zone :
  *  16 au départ (19 cases), puis il s'élargit avec la taille de la zone (racine : comme son « rayon »), jusqu'à 34. */
