@@ -141,6 +141,7 @@ run(async () => {
 
   await M(() => { for (const e of window.__bots || []) { e.vivant = true; e.absent = false; } window.__bots = null; });   // les robots reviennent
   // Écran de mort : Bob fonce dans le corps d'un robot (Alice ne bouge pas : pas de double mort).
+  await M(async () => { (await import('/js/stats-io.js')).effacerStats('slither'); }); // statistiques locales (lot 2.6) : on repart de zéro
   await M(async () => {
     const S = await import('/js/slither-core.js');
     const w = window.__h.s.world, bot = w.e[2], b = w.e[1]; bot.inv = 0; b.inv = 0; w.e[0].inv = 3;
@@ -155,6 +156,10 @@ run(async () => {
   check(!(await M(() => window.__h.s.world.e[1].vivant)) && await carteB.count() === 1 && (await carteB.innerText()).includes('Tu as foncé dans ' + botNom) && await carteB.locator('.mort-stat').count() === 3
     && await m.at('A').locator('.mort-carte:not(.hidden)').count() === 0,
   'écran de mort : Bob voit qui l\'a éliminé, 3 chiffres et « Rejouer tout de suite » ; pas chez Alice', await carteB.innerText().catch(() => 'aucune carte'));
+  await M(() => window.__h.push && window.__h.push()); await M(() => window.__h.push && window.__h.push());
+  const stSl = await M(() => JSON.parse(localStorage.getItem('ambiance:stats:slither') || 'null'));
+  check(stSl && stSl.morts === 1 && stSl.causes.corps === 1 && stSl.vieTotale > 0 && stSl.mesureTotale > 0 && stSl.parties === 0,
+    'statistiques locales : la mort de Bob est comptée une seule fois (cause, durée de vie, taille), même après des mises à jour', stSl);
   await W(500);
   await carteB.locator('.mort-rejouer').click();
   await W(500);
@@ -167,6 +172,10 @@ run(async () => {
   for (let k = 0; k < 25 && (await m.state()).phase !== 'end'; k++) await W(200);
   await W(250);
   check((await m.state()).phase === 'end' && /Fin du festin/.test(await m.txt('A')), 'podium affiché sur les téléphones');
+  {
+    const st = await M(() => JSON.parse(localStorage.getItem('ambiance:stats:slither') || 'null'));
+    check(st && st.parties === 1 && st.victoires <= 1 && st.mesureMax > 0, 'statistiques locales : la partie terminée est comptée une seule fois', st);
+  }
   {
     const carte = (v, id) => m.at(v).locator(`.titre-carte[data-titre="${id}"]`);
     const cA = await carte('A', 'chasseur').innerText().catch(() => ''), cB = await carte('B', 'chasseur').innerText().catch(() => '');

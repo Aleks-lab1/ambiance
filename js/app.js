@@ -452,12 +452,17 @@ async function openSettings() {
     h('p', { class: 'muted tiny' }, 'Ambiance mémorise les cartes déjà tirées pour ne pas les répéter d\'une soirée à l\'autre.'),
     h('p', { class: 'muted tiny center' }, 'Ambiance · fonctionne hors ligne une fois installé · le jeu en ligne utilise une connexion directe entre téléphones (WebRTC) ou, à défaut, un relais public avec messages chiffrés.'),
     h('p', { class: 'muted tiny center' }, 'Illustrations des jeux : game-icons.net (Lorc, Delapouite et leurs contributeurs, licence CC BY 3.0). Icônes : Phosphor Icons (licence MIT). Main du Puissance 4 : Fluent Emoji de Microsoft (licence MIT). Police des titres : Fredoka (licence OFL). 3D : Three.js (licence MIT) et Rapier (licence Apache 2.0).'),
+    h('button', { class: 'btn btn-soft', onclick: () => fermer && fermer('stats') }, '📊 Mes statistiques'),
     h('button', { class: 'btn btn-soft', onclick: () => fermer && fermer('radeau') }, '🚢 Radeau 3D (en construction)'),
     versionRow(),
   );
   const choix = await modal({ title: '⚙️ Réglages', content, actions: [{ label: 'Fermer', value: true, primary: true }], onOpen: (close) => { fermer = close; } });
   if (choix === 'radeau') openScreen('radeau');
-  else if (!current) renderHome();
+  else if (choix === 'stats') { // fenêtre des statistiques (plan jeux .io, lot 2.6), puis retour aux réglages
+    const { ouvrirStats } = await import('./stats-ecran.js');
+    await ouvrirStats();
+    openSettings();
+  } else if (!current) renderHome();
   // Mode « Sans parler » ou gorgées changés depuis l'écran Local : la liste des jeux change.
   else if (current.state.screen === 'local' && (isSilent() !== wasSilent || settings.drink !== wasDrink)) openScreen('local', {}, false);
 }

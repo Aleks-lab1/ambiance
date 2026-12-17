@@ -14,6 +14,7 @@ import { ecranMort, dureeTxt } from './mort.js';
 import { alerteDanger } from './alerte.js';
 import { podium } from '../podium.js';
 import { cartesTitres } from './titres.js';
+import { noterMort, noterPartie } from '../stats-io.js';
 import { activePids, addScore, oups, playerOf, TV_PID, tvSay } from './kit.js';
 import {
   REGLAGES, BUTS, TEMPS, BOTS_CHOIX, BOTS_DEFAUT, BOTS_MAX, VUE, champVue, tailleTxt, couleurHex,
@@ -485,6 +486,8 @@ export const slitherOnline = {
     }
 
     function fin(v) {
+      const moiRes = v.me >= 0 ? v.results.find((r) => r.k === v.me) : null;
+      if (moiRes) noterPartie('slither', { cle: v.gid, place: v.results.length > 1 ? moiRes.place : 0, mesure: moiRes.taille });
       const topRes = v.results.slice(0, 8);
       if (v.me >= 0 && !topRes.some((r) => r.k === v.me)) {
         const moiR = v.results.find((r) => r.k === v.me);
@@ -540,6 +543,8 @@ export const slitherOnline = {
           setText(status, sous + (v.temps ? ` · ${v.temps} min` : ''));
         }
         const dMort = v.phase === 'jeu' ? infoMort(v) : null;
+        // Statistiques de CET appareil (lot 2.6) : la vie qui vient de finir, comptée une fois.
+        if (dMort && v.me >= 0) noterMort('slither', { cle: v.gid + ':' + v.mort.id, cause: v.mort.comment || 'corps', vie: v.mort.duree, mesure: v.mort.max });
         if (dMort) aide.cacher(); else if (v.me >= 0 && v.phase === 'jeu') aide.montrer();
         mort.maj(dMort);
         m.etat(v.phase === 'jeu' ? '' : 'attente');

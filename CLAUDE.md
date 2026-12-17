@@ -19,6 +19,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/icons.js`, `js/icons-emoji.js`, `js/icons-data.js` | **Icônes de l'interface à la place des emojis** (voir « Icônes, pas d'emojis ») ; `icons-emoji.js` et `icons-data.js` sont **générés** par `scripts/gen-icons.mjs` |
 | `js/podium.js` | **Podium de fin de partie** (spectacle, confettis, sons de fête) : voir « Podium et fête de fin de partie » |
 | `js/titres-core.js`, `js/online/titres.js` | **Résumé de fin avec titres** de Slither.io, La conquête et Diep.io : `attribuerTitres` (logique pure) et `cartesTitres` (cartes posées avec le podium) : voir « Résumé de fin avec titres » |
+| `js/stats-io.js`, `js/stats-ecran.js` | **Statistiques locales des jeux .io** (lot 2.6) : `stats-io.js` (totaux gardés dans le téléphone, sans DOM) et `stats-ecran.js` (fenêtre « Mes statistiques » des Réglages, chargée à la demande) : voir « Équilibrage par les chiffres » |
 | `js/perso.js`, `js/perso-data.js`, `js/perso-pieces.js`, `js/perso-choix.js`, `js/perso-ecran.js`, `js/perso-place.js`, `js/balade.js` | **Personnage des joueurs** (en construction) : dessin animé, réglages gardés, pièces (cheveux, yeux, tête, barbe, bouche, oreilles, cou, habits), écran « Ton personnage » (`#/perso`), **le salon = une pièce où se promènent les personnages** (`creerPlace` ; où est chacun : `js/balade.js`, sans DOM), réactions pendant les parties : voir « Personnage des joueurs » ; `perso-data.js` est **généré** par `scripts/gen-perso.py`, `perso-pieces.js` (images des pièces, chargé à la demande) et `perso-choix.js` (liste des pièces) par `scripts/gen-pieces.py` |
 | `js/sortable.js`, `js/morpion-vue.js` | Composants animés partagés local + en ligne : liste à classer en glissant (`sortList`), plateaux du Morpion et du 4 en ligne (`tttView`, `c4View`) |
 | `js/games/` | Jeux sur un seul téléphone + **catalogue `js/games/index.js`** (les 61 jeux) |
@@ -30,7 +31,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `vendor/3d/` | Moteur 3D : Three.js 0.183.2 (`three.module.min.js` + `three.core.min.js`, MIT) et Rapier 3D 0.19.3 (`rapier.mjs`, WebAssembly inclus, Apache 2.0), licences à côté. Chargés seulement par la page du radeau |
 | `assets/sons/` | Sons des pets du radeau : **fichiers audio de l'utilisateur** (`shortfart1-3.wav`, `longfart.wav`, `pffffart.wav`, copiés sans modification), crédits dans `assets/sons/CREDITS.md` (source et licence « à compléter »). Chargés seulement par la page du radeau |
 | `partage/`, `404.html`, `robots.txt`, `sitemap.xml` | Hors appli (exclus du service worker, `SKIP` de `gen-sw.mjs`) : `partage/apercu.jpg` = **image d'aperçu des liens partagés** (1200 × 630, **générée** par `scripts/gen-partage.mjs`, citée par les balises Open Graph / Twitter d'`index.html`) ; `404.html` = page « introuvable » de GitHub Pages (une adresse sans `#` comme `/join/ABCD` est renvoyée vers `/#/join/ABCD`) ; `robots.txt` et `sitemap.xml` (une seule adresse : les écrans sont après le `#`) |
-| `docs/` | Documents de travail (pas dans l'appli, ni dans le service worker) : `docs/conquete/SPEC.md` (règles de La conquête : réponses de l'utilisateur et choix à confirmer en jouant), `docs/fart-together/SPEC.md` (spec validée du jeu du radeau), `docs/fart-together/PARCOURS.md` (analyse du parcours de la démo, section par section, questions) |
+| `docs/` | Documents de travail (pas dans l'appli, ni dans le service worker) : `docs/conquete/SPEC.md` (règles de La conquête : réponses de l'utilisateur et choix à confirmer en jouant), `docs/fart-together/SPEC.md` (spec validée du jeu du radeau), `docs/fart-together/PARCOURS.md` (analyse du parcours de la démo, section par section, questions), `docs/equilibrage/RAPPORT.md` (mesures d'équilibre des jeux .io, cibles, ce qui reste à décider) |
 | `fonts/` | Police **Fredoka** (600, 700, licence OFL dans `OFL.txt`) pour les titres des cases de l'accueil |
 | `scripts/` | `gen-sw.mjs` (service worker), `gen-mots.mjs` (dictionnaire), `argot.txt` (argot/verlan ajoutés à la main), `gen-images.mjs` (images des jeux, compositions dans `images/scenes.mjs`, silhouettes game-icons.net dans `images/icons/` + `CREDITS.md`), `gen-icons.mjs` + `icons-map.mjs` (icônes de l'interface : table emoji → icône), `gen-perso.py` + `gen-pieces.py` + `perso/` (personnage des joueurs et ses pièces : dessins de l'utilisateur) |
 | `css/` | Feuilles de style, **découpées par écran** (voir « Chargement rapide ») : `style.css` (thèmes, boutons, accueil, fenêtres : seule chargée par `index.html`), `jeux.css` (Local, salon, jeux, podium), `tele.css` (écran télé), `radeau.css` (radeau 3D, manette), chargées par `js/css.js` |
@@ -986,6 +987,42 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   sourire avec des parties humaines ; seuils à régler après quelques vraies parties. Tests : `unit/titres.test.mjs`, ajouts à `unit/slither.test.mjs`,
   `unit/conquete.test.mjs`, `unit/diep.test.mjs` (compteurs et attribution), `online/slither.test.cjs`, `online/conquete.test.cjs`, `online/diep.test.cjs`
   (télé : cartes, robot, cadre dans l'écran, pas refaites ; téléphones : « Toi », `.moi`, pas refaites).
+- **Équilibrage par les chiffres** (17 décembre 2026, plan jeux .io lot 2.6 ; décisions de l'utilisateur : statistiques **dans le téléphone +
+  fenêtre « Mes statistiques »**, Diep.io « chercher et corriger » dans diepindepth, et **« je corrige l'évident, je te liste le reste »** :
+  seul ce qui a une vraie valeur sourcée ou sort clairement des cibles change ; tout ce qui change le ressenti (vitesse, difficulté) est listé
+  avec des chiffres avant / après et attend son accord). Trois morceaux :
+  - **Statistiques locales anonymes** (`js/stats-io.js`, sans DOM, importe seulement `store.js`) : `noterMort(jeu, { cle, cause, vie, mesure })`,
+    `noterPartie(jeu, { cle, place, mesure, mode })`, `lireStats`, `resumeStats`, `effacerStats(jeu?)`, `JEUX_STATS` (jeux `slither`,
+    `conquete`, `diep` ; mesure = taille en cm / part de la carte en % / niveau ; causes `corps` `tete` `boost` `choc` / `coupe` `entoure`
+    `terrain` / `char` `polygone` `zone`, toute autre = `autre`). **Seulement des totaux** (`parties`, `victoires`, `morts`, `vieTotale`,
+    `vieMax`, `mesureTotale`, `mesureMax`, `causes`, `modes`) dans `store.js` (clé `stats:<jeu>`, `CLE_STATS`) : jamais de prénom, de code de salon, ni de
+    journal ; valeur abîmée ou inconnue = tout à zéro (`nettoyerStats`), valeurs bornées. **Branchement** dans `update` / `fin` des trois modules
+    en ligne, à partir de la vue **du joueur lui-même** (`v.mort` de Slither.io et La conquête, `me.deathInfo` de Diep.io avec `cause` et
+    `me.morts`, `v.results` à la fin) : une mort est comptée **une fois** (clé `gid:id` ou `gid:morts`, mémorisée dans le module jusqu'à
+    `effacerStats`), jamais pour la télé ni un spectateur, jamais les robots ; **rien dans l'état du monde, les sauvegardes ni le réseau** (les
+    mondes de robots seuls restent identiques à avant). **Fenêtre** « Mes statistiques » (`js/stats-ecran.js`, ligne dans les Réglages au-dessus
+    de « Radeau 3D » : `app.js` ferme les Réglages, ouvre la fenêtre, les rouvre ensuite) : un bloc par jeu (`.stats-jeu[data-jeu]`), « Pas encore
+    de partie » (`.stats-vide`), parties / victoires / vie moyenne et record / mesure moyenne et record, causes de mort en barres
+    (`.stats-cause[data-cause]`), « Effacer » confirmé (`confirmBox`), phrase « gardées dans ce téléphone seulement ». Styles « Mes statistiques »
+    de `css/style.css` (les Réglages sont sur l'accueil). Tests : `unit/stats-io.test.mjs`, `local/stats.test.cjs`, ajouts à `online/slither`,
+    `online/conquete`, `online/diep` (une mort forcée chez Alice est comptée chez Alice, une fois ; fin de partie comptée) et à `unit/diep`
+    (`deathInfo.cause`).
+  - **Outil de mesure** (`tests/outils/equilibrage.mjs`, hors appli et hors `run-all`) : fait jouer le moteur de **robots seuls**, sans navigateur
+    (`mesurer(jeu, { graines, jalons: [60, 180, 420], bots, niveau, mode, niveaux })`, `jouer`, `evaluer`, `rapport`, `CIBLES`, `ordreNiveaux`) ;
+    ligne de commande `node tests/outils/equilibrage.mjs [slither|conquete|diep|tout] [--duree 420] [--graines 3] [--niveaux] [--json]`. Il
+    donne, à 1 / 3 / 7 min : morts par robot et par minute, vie médiane, taille / part / niveau, causes, domination du 1er, titres de fin, durée
+    avant 40 % (Paper.io), duel de niveaux (un tiers de robots à chaque niveau ; pas pour Diep.io, qui n'a pas de niveau de robots), avec ✓ / ⚠
+    d'après `CIBLES` (**provisoires**, à retoucher après de vraies parties). Le monde de robots **diverge dès qu'un chiffre change** : trois graines
+    donnent le bruit d'une mesure, pas un effet de 10 %. Test : `unit/equilibrage.test.mjs`. Résultats et ce qui reste à décider :
+    `docs/equilibrage/RAPPORT.md` (**à mettre à jour après tout réglage des jeux .io**).
+  - **Valeurs de Diep.io relues sur diepindepth** (`js/diep-tanks.js`, détail : `docs/diep/SPEC.md`, « Valeurs sourcées et valeurs à nous ») :
+    appliqué = champ de vision de Destroyer / Hybrid / Annihilator (1,0), Assassin / Stalker (1,25), Ranger (1,431), durée de vie du
+    Streamliner (2,4 s), des pièges du Tri-Trapper (9,6 s), du Skimmer (3,9 s) et du Rocketeer (3,0 s) (multiplicateur officiel × 3 s ; **la
+    durée de base de 3 s n'est pas dans la source : « à nous »**). **Non appliqué, à décider** : vitesse des drones (nous `(640 + 78 × stat)`
+    sans `DU`, la source donne `(500 + 75 × stat) × DU` : ≈ 1,8 fois trop vite ; essai : score médian à 7 min + 34 %), statistiques de drones
+    et de balles par classe. Mesures avant / après : aucun changement visible. Test : `unit/diep.test.mjs` (« Valeurs relues sur diepindepth »).
+  - **Aucun réglage de Slither.io ni de La conquête changé** : rien ne sortait clairement des cibles. À noter (rapport) : Diep.io, vie médiane
+    d'un robot ≈ 25 s ; Paper.io, personne n'atteint 40 % en 7 min avec 5 robots ; Slither.io, les robots meurent rarement.
 - **Commandes PC : raccourcis communs et sensibilité de la souris** (`js/online/raccourcis.js`, `js/online/souris.js`, 17 décembre
   2026, plan jeux .io lot 2.8 ; l'utilisateur a choisi ces deux seulement : **pas** de souris dans La conquête, **pas** de panneau
   « Touches » permanent). **Raccourcis** : `raccourcisPC(g, { actif })` → `{ destroy() }`, sur ordinateur seulement
@@ -1893,6 +1930,10 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   Diep.io ; M tenue + chiffre de Diep.io ; fenêtre ouverte ; Local sur ordinateur avec la vraie fenêtre « Quitter la partie en cours ? » ;
   téléphone sans raccourci ; sensibilité de la souris douce / normale / vive ; ligne de réglage dans Réglages et Options). Le plein
   écran est un faux (compteur) : `requestFullscreen` réel refusé hors geste.
+- `tests/unit/stats-io.test.mjs` + `tests/local/stats.test.cjs` : statistiques locales (une mort comptée une fois, totaux, causes, stockage abîmé,
+  effacer, rien de personnel ; fenêtre « Mes statistiques » depuis les Réglages, barres, « Garder » / « Effacer », 320 px) ;
+  `tests/unit/equilibrage.test.mjs` : l'outil de mesure `tests/outils/equilibrage.mjs` (rapport complet, même graine = mêmes chiffres, tolérance
+  de l'ordre des niveaux). L'outil lui-même (plusieurs minutes) n'est **pas** dans `run-all.cjs`.
 - `tests/unit/titres.test.mjs` : `attribuerTitres` (un titre par personne, seuil, égalités, moins de 2 participants, robots admis, `dureeTxt`) ; les compteurs et `titresFin` sont testés dans `unit/slither`, `unit/conquete` et `unit/diep`, l'affichage des cartes dans `online/slither`, `online/conquete` et `online/diep` (lot 2.4).
 - `tests/online/bonmot.test.cjs` : Le Bon Mot en ligne (saisie dans le cadre vue en direct, au début / à la fin / n'importe où /
   mélangé, mot refusé −3 s, tampon, BOUM, cœur brisé, temps qui raccourcit, thèmes, chaîne, seul, podium).

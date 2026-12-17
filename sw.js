@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = 'bd3c985afa';
+const VERSION = '86b5b18b87';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-877104524e';
@@ -10,7 +10,7 @@ const ASSETS = {
   "./": "158d6a03a7a107fa",
   "./css/jeux.css": "9da20a902d62a0f7",
   "./css/radeau.css": "9ff8bdfc62d6ded8",
-  "./css/style.css": "a9f0c36942dfa212",
+  "./css/style.css": "e0d7e3516f9e86d8",
   "./css/tele.css": "7c9018503ab13e86",
   "./fonts/OFL.txt": "9bbd4f5f107895d5",
   "./fonts/fredoka-600.woff2": "b62f2898de150f01",
@@ -21,7 +21,7 @@ const ASSETS = {
   "./icons/icon-maskable-512.png": "087a4a21649112ad",
   "./icons/icon.svg": "cc8e85ccc698f341",
   "./index.html": "158d6a03a7a107fa",
-  "./js/app.js": "a50481c5f781c343",
+  "./js/app.js": "fef26f9761ef63c2",
   "./js/balade.js": "73f3f89cc11bcf6b",
   "./js/bonmot-core.js": "84d6a873785fd56d",
   "./js/canvas.js": "1f2250f9b192dca1",
@@ -70,8 +70,8 @@ const ASSETS = {
   "./js/data/unisson.js": "1decb35f59f015c5",
   "./js/data/vraifaux.js": "ed4f9d581e3464fb",
   "./js/diep-art.js": "996604a149e83420",
-  "./js/diep-core.js": "fd5ac3d8443e07b1",
-  "./js/diep-tanks.js": "2de3f1df65265c2e",
+  "./js/diep-core.js": "bd3709ef66f63c6a",
+  "./js/diep-tanks.js": "3dde191a7862e8f8",
   "./js/favorites.js": "294e843fa87726ee",
   "./js/finder.js": "06d9b87f28a7d796",
   "./js/foule-art.js": "e253704783f03cbc",
@@ -122,10 +122,10 @@ const ASSETS = {
   "./js/online/bonmot.js": "47fd3fb5e5652bab",
   "./js/online/cartes.js": "1636a2c7bbbc61d1",
   "./js/online/catalogue.js": "2bc2e459fec94d94",
-  "./js/online/conquete.js": "26fc43b5b140b927",
+  "./js/online/conquete.js": "1c1de157fd35fa63",
   "./js/online/course.js": "8e9da46d0a16c507",
   "./js/online/dessin.js": "4c312c7c2cffed13",
-  "./js/online/diep.js": "37a55984be426e93",
+  "./js/online/diep.js": "568aacfb7acadb6d",
   "./js/online/equipes.js": "adc470f3e69b5745",
   "./js/online/foule.js": "55a2618ff633a7db",
   "./js/online/games.js": "29215c4594bb962f",
@@ -147,7 +147,7 @@ const ASSETS = {
   "./js/online/relay.js": "a3c4d0cab5f9f189",
   "./js/online/room.js": "d65845f057a03299",
   "./js/online/save.js": "9895c36e88684304",
-  "./js/online/slither.js": "85d98bb9cee9e343",
+  "./js/online/slither.js": "8bb91686797a9444",
   "./js/online/soiree.js": "409408d44cc42854",
   "./js/online/souris.js": "96e9ad5a53abbe3c",
   "./js/online/telephone.js": "e6b65841117932de",
@@ -201,6 +201,8 @@ const ASSETS = {
   "./js/slither-core.js": "95fd322686d56072",
   "./js/slither-menu.js": "bf969fb95946cfdf",
   "./js/sortable.js": "799fb7cf7b60bb01",
+  "./js/stats-ecran.js": "9258e9a97dec058d",
+  "./js/stats-io.js": "abff882a66a76695",
   "./js/store.js": "7af365c3fb43a866",
   "./js/themes.js": "81cac4d708be287a",
   "./js/titres-core.js": "d938308201c1151a",

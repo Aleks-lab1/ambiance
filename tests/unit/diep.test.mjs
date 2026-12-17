@@ -241,6 +241,20 @@ test('Collision volontaire char vs forme : dégâts immédiats au contact avant 
   assert.equal(tri.dead, true);
 });
 
+test('Valeurs relues sur diepindepth (lot 2.6) : champ de vision et durée de vie des projectiles', () => {
+  // Source : extras/tankdefs.json d'ABCxFF/diepindepth. Champ de vision = 1 / fieldFactor.
+  const fov = { destroyer: 1.0, hybrid: 1.0, annihilator: 1.0, assassin: 1.25, stalker: 1.25, ranger: 1.431 };
+  for (const [id, v] of Object.entries(fov)) assert.equal(TANKS[id].fov, v, 'fov ' + id);
+  // Durée de vie = multiplicateur officiel × 3 s (la durée de base de 3 s est à nous : pas dans la source).
+  const vie = (id, k = 0) => TANKS[id].barrels[k].life;
+  assert.ok(Math.abs(vie('streamliner') - 0.8 * 3) < 1e-9, 'Streamliner 0,8 × 3 s');
+  assert.ok(Math.abs(vie('tri_trapper') - 3.2 * 3) < 1e-9, 'Tri-Trapper : pièges 3,2 × 3 s');
+  assert.ok(Math.abs(vie('skimmer') - 1.299 * 3) < 0.01, 'Skimmer 1,299 × 3 s');
+  assert.ok(Math.abs(vie('rocketeer') - 1.0 * 3) < 1e-9, 'Rocketeer 1 × 3 s');
+  // Les classes dont la valeur colle déjà à la source ne bougent pas (Tri-Angle : balles arrière 0,5 × 3 s).
+  assert.ok(Math.abs(vie('tri_angle', 1) - 1.5) < 1e-9, 'Tri-Angle : balles arrière 1,5 s');
+});
+
 test('Équilibrage authentique Diep.io : Destroyer, Spread Shot, Smasher et Spike', () => {
   assert.equal(TANKS.destroyer.barrels[0].reload, 4.0);
   assert.ok(TANKS.destroyer.barrels[0].spd < TANKS.tank.barrels[0].spd);
@@ -586,6 +600,10 @@ test('Titres de fin (lot 2.4) : formes détruites, vie la plus longue, éliminat
   assert.equal(a.kills, 1);
   assert.equal(b.morts, 1);
   assert.ok(b.vieLongue >= tVie && b.vieLongue < tVie + 15, `vie gardée à la mort : ${b.vieLongue}`);
+  assert.equal(b.deathInfo.cause, 'char', 'statistiques (lot 2.6) : tué par un char = cause « char »');
+  const w3 = creerMonde([{ pid: 'p1', nom: 'Alice' }], 0, { mode: 'sandbox', seed: 35, bots: 0 });
+  assert.equal(actionSandbox(w3, w3.tanks[0], 'suicide'), true);
+  assert.equal(w3.tanks[0].deathInfo.cause, 'polygone', 'statistiques (lot 2.6) : sans tueur, hors Survival = cause « polygone »');
   // Attribution : nombres connus, seuils, égalité, vie en cours, Dominators ignorés.
   assert.ok(Array.isArray(titresFin(w)));
   const w2 = creerMonde([{ pid: 'p1', nom: 'Alice' }, { pid: 'p2', nom: 'Bob' }], 2, { mode: 'ffa', seed: 34 });

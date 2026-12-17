@@ -46,8 +46,8 @@ rayon 50 du : c'est **25√2 ≈ 35,4 du**. Donc 1 unité = √2 du (`DU = Math.
 - balles : accélération (2 + 0,3 × stat) × vitesse du canon du/tick, frottement 10 %/tick, départ à finale + 30 du/tick
   (une balle de base part à ≈ 884 u/s et ralentit vers ≈ 354 u/s) ;
 - Hyper Regen : +10 % de la vie par seconde, en plus de la régénération normale.
-Pas trouvés dans la source (restent nos réglages) : durée de vie des balles, rechargement exact, vitesse des drones,
-champ de vision, taille d'une case de la grille, nombre de formes.
+Pas trouvés dans la source (restent nos réglages) : durée de vie **de base** des balles, rechargement exact, taille
+d'une case de la grille, nombre de formes. (Champ de vision et vitesse des drones : trouvés au lot 2.6, voir plus bas.)
 
 ## Équilibrage, 2e passe (16 décembre 2026) : recul, XP, nid, drones, Necromancer
 - Recul des formes d'après diepindepth §4 (pushFactor × absorbtionFactor) : carré/triangle 1, pentagone 0,5, alpha 0,05,
@@ -56,3 +56,40 @@ champ de vision, taille d'une case de la grille, nombre de formes.
   rapporte son score, plafonné au niveau 45 (avant : 75 % + 200, au moins 120 : un char tout neuf valait le niveau 9).
 - Nid : 1 pentagone alpha au plus (avant 7), environ 8 % des formes dans le nid (avant 22 %). Chiffres à nous, non sourcés.
 - Drones : 200 PV/s perdus contre un mur du Maze (chiffre à nous). Necromancer : gagne aussi l'XP du carré converti.
+
+## Valeurs sourcées et valeurs à nous (17 décembre 2026, lot 2.6)
+Relecture de `extras/tankdefs.json` et de `physics/README.txt` (ABCxFF/diepindepth, lecture seule) pour remplacer ce qui
+avait été inventé. Règle de l'utilisateur : **je corrige ce qui a une vraie valeur sourcée et reste petit ; tout ce qui change le
+ressenti (vitesse, difficulté) est listé avec des chiffres avant / après et attend son accord.**
+
+**Appliqué (valeur de la source)**
+- **Champ de vision** = 1 / `fieldFactor` (le facteur de niveau 1,005^(niv-1) était déjà bon, 42 classes sur 50 aussi) :
+  Destroyer, Hybrid, Annihilator 1,04 → **1,0** ; Assassin, Stalker 1,34 → **1,25** ; Ranger 1,53 → **1,431**.
+- **Durée de vie des projectiles** = multiplicateur officiel × 3 s : Streamliner 3 → **2,4 s** (0,8) ; Tri-Trapper
+  pièges 10 → **9,6 s** (3,2 × 3) ; Skimmer 5 → **3,9 s** (1,299) ; Rocketeer 4 → **3,0 s** (1). Déjà justes : pièges
+  24 s (8 × 3), balles arrière des Tri-Angle / Booster / Fighter 1,5 s (0,5 × 3).
+- Mesuré avant / après (12 robots, 3 graines, 7 min) : **aucun changement visible** (morts par robot et par minute
+  1,241 → 1,231 à 3 min ; score médian 2 691 → 2 732 à 7 min ; à 3 min 1 612 → 1 923, mais un monde de robots diverge dès
+  qu'un chiffre change : c'est du bruit d'échantillon, pas un effet de ces 10 réglages).
+
+**Gardé tel quel et noté « à nous » (introuvable dans la source)**
+- **Durée de vie de base d'une balle : 3 s** (§6.1 « Barrel Reload » et §6.2 « Bullet Life Length » de diepindepth sont des
+  titres vides) ; **rechargement de base**, **taille de la case de la grille**, **nombre de formes**, nid (≈ 8 % des formes),
+  dégâts de mur des drones (200 PV/s), tous les chiffres de bots (zone de détection, vitesses…).
+- **Classes spéciales** (Arena Closer champ de vision 1,38, Mothership 1,62 et ses drones 0,9 / rechargement 4 / pen 1,5) :
+  la source dit 1,0 et 0,48 / 6 / 2 ; gardées parce qu'elles sont à nous (modes), pas des classes de l'arbre.
+
+**Écarts connus avec `tankdefs.json`, NON appliqués (changent le ressenti : à décider)**
+- **Vitesse des drones** : la source dit que les drones utilisent l'accélération des balles, donc `(500 + 75 × stat) × vitesse du
+  canon × DU` u/s ; chez nous `(640 + 78 × stat) × vitesse du canon` **sans `DU`** : nos drones vont **≈ 1,8 fois trop vite**
+  (512 u/s contre ≈ 283 u/s au niveau 0 pour un Overseer). Mesuré avec la correction essayée à part (12 robots, 3 graines) :
+  morts par robot et par minute 1,231 → 1,148 à 3 min, score médian **2 732 → 3 651 à 7 min (+ 34 %)**, vie médiane 26 s →
+  29 s à 7 min. Un seul essai de 3 graines : la tendance est nette sur le score, pas les autres chiffres.
+- **Drones de classes** (source → nous) : Necromancer vitesse 0,719 / dégâts 0,42 / pen 2 (nous 0,8 / 0,7 / 2, et ses carrés
+  convertis ont leurs propres constantes dans `convertirCarreNecro`) ; Hybrid vitesse 1,0 (nous 0,6) ; Battleship essaim 1,0
+  (nous 1,2) ; Overtrapper drone pen 1,4 (nous 2).
+- **Balles** : Twin pen 1 (nous 0,9) ; Destroyer / Annihilator / Hybrid vitesse 0,7 (nous 0,75) ; Tri-Angle, Booster, Fighter
+  vitesse 1,2 (nous 1,0) ; Twin Flank et Triple Twin dégâts 0,5 / pen 1 (nous 0,6 / 0,9) ; Penta Shot 0,55 (nous 0,6) ; Spread
+  Shot 0,6 (nous 0,55) ; Gunner pen 0,45 (nous 0,5).
+- **Pièges** : famille Trapper dégâts 1 / pen 2 (nous 1,2 / 1,5 ou 1,8) ; Mega Trapper vitesse 2 / pen 3,2 / dégâts 1,6 (nous
+  2,5 / 2,25 / 1,8) ; Hunter rechargement 2,5 (nous 2,53, négligeable).

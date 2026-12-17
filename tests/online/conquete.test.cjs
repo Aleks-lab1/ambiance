@@ -165,6 +165,7 @@ run(async () => {
   await M(async () => { const w = window.__h.s.world; w.e[1].x = 5; w.e[1].y = 5; });
   await W(1300);
   check(await m.at('A').locator('.al-bord.n1, .al-bord.n2').count() === 0, 'alerte de danger : Bob loin, le bord redevient normal');
+  await M(async () => { (await import('/js/stats-io.js')).effacerStats('conquete'); }); // statistiques locales (lot 2.6) : on repart de zéro
   await M(async () => {
     const K = await import('/js/conquete-core.js');
     const w = window.__h.s.world, i = w.e[0].trail[0], r = (i / w.W) | 0;
@@ -179,6 +180,10 @@ run(async () => {
   check(await carteA.count() === 1 && /Bob a coupé ta traînée/.test(await carteA.innerText()) && await carteA.locator('.mort-stat').count() === 3
     && /Rejouer tout de suite/.test(await carteA.locator('.mort-rejouer').innerText()) && await m.at('B').locator('.mort-carte:not(.hidden)').count() === 0,
   'écran de mort : le tueur, la cause, 3 chiffres et « Rejouer tout de suite » chez Alice seulement', await carteA.innerText().catch(() => ''));
+  await M(() => window.__h.push && window.__h.push()); await M(() => window.__h.push && window.__h.push());
+  const stCq = await M(() => JSON.parse(localStorage.getItem('ambiance:stats:conquete') || 'null'));
+  check(stCq && stCq.morts === 1 && stCq.causes.coupe === 1 && stCq.vieTotale > 0 && stCq.parties === 0,
+    'statistiques locales : la mort d\'Alice (traînée coupée) est comptée une seule fois, même après des mises à jour', stCq);
   await W(500);
   await carteA.locator('.mort-rejouer').click();
   await W(500);
@@ -234,6 +239,10 @@ run(async () => {
   check((await m.state()).phase === 'end' && /Fin de la conquête/.test(await m.txt('A')) && /Fin de la conquête/.test(await m.txt('C')) && scores[1] === 3,
     'fin : podium sur tous les téléphones, 3 points pour Bob', scores);
   check(await m.page.locator('.mt:not(.hidden)').count() === 0 && !(await M(() => document.documentElement.classList.contains('manette-on'))), 'fin : la manette disparaît');
+  {
+    const st = await M(() => JSON.parse(localStorage.getItem('ambiance:stats:conquete') || 'null'));
+    check(st && st.parties === 1 && st.mesureMax > 0, 'statistiques locales : la partie terminée est comptée une seule fois', st);
+  }
   {
     const carte = (v, id) => m.at(v).locator(`.titre-carte[data-titre="${id}"]`).innerText().catch(() => '');
     const [sA, sB, rA, rB, cA] = [await carte('A', 'sournois'), await carte('B', 'sournois'), await carte('A', 'boucle'), await carte('B', 'boucle'), await carte('A', 'cassecou')];

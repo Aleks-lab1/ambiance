@@ -113,11 +113,29 @@ run(async () => {
   await W(450);
   check((await M(() => window.__h.s.world.tanks.find((x) => x.pid === 'A').tank)) === 'twin', 'clic sur la carte d\'évolution fait passer en Twin');
 
+  // Statistiques locales (lot 2.6) : une vraie élimination d'Alice (bac à sable le temps d'un « suicide »), comptée une seule fois.
+  await M(async () => {
+    (await import('/js/stats-io.js')).effacerStats('diep');
+    const C = await import('/js/diep-core.js'), w = window.__h.s.world;
+    const a = w.tanks.find((x) => x.pid === 'A'), mode = w.mode;
+    a.invinc = 0; a.vivant = true; w.mode = 'sandbox'; C.actionSandbox(w, a, 'suicide'); w.mode = mode;
+  });
+  await W(700);
+  await M(() => window.__h.push && window.__h.push()); await M(() => window.__h.push && window.__h.push());
+  const stDp = await M(() => JSON.parse(localStorage.getItem('ambiance:stats:diep') || 'null'));
+  check(stDp && stDp.morts === 1 && stDp.causes.polygone === 1 && stDp.mesureTotale >= 1 && stDp.parties === 0,
+    'statistiques locales : l\'élimination d\'Alice (polygone) est comptée une seule fois, même après des mises à jour', stDp);
+  await M(() => { const a = window.__h.s.world.tanks.find((x) => x.pid === 'A'); a.vivant = true; a.respawn = 0; a.hp = a.maxHp; });
+  await W(300);
   // Chiffres forcés (lot 2.4) : Alice fermière, Bob sniper (pas de titre pour Alice en double), un robot survivant.
   await M(() => { const k = window.__h.s.world.tanks; const a = k.find((x) => x.pid === 'A'), b = k.find((x) => x.pid === 'B'), r = k.find((x) => x.bot); a.formes = 90; b.kills = 7; r.vieLongue = 400; });
   await m.at('A').locator('.dp-fin').click();
   await W(400);
   check((await m.state()).phase === 'end' && /Fin de Domination/.test(await m.txt('A')), 'Online : fin de partie et podium');
+  {
+    const st = await M(() => JSON.parse(localStorage.getItem('ambiance:stats:diep') || 'null'));
+    check(st && st.parties === 1 && st.modes.domination === 1, 'statistiques locales : la partie terminée est comptée une seule fois, avec son mode', st);
+  }
   {
     const carte = (v, id) => m.at(v).locator(`.titre-carte[data-titre="${id}"]`);
     const fA = await carte('A', 'fermier').innerText().catch(() => ''), fB = await carte('B', 'fermier').innerText().catch(() => '');
