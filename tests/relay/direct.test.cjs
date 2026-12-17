@@ -49,26 +49,28 @@ run(async () => {
   await salon.lancer(bob, 'La course des radeaux');
   await bob.getByRole('button', { name: "C'est parti !" }).waitFor({ timeout: 15000 });
   await bob.getByRole('button', { name: "C'est parti !" }).click();
+  // La télé enregistre la partie dans son téléphone (`host-save`), mais pour un jeu en temps réel elle l'espace : 15 s après
+  // un événement, 30 s au plus entre deux enregistrements (lag en ligne). Les lectures ci-dessous attendent donc 45 s.
   const hostGs = () => tv.evaluate(() => { const s = JSON.parse(localStorage.getItem('ambiance:host-save')); return s.game && s.game.gs; });
-  check(await until(tv, async () => { const g = await hostGs(); return g && g.phase === 'course'; }, 20000), 'radeaux : la course part');
+  const SAUVE = 45000;
+  check(await until(tv, async () => { const g = await hostGs(); return g && g.phase === 'course'; }, SAUVE), 'radeaux : la course part');
   for (const p of [bob, chloe]) { await p.evaluate(() => document.fullscreenElement && document.exitFullscreen()); await p.setViewportSize({ width: 664, height: 390 }); }
   await W(bob, 500);
   const pidBob = await bob.evaluate(() => JSON.parse(localStorage.getItem('ambiance:seat') || 'null')?.pid);
   const pubAvant = broker.stats.published;
-  // Petit geste du joystick : la glisse arrive à la télé, petite (pas 0, pas à fond). La télé enregistre son état
-  // (lu ici) toutes les 4 à 8 s pendant un jeu : délais de 20 s.
+  // Petit geste du joystick : la glisse arrive à la télé, petite (pas 0, pas à fond). État lu dans l'enregistrement de la télé.
   const g = await bob.locator('.mt-gauche').boundingBox();
   const x0 = g.x + g.width * 0.5, y0 = g.y + g.height * 0.6;
   await bob.mouse.move(x0, y0); await bob.mouse.down();
   await bob.mouse.move(x0 + 14, y0, { steps: 3 });
   let petit = null;
-  check(await until(tv, async () => { const s = await hostGs(); petit = s && s.input[pidBob]; return petit && petit.x > 0; }, 20000) && petit.x < 0.4, 'joystick : un petit geste → une petite glisse', petit);
+  check(await until(tv, async () => { const s = await hostGs(); petit = s && s.input[pidBob]; return petit && petit.x > 0; }, SAUVE) && petit.x < 0.4, 'joystick : un petit geste → une petite glisse', petit);
   await bob.mouse.move(x0 + 200, y0, { steps: 4 });
   let fort = null;
-  check(await until(tv, async () => { const s = await hostGs(); fort = s && s.input[pidBob]; return fort && fort.x >= 0.99; }, 20000), 'joystick : à fond → glisse à fond', fort);
+  check(await until(tv, async () => { const s = await hostGs(); fort = s && s.input[pidBob]; return fort && fort.x >= 0.99; }, SAUVE), 'joystick : à fond → glisse à fond', fort);
   check(fort && typeof fort.q === 'number', 'les commandes ont leur numéro d\'envoi (ordre)', fort);
   await bob.mouse.up();
-  check(await until(tv, async () => { const s = await hostGs(); return s && s.input[pidBob] && s.input[pidBob].x === 0; }, 20000), 'joystick lâché : plus de glisse');
+  check(await until(tv, async () => { const s = await hostGs(); return s && s.input[pidBob] && s.input[pidBob].x === 0; }, SAUVE), 'joystick lâché : plus de glisse');
   check(broker.stats.published - pubAvant < 10, 'en direct, les commandes ne passent plus par le relais', broker.stats.published - pubAvant);
   // Péter : la jauge revient sur le téléphone.
   const d = await bob.locator('.mt-droite').boundingBox();

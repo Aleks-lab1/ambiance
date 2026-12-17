@@ -65,6 +65,9 @@ export function vt(update) {
   if (!document.startViewTransition || calm()) { update(); return Promise.resolve(); }
   busy = true;
   const t = document.startViewTransition(update);
+  // Une transition sautée (une autre démarre juste après) ou trop lente rejette aussi `ready` et `updateCallbackDone` :
+  // sans `catch`, la console affiche « Transition was skipped » comme une erreur de la page.
+  t.ready.catch(() => {}); t.updateCallbackDone.catch(() => {});
   return t.finished.catch(() => {}).then(() => { busy = false; });
 }
 

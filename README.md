@@ -1,13 +1,13 @@
 # 🎉 Ambiance — jeux de soirée (PWA)
 
-Une application web installable (PWA) avec **63 jeux de soirée** en français, **tous jouables en ligne, chacun sur son téléphone** (ou sur un seul téléphone qu'on se passe).
+Une application web installable (PWA) avec **58 jeux de soirée** en français, **tous jouables en ligne, chacun sur son téléphone** (ou sur un seul téléphone qu'on se passe).
 Aucun framework, aucune étape de build : ce sont des fichiers statiques à héberger n'importe où.
 
 ## L'accueil : 3 modes
 
 | | Mode | Pour quoi |
 |---|---|---|
-| 📱 | **Local** | Un seul téléphone qu'on se passe : 52 jeux (quiz, Sur le front, À vue de nez, jeux de cartes, Diep.io & Slither.io solo…), avec recherche, « On est combien ? », 🎲 au hasard, favoris et joués récemment. |
+| 📱 | **Local** | Un seul téléphone qu'on se passe : 50 jeux (quiz, Sur le front, À vue de nez, jeux de cartes, Diep.io & Slither.io solo…), avec recherche, « On est combien ? », 🎲 au hasard, favoris et joués récemment. |
 | 🌐 | **Online** | Chacun sur son téléphone : **Créer le salon** ou **Rejoindre le salon** (code ou QR code). Celui qui a créé le salon lance les jeux, les autres **votent** pour ceux qu'ils veulent. |
 | 📺 | **TV Mode** | Sur un ordinateur ou une télé : **▶ Lancer la télé**, chacun scanne le QR code avec son téléphone. Le premier arrivé est le **chef 👑** (il lance les jeux, les autres votent), la télé affiche tout en grand. |
 
@@ -33,9 +33,7 @@ Dans les jeux où un seul joueur agit à la fois (Et si…, La Bouteille, Le Roi
 | 🎨 | **Pictionary** | Un joueur dessine, les autres tapent leurs réponses ; points selon la vitesse, indices progressifs. Aussi jouable sur un seul écran. |
 | 🕵️ | **Undercover** | Tout le monde a le même mot sauf l'imposteur ; vote pour le démasquer. Aussi en se passant le téléphone. |
 | 🧠 | **Le Quiz** | Plus de 1 800 questions (QCM), environ 200 dans chacun des 9 thèmes : avant de lancer, on choisit son thème ou « Tout mélanger ». Le plus rapide marque le plus. Mode ∞ sans limite. Aussi sur un seul téléphone. |
-| ✍️ | **Punchlines** | Complète la phrase de la façon la plus drôle, votes anonymes. Niveaux Fun, Trash, Hot++. |
 | 📞 | **Gartic Phone** | Écrire → dessiner → deviner → dessiner… puis révélation des chaînes : les dessins se retracent trait par trait, réactions qui s'envolent, chaîne à enregistrer en image. Outils de dessin complets et défis (éclair, une couleur, un seul trait, à l'aveugle, miroir, gros pinceau). Bouton « Une idée » : plus de 300 phrases rangées en 8 thèmes, choisi par le chef au lancement. |
-| 📖 | **Balderdash** | Invente une fausse définition pour un mot rare et piège les autres (100 mots). |
 | 🎲 | **Perudo** | Dés secrets sur chaque téléphone, enchères et bluff. |
 | 🧩 | **Émojis mystères** | Films, séries et expressions cachés derrière des émojis (réponses libres tolérantes). |
 | 🔀 | **Anagrammes** | Remets les lettres dans l'ordre le plus vite possible. |
@@ -51,10 +49,9 @@ Dans les jeux où un seul joueur agit à la fois (Et si…, La Bouteille, Le Roi
 | 🌈 | **Couleurs pièges** | Tout le monde joue la même manche en même temps. |
 | 🟩 | **Wordle** | Course : le premier qui trouve le mot gagne. |
 | ⭕ | **Morpion & Puissance 4** | Le gagnant reste et affronte le suivant. |
-| 🤫 🎤 ⏱️ 🤥 | **Chacun son tour** | Paranoïa (question secrète), Pour ou contre (débat + vote), 3 en 5 secondes, Deux vérités un mensonge. |
+| 🎤 ⏱️ 🤥 | **Chacun son tour** | Pour ou contre (débat + vote), 3 en 5 secondes, Deux vérités un mensonge. |
 | 🐺 | **Loup-garou** | Rôles secrets sur chaque téléphone, l'hôte est le meneur. |
 | 🙊 | **Je n'ai jamais** | Vote secret « déjà fait / jamais », puis les noms s'affichent. |
-| 🕵️‍♀️ | **Qui a écrit ça ?** | Réponses anonymes à une question perso, puis on devine l'auteur de chacune. |
 | 🎚️ | **Wavelength** | Une échelle entre deux opposés, un indice, chacun place son curseur. Aussi sur un seul téléphone. |
 | 🧠 | **Dans sa tête** | Devine comment un ami classe 5 éléments, en faisant glisser les cartes. |
 | 📅 | **Timeline** | Remets 4 événements dans l'ordre chronologique en faisant glisser les cartes. Aussi sur un seul téléphone. |
@@ -67,7 +64,7 @@ Dans les jeux où un seul joueur agit à la fois (Et si…, La Bouteille, Le Roi
 | 👑 🃏 🚌 | **Le Roi, Plus ou moins, Le Bus** | Chacun son tour pioche ou devine sur son téléphone, les autres suivent la partie. |
 | 🎩 | **Time's Up!** | 3 manches par équipes ; les noms s'affichent chez celui qui fait deviner. |
 | 🤳 | **Heads Up!** | Le mot s'affiche chez tous les autres… sauf toi ! Ils valident quand tu as trouvé. |
-| 🙅 📚 | **Ni oui ni non, Histoire folle** | Les questions (ou le mot imposé) et le chrono sur tous les téléphones ; buzzer « oui ou non entendu ! ». |
+| 🙅 | **Ni oui ni non** | Les questions et le chrono sur tous les téléphones ; buzzer « oui ou non entendu ! ». |
 | 🪢 | **Le Pendu** | Chacun propose une lettre à son tour ; mot au hasard ou choisi en secret par un joueur. |
 | 🔴 | **Simon** | Tout le monde reproduit la même suite en même temps ; une erreur et tu es éliminé. |
 | ☝️ 🧰 | **Chwazi, Boîte à outils** | Chacun garde son doigt sur son téléphone ; dés, pièce, équipes, chrono et points partagés. |
@@ -77,14 +74,13 @@ Dans les jeux où un seul joueur agit à la fois (Et si…, La Bouteille, Le Roi
 Pour jouer à distance (sans appel) ou en silence. Il s'active d'un geste avec le **petit bouton rond à la bulle barrée**, en haut de l'accueil à côté de la roue ⚙️ (et en haut de l'écran « Local »), dans les **Réglages** ou dans le **salon en ligne** (le chef 👑 le choisit pour tout le monde, la télé l'affiche aussi), et se désactive de la même façon (ou par le bandeau de l'accueil).
 
 - **12 jeux sont cachés**, car la voix ou le fait d'être ensemble est tout le jeu : Sur le front, Ni oui ni non, Mime express, Le Chapeau, Patate chaude, 3 en 5 secondes, Pour ou contre, Le Roi, La Bouteille, La roue des gages, Cap ou pas cap ?, Action ou vérité.
-- **6 jeux passent en version écrite** (en ligne) :
+- **5 jeux passent en version écrite** (en ligne) :
   - **Undercover** : chacun écrit son mot à son tour.
   - **Qui suis-je ?** : question écrite, réponses Oui / Non en boutons.
   - **Mots interdits** : indices écrits, mots interdits bloqués, réponses vérifiées automatiquement.
   - **Et si… ?** : chacun écrit, puis vote anonyme.
-  - **Histoire folle** : chacun écrit sa phrase, le mot imposé est vérifié.
   - **Loup-garou** : l'appli est le meneur, messages et votes sur le téléphone.
-- Les **45 autres** se jouent déjà sans parler (51 jeux en tout, dont 40 dans « Local »).
+- Les **41 autres** se jouent déjà sans parler (46 jeux en tout, dont 38 dans « Local »).
 
 ### 🃏 Questions et cartes (on touche la carte pour passer à la suivante)
 
@@ -99,7 +95,6 @@ Pour jouer à distance (sans appel) ou en silence. Il s'active d'un geste avec l
 | 🤥 | **Deux vérités, un mensonge** | Classique, Hot |
 | 🎯 | **Action ou vérité** | Tranquille, Fun, Hot, Hot++ |
 | 💪 | **Cap ou pas cap ?** | Tranquille, Délire, Hot |
-| 🤫 | **Paranoïa** | Tranquille, Épicé, Hot, Hot++ |
 | 🎤 | **Pour ou contre** | Débats absurdes chronométrés |
 
 ### 👥 En équipes, ⚡ rapides et autres
@@ -115,7 +110,6 @@ Pour jouer à distance (sans appel) ou en silence. Il s'active d'un geste avec l
 | 🔤 | **Petit bac** | Lettre + catégories + chrono |
 | 🔠 | **Bomb Party** | Lettres tirées au hasard (« DE » → « dernier »), de plus en plus nombreuses au fil de la partie, ou mots en chaîne sur la dernière lettre ; 3 vies par joueur, le dernier en vie gagne ; mots vérifiés dans un dictionnaire de 500 000 mots (argot, verlan et prénoms compris) |
 | 🙅 | **Ni oui ni non** | Tenir sans dire oui ni non face aux questions pièges |
-| 📚 | **Histoire folle** | Histoire à tour de rôle avec des mots imposés |
 | ⚡ | **Duel de réflexes** | Deux joueurs face à face sur le même écran |
 | 🌈 | **Couleurs pièges** | « ROUGE » écrit en bleu : touche la couleur de l'encre |
 | 🪢 | **Le Pendu** | Mot au hasard ou choisi par un joueur, dessin en 7 étapes |
@@ -185,7 +179,7 @@ Le script liste tous les fichiers et calcule un numéro de version. Les utilisat
 - Code à 4 lettres + QR code + lien de partage. Reconnexion automatique si un joueur perd le réseau ou recharge la page (le dessin en cours est restauré).
 - **Partie coupée, partie reprise** (`js/online/save.js`) : le téléphone de l'hôte enregistre la partie en continu (joueurs, scores, jeu en cours). S'il ferme l'appli, si son téléphone se verrouille ou si la page se recharge, l'accueil propose « 🔁 Reprendre la partie » : même code, mêmes scores, le jeu repart au même point (les minuteurs sont mis en pause). Les autres sont prévenus (« Alice a quitté l'appli un instant… »), patientent jusqu'à 5 minutes et reviennent tout seuls.
 - **Un joueur qui revient retrouve sa place et ses points** : bandeau « 🔌 Revenir dans la partie » sur l'accueil, et l'hôte reconnaît aussi un joueur parti qui revient avec le même prénom depuis un autre navigateur.
-- 📺 **Mode télé** (`js/online/tv.js`) : accueil → **TV Mode** → « ▶ Lancer la télé » (la télé crée le salon, les téléphones scannent le QR code, le premier arrivé est le chef 👑), ou « Afficher un salon déjà créé » (code, ou `#/tv/CODE`). La partie s'affiche en grand pour tout le monde (code et QR pour rejoindre, classement en direct, podium) et les téléphones servent de manettes. **58 jeux sur 63 ont un vrai écran télé**, pensé pour le grand écran : le Quiz et les jeux de rapidité (question et 4 grandes réponses), Je dessine (le dessin en direct, mot caché), les votes (barres qui s'allongent), les cartes à tour de rôle (Action ou vérité, Cap…), la Bouteille et la Roue qui tournent en grand, Le Roi, Plus ou moins et Le Bus (cartes qui se retournent), Memory, Yam's, Bataille navale, Morpion et 4 en ligne, le Pendu, le Petit bac, les jeux par équipes (scores, chrono), Le Bon Mot (saisie en direct), Loup-garou, le Téléphone dessiné (la révélation en grand, dessins retracés)… Dans la foule et La Grande Course n'existent qu'en TV Mode : la télé fait tourner la partie en temps réel et chaque téléphone devient une manette. La course des radeaux et La conquête se jouent en TV Mode de la même façon, ou en ligne sans télé (chaque téléphone dessine la partie). Les autres (Réflexes, Couleurs pièges, Undercover, Menteur, Qui suis-je) gardent l'écran commun, car tout s'y joue sur les téléphones ou en secret. La télé ne reçoit jamais de secret (mot, rôle, réponse pas encore révélée).
+- 📺 **Mode télé** (`js/online/tv.js`) : accueil → **TV Mode** → « ▶ Lancer la télé » (la télé crée le salon, les téléphones scannent le QR code, le premier arrivé est le chef 👑), ou « Afficher un salon déjà créé » (code, ou `#/tv/CODE`). La partie s'affiche en grand pour tout le monde (code et QR pour rejoindre, classement en direct, podium) et les téléphones servent de manettes. **53 jeux sur 58 ont un vrai écran télé**, pensé pour le grand écran : le Quiz et les jeux de rapidité (question et 4 grandes réponses), Je dessine (le dessin en direct, mot caché), les votes (barres qui s'allongent), les cartes à tour de rôle (Action ou vérité, Cap…), la Bouteille et la Roue qui tournent en grand, Le Roi, Plus ou moins et Le Bus (cartes qui se retournent), Memory, Yam's, Bataille navale, Morpion et 4 en ligne, le Pendu, le Petit bac, les jeux par équipes (scores, chrono), Le Bon Mot (saisie en direct), Loup-garou, le Téléphone dessiné (la révélation en grand, dessins retracés)… Dans la foule et La Grande Course n'existent qu'en TV Mode : la télé fait tourner la partie en temps réel et chaque téléphone devient une manette. La course des radeaux et La conquête se jouent en TV Mode de la même façon, ou en ligne sans télé (chaque téléphone dessine la partie). Les autres (Réflexes, Couleurs pièges, Undercover, Menteur, Qui suis-je) gardent l'écran commun, car tout s'y joue sur les téléphones ou en secret. La télé ne reçoit jamais de secret (mot, rôle, réponse pas encore révélée).
 - Ça marche en Wi-Fi comme en 4G/5G, même à distance (relais automatique, voir ci-dessous).
 
 ### En 4G/5G ou sur des Wi-Fi différents
@@ -206,7 +200,7 @@ puis renseigner `peerHost` / `peerPort` dans `js/config.js` (ou tester avec `?pe
 
 Tout le contenu est dans `js/data/` (un fichier par jeu, simples listes JavaScript) :
 
-- `tupreferes.js`, `jamais.js`, `dix.js`, `qui.js`, `paranoia.js`, `action.js`, `gages.js` : cartes par niveau
+- `tupreferes.js`, `jamais.js`, `dix.js`, `qui.js`, `action.js`, `gages.js` : cartes par niveau
 - `dessin.js` : mots à dessiner (facile / moyen / difficile)
 - `motsinterdits.js`, `mime.js`, `chapeau.js`, `front.js`, `imposteur.js`, `patate.js`, `petitbac.js`, `cinq.js`, `debats.js`
 - `mots.js` : dictionnaire du Bon Mot, **généré** par `scripts/gen-mots.mjs` (voir l'en-tête du script). Sources : [an-array-of-french-words](https://github.com/words/an-array-of-french-words) (MIT) pour les 320 000 mots, [Liste de prénoms et patronymes](https://www.data.gouv.fr/fr/datasets/liste-de-prenoms-et-patronymes/) (Licence Ouverte) pour les ~5 800 prénoms, `scripts/argot.txt` (argot et verlan, **à compléter si un mot manque**), et [FrequencyWords](https://github.com/hermitdave/FrequencyWords) (CC BY-SA 4.0) pour les mots courants et tous les mots vus au moins 3 fois dans les sous-titres français.

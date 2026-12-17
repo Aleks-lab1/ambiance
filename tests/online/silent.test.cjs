@@ -1,5 +1,5 @@
-// Mode « Sans parler » : versions écrites d'Undercover, Qui suis-je, Mots interdits, Et si,
-// Histoire folle et Loup-garou (réglage `silent: true`), avec des joueurs simulés.
+// Mode « Sans parler » : versions écrites d'Undercover, Qui suis-je, Taboo, Et si
+// et Loup-garou (réglage `silent: true`), avec des joueurs simulés.
 const { mp } = require('../lib/mp.cjs');
 const { shot } = require('../lib/pw-helper.cjs');
 const { check, wait: W, run } = require('../lib/check.cjs');
@@ -111,26 +111,6 @@ run(async () => {
   check(!(await t.at(opp).locator('form.chat-form').count()), 'l\'équipe adverse n\'a pas de champ');
   await shot(t.page, 'silent-mi');
   await clean(t, 'Mots interdits'); await t.browser.close();
-
-  console.log('Histoire folle, sans parler');
-  t = await mp('/js/online/oral.js', 'histoireOnline', { silent: true, time: 30, rounds: 1 }, 3);
-  s = await S(t);
-  await t.at(s.who).getByRole('button', { name: /C'est parti/ }).click(); await W(150);
-  s = await S(t);
-  check(s.deadline - Date.now() > 55000, 'sans parler : temps doublé pour écrire');
-  const w1 = s.word, wr1 = s.who;
-  await t.at(wr1).locator('form.chat-form .input').fill(`Soudain, un ${w1.toLowerCase()} est apparu.`); await t.at(wr1).locator('form.chat-form button').click(); await W(150);
-  s = await S(t);
-  check(s.lines.length === 1 && s.lines[0].ok && await score(t, wr1) === 1, 'mot imposé placé : +1');
-  check((await t.txt(s.who)).includes('Soudain') && (await t.at(s.who).locator('.story mark').count()) >= 1, 'tout le monde lit la phrase, le mot est surligné', await t.at(s.who).locator('.story mark').allInnerTexts());
-  await t.at(s.who).getByRole('button', { name: /À moi/ }).click(); await W(150);
-  s = await S(t);
-  await t.at(s.who).locator('form.chat-form .input').fill('Et tout le monde a ri.'); await t.at(s.who).locator('form.chat-form button').click(); await W(150);
-  s = await S(t);
-  check(s.lines.length === 2 && !s.lines[1].ok, 'mot imposé oublié : raté');
-  check((await t.txt(s.who)).includes('n\'était pas dans la phrase'), 'message clair quand le mot manque');
-  await shot(t.page, 'silent-histoire');
-  await clean(t, 'Histoire folle'); await t.browser.close();
 
   console.log('Loup-garou, sans parler');
   t = await mp('/js/online/equipes.js', 'loupOnline', { silent: true, wolves: 'auto', voyante: true, docteur: true, chasseur: true, debate: 180 }, 5);

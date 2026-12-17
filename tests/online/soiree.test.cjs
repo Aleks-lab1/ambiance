@@ -7,18 +7,8 @@ const P = ['A', 'B', 'C'];
 const clean = async (t, name) => { const s = await t.state(); check(!s.log.length && !t.errors.length, `${name} : aucune erreur`, [s.log, t.errors]); };
 
 run(async () => {
-  console.log('Qui a écrit ça ?');
-  let t = await mp('/js/online/soiree.js', 'quiaecritOnline', { rounds: 1 });
-  for (const [p, txt] of [['A', 'Un raton laveur'], ['B', 'La Lune'], ['C', 'Mon chat']]) { await t.at(p).locator('textarea').fill(txt); await t.at(p).getByRole('button', { name: 'Envoyer' }).click(); await W(100); }
-  check((await t.state()).phase === 'guess', 'phase devinette après 3 réponses');
-  const author = await t.get(() => window.__h.s.list[0].pid);
-  for (const p of P.filter((x) => x !== author)) await t.at(p).locator('.vote-grid button').first().click();
-  await W(200);
-  check(/Alice|Bob|Chloé/.test(await t.txt('A')), 'révélation de l\'auteur');
-  await clean(t, 'Qui a écrit ça'); await t.browser.close();
-
-  console.log('Le Curseur');
-  t = await mp('/js/online/soiree.js', 'curseurOnline', { rounds: 2 });
+  console.log('Wavelength');
+  let t = await mp('/js/online/soiree.js', 'curseurOnline', { rounds: 2 });
   const giver = await t.get(() => window.__h.s.giver);
   await t.at(giver).locator('.chat-form input').fill('Soupe'); await t.at(giver).locator('.chat-form button').click(); await W(150);
   const [g1, g2] = P.filter((x) => x !== giver);

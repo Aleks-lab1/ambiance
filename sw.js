@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '4dad4d38cf';
+const VERSION = '0c976c43f5';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-36f89d7025';
@@ -7,7 +7,7 @@ const IMG_CACHE = 'ambiance-img-36f89d7025';
 const LIB_CACHE = 'ambiance-3d-6f15fc42f9';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
-  "./": "158d6a03a7a107fa",
+  "./": "504c3e63d3234798",
   "./css/jeux.css": "ac30fb9c5d1c0021",
   "./css/radeau.css": "9ff8bdfc62d6ded8",
   "./css/style.css": "a9f0c36942dfa212",
@@ -20,7 +20,7 @@ const ASSETS = {
   "./icons/icon-512.png": "b13b40e086258d9f",
   "./icons/icon-maskable-512.png": "087a4a21649112ad",
   "./icons/icon.svg": "cc8e85ccc698f341",
-  "./index.html": "158d6a03a7a107fa",
+  "./index.html": "504c3e63d3234798",
   "./js/app.js": "a50481c5f781c343",
   "./js/balade.js": "73f3f89cc11bcf6b",
   "./js/bonmot-core.js": "84d6a873785fd56d",
@@ -131,7 +131,7 @@ const ASSETS = {
   "./js/online/menteur.js": "cf1284e47151cf07",
   "./js/online/mort.js": "83115950ba508f5e",
   "./js/online/mots.js": "c57950f1c9fa74a5",
-  "./js/online/oral.js": "bb0dd733cd6be277",
+  "./js/online/oral.js": "9179d05b24e812e7",
   "./js/online/paquet.js": "ea8bbd5adf46b3cc",
   "./js/online/plateau.js": "76eb8d64cfee8721",
   "./js/online/profil.js": "73da650f53514d46",
@@ -186,7 +186,7 @@ const ASSETS = {
   "./js/radeau/ui.js": "f4a8407368080620",
   "./js/radeaux-art.js": "2e2397e426b6d968",
   "./js/radeaux-core.js": "9bf67a82dabc2f8c",
-  "./js/rangees.js": "b3d9a719ba6c3f34",
+  "./js/rangees.js": "bbda268074b4bcce",
   "./js/secousse.js": "47fb8bf7a214b127",
   "./js/sfx.js": "d27250b16342fe29",
   "./js/silent.js": "c84eaf053f93779a",
@@ -199,7 +199,7 @@ const ASSETS = {
   "./js/titres-core.js": "d938308201c1151a",
   "./js/turn.js": "e47446dc01167fb4",
   "./js/ui.js": "75c8a2c48ffb408c",
-  "./manifest.webmanifest": "9a2ae0c61061dc76",
+  "./manifest.webmanifest": "67cc65c52036d25d",
   "./vendor/peerjs.min.js": "ad5d8870d1e38991",
   "./vendor/qrcode.js": "18ae399f81182bc9"
 };

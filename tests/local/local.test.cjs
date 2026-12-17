@@ -41,7 +41,8 @@ run(async () => {
   await page.evaluate(() => window.scrollTo(0, 0)); await W(300);
 
   // Fiche : ouverture, contenu, fermeture.
-  const tuile = page.locator('.rg-row .rg-t').nth(1);
+  // Un jeu ordinaire (pas ceux de la rangée « Arcade & .io » : Diep.io ouvre directement son propre menu, sans fiche).
+  const tuile = page.locator('.rg-rangee[data-groupe="soiree"] .rg-row .rg-t').nth(1);
   const nom = await tuile.getAttribute('data-id');
   await tuile.click(); await W(900);
   check(await page.locator('.loc-fiche').count() === 1 && await page.locator('.loc-fiche .loc-play').isVisible(), 'la case s\'ouvre en fiche avec « Jouer »', nom);

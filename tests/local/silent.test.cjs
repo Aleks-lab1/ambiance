@@ -7,7 +7,7 @@ run(async () => {
   await W(600);
   const localCount = async () => parseInt(await page.locator('.mode-local .mode-more').innerText(), 10);
   const all = await localCount();
-  check(all === 52, 'accueil : la case Local annonce tous les jeux à un téléphone', all);
+  check(all === 50, 'accueil : la case Local annonce tous les jeux à un téléphone', all);
   check(!(await page.locator('.silent-bar').count()), 'pas de bandeau quand le mode est désactivé');
   // Petit bouton rond 🤫 à côté de la roue des réglages : visible même quand le mode est éteint.
   const btn = page.locator('.home-head .silent-btn');
@@ -25,7 +25,7 @@ run(async () => {
   await page.locator('.toggle-row', { hasText: 'Mode sans parler' }).click(); await W(100);
   await page.locator('.modal .btn', { hasText: 'Fermer' }).click(); await W(500);
   check(await localCount() === all - 12, 'accueil : la case Local annonce 12 jeux de moins', await localCount());
-  check(/51 jeux/.test(await page.locator('.silent-bar').innerText()), 'accueil : bandeau « Mode sans parler » (51 jeux en tout)');
+  check(/46 jeux/.test(await page.locator('.silent-bar').innerText()), 'accueil : bandeau « Mode sans parler » (46 jeux en tout)');
   check(JSON.parse(await page.evaluate(() => localStorage.getItem('ambiance:settings'))).silent === true, 'le réglage est mémorisé');
   await shot(page, 'silent-home');
   // Écran Local (même page, sans rechargement : le test remet les réglages à chaque chargement).

@@ -20,7 +20,7 @@ const CHOIX = [
   { id: 'tupreferes', x: 648, y: 262, r: 4 },
   { id: 'loup', x: 912, y: 238, r: -5 },
   { id: 'bonmot', x: 672, y: 426, r: -3 },
-  { id: 'punchlines', x: 930, y: 404, r: 8 },
+  { id: 'slither', x: 930, y: 404, r: 8 },
 ];
 
 // Dans l'ordre inverse : les cases du haut passent devant, leur nom n'est pas caché par la case du dessous.

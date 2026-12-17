@@ -1,5 +1,5 @@
 // Jeux en ligne « à voix haute » et autres (oral.js, mots.js, live.js, equipes.js) avec des joueurs simulés :
-// Sur le front, Ni oui ni non, Histoire folle, Le Pendu, La Séquence, Le Chapeau.
+// Heads Up!, Ni oui ni non, Le Pendu, Simon, Time's Up!.
 const { mp } = require('../lib/mp.cjs');
 const { shot } = require('../lib/pw-helper.cjs');
 const { check, wait: W, run } = require('../lib/check.cjs');
@@ -42,19 +42,6 @@ run(async () => {
   s = await S(t);
   check(s.phase === 'result' && s.won === false && /craqué/.test(await t.txt('A')), 'buzzer : perdu, affiché chez tout le monde');
   await clean(t, 'Ni oui ni non'); await t.browser.close();
-
-  console.log('Histoire folle');
-  t = await mp('/js/online/oral.js', 'histoireOnline', { rounds: 1 });
-  s = await S(t);
-  check((await t.txt('C')).includes(s.starter), 'le début de l\'histoire chez tout le monde');
-  await t.at(s.who).getByRole('button', { name: /C'est parti/ }).click(); await W(150);
-  const w = (await S(t)).word;
-  check((await t.txt('B')).includes(w) && (await t.txt('C')).includes(w), 'le mot imposé chez tout le monde');
-  await t.at(s.who).getByRole('button', { name: /Placé/ }).click(); await W(150);
-  check(await score(t, s.who) === 1 && (await S(t)).who !== s.who, 'mot placé : +1, au suivant');
-  await t.at('A').getByRole('button', { name: /Terminer l'histoire/ }).click(); await W(150);
-  check((await t.state()).phase === 'end' && (await t.txt('B')).includes(w), 'fin : récapitulatif de l\'histoire');
-  await clean(t, 'Histoire folle'); await t.browser.close();
 
   console.log('Le Pendu');
   t = await mp('/js/online/mots.js', 'penduOnline', { mode: 'secret', rounds: 1 });

@@ -5,16 +5,8 @@ const clean = async (t, name) => { const s = await t.state(); check(!s.log.lengt
 const P = ['A', 'B', 'C'];
 
 run(async () => {
-  console.log('Paranoïa');
-  let t = await mp('/js/online/tour.js', 'paranoiaOnline');
-  const asker = await t.get(() => window.__h.s.asker);
-  await t.at(asker).locator('.vote-grid button').first().click(); await W(3000);
-  await t.at('A').getByRole('button', { name: /Joueur suivant/ }).click(); await W(200);
-  check((await t.get(() => window.__h.s.asker)) !== asker, 'le tour passe au joueur suivant');
-  await clean(t, 'Paranoïa'); await t.browser.close();
-
   console.log('Pour ou contre');
-  t = await mp('/js/online/tour.js', 'debatsOnline', { time: 30 });
+  let t = await mp('/js/online/tour.js', 'debatsOnline', { time: 30 });
   const pour = await t.get(() => window.__h.s.pour);
   await t.at(pour).getByRole('button', { name: /J'ai fini/ }).click(); await W(200);
   const contre = await t.get(() => window.__h.s.contre);
