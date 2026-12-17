@@ -63,29 +63,38 @@ function envoyer(room, s, api) {
   if (!api || !api.flux) return;
   const w = s.world, f = s.flux;
   const teles = api.teles ? api.teles() : [];
-  const dest = room.tvHost ? teles : teles.concat(activePids(room));
+  const dest = (room.tvHost ? teles : teles.concat(activePids(room))).filter((pid) => !api.distant || api.distant(pid));
   if (!dest.length) return;
-  const d = w.t - f.d >= FLUX.direct - 1e-6, r = w.t - f.r >= FLUX.relais - 1e-6;
+  let nbRelais = 0;
+  for (const pid of dest) if (api.rapide && !api.rapide(pid)) nbRelais++;
+  const pasRelais = nbRelais >= 2 ? 1 / 7 : FLUX.relais;
+  const d = w.t - f.d >= FLUX.direct - 1e-6, r = w.t - f.r >= pasRelais - 1e-6;
   if (!d && !r) return;
   if (d) f.d = w.t;
   if (r) f.r = w.t;
   let pos = null, plein = null;
   for (const pid of dest) {
-    if (!((api.rapide ? api.rapide(pid) : true) ? d : r)) continue;
+    const rapide = api.rapide ? api.rapide(pid) : true;
+    if (!(rapide ? d : r)) continue;
     const vu = s.envoye[pid];
+    let deltaRelais = null;
     if (vu !== w.fjv && api.sendTo) {
       const ch = vu == null || vu < 0 ? null : changementsNourriture(w, vu);
       if (ch == null) {
         if (!plein) plein = nourritureEntiere(w);
         api.sendTo(pid, { t: 'sl-f', gid: s.gid, W: w.W, H: w.H, b: w.fjv, full: plein });
+        s.envoye[pid] = w.fjv;
+      } else if (!rapide && ch.length <= 200) {
+        deltaRelais = { a: vu, b: w.fjv, d: ch };
       } else {
         api.sendTo(pid, { t: 'sl-f', gid: s.gid, a: vu, b: w.fjv, d: ch });
+        s.envoye[pid] = w.fjv;
       }
-      s.envoye[pid] = w.fjv;
     }
     if (!pos) pos = paquetMonde(w);
     f.q++;
-    api.flux(pid, { t: 'sl-w', gid: s.gid, q: f.q, m: pos });
+    const pkt = deltaRelais ? { t: 'sl-w', gid: s.gid, q: f.q, m: pos, f: deltaRelais } : { t: 'sl-w', gid: s.gid, q: f.q, m: pos };
+    if (api.flux(pid, pkt) !== false && deltaRelais) s.envoye[pid] = w.fjv;
   }
 }
 
@@ -331,7 +340,7 @@ export const slitherOnline = {
       const local = !!(g.partieLocale && g.partieLocale());
       if (!local) {
         const t = performance.now();
-        const ecart = g.rapide && g.rapide() ? 25 : 65;
+        const ecart = g.rapide && g.rapide() ? 25 : 90;
         if (!vite && t - sentAt < ecart) {
           if (!sendT) sendT = setTimeout(() => { sendT = null; envoyer(true); }, ecart - (t - sentAt));
           return;
@@ -580,6 +589,7 @@ export const slitherOnline = {
         if (g.partieLocale && g.partieLocale()) return;
         if (msg.t === 'sl-f') { if (distante.recevoirNourriture(msg) === 'sync') demanderNourriture(); return; }
         if (msg.t === 'sl-w' && msg.m) {
+          if (msg.f && distante.recevoirNourriture(msg.f) === 'sync') demanderNourriture();
           distante.recevoirFlux(msg.m, performance.now() / 1000);
           if (msg.m.fv > distante.version) {
             if (!retard) retard = performance.now();
@@ -741,7 +751,7 @@ export const slitherOnline = {
       onMessage(msg) {
         if (!msg || !v || msg.gid !== v.gid || v.world) return;
         if (msg.t === 'sl-f') distante.recevoirNourriture(msg);
-        else if (msg.t === 'sl-w' && msg.m) distante.recevoirFlux(msg.m, performance.now() / 1000);
+        else if (msg.t === 'sl-w' && msg.m) { if (msg.f) distante.recevoirNourriture(msg.f); distante.recevoirFlux(msg.m, performance.now() / 1000); }
       },
       destroy() { cancelAnimationFrame(raf); clearTimeout(sayT); if (ro) ro.disconnect(); if (titresUi) titresUi.destroy(); arene.destroy(); },
     };

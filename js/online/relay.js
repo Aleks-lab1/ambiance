@@ -44,12 +44,19 @@ export async function sharedKey(keys, otherPub, salt) {
 export function cipher(key) {
   let wq = Promise.resolve();
   let rq = Promise.resolve();
+  let pending = 0;
   return {
+    get pending() { return pending; },
     seal(obj, out) {
+      pending++;
       wq = wq.then(async () => {
-        const iv = crypto.getRandomValues(new Uint8Array(12));
-        const ct = new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify(obj))));
-        out(b64(iv), b64(ct));
+        try {
+          const iv = crypto.getRandomValues(new Uint8Array(12));
+          const ct = new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify(obj))));
+          out(b64(iv), b64(ct));
+        } finally {
+          pending--;
+        }
       }).catch((e) => console.warn('chiffrement', e));
     },
     open(iv, ct, out) {
@@ -350,6 +357,12 @@ class RelayConn {
   }
   /** Après les messages en attente de chiffrement (sinon un « au revoir » pourrait arriver après la fermeture). */
   later(fn) { if (this.cipher) this.cipher.after(fn); else fn(); }
+  /** Canal engorgé (messages en attente de chiffrement ou dans le tampon WebSocket) : on évite d'empiler le flux temps réel. */
+  congested() {
+    if (!this.open || !this.mq || !this.mq.ws || this.mq.ws.readyState !== 1) return true;
+    if (this.cipher && this.cipher.pending >= 2) return true;
+    return this.mq.ws.bufferedAmount > 8192;
+  }
   /** Vérifie que le serveur relais répond encore (retour de veille). */
   probe() { if (this.mq) this.mq.probe(); }
   closeLocal() { if (this.closedOnce) return; this.closedOnce = true; this.open = false; this.emit('close'); }

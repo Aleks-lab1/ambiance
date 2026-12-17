@@ -63,25 +63,39 @@ function envoyer(room, s, api) {
   if (!api || !api.flux) return;
   const w = s.world, f = s.flux;
   const teles = api.teles ? api.teles() : [];
-  const dest = room.tvHost ? teles : teles.concat(activePids(room));
+  const dest = (room.tvHost ? teles : teles.concat(activePids(room))).filter((pid) => !api.distant || api.distant(pid));
   if (!dest.length) return;
-  const d = w.t - f.d >= FLUX.direct - 1e-6, r = w.t - f.r >= FLUX.relais - 1e-6;
+  let nbRelais = 0;
+  for (const pid of dest) if (api.rapide && !api.rapide(pid)) nbRelais++;
+  const pasRelais = nbRelais >= 2 ? 1 / 7 : FLUX.relais;
+  const d = w.t - f.d >= FLUX.direct - 1e-6, r = w.t - f.r >= pasRelais - 1e-6;
   if (!d && !r) return;
   if (d) f.d = w.t;
   if (r) f.r = w.t;
   let pos = null, plein = null;
   for (const pid of dest) {
-    if (!((api.rapide ? api.rapide(pid) : true) ? d : r)) continue;
+    const rapide = api.rapide ? api.rapide(pid) : true;
+    if (!(rapide ? d : r)) continue;
     const vu = s.envoye[pid];
+    let deltaRelais = null;
     if (vu !== w.jv && api.sendTo) {
       const ch = vu == null || vu < 0 ? null : changements(w, vu);
-      if (ch == null) { if (!plein) plein = carteEntiere(w); api.sendTo(pid, { t: 'cq-g', gid: s.gid, W: w.W, H: w.H, b: w.jv, full: plein }); }
-      else api.sendTo(pid, { t: 'cq-g', gid: s.gid, a: vu, b: w.jv, d: ch });
-      s.envoye[pid] = w.jv;
+      if (ch == null) {
+        if (!plein) plein = carteEntiere(w);
+        api.sendTo(pid, { t: 'cq-g', gid: s.gid, W: w.W, H: w.H, b: w.jv, full: plein });
+        s.envoye[pid] = w.jv;
+      } else if (!rapide && ch.length <= 2000) {
+        // Sur le relais MQTT, sendTo et flux passent par la même connexion : on regroupe le delta dans cq-w (1 paquet au lieu de 2).
+        deltaRelais = { a: vu, b: w.jv, d: ch };
+      } else {
+        api.sendTo(pid, { t: 'cq-g', gid: s.gid, a: vu, b: w.jv, d: ch });
+        s.envoye[pid] = w.jv;
+      }
     }
     if (!pos) pos = { t: Math.round(w.t * 1000) / 1000, v: w.jv, e: positions(w) };
     f.q++;
-    api.flux(pid, { t: 'cq-w', gid: s.gid, q: f.q, m: pos });
+    const pkt = deltaRelais ? { t: 'cq-w', gid: s.gid, q: f.q, m: pos, g: deltaRelais } : { t: 'cq-w', gid: s.gid, q: f.q, m: pos };
+    if (api.flux(pid, pkt) !== false && deltaRelais) s.envoye[pid] = w.jv;
   }
 }
 
@@ -275,7 +289,7 @@ export const conqueteOnline = {
       const cle = `${x},${y}`;
       if (cle === lastSent && !vite) return;
       const t = performance.now();
-      const ecart = g.rapide && g.rapide() ? 30 : 70;
+      const ecart = g.rapide && g.rapide() ? 30 : 90;
       if (!vite && t - sentAt < ecart) { if (!sendT) sendT = setTimeout(() => { sendT = null; envoyer(true); }, ecart - (t - sentAt)); return; }
       clearTimeout(sendT); sendT = null;
       sentAt = t; lastSent = cle;
@@ -435,6 +449,7 @@ export const conqueteOnline = {
         if (g.partieLocale && g.partieLocale()) return; // l'hôte lit sa partie directement
         if (msg.t === 'cq-g') { if (distante.recevoir(msg) === 'sync') demanderCarte(); return; }
         if (msg.t === 'cq-w' && msg.m) {
+          if (msg.g && distante.recevoir(msg.g) === 'sync') demanderCarte();
           distante.positions(msg.m, performance.now() / 1000);
           // Des cases changées n'arrivent pas : on redemande toute la carte.
           if (msg.m.v > distante.version) { if (!retard) retard = performance.now(); else if (performance.now() - retard > 1500) { retard = 0; demanderCarte(); } }
@@ -580,7 +595,7 @@ export const conqueteOnline = {
       onMessage(msg) {
         if (!msg || !v || msg.gid !== v.gid || v.world) return;
         if (msg.t === 'cq-g') distante.recevoir(msg);
-        else if (msg.t === 'cq-w' && msg.m) distante.positions(msg.m, performance.now() / 1000);
+        else if (msg.t === 'cq-w' && msg.m) { if (msg.g) distante.recevoir(msg.g); distante.positions(msg.m, performance.now() / 1000); }
       },
       destroy() { cancelAnimationFrame(raf); clearTimeout(sayT); if (ro) ro.disconnect(); if (titresUi) titresUi.destroy(); carte.destroy(); },
     };

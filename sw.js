@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = 'b87cb8475c';
+const VERSION = '5e1d1ea9fa';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-36f89d7025';
@@ -27,7 +27,7 @@ const ASSETS = {
   "./js/canvas.js": "1f2250f9b192dca1",
   "./js/common.js": "4275e6929e28256e",
   "./js/config.js": "fcb0ef8f5fb2c6c0",
-  "./js/conquete-art.js": "1123512d43db3cb1",
+  "./js/conquete-art.js": "62c0aa4118efa267",
   "./js/conquete-core.js": "c0a0d57ca86b35a6",
   "./js/css.js": "4a246cfe212ebe24",
   "./js/data/action.js": "d902c2ef673ac572",
@@ -115,10 +115,10 @@ const ASSETS = {
   "./js/online/bonmot.js": "47fd3fb5e5652bab",
   "./js/online/cartes.js": "1636a2c7bbbc61d1",
   "./js/online/catalogue.js": "2bc2e459fec94d94",
-  "./js/online/conquete.js": "26fc43b5b140b927",
+  "./js/online/conquete.js": "4fcc96b0a229a5c6",
   "./js/online/course.js": "8e9da46d0a16c507",
   "./js/online/dessin.js": "4c312c7c2cffed13",
-  "./js/online/diep.js": "37a55984be426e93",
+  "./js/online/diep.js": "4b6c0e7efbd76d3a",
   "./js/online/equipes.js": "adc470f3e69b5745",
   "./js/online/foule.js": "55a2618ff633a7db",
   "./js/online/games.js": "96cebe3834e60b9d",
@@ -136,11 +136,11 @@ const ASSETS = {
   "./js/online/plateau.js": "76eb8d64cfee8721",
   "./js/online/raccourcis.js": "e5419edfbee9c40e",
   "./js/online/race.js": "1fb17043ad43a797",
-  "./js/online/radeaux.js": "7b8a83a76e82f019",
-  "./js/online/relay.js": "a3c4d0cab5f9f189",
-  "./js/online/room.js": "d65845f057a03299",
+  "./js/online/radeaux.js": "96d9922ffb36cb97",
+  "./js/online/relay.js": "04351efd95fef397",
+  "./js/online/room.js": "6eeba5cb0041723c",
   "./js/online/save.js": "9895c36e88684304",
-  "./js/online/slither.js": "85d98bb9cee9e343",
+  "./js/online/slither.js": "aa06671028bc8f0f",
   "./js/online/soiree.js": "4b158b97ef6495e2",
   "./js/online/souris.js": "96e9ad5a53abbe3c",
   "./js/online/telephone.js": "e6b65841117932de",
@@ -183,7 +183,7 @@ const ASSETS = {
   "./js/radeau/rendu.js": "c7df104049602f6f",
   "./js/radeau/transport.js": "878ec3322a1b9f65",
   "./js/radeau/ui.js": "f4a8407368080620",
-  "./js/radeaux-art.js": "ce598e32d1b487ef",
+  "./js/radeaux-art.js": "2e2397e426b6d968",
   "./js/radeaux-core.js": "9bf67a82dabc2f8c",
   "./js/rangees.js": "b3d9a719ba6c3f34",
   "./js/secousse.js": "47fb8bf7a214b127",

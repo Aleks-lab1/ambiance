@@ -96,9 +96,13 @@ function envoyerFlux(room, s, api) {
   if (!api || !api.flux) return;
   const w = s.world, f = s.flux || (s.flux = { d: -1e9, r: -1e9, q: 0 });
   const teles = api.teles ? api.teles() : [];
-  const joueurs = room.tvHost ? [] : activePids(room);
+  const joueurs = (room.tvHost ? [] : activePids(room)).filter((pid) => !api.distant || api.distant(pid));
   if (!teles.length && !joueurs.length) return;
-  const d = w.t - f.d >= FLUX.direct - 1e-6, r = w.t - f.r >= FLUX.relais - 1e-6;
+  let nbRelais = 0;
+  for (const pid of teles) if (api.rapide && !api.rapide(pid)) nbRelais++;
+  for (const pid of joueurs) if (api.rapide && !api.rapide(pid)) nbRelais++;
+  const pasRelais = nbRelais >= 2 ? 1 / 7 : FLUX.relais;
+  const d = w.t - f.d >= FLUX.direct - 1e-6, r = w.t - f.r >= pasRelais - 1e-6;
   if (!d && !r) return;
   if (d) f.d = w.t;
   if (r) f.r = w.t;
@@ -221,11 +225,17 @@ export const radeauxOnline = {
         change = true;
       }
     }
-    // Jauges : envoyées au téléphone de chaque joueur quand elles changent (par douzièmes, et « bloqué »).
+    // Jauges : envoyées en TV Mode (les téléphones n'y reçoivent pas rdx-w) ; en Online, la jauge est déjà dans rdx-w
+    // (et lue directement chez l'hôte), on n'envoie rdx séparément que lors d'un passage à « bloqué ».
     if (api && api.sendTo) {
       for (const l of w.lanes) for (const j of l.joueurs) {
         const q = Math.round(j.rouge * 12) + (j.bloque ? 100 : 0);
-        if (s.jauge[j.pid] !== q) { s.jauge[j.pid] = q; api.sendTo(j.pid, { t: 'rdx', gid: s.gid, j: Math.round(j.rouge * 12) / 12, b: j.bloque ? 1 : 0 }); }
+        const prev = s.jauge[j.pid];
+        if (prev !== q) {
+          s.jauge[j.pid] = q;
+          const bloqueChange = (prev >= 100) !== j.bloque;
+          if (room.tvHost || bloqueChange) api.sendTo(j.pid, { t: 'rdx', gid: s.gid, j: Math.round(j.rouge * 12) / 12, b: j.bloque ? 1 : 0 });
+        }
       }
     }
     if (s.phase === 'ready' && w.t >= s.until) {
@@ -315,9 +325,9 @@ export const radeauxOnline = {
       const cle = `${x},${p ? 1 : 0},${n}`;
       if (cle === lastSent && !vite) return;
       const t = performance.now();
-      // Glisse : au plus ~40 envois par seconde en direct (canal rapide), ~14 par le relais (serveurs publics) ;
+      // Glisse : au plus ~40 envois par seconde en direct (canal rapide), ~11 par le relais (serveurs publics) ;
       // un appui ou un relâcher part toujours tout de suite.
-      const ecart = g.rapide && g.rapide() ? 25 : 70;
+      const ecart = g.rapide && g.rapide() ? 25 : 90;
       if (!vite && t - sentAt < ecart) { if (!sendT) sendT = setTimeout(() => { sendT = null; envoyer(true); }, ecart - (t - sentAt)); return; }
       clearTimeout(sendT); sendT = null;
       sentAt = t; lastSent = cle;
@@ -444,7 +454,19 @@ export const radeauxOnline = {
         if (spectCv.isConnected && spectCv.clientWidth) pisteS.draw(w, info, dt);
       }
       hudCourse(w, l);
-      if (view.me) sonsCourse(w, k);
+      if (view.me) {
+        sonsCourse(w, k);
+        if (l && !l.bref && l.joueurs) {
+          const jh = l.joueurs.find((x2) => x2.hippo === view.me.hippo);
+          if (jh) {
+            const nj = Math.round(jh.rouge * 12) / 12, nb = !!jh.bloque;
+            if (nj !== jauge || nb !== bloque) {
+              if (nb && !bloque) buzz([60, 40, 60]);
+              jauge = nj; bloque = nb; peindreJauge();
+            }
+          }
+        }
+      }
       vu.t = w.t; vu.s = l ? l.s : null; vu.images++;
     };
     raf = requestAnimationFrame(boucle);
