@@ -7,6 +7,7 @@ import { lirePerso } from '../perso.js';
 import { slitherOnline } from '../online/slither.js';
 import { tailleTxt, REGLAGES } from '../slither-core.js';
 import { creerMenuSlither } from '../slither-menu.js';
+import { rangeeSouris } from '../online/souris.js';
 
 const mod = slitherOnline;
 
@@ -38,7 +39,7 @@ export function start(ctx) {
     };
     const ouvrirOptions = () => modal({
       title: '⚙️ Options',
-      content: mod.settingsForm(opts, (patch) => { Object.assign(opts, patch); save(); }),
+      content: h('div', { class: 'col' }, mod.settingsForm(opts, (patch) => { Object.assign(opts, patch); save(); }), rangeeSouris()),
       actions: [{ label: 'Fermer', cls: 'btn-primary' }],
     });
     const menu = creerMenuSlither({

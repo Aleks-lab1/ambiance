@@ -26,7 +26,7 @@ async function mp(modPath, exportName, settings = {}, n = 3, ctxOpts = {}) {
     const st = { ...G.defaults, ...settings };
     const wrap = h('div', { style: { display: 'grid', gridTemplateColumns: `repeat(${n}, 1fr)`, gap: '8px', padding: '8px' } });
     document.getElementById('app').replaceChildren(wrap);
-    const H = { G, room, s: null, views: {}, log: [], flux: {}, fluxDernier: {} };
+    const H = { G, room, s: null, views: {}, log: [], flux: {}, fluxDernier: {}, menus: {} };
     window.__h = H;
     const pending = {};
     // Vue copiée comme par le réseau (JSON), aussi chez l'hôte (copyView de room.js) : un écran qui compare avec la vue
@@ -59,6 +59,7 @@ async function mp(modPath, exportName, settings = {}, n = 3, ctxOpts = {}) {
       const g = {
         me: pid, isHost: pid === 'A', now: () => Date.now(), nameOf: (p) => names[p] || '?', hostBar: () => h('div', { class: 'hostbar' }, 'HOSTBAR'),
         partieLocale: pid === 'A' ? () => H.s : () => null, // A fait tourner la partie (comme l'hôte de room.js)
+        menu: () => { H.menus[pid] = (H.menus[pid] || 0) + 1; }, // menu de la partie (bouton « ⋯ », Échap) : compté par joueur
         send: (a) => {
           if (a.type === 'lobby:end' || a.type === 'lobby:restart') return;
           let ok = false;

@@ -78,6 +78,7 @@ export const GAMES = [
       '<b>49 classes complètes :</b> évolue aux niveaux 15, 30 et 45 sur toutes les branches (Twin, Sniper, Machine Gun, Flank Guard, Smasher — Overlord, Penta Shot, Booster, Annihilator, Factory, Necromancer, Stalker, Predator, Glider…) + classes spéciales en Sandbox.',
       '<b>10 modes :</b> FFA, 2 Teams, 4 Teams, Domination (touche H pour piloter un Dominator allié), Tag, Maze, Survival, Sandbox (K niveau, \\ classe, ; God Mode, O reset), Mothership et Breakout.',
       '<b>Arène vivante :</b> grandes cartes (10 000 × 10 000), Pentagon Nest (Alpha Pentagons & Crashers roses), Polygones verts rares, Arena Closers de fin de partie, formules exactes Diep.io, et des bots qui réagissent au langage du canon (faire « non », tourner sur soi-même pour faire équipe… ou trahir !).',
+      '<b>Sur ordinateur :</b> Échap ouvre le menu de la partie, F passe en plein écran, M coupe ou remet les sons (M tenue + un chiffre met l\'amélioration en file d\'attente, sans toucher au son).',
     ],
     load: () => import('./diep.js'),
   },
@@ -91,6 +92,7 @@ export const GAMES = [
       '<b>En TV Mode :</b> la télé affiche toute la nappe en grand, les téléphones servent de manettes.',
       'Mange les gouttes de sauces, mini-frites, tomates, fromage, olives et les <b>gourmandises dorées fuyardes</b> (à chasser en boost !). <b>Maintiens Boost</b> pour foncer : les petites saucisses boostent plus vite et braquent plus serré, alors que les grosses consomment plus et sèment de plus grosses miettes.',
       'La nappe n\'a <b>aucun bord mortel</b> : traverse un bord pour ressortir de l\'autre côté ! Passer sur ton propre corps est sans danger.',
+      '<b>Sur ordinateur :</b> Échap ouvre le menu de la partie, F passe en plein écran, M coupe ou remet les sons. La sensibilité de la souris (douce, normale ou vive) se règle dans les Options ou dans les Réglages de l\'appli.',
       '<b>Fais foncer les autres dans ton corps</b> (ou encercle les plus petites !) pour les faire exploser en un festin temporaire. En tête-à-tête, celui qui <b>booste</b> l\'emporte sur une saucisse sans boost ; à boost égal, la <b>grosse saucisse élimine la petite</b>.',
       'Mode <b>sans limite</b> par défaut (15 bots de tailles variées sur la nappe ; touche le drapeau pour terminer et voir le podium). Objectif de taille, chrono et nombre de bots réglables.',
     ],
@@ -107,6 +109,7 @@ export const GAMES = [
       'Reviens dans ta zone : la boucle se ferme, et <b>tout ce qu\'elle entoure devient à toi</b>, même le terrain des autres.',
       '<b>Si un autre marche sur ta traînée, tu perds</b> : ton terrain disparaît et tu repars 3 secondes plus tard d\'une petite zone neuve. Repasser sur ta propre traînée ne fait rien. Corps contre corps, on se pousse.',
       'Le premier à <b>40 % de la carte</b> gagne (réglable). Le chef peut aussi mettre une limite de temps (le plus grand terrain gagne) et ajouter des <b>bots</b>. Podium : 3, 2 et 1 points aux trois premiers.',
+      '<b>Sur ordinateur :</b> flèches ou ZQSD pour avancer ; Échap ouvre le menu de la partie, F passe en plein écran, M coupe ou remet les sons.',
     ],
     onlineOnly: true, // n'existe qu'en ligne : pas dans « Local » (en ligne sans télé, ou en TV Mode)
     load: () => import('./enligne.js').then((m) => m.launcher('conquete', { tv: 'aussi' })),

@@ -16,8 +16,11 @@
 // Joystick en 2D (La conquête) : option `deuxD: true` + `onXY(x, y)` (-1…1 sur chaque axe, y vers le bas) ; la boule va
 // dans toutes les directions, clavier : flèches, ZQSD ou WASD. Sans `bouton` (null), le joystick a tout l'écran (il
 // apparaît sous le pouce, au repos en bas à gauche couché, en bas au milieu debout). `libre: true` : debout ou couché, pas de « Tourne ton téléphone ».
+// `raccourcis: true` (Slither.io, La conquête) : sur ordinateur, Échap ouvre le menu de la partie, F = plein écran, M = sons
+// (js/online/raccourcis.js) ; le bouton « ⋯ » dit « Échap ».
 import { h, setText } from '../ui.js';
 import { buzz } from '../sfx.js';
+import { raccourcisPC } from './raccourcis.js';
 
 const ZONE_MORTE = 0.06; // part de la course de la boule sans effet, au milieu (petite : le joystick apparaît sous le pouce)
 // Réponse progressive : juste après la zone morte, l'animal glisse déjà un peu (MINI), puis de plus en plus vite
@@ -39,7 +42,7 @@ export function manette(g, o) {
     h('span', { class: 'mt-touches', 'aria-hidden': 'true' }, h('kbd', null, 'Espace')));
   const droite = h('div', { class: 'mt-droite' + (sansBouton ? ' hidden' : ''), role: 'button', 'aria-label': sansBouton ? 'Bouton' : o.bouton.aria || o.bouton.texte }, bouton);
   const infos = h('div', { class: 'mt-infos' });
-  const menu = h('button', { class: 'mt-rond mt-menu', 'aria-label': 'Menu de la partie', onclick: () => { relacher(); if (g.menu) g.menu(); } }, '⋯');
+  const menu = h('button', { class: 'mt-rond mt-menu', 'aria-label': o.raccourcis ? 'Menu de la partie (Échap)' : 'Menu de la partie', title: o.raccourcis ? 'Menu de la partie (Échap)' : null, onclick: () => { relacher(); if (g.menu) g.menu(); } }, '⋯');
   const plein = h('button', { class: 'mt-rond mt-plein hidden', 'aria-label': 'Plein écran', onclick: () => pleinEcran(true) }, '⛶');
   const centre = h('div', { class: 'mt-centre hidden' });
   const msg = h('div', { class: 'mt-msg hidden', role: 'status' });
@@ -202,6 +205,8 @@ export function manette(g, o) {
   }
   document.addEventListener('keydown', onKey);
   document.addEventListener('keyup', onKey);
+  // Échap (menu), F (plein écran), M (sons) : seulement quand la manette est à l'écran. `relacher()` avant le menu, comme le bouton « ⋯ ».
+  const raccourcis = o.raccourcis ? raccourcisPC({ menu: () => { relacher(); if (g.menu) g.menu(); } }, { actif: () => montre && !ferme }) : null;
   const perdu = () => relacher();
   window.addEventListener('blur', perdu);
   const cachee = () => { if (document.visibilityState !== 'visible') relacher(); };
@@ -288,6 +293,7 @@ export function manette(g, o) {
       clearTimeout(msgT); if (image) cancelAnimationFrame(image);
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('keyup', onKey);
+      if (raccourcis) raccourcis.destroy();
       window.removeEventListener('blur', perdu);
       document.removeEventListener('visibilitychange', cachee);
       document.removeEventListener('fullscreenchange', surPlein);

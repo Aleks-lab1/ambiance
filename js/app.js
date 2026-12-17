@@ -11,6 +11,7 @@ import { pushRecent } from './finder.js';
 import { loadHost, clearHost, loadSeat, clearSeat, resumeText } from './online/save.js';
 import { modeScene, pressable, calm } from './modes-art.js';
 import { loadCss } from './css.js';
+import { rangeeSouris } from './online/souris.js';
 
 // Jeu du radeau en 3D (en construction) : page #/radeau, moteur 3D chargé seulement à l'ouverture.
 const RADEAU_META = { id: 'radeau', name: 'Radeau 3D', emoji: '🚢', colors: ['#36a6e5', '#97ce2d'], load: () => import('./radeau/page.js') };
@@ -439,6 +440,7 @@ async function openSettings() {
     themeBtn,
     toggleRow('🍻 Pénalités en gorgées', 'Désactivé : mode sans alcool, les pénalités deviennent des points de gage.', settings.drink, (v) => { settings.drink = v; saveSettings(); }),
     toggleRow('🔊 Sons', null, settings.sound, (v) => { settings.sound = v; saveSettings(); }),
+    rangeeSouris(),
     toggleRow('📳 Vibrations', null, settings.vibrate, (v) => { settings.vibrate = v; saveSettings(); }),
     toggleRow('🔕 Mode sans parler', 'Pour jouer à distance ou en silence : les jeux où il faut parler sont cachés, et 6 jeux se jouent par écrit en ligne.', isSilent(), (v) => { setSilent(v); }),
     toggleRow('🔞 Contenu 18+', 'Débloque les niveaux « Hot » et « Hot++ » des jeux de questions.', settings.adult, async (v, input) => {

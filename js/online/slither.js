@@ -22,6 +22,7 @@ import {
 import { creerArene } from '../slither-art.js';
 import { nettoyerPerso } from '../perso.js';
 import { manette } from './manette.js';
+import { reglageSouris, suivreAngle } from './souris.js';
 
 const READY = 3.2; // compte à rebours (3, 2, 1, Partez !)
 const FIN = 2.6;   // annonce du vainqueur avant podium
@@ -276,12 +277,12 @@ export const slitherOnline = {
     const fond = h('div', { class: 'sl-fond' }, areneBox, h('div', { class: 'sl-coin' }, miniCv, top));
 
     const m = manette(g, {
-      deuxD: true, libre: false, fond,
+      deuxD: true, libre: false, fond, raccourcis: true,
       bouton: { ic: '⚡', texte: 'Boost', aria: 'Boost (maintenir)' },
       aideStick: 'Joystick : glisse le pouce pour tourner la saucisse (ou souris / flèches)',
       peutJouer: () => !!view && view.me >= 0 && view.phase === 'jeu',
       onXY: (vx, vy) => {
-        if (vx || vy) { modeSouris = false; x = vx; y = vy; envoyer(); }
+        if (vx || vy) { modeSouris = false; lisseStop(); x = vx; y = vy; envoyer(); }
       },
       onBouton: (v) => { boostStick = v; majBoost(); },
     });
@@ -290,7 +291,7 @@ export const slitherOnline = {
       tactile: [['👆', 'Glisse le pouce gauche pour tourner ta saucisse'], ['⚡', 'Maintiens Boost à droite pour foncer (ça coûte de la longueur)'],
         ['💥', 'Ta tête contre le corps d\'un autre : tu explose. Fais-les foncer dans toi !']],
       clavier: [['💻', 'La souris guide ta saucisse, clic pour booster'], ['🎮', 'Ou flèches / ZQSD, Espace pour booster'],
-        ['💥', 'Ta tête contre le corps d\'un autre : tu explose. Fais-les foncer dans toi !']],
+        ['💥', 'Ta tête contre le corps d\'un autre : tu explose. Fais-les foncer dans toi !'], ['⚙️', 'Échap menu · F plein écran · M son']],
     });
     m.infos.append(chip, finBtn);
     const endBox = h('div', { class: 'col hidden' });
@@ -341,17 +342,41 @@ export const slitherOnline = {
     };
     const keep = setInterval(() => { if ((x || y || boost) && view && view.phase === 'jeu') envoyer(true); }, 900);
 
+    // Sensibilité « douce » de la souris (réglage de l'appareil, js/online/souris.js) : la direction envoyée tourne au plus
+    // à `vmax` rad/s derrière le curseur, image par image. « Normale » et « vive » : direction envoyée tout de suite.
+    let angCible = 0, angCur = null, lisseRaf = 0, lisseTs = 0;
+    const lisseStop = () => { if (lisseRaf) cancelAnimationFrame(lisseRaf); lisseRaf = 0; lisseTs = 0; angCur = null; };
+    const lisse = (ts) => {
+      lisseRaf = 0;
+      if (detruit || angCur == null) return;
+      const dt = lisseTs ? Math.min(0.1, Math.max(0, (ts - lisseTs) / 1000)) : 1 / 60;
+      lisseTs = ts;
+      angCur = suivreAngle(angCur, angCible, reglageSouris().vmax, dt);
+      x = Math.round(Math.cos(angCur) * 1000) / 1000;
+      y = Math.round(Math.sin(angCur) * 1000) / 1000;
+      envoyer();
+      if (angCur !== angCible) lisseRaf = requestAnimationFrame(lisse); else lisseTs = 0;
+    };
+
     // Commande à la souris sur ordinateur (en Online / Local où on voit sa saucisse au centre).
     const surSourisMove = (e) => {
       if (e.pointerType !== 'mouse' || !view || view.tele || view.phase !== 'jeu') return;
       const r = m.el.getBoundingClientRect();
       const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
       const d = Math.hypot(dx, dy);
-      if (d < 10) return;
+      const sens = reglageSouris();
+      if (d < sens.zone) return;
       modeSouris = true;
-      x = Math.round((dx / d) * 1000) / 1000;
-      y = Math.round((dy / d) * 1000) / 1000;
-      envoyer();
+      if (sens.vmax === Infinity) {
+        lisseStop();
+        x = Math.round((dx / d) * 1000) / 1000;
+        y = Math.round((dy / d) * 1000) / 1000;
+        envoyer();
+        return;
+      }
+      angCible = Math.atan2(dy, dx);
+      if (angCur == null) angCur = x || y ? Math.atan2(y, x) : angCible;
+      if (!lisseRaf) lisseRaf = requestAnimationFrame(lisse);
     };
     const surSourisDown = (e) => {
       if (e.pointerType !== 'mouse' || e.button !== 0 || !view || view.tele || view.phase !== 'jeu') return;
@@ -558,7 +583,7 @@ export const slitherOnline = {
       },
       destroy() {
         detruit = true;
-        clearInterval(keep); clearTimeout(sendT); cancelAnimationFrame(raf);
+        clearInterval(keep); clearTimeout(sendT); cancelAnimationFrame(raf); lisseStop();
         m.el.removeEventListener('pointermove', surSourisMove);
         m.el.removeEventListener('pointerdown', surSourisDown, true);
         window.removeEventListener('pointerup', surSourisUp);

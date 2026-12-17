@@ -18,6 +18,7 @@ import {
 import { aideDebut, surOrdinateur } from './aide.js';
 import { get, set } from '../store.js';
 import { creerRenduDiep, dessinerMiniCarte, dessinerApercuChar, diepSfx } from '../diep-art.js';
+import { raccourcisPC } from './raccourcis.js';
 
 const PAS = REGLAGES.pas;
 const FLUX = { direct: 1 / 20, relais: 1 / 10 };
@@ -291,7 +292,7 @@ export const diepOnline = {
     const respOverlay = h('div', { class: 'dp-respawn hidden' });
     const sbBar = h('div', { class: 'dp-sb hidden' });
     const domBtn = h('button', { class: 'dp-btn-pill dp-dom-btn hidden', onclick: () => g.send({ type: 'dom' }) }, '🛡️ Dominator (H)');
-    const menuBtn = h('button', { class: 'mt-rond', 'aria-label': 'Menu de la partie', onclick: () => { if (g.menu) g.menu(); } }, '⋯');
+    const menuBtn = h('button', { class: 'mt-rond', 'aria-label': 'Menu de la partie (Échap)', title: 'Menu de la partie (Échap)', onclick: () => { if (g.menu) g.menu(); } }, '⋯');
     const finBtn = h('button', { class: 'mt-rond dp-fin hidden', 'aria-label': 'Terminer la partie', title: 'Terminer la partie', onclick: () => g.send({ type: 'stop' }) }, '🏁');
     const pleinBtn = h('button', { class: 'mt-rond dp-plein', 'aria-label': 'Plein écran', onclick: () => { if (g.pleinEcran) g.pleinEcran(); } }, '⛶');
 
@@ -343,7 +344,7 @@ export const diepOnline = {
     const aide = aideDebut(jeuWrap, 'diep', {
       tactile: [['🕹️', 'Pouce gauche : te déplacer'], ['🎯', 'Pouce droit : viser et tirer'], ['📈', 'En bas à gauche : « Visée » et « Stats auto »']],
       clavier: [['💻', 'ZQSD ou flèches pour bouger, souris pour viser, clic pour tirer'], ['🔢', 'Touches 1 à 8 : améliorer tes stats'],
-        ['🎮', 'E : tir automatique · V : visée assistée · B : stats auto · clic droit : Repel / Zoom']],
+        ['🎮', 'E : tir automatique · V : visée assistée · B : stats auto · clic droit : Repel / Zoom'], ['⚙️', 'Échap menu · F plein écran · M son']],
     });
 
     const rendu = creerRenduDiep(areneBox);
@@ -522,6 +523,8 @@ export const diepOnline = {
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    // Échap (menu de la partie), F (plein écran), M (sons ; M tenue + chiffre reste « mettre en file », voir raccourcis.js).
+    const raccourcis = raccourcisPC(g, { actif: () => !fini });
     jeuWrap.addEventListener('pointermove', onMouseMove);
     jeuWrap.addEventListener('pointerdown', onMouseDown);
     window.addEventListener('pointerup', onMouseUp);
@@ -711,6 +714,7 @@ export const diepOnline = {
         cancelAnimationFrame(raf);
         window.removeEventListener('keydown', onKeyDown);
         window.removeEventListener('keyup', onKeyUp);
+        raccourcis.destroy();
         jeuWrap.removeEventListener('pointermove', onMouseMove);
         jeuWrap.removeEventListener('pointerdown', onMouseDown);
         window.removeEventListener('pointerup', onMouseUp);

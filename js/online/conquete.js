@@ -235,7 +235,7 @@ export const conqueteOnline = {
     const top = h('ol', { class: 'cq-top' });
     const fond = h('div', { class: 'cq-fond' }, carteBox, h('div', { class: 'cq-coin' }, miniCv, top));
     const m = manette(g, {
-      deuxD: true, bouton: null, libre: true, fond,
+      deuxD: true, bouton: null, libre: true, fond, raccourcis: true,
       aideStick: 'Joystick : pose le pouce n\'importe où et glisse-le pour avancer (ou flèches du clavier)',
       peutJouer: () => !!view && view.me >= 0 && view.phase === 'jeu',
       onXY: (vx, vy) => { x = vx; y = vy; envoyer(); },
@@ -245,7 +245,7 @@ export const conqueteOnline = {
       tactile: [['👆', 'Pose le pouce n\'importe où et glisse pour avancer'], ['🔁', 'Sors de ta zone, fais une boucle et reviens : tout ce que tu entoures devient à toi'],
         ['✂️', 'Si quelqu\'un marche sur ta traînée, tu perds : reviens vite chez toi']],
       clavier: [['💻', 'Flèches ou ZQSD pour avancer'], ['🔁', 'Sors de ta zone, fais une boucle et reviens : tout ce que tu entoures devient à toi'],
-        ['✂️', 'Si quelqu\'un marche sur ta traînée, tu perds : reviens vite chez toi']],
+        ['✂️', 'Si quelqu\'un marche sur ta traînée, tu perds : reviens vite chez toi'], ['⚙️', 'Échap menu · F plein écran · M son']],
     });
     const mort = ecranMort(m.el, { onRejouer: () => g.send({ type: 'respawn' }) });
     const alerte = alerteDanger(m.el);

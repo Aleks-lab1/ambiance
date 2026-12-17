@@ -10,7 +10,7 @@ export function set(k, v) {
   try { localStorage.setItem(P + k, JSON.stringify(v)); } catch { /* stockage plein ou bloqué */ }
 }
 
-export const settings = Object.assign({ drink: true, sound: true, vibrate: true, adult: false }, get('settings', {}));
+export const settings = Object.assign({ drink: true, sound: true, vibrate: true, adult: false, souris: 'normale' }, get('settings', {}));
 export function saveSettings() { set('settings', settings); }
 
 export function getPlayers() { return get('players', []); }

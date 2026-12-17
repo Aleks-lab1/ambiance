@@ -74,7 +74,8 @@ run(async () => {
   check(couvre && !(await m.at('B').locator('.mt-bouton').isVisible()) && !(await m.at('B').locator('.mt-base').isVisible()), 'manette : sur PC, aucun joystick ni bouton tactile affiché sur la carte');
   for (let k = 0; k < 30 && (await m.state()).phase !== 'jeu'; k++) await W(200);
   await W(500);
-  check(await m.at('B').locator('.aide-debut .aide-ligne').count() === 3 && /Comment jouer/.test(await m.at('B').locator('.aide-debut').innerText()), 'aide du premier lancement : 3 lignes sur la manette dès « Partez ! »', await m.at('B').locator('.aide-debut').count());
+  check(await m.at('B').locator('.aide-debut .aide-ligne').count() === 4 && /Comment jouer/.test(await m.at('B').locator('.aide-debut').innerText()) && /Échap menu · F plein écran · M son/.test(await m.at('B').locator('.aide-debut').innerText()),
+    'aide du premier lancement : 4 lignes sur la manette dès « Partez ! » (dont les raccourcis du clavier)', [await m.at('B').locator('.aide-debut .aide-ligne').count(), await m.at('B').locator('.aide-debut').innerText()]);
   check(/\d+(,\d)? % · \d(er|e)/.test(await m.at('B').locator('.mt-chip').innerText()) && /But : 40 %/.test(await m.at('B').locator('.mt-chip').innerText()), 'pastille : sa part de la carte, son rang, le but', await m.at('B').locator('.mt-chip').innerText());
   check(await m.at('B').locator('.cq-top li').count() === 3 && await m.at('B').locator('.cq-top li.moi').count() === 1, 'classement en haut à droite (sa ligne en couleur)');
   const vA = await M(() => document.querySelector('#v-A .cq-vue').__conquete()), vB = await M(() => document.querySelector('#v-B .cq-vue').__conquete());

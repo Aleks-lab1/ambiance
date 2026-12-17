@@ -468,7 +468,8 @@ export const monJeuOnline = {
   monde sans `niveau` (ancienne sauvegarde) = `normal`, **à l'identique d'avant** (même suite de tirages au hasard : pas
   d'appel de plus dans la branche « normal »). Mesuré par des duels (`unit/slither.test.mjs`) : à nappe égale, expert ≈ 24 %
   plus gros et deux fois moins souvent mangé que normal ; difficile ≈ 11 % plus gros et un tiers de morts en moins.
-  Local : prénom (`getName` / `setName`) + « Jouer », « Jouer en ligne », « Options » (fenêtre),
+  Local : prénom (`getName` / `setName`) + « Jouer », « Jouer en ligne », « Options » (fenêtre ; avec la ligne « Sensibilité de la souris »,
+  voir « Commandes PC »),
   « Mon perso », record ; fin de partie → « Menu ». Salon : **ouvert à la place de la fiche** par `ouvrirFiche` de
   `room.js` (chargé à la demande, `ficheJeton` : refermé ou Retour pendant le chargement = rien ne s'ouvre), boutons
   du chef / vote comme pour Diep.io (`fiche.cls` : `CLS_DIEP`, `CLS_SLITHER`). Styles « Slither.io : menu » de
@@ -957,6 +958,32 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - **Écran de mort commun** (`js/online/mort.js`, lot 1.1, Slither.io et La conquête) : `ecranMort(parent, { onRejouer })` → `{ maj(info | null), visible, destroy }` : pendant les 3 s avant le retour, carte en bas de l'écran (la caméra est centrée sur la saucisse : ne rien poser au milieu) avec le tueur (tête de son personnage), la phrase, 3 chiffres (`dureeTxt`) et « Rejouer tout de suite » (touche Entrée), grisé 0,7 s. Le moteur garde le **bilan de la vie** dans l'entité (`e.bilan` : `par`, `comment`, taille max / cases max, durée, kills / boucles ; `vieT0`, `vieMax`, `vieK0` / `vieP0` remis à chaque réapparition) et `rejouerMaintenant(w, e)` (refusé 0,7 s après la mort, action `{ type: 'respawn' }`). La vue d'un joueur a `v.mort` (seulement mort pendant la partie). La bulle « bad » du même événement est retirée quand la carte est là. Diep.io a déjà sa carte (`.dp-death-card`).
 - **Diep.io sur téléphone et PC : visée assistée et stats auto** (`js/diep-core.js`, `js/online/diep.js`, lot 1.6) : deux petits boutons en bas à gauche (`.dp-opts` : « Visée » et « Stats auto », touches **V** et **B**), réglage gardé dans l'appareil (`diep:opts`) ; **activés au départ sur téléphone** (souris absente), coupés sur ordinateur. Le client dit son choix à l'hôte (`{ type: 'opt', assist, auto }`, renvoyé tant que `v.me.assist` / `v.me.auto` ne suivent pas : nouveau char, reprise) ; l'entité garde `assist` et `autoStats`. **Stats auto** : `buildConseille(classe)` (le build de `BOT_BUILDS` de la classe jouée, sinon tireur ; spike 2-1-7), `statAuto(e)` (le plus en retard sur des poids 5-4-3-3-2-2-1-1, jamais au-delà du maximum de la classe), `appliquerAutoStats(w, e)` appelé à chaque niveau gagné (`gagnerXp`), après une évolution et quand on active le réglage ; jamais pour un bot. **Visée assistée** : `viseeAssistee(w, e, a)` (`ASSIST` : portée 1 100 × champ de vision, cône 0,3 rad + taille de la cible, force 0,7 : la visée est tirée vers la cible, pas verrouillée) ; seulement quand le joueur tire (`fire` ou `autoFire`), pas en Spin ; un char ennemi passe avant une forme ; ignore alliés, chars invisibles ou morts, Closers et Dominators. Chiffres à nous, à régler en jouant. Tests : `unit/diep.test.mjs`, `online/diep.test.cjs`.
 - **Alerte de danger** (`js/online/alerte.js`, lot 1.3, Slither.io et La conquête) : `alerteDanger(parent)` → `{ maj(menace, { de, vue, diff }), niveau(), destroy() }` : bord de l'écran qui rougit (`.al-bord`, niveau 1 = danger proche, niveau 2 = très proche + `buzz` au plus toutes les 1,5 s) et flèche (`.al-fleche`) sur le bord vers la menace si elle est hors de la moitié de la vue ; reste 450 ms après la dernière menace. Le moteur la calcule (`menace(w, k, portée)` de `slither-core.js` : tête plus grosse ou qui booste et fonce vers moi, ou corps ennemi juste devant ; de `conquete-core.js` : adversaire vivant le plus proche de MA traînée, rien sans traînée ; `DANGER = { portee, proche }`) ; le module la lit toutes les 220 ms seulement si le joueur est vivant et en phase `jeu`.
+- **Commandes PC : raccourcis communs et sensibilité de la souris** (`js/online/raccourcis.js`, `js/online/souris.js`, 17 décembre
+  2026, plan jeux .io lot 2.8 ; l'utilisateur a choisi ces deux seulement : **pas** de souris dans La conquête, **pas** de panneau
+  « Touches » permanent). **Raccourcis** : `raccourcisPC(g, { actif })` → `{ destroy() }`, sur ordinateur seulement
+  (`surOrdinateur()`, évalué à chaque touche) : **Échap** = menu de la partie (`g.menu()`, comme le bouton « ⋯ » dont le
+  `title` / `aria-label` dit « (Échap) »), **F** = plein écran / sortie (`basculerPleinEcran` : `goFull` de `room.js` ne marche qu'au
+  doigt), **M** = sons coupés / remis (`settings.sound` + `saveSettings()` + toast « Sons coupés » / « Sons remis »). M se
+  déclenche **au relâchement** et **seulement si aucun chiffre n'a été pressé pendant qu'elle était tenue** : dans Diep.io,
+  M tenue + chiffre = mettre l'amélioration en file (`keys.has('KeyM')`), le son ne bouge pas. Ignorés : champ de texte,
+  Ctrl / Alt / Méta, touche qui se répète, **fenêtre `modal` ouverte** (Échap la ferme elle-même), jeu pas actif. Branchement :
+  option `raccourcis: true` de `manette()` (Slither.io et La conquête, **pas** La course des radeaux : actif seulement quand la manette
+  est à l'écran) et `raccourcisPC(g, { actif: () => !fini })` dans `mount` de `diep.js`. Écoute en **capture sur `window`**. **Piège (trouvé
+  par `online/raccourcis.test.cjs`, Local sur ordinateur)** : le menu s'ouvre **un tour de boucle après la touche** (`differer`,
+  `setTimeout 0`), jamais pendant l'événement : `modal()` pose son écouteur Échap sur `document` pendant qu'on traite la touche, et
+  l'événement n'est pas encore arrivé au document, donc la fenêtre du menu recevait le même Échap et se fermait aussitôt ;
+  une microtâche ne suffit pas (elle passe avant le document). En plein écran, le **premier Échap est pris par le navigateur**
+  (il sort du plein écran) : le menu s'ouvre au suivant. Découvrabilité sans panneau : `title` du « ⋯ », ligne « Échap menu · F plein
+  écran · M son » dans l'aide du premier lancement des trois jeux, ligne « Sur ordinateur » dans leurs règles (`js/games/index.js`).
+  **Sensibilité de la souris** (Slither.io seulement : Diep.io vise exactement le curseur) : réglage **de l'appareil** `settings.souris`
+  = `'douce' | 'normale' | 'vive'` (défaut `'normale'` = comportement d'avant, zone morte 10 px, direction envoyée tout de suite ;
+  valeur inconnue = normale), table `SOURIS` de `souris.js` : douce `{ zone: 36 px, vmax: 4 rad/s }`, normale `{ 10, ∞ }`, vive
+  `{ 4, ∞ }` (chiffres à retoucher en jouant) ; en « douce », `surSourisMove` (`slither.js`) fixe un angle cible et une boucle
+  `requestAnimationFrame` fait tourner la direction envoyée (`suivreAngle`, plus court chemin, plafonné par `vmax`) jusqu'à la cible ;
+  joystick ou flèches reprennent la main (`lisseStop`). Ligne `rangeeSouris()` dans **Réglages de l'appli** (sous « Sons ») et dans
+  les **Options de Slither.io en Local** (pas dans `settingsForm` du salon : réglage personnel). Tests : `unit/raccourcis.test.mjs`
+  (logique sans navigateur), `online/raccourcis.test.cjs` (les 3 jeux avec `mp.cjs`, le simulateur donne maintenant `g.menu` compté
+  dans `H.menus`, Local sur ordinateur avec la vraie fenêtre de confirmation, téléphone sans raccourci, ligne de réglage).
 - **Règle d'or en ligne** : `update` est appelé à chaque changement (un autre joueur qui valide…). Un élément animé ou qu'on manipule
   (liste, plateau, cartes) doit **rester le même** d'un `update` à l'autre : ne remplacer que les textes autour, et n'animer que ce qui est
   nouveau (comparer avec l'état affiché, ex. `shown` du 4 en ligne, `lastKey`). Sinon l'animation repart ou le glissement en cours est coupé.
@@ -1284,7 +1311,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   **Joystick en 2D sans bouton** (La conquête) : `deuxD: true` + `onXY(x, y)` (la boule va dans toutes les directions,
   flèches haut / bas et W / S du clavier en plus, touches écrites en croix à droite du joystick), `bouton: null` (pas de
   moitié droite : le joystick a tout l'écran ; au repos en bas à gauche couché, en bas au milieu debout), `libre: true`
-  (debout ou couché : ni verrou en paysage, ni « Tourne ton téléphone »).
+  (debout ou couché : ni verrou en paysage, ni « Tourne ton téléphone »). **`raccourcis: true`** : Échap / F / M sur ordinateur
+  (voir « Commandes PC »).
 - Dans `Host`, ne pas confondre `this.self` (joueur de l'appareil, `null` pour la télé) et `room.host` (le chef).
 - La télé se connecte comme un joueur (`Client`, `hello` avec `tv: true`) mais l'hôte la range à part (`Host.tvs`) : **elle n'est
   pas un joueur** (ni dans `room.players`, ni dans les scores), ses actions sont ignorées. Elle reçoit `viewForTv()` :
@@ -1779,6 +1807,10 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   podium ; téléphones : bouton, faux départ, compteur, arrivée).
 - `tests/unit/diep.test.mjs` : Diep.io (49 classes de l'arbre + 5 Sandbox, courbe XP, dégâts/vitesse/cadence authentiques,
   collision au contact sur les formes, évolutions Smasher/Spike/Predator, 10 modes, bots sociaux, snapshot réseau).
+- `tests/online/raccourcis.test.cjs` + `tests/unit/raccourcis.test.mjs` : commandes PC (Échap, F, M dans Slither.io, La conquête et
+  Diep.io ; M tenue + chiffre de Diep.io ; fenêtre ouverte ; Local sur ordinateur avec la vraie fenêtre « Quitter la partie en cours ? » ;
+  téléphone sans raccourci ; sensibilité de la souris douce / normale / vive ; ligne de réglage dans Réglages et Options). Le plein
+  écran est un faux (compteur) : `requestFullscreen` réel refusé hors geste.
 - `tests/online/bonmot.test.cjs` : Le Bon Mot en ligne (saisie dans le cadre vue en direct, au début / à la fin / n'importe où /
   mélangé, mot refusé −3 s, tampon, BOUM, cœur brisé, temps qui raccourcit, thèmes, chaîne, seul, podium).
 - `tests/demo/` : pages de test avec faux joueurs (hors tests automatiques, voir `tests/demo/README.md`).
