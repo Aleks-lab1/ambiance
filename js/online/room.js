@@ -224,7 +224,10 @@ class Host {
 
   scheduleSave() {
     if (this.saveT || this.dead) return;
-    this.saveT = setTimeout(() => { this.saveT = null; this.saveNow(); }, 1000);
+    // Jeux en temps réel (frame) : pack(world) + localStorage bloquent le thread principal ; on espace les sauvegardes
+    // automatiques (visibilitychange / pagehide sauvegardent toujours immédiatement si l'hôte quitte l'appli).
+    const delai = this.room.game && this.mod && this.mod.frame ? 15000 : 1000;
+    this.saveT = setTimeout(() => { this.saveT = null; this.saveNow(); }, delai);
   }
 
   saveNow() {
@@ -251,6 +254,7 @@ class Host {
       // hôte n'en reçoit rien : son écran lit l'état lui-même (g.partieLocale()).
       flux: (pid, msg) => this.fluxVers(pid, msg),
       rapide: (pid) => this.rapideVers(pid),       // ce joueur (ou cette télé) est-il en direct (sinon par le relais : flux moins souvent) ?
+      distant: (pid) => !!pid && pid !== this.self, // vrai si cet appareil n'est pas l'hôte local (évite d'envoyer des deltas à soi-même)
       teles: () => Array.from(this.tvs.keys()),     // écrans télé branchés sur le salon (leurs pid, pour flux et rapide)
     };
   }
@@ -284,14 +288,27 @@ class Host {
     conn.on('error', () => { /* */ });
   }
 
-  /** Flux d'un jeu en temps réel vers un joueur ou une télé (pas vers cet appareil). */
+  /** Canal déjà saturé (file WebSocket / chiffrement ou buffer WebRTC) ? Si oui, on saute l'image de flux suivante. */
+  congested(conn) {
+    if (!conn || !conn.open) return true;
+    if (conn.congested) return conn.congested();
+    const dc = conn.dataChannel || conn._dc;
+    return !!(dc && dc.bufferedAmount > 16384);
+  }
+
+  /** Flux d'un jeu en temps réel vers un joueur ou une télé (pas vers cet appareil). Renvoie false si sauté (engorgé). */
   fluxVers(pid, msg) {
-    if (!pid || pid === this.self) return;
+    if (!pid || pid === this.self) return false;
     const main = this.conns.get(pid) || this.tvs.get(pid);
-    if (!main) return;
+    if (!main) return false;
     const f = this.fasts.get(pid);
-    if (f && f.open && !main.relay && main.peer === f.peer) { try { f.send({ t: 'vite', m: msg }); return; } catch { /* */ } }
+    if (f && f.open && !main.relay && main.peer === f.peer) {
+      if (this.congested(f)) return false;
+      try { f.send({ t: 'vite', m: msg }); return true; } catch { /* */ }
+    }
+    if (this.congested(main)) return false;
     this.safeSend(main, msg);
+    return true;
   }
 
   rapideVers(pid) {
@@ -491,7 +508,9 @@ class Host {
       }
     }
     // Pendant un jeu, les minuteurs avancent sans forcément tout renvoyer : on enregistre régulièrement.
-    if (now - (this.lastSave || 0) > (this.room.game ? 4000 : 30000)) this.saveNow();
+    // Jeux en temps réel (frame) : pack(world) + localStorage gèlent la boucle 60 FPS, on espace à 30 s (et immédiat à la mise en veille).
+    const saveEvery = this.room.game && !(this.mod && this.mod.frame) ? 4000 : 30000;
+    if (now - (this.lastSave || 0) > saveEvery) this.saveNow();
   }
 
   /** Même action du même joueur moins de `ms` après la précédente ? (salon : balade, sauts) */
@@ -760,6 +779,11 @@ class Client {
       if (this.welcomed && quiet > 15000 && !this.rt && !waitHost) this.lost();
       // Liaison au serveur de connexion directe perdue : on la rétablit (utile pour passer en direct).
       if (this.peer && this.peer.disconnected && !this.peer.destroyed) { try { this.peer.reconnect(); } catch { /* */ } }
+      // Resté sur le relais (ex. serveur PeerJS lent au départ) : on retente le direct toutes les 30 s sans rien couper.
+      if (this.welcomed && this.conn && this.conn.relay && this.peer && !this.peer.disconnected && !this.peer.destroyed && !this.tries.size) {
+        const now = Date.now();
+        if (now - (this.lastDirectTry || 0) > 30000) { this.lastDirectTry = now; this.tryDirect(); }
+      }
     }, 4000);
     // Retour dans l'appli (téléphone déverrouillé) ou retour du réseau : on vérifie tout de suite la connexion.
     this.onVis = () => {

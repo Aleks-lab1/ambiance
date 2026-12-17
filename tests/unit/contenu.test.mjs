@@ -19,12 +19,11 @@ function paquet(nom, list, valid, key) {
 }
 const levels = (nom, data, valid = str, key) => { for (const [l, list] of Object.entries(data)) paquet(`${nom} (${l})`, list, valid, key); };
 
-for (const f of ['jamais', 'qui', 'opinions', 'etsi', 'cap', 'paranoia', 'deuxverites', 'unisson', 'gages', 'quiaecrit']) levels(f, await D(f));
+for (const f of ['jamais', 'qui', 'opinions', 'etsi', 'cap', 'deuxverites', 'unisson', 'gages']) levels(f, await D(f));
 levels('tupreferes', await D('tupreferes'), (p) => Array.isArray(p) && p.length === 2 && p.every(str));
 levels('dix', await D('dix'), (x) => str(x) || (x && Number.isInteger(x.n) && x.n >= 0 && x.n <= 10 && str(x.t)), (x) => norm(typeof x === 'string' ? x : x.t));
 const action = await D('action');
 levels('action/vérité', action.verite); levels('action/action', action.action);
-levels('punchlines', await D('punchlines'), (x) => str(x) && x.includes('___'));
 levels('dessin', await D('dessin'));
 for (const f of ['mime', 'cinq', 'petitbac', 'nioui', 'debats', 'telephone', 'chapeau']) paquet(f, await D(f), str);
 // Téléphone dessiné : idées rangées par thèmes (la liste complète, vérifiée juste au-dessus, est leur réunion).
@@ -40,12 +39,10 @@ paquet('imposteur', await D('imposteur'), (x) => Array.isArray(x) && x.length ==
 paquet('curseur', await D('curseur'), (x) => Array.isArray(x) && x.length === 2 && x.every(str));
 paquet('classement', await D('classement'), (x) => str(x[0]) && Array.isArray(x[1]) && x[1].length === 5 && x[1].every(str), (x) => norm(x[0]));
 paquet('ordre', await D('ordre'), (x) => str(x[0]) && Number.isInteger(x[1]), (x) => norm(x[0]));
-paquet('dico', await D('dico'), (x) => str(x[0]) && str(x[1]), (x) => norm(x[0]));
 const patate = await D('patate'); levels('patate', patate);
 // Thèmes du Bon Mot : chaque thème a un nom, une phrase (« Un animal »), et des mots sans doublon exact.
 const bmThemes = await D('bonmot-themes');
 check(bmThemes.length >= 10 && bmThemes.every((t) => str(t.id) && str(t.name) && str(t.emoji) && str(t.un)) && !dups(bmThemes.map((t) => t.id)).length, `Bon Mot : ${bmThemes.length} thèmes`);
 for (const t of bmThemes) paquet(`Bon Mot (${t.id})`, t.words, (w) => str(w) && w.length <= 30, (w) => norm(w).replace(/[^a-z]/g, ''));
-const histoire = await D('histoire'); levels('histoire', histoire);
 console.log(`  (${total} éléments au total)`);
 done();

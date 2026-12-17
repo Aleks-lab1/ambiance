@@ -104,10 +104,9 @@ function hippoDessus(ctx, hp, rouge, pas, t) {
   ctx.beginPath(); ctx.ellipse(-0.17, -0.32, 0.22, 0.2, 0, 0, TOUR); ctx.ellipse(0.17, -0.32, 0.22, 0.2, 0, 0, TOUR);
   ctx.fillStyle = fesses; ctx.fill();
   // Corps (dos), en poire
-  const g = ctx.createRadialGradient(-0.1, 0.05, 0.05, 0, 0, 0.5);
-  g.addColorStop(0, tinte(corps, 0.22)); g.addColorStop(1, corps);
-  ctx.beginPath(); ctx.ellipse(0, -0.04, 0.38, 0.4, 0, 0, TOUR); ctx.fillStyle = g; ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, -0.04, 0.38, 0.4, 0, 0, TOUR); ctx.fillStyle = corps; ctx.fill();
   ctx.strokeStyle = tinte(corps, -0.3); ctx.lineWidth = 0.035; ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(-0.08, 0.04, 0.18, 0.2, 0, 0, TOUR); ctx.fillStyle = 'rgba(255,255,255,.16)'; ctx.fill();
   // Bras jusqu'au boudin
   trait(ctx, -0.27, 0.12, -0.3, 0.46, 0.13, corps);
   trait(ctx, 0.27, 0.12, 0.3, 0.46, 0.13, corps);
@@ -434,7 +433,7 @@ export function createPiste(cv, { haut = 0 } = {}) {
     for (const s of e.sillage) s.age += dt;
     while (e.sillage.length && e.sillage[0].age > 1.2) e.sillage.shift();
     // Nuages des pets : des petites boules vertes qui sortent derrière les fesses et s'étalent.
-    const max = lite ? 90 : 240, debit = lite ? 9 : 22;
+    const max = lite ? 70 : 120, debit = lite ? 8 : 16;
     if (!l.boom) {
       l.joueurs.forEach((j, i) => {
         if (!j.pete) return;

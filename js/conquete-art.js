@@ -38,8 +38,8 @@ export function creerCarte(boite) {
   boite.classList.add('cq-carte');
   boite.append(cv, calque);
   const ctx = cv.getContext('2d');
-  let cache = null, cctx = null, cacheSc = 0, cacheW = null, vuJv = -1, vuPlein = -1, vuOwn = null;
-  let largeur = 0, hauteur = 0, dpr = 1, besoinTaille = true, images = 0, lite = false;
+  let cache = null, cctx = null, cacheSc = 0, cacheW = null, vuJv = -1, vuPlein = -1, vuOwn = null, cacheCols = '';
+  let largeur = 0, hauteur = 0, dpr = 1, besoinTaille = true, images = 0, lite = false, cqT = '', cqF = '';
   const cam = { x: 0, y: 0, sc: 0, suit: -1, pret: false };
   const persos = new Map(); // k → { box, svg, perso, nom, cle, vivant, x, y, mv, sens, coul }
   const flashs = []; // cases prises à l'instant : elles s'éclairent { i, t }
@@ -189,23 +189,27 @@ export function creerCarte(boite) {
       ox = -(largeur / sc - Wm) / 2; oy = -(hauteur / sc - Hm) / 2;
       cam.pret = false; cam.suit = -1; cam.sc = sc; cam.x = Wm / 2; cam.y = Hm / 2;
     }
-    const avecCache = !suivre;
-    changements(w, avecCache);
+    const colsKey = couleurs.join(',');
+    if (colsKey !== cacheCols) { cacheCols = colsKey; cacheSc = 0; }
+    changements(w, true);
     const S = sc * dpr;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = COULEURS.dehors; ctx.fillRect(0, 0, cv.width, cv.height);
-    if (avecCache) {
-      if (!cacheSc || Math.abs(cacheSc - S) > 0.01 || cacheW !== w) { refaireCache(w, S); vuOwn = Uint8Array.from(w.own); vuJv = w.jv; vuPlein = w.plein || 0; }
+    // Cache hors-écran sur télé ET sur téléphone : évite de redessiner ~800 hexagones par image (seules les cases
+    // modifiées dans w.jr sont repeintes dans le cache, puis la zone visible est copiée en un seul drawImage).
+    const cs = suivre ? Math.min(22, 3072 / Math.max(Wm, Hm)) : S;
+    if (!cacheSc || Math.abs(cacheSc - cs) > (suivre ? 0.5 : 0.01) || cacheW !== w) {
+      refaireCache(w, cs); vuOwn = Uint8Array.from(w.own); vuJv = w.jv; vuPlein = w.plein || 0;
+    }
+    if (!suivre) {
       ctx.drawImage(cache, Math.round(-ox * S), Math.round(-oy * S));
     } else {
-      // Cases visibles seulement.
-      const r0 = Math.max(0, Math.floor((oy - 1) / 1.5)), r1 = Math.min(w.H - 1, Math.ceil((oy + hauteur / sc) / 1.5));
-      const c0 = Math.max(0, Math.floor(ox / R3) - 1), c1 = Math.min(w.W - 1, Math.ceil((ox + largeur / sc) / R3));
-      ctx.fillStyle = COULEURS.joint;
-      ctx.fillRect(Math.max(0, -ox * S), Math.max(0, -oy * S), Math.min(cv.width, (Wm - ox) * S) - Math.max(0, -ox * S), Math.min(cv.height, (Hm - oy) * S) - Math.max(0, -oy * S));
-      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
-        const i = r * w.W + c;
-        peindre(ctx, w, i, (centreX(c, r) - ox) * S, (centreY(r) - oy) * S, S);
+      const sx0 = Math.max(0, ox * cacheSc), sy0 = Math.max(0, oy * cacheSc);
+      const sx1 = Math.min(cache.width, (ox + largeur / sc) * cacheSc), sy1 = Math.min(cache.height, (oy + hauteur / sc) * cacheSc);
+      if (sx1 > sx0 && sy1 > sy0) {
+        const dx = (sx0 / cacheSc - ox) * S, dy = (sy0 / cacheSc - oy) * S;
+        const dw = ((sx1 - sx0) / cacheSc) * S, dh = ((sy1 - sy0) / cacheSc) * S;
+        ctx.drawImage(cache, sx0, sy0, sx1 - sx0, sy1 - sy0, dx, dy, dw, dh);
       }
     }
     // Cases prises à l'instant : elles s'éclairent puis reprennent leur couleur.
@@ -229,8 +233,10 @@ export function creerCarte(boite) {
       ctx.globalAlpha = 1;
     }
     // Personnage plus grand qu'une case : sur la carte entière (télé), les cases sont petites, il reste bien visible.
-    calque.style.setProperty('--cq-t', `${Math.max(22, sc * 1.95, Math.min(34, sc * 2.8)).toFixed(1)}px`);
-    calque.style.setProperty('--cq-f', `${Math.max(11, Math.min(18, sc * 0.62)).toFixed(1)}px`);
+    const nextT = `${Math.max(22, sc * 1.95, Math.min(34, sc * 2.8)).toFixed(1)}px`;
+    const nextF = `${Math.max(11, Math.min(18, sc * 0.62)).toFixed(1)}px`;
+    if (nextT !== cqT) { cqT = nextT; calque.style.setProperty('--cq-t', cqT); }
+    if (nextF !== cqF) { cqF = nextF; calque.style.setProperty('--cq-f', cqF); }
     placerPersos(w, info, ox, oy, sc, dt);
     images++;
   }

@@ -41,7 +41,7 @@ function caseJeu(g, onclick) {
   const [c1, c2] = gameColors(g.id, g.colors);
   const t = h('button', { class: 'tile rg-t', 'data-id': g.id, style: { '--g1': c1, '--g2': c2 }, onclick: () => onclick(g, t) },
     imageJeu(g),
-    h('div', { class: 'badges' }, g.new ? h('span', { class: 'badge new' }, 'Nouveau') : null, h('span', { class: 'badge' }, '👤 ' + g.players)),
+    h('div', { class: 'badges' }, h('span', { class: 'badge' }, '👤 ' + g.players)),
     h('div', { class: 'name' }, g.name));
   return t;
 }

@@ -62,10 +62,13 @@ function envoyerFlux(room, s, api) {
   if (!api || !api.flux || !s.world) return;
   const w = s.world, f = s.flux;
   const teles = api.teles ? api.teles() : [];
-  const dest = room.tvHost ? teles : teles.concat(activePids(room));
+  const dest = (room.tvHost ? teles : teles.concat(activePids(room))).filter((pid) => !api.distant || api.distant(pid));
   if (!dest.length) return;
+  let nbRelais = 0;
+  for (const pid of dest) if (api.rapide && !api.rapide(pid)) nbRelais++;
+  const pasRelais = nbRelais >= 2 ? 1 / 7 : FLUX.relais;
   const d = w.t - f.d >= FLUX.direct - 1e-6;
-  const r = w.t - f.r >= FLUX.relais - 1e-6;
+  const r = w.t - f.r >= pasRelais - 1e-6;
   if (!d && !r) return;
   if (d) f.d = w.t;
   if (r) f.r = w.t;
