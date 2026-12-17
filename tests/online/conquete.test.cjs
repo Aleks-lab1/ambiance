@@ -14,6 +14,11 @@ const { mp } = require('../lib/mp.cjs');
 const { check, run } = require('../lib/check.cjs');
 
 const W = (ms) => new Promise((r) => setTimeout(r, ms));
+// Une grosse prise de terrain vue par l'hôte (événement « prise » du moteur) : la vue, avec les parts de chacun, est renvoyée.
+const prise = (k) => {
+  const w = (window.__tv || window.__h).s.world;
+  w.ev.push({ n: ++w.evn, k: 'prise', e: k, gain: 30 });
+};
 // Donne `part` de la carte au personnage k (cases libres prises directement dans le monde de l'hôte).
 const donner = ([k, part]) => {
   const w = (window.__tv || window.__h).s.world;
@@ -46,6 +51,18 @@ run(async () => {
   check(/0:0\d/.test(await t.page.locator('.cq-tv-chrono').innerText()), 'télé : le chrono tourne');
   check(await t.fits(), 'télé : tout tient dans l\'écran');
   await t.shot('conquete-jeu');
+  // Lueur sur le leader (lot 2.2) : personne au départ ; Bob prend une grande avance → lui seul ; Alice le dépasse → elle seule.
+  const lueurTv = () => t.get(() => [...document.querySelectorAll('.cq-p.chef .cq-nom')].map((n) => n.textContent.trim()));
+  check((await lueurTv()).length === 0 && await t.page.locator('.cq-p').count() === 5, 'télé : au départ, personne n\'a la lueur', await lueurTv());
+  await t.get(donner, [1, 0.2]); await t.get(prise, 1); await W(500);
+  const l1 = await lueurTv();
+  check(l1.length === 1 && /Bob/.test(l1[0]) && /^(?!.*🤖)/.test(l1[0]), 'télé : Bob a 20 % de la carte, il est le seul à avoir la lueur', l1);
+  await t.shot('conquete-lueur');
+  await t.get(donner, [0, 0.3]); await t.get(prise, 0); await W(500);
+  const l2 = await lueurTv();
+  check(l2.length === 1 && /Alice/.test(l2[0]), 'télé : Alice passe devant (30 % contre 20 %), la lueur passe à Alice', l2);
+  await t.get(donner, [1, 0.28]); await t.get(prise, 1); await W(500);
+  check((await lueurTv()).length === 0, 'télé : Bob revient à 28 % contre 30 % (course serrée), plus de lueur du tout', await lueurTv());
   await t.get(donner, [0, 0.4]);
   await W(400);
   check((await t.get(() => window.__tv.s.phase)) === 'fin' && /Alice conquiert 40 % de la carte/.test(await t.txt()), 'Alice atteint 40 % : elle gagne', await t.txt());
@@ -161,6 +178,15 @@ run(async () => {
   }
   check(!/\p{Extended_Pictographic}/u.test(await m.txt('A') + await m.txt('B')), 'aucun emoji affiché (icônes)', await m.txt('B'));
 
+  // Lueur sur le leader (lot 2.2) : personne au départ ; Alice (30 %, loin devant) l'a chez tous, avec la mini-carte dorée (voir plus bas).
+  const lueurs = (col) => m.at(col).evaluate((c) => [...c.querySelectorAll('.cq-p.chef .cq-nom')].map((n) => n.textContent.trim()));
+  const or = (col) => m.at(col).evaluate((c) => {
+    const cv = c.querySelector('.cq-mini'); if (!cv) return -1;
+    const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] === 255 && d[i + 1] === 201 && d[i + 2] === 40 && d[i + 3] === 255) n++;
+    return n;
+  });
+  check((await lueurs('B')).length === 0 && (await lueurs('A')).length === 0, 'téléphones : au départ, personne n\'a la lueur');
   // Champ de vision : plus sa zone est grande, plus le téléphone voit loin (en douceur).
   const vue0 = await M(() => [document.querySelector('#v-A .cq-vue').__conquete(), document.querySelector('#v-B .cq-vue').__conquete()]);
   await M(donner, [0, 0.3]);
@@ -172,6 +198,19 @@ run(async () => {
     && vueMi.vue > vue0[0].vue && vueMi.vue < vue1[0].vue && Math.abs(vue1[1].vue - vue0[1].vue) < 1,
   'zone agrandie : le champ de vision d\'Alice s\'élargit en douceur, celui de Bob ne change pas',
   { avant: vue0.map((v) => v.vue), milieu: vueMi.vue, apres: vue1.map((v) => v.vue), sc: [vue0[0].carte.sc, vue1[0].carte.sc] });
+
+  await M(prise, 0); await W(900);   // Alice a déjà 30 % (champ de vision ci-dessus)
+  const lA = await lueurs('A'), lB = await lueurs('B'), lC = await lueurs('C');
+  check(lA.length === 1 && /Alice/.test(lA[0]) && lB.length === 1 && /Alice/.test(lB[0]) && lC.length === 1 && /Alice/.test(lC[0]) && await m.at('A').locator('.cq-p.chef.moi').count() === 1 && await m.at('B').locator('.cq-p.chef.moi').count() === 0,
+    'téléphones : Alice (30 %) est le seul leader chez tous, avec la lueur ; « toi » reste sur son propre personnage', [lA, lB, lC]);
+  check((await or('B')) >= 8 && (await or('A')) >= 8, 'mini-carte : le point du leader est entouré d\'or', [await or('A'), await or('B')]);
+  await m.at('B').locator('.cq-p.chef .cq-corps').evaluate((e) => getComputedStyle(e, '::before').opacity).then((o) => check(+o > 0.9, 'la lueur est bien visible (dorée, derrière le personnage)', o));
+  if (process.env.SHOTS) await m.page.screenshot({ path: path.join(__dirname, '..', 'out', 'conquete-telephones-lueur.png') });
+  // Animations réduites : la lueur reste, sans battement.
+  await m.page.emulateMedia({ reducedMotion: 'reduce' }); await W(200);
+  const sansAnim = await m.at('B').locator('.cq-p.chef .cq-corps').evaluate((e) => getComputedStyle(e, '::before').animationName);
+  await m.page.emulateMedia({ reducedMotion: 'no-preference' });
+  check(sansAnim === 'none', 'animations réduites : la lueur ne bat pas', sansAnim);
 
   // Fin : Bob atteint 40 %.
   await M(donner, [1, 0.4]);

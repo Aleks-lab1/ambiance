@@ -123,11 +123,12 @@ export function creerCarte(boite) {
       o = { box, corps, perso: fig, nom, cle, texte: '', vivant: null, x: 0, y: 0, mv: -1, sens: 0, coul: '' };
       persos.set(k, o);
     } else if (o.cle !== cle) { o.cle = cle; o.perso.habiller(perso); }
-    const texte = (p.bot ? '🤖 ' : '') + (p.nom || '?');
+    const texte = (p.chef ? '👑 ' : '') + (p.bot ? '🤖 ' : '') + (p.nom || '?');
     if (texte !== o.texte) { o.texte = texte; setText(o.nom, texte); }
     const c = couleurHex(p.couleur);
     if (c !== o.coul) { o.coul = c; o.nom.style.background = c; }
     o.box.classList.toggle('moi', !!p.moi);
+    o.box.classList.toggle('chef', !!p.chef);   // le leader a une lueur (voir `chef` de conquete-core.js)
     return o;
   }
 
@@ -256,7 +257,11 @@ export function creerCarte(boite) {
     const sx = c.width / largeurMonde(W), sy = c.height / hauteurMonde(H);
     for (const e of w.e) {
       if (!e.vivant) continue;
-      const moi = e.k === info.suivre;
+      const moi = e.k === info.suivre, pi = info.persos[e.k];
+      if (pi && pi.chef) {   // le leader : un anneau d'or autour de son point
+        g.strokeStyle = NOIR; g.lineWidth = 4.5; g.beginPath(); g.arc(e.x * sx, e.y * sy, moi ? 6.5 : 5.2, 0, Math.PI * 2); g.stroke();
+        g.strokeStyle = '#ffc928'; g.lineWidth = 2.4; g.beginPath(); g.arc(e.x * sx, e.y * sy, moi ? 6.5 : 5.2, 0, Math.PI * 2); g.stroke();
+      }
       g.fillStyle = moi ? '#fff' : NOIR; g.strokeStyle = moi ? NOIR : '#fff'; g.lineWidth = 1.5;
       g.beginPath(); g.arc(e.x * sx, e.y * sy, moi ? 4 : 2.6, 0, Math.PI * 2); g.fill(); g.stroke();
     }

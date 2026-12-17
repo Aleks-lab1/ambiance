@@ -18,7 +18,7 @@ import { alerteDanger } from './alerte.js';
 import { podium } from '../podium.js';
 import { activePids, addScore, oups, playerOf, TV_PID, tvSay } from './kit.js';
 import { REGLAGES, BUTS, TEMPS, BOTS_MAX, creerMonde, champVue, casesDe, VUE, ajouterPerso, pas, part, classement, changements, carteEntiere,
-  positions, carteDistante, couleurHex, rejouerMaintenant, menace, NIVEAUX, NIVEAU_DEFAUT } from '../conquete-core.js';
+  positions, carteDistante, couleurHex, rejouerMaintenant, menace, NIVEAUX, NIVEAU_DEFAUT, chef } from '../conquete-core.js';
 import { creerCarte } from '../conquete-art.js';
 import { nettoyerPerso } from '../perso.js';
 import { manette } from './manette.js';
@@ -37,6 +37,8 @@ const tell = (s, pid, text, tone = '') => { if (!pid) return; s.mseq = (s.mseq |
 const ordinal = (n) => (n === 1 ? '1er' : `${n}e`);
 const pctTxt = (p) => `${p < 10 ? p.toFixed(1).replace('.', ',') : Math.round(p)} %`;
 const entiteDe = (s, pid) => (s.world ? s.world.e.find((e) => e.pid === pid) : null);
+/** Le leader (celui qui a la lueur), d'après les parts de la vue : même calcul sur la télé et sur les téléphones. */
+const leaderDe = (v) => chef(v.persos.map((p) => (p.pct || 0) / 100));
 
 function persosDe(room) {
   return activePids(room).map((pid) => {
@@ -370,7 +372,8 @@ export const conqueteOnline = {
         const avant = view;
         view = v;
         info.persos = [];
-        for (const p of v.persos) info.persos[p.k] = { nom: p.nom, perso: p.perso, couleur: p.couleur, bot: p.bot, moi: p.k === v.me };
+        const lead = leaderDe(v);
+        for (const p of v.persos) info.persos[p.k] = { nom: p.nom, perso: p.perso, couleur: p.couleur, bot: p.bot, moi: p.k === v.me, chef: p.k === lead };
         const joue = v.me >= 0 && v.phase !== 'end';
         m.montrer(joue);
         m.el.classList.toggle('cq-en-ligne', !v.tele);
@@ -533,7 +536,8 @@ export const conqueteOnline = {
         const avant = v;
         v = nv;
         info.persos = [];
-        for (const p of v.persos) info.persos[p.k] = { nom: p.nom, perso: p.perso, couleur: p.couleur, bot: p.bot };
+        const lead = leaderDe(v);
+        for (const p of v.persos) info.persos[p.k] = { nom: p.nom, perso: p.perso, couleur: p.couleur, bot: p.bot, chef: p.k === lead };
         main.firstChild.classList.toggle('hidden', v.phase === 'end');
         finEl.classList.toggle('hidden', v.phase !== 'end');
         if (v.phase === 'end') {

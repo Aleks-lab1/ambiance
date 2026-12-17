@@ -1818,6 +1818,17 @@ body:not(.tv-mode) .game-screen .scoreboard { display: grid; grid-template-colum
   font: 800 var(--cq-f)/1.15 var(--font, ui-rounded, system-ui, sans-serif); color: #fff; padding: .12em .55em .14em; border-radius: 999px;
   border: 2px solid #26114f; text-shadow: 0 1px 0 rgba(38, 17, 79, .55); transition: opacity .25s; }
 .cq-p.moi .cq-nom { box-shadow: 0 0 0 2px #fff; }
+/* Le leader (plan jeux .io, lot 2.2) : lueur dorée derrière lui, avec un fin contour sombre (lisible sur un territoire jaune), et son prénom bordé d'or. */
+.cq-corps::before { content: ''; position: absolute; left: 50%; top: 52%; width: 520%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; z-index: -1;
+  pointer-events: none; opacity: 0; transition: opacity .5s;
+  background: radial-gradient(circle, rgba(255, 214, 64, .96) 0, rgba(255, 201, 40, .85) 33%, rgba(255, 201, 40, .55) 48%, rgba(255, 201, 40, .22) 56%,
+    rgba(38, 17, 79, .5) 58%, rgba(38, 17, 79, .5) 60.5%, rgba(38, 17, 79, 0) 63%); }
+.cq-p.chef .cq-corps::before { opacity: 1; animation: cq-lueur 2.6s ease-in-out infinite; }
+.cq-p.chef .cq-nom { box-shadow: 0 0 0 2px #ffc928; }
+.cq-p.chef.moi .cq-nom { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #ffc928; }
+@keyframes cq-lueur { 0%, 100% { scale: .94; } 50% { scale: 1.06; } }
+@media (prefers-reduced-motion: reduce) { .cq-p.chef .cq-corps::before { animation: none; } }
+html.lite .cq-p.chef .cq-corps::before { animation: none; }
 .cq-p.mort .cq-corps { opacity: 0; scale: .4; }
 .cq-p.mort .cq-nom { opacity: 0; }
 .cq-fond { position: absolute; inset: 0; pointer-events: none; }

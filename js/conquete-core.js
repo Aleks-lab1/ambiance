@@ -502,6 +502,22 @@ export function classement(w) {
   return w.e.slice().sort((a, b) => b.cnt - a.cnt || b.record - a.record || a.k - b.k);
 }
 
+/**
+ * Anti-domination (plan jeux .io, lot 2.2) : le leader reçoit une lueur, pour que tout le monde voie qui couper. Aucune règle
+ * ne change (la plus grosse zone ne rétrécit pas, le champ de vision non plus). Chiffres PROVISOIRES, à retoucher en jouant :
+ * il faut au moins `min` de la carte, et `ecart` de plus que le 2e (course serrée = pas de lueur qui saute de l'un à l'autre).
+ */
+export const LUEUR = { min: 0.05, ecart: 0.12 };
+/** Numéro du leader d'après la part de la carte de chacun (tableau 0…1, l'index = numéro du personnage), ou -1 s'il n'y en a pas. */
+export function chef(parts) {
+  let k = -1, premier = 0, second = 0;
+  for (let i = 0; i < parts.length; i++) {
+    const p = +parts[i] || 0;
+    if (p > premier) { second = premier; premier = p; k = i; } else if (p > second) second = p;
+  }
+  return k >= 0 && premier >= LUEUR.min && premier >= second * (1 + LUEUR.ecart) ? k : -1;
+}
+
 // ---------------- Bots ----------------
 // Un bot part du bord de son territoire, dessine une boucle vers l'extérieur (aller, de côté) et rentre ; il rentre
 // plus tôt si quelqu'un approche de lui ou de sa traînée, et va couper la traînée d'un autre qui passe près de lui.

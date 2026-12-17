@@ -128,6 +128,19 @@ export function rayonDe(cm) {
   return 0.62 + Math.min(0.98, Math.sqrt(Math.max(0, cm - REGLAGES.depart)) * 0.042);
 }
 
+/**
+ * Anti-domination (plan jeux .io, lot 2.2) : une saucisse énorme braque de plus en plus large. Le rayon du tube (donc le
+ * braquage de base) plafonne vers 574 cm : au-delà, rien n'empirait. De `debut` à `plein` cm, la vitesse de rotation est
+ * divisée jusqu'à (1 + `largeur`) ; la vitesse en avant ne change pas (règle validée : même vitesse linéaire). Chiffres
+ * PROVISOIRES, à retoucher en jouant. Sous `debut`, le facteur vaut exactement 1 : rien ne change.
+ */
+export const GEANT = { debut: 500, plein: 1000, largeur: 0.4 };
+export function braquageGeant(cm) {
+  if (!(cm > GEANT.debut)) return 1;
+  const k = Math.min(1, (cm - GEANT.debut) / (GEANT.plein - GEANT.debut));
+  return 1 / (1 + GEANT.largeur * k);
+}
+
 /** Longueur physique du corps sur la nappe (unités du monde) : assez longue pour encercler les rivaux. */
 export function longueurDe(cm) {
   return 2.6 + Math.pow(Math.max(0, cm - REGLAGES.depart), 0.87) * 0.28;
@@ -647,9 +660,9 @@ export function pas(w, dt, cmd, go = true) {
     e.cibleAng = cible;
 
     // Rayon de braquage des grosses saucisses nettement plus large (vitesse linéaire identique, rotation réduite avec le rayon ;
-    // booster ne fait pas tourner plus vite -> rayon de virage encore plus large en boost).
+    // booster ne fait pas tourner plus vite -> rayon de virage encore plus large en boost ; au-delà de GEANT.debut cm, encore plus large).
     const r = rayonDe(e.taille);
-    const rotMax = (5.4 / (1 + (r - 0.62) * 1.45)) * dt;
+    const rotMax = (5.4 / (1 + (r - 0.62) * 1.45)) * braquageGeant(e.taille) * dt;
     const da = diffAngle(e.ang, cible);
     e.ang += Math.max(-rotMax, Math.min(rotMax, da));
 

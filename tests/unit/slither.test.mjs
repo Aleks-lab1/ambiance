@@ -7,7 +7,7 @@ import {
   REGLAGES, BOTS_DEFAUT, tailleTxt, rayonDe, longueurDe, champVue,
   wrapX, diffX, diffY, creerMonde, pas,
   paquetMonde, nourritureEntiere, changementsNourriture, mondeDistant, rejouerMaintenant, menace, DANGER,
-  NIVEAUX, NIVEAU_DEFAUT, NIVEAUX_BOT,
+  NIVEAUX, NIVEAU_DEFAUT, NIVEAUX_BOT, GEANT, braquageGeant,
 } from '../../js/slither-core.js';
 
 const { check, done } = createRequire(import.meta.url)('../lib/check.cjs');
@@ -355,6 +355,58 @@ check(wDef.e.length === 16 && wDef.e.filter((e) => e.bot).length === 15 && wDef.
   }
   check(distTete > distQueue + 1.5, 'en serpentant, le corps coupe les virages : la tête fait plus de distance que la queue',
     { distTete: +distTete.toFixed(2), distQueue: +distQueue.toFixed(2) });
+}
+
+// 15. Géants (anti-domination, lot 2.2) : au-delà de GEANT.debut cm, une saucisse braque de plus en plus large ; sa vitesse en
+// avant ne change pas et, sous le seuil, rien ne change du tout.
+{
+  const f = braquageGeant;
+  check(f(30) === 1 && f(200) === 1 && f(GEANT.debut) === 1 && f(0) === 1 && f(NaN) === 1, 'braquage des géants : exactement 1 jusqu\'à 5 m (rien ne change)', [f(30), f(500)]);
+  const fMax = 1 / (1 + GEANT.largeur);
+  check(f(600) < 1 && f(600) > f(800) && f(800) > f(1000) && Math.abs(f(GEANT.plein) - fMax) < 1e-12 && f(5000) === f(GEANT.plein),
+    'braquage des géants : de plus en plus large de 5 m à 10 m, puis constant (÷ 1,4 à 10 m)', [f(600), f(800), f(1000), f(5000)]);
+  // Mesure dans le moteur : même monde, une seule saucisse, joystick à 2,5 rad ; on lit l'angle tourné et la distance avancée.
+  const mesure = (taille, tour = 24) => {
+    const w = creerMonde([{ pid: 'A', nom: 'Solo', couleur: 'rouge' }], 0, { hasard: () => 0.5 });
+    const a = w.e[0];
+    a.inv = 99; a.taille = taille; a.ang = 0;
+    const n = Math.max(4, Math.round(longueurDe(taille) / REGLAGES.pasSeg) + 1);
+    a.pts = Array.from({ length: n }, (_, i) => [wrapX(60 - i * REGLAGES.pasSeg, w.W), 65]);
+    let dist = 0;
+    for (let i = 0; i < tour; i++) {
+      w.f.length = 0; w.proies.length = 0;
+      const t0 = [...a.pts[0]];
+      pas(w, REGLAGES.pas, () => ({ x: Math.cos(2.5), y: Math.sin(2.5), boost: false }), true);
+      dist += Math.hypot(diffX(t0[0], a.pts[0][0], w.W), diffY(t0[1], a.pts[0][1], w.H));
+    }
+    return { ang: a.ang, dist, n: tour };
+  };
+  const m400 = mesure(400), m450 = mesure(450), m600 = mesure(600), m1000 = mesure(1000), m2000 = mesure(2000);
+  const attendu = (cm, n) => (5.4 / (1 + (rayonDe(cm) - 0.62) * 1.45)) * REGLAGES.pas * n;
+  check(Math.abs(m400.ang - attendu(400, 24)) < 1e-9 && Math.abs(m450.ang - attendu(450, 24)) < 1e-9,
+    'sous 5 m : la saucisse tourne exactement comme avant (formule d\'origine)', [m400.ang, attendu(400, 24)]);
+  check(Math.abs(m1000.ang / m600.ang - braquageGeant(1000) / braquageGeant(600)) < 1e-9 && m1000.ang < m600.ang * 0.8,
+    'une saucisse de 10 m tourne environ 1,3 fois moins vite que celle de 6 m (même rayon de tube)', [m600.ang, m1000.ang]);
+  check(Math.abs(m2000.ang - m1000.ang) < 1e-12, 'au-delà de 10 m, le braquage ne change plus', [m1000.ang, m2000.ang]);
+  const v = REGLAGES.vitesse * REGLAGES.pas * 24;
+  check([m400, m600, m1000, m2000].every((m) => Math.abs(m.dist - v) < 1e-6), 'la vitesse en avant ne change pas, quelle que soit la taille (règle « même vitesse linéaire »)', [m400.dist, m1000.dist, v]);
+}
+// Sans géant (personne au-dessus de 5 m), le monde est identique avec ou sans la règle : rien ne bouge sous le seuil.
+{
+  const joue = (largeur, geant) => {
+    const sauve = GEANT.largeur; GEANT.largeur = largeur;
+    try {
+      const w = creerMonde([], 15, { hasard: () => 0.42, niveau: 'difficile' });
+      if (geant) { const e = w.e[7]; e.taille = geant; e.record = geant; e.vieMax = geant; }
+      let max = 0;
+      for (let i = 0; i < 60 * 90; i++) { pas(w, REGLAGES.pas, () => null, true); if (i % 60 === 0) for (const e of w.e) if (e.vivant) max = Math.max(max, e.taille); }
+      return { max, etat: JSON.stringify(w.e.map((e) => [e.vivant, e.morts, e.kills, Math.round(e.taille * 1000), e.pts.length ? e.pts[0] : null])) };
+    } finally { GEANT.largeur = sauve; }
+  };
+  const sans = joue(0, 0), avec = joue(GEANT.largeur, 0);
+  check(sans.max < GEANT.debut && sans.etat === avec.etat, '90 s de robots où personne n\'est énorme : exactement la même partie avec ou sans la règle des géants', { max: sans.max });
+  const gSans = joue(0, 800), gAvec = joue(GEANT.largeur, 800);
+  check(gSans.etat !== gAvec.etat, 'avec un robot de 8 m dans la partie, la règle des géants agit (la partie diffère)');
 }
 
 done();

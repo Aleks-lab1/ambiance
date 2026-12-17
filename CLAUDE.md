@@ -1013,6 +1013,28 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   (propriétés dans des mondes à graine fixe + positions et état des robots seuls figés avec les valeurs d'avant le lot).
   `unit/diep.test.mjs` (visée assistée) : `w.shapeCap = 0` ajouté, `pas` recrée des formes au hasard et, selon le tirage du monde, une
   forme dans le cône passait avant le char visé (le test dépendait de la chance).
+- **Anti-domination** (17 décembre 2026, plan jeux .io lot 2.2 ; décisions de l'utilisateur : **pas de rétrécissement de la plus grosse
+  zone**, le plafond du champ de vision de La conquête reste 34, pas de bonus de réapparition pour les petits de Slither.io, et les
+  géants « tournent plus large » **sans changer leur vitesse** : on garde la règle validée « même vitesse linéaire »). **Slither.io** :
+  `GEANT = { debut: 500, plein: 1000, largeur: 0.4 }` et `braquageGeant(cm)` de `slither-core.js` (PROVISOIRE, à retoucher en jouant) :
+  facteur **exactement 1** jusqu'à 5 m, puis la vitesse de rotation est divisée jusqu'à 1,4 à 10 m et plus (le rayon du tube, donc le
+  braquage de base, plafonne vers 574 cm : au-delà rien n'empirait) ; `rotMax = (…) × braquageGeant(e.taille) × dt` dans `pas`. S'applique
+  aux **robots comme aux joueurs** (règle du jeu, pas un placement) ; mondes de robots seuls **identiques à avant** tant que personne ne
+  dépasse 5 m (vérifié : `GEANT.largeur = 0` rend les mondes figés de Slither.io, La conquête et Diep.io octet pour octet identiques à avant
+  le lot ; un test le refait sur 90 s). **La conquête** : `LUEUR = { min: 0.05, ecart: 0.12 }` et `chef(parts)` de `conquete-core.js` (fonction
+  pure : numéro du leader, ou -1 s'il a moins de 5 % de la carte ou moins de 12 % de plus que le 2e : au départ et dans une course serrée,
+  personne n'a la lueur) ; le module en ligne (`leaderDe(v)`, d'après les `pct` de la vue : mêmes parts que la pastille et le classement,
+  rafraîchies à chaque événement de prise de terrain) met `info.persos[k].chef` ; `conquete-art.js` : classe `chef` sur `.cq-p`, « 👑 » devant
+  le prénom, **anneau d'or sur la mini-carte** ; `css/jeux.css` : halo doré derrière le personnage (`.cq-corps::before`, contour sombre fin,
+  lisible sur un territoire jaune), prénom bordé d'or, petit battement lent (immobile en animations réduites et en `html.lite`). Rien dans
+  l'état du monde ni dans le réseau. **Mesuré** (script jetable, 16 mondes de 15 robots « difficile » × 7 min, avant / après) : entre robots,
+  **aucun changement** (1er > 1,5 × le 2e : 10 % → 8 % du temps ; rapport 1er / 2e 1,22 → 1,22 ; plus gros 627 → 626 cm ; plus de 5 m 6 % du temps
+  dans les deux cas) : les robots dépassent rarement 5 m, et un géant piloté par l'IA ne s'installe de toute façon pas. Un géant forcé à 7 m
+  puis 10 m (10 mondes chacun, 180 s) meurt plus souvent : **6 → 9 sur 10** à 7 m, **5 → 7 sur 10** à 10 m (petits échantillons : tendance, pas preuve).
+  **Limite** : la domination d'un humain qui joue très bien ne se mesure pas avec des robots ; le lot est préventif, les chiffres sont à
+  retoucher après quelques parties. Tests : `unit/slither.test.mjs` (`braquageGeant`, rotation et vitesse mesurées dans le moteur, mondes
+  identiques sous le seuil), `unit/conquete.test.mjs` (`chef`), `online/conquete.test.cjs` (lueur à la télé et sur les téléphones, mini-carte
+  dorée, animations réduites ; la vue n'est renvoyée qu'à un événement : le test pousse un faux événement « prise » après avoir donné du terrain).
 - **Règle d'or en ligne** : `update` est appelé à chaque changement (un autre joueur qui valide…). Un élément animé ou qu'on manipule
   (liste, plateau, cartes) doit **rester le même** d'un `update` à l'autre : ne remplacer que les textes autour, et n'animer que ce qui est
   nouveau (comparer avec l'état affiché, ex. `shown` du 4 en ligne, `lastKey`). Sinon l'animation repart ou le glissement en cours est coupé.
@@ -1830,8 +1852,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - `tests/online/conquete.test.cjs` : La conquête (télé : compte à rebours, toute la carte, classement avec les robots, joystick,
   message plus ancien ignoré, victoire à 40 %, podium, points ; téléphones en ligne : manette sans bouton sur tout l'écran,
   carte derrière (l'hôte la lit, les autres la reçoivent), copie exacte, carte redemandée après un trou, traînée coupée,
-  retour, debout, clavier, fin). `unit/conquete.test.mjs` : la logique (traînée, boucle, coupe, retour, robots, reprise, niveaux des robots :
-  duels normal / difficile / expert dans la même carte).
+  retour, debout, clavier, lueur du leader, fin). `unit/conquete.test.mjs` : la logique (traînée, boucle, coupe, retour, robots, reprise, niveaux des robots :
+  duels normal / difficile / expert dans la même carte, `chef`).
 - `tests/online/course.test.cjs` : La Grande Course (télé : faux départ, rythmes de tapes → classement, points, manche suivante,
   podium ; téléphones : bouton, faux départ, compteur, arrivée).
 - `tests/unit/diep.test.mjs` : Diep.io (49 classes de l'arbre + 5 Sandbox, courbe XP, dégâts/vitesse/cadence authentiques,

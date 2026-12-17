@@ -18,6 +18,7 @@ jeu existant (ni nom, ni look).
 | Où | **TV Mode et Online** (comme La course des radeaux) |
 | Bots | **Seulement si on les choisit dans les réglages** (aucun par défaut) |
 | Corps contre corps | **Ils se poussent**, personne ne perd |
+| Leader (17 déc. 2026) | **Une lueur dorée** autour du personnage qui a le plus grand territoire (et une couronne devant son prénom, un anneau d'or sur la mini-carte), sur la télé et les téléphones : tout le monde voit qui couper. Il faut au moins 5 % de la carte et 12 % de plus que le 2e (`LUEUR` de `conquete-core.js`, PROVISOIRE). **Aucune règle ne change** : la plus grosse zone ne rétrécit pas (décision du 16 déc.) et le champ de vision garde son plafond (34) |
 | Sa propre traînée | **Sans danger** : on peut repasser dessus |
 | Taille de la carte | **Selon le nombre** de personnages (joueurs + bots) |
 | Nom | **La conquête** |

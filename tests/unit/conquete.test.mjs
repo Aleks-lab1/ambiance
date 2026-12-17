@@ -5,7 +5,7 @@
 // (JSON) qui continue à l'identique, copie de la carte chez un téléphone (cases changées, toute la carte, trou = « sync »).
 import { champVue, casesDe, creerMonde, pas, part, classement, tailleCarte, caseEn, centreX, centreY, changements, carteEntiere, positions,
   carteDistante, couleursTerritoires, largeurMonde, hauteurMonde, REGLAGES, PALETTE, ZONE, rejouerMaintenant, menace, DANGER,
-  NIVEAUX, NIVEAU_DEFAUT, NIVEAUX_BOT } from '../../js/conquete-core.js';
+  NIVEAUX, NIVEAU_DEFAUT, NIVEAUX_BOT, LUEUR, chef } from '../../js/conquete-core.js';
 import { check, run } from '../lib/check.cjs';
 
 run(async () => {
@@ -263,4 +263,20 @@ run(async () => {
   check(rE >= 1.3 && rE < 4, 'robots experts : au moins 30 % de terrain en plus que les « normal », sans être imbattables (< 4 ×)', { normal: dE.normal, expert: dE.expert, rapport: rE });
   check(rE > rD, 'expert meilleur que difficile (même mesure)', { difficile: rD, expert: rE });
   check(msParSeconde < 15, 'les robots ne coûtent presque rien au téléphone de l\'hôte (< 15 ms par seconde simulée)', msParSeconde);
+
+  // ---- Lueur sur le leader (anti-domination, lot 2.2) : seulement un affichage, aucune règle ne change ----
+  {
+    check(chef([]) === -1 && chef([0, 0, 0]) === -1 && chef([0.01, 0.012, 0.011]) === -1, 'leader : personne au départ (toutes les zones de départ sont minuscules)');
+    check(chef([LUEUR.min / 2, 0.001]) === -1 && chef([0.5, 0.5]) === -1 && chef([0.2, 0.19, 0.05]) === -1,
+      'leader : personne sous 5 % de la carte, ni à égalité, ni quand la course est serrée (moins de 12 % d\'écart)');
+    check(chef([0.2, 0.1, 0.05]) === 0 && chef([0.1, 0.3, 0.2]) === 1 && chef([0.1, 0.1, 0.3]) === 2 && chef([0.06, 0.01]) === 0,
+      'leader : le bon numéro dès qu\'il a 5 % de la carte et 12 % de plus que le 2e');
+    check(chef([0.3, 0.1]) === 0 && chef([0.3, 0.4]) === 1 && chef([0.3, 0.4, 0, 0.5]) === 3 && chef([0, 0.3, 0, 0]) === 1, 'leader : change quand un autre passe devant ; un personnage sans terrain n\'est jamais leader');
+    check(chef(['0.3', null, undefined, NaN, 0.1]) === 0, 'leader : valeurs abîmées ignorées (pas de plantage)');
+    // Dans une vraie partie : personne au départ, puis le grand territoire de Bob est le seul leader (la règle du jeu ne bouge pas).
+    const wL = creerMonde([{ pid: 'A', nom: 'Alice', couleur: 'vert' }, { pid: 'B', nom: 'Bob', couleur: 'ciel' }, { pid: 'C', nom: 'Chloé', couleur: 'rouge' }], 0, { hasard });
+    check(chef(wL.e.map((e) => part(wL, e))) === -1, 'leader : personne dans le monde de départ');
+    wL.e[1].cnt = Math.round(wL.W * wL.H * 0.2);
+    check(chef(wL.e.map((e) => part(wL, e))) === 1 && classement(wL)[0].k === 1, 'leader : le plus grand territoire du classement, et lui seul', wL.e.map((e) => part(wL, e)));
+  }
 });
