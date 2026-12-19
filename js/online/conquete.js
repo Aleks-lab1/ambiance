@@ -27,7 +27,10 @@ import { manette } from './manette.js';
 const READY = 3.2;  // compte à rebours (3, 2, 1, Partez !)
 const FIN = 2.6;    // le gagnant est annoncé, puis podium
 const PAS = REGLAGES.pas;
-const FLUX = { direct: 1 / 20, relais: 1 / 10 };
+// Positions envoyées aux autres appareils : plus souvent = moins de retard à l'écran (le téléphone affiche un peu en retard sur
+// le dernier paquet : l'écart entre deux paquets × 1,6). Avant : 1/20 s en direct, 1/10 s par le relais. Les serveurs publics
+// du relais tiennent 60 messages/s (mesuré) : l'hôte en envoie ~40/s avec 2 téléphones.
+const FLUX = { direct: 1 / 30, relais: 1 / 15 };
 // Bots : quelques pièces pour les reconnaître (les ids existent dans js/perso-choix.js ; une pièce inconnue serait retirée).
 const BOTS_PERSO = [{ tete: ['moto'] }, { tete: ['cornes'], yeux: ['colere'] }, { oreilles: ['ecouteurs'] }, { tete: ['casquette'] },
   { tete: ['heaume'] }, { yeux: ['ronds'], tete: ['aureole'] }];
@@ -275,7 +278,7 @@ export const conqueteOnline = {
       const cle = `${x},${y}`;
       if (cle === lastSent && !vite) return;
       const t = performance.now();
-      const ecart = g.rapide && g.rapide() ? 30 : 70;
+      const ecart = g.rapide && g.rapide() ? 25 : 45;
       if (!vite && t - sentAt < ecart) { if (!sendT) sendT = setTimeout(() => { sendT = null; envoyer(true); }, ecart - (t - sentAt)); return; }
       clearTimeout(sendT); sendT = null;
       sentAt = t; lastSent = cle;
@@ -314,7 +317,7 @@ export const conqueteOnline = {
       if (ts - miniAt > 300) { miniAt = ts; carte.mini(miniCv, w, info); vueBut = view.me >= 0 ? champVue(casesDe(w, view.me)) : VUE.min; }
       // Le champ de vision suit la taille de sa zone, en douceur (il rétrécit aussi après avoir perdu).
       info.vue += (vueBut - info.vue) * Math.min(1, dt * 1.6);
-      if (carteBox.isConnected && carteBox.clientWidth) carte.draw(w, info, dt);
+      if (carteBox.isConnected) carte.draw(w, info, dt);
       if (ts - alerteAt > 220) {   // danger : un personnage près de ma traînée
         alerteAt = ts;
         const moiW = view.me >= 0 && view.phase === 'jeu' ? w.e.find((e) => e.k === view.me) : null;
@@ -526,7 +529,7 @@ export const conqueteOnline = {
       const w = v.world || distante.monde(performance.now() / 1000);
       if (!w || !w.own) return;
       info.lite = document.documentElement.classList.contains('lite');
-      if (carteBox.isConnected && carteBox.clientWidth) carte.draw(w, info, dt);
+      if (carteBox.isConnected) carte.draw(w, info, dt);
       if (v.world && v.phase === 'jeu') {
         const t = Math.max(0, w.t - (w.goAt || 0));
         const txt = w.temps ? `⏱️ ${tempsTxt(Math.max(0, w.temps * 60 - t))}` : `⏱️ ${tempsTxt(t)}`;

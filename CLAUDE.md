@@ -382,7 +382,7 @@ export const monJeuOnline = {
     des fesses, anneau de jauge `--mt-k`, « Bloqué ! » qui tremble) ; pastille de l'équipe en haut (hippo `dessinerHippo`,
     point de passage, éclatés) ; « Prépare-toi » au départ, « Partez ! », messages de la course au milieu ; commandes pâlies
     une fois arrivés. Spectateur (pas dans une équipe) : pas de manette, une phrase. Envoi `{ type: 'c', x, p, n, q }` (n = nombre d'appuis : coup de pouce ;
-    q = numéro d'envoi, ordre) par `g.vite` (canal rapide), au plus ~40/s en direct et ~14/s par le relais, redit
+    q = numéro d'envoi, ordre) par `g.vite` (canal rapide), au plus ~40/s en direct et ~22/s par le relais, redit
     chaque seconde. **Joystick progressif** (demande de l'utilisateur : « même quand je le bouge un peu, l'animal
     glisse un petit peu ») : zone morte 0,06, puis 0,08 → 1 sur une courbe douce (`MINI`, `GAMMA` de `manette.js`,
     pas de 0,02) ; plus de 2e zone morte dans `pasRadeau` (celle du radeau 3D, 0,2, s'y ajoutait). La jauge arrive en message privé (`api.sendTo` → `{ t: 'rdx', j, b }`, par douzièmes).
@@ -393,7 +393,7 @@ export const monJeuOnline = {
     (`onMessage` de `tvMount` → `lecteurMonde`, `onMessage` de `createTvUi`) ; sons repris à chaque nouvelle partie (`v.gid`).
   - **En ligne, sans télé** (`v.tele` faux : pas de `room.tvHost`) : le **téléphone de l'hôte** fait tourner la course (`frame`,
     comme la télé) et envoie le monde aux autres (`envoyerFlux` : `api.flux(pid, { t: 'rdx-w', gid, q, m: paquetMonde(…) })`,
-    toutes les `FLUX.direct` = 1/20 s en direct, `FLUX.relais` = 1/10 s par le relais ; SA ligne en entier, les autres en bref
+    toutes les `FLUX.direct` = 1/30 s en direct, `FLUX.relais` = 1/15 s par le relais ; SA ligne en entier, les autres en bref
     pour la barre d'avancée ; toutes en entier pour un spectateur ou une fois arrivé ; rien aux téléphones en TV Mode). Les
     télés branchées sur un salon Online (`api.teles()`) reçoivent aussi le flux (toutes les lignes). Chaque téléphone dessine
     la course **derrière la manette** (`fond` de `manette()`, canvas `.rdx-vue`) : l'hôte lit son monde (`g.partieLocale()`),
@@ -429,7 +429,7 @@ export const monJeuOnline = {
   d'appel à `hasard(w)` dans la branche « normal »). Points du salon : 3-2-1 aux 3 premiers.
   Joystick **libre** sur tout l'écran du téléphone (`manette({ deuxD, bouton: null, libre })`), debout ou couché.
   - **Réseau** (Online : le téléphone de l'hôte fait tourner la partie ; TV Mode : la télé, qui lit `s.world` sans copie) :
-    positions par le **flux** (`{ t: 'cq-w', gid, q, m: { t, v, e } }`, 20/s en direct, 10/s par le relais) ; **cases
+    positions par le **flux** (`{ t: 'cq-w', gid, q, m: { t, v, e } }`, 30/s en direct, 15/s par le relais) ; **cases
     changées par messages sûrs** (`api.sendTo` → `{ t: 'cq-g', gid, a, b, d }` : 5 caractères en base 36 par case, depuis
     la version `a` jusqu'à `b`, d'après le journal `jr` du monde ; ou toute la carte `full`). Le téléphone recopie la carte
     (`carteDistante`) ; un trou dans les versions = il envoie `{ type: 'sync' }` et reçoit toute la carte. État du monde =
@@ -1091,7 +1091,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   (contour à mi-transparence, courbes de Bézier à moins de 0,6 px), cherche la place de chaque morceau sur l'image entière
   (même échelle pour tous ; ressemblance 99,8 % pour le corps) et écrit `js/perso-data.js` (≈ 2,4 Ko de dessin). Seule
   retouche : l'œil fermé est réduit à 72 % et descendu de 1,5 (`FERME` de `perso.js` : à sa taille, il dépassait du corps).
-- `creerPerso({ perso, couleur, saut, toucher, vivant, ombre, tete, repos })` → `{ el, couleur(c), habiller(perso), sauter(), triste(), dormir(oui), regarder(dx, dy), marcher(cadence, sens), destroy() }` : SVG
+- `creerPerso({ perso, couleur, saut, toucher, vivant, ombre, tete, repos, images })` → `{ el, couleur(c), habiller(perso), sauter(), triste(), dormir(oui), regarder(dx, dy), marcher(cadence, sens), destroy() }` : SVG
   animé morceau par morceau (corps qui respire et s'écrase, yeux qui suivent avec retard, clignements avec l'œil fermé,
   regard qui se balade ou suit le doigt, saut quand on le touche avec les yeux fermés contents). Seule la couleur du corps
   change (`COULEURS_PERSO` : 25 couleurs, dont noir (#3a3a44, pas tout à fait noir : le contour reste visible), brun, chocolat, beige, blanc, gris…) ; contour toujours noir comme le dessin. Rien en animations réduites.
@@ -1103,7 +1103,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   `dormir(true)` : yeux fermés, respiration lente (joueur déconnecté). `triste()` : **il fait la tête** (son joueur s'est
   trompé) **sans nouveau dessin** : il se tasse d'un coup, regarde par terre de côté, soupire, se redresse (`TRISTE` =
   1,9 s). Cadré sur la tête : petit saut (`SAUT_TETE`, ressort moins fort) et tassement moitié moins fort (la tête ne
-  sort pas du cadre). `repos` : immobile (ni respiration, ni clignement, ni regard qui se balade), l'animation ne tourne
+  sort pas du cadre). `images` (60 par défaut) : au plus ce nombre d'images par seconde pour le dessin du personnage (La conquête : 30, les personnages de la carte sont nombreux et le SVG est refait à chaque image ; leur place, elle, suit à chaque image) ; `repos` : immobile (ni respiration, ni clignement, ni regard qui se balade), l'animation ne tourne
   que pendant une réaction et s'arrête dès que tout est revenu en place (`auCalme`, `reveiller`) : petites têtes des
   classements. Réactions comptées sur le dessin pour les tests : `data-joie`, `data-triste`, `data-dort`. La boucle
   d'animation s'arrête toute seule quand le dessin est retiré de la page (après y avoir été) : ne pas retirer puis
@@ -1491,6 +1491,30 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   remis), et l'hôte leur renvoie l'écran (`onBack` → `Host.resend`). Message d'une connexion inconnue (hôte rechargé) → réponse
   `{ t: 'x' }` : le joueur se reconnecte aussitôt. `Mqtt` : plus rien reçu depuis 50 s, ou pas de réponse à `probe()` en 6 s
   après une veille → connexion fermée (`drop`) et rouverte.
+
+## Lag des jeux en temps réel (La conquête, La course des radeaux), mesuré le 17 décembre 2026
+- Demande de l'utilisateur : « à 3 sur Paper.io et La course des radeaux en ligne, ça laggait énormément ». **Deux causes trouvées**,
+  mesures avec le simulateur de réseau (`tests/lib/mock-relay.cjs` avec un délai) et Chromium (le bac à sable n'a pas de GPU : les chiffres
+  de dessin sont ceux d'un processeur, pas d'un vrai téléphone) :
+  1. **Aller-retour réseau** : le jeu tourne chez l'hôte seulement, un joueur qui n'est pas l'hôte voit son personnage bouger **après**
+     l'aller-retour (pas de prédiction chez lui). Délai entre le doigt et le mouvement affiché, La conquête : hôte 45 ms ; joueur en direct
+     (WebRTC) ≈ 110-130 ms ; joueur par le relais 190 ms + 2 × le délai du serveur (≈ 410 ms à 120 ms par sens). Vrai relais shiftr.io
+     mesuré depuis le bac à sable : ≈ 180 ms par sens en médiane, 380 ms au 95e centile. **`CONFIG` n'a que des serveurs STUN, aucun TURN** :
+     sur 4G / 5G (NAT strict) le direct échoue souvent et on retombe sur le relais (rien à l'écran ne le dit). Pas corrigé : serveur TURN
+     (demande un compte) et **prédiction du joueur** (afficher tout de suite son propre personnage, corriger ensuite) = suites possibles.
+  2. **Dessin** : le canvas de la carte est repeint à chaque image (≈ 300 cases à vue 16, plusieurs fois plus à vue 34) et les personnages
+     SVG sont refaits à chaque image. **Fait** : personnages de la carte à 30 images/s (`images: 30`), plus aucune lecture de taille
+     (`clientWidth`, `getBoundingClientRect`) à chaque image (taille lue au premier dessin et quand `resize()` la signale : mises en page
+     forcées 1 444 → ≈ 740 par 12 s), canvas de la mini-carte pas réalloué à chaque dessin, flux et envois plus fréquents (voir plus bas).
+     Mesuré à vitesse normale (3 téléphones, 12 s) : temps de fil principal 7,3 / 7,1 / 7,0 s → 6,5 / 6,1 / 5,7 s (La conquête),
+     5,5 → 5,0 s (radeaux). Avec le processeur ralenti ×4 : pas de gain net visible (25-36 images/s avant et après, bruité).
+- **Débits** : `FLUX` de La conquête et de La course des radeaux = 1/30 s en direct, 1/15 s par le relais (avant 1/20 et 1/10), envois de
+  commandes d'un joueur au plus toutes les 45 ms par le relais (avant 70) ; le téléphone affiche un peu en retard (`ecart` × 1,6).
+  Gain mesuré : ≈ 15-35 ms. L'hôte publie ≈ 42 messages/s par le relais à 3 joueurs ; les serveurs publics en ont tenu 60/s sans perte.
+- **À ne pas refaire** : regrouper les cases par couleur (un seul `fill` pour toutes les cases de même couleur) a été essayé et **annulé** :
+  plus lent que le dessin case par case (3,5 → 7,5 ms par image à vue 34, canvas logiciel) et pixels légèrement différents.
+- Ce qui n'était **pas** en cause (mesuré) : sauvegarde de l'hôte (0,5 ms, une fois par seconde), volume des messages (≈ 10 Ko/s),
+  gigue du réseau (aucun arrêt de plus de 120 ms avec 100 ms de délai + 0-300 ms de gigue).
 
 ## L'hôte quitte l'appli un moment (`js/online/room.js`)
 - Sur téléphone, une page en arrière-plan **dort** (plus aucun minuteur) et ses connexions meurent souvent. Avant, à son retour,
@@ -1917,7 +1941,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   direct, canal rapide, commandes de La course des radeaux hors du relais, joystick progressif, serveur PeerJS lent
   (entrée par le relais puis passage en direct sans coupure) ; La course des radeaux **en ligne sans télé** (salon créé depuis
   la fiche du jeu, Alice hôte, Bob en direct, Chloé sans PeerJS : `phone({ sansPeer: true })`) : course dessinée sur les 3,
-  flux 20/s en direct et 10/s par le relais (chiffré), radeau de Bob qui avance quand il pète.
+  flux 30/s en direct et 15/s par le relais (chiffré), radeau de Bob qui avance quand il pète.
 - `tests/relay/absence.test.cjs` : l'hôte s'absente 25 s en plein Quiz (page bloquée, connexions au relais coupées par
   `broker.kill(/\/h$/)` du faux relais) : personne déconnecté, minuteur en pause ; joueurs qui perdent leur serveur relais ;
   page de l'hôte rechargée → reprise automatique.

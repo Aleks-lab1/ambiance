@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = 'b87cb8475c';
+const VERSION = 'e32d212ec3';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-36f89d7025';
@@ -27,7 +27,7 @@ const ASSETS = {
   "./js/canvas.js": "1f2250f9b192dca1",
   "./js/common.js": "4275e6929e28256e",
   "./js/config.js": "fcb0ef8f5fb2c6c0",
-  "./js/conquete-art.js": "1123512d43db3cb1",
+  "./js/conquete-art.js": "2fbc14dae74473b7",
   "./js/conquete-core.js": "c0a0d57ca86b35a6",
   "./js/css.js": "4a246cfe212ebe24",
   "./js/data/action.js": "d902c2ef673ac572",
@@ -115,7 +115,7 @@ const ASSETS = {
   "./js/online/bonmot.js": "47fd3fb5e5652bab",
   "./js/online/cartes.js": "1636a2c7bbbc61d1",
   "./js/online/catalogue.js": "2bc2e459fec94d94",
-  "./js/online/conquete.js": "26fc43b5b140b927",
+  "./js/online/conquete.js": "bb680903a9f5c8e1",
   "./js/online/course.js": "8e9da46d0a16c507",
   "./js/online/dessin.js": "4c312c7c2cffed13",
   "./js/online/diep.js": "37a55984be426e93",
@@ -136,7 +136,7 @@ const ASSETS = {
   "./js/online/plateau.js": "76eb8d64cfee8721",
   "./js/online/raccourcis.js": "e5419edfbee9c40e",
   "./js/online/race.js": "1fb17043ad43a797",
-  "./js/online/radeaux.js": "7b8a83a76e82f019",
+  "./js/online/radeaux.js": "139c0aff025fca03",
   "./js/online/relay.js": "a3c4d0cab5f9f189",
   "./js/online/room.js": "d65845f057a03299",
   "./js/online/save.js": "9895c36e88684304",
@@ -154,7 +154,7 @@ const ASSETS = {
   "./js/perso-ecran.js": "949cb251cb5186cf",
   "./js/perso-pieces.js": "8a040e7b50be26d4",
   "./js/perso-place.js": "2d05a87465164c49",
-  "./js/perso.js": "1ebf31e90aef253e",
+  "./js/perso.js": "e3c0502b99231180",
   "./js/plateau-core.js": "3d62acbc16cf9d18",
   "./js/players.js": "296022148221adf1",
   "./js/podium.js": "562fbc8b8fb8fa06",

@@ -368,7 +368,7 @@ function svgEl(tag, attrs = {}, ...kids) {
  * null = il regarde seul), dormir(oui) (yeux fermés, respiration lente : joueur déconnecté), marcher(cadence, sens)
  * (pas par seconde, 0 = arrêté ; sens -1 / 1 : côté où il va), destroy() }.
  */
-export function creerPerso({ perso = null, couleur = null, saut = true, toucher = true, vivant = true, ombre = false, tete = false, repos = false } = {}) {
+export function creerPerso({ perso = null, couleur = null, saut = true, toucher = true, vivant = true, ombre = false, tete = false, repos = false, images = 60 } = {}) {
   let reglages = nettoyerPerso(perso);
   let teinteCorps = couleur || couleurPerso(reglages.couleur);
   let impose = !!couleur; // couleur imposée (silhouette du podium) : les pièces aussi, jusqu'à habiller()
@@ -599,11 +599,15 @@ export function creerPerso({ perso = null, couleur = null, saut = true, toucher 
     }
   }
 
+  // images : au plus ce nombre d'images par seconde (60 = à chaque image de l'écran). Dans une partie (La conquête), les petits
+  // personnages sont animés à 30 : le dessin SVG est refait à chaque image, c'est lourd sur un téléphone (leur place, elle, suit à chaque image).
+  const pause = images < 60 ? 1000 / images - 5 : 0;
   function image(now) {
     raf = 0;
     if (fini) return;
     if (svg.isConnected) vu = true;
     else if (vu) return destroy();
+    if (pause && dernier && now - dernier < pause) { raf = requestAnimationFrame(image); return; }
     const dt = dernier ? Math.min(1 / 30, (now - dernier) / 1000) : 1 / 60;
     dernier = now;
     pas(dt);

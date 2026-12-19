@@ -30,9 +30,10 @@ const FIN = 2.5;     // tous arrivés : encore 2,5 s avant le podium
 const MAXJ = REGLAGES.joueurs.max; // 4 hippos par radeau
 const HIPPOS = C3D.personnages.hippos;
 const PAS = REGLAGES.pas;
-// Flux du monde (Online, télés branchées sur le salon) : un paquet toutes les 1/20 s en direct, 1/10 s par le relais
-// (serveurs publics : moins de messages).
-const FLUX = { direct: 1 / 20, relais: 1 / 10 };
+// Flux du monde (Online, télés branchées sur le salon) : un paquet toutes les 1/30 s en direct, 1/15 s par le relais
+// (serveurs publics : mesuré, ils tiennent 60 messages/s). Plus souvent = moins de retard à l'écran des autres téléphones
+// (avant : 1/20 s en direct, 1/10 s par le relais).
+const FLUX = { direct: 1 / 30, relais: 1 / 15 };
 
 const nameOf = (room, pid) => (room.players.find((p) => p.pid === pid) || {}).name || '?';
 const say = (s, text) => { s.say = { n: (s.say ? s.say.n : 0) + 1, text }; };
@@ -315,9 +316,9 @@ export const radeauxOnline = {
       const cle = `${x},${p ? 1 : 0},${n}`;
       if (cle === lastSent && !vite) return;
       const t = performance.now();
-      // Glisse : au plus ~40 envois par seconde en direct (canal rapide), ~14 par le relais (serveurs publics) ;
+      // Glisse : au plus ~40 envois par seconde en direct (canal rapide), ~22 par le relais (serveurs publics) ;
       // un appui ou un relâcher part toujours tout de suite.
-      const ecart = g.rapide && g.rapide() ? 25 : 70;
+      const ecart = g.rapide && g.rapide() ? 25 : 45;
       if (!vite && t - sentAt < ecart) { if (!sendT) sendT = setTimeout(() => { sendT = null; envoyer(true); }, ecart - (t - sentAt)); return; }
       clearTimeout(sendT); sendT = null;
       sentAt = t; lastSent = cle;
@@ -438,10 +439,10 @@ export const radeauxOnline = {
       // Au départ, le radeau un peu plus bas : le compte à rebours s'affiche au-dessus.
       if (l && !l.bref && l.fin == null) { VOIR[0] = k; info.voir = VOIR; info.compact = true; info.vue = 17; info.cy = w.goAt == null || w.t < w.goAt ? 0.72 : 0.6; }
       else { info.voir = null; info.compact = false; info.vue = 22; info.cy = 0.64; }
-      if (view.me) { if (vue.isConnected && vue.clientWidth) piste.draw(w, info, dt); }
+      if (view.me) { if (vue.isConnected) piste.draw(w, info, dt); }
       else {
         if (!pisteS) pisteS = createPiste(spectCv);
-        if (spectCv.isConnected && spectCv.clientWidth) pisteS.draw(w, info, dt);
+        if (spectCv.isConnected) pisteS.draw(w, info, dt);
       }
       hudCourse(w, l);
       if (view.me) sonsCourse(w, k);

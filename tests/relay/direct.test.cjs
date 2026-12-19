@@ -139,7 +139,7 @@ run(async () => {
     'Alice (l\'hôte) lit sa course, Bob et Chloé reçoivent le flux ; chacun voit son radeau en grand', [ea.piste.cols, eb.piste.cols, ec.piste.cols]);
   await W(bob3, 2500);
   [eb, ec] = [await etat(bob3), await etat(chloe3)];
-  check(eb.lecteur.ecart < 0.07 && ec.lecteur.ecart > 0.08, 'flux : environ 20 paquets par seconde en direct (Bob), 10 par le relais (Chloé)', [eb.lecteur, ec.lecteur]);
+  check(eb.lecteur.ecart < 0.05 && ec.lecteur.ecart > 0.055 && ec.lecteur.ecart < 0.09, 'flux : environ 30 paquets par seconde en direct (Bob), 15 par le relais (Chloé)', [eb.lecteur, ec.lecteur]);
   check(!w3.broker.stats.payloads.some((x) => /rdx-w|"l":\[/.test(x)), 'relais : le monde passe chiffré (rien de lisible)');
   // Bob pète : son radeau avance sur son téléphone (après « Partez ! »).
   await until(bob3, async () => /\d:\d\d/.test(await bob3.locator('.mt-chip-t small').innerText().catch(() => '')), 15000);
