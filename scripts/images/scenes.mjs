@@ -60,7 +60,6 @@ export const SCENES = {
   // L'espion à la loupe.
   imposteur: [i('magnifying-glass', 116, 62, 62, -14, { c: C }), i('spy', 212, 92, 130, 0, { c: Y })],
   // Une capuche anonyme, ses papiers et sa plume.
-  quiaecrit: [i('papers', 116, 66, 62, -14, { c: O }), i('hood', 208, 88, 120, 0, { c: C }), i('quill-ink', 274, 140, 56, 8, { c: Y })],
   // Glissière froid → chaud.
   curseur: [i('snowflake-1', 120, 66, 46, -10, { c: C }), i('flame', 232, 60, 48, 6, { c: Y }), slider(196, 106, 176, -4, { v: 0.78, c: W, edge: 0.022 })],
   // Un classement 1-2-3 qu'on fait glisser, pensé dans une tête.
@@ -77,10 +76,8 @@ export const SCENES = {
   // Le buzzer du jeu télé.
   quiz: [i('light-bulb', 112, 60, 56, -14, { c: Y }), buzzer(212, 98, 122, 0, { c: Y })],
   // Le micro de scène et la couronne du gagnant.
-  punchlines: [i('laurel-crown', 118, 62, 62, -10, { c: Y }), i('old-microphone', 212, 92, 128, -8, { c: V })],
   telephone: [i('rotary-phone', 196, 90, 122, -6, { c: R }), i('pencil', 258, 128, 64, 28, { c: Y })],
   // Le dictionnaire et son point d'interrogation.
-  dico: [i('uncertainty', 112, 60, 56, -12, { c: Y }), i('open-book', 210, 98, 130, -4, { c: O })],
   // Le menteur au long nez et son gobelet de dés.
   menteur: [i('rolling-dice-cup', 116, 70, 64, -12, { c: Y }), i('liar', 212, 90, 126, 4, { c: O })],
   emojis: [i('popcorn', 114, 70, 62, -10, { c: R }), i('clapperboard', 210, 92, 124, -8, { c: K })],
@@ -107,7 +104,6 @@ export const SCENES = {
   action: [i('archery-target', 188, 100, 112, 0, { c: R }), i('dart', 236, 76, 74, 0, { c: Y, f: true })],
   cap: [i('chili-pepper', 116, 66, 60, -30, { c: G }), i('biceps', 210, 92, 126, -6, { c: V })],
   // L'œil qui surveille et le pile ou face.
-  paranoia: [i('all-seeing-eye', 204, 94, 120, 0, { c: C }), i('two-coins', 272, 142, 52, 10, { c: Y })],
   bouteille: [i('lips', 116, 62, 56, -12, { c: RED }), arcs(206, 92, 128, 0, { c: C }), i('wine-bottle', 206, 92, 124, -40, { c: '#1f8a5a' })],
   // L'orateur et le marteau du juge.
   debats: [i('gavel', 116, 62, 60, -14, { c: BR }), i('public-speaker', 210, 92, 126, 0, { c: Y })],
@@ -130,7 +126,6 @@ export const SCENES = {
   motmystere: [wgrid(198, 98, 136, -6, { rows: ['xyxxg', 'gxyxg', 'ggggg'] })],
   // Deux panneaux d'interdiction : « OUI » et « NON ».
   nioui: [ban(150, 72, 76, -12, { c: RED, t: 'OUI' }), ban(234, 104, 96, 8, { c: RED, t: 'NON' })],
-  histoire: [i('castle', 110, 66, 58, -6, { c: P }), M('spell-book', O, -4), i('dragon-head', 272, 146, 52, 8, { c: G })],
   duel: [i('revolver', 110, 92, 90, -10, { c: K }), i('revolver', 254, 112, 90, 10, { c: K, f: true }), burst(184, 60, 72, -8, { c: O, t: 'PAN !' })],
   // Grille du morpion et jetons du 4 en ligne.
   morpion: [token(116, 60, 40, 0, { c: Y }), ttt(200, 94, 116, -6, { c: K }), token(272, 140, 46, 0, { c: R })],

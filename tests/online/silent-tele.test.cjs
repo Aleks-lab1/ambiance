@@ -42,20 +42,6 @@ run(async () => {
   await t.shot('silent-mi');
   await noLog('Mots interdits');
 
-  console.log('Histoire folle (télé, sans parler)');
-  await t.load('/js/online/oral.js', 'histoireOnline', { silent: true, time: 30, rounds: 1 }, 3);
-  s = await st();
-  check(/d'écrire la suite/.test(await t.txt()), 'le tour : « de lire le début, puis d\'écrire la suite »');
-  await t.act(s.who, { type: 'go' }); await W(150);
-  s = await st();
-  check(/écrit la suite de l'histoire/.test(await t.txt()), 'pendant l\'écriture : le mot imposé et qui écrit');
-  await t.act(s.who, { type: 'line', t: `Soudain, un ${s.word.toLowerCase()} est apparu au milieu du salon, et tout le monde a crié.` }); await W(200);
-  txt = await t.txt();
-  check(txt.includes('Soudain') && /bien placé/.test(txt), 'la phrase écrite s\'affiche en grand', txt.slice(0, 300));
-  await W(700); check(await t.fits(), 'tout tient dans l\'écran');
-  await t.shot('silent-histoire');
-  await noLog('Histoire folle');
-
   console.log('Loup-garou (télé, sans parler)');
   await t.load('/js/online/equipes.js', 'loupOnline', { silent: true, wolves: 'auto', voyante: true, docteur: true, chasseur: true, debate: 180 }, 5);
   s = await st();

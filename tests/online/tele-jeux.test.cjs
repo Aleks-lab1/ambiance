@@ -119,13 +119,6 @@ const GAMES = [
     await t.act('A', { type: 'stop' });
     await see('tableau', /STOP de Alice/, '.tv-pb .ans');
   }],
-  ['/js/online/tour.js', 'paranoiaOnline', {}, 3, async (t, see) => {
-    await see('question secrète', /lit une question en secret/);
-    const a = await S(t, 'asker');
-    await t.act(a, { type: 'pick', pid: a === 'B' ? 'C' : 'B' });
-    await W(2800);
-    await see('pièce', /a désigné/);
-  }],
   ['/js/online/tour.js', 'debatsOnline', {}, 4, async (t, see) => {
     await see('pour', /défend le POUR/, '.tv-debate .tv-side.on');
   }],
@@ -193,10 +186,6 @@ const GAMES = [
   ['/js/online/oral.js', 'niouiOnline', {}, 3, async (t, see) => {
     await t.act(await S(t, 'victim'), { type: 'start' });
     await see('question', /demande à/i, '.tv-bigcard');
-  }],
-  ['/js/online/oral.js', 'histoireOnline', {}, 3, async (t, see) => {
-    await t.act(await S(t, 'who'), { type: 'go' });
-    await see('mot imposé', /continue l'histoire/, '.tv-quote');
   }],
   ['/js/online/live.js', 'patateOnline', {}, 3, async (t, see) => {
     await see('bombe', /a la bombe/, '.tv-bomb.shake');

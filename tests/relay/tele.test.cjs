@@ -3,8 +3,7 @@
 //  - chaque joueur a son personnage (couleur choisie sur son téléphone, réglage abîmé = couleur par défaut), au salon
 //    sur les téléphones et à la télé, petite tête dans le classement ;
 //  - Le Quiz : même question que sur les téléphones, 4 grandes réponses, puis qui a répondu quoi ;
-//  - Punchlines : rien de lisible pendant l'écriture, toutes les réponses au moment du vote, les auteurs à la fin ;
-//  - Je dessine : le dessin arrive à la télé, le mot reste caché ;
+//  - Pictionary : le dessin arrive à la télé, le mot reste caché ;
 //  - Undercover (sans écran spécial) : écran commun, aucun mot secret.
 const { relayWorld } = require('../lib/mock-relay.cjs');
 const { check, run } = require('../lib/check.cjs');
@@ -107,23 +106,8 @@ run(async () => {
   check(bonne >= 0 && [0, 1, 2].every((k) => (k === bonne ? reac[k].joie === 1 && !reac[k].triste : reac[k].triste === 1 && !reac[k].joie)),
     'Quiz : sur chaque téléphone, ma tête saute de joie (bonne réponse) ou fait la tête (mauvaise)', { bonne, reac });
 
-  // ---- Punchlines ----
-  await launch('Punchlines');
-  await tv.waitForSelector('.tv-card', { timeout: 10000 });
-  for (const [p, t] of [[host, 'Un raton laveur'], [bob, 'Une loutre en slip']]) { await p.locator('textarea').fill(t); await p.getByRole('button', { name: /Envoyer/ }).click(); await W(p, 300); }
-  await W(tv, 800);
-  const during = await txt(tv);
-  check(!/raton|loutre/.test(during) && /2\/3 ont écrit/.test(during), 'Punchlines : pendant l\'écriture, la télé montre « 2/3 ont écrit » mais aucune réponse');
-  await chloe.locator('textarea').fill('Un koala fatigué'); await chloe.getByRole('button', { name: /Envoyer/ }).click();
-  await tv.waitForSelector('.tv-option', { timeout: 8000 }); await W(tv, 500);
-  const opts = await tv.locator('.tv-option').allInnerTexts();
-  check(opts.length === 3 && /raton/.test(opts.join()) && /koala/.test(opts.join()) && !/Alice|Bob|Chloé/.test(opts.join()), 'Punchlines : au vote, les 3 réponses en grand, sans les auteurs', opts);
-  for (const p of [host, bob, chloe]) { await p.locator('.plist-sel button:not([disabled])').first().click(); await W(p, 250); }
-  await tv.waitForSelector('.tv-option .by', { timeout: 8000 });
-  check(/(Alice|Bob|Chloé)/.test((await tv.locator('.tv-option .by').allInnerTexts()).join()), 'Punchlines : révélation des auteurs et des votes');
-
-  // ---- Je dessine, tu devines ----
-  await launch('Je dessine');
+  // ---- Pictionary ----
+  await launch('Pictionary');
   let drawer = null;
   for (let k = 0; k < 20 && !drawer; k++) { for (const p of [host, bob, chloe]) if (await p.locator('.choices button').count()) drawer = p; if (!drawer) await W(host, 300); }
   await drawer.locator('.choices button').first().click(); await W(drawer, 700);
@@ -134,8 +118,8 @@ run(async () => {
   await drawer.mouse.up();
   await W(tv, 1500);
   const ink = await tv.evaluate(() => { const c = document.querySelector('.tv canvas.board'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 200) n++; return n; });
-  check(ink > 500, `Je dessine : le dessin arrive à la télé (${ink} points)`);
-  check(word.length > 2 && !(await txt(tv)).toLowerCase().includes(word.toLowerCase()) && await tv.locator('.tv-word .word-mask').count() === 1, `Je dessine : le mot (« ${word} ») reste caché à la télé`);
+  check(ink > 500, `Pictionary : le dessin arrive à la télé (${ink} points)`);
+  check(word.length > 2 && !(await txt(tv)).toLowerCase().includes(word.toLowerCase()) && await tv.locator('.tv-word .word-mask').count() === 1, `Pictionary : le mot (« ${word} ») reste caché à la télé`);
 
   // ---- Undercover : écran commun, aucun mot secret ----
   await launch('Undercover');

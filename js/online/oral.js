@@ -3,7 +3,7 @@ import { h, uid, shuffle, seg } from '../ui.js';
 import { gameColors } from '../themes.js';
 import { sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
-import { activePids, addScore, oups, nextOn, playerOf, card, endScreen, timerPill, actBtn, drawNew, TV_PID, tvTurn, tvSay, tvTimer } from './kit.js';
+import { activePids, addScore, oups, nextOn, playerOf, card, endScreen, timerPill, actBtn, drawNew, TV_PID, tvTurn, tvSay, tvStage, tvTimer } from './kit.js';
 import FRONT from '../data/front.js';
 import NIOUI from '../data/nioui.js';
 

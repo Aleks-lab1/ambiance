@@ -566,6 +566,32 @@ class Host {
         this.broadcast();
         return;
       }
+      case 'lobby:profil': {
+        // Le joueur a changé son personnage et / ou son prénom (écran « Ton personnage » ouvert depuis le salon).
+        // Le personnage est seulement dessiné : il peut changer à tout moment (valeurs nettoyées, comme à l'arrivée).
+        // Le prénom, lui, peut être copié dans l'état d'un jeu en cours : seulement au salon, et jamais le même qu'un autre.
+        const p = this.room.players.find((x) => x.pid === pid);
+        if (!p || this.tropVite(pid, 'profil', 400)) return;
+        let change = false;
+        if (a.perso && typeof a.perso === 'object') {
+          const np = nettoyerPerso(a.perso);
+          if (clePerso(np) !== clePerso(p.perso)) { p.perso = np; change = true; }
+        }
+        if (!this.room.game && typeof a.name === 'string' && a.name.replace(/[<>\s]/g, '')) {
+          const base = cleanName(a.name);
+          let name = base;
+          let i = 2;
+          while (this.room.players.some((x) => x.pid !== pid && x.name.toLowerCase() === name.toLowerCase())) name = `${base} ${i++}`;
+          if (name !== p.name) {
+            const avant = p.name;
+            p.name = name;
+            change = true;
+            this.toastAll(`✏️ ${avant} s'appelle maintenant ${name}`, pid);
+          }
+        }
+        if (change) this.broadcast();
+        return;
+      }
       case 'lobby:start':
         if (isHost) this.startGame(a.game, a.settings);
         return;
@@ -1070,6 +1096,7 @@ export function start(ctx) {
   // ---------- Écran d'entrée ----------
   function entry(msg) {
     ctx.setGuard(null);
+    fermerProfil(false);
     relayWarm(); // connexions aux serveurs relais ouvertes pendant qu'on tape : « Rejoindre » ou « Créer » vont plus vite
     const nameIn = h('input', { class: 'input', placeholder: 'Ton prénom', maxlength: '16', value: tvMode ? '' : me.name, autocomplete: 'nickname', enterkeyhint: 'next' });
     const getNameOk = () => {
@@ -1175,6 +1202,7 @@ export function start(ctx) {
   }
 
   function busy(text) {
+    fermerProfil(false);
     root.replaceChildren(header(), h('div', { class: 'big-center' }, h('div', { class: 'hero-emo' }, '📡'), h('h2', null, text), h('p', { class: 'muted' }, 'Quelques secondes…')));
   }
 
@@ -1487,6 +1515,8 @@ export function start(ctx) {
     }
     const prevPlayers = room ? room.players.length : 0;
     room = r;
+    const mien = r.players.find((p) => p.pid === me.pid);
+    if (mien && mien.name && mien.name !== me.name) me.name = mien.name; // mon prénom dans le salon (changé au salon, ou « Bob 2 »)
     if (r.tvHost) wantFull = true; // salon du TV Mode (arrivé par le code tapé) : manette en plein écran aussi
     ensureShell();
     setText(headCount, `👤 ${r.players.filter((p) => p.on).length}`);
@@ -1495,7 +1525,7 @@ export function start(ctx) {
       destroyView();
       renderLobby(prevPlayers);
     } else {
-      lobby = null; fermerFiche(true); // la partie commence : la fiche ouverte se ferme
+      lobby = null; fermerFiche(true); fermerProfil(); // la partie commence : la fiche ouverte (et l'écran du personnage) se ferment
       if (viewType !== r.game.type || !view) {
         destroyView();
         const mod = onlineGame(r.game.type);
@@ -1552,8 +1582,55 @@ export function start(ctx) {
     const name = i >= 0 ? room.players[i].name : '?';
     return h('span', { class: 'sal-av ' + cls, style: { '--c': AV_COLORS[Math.max(0, i) % AV_COLORS.length] }, title: name, 'data-pid': pid }, ([...name.trim()][0] || '?').toUpperCase());
   }
-  // Touche Retour : la fiche ouverte se ferme, puis un groupe ouvert en grand revient aux rangées.
+  // ---- Mon prénom et mon personnage, modifiables depuis le salon ----
+  // L'écran « Ton personnage » s'ouvre par-dessus le salon (js/online/profil.js) ; à sa fermeture, le nouveau prénom et le
+  // nouveau personnage (gardés dans le téléphone par l'écran) partent chez l'hôte, qui les renvoie à tous et à la télé.
+  let profil = null;      // écran ouvert : { fermer(), ouvert() }
+  let profilJeton = null; // en cours de chargement (oublié si on ferme ou quitte entre-temps)
+  let profilEnvoi = true; // faux quand on le ferme parce qu'on quitte le salon : rien à dire à l'hôte
+  async function modifierProfil() {
+    if (profil || profilJeton || tvMode || tvHostMode || !room) return;
+    const jeton = profilJeton = {};
+    sfx.unlock(); sfx.pop(); buzz(10);
+    let ouvert = null;
+    try {
+      const m = await import('./profil.js');
+      ouvert = await m.ouvrirProfil({ onFerme: () => { if (profil === ouvert) profil = null; if (profilEnvoi) envoyerProfil(); } });
+    } catch (e) { console.error(e); toast('Impossible d\'ouvrir l\'écran du personnage'); }
+    if (profilJeton !== jeton) { if (ouvert) { profil = null; ouvert.fermer(); } return; } // fermé ou quitté pendant le chargement
+    profilJeton = null;
+    profil = ouvert;
+  }
+  function fermerProfil(envoyer = true) {
+    profilJeton = null;
+    if (!profil) return;
+    const p = profil;
+    profil = null;
+    profilEnvoi = envoyer;
+    try { p.fermer(); } finally { profilEnvoi = true; }
+  }
+  /** Dit à l'hôte mon prénom et mon personnage s'ils ont changé (l'hôte garde le dernier mot : prénom déjà pris, partie lancée…). */
+  function envoyerProfil() {
+    if (!room || tvMode || tvHostMode || closed) return;
+    const moi = room.players.find((p) => p.pid === me.pid);
+    if (!moi) return;
+    const perso = lirePerso();
+    me.perso = perso; // renvoyé à l'hôte si la connexion est refaite (hello)
+    const a = { type: 'lobby:profil' };
+    let change = false;
+    if (clePerso(perso) !== clePerso(moi.perso)) { a.perso = perso; change = true; }
+    const brut = getName();
+    if (!String(brut || '').replace(/[<>\s]/g, '')) setName(moi.name); // prénom effacé : on garde celui du salon
+    else {
+      const nom = cleanName(brut);
+      if (nom !== moi.name) { a.name = nom; change = true; }
+    }
+    if (change) send(a);
+  }
+
+  // Touche Retour : l'écran du personnage, la fiche ouverte, puis un groupe ouvert en grand revient aux rangées.
   if (ctx.setBack) ctx.setBack(() => {
+    if (profil || profilJeton) { fermerProfil(); return true; }
     if (!lobby || !room || room.game) return false;
     if (occupe()) return true;
     if (fiche || ficheJeton) { fermerFiche(); return true; } // aussi un menu encore en chargement (Slither.io)
@@ -1577,6 +1654,7 @@ export function start(ctx) {
       });
       const players = bande.el;
       const aide = h('p', { class: 'pl-aide muted tiny center' }, 'Touche le sol pour te promener, et un personnage pour le faire sauter.');
+      const monPerso = h('button', { class: 'btn btn-soft btn-sm pl-moi', onclick: modifierProfil }, '🙂 Mon personnage et mon prénom');
       const info = h('p', { class: 'pick-info' });
       const demandes = h('section', { class: 'rg-rangee small sal-demandes hidden' });
       const rows = h('div', { class: 'rg-rows sal-jeux' });
@@ -1590,7 +1668,7 @@ export function start(ctx) {
         h('div', { class: 'sal-gauche' }, ...[
           code, code ? tvLine : null,
           inTv ? h('p', { class: 'conn-banner soft' }, '📺 Le code, les votes et les jeux s\'affichent en grand sur la télé.') : null,
-          h('div', { class: 'col pl-boite' }, h('div', { class: 'section-title' }, 'Le salon'), players, aide),
+          h('div', { class: 'col pl-boite' }, h('div', { class: 'pl-titre' }, h('div', { class: 'section-title' }, 'Le salon'), monPerso), players, aide),
         ].filter(Boolean)),
         h('div', { class: 'sal-droite' },
           h('div', { class: 'section-title' }, lead ? '🎮 Choisis le jeu' : '🗳️ Vote pour ton jeu'),
@@ -2044,6 +2122,7 @@ export function start(ctx) {
     document.removeEventListener('pointercancel', onUp, true);
     clearTimeout(heldT); held = null;
     fermerFiche(true);
+    fermerProfil(false);
     if (tvUi) { tvUi.destroy(); tvUi = null; }
     destroyView();
     // On quitte l'écran de la partie (bouton retour confirmé) : rien à reprendre.

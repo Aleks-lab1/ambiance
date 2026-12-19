@@ -22,9 +22,7 @@ run(async () => {
     out.etsi = uniq(await firsts('/js/online/cartes.js', 'etsiOnline', { levels: ['fun'] }, (s) => s.card.t));
     out.cinq = uniq(await firsts('/js/online/tour.js', 'cinqOnline', {}, (s) => s.prompt));
     out.debats = uniq(await firsts('/js/online/tour.js', 'debatsOnline', {}, (s) => s.topic));
-    out.para = uniq(await firsts('/js/online/tour.js', 'paranoiaOnline', { levels: ['soft'] }, (s) => s.q));
     out.unisson = uniq(await firsts('/js/online/unisson.js', 'default', { levels: ['fun'] }, (s) => s.prompt));
-    out.punch = uniq(await firsts('/js/online/write.js', 'writePunch', { levels: ['fun'] }, (s) => s.prompt));
     out.curseur = uniq(await firsts('/js/online/soiree.js', 'curseurOnline', {}, (s) => s.pair));
     // Chapeau : 30 noms tous différents dans une partie, et aucun nom repris à la partie suivante.
     const CH = (await import('/js/online/equipes.js')).chapeauOnline;
@@ -37,7 +35,7 @@ run(async () => {
     out.shared = (JSON.parse(localStorage.getItem('ambiance:seen:jamais:soft') || '[]')).length >= 30;
     return out;
   });
-  const labels = { jamais: 'Je n\'ai jamais', tp: 'Tu préfères', etsi: 'Et si…', cinq: '3 en 5 secondes', debats: 'Pour ou contre', para: 'Paranoïa', unisson: 'À l\'unisson', punch: 'Punchlines', curseur: 'Le Curseur' };
+  const labels = { jamais: 'Je n\'ai jamais', tp: 'Tu préfères', etsi: 'Et si…', cinq: '3 en 5 secondes', debats: 'Pour ou contre', unisson: 'Herd Mentality', curseur: 'Wavelength' };
   for (const [k, l] of Object.entries(labels)) check(r[k], `${l} : 30 parties de suite, jamais la même première carte`);
   check(r.chapeau, 'Le Chapeau : 30 noms différents, aucun repris à la partie suivante');
   check(r.qsj, 'Qui suis-je : identités toutes différentes');
