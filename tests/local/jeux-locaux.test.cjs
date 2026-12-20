@@ -1,5 +1,5 @@
 // Jeux sur un seul téléphone, dans un iPhone simulé : Quiz (réponse en touchant), Curseur, Dans l'ordre, Chifoumi,
-// Bataille, Memory, Yam's, le bandeau « en ligne » et le bouton « Info » sur tous les jeux, le filtre « Nouveaux ».
+// Bataille, Memory, Yam's, le bandeau « en ligne » et le bouton « Info » sur tous les jeux, plus de catégorie « Nouveaux ».
 const { open, shot } = require('../lib/pw-helper.cjs');
 const { check, wait: W, run } = require('../lib/check.cjs');
 const { dragTo, shownOrder } = require('../lib/sort.cjs');
@@ -67,7 +67,7 @@ run(async () => {
   // 4 en ligne contre le téléphone : la main lâche le jeton, le téléphone répond.
   await page.evaluate(() => localStorage.setItem('ambiance:morpion', JSON.stringify({ game: 'quatre', vs: 'ia', level: 'normal' })));
   await go('morpion'); await big().click(); await W(400);
-  check(await page.locator('.c4-hand img').count() === 1 && /4 en ligne/.test(await scr()), '4 en ligne : plateau avec la main (et le bon nom)');
+  check(await page.locator('.c4-hand img').count() === 1 && /Puissance 4/.test(await scr()), 'Puissance 4 : plateau avec la main (et le bon nom)');
   await page.locator('.c4-col').nth(3).click(); await W(2600);
   check(await page.locator('.c4-discs .c4-disc.p0').count() === 1 && await page.locator('.c4-discs .c4-disc.p1').count() === 1, '4 en ligne : mon jeton puis celui du téléphone', await page.locator('.c4-discs .c4-disc').count());
   await shot(page, 'local-quatre');
@@ -108,7 +108,7 @@ run(async () => {
   await page.getByRole('button', { name: /Lancer/ }).click(); await W(150); await page.locator('.ys-pick').nth(5).click(); await W(150);
   check(/Bob/.test(await scr()), 'Yam\'s : au tour de Bob');
 
-  for (const id of ['quiaecrit', 'danssatete', 'quisuisje']) { await go(id); check(/en ligne/i.test(await scr()), `${id} : propose le jeu en ligne`); }
+  for (const id of ['danssatete', 'quisuisje', 'telephone']) { await go(id); check(/en ligne/i.test(await scr()), `${id} : propose le jeu en ligne`); }
   // Jeu réservé au TV Mode : sa fiche propose de lancer la télé (ou de la rejoindre comme joueur).
   await go('foule');
   check(/Se joue en TV Mode/.test(await scr()) && await page.getByRole('button', { name: 'Lancer la télé' }).count() === 1 && await page.getByRole('button', { name: 'Je suis un joueur' }).count() === 1, 'Dans la foule : « Se joue en TV Mode », Lancer la télé / Je suis un joueur', await scr());
@@ -161,7 +161,7 @@ run(async () => {
   await page.locator('.logo-wave').click(); await W(900);
   check(/#?\/?$/.test(new URL(page.url()).hash || '/') && (await page.locator('.home-foot').count()) === 1, 'accueil : le logo saute (on reste sur l\'accueil), petit mot en bas');
   const localIds = await page.evaluate(async () => (await import('/js/games/index.js')).LOCAL_GAMES.map((g) => g.id));
-  check(localIds.length === ids.length - 11 && !['quiaecrit', 'danssatete', 'quisuisje', 'punchlines', 'telephone', 'dico', 'menteur', 'foule', 'radeaux', 'conquete', 'course'].some((x) => localIds.includes(x)), `Local : ${localIds.length} jeux, sans les 9 jeux qui n'existent qu'en ligne (dont La course des radeaux et La conquête) ni les 2 jeux du TV Mode`);
+  check(localIds.length === ids.length - 8 && !['danssatete', 'quisuisje', 'telephone', 'menteur', 'foule', 'radeaux', 'conquete', 'course'].some((x) => localIds.includes(x)), `Local : ${localIds.length} jeux, sans les 6 jeux qui n'existent qu'en ligne (dont La course des radeaux et La conquête) ni les 2 jeux du TV Mode`);
   await page.locator('.mode-card', { hasText: 'Local' }).click(); await W(600);
   check(/#\/local$/.test(page.url()), 'Local : adresse #/local');
   check(!(await page.locator('.chip', { hasText: /En ligne/ }).count()), 'plus de filtre « En ligne »');
@@ -219,14 +219,10 @@ run(async () => {
   check(JSON.stringify(await names()) === '["Loup-garou"]', '« Voir sans le nombre de joueurs » → Loup-garou');
   await page.locator('.search-clear').click(); await W(200);
 
-  // Badge « Nouveau » : uniquement le dernier lot. Si ce lot n'a pas de jeu dans Local (ex. un jeu TV Mode seulement),
-  // pas de rangée « Nouveaux » dans Local.
-  const lot = await page.evaluate(async () => { const m = await import('/js/games/index.js'); return { all: m.GAMES.filter((g) => g.new).map((g) => g.id), local: m.LOCAL_GAMES.filter((g) => g.new).length }; });
+  // La catégorie « Nouveau » a été supprimée (17 décembre 2026) : plus de badge, plus de rangée, plus de filtre.
+  const lot = await page.evaluate(async () => { const m = await import('/js/games/index.js'); return { all: m.GAMES.filter((g) => g.new || (g.badges || []).includes('Nouveau')).map((g) => g.id), filtre: m.FILTERS.some((f) => f.id === 'new') }; });
   await go('local');
-  const rangeeNew = page.locator('.rg-rangee[data-groupe="nouveaux"]');
-  if (lot.local) check(await rangeeNew.locator('.tile').count() === lot.local, 'rangée « Nouveaux » : uniquement le dernier lot', lot);
-  else check(!(await rangeeNew.count()) && lot.all.length > 0 && lot.all.length <= 12, `dernier lot sans jeu local (${lot.all.join(', ')}) : pas de rangée « Nouveaux » dans Local`, lot);
-  check(!(await page.locator('.tile .badge.new').count()) || lot.local > 0, 'Local : badge « Nouveau » seulement sur le dernier lot');
+  check(!lot.all.length && !lot.filtre && !(await page.locator('.rg-rangee[data-groupe="nouveaux"]').count()) && !(await page.locator('.tile .badge.new').count()), 'plus de catégorie « Nouveau » : ni badge, ni rangée « Nouveaux », ni filtre', lot);
   check(!errors.length, 'aucune erreur JS', errors);
   await browser.close();
 });

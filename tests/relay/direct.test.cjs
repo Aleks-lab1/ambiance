@@ -49,26 +49,28 @@ run(async () => {
   await salon.lancer(bob, 'La course des radeaux');
   await bob.getByRole('button', { name: "C'est parti !" }).waitFor({ timeout: 15000 });
   await bob.getByRole('button', { name: "C'est parti !" }).click();
+  // La télé enregistre la partie dans son téléphone (`host-save`), mais pour un jeu en temps réel elle l'espace : 15 s après
+  // un événement, 30 s au plus entre deux enregistrements (lag en ligne). Les lectures ci-dessous attendent donc 45 s.
   const hostGs = () => tv.evaluate(() => { const s = JSON.parse(localStorage.getItem('ambiance:host-save')); return s.game && s.game.gs; });
-  check(await until(tv, async () => { const g = await hostGs(); return g && g.phase === 'course'; }, 20000), 'radeaux : la course part');
+  const SAUVE = 45000;
+  check(await until(tv, async () => { const g = await hostGs(); return g && g.phase === 'course'; }, SAUVE), 'radeaux : la course part');
   for (const p of [bob, chloe]) { await p.evaluate(() => document.fullscreenElement && document.exitFullscreen()); await p.setViewportSize({ width: 664, height: 390 }); }
   await W(bob, 500);
   const pidBob = await bob.evaluate(() => JSON.parse(localStorage.getItem('ambiance:seat') || 'null')?.pid);
   const pubAvant = broker.stats.published;
-  // Petit geste du joystick : la glisse arrive à la télé, petite (pas 0, pas à fond). La télé enregistre son état
-  // (lu ici) toutes les 4 à 8 s pendant un jeu : délais de 20 s.
+  // Petit geste du joystick : la glisse arrive à la télé, petite (pas 0, pas à fond). État lu dans l'enregistrement de la télé.
   const g = await bob.locator('.mt-gauche').boundingBox();
   const x0 = g.x + g.width * 0.5, y0 = g.y + g.height * 0.6;
   await bob.mouse.move(x0, y0); await bob.mouse.down();
   await bob.mouse.move(x0 + 14, y0, { steps: 3 });
   let petit = null;
-  check(await until(tv, async () => { const s = await hostGs(); petit = s && s.input[pidBob]; return petit && petit.x > 0; }, 20000) && petit.x < 0.4, 'joystick : un petit geste → une petite glisse', petit);
+  check(await until(tv, async () => { const s = await hostGs(); petit = s && s.input[pidBob]; return petit && petit.x > 0; }, SAUVE) && petit.x < 0.4, 'joystick : un petit geste → une petite glisse', petit);
   await bob.mouse.move(x0 + 200, y0, { steps: 4 });
   let fort = null;
-  check(await until(tv, async () => { const s = await hostGs(); fort = s && s.input[pidBob]; return fort && fort.x >= 0.99; }, 20000), 'joystick : à fond → glisse à fond', fort);
+  check(await until(tv, async () => { const s = await hostGs(); fort = s && s.input[pidBob]; return fort && fort.x >= 0.99; }, SAUVE), 'joystick : à fond → glisse à fond', fort);
   check(fort && typeof fort.q === 'number', 'les commandes ont leur numéro d\'envoi (ordre)', fort);
   await bob.mouse.up();
-  check(await until(tv, async () => { const s = await hostGs(); return s && s.input[pidBob] && s.input[pidBob].x === 0; }, 20000), 'joystick lâché : plus de glisse');
+  check(await until(tv, async () => { const s = await hostGs(); return s && s.input[pidBob] && s.input[pidBob].x === 0; }, SAUVE), 'joystick lâché : plus de glisse');
   check(broker.stats.published - pubAvant < 10, 'en direct, les commandes ne passent plus par le relais', broker.stats.published - pubAvant);
   // Péter : la jauge revient sur le téléphone.
   const d = await bob.locator('.mt-droite').boundingBox();
@@ -125,6 +127,22 @@ run(async () => {
     await p.waitForSelector('.sal-jeux', { timeout: 40000 });
   }
   check(await until(bob3, async () => l3.some((x) => /Canal rapide ouvert/.test(x)), 25000), 'en ligne : Bob passe en direct (canal rapide)');
+  // Petite mention « direct » / « relais » dans la barre du salon, détail par joueur dans le menu ⋯.
+  const modeDe = (p) => p.locator('.mode-co').evaluate((e) => ({ texte: e.textContent, mode: e.dataset.mode, visible: !e.hidden && e.getBoundingClientRect().width > 0, titre: e.title })).catch(() => null);
+  check(await until(bob3, async () => { const m = await modeDe(bob3); return m && m.mode === 'direct' && m.visible; }, 15000), 'salon : Bob (en direct) voit « direct »', await modeDe(bob3));
+  check(await until(chloe3, async () => { const m = await modeDe(chloe3); return m && m.mode === 'relais' && m.visible; }, 15000), 'salon : Chloé (sans PeerJS) voit « relais »', await modeDe(chloe3));
+  check(await until(alice, async () => { const m = await modeDe(alice); return m && m.mode === 'relais' && m.visible && m.texte === 'relais'; }, 15000), 'salon : l\'hôte voit « relais » (Chloé passe par le relais)', await modeDe(alice));
+  check(await alice.evaluate(() => { const h = document.querySelector('.topbar h1'); return h.scrollWidth <= h.clientWidth + 1; }), 'salon à 390 px : le titre « Salon CODE » n\'est pas rogné par la mention');
+  check(await alice.evaluate(() => { const b = document.querySelector('.topbar'); const r = [...b.children].map((e) => e.getBoundingClientRect().right); return b.scrollWidth <= b.clientWidth + 1 && Math.max(...r) <= window.innerWidth + 1 && !!document.querySelector('.topbar .code').offsetWidth; }), 'salon : la mention tient dans la barre (code et menu toujours là)');
+  // Même chose sur un très petit téléphone (320 px) : la mention ne pousse ni le code ni le menu hors de la barre.
+  await alice.setViewportSize({ width: 320, height: 640 }); await W(alice, 400);
+  if (process.env.SHOTS) { await W(alice, 6000); await alice.screenshot({ path: 'out/mode-co-320.png', clip: { x: 0, y: 0, width: 320, height: 160 } }); }
+  check(await alice.evaluate(() => { const b = document.querySelector('.topbar'); return [...b.children].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 1) && b.scrollWidth <= b.clientWidth + 1 && document.documentElement.scrollWidth <= window.innerWidth + 1; }), 'salon à 320 px : la barre ne déborde pas (mention comprise)');
+  await alice.setViewportSize({ width: 390, height: 844 }); await W(alice, 300);
+  const ouvrirMenu = async (p) => { await p.getByRole('button', { name: 'Menu de la partie' }).click(); await p.locator('.co-detail').waitFor({ timeout: 5000 }); const t = await p.locator('.co-detail').innerText(); await p.getByRole('button', { name: 'Fermer' }).click(); return t; };
+  const mA = await ouvrirMenu(alice), mB = await ouvrirMenu(bob3), mC = await ouvrirMenu(chloe3);
+  check(/Bob : direct/.test(mA) && /Chloé : relais/.test(mA), 'menu de l\'hôte : « Bob : direct · Chloé : relais »', mA);
+  check(/directe/.test(mB) && /par le relais/.test(mC), 'menu des joueurs : « Ta connexion : directe » (Bob), « par le relais » (Chloé)', [mB, mC]);
   const tuile = alice.locator('.sal-jeux .rg-rangee[data-groupe="enligne"] .pick-tile', { hasText: 'La course des radeaux' });
   check(await tuile.count() === 1 && !(await alice.locator('.pick-tile .badge.tvonly').count()), 'salon Online : la course des radeaux dans « Seulement en ligne » (pas « Spécial télé »)');
   await salon.lancer(alice, 'La course des radeaux');
@@ -139,7 +157,7 @@ run(async () => {
     'Alice (l\'hôte) lit sa course, Bob et Chloé reçoivent le flux ; chacun voit son radeau en grand', [ea.piste.cols, eb.piste.cols, ec.piste.cols]);
   await W(bob3, 2500);
   [eb, ec] = [await etat(bob3), await etat(chloe3)];
-  check(eb.lecteur.ecart < 0.05 && ec.lecteur.ecart > 0.055 && ec.lecteur.ecart < 0.09, 'flux : environ 30 paquets par seconde en direct (Bob), 15 par le relais (Chloé)', [eb.lecteur, ec.lecteur]);
+  check(eb.lecteur.ecart < 0.07 && ec.lecteur.ecart > 0.08, 'flux : environ 20 paquets par seconde en direct (Bob), 10 par le relais (Chloé)', [eb.lecteur, ec.lecteur]);
   check(!w3.broker.stats.payloads.some((x) => /rdx-w|"l":\[/.test(x)), 'relais : le monde passe chiffré (rien de lisible)');
   // Bob pète : son radeau avance sur son téléphone (après « Partez ! »).
   await until(bob3, async () => /\d:\d\d/.test(await bob3.locator('.mt-chip-t small').innerText().catch(() => '')), 15000);

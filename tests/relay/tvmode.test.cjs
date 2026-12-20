@@ -113,13 +113,15 @@ run(async () => {
   await david.waitForSelector('.fp-stick', { timeout: 15000 });
   await tv2.waitForSelector('.foule-cv', { timeout: 15000 });
   check(/Manche 1 \/ 5/.test(await tv2.locator('.tv-stage').innerText()), 'Dans la foule : la place s\'affiche sur la télé, les téléphones ont leur manette');
+  // Jeu en temps réel : la télé espace son enregistrement (15 s après un événement, 30 s au plus entre deux) : lectures de 45 s.
   const hostGs = () => tv2.evaluate(() => { const s = JSON.parse(localStorage.getItem('ambiance:host-save')); return s.game && s.game.gs; });
-  check(await until(tv2, async () => { const g = await hostGs(); return g && g.phase === 'play'; }, 15000), 'Dans la foule : la télé fait tourner la partie (compte à rebours, puis « Partez ! »)');
+  const SAUVE = 45000;
+  check(await until(tv2, async () => { const g = await hostGs(); return g && g.phase === 'play'; }, SAUVE), 'Dans la foule : la télé fait tourner la partie (compte à rebours, puis « Partez ! »)');
   const st = await chloe.locator('.fp-stick').boundingBox();
   await chloe.mouse.move(st.x + st.width / 2, st.y + st.height / 2); await chloe.mouse.down();
   await chloe.mouse.move(st.x + st.width / 2 + 60, st.y + st.height / 2, { steps: 5 });
   const cpid = await chloe.evaluate(() => JSON.parse(localStorage.getItem('ambiance:seat') || 'null')?.pid);
-  check(await until(tv2, async () => { const g = await hostGs(); return g && g.input && Object.entries(g.input).some(([p, v]) => (!cpid || p === cpid) && v.d === 0); }, 15000), 'la manette de Chloé arrive à la télé (vers la droite), par le réseau');
+  check(await until(tv2, async () => { const g = await hostGs(); return g && g.input && Object.entries(g.input).some(([p, v]) => (!cpid || p === cpid) && v.d === 0); }, SAUVE), 'la manette de Chloé arrive à la télé (vers la droite), par le réseau');
   await chloe.mouse.up();
 
   // ---- La course des radeaux (TV Mode, temps réel, équipes) : la chef lance la course, la jauge arrive en message privé ----
@@ -135,7 +137,7 @@ run(async () => {
   await chloe.getByRole('button', { name: "C'est parti !" }).click();
   await tv2.waitForSelector('.rdx-tv:not(.hidden) canvas.rdx-cv', { timeout: 15000 });
   await david.waitForSelector('.mt:not(.hidden) .mt-droite', { timeout: 15000 });
-  check(await until(tv2, async () => { const g = await hostGs(); return g && g.phase === 'course'; }, 15000), 'radeaux : la course part sur la télé');
+  check(await until(tv2, async () => { const g = await hostGs(); return g && g.phase === 'course'; }, SAUVE), 'radeaux : la course part sur la télé');
   // Téléphone debout : « Tourne ton téléphone » couvre la manette (elle ne se joue qu'à l'horizontale) ; couché : la manette.
   check(await david.locator('.mt-tourne').isVisible() && await david.evaluate(() => document.documentElement.classList.contains('manette-on')), 'radeaux : téléphone debout → « Tourne ton téléphone »');
   await david.evaluate(() => document.fullscreenElement && document.exitFullscreen()); await W(david, 300);

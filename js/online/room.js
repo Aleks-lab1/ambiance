@@ -224,7 +224,10 @@ class Host {
 
   scheduleSave() {
     if (this.saveT || this.dead) return;
-    this.saveT = setTimeout(() => { this.saveT = null; this.saveNow(); }, 1000);
+    // Jeux en temps réel (frame) : pack(world) + localStorage bloquent le thread principal ; on espace les sauvegardes
+    // automatiques (visibilitychange / pagehide sauvegardent toujours immédiatement si l'hôte quitte l'appli).
+    const delai = this.room.game && this.mod && this.mod.frame ? 15000 : 1000;
+    this.saveT = setTimeout(() => { this.saveT = null; this.saveNow(); }, delai);
   }
 
   saveNow() {
@@ -251,6 +254,7 @@ class Host {
       // hôte n'en reçoit rien : son écran lit l'état lui-même (g.partieLocale()).
       flux: (pid, msg) => this.fluxVers(pid, msg),
       rapide: (pid) => this.rapideVers(pid),       // ce joueur (ou cette télé) est-il en direct (sinon par le relais : flux moins souvent) ?
+      distant: (pid) => !!pid && pid !== this.self, // vrai si cet appareil n'est pas l'hôte local (évite d'envoyer des deltas à soi-même)
       teles: () => Array.from(this.tvs.keys()),     // écrans télé branchés sur le salon (leurs pid, pour flux et rapide)
     };
   }
@@ -284,20 +288,40 @@ class Host {
     conn.on('error', () => { /* */ });
   }
 
-  /** Flux d'un jeu en temps réel vers un joueur ou une télé (pas vers cet appareil). */
+  /** Canal déjà saturé (file WebSocket / chiffrement ou buffer WebRTC) ? Si oui, on saute l'image de flux suivante. */
+  congested(conn) {
+    if (!conn || !conn.open) return true;
+    if (conn.congested) return conn.congested();
+    const dc = conn.dataChannel || conn._dc;
+    return !!(dc && dc.bufferedAmount > 16384);
+  }
+
+  /** Flux d'un jeu en temps réel vers un joueur ou une télé (pas vers cet appareil). Renvoie false si sauté (engorgé). */
   fluxVers(pid, msg) {
-    if (!pid || pid === this.self) return;
+    if (!pid || pid === this.self) return false;
     const main = this.conns.get(pid) || this.tvs.get(pid);
-    if (!main) return;
+    if (!main) return false;
     const f = this.fasts.get(pid);
-    if (f && f.open && !main.relay && main.peer === f.peer) { try { f.send({ t: 'vite', m: msg }); return; } catch { /* */ } }
+    if (f && f.open && !main.relay && main.peer === f.peer) {
+      if (this.congested(f)) return false;
+      try { f.send({ t: 'vite', m: msg }); return true; } catch { /* */ }
+    }
+    if (this.congested(main)) return false;
     this.safeSend(main, msg);
+    return true;
   }
 
   rapideVers(pid) {
     if (pid === this.self) return true;
     const main = this.conns.get(pid) || this.tvs.get(pid);
     return !!main && !main.relay;
+  }
+
+  /** Comment chaque joueur connecté est relié à l'hôte : 'direct' (WebRTC, téléphone à téléphone) ou 'relais' (serveur public). */
+  modes() {
+    const o = {};
+    for (const [pid, c] of this.conns) if (c && c.open !== false) o[pid] = c.relay ? 'relais' : 'direct';
+    return o;
   }
 
   onData(conn, m) {
@@ -491,7 +515,9 @@ class Host {
       }
     }
     // Pendant un jeu, les minuteurs avancent sans forcément tout renvoyer : on enregistre régulièrement.
-    if (now - (this.lastSave || 0) > (this.room.game ? 4000 : 30000)) this.saveNow();
+    // Jeux en temps réel (frame) : pack(world) + localStorage gèlent la boucle 60 FPS, on espace à 30 s (et immédiat à la mise en veille).
+    const saveEvery = this.room.game && !(this.mod && this.mod.frame) ? 4000 : 30000;
+    if (now - (this.lastSave || 0) > saveEvery) this.saveNow();
   }
 
   /** Même action du même joueur moins de `ms` après la précédente ? (salon : balade, sauts) */
@@ -545,6 +571,32 @@ class Host {
         const sauts = this.room.sauts || (this.room.sauts = {});
         sauts[a.pid] = (sauts[a.pid] || 0) + 1;
         this.broadcast();
+        return;
+      }
+      case 'lobby:profil': {
+        // Le joueur a changé son personnage et / ou son prénom (écran « Ton personnage » ouvert depuis le salon).
+        // Le personnage est seulement dessiné : il peut changer à tout moment (valeurs nettoyées, comme à l'arrivée).
+        // Le prénom, lui, peut être copié dans l'état d'un jeu en cours : seulement au salon, et jamais le même qu'un autre.
+        const p = this.room.players.find((x) => x.pid === pid);
+        if (!p || this.tropVite(pid, 'profil', 400)) return;
+        let change = false;
+        if (a.perso && typeof a.perso === 'object') {
+          const np = nettoyerPerso(a.perso);
+          if (clePerso(np) !== clePerso(p.perso)) { p.perso = np; change = true; }
+        }
+        if (!this.room.game && typeof a.name === 'string' && a.name.replace(/[<>\s]/g, '')) {
+          const base = cleanName(a.name);
+          let name = base;
+          let i = 2;
+          while (this.room.players.some((x) => x.pid !== pid && x.name.toLowerCase() === name.toLowerCase())) name = `${base} ${i++}`;
+          if (name !== p.name) {
+            const avant = p.name;
+            p.name = name;
+            change = true;
+            this.toastAll(`✏️ ${avant} s'appelle maintenant ${name}`, pid);
+          }
+        }
+        if (change) this.broadcast();
         return;
       }
       case 'lobby:start':
@@ -760,6 +812,11 @@ class Client {
       if (this.welcomed && quiet > 15000 && !this.rt && !waitHost) this.lost();
       // Liaison au serveur de connexion directe perdue : on la rétablit (utile pour passer en direct).
       if (this.peer && this.peer.disconnected && !this.peer.destroyed) { try { this.peer.reconnect(); } catch { /* */ } }
+      // Resté sur le relais (ex. serveur PeerJS lent au départ) : on retente le direct toutes les 30 s sans rien couper.
+      if (this.welcomed && this.conn && this.conn.relay && this.peer && !this.peer.disconnected && !this.peer.destroyed && !this.tries.size) {
+        const now = Date.now();
+        if (now - (this.lastDirectTry || 0) > 30000) { this.lastDirectTry = now; this.tryDirect(); }
+      }
     }, 4000);
     // Retour dans l'appli (téléphone déverrouillé) ou retour du réseau : on vérifie tout de suite la connexion.
     this.onVis = () => {
@@ -966,6 +1023,8 @@ class Client {
   }
 
   get rapide() { return !!(this.fast && this.fast.open && this.conn && !this.conn.relay); }
+  /** Comment ce téléphone est relié à l'hôte : 'direct', 'relais' ou '' (pas encore connecté). */
+  get mode() { return this.conn && this.conn.open ? (this.conn.relay ? 'relais' : 'direct') : ''; }
 
   fail(e) {
     if (this.firstReject) { this.firstReject(e); this.firstReject = null; this.destroy(); }
@@ -1046,6 +1105,7 @@ export function start(ctx) {
   // ---------- Écran d'entrée ----------
   function entry(msg) {
     ctx.setGuard(null);
+    fermerProfil(false);
     relayWarm(); // connexions aux serveurs relais ouvertes pendant qu'on tape : « Rejoindre » ou « Créer » vont plus vite
     const nameIn = h('input', { class: 'input', placeholder: 'Ton prénom', maxlength: '16', value: tvMode ? '' : me.name, autocomplete: 'nickname', enterkeyhint: 'next' });
     const getNameOk = () => {
@@ -1151,6 +1211,7 @@ export function start(ctx) {
   }
 
   function busy(text) {
+    fermerProfil(false);
     root.replaceChildren(header(), h('div', { class: 'big-center' }, h('div', { class: 'hero-emo' }, '📡'), h('h2', null, text), h('p', { class: 'muted' }, 'Quelques secondes…')));
   }
 
@@ -1409,7 +1470,7 @@ export function start(ctx) {
   // ---------- Rendu ----------
   let shell = null;
   let body = null;
-  let headCount = null;
+  let headCount = null, modePill = null, modeTimer = 0;
   let moiBtn = null, moi = null, suivi = null; // ma tête dans la barre pendant une partie ; score et erreurs déjà vus
   function ensureShell() {
     if (body && body.isConnected) return;
@@ -1417,15 +1478,42 @@ export function start(ctx) {
     destroyView();
     lobby = null; fermerFiche(true);
     headCount = h('span', { class: 'pill' });
+    modePill = h('span', { class: 'mode-co', hidden: true });
     moiBtn = h('button', { class: 'icon-btn perso-btn moi-tete', 'aria-label': 'Ton personnage', title: 'Ton personnage', hidden: true, onclick: () => moi && moi.perso.sauter() });
     moi = null; suivi = null;
     chargerPieces().catch(() => {}); // pièces des personnages (chapeaux, barbes…) : prêtes avant l'arrivée des joueurs
     const menu = h('button', { class: 'icon-btn', 'aria-label': 'Menu de la partie', onclick: roomMenu }, '⋯');
     body = h('div', { class: 'col grow', style: { gap: '14px' } });
-    const barre = header(h('div', { class: 'row' }, headCount, menu));
+    const barre = header(h('div', { class: 'row' }, modePill, headCount, menu));
     barre.querySelector('.emo').after(moiBtn); // pendant une partie, ma tête prend la place de l'icône 🌐
     shell = [barre, body];
     root.replaceChildren(...shell);
+  }
+
+  // Comment les téléphones sont reliés : « direct » (WebRTC) ou « relais » (serveur public : plus de retard dans les jeux
+  // en temps réel). Un joueur voit sa propre liaison ; l'hôte voit « relais ×n » dès que n joueurs passent par le relais.
+  // Rien tant que personne n'est connecté. Détail par joueur dans le menu ⋯ (roomMenu).
+  function modesCo() {
+    if (!net) return null;
+    if (isHost) {
+      const m = net.modes ? net.modes() : {};
+      const autres = Object.keys(m).filter((pid) => pid !== me.pid);
+      return autres.length ? { global: autres.some((pid) => m[pid] === 'relais') ? 'relais' : 'direct', n: autres.filter((pid) => m[pid] === 'relais').length, parJoueur: m } : null;
+    }
+    return net.mode ? { global: net.mode, n: net.mode === 'relais' ? 1 : 0 } : null;
+  }
+  function majConnexion() {
+    if (!modePill || !modePill.isConnected) return;
+    const c = modesCo();
+    modePill.hidden = !c;
+    if (!c) { modePill.removeAttribute('data-mode'); return; }
+    const txt = isHost && c.n > 1 ? `relais ×${c.n}` : c.global;
+    if (modePill.textContent !== txt) modePill.textContent = txt;
+    modePill.dataset.mode = c.global;
+    const titre = isHost
+      ? (c.n ? `${c.n} joueur${c.n > 1 ? 's passent' : ' passe'} par le relais (serveur public) : un peu plus de retard dans les jeux en temps réel` : 'Tous les téléphones sont en direct')
+      : (c.global === 'relais' ? 'Tu passes par le relais (serveur public) : un peu plus de retard dans les jeux en temps réel' : 'Connexion directe avec l\'hôte');
+    if (modePill.title !== titre) modePill.title = titre;
   }
 
   // Pendant une partie, la tête de mon personnage est dans la barre du haut : elle saute de joie quand je marque des
@@ -1463,15 +1551,19 @@ export function start(ctx) {
     }
     const prevPlayers = room ? room.players.length : 0;
     room = r;
+    const mien = r.players.find((p) => p.pid === me.pid);
+    if (mien && mien.name && mien.name !== me.name) me.name = mien.name; // mon prénom dans le salon (changé au salon, ou « Bob 2 »)
     if (r.tvHost) wantFull = true; // salon du TV Mode (arrivé par le code tapé) : manette en plein écran aussi
     ensureShell();
     setText(headCount, `👤 ${r.players.filter((p) => p.on).length}`);
+    majConnexion();
+    clearInterval(modeTimer); modeTimer = setInterval(majConnexion, 1500); // la liaison peut changer sans nouvelle vue (passage en direct)
     maTete(r);
     if (!r.game) {
       destroyView();
       renderLobby(prevPlayers);
     } else {
-      lobby = null; fermerFiche(true); // la partie commence : la fiche ouverte se ferme
+      lobby = null; fermerFiche(true); fermerProfil(); // la partie commence : la fiche ouverte (et l'écran du personnage) se ferment
       if (viewType !== r.game.type || !view) {
         destroyView();
         const mod = onlineGame(r.game.type);
@@ -1528,8 +1620,55 @@ export function start(ctx) {
     const name = i >= 0 ? room.players[i].name : '?';
     return h('span', { class: 'sal-av ' + cls, style: { '--c': AV_COLORS[Math.max(0, i) % AV_COLORS.length] }, title: name, 'data-pid': pid }, ([...name.trim()][0] || '?').toUpperCase());
   }
-  // Touche Retour : la fiche ouverte se ferme, puis un groupe ouvert en grand revient aux rangées.
+  // ---- Mon prénom et mon personnage, modifiables depuis le salon ----
+  // L'écran « Ton personnage » s'ouvre par-dessus le salon (js/online/profil.js) ; à sa fermeture, le nouveau prénom et le
+  // nouveau personnage (gardés dans le téléphone par l'écran) partent chez l'hôte, qui les renvoie à tous et à la télé.
+  let profil = null;      // écran ouvert : { fermer(), ouvert() }
+  let profilJeton = null; // en cours de chargement (oublié si on ferme ou quitte entre-temps)
+  let profilEnvoi = true; // faux quand on le ferme parce qu'on quitte le salon : rien à dire à l'hôte
+  async function modifierProfil() {
+    if (profil || profilJeton || tvMode || tvHostMode || !room) return;
+    const jeton = profilJeton = {};
+    sfx.unlock(); sfx.pop(); buzz(10);
+    let ouvert = null;
+    try {
+      const m = await import('./profil.js');
+      ouvert = await m.ouvrirProfil({ onFerme: () => { if (profil === ouvert) profil = null; if (profilEnvoi) envoyerProfil(); } });
+    } catch (e) { console.error(e); toast('Impossible d\'ouvrir l\'écran du personnage'); }
+    if (profilJeton !== jeton) { if (ouvert) { profil = null; ouvert.fermer(); } return; } // fermé ou quitté pendant le chargement
+    profilJeton = null;
+    profil = ouvert;
+  }
+  function fermerProfil(envoyer = true) {
+    profilJeton = null;
+    if (!profil) return;
+    const p = profil;
+    profil = null;
+    profilEnvoi = envoyer;
+    try { p.fermer(); } finally { profilEnvoi = true; }
+  }
+  /** Dit à l'hôte mon prénom et mon personnage s'ils ont changé (l'hôte garde le dernier mot : prénom déjà pris, partie lancée…). */
+  function envoyerProfil() {
+    if (!room || tvMode || tvHostMode || closed) return;
+    const moi = room.players.find((p) => p.pid === me.pid);
+    if (!moi) return;
+    const perso = lirePerso();
+    me.perso = perso; // renvoyé à l'hôte si la connexion est refaite (hello)
+    const a = { type: 'lobby:profil' };
+    let change = false;
+    if (clePerso(perso) !== clePerso(moi.perso)) { a.perso = perso; change = true; }
+    const brut = getName();
+    if (!String(brut || '').replace(/[<>\s]/g, '')) setName(moi.name); // prénom effacé : on garde celui du salon
+    else {
+      const nom = cleanName(brut);
+      if (nom !== moi.name) { a.name = nom; change = true; }
+    }
+    if (change) send(a);
+  }
+
+  // Touche Retour : l'écran du personnage, la fiche ouverte, puis un groupe ouvert en grand revient aux rangées.
   if (ctx.setBack) ctx.setBack(() => {
+    if (profil || profilJeton) { fermerProfil(); return true; }
     if (!lobby || !room || room.game) return false;
     if (occupe()) return true;
     if (fiche || ficheJeton) { fermerFiche(); return true; } // aussi un menu encore en chargement (Slither.io)
@@ -1553,6 +1692,7 @@ export function start(ctx) {
       });
       const players = bande.el;
       const aide = h('p', { class: 'pl-aide muted tiny center' }, 'Touche le sol pour te promener, et un personnage pour le faire sauter.');
+      const monPerso = h('button', { class: 'btn btn-soft btn-sm pl-moi', onclick: modifierProfil }, '🙂 Mon personnage et mon prénom');
       const info = h('p', { class: 'pick-info' });
       const demandes = h('section', { class: 'rg-rangee small sal-demandes hidden' });
       const rows = h('div', { class: 'rg-rows sal-jeux' });
@@ -1566,7 +1706,7 @@ export function start(ctx) {
         h('div', { class: 'sal-gauche' }, ...[
           code, code ? tvLine : null,
           inTv ? h('p', { class: 'conn-banner soft' }, '📺 Le code, les votes et les jeux s\'affichent en grand sur la télé.') : null,
-          h('div', { class: 'col pl-boite' }, h('div', { class: 'section-title' }, 'Le salon'), players, aide),
+          h('div', { class: 'col pl-boite' }, h('div', { class: 'pl-titre' }, h('div', { class: 'section-title' }, 'Le salon'), monPerso), players, aide),
         ].filter(Boolean)),
         h('div', { class: 'sal-droite' },
           h('div', { class: 'section-title' }, lead ? '🎮 Choisis le jeu' : '🗳️ Vote pour ton jeu'),
@@ -1962,6 +2102,20 @@ export function start(ctx) {
     }
   }
 
+  /** Ligne du menu ⋯ : comment les téléphones sont reliés (« direct » = téléphone à téléphone, « relais » = serveur public). */
+  function texteConnexion() {
+    const c = modesCo();
+    if (!c) return null;
+    if (isHost) {
+      const noms = Object.entries(c.parJoueur).filter(([pid]) => pid !== me.pid).map(([pid, m]) => {
+        const p = room && room.players.find((x) => x.pid === pid);
+        return p ? `${p.name} : ${m}` : null;
+      }).filter(Boolean);
+      return noms.length ? h('p', { class: 'muted small co-detail' }, 'Connexions : ' + noms.join(' · ') + (c.n ? ' (le relais ajoute un peu de retard dans les jeux en temps réel)' : '')) : null;
+    }
+    return h('p', { class: 'muted small co-detail' }, 'Ta connexion : ' + (c.global === 'relais' ? 'par le relais (serveur public : un peu plus de retard dans les jeux en temps réel)' : 'directe avec l\'hôte'));
+  }
+
   async function roomMenu() {
     const actions = [];
     if (isLeader() && room && room.game) actions.push({ label: '🎮 Retour au salon', value: 'lobby' });
@@ -1973,7 +2127,8 @@ export function start(ctx) {
       content: h('div', { class: 'col' },
         h('p', { class: 'muted small' }, 'Pour inviter : code ', h('b', null, room ? room.code : ''), ' ou lien :'),
         h('input', { class: 'input', value: share, readonly: true, onclick: (e) => e.target.select() }),
-        room ? h('div', { class: 'scoreboard' }, room.players.map((p) => h('div', { class: 'score-row' }, h('span', { class: 'n' }, (p.on ? '🟢 ' : '⚪ ') + p.name), h('span', { class: 's' }, String(p.score))))) : null),
+        room ? h('div', { class: 'scoreboard' }, room.players.map((p) => h('div', { class: 'score-row' }, h('span', { class: 'n' }, (p.on ? '🟢 ' : '⚪ ') + p.name), h('span', { class: 's' }, String(p.score))))) : null,
+        texteConnexion()),
       actions: [...actions, { label: 'Fermer', value: null }],
     });
     if (v === 'lobby') send({ type: 'lobby:end' });
@@ -2012,6 +2167,7 @@ export function start(ctx) {
 
   return () => {
     closed = true;
+    clearInterval(modeTimer);
     relayCool(); // un autre écran (Rejoindre depuis le TV Mode) peut reprendre la demande faite d'avance
     document.removeEventListener('click', onTapFull, true);
     if (canFull && document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -2020,6 +2176,7 @@ export function start(ctx) {
     document.removeEventListener('pointercancel', onUp, true);
     clearTimeout(heldT); held = null;
     fermerFiche(true);
+    fermerProfil(false);
     if (tvUi) { tvUi.destroy(); tvUi = null; }
     destroyView();
     // On quitte l'écran de la partie (bouton retour confirmé) : rien à reprendre.

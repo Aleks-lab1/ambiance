@@ -538,6 +538,23 @@ canvas.confetti.out { opacity: 0; }
 .reveal-opt.real { border-color: var(--ok); background: linear-gradient(135deg, rgba(34, 211, 154, .22), var(--card)); }
 .plist-sel button span { text-align: left; }
 .pill:empty { display: none; }
+/* Liaison de ce téléphone avec l'hôte (barre du salon) : « direct » ou « relais ». Sur grand écran, une petite pastille avec
+   le mot ; sur téléphone (< 600 px), seulement un point de couleur sur le coin du bouton ⋯ (le mot prenait la place du titre
+   « Salon XXXX » : il n'y a pas de place dans la barre), le détail est dans le menu ⋯. Pas la classe .pill : les tests (et le
+   compteur de joueurs) cherchent `.topbar .pill`. */
+.mode-co { display: inline-flex; align-items: center; gap: 5px; background: rgba(255, 255, 255, .09); border-radius: 999px; padding: 4px 9px; font-size: 11px; font-weight: 800; opacity: .85; white-space: nowrap; }
+.mode-co[hidden] { display: none; }
+.mode-co::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #9aa3b2; flex: none; }
+.mode-co[data-mode="direct"]::before { background: #2fbf71; }
+.mode-co[data-mode="relais"]::before { background: #f2a33a; }
+@media (max-width: 599px) {
+  .topbar .row { position: relative; }
+  .mode-co { position: absolute; top: 1px; right: 1px; z-index: 1; width: 13px; height: 13px; padding: 0; gap: 0; font-size: 0; opacity: 1;
+    border: 2px solid #3a2a7a; background: #9aa3b2; pointer-events: none; }
+  .mode-co::before { display: none; }
+  .mode-co[data-mode="direct"] { background: #2fbf71; }
+  .mode-co[data-mode="relais"] { background: #f2a33a; }
+}
 
 /* ---------- Téléphone dessiné ---------- */
 .tel { padding-bottom: 6px; }
@@ -1443,6 +1460,16 @@ html.loc-lock, html.loc-lock body { overflow: hidden; }
 /* ---------- Ton personnage (#/perso, js/perso-ecran.js) : le grand personnage, son prénom, sa couleur et ses pièces ----------
    Téléphone : l'écran tient dans la hauteur, le personnage reste en vue et seule la grille des choix défile vers le bas.
    Grand écran : le personnage à gauche, la feuille des choix à droite. */
+/* Le même écran, ouvert par-dessus le salon en ligne (js/online/profil.js) : une couche plein écran au fond de la page.
+   Le salon derrière ne défile plus (html.pe-lock). */
+html.pe-lock, html.pe-lock body { overflow: hidden; }
+.pe-voile {
+  position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; overflow: auto; overscroll-behavior: contain;
+  background: var(--page-bg, var(--bg)); background-attachment: fixed;
+}
+/* « Le salon » + le bouton « Mon personnage et mon prénom » sur la même ligne (à la ligne si la place manque). */
+.pl-titre { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; }
+.pl-titre .section-title { margin: 0; }
 .screen.pe-ecran { height: 100vh; height: 100dvh; min-height: 0; gap: 12px; overflow: hidden; overflow: clip; padding-bottom: calc(var(--sb) + 14px); }
 .pe-hasard {
   display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 8px 14px 8px 11px; border: 0; border-radius: 999px;

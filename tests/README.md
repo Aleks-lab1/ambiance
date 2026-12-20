@@ -72,9 +72,18 @@ et sort avec le code 1 en cas d'échec.
 | `unit/perso.test.mjs` | Personnage des joueurs (sans navigateur) : réglages nettoyés (couleur parmi 25, pièces en listes : plusieurs par catégorie, au plus 8, une seule paire d'yeux ; ancien format en texte ; couleurs des pièces par pièce), `clePerso`, liste des pièces (`js/perso-choix.js`, ids uniques) et images des 72 pièces (`js/perso-pieces.js` : WebP, boîte et place, pièces à la couleur du joueur ou à couleur libre, couches des habits, caleçon assez bas ; cache-œil posé par-dessus les yeux), `recolorer` (rouge → bleu, jean → brun, noir, blanc et or gardés). |
 | `local/perso.test.cjs` | Écran « Ton personnage » (iPhone simulé) : bouton de l'accueil, saut, regard, prénom, 25 couleurs, 8 onglets, plusieurs pièces à la fois (bulle du nombre, deux chapeaux, deux colliers, t-shirt + veste + caleçon dans le bon ordre, une seule paire d'yeux + cache-œil), « Couleur » des pièces (pastille de chaque pièce, « D'origine »), vignettes cadrées, cigarette, « Au hasard », valeurs abîmées, 320 px, animations réduites. |
 | `unit/accueil.test.mjs` | `js/finder.js` : nombre de joueurs de chaque jeu, filtre « On est combien ? », recherche (accents, « dés »), tirage au hasard. |
+| `unit/stats-io.test.mjs` | Statistiques locales (`js/stats-io.js`, sans navigateur, faux `localStorage`) : une mort comptée une fois (même clé = rien de plus), totaux, causes inconnues = `autre`, valeurs abîmées = zéro, valeurs bornées, effacer un jeu / tout, rien de personnel dans ce qui est écrit. |
+| `local/stats.test.cjs` | Fenêtre « Mes statistiques » (iPhone simulé) : ligne dans les Réglages, un bloc par jeu, « Pas encore de partie », chiffres et barres des causes, « Garder » / « Effacer » (confirmé), 320 px sans défilement de côté, aucune erreur JavaScript. `SHOTS=1` : captures dans `tests/out/`. |
+| `unit/equilibrage.test.mjs` | Outil de mesure `tests/outils/equilibrage.mjs` (sans navigateur, ≈ 7 s) : rapport complet pour les trois jeux, même graine = mêmes chiffres, duel de niveaux, tolérance de `ordreNiveaux`, cibles lisibles. |
 | `relay/absence.test.cjs` | L'hôte quitte l'appli 25 s en plein Quiz (page qui dort + connexions au relais coupées, `broker.kill`) : « Alice a quitté l'appli un instant… », puis retour sans aucun « s'est déconnecté », 3 joueurs toujours là, même question, minuteur en pause ; les joueurs perdent leur serveur relais et reviennent seuls ; page de l'hôte rechargée → la partie reprend sans « Reprendre ». |
 | `relay/relay-real.manual.cjs` | **Manuel**, avec Internet : les vrais serveurs relais publics. Pas lancé par `run-all`. |
 | `local/radeau3d`, `local/radeau-tv`, `local/radeau-manettes`, `relay/manettes-relais` | Radeau 3D (en construction) : **pas lancés par `run-all`** (`HORS_SUITE`), à lancer seuls si on travaille dessus. |
+
+## Outil de mesure de l'équilibre (`outils/`, pas lancé par `run-all`)
+`node tests/outils/equilibrage.mjs [slither|conquete|diep|tout] [--duree 420] [--graines 3] [--bots N] [--niveaux] [--mode ffa] [--json]` :
+fait jouer le moteur de **robots seuls**, sans navigateur, et écrit un rapport (morts par robot et par minute, vie médiane,
+taille / part / niveau, causes de mort, domination du 1er, titres de fin, duel de niveaux) avec ✓ / ⚠ d'après `CIBLES`
+(provisoires). Résultats et décisions : `docs/equilibrage/RAPPORT.md`. À relancer après tout réglage des jeux .io.
 
 ## Outils réutilisables (`lib/`)
 

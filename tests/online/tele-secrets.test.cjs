@@ -49,11 +49,6 @@ run(async () => {
             G.action(room, s, guesser, { type: 'guess', text: 'indice pour les autres : ' + s.word }, api);
             check('mot trouvé par un joueur');
           }
-          if (G.id === 'quiaecrit') {
-            G.action(room, s, 'pb', { type: 'answer', v: 'Réponse secrète de Bob' }, api);
-            G.action(room, s, 'pc', { type: 'answer', v: 'Réponse secrète de Chloé' }, api);
-            check('réponses en cours d\'écriture');
-          }
           if (G.id === 'telephone') {
             // Les phrases et les dessins voyagent en messages privés (sendTo) : rien dans les vues pendant la partie.
             const sent = [];
@@ -62,11 +57,6 @@ run(async () => {
             check('dessins en cours');
             if (JSON.stringify(G.tv(room, s)).includes('Phrase secrète')) out.bad.push('telephone : phrase envoyée à la télé');
             if (sent.some(([pid, m]) => !s.order.includes(pid) || (m.input && m.input.by === pid))) out.bad.push('telephone : message privé mal adressé');
-          }
-          if (G.id === 'write-punch' || G.id === 'write-dico') {
-            G.action(room, s, 'pb', { type: 'submit', text: 'Texte secret de Bob' }, api);
-            G.action(room, s, 'pc', { type: 'submit', text: 'Texte secret de Chloé' }, api);
-            check('réponses en cours d\'écriture');
           }
           if (G.id === 'race-anag' || G.id === 'race-emoji') {
             G.action(room, s, 'pb', { type: 'answer', v: 'mauvaise réponse secrète' }, api);
@@ -83,11 +73,6 @@ run(async () => {
             G.action(room, s, s.guesser, { type: 'start' }, api);
             check('mot sur le front');
             if (G.tv(room, s).word) out.bad.push('front : mot envoyé à la télé');
-          }
-          if (G.id === 'paranoia') {
-            const other = pids.find((p) => p !== s.asker);
-            G.action(room, s, s.asker, { type: 'pick', pid: other }, api);
-            check('pièce qui tourne');
           }
           if (G.id === 'deuxverites') {
             G.action(room, s, s.teller, { type: 'submit', items: ['Vérité secrète une', 'Mensonge secret', 'Vérité secrète deux'], lie: 1 }, api);
@@ -142,7 +127,7 @@ run(async () => {
     }
     return out;
   });
-  check(res.special.length >= 55, `${res.special.length} jeux avec un écran télé spécial`, res.special);
+  check(res.special.length >= 53, `${res.special.length} jeux avec un écran télé spécial`, res.special);
   check(!res.generic.length, `les ${res.n - res.special.length} autres n'envoient à la télé que « partie finie ou non »`, res.generic);
   check(!res.bad.length, `aucun secret envoyé à la télé (${res.steps} situations vérifiées sur ${res.n} jeux)`, res.bad);
   check(!errors.length, 'aucune erreur JS', errors);

@@ -17,6 +17,7 @@ import { ecranMort, dureeTxt } from './mort.js';
 import { alerteDanger } from './alerte.js';
 import { podium } from '../podium.js';
 import { cartesTitres } from './titres.js';
+import { noterMort, noterPartie } from '../stats-io.js';
 import { activePids, addScore, oups, playerOf, TV_PID, tvSay } from './kit.js';
 import { REGLAGES, BUTS, TEMPS, BOTS_MAX, creerMonde, champVue, casesDe, VUE, ajouterPerso, pas, part, classement, changements, carteEntiere,
   positions, carteDistante, couleurHex, rejouerMaintenant, menace, NIVEAUX, NIVEAU_DEFAUT, chef, titresFin } from '../conquete-core.js';
@@ -27,10 +28,7 @@ import { manette } from './manette.js';
 const READY = 3.2;  // compte à rebours (3, 2, 1, Partez !)
 const FIN = 2.6;    // le gagnant est annoncé, puis podium
 const PAS = REGLAGES.pas;
-// Positions envoyées aux autres appareils : plus souvent = moins de retard à l'écran (le téléphone affiche un peu en retard sur
-// le dernier paquet : l'écart entre deux paquets × 1,6). Avant : 1/20 s en direct, 1/10 s par le relais. Les serveurs publics
-// du relais tiennent 60 messages/s (mesuré) : l'hôte en envoie ~40/s avec 2 téléphones.
-const FLUX = { direct: 1 / 30, relais: 1 / 15 };
+const FLUX = { direct: 1 / 20, relais: 1 / 10 };
 // Bots : quelques pièces pour les reconnaître (les ids existent dans js/perso-choix.js ; une pièce inconnue serait retirée).
 const BOTS_PERSO = [{ tete: ['moto'] }, { tete: ['cornes'], yeux: ['colere'] }, { oreilles: ['ecouteurs'] }, { tete: ['casquette'] },
   { tete: ['heaume'] }, { yeux: ['ronds'], tete: ['aureole'] }];
@@ -66,25 +64,39 @@ function envoyer(room, s, api) {
   if (!api || !api.flux) return;
   const w = s.world, f = s.flux;
   const teles = api.teles ? api.teles() : [];
-  const dest = room.tvHost ? teles : teles.concat(activePids(room));
+  const dest = (room.tvHost ? teles : teles.concat(activePids(room))).filter((pid) => !api.distant || api.distant(pid));
   if (!dest.length) return;
-  const d = w.t - f.d >= FLUX.direct - 1e-6, r = w.t - f.r >= FLUX.relais - 1e-6;
+  let nbRelais = 0;
+  for (const pid of dest) if (api.rapide && !api.rapide(pid)) nbRelais++;
+  const pasRelais = nbRelais >= 2 ? 1 / 7 : FLUX.relais;
+  const d = w.t - f.d >= FLUX.direct - 1e-6, r = w.t - f.r >= pasRelais - 1e-6;
   if (!d && !r) return;
   if (d) f.d = w.t;
   if (r) f.r = w.t;
   let pos = null, plein = null;
   for (const pid of dest) {
-    if (!((api.rapide ? api.rapide(pid) : true) ? d : r)) continue;
+    const rapide = api.rapide ? api.rapide(pid) : true;
+    if (!(rapide ? d : r)) continue;
     const vu = s.envoye[pid];
+    let deltaRelais = null;
     if (vu !== w.jv && api.sendTo) {
       const ch = vu == null || vu < 0 ? null : changements(w, vu);
-      if (ch == null) { if (!plein) plein = carteEntiere(w); api.sendTo(pid, { t: 'cq-g', gid: s.gid, W: w.W, H: w.H, b: w.jv, full: plein }); }
-      else api.sendTo(pid, { t: 'cq-g', gid: s.gid, a: vu, b: w.jv, d: ch });
-      s.envoye[pid] = w.jv;
+      if (ch == null) {
+        if (!plein) plein = carteEntiere(w);
+        api.sendTo(pid, { t: 'cq-g', gid: s.gid, W: w.W, H: w.H, b: w.jv, full: plein });
+        s.envoye[pid] = w.jv;
+      } else if (!rapide && ch.length <= 2000) {
+        // Sur le relais MQTT, sendTo et flux passent par la même connexion : on regroupe le delta dans cq-w (1 paquet au lieu de 2).
+        deltaRelais = { a: vu, b: w.jv, d: ch };
+      } else {
+        api.sendTo(pid, { t: 'cq-g', gid: s.gid, a: vu, b: w.jv, d: ch });
+        s.envoye[pid] = w.jv;
+      }
     }
     if (!pos) pos = { t: Math.round(w.t * 1000) / 1000, v: w.jv, e: positions(w) };
     f.q++;
-    api.flux(pid, { t: 'cq-w', gid: s.gid, q: f.q, m: pos });
+    const pkt = deltaRelais ? { t: 'cq-w', gid: s.gid, q: f.q, m: pos, g: deltaRelais } : { t: 'cq-w', gid: s.gid, q: f.q, m: pos };
+    if (api.flux(pid, pkt) !== false && deltaRelais) s.envoye[pid] = w.jv;
   }
 }
 
@@ -278,7 +290,7 @@ export const conqueteOnline = {
       const cle = `${x},${y}`;
       if (cle === lastSent && !vite) return;
       const t = performance.now();
-      const ecart = g.rapide && g.rapide() ? 25 : 45;
+      const ecart = g.rapide && g.rapide() ? 30 : 90;
       if (!vite && t - sentAt < ecart) { if (!sendT) sendT = setTimeout(() => { sendT = null; envoyer(true); }, ecart - (t - sentAt)); return; }
       clearTimeout(sendT); sendT = null;
       sentAt = t; lastSent = cle;
@@ -359,6 +371,8 @@ export const conqueteOnline = {
     }
 
     function fin(v) {
+      const moiRes = v.me >= 0 ? v.results.find((r) => r.k === v.me) : null;
+      if (moiRes) noterPartie('conquete', { cle: v.gid, place: v.results.length > 1 ? moiRes.place : 0, mesure: moiRes.pct });
       const liste = v.results.map((r) => {
         const p = v.persos.find((x2) => x2.k === r.k) || {};
         return { name: (p.bot ? '🤖 ' : '') + (p.nom || '?'), score: r.pct, label: pctTxt(r.pct), rank: r.place, me: r.k === v.me, perso: p.perso ? { ...p.perso, couleur: p.couleur } : { couleur: p.couleur } };
@@ -404,6 +418,8 @@ export const conqueteOnline = {
           setText(status, `But : ${v.but} %` + (v.temps ? ` · ${v.temps} min` : ''));
         }
         const dMort = v.phase === 'jeu' ? infoMort(v) : null;
+        // Statistiques de CET appareil (lot 2.6) : la vie qui vient de finir, comptée une fois.
+        if (dMort && v.me >= 0) noterMort('conquete', { cle: v.gid + ':' + v.mort.id, cause: v.mort.comment, vie: v.mort.duree, mesure: v.mort.pct });
         if (dMort) aide.cacher(); else if (v.me >= 0 && v.phase === 'jeu') aide.montrer();
         mort.maj(dMort);
         m.etat(v.phase === 'jeu' ? '' : 'attente');
@@ -438,6 +454,7 @@ export const conqueteOnline = {
         if (g.partieLocale && g.partieLocale()) return; // l'hôte lit sa partie directement
         if (msg.t === 'cq-g') { if (distante.recevoir(msg) === 'sync') demanderCarte(); return; }
         if (msg.t === 'cq-w' && msg.m) {
+          if (msg.g && distante.recevoir(msg.g) === 'sync') demanderCarte();
           distante.positions(msg.m, performance.now() / 1000);
           // Des cases changées n'arrivent pas : on redemande toute la carte.
           if (msg.m.v > distante.version) { if (!retard) retard = performance.now(); else if (performance.now() - retard > 1500) { retard = 0; demanderCarte(); } }
@@ -583,7 +600,7 @@ export const conqueteOnline = {
       onMessage(msg) {
         if (!msg || !v || msg.gid !== v.gid || v.world) return;
         if (msg.t === 'cq-g') distante.recevoir(msg);
-        else if (msg.t === 'cq-w' && msg.m) distante.positions(msg.m, performance.now() / 1000);
+        else if (msg.t === 'cq-w' && msg.m) { if (msg.g) distante.recevoir(msg.g); distante.positions(msg.m, performance.now() / 1000); }
       },
       destroy() { cancelAnimationFrame(raf); clearTimeout(sayT); if (ro) ro.disconnect(); if (titresUi) titresUi.destroy(); carte.destroy(); },
     };

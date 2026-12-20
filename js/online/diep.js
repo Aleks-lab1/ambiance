@@ -6,6 +6,7 @@ import { sfx, buzz } from '../sfx.js';
 import { secouer, motifVibration } from '../secousse.js';
 import { podium } from '../podium.js';
 import { cartesTitres } from './titres.js';
+import { noterMort, noterPartie } from '../stats-io.js';
 import { rulesInfo } from '../common.js';
 import { activePids, addScore, playerOf, TV_PID, tvSay } from './kit.js';
 import {
@@ -61,10 +62,13 @@ function envoyerFlux(room, s, api) {
   if (!api || !api.flux || !s.world) return;
   const w = s.world, f = s.flux;
   const teles = api.teles ? api.teles() : [];
-  const dest = room.tvHost ? teles : teles.concat(activePids(room));
+  const dest = (room.tvHost ? teles : teles.concat(activePids(room))).filter((pid) => !api.distant || api.distant(pid));
   if (!dest.length) return;
+  let nbRelais = 0;
+  for (const pid of dest) if (api.rapide && !api.rapide(pid)) nbRelais++;
+  const pasRelais = nbRelais >= 2 ? 1 / 7 : FLUX.relais;
   const d = w.t - f.d >= FLUX.direct - 1e-6;
-  const r = w.t - f.r >= FLUX.relais - 1e-6;
+  const r = w.t - f.r >= pasRelais - 1e-6;
   if (!d && !r) return;
   if (d) f.d = w.t;
   if (r) f.r = w.t;
@@ -236,7 +240,7 @@ export const diepOnline = {
         xpPct: me.niv >= NIV_MAX ? 1 : clamp((me.xp - xp0) / Math.max(1, xp1 - xp0), 0, 1),
         hp: Math.round(me.hp), maxHp: Math.round(me.maxHp),
         vivant: me.vivant, respawn: Math.ceil(me.respawn),
-        deathInfo: me.deathInfo || null,
+        deathInfo: me.deathInfo || null, morts: me.morts,
         stats: me.stats.slice(),
         statMax: STATS_INFO.map((_, i) => maxStatDe(def, i)),
         pts: pointsLibres(me),
@@ -586,6 +590,8 @@ export const diepOnline = {
       fini = true;
       jeuWrap.classList.add('hidden');
       finEl.classList.remove('hidden');
+      const moiRes = g.me ? (v.results || []).find((r) => r.pid === g.me) : null; // statistiques de CET appareil (lot 2.6)
+      if (moiRes) noterPartie('diep', { cle: v.gid, place: (v.results || []).length > 1 ? moiRes.place : 0, mesure: moiRes.niv, mode: v.mode });
       const l = (v.results || []).slice(0, 8).map((r) => ({
         name: (r.bot ? '🤖 ' : '') + r.nom,
         score: r.score,
@@ -699,6 +705,8 @@ export const diepOnline = {
           respOverlay.classList.toggle('hidden', me.vivant);
           if (!me.vivant) {
             const di = me.deathInfo;
+            // Statistiques de CET appareil (lot 2.6) : la vie qui vient de finir, comptée une fois.
+            if (di) noterMort('diep', { cle: nv.gid + ':' + me.morts, cause: di.cause, vie: di.tempsVie, mesure: di.niv });
             respOverlay.replaceChildren(h('div', { class: 'dp-death-card' },
               h('h3', null, di ? `Tu as été détruit par ${di.by}` : '💥 Détruit !'),
               di ? h('div', { class: 'dp-death-stats' },

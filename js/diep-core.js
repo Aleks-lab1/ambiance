@@ -260,7 +260,7 @@ function creerChar(w, o) {
     spawnT: w.t,
     lastHitT: -99,
     lastAttacker: null,
-    deathInfo: null, // { by, score, niv, tank, tempsVie }
+    deathInfo: null, // { by, score, niv, tank, tempsVie, cause }
     recoil: [],
     cd: [],
     del: [],
@@ -1775,6 +1775,7 @@ function tuerChar(w, vic, tueur) {
     niv: vic.niv,
     tank: (TANKS[vic.tank] || TANKS.tank).name,
     tempsVie: Math.max(1, Math.round(w.t - vic.spawnT)),
+    cause: tueur ? 'char' : (w.mode === 'survival' ? 'zone' : 'polygone'), // statistiques locales (lot 2.6)
   };
   pushFx(w, vic.x, vic.y, vic.team >= 0 ? TEAM_COLORS[vic.team] : '#f14e54', vic.r * 1.4);
 

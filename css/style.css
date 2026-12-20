@@ -521,3 +521,18 @@ html.lite *, html.lite *::before, html.lite *::after { -webkit-backdrop-filter: 
 .silent-btn { transition: background .2s, color .2s, box-shadow .2s; }
 .silent-btn.on { background: var(--accent); color: #fff; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
 .silent-pill { align-self: center; }
+
+/* Mes statistiques (Réglages, lot 2.6) : un bloc par jeu .io, causes de mort en barres */
+.stats-blocs { display: flex; flex-direction: column; gap: 12px; }
+.stats-jeu { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column; gap: 6px; }
+.stats-jeu h3 { font-size: 17px; margin-bottom: 2px; }
+.stats-jeu h4 { font-size: 14px; color: var(--muted); margin-top: 8px; }
+.stats-ligne { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 15px; }
+.stats-ligne span { color: var(--muted); min-width: 0; }
+.stats-ligne b { text-align: right; font-variant-numeric: tabular-nums; }
+.stats-causes { display: flex; flex-direction: column; gap: 8px; }
+.stats-cause { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; align-items: baseline; font-size: 14px; }
+.stats-cause b { font-variant-numeric: tabular-nums; }
+.stats-barre { grid-column: 1 / -1; height: 8px; border-radius: 99px; background: rgba(255, 255, 255, .16); overflow: hidden; }
+.stats-barre i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--g1), var(--g2)); }
+.stats-effacer { align-self: stretch; }

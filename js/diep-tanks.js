@@ -1,6 +1,9 @@
 // Diep.io : catalogue complet des 49 classes de l'arbre officiel (niv. 1 -> 15 -> 30 -> 45, Glider inclus)
 // et des 5 classes spéciales Sandbox / modes (Arena Closer, Dominators ×3, Mothership).
 // Aucune dépendance DOM : partagé entre js/diep-core.js (physique) et js/diep-art.js (rendu Canvas 2D).
+// Valeurs relues sur ABCxFF/diepindepth (extras/tankdefs.json, décembre 2026, lot 2.6) : champ de vision = 1 / fieldFactor,
+// durée de vie des projectiles = multiplicateur officiel × 3 s (la durée de base, 3 s, n'est pas dans la source : « à nous »).
+// Écarts connus qui restent : docs/diep/SPEC.md, « Valeurs sourcées et valeurs à nous ».
 
 const TAU = Math.PI * 2;
 const DEG = Math.PI / 180;
@@ -179,7 +182,7 @@ const RAW_TANKS = {
     ],
   },
   assassin: {
-    name: 'Assassin', tier: 2, fov: 1.34,
+    name: 'Assassin', tier: 2, fov: 1.25,
     upgrades: [
       { id: 'ranger', lvl: 45 },
       { id: 'stalker', lvl: 45 },
@@ -224,7 +227,7 @@ const RAW_TANKS = {
     barrels: [TR()],
   },
   destroyer: {
-    name: 'Destroyer', tier: 2, fov: 1.04,
+    name: 'Destroyer', tier: 2, fov: 1.0,
     upgrades: [
       { id: 'hybrid', lvl: 45 },
       { id: 'annihilator', lvl: 45 },
@@ -332,14 +335,14 @@ const RAW_TANKS = {
     ],
   },
   ranger: {
-    name: 'Ranger', tier: 3, fov: 1.53, upgrades: [],
+    name: 'Ranger', tier: 3, fov: 1.431, upgrades: [],
     barrels: [
       B({ l: 2.75, w: 0.84, reload: 2.0, dmg: 1.0, pen: 1.0, spd: 1.5, spread: 0.005, recoil: 3.0, life: 3.0 }),
       B({ l: 1.15, w: 1.24, shape: 'visual' }),
     ],
   },
   stalker: {
-    name: 'Stalker', tier: 3, fov: 1.34, invis: { fade: 2.0 }, upgrades: [],
+    name: 'Stalker', tier: 3, fov: 1.25, invis: { fade: 2.0 }, upgrades: [],
     barrels: [
       B({ l: 2.62, w: 0.84, reload: 2.0, dmg: 1.0, pen: 1.0, spd: 1.5, spread: 0.005, recoil: 3.0, life: 3.0, shape: 'mg' }),
     ],
@@ -383,12 +386,12 @@ const RAW_TANKS = {
     name: 'Streamliner', tier: 3, fov: 1.176, upgrades: [],
     barrels: [0, 1, 2, 3, 4].map((k) => B({
       l: 2.42 - k * 0.22, w: 0.68, delay: k * 0.2, reload: 1.0,
-      dmg: 0.2, pen: 1.0, spd: 1.25, size: 0.32, spread: 0.022, recoil: 0.2,
+      dmg: 0.2, pen: 1.0, spd: 1.25, size: 0.32, spread: 0.022, recoil: 0.2, life: 2.4,
     })),
   },
   tri_trapper: {
     name: 'Tri-Trapper', tier: 3, fov: 1.111, upgrades: [],
-    barrels: [0, 1, 2].map((k) => TR({ a: k * TAU / 3, reload: 1.53, dmg: 0.96, life: 10 })),
+    barrels: [0, 1, 2].map((k) => TR({ a: k * TAU / 3, reload: 1.53, dmg: 0.96, life: 9.6 })),
   },
   gunner_trapper: {
     name: 'Gunner Trapper', tier: 3, fov: 1.111, upgrades: [],
@@ -408,14 +411,14 @@ const RAW_TANKS = {
     turrets: [TURRET({ dist: 0, reload: 1.0, dmg: 0.3, pen: 1.0, spd: 1.2 })],
   },
   hybrid: {
-    name: 'Hybrid', tier: 3, fov: 1.04, droneCap: 2, droneType: 'drone', upgrades: [],
+    name: 'Hybrid', tier: 3, fov: 1.0, droneCap: 2, droneType: 'drone', upgrades: [],
     barrels: [
       B({ a: 0, l: 1.92, w: 1.44, reload: 4.0, dmg: 3.0, pen: 2.0, spd: 0.75, size: 0.84, spread: 0.018, recoil: 15.0, life: 3.0 }),
       DR({ a: Math.PI, reload: 6.0, spd: 0.6, dmg: 0.7, pen: 1.4, auto: true, max: 2 }),
     ],
   },
   annihilator: {
-    name: 'Annihilator', tier: 3, fov: 1.04, upgrades: [],
+    name: 'Annihilator', tier: 3, fov: 1.0, upgrades: [],
     barrels: [
       B({ a: 0, l: 1.95, w: 1.72, reload: 4.0, dmg: 3.0, pen: 2.0, spd: 0.75, size: 1.1, spread: 0.015, recoil: 17.0, life: 3.0 }),
     ],
@@ -423,14 +426,14 @@ const RAW_TANKS = {
   skimmer: {
     name: 'Skimmer', tier: 3, fov: 1.111, upgrades: [],
     barrels: [
-      B({ l: 1.95, w: 1.38, reload: 4.0, dmg: 1.0, pen: 4.0, spd: 0.55, size: 0.74, recoil: 3.0, life: 5.0, type: 'skimmer' }),
+      B({ l: 1.95, w: 1.38, reload: 4.0, dmg: 1.0, pen: 4.0, spd: 0.55, size: 0.74, recoil: 3.0, life: 3.9, type: 'skimmer' }),
       B({ l: 1.35, w: 1.56, shape: 'visual' }),
     ],
   },
   rocketeer: {
     name: 'Rocketeer', tier: 3, fov: 1.111, upgrades: [],
     barrels: [
-      B({ l: 1.95, w: 1.24, reload: 4.0, dmg: 1.0, pen: 5.0, spd: 0.3, size: 0.66, recoil: 3.0, life: 4.0, type: 'rocketeer', shape: 'skimmer' }),
+      B({ l: 1.95, w: 1.24, reload: 4.0, dmg: 1.0, pen: 5.0, spd: 0.3, size: 0.66, recoil: 3.0, life: 3.0, type: 'rocketeer', shape: 'skimmer' }),
       B({ l: 1.48, w: 1.48, shape: 'visual' }),
     ],
   },
