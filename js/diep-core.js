@@ -1159,7 +1159,9 @@ function tirerCanon(w, e, bi, b) {
   if (isDroneType) {
     const cap = b.max ? Math.min(b.max, capDronesDe(e) || b.max) : capDronesDe(e);
     if (cap > 0 && compterDronesDe(w, e.id) >= cap) return;
-    const dSpd = (640 + e.stats[3] * 78) * (b.spd || 1);
+    // Vitesse d'un drone (diepindepth, physics/README.txt) : il prend l'accélération des balles, donc (500 + 75 × stat) ×
+    // vitesse du canon × DU u/s (Overseer niveau 0 : ≈ 283 u/s). Avant le 20 décembre 2026 : (640 + 78 × stat) sans DU (≈ 1,8 fois trop vite).
+    const dSpd = (500 + e.stats[3] * 75) * (b.spd || 1) * DU;
     w.drones.push({
       id: w.seq++, ownerId: e.id, team: e.team, closer: e.closer,
       kind: b.type, auto: !!b.auto,
@@ -2658,7 +2660,7 @@ function compacter(arr) {
 }
 
 function convertirCarreNecro(w, own, s) {
-  const bSpd = (640 + own.stats[3] * 78) * 0.78;
+  const bSpd = (500 + own.stats[3] * 75) * 0.78 * DU; // même formule que les autres drones (tirerCanon) ; 0,78 = à nous (source : 0,719)
   const bPen = (8 + own.stats[4] * 6) * 2.0;
   const bDmg = (7 + own.stats[5] * 3) * 1.68;
   w.drones.push({

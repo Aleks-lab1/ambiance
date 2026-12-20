@@ -38,6 +38,17 @@ node tests/outils/equilibrage.mjs slither --json                           # mê
 | 1er > 2 × le 2e | 0 % du temps | 6–16 % | 1–3 % |
 | Titres de fin à 1 · 3 · 7 min | 0,3 · 2,7 · 3 | 0,7 · 1,3 · 1,7 | 1,7 · 3,7 · 4 |
 
+**Diep.io après la correction de la vitesse des drones (20 décembre 2026, 12 robots, 8 graines, 420 s)**, ancien code contre
+nouveau, même outil (la colonne Diep.io du tableau ci-dessus date d'avant, avec 3 graines) :
+| | 1 min | 3 min | 7 min |
+|---|---|---|---|
+| Morts / robot / min, avant → après | 0,76 → 0,76 | 1,257 → 1,212 | 1,287 → 1,271 |
+| Vie médiane, avant → après | 31 s → 31 s | 26 s → 26 s | 26 s → 28 s |
+| Score médian, avant → après | 758 → 758 | 1 630 → 2 032 | 2 757 → 2 081 |
+| Niveau médian, avant → après | 14 → 14 | 19 → 20,5 | 23 → 21 |
+Rien de net : la mortalité baisse d'un ou deux pour cent, le score monte à 3 min et baisse à 7 min (bruit). À 1 min c'est
+identique (pas encore de drones). Le « + 34 % de score » du premier essai (3 graines) n'a **pas** été confirmé.
+
 **Duels de niveaux** (8 graines, 180 s, un tiers de robots à chaque niveau) :
 - Slither.io, taille à 3 min : normal 145 cm · difficile 144 cm · **expert 210 cm** ; morts par robot 0,57 · 0,33 · 0,25.
   Expert est nettement au-dessus ; normal et difficile sont au même niveau sur taille (le niveau difficile meurt moins).
@@ -60,16 +71,16 @@ node tests/outils/equilibrage.mjs slither --json                           # mê
 - **Appli** : statistiques locales, ligne « Mes statistiques » des Réglages (voir CLAUDE.md).
 - **Diep.io, valeurs sourcées** (diepindepth) : champ de vision de 6 classes, durée de vie des projectiles de 4 classes.
   Détail et mesures avant / après : `docs/diep/SPEC.md`, « Valeurs sourcées et valeurs à nous ». Effet mesuré : aucun.
+- **Diep.io, vitesse des drones (20 décembre 2026, décision de l'utilisateur : « oui »)** : `(500 + 75 × stat) × vitesse du canon × DU`
+  au lieu de `(640 + 78 × stat) × vitesse du canon` (≈ 283 u/s au lieu de 512 pour un Overseer niveau 0), aussi pour les
+  carrés convertis du Necromancer. Effet mesuré avec des robots : aucun effet net (voir le tableau plus haut). À juger en jouant.
 - **Slither.io et La conquête : aucun réglage changé** (aucun chiffre ne sortait des cibles de façon claire).
 - **Outil de mesure** : le critère « niveaux » accepte 5 % de bruit (`ordreNiveaux`) ; il faisait échouer des mesures
   où difficile et normal étaient à 1 cm l'un de l'autre.
 
 ## Ce qui reste à décider (listé, pas changé)
-1. **Vitesse des drones de Diep.io** : la source donne ≈ 283 u/s au niveau 0 pour un Overseer, nous 512 u/s (≈ 1,8 fois trop
-   vite). Corriger = chars à drones nettement plus lents. Essai : score médian à 7 min 2 732 → 3 651 (+ 34 %), mortalité
-   1,23 → 1,15 à 3 min. **Je ne l'ai pas appliqué** : à toi de dire si on garde des drones rapides (plus amusant) ou la valeur du vrai jeu.
-2. **Statistiques de drones et de balles par classe** (Necromancer, Hybrid, Battleship, Overtrapper, Twin, Destroyer, Trapper…) :
+1. **Statistiques de drones et de balles par classe** (Necromancer, Hybrid, Battleship, Overtrapper, Twin, Destroyer, Trapper…) :
    écarts avec `tankdefs.json` listés dans `docs/diep/SPEC.md`. Chaque correction change le ressenti d'une classe : à faire
    classe par classe si tu les veux.
-3. **Cibles** : toutes les fourchettes ci-dessus sont des premières valeurs, tirées des mesures déjà faites (lots 2.1 à 2.4).
+2. **Cibles** : toutes les fourchettes ci-dessus sont des premières valeurs, tirées des mesures déjà faites (lots 2.1 à 2.4).
    Elles se retouchent dans `CIBLES` après quelques vraies parties (statistiques de l'appli).

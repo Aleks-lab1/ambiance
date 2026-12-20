@@ -255,6 +255,60 @@ test('Valeurs relues sur diepindepth (lot 2.6) : champ de vision et durée de vi
   assert.ok(Math.abs(vie('tri_angle', 1) - 1.5) < 1e-9, 'Tri-Angle : balles arrière 1,5 s');
 });
 
+test('Vitesse des drones (diepindepth, 20 décembre 2026) : (500 + 75 × stat) × vitesse du canon × DU, pas 1,8 fois trop vite', () => {
+  const DUt = Math.SQRT1_2;
+  const TYPES_DRONE = ['drone', 'sunchip', 'swarm', 'minion'];
+  const dronesDe = (w, e) => w.drones.filter((d) => d.ownerId === e.id && !d.dead);
+  const jouer = (id, stat, seed) => {
+    const w = creerMonde([{ pid: 'p1', nom: 'Alice' }], 0, { mode: 'ffa', seed, bots: 0 });
+    const e = w.tanks[0];
+    w.shapeCap = 0; w.shapes.length = 0; // rien ne gêne les drones
+    gagnerXp(w, e, XP_MAX);
+    for (const c of cheminVers(id).slice(1)) evoluerChar(w, e, c);
+    assert.equal(e.tank, id);
+    e.stats[3] = stat;
+    e.x = 2000; e.y = 5000; e.vx = 0; e.vy = 0; e.invinc = 0;
+    e.in.fire = true; e.in.hasM = true; e.in.mx = e.x + 3000; e.in.my = e.y;
+    return { w, e };
+  };
+  const attendu = (id, stat) => TANKS[id].barrels.filter((b) => TYPES_DRONE.includes(b.type)).map((b) => (500 + 75 * stat) * (b.spd || 1) * DUt);
+
+  // Toutes les classes à drones : la vitesse de chaque drone suit la formule (Overseer niv. 0 ≈ 283 u/s, pas 512).
+  for (const id of ['overseer', 'overlord', 'manager', 'hybrid', 'battleship', 'factory']) {
+    for (const stat of [0, 7]) {
+      const { w, e } = jouer(id, stat, 61);
+      for (let i = 0; i < 900 && dronesDe(w, e).length === 0; i++) pas(w, 1 / 60);
+      const ds = dronesDe(w, e);
+      assert.ok(ds.length >= 1, `${id} : un drone tiré`);
+      for (const d of ds) {
+        assert.ok(attendu(id, stat).some((v) => Math.abs(d.spd - v) < 1e-6), `${id} stat ${stat} : spd ${d.spd}, attendu ${attendu(id, stat)}`);
+      }
+    }
+  }
+  const o0 = jouer('overseer', 0, 62);
+  for (let i = 0; i < 900 && dronesDe(o0.w, o0.e).length === 0; i++) pas(o0.w, 1 / 60);
+  assert.ok(Math.abs(dronesDe(o0.w, o0.e)[0].spd - 500 * 0.8 * DUt) < 1e-6 && dronesDe(o0.w, o0.e)[0].spd < 290, 'Overseer niveau 0 ≈ 283 u/s');
+
+  // Mesuré dans le moteur : un drone envoyé loin converge vers sa vitesse (frottement 4 / s, accélération 4 × spd), pas au-delà.
+  const { w, e } = jouer('overseer', 0, 63);
+  let vmax = 0, spd = 0;
+  for (let i = 0; i < 600; i++) {
+    pas(w, 1 / 60);
+    for (const d of dronesDe(w, e)) { spd = d.spd; if (i > 180) vmax = Math.max(vmax, Math.hypot(d.vx, d.vy)); }
+  }
+  assert.ok(spd > 0 && vmax > 0.85 * spd && vmax < 1.1 * spd, `vitesse mesurée ${vmax} pour spd ${spd}`);
+
+  // Carré converti par le Necromancer : même formule (coefficient 0,78 à nous).
+  const n = jouer('necromancer', 3, 64);
+  n.e.in.fire = false;
+  const sq = { id: 9991, kind: 'square', x: n.e.x + n.e.r + 5, y: n.e.y, vx: 0, vy: 0, a: 0, va: 0, r: SHAPE_DEFS.square.r, hp: 1e9, maxHp: 1e9, dmg: SHAPE_DEFS.square.dmg, xp: 10, crasher: false, green: false, hitFlash: 0, dead: false };
+  n.w.shapes.push(sq);
+  for (let i = 0; i < 10; i++) pas(n.w, 1 / 60);
+  const chip = dronesDe(n.w, n.e).find((d) => d.kind === 'sunchip');
+  assert.ok(chip, 'carré converti en drone');
+  assert.ok(Math.abs(chip.spd - (500 + 75 * 3) * 0.78 * DUt) < 1e-6, `carré converti : spd ${chip.spd}`);
+});
+
 test('Équilibrage authentique Diep.io : Destroyer, Spread Shot, Smasher et Spike', () => {
   assert.equal(TANKS.destroyer.barrels[0].reload, 4.0);
   assert.ok(TANKS.destroyer.barrels[0].spd < TANKS.tank.barrels[0].spd);

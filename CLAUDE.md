@@ -1029,9 +1029,13 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   - **Valeurs de Diep.io relues sur diepindepth** (`js/diep-tanks.js`, détail : `docs/diep/SPEC.md`, « Valeurs sourcées et valeurs à nous ») :
     appliqué = champ de vision de Destroyer / Hybrid / Annihilator (1,0), Assassin / Stalker (1,25), Ranger (1,431), durée de vie du
     Streamliner (2,4 s), des pièges du Tri-Trapper (9,6 s), du Skimmer (3,9 s) et du Rocketeer (3,0 s) (multiplicateur officiel × 3 s ; **la
-    durée de base de 3 s n'est pas dans la source : « à nous »**). **Non appliqué, à décider** : vitesse des drones (nous `(640 + 78 × stat)`
-    sans `DU`, la source donne `(500 + 75 × stat) × DU` : ≈ 1,8 fois trop vite ; essai : score médian à 7 min + 34 %), statistiques de drones
-    et de balles par classe. Mesures avant / après : aucun changement visible. Test : `unit/diep.test.mjs` (« Valeurs relues sur diepindepth »).
+    durée de base de 3 s n'est pas dans la source : « à nous »). **Vitesse des drones appliquée le 20 décembre 2026** (accord de l'utilisateur) :
+    `(500 + 75 × stat) × vitesse du canon × DU` (`tirerCanon` : drones, essaim du Battleship, mini-chars de la Factory ; `convertirCarreNecro` :
+    carrés convertis, coefficient 0,78 « à nous »), avant `(640 + 78 × stat)` sans `DU` (≈ 1,8 fois trop vite : 512 u/s au lieu de 283 pour un
+    Overseer niveau 0) ; mesuré avec 8 graines, **aucun effet net avec des robots** (score médian 1 630 → 2 032 à 3 min mais 2 757 → 2 081 à 7 min :
+    le « + 34 % » d'un premier essai à 3 graines était du bruit), le ressenti est à juger en jouant. **Non appliqué, à décider** :
+    statistiques de drones et de balles par classe (liste dans `docs/diep/SPEC.md`). Mesures avant / après des 10 valeurs de la source :
+    aucun changement visible. Tests : `unit/diep.test.mjs` (« Valeurs relues sur diepindepth », « Vitesse des drones »).
   - **Aucun réglage de Slither.io ni de La conquête changé** : rien ne sortait clairement des cibles. À noter (rapport) : Diep.io, vie médiane
     d'un robot ≈ 25 s ; Paper.io, personne n'atteint 40 % en 7 min avec 5 robots ; Slither.io, les robots meurent rarement.
 - **Commandes PC : raccourcis communs et sensibilité de la souris** (`js/online/raccourcis.js`, `js/online/souris.js`, 17 décembre

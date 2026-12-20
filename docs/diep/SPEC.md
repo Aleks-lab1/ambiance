@@ -71,6 +71,19 @@ ressenti (vitesse, difficulté) est listé avec des chiffres avant / après et a
 - Mesuré avant / après (12 robots, 3 graines, 7 min) : **aucun changement visible** (morts par robot et par minute
   1,241 → 1,231 à 3 min ; score médian 2 691 → 2 732 à 7 min ; à 3 min 1 612 → 1 923, mais un monde de robots diverge dès
   qu'un chiffre change : c'est du bruit d'échantillon, pas un effet de ces 10 réglages).
+- **Vitesse des drones (appliqué le 20 décembre 2026, accord de l'utilisateur)** : la source dit que les drones utilisent
+  l'accélération des balles, donc `(500 + 75 × stat) × vitesse du canon × DU` u/s (Overseer niveau 0 : **≈ 283 u/s**) ; nous avions
+  `(640 + 78 × stat) × vitesse du canon` **sans `DU`** (512 u/s : ≈ 1,8 fois trop vite). Corrigé dans `tirerCanon` (`js/diep-core.js` :
+  drones, essaim du Battleship, mini-chars de la Factory, qui sont de type `drone` dans `tankdefs.json`) **et** dans
+  `convertirCarreNecro` (carrés convertis : même formule, le coefficient 0,78 reste « à nous »). `d.spd` est la vitesse limite
+  du drone (accélération `spd × 4`, frottement `exp(-4 dt)`), rien d'autre ne change : vitesse de lancement, portée de détection,
+  robots, réseau, sauvegardes. Mesuré (12 robots, **8 graines**, 7 min, ancien code contre nouveau, même outil) : 1 min identique
+  (pas encore de drones : 0,76 mort par robot et par minute, vie médiane 31 s, score médian 758) ; **3 min** mortalité
+  1,257 → 1,212, vie médiane 26 s → 26 s, score médian 1 630 → 2 032 ; **7 min** mortalité 1,287 → 1,271, vie médiane 26 s →
+  28 s, score médian 2 757 → 2 081. **Aucun effet net mesurable avec des robots** : le score monte à 3 min et baisse à 7 min.
+  Le « + 34 % de score » noté au premier essai (3 graines) était du bruit : ne pas s'y fier. Ce qui change au jeu est
+  surtout le **ressenti** (drones ≈ 1,8 fois plus lents : plus faciles à éviter, plus longs à arriver sur une cible), à juger en
+  jouant. Test : `unit/diep.test.mjs` (« Vitesse des drones »).
 
 **Gardé tel quel et noté « à nous » (introuvable dans la source)**
 - **Durée de vie de base d'une balle : 3 s** (§6.1 « Barrel Reload » et §6.2 « Bullet Life Length » de diepindepth sont des
@@ -80,11 +93,6 @@ ressenti (vitesse, difficulté) est listé avec des chiffres avant / après et a
   la source dit 1,0 et 0,48 / 6 / 2 ; gardées parce qu'elles sont à nous (modes), pas des classes de l'arbre.
 
 **Écarts connus avec `tankdefs.json`, NON appliqués (changent le ressenti : à décider)**
-- **Vitesse des drones** : la source dit que les drones utilisent l'accélération des balles, donc `(500 + 75 × stat) × vitesse du
-  canon × DU` u/s ; chez nous `(640 + 78 × stat) × vitesse du canon` **sans `DU`** : nos drones vont **≈ 1,8 fois trop vite**
-  (512 u/s contre ≈ 283 u/s au niveau 0 pour un Overseer). Mesuré avec la correction essayée à part (12 robots, 3 graines) :
-  morts par robot et par minute 1,231 → 1,148 à 3 min, score médian **2 732 → 3 651 à 7 min (+ 34 %)**, vie médiane 26 s →
-  29 s à 7 min. Un seul essai de 3 graines : la tendance est nette sur le score, pas les autres chiffres.
 - **Drones de classes** (source → nous) : Necromancer vitesse 0,719 / dégâts 0,42 / pen 2 (nous 0,8 / 0,7 / 2, et ses carrés
   convertis ont leurs propres constantes dans `convertirCarreNecro`) ; Hybrid vitesse 1,0 (nous 0,6) ; Battleship essaim 1,0
   (nous 1,2) ; Overtrapper drone pen 1,4 (nous 2).
