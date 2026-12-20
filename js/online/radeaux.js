@@ -448,10 +448,10 @@ export const radeauxOnline = {
       // Au départ, le radeau un peu plus bas : le compte à rebours s'affiche au-dessus.
       if (l && !l.bref && l.fin == null) { VOIR[0] = k; info.voir = VOIR; info.compact = true; info.vue = 17; info.cy = w.goAt == null || w.t < w.goAt ? 0.72 : 0.6; }
       else { info.voir = null; info.compact = false; info.vue = 22; info.cy = 0.64; }
-      if (view.me) { if (vue.isConnected && vue.clientWidth) piste.draw(w, info, dt); }
+      if (view.me) { if (vue.isConnected) piste.draw(w, info, dt); }
       else {
         if (!pisteS) pisteS = createPiste(spectCv);
-        if (spectCv.isConnected && spectCv.clientWidth) pisteS.draw(w, info, dt);
+        if (spectCv.isConnected) pisteS.draw(w, info, dt);
       }
       hudCourse(w, l);
       if (view.me) {

@@ -329,7 +329,7 @@ export const conqueteOnline = {
       if (ts - miniAt > 300) { miniAt = ts; carte.mini(miniCv, w, info); vueBut = view.me >= 0 ? champVue(casesDe(w, view.me)) : VUE.min; }
       // Le champ de vision suit la taille de sa zone, en douceur (il rétrécit aussi après avoir perdu).
       info.vue += (vueBut - info.vue) * Math.min(1, dt * 1.6);
-      if (carteBox.isConnected && carteBox.clientWidth) carte.draw(w, info, dt);
+      if (carteBox.isConnected) carte.draw(w, info, dt);
       if (ts - alerteAt > 220) {   // danger : un personnage près de ma traînée
         alerteAt = ts;
         const moiW = view.me >= 0 && view.phase === 'jeu' ? w.e.find((e) => e.k === view.me) : null;
@@ -546,7 +546,7 @@ export const conqueteOnline = {
       const w = v.world || distante.monde(performance.now() / 1000);
       if (!w || !w.own) return;
       info.lite = document.documentElement.classList.contains('lite');
-      if (carteBox.isConnected && carteBox.clientWidth) carte.draw(w, info, dt);
+      if (carteBox.isConnected) carte.draw(w, info, dt);
       if (v.world && v.phase === 'jeu') {
         const t = Math.max(0, w.t - (w.goAt || 0));
         const txt = w.temps ? `⏱️ ${tempsTxt(Math.max(0, w.temps * 60 - t))}` : `⏱️ ${tempsTxt(t)}`;

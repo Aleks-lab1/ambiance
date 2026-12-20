@@ -538,6 +538,23 @@ canvas.confetti.out { opacity: 0; }
 .reveal-opt.real { border-color: var(--ok); background: linear-gradient(135deg, rgba(34, 211, 154, .22), var(--card)); }
 .plist-sel button span { text-align: left; }
 .pill:empty { display: none; }
+/* Liaison de ce téléphone avec l'hôte (barre du salon) : « direct » ou « relais ». Sur grand écran, une petite pastille avec
+   le mot ; sur téléphone (< 600 px), seulement un point de couleur sur le coin du bouton ⋯ (le mot prenait la place du titre
+   « Salon XXXX » : il n'y a pas de place dans la barre), le détail est dans le menu ⋯. Pas la classe .pill : les tests (et le
+   compteur de joueurs) cherchent `.topbar .pill`. */
+.mode-co { display: inline-flex; align-items: center; gap: 5px; background: rgba(255, 255, 255, .09); border-radius: 999px; padding: 4px 9px; font-size: 11px; font-weight: 800; opacity: .85; white-space: nowrap; }
+.mode-co[hidden] { display: none; }
+.mode-co::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #9aa3b2; flex: none; }
+.mode-co[data-mode="direct"]::before { background: #2fbf71; }
+.mode-co[data-mode="relais"]::before { background: #f2a33a; }
+@media (max-width: 599px) {
+  .topbar .row { position: relative; }
+  .mode-co { position: absolute; top: 1px; right: 1px; z-index: 1; width: 13px; height: 13px; padding: 0; gap: 0; font-size: 0; opacity: 1;
+    border: 2px solid #3a2a7a; background: #9aa3b2; pointer-events: none; }
+  .mode-co::before { display: none; }
+  .mode-co[data-mode="direct"] { background: #2fbf71; }
+  .mode-co[data-mode="relais"] { background: #f2a33a; }
+}
 
 /* ---------- Téléphone dessiné ---------- */
 .tel { padding-bottom: 6px; }

@@ -317,6 +317,13 @@ class Host {
     return !!main && !main.relay;
   }
 
+  /** Comment chaque joueur connecté est relié à l'hôte : 'direct' (WebRTC, téléphone à téléphone) ou 'relais' (serveur public). */
+  modes() {
+    const o = {};
+    for (const [pid, c] of this.conns) if (c && c.open !== false) o[pid] = c.relay ? 'relais' : 'direct';
+    return o;
+  }
+
   onData(conn, m) {
     if (!m || typeof m !== 'object') return;
     if (m.t === 'ping') { this.safeSend(conn, { t: 'pong' }); return; }
@@ -1016,6 +1023,8 @@ class Client {
   }
 
   get rapide() { return !!(this.fast && this.fast.open && this.conn && !this.conn.relay); }
+  /** Comment ce téléphone est relié à l'hôte : 'direct', 'relais' ou '' (pas encore connecté). */
+  get mode() { return this.conn && this.conn.open ? (this.conn.relay ? 'relais' : 'direct') : ''; }
 
   fail(e) {
     if (this.firstReject) { this.firstReject(e); this.firstReject = null; this.destroy(); }
@@ -1461,7 +1470,7 @@ export function start(ctx) {
   // ---------- Rendu ----------
   let shell = null;
   let body = null;
-  let headCount = null;
+  let headCount = null, modePill = null, modeTimer = 0;
   let moiBtn = null, moi = null, suivi = null; // ma tête dans la barre pendant une partie ; score et erreurs déjà vus
   function ensureShell() {
     if (body && body.isConnected) return;
@@ -1469,15 +1478,42 @@ export function start(ctx) {
     destroyView();
     lobby = null; fermerFiche(true);
     headCount = h('span', { class: 'pill' });
+    modePill = h('span', { class: 'mode-co', hidden: true });
     moiBtn = h('button', { class: 'icon-btn perso-btn moi-tete', 'aria-label': 'Ton personnage', title: 'Ton personnage', hidden: true, onclick: () => moi && moi.perso.sauter() });
     moi = null; suivi = null;
     chargerPieces().catch(() => {}); // pièces des personnages (chapeaux, barbes…) : prêtes avant l'arrivée des joueurs
     const menu = h('button', { class: 'icon-btn', 'aria-label': 'Menu de la partie', onclick: roomMenu }, '⋯');
     body = h('div', { class: 'col grow', style: { gap: '14px' } });
-    const barre = header(h('div', { class: 'row' }, headCount, menu));
+    const barre = header(h('div', { class: 'row' }, modePill, headCount, menu));
     barre.querySelector('.emo').after(moiBtn); // pendant une partie, ma tête prend la place de l'icône 🌐
     shell = [barre, body];
     root.replaceChildren(...shell);
+  }
+
+  // Comment les téléphones sont reliés : « direct » (WebRTC) ou « relais » (serveur public : plus de retard dans les jeux
+  // en temps réel). Un joueur voit sa propre liaison ; l'hôte voit « relais ×n » dès que n joueurs passent par le relais.
+  // Rien tant que personne n'est connecté. Détail par joueur dans le menu ⋯ (roomMenu).
+  function modesCo() {
+    if (!net) return null;
+    if (isHost) {
+      const m = net.modes ? net.modes() : {};
+      const autres = Object.keys(m).filter((pid) => pid !== me.pid);
+      return autres.length ? { global: autres.some((pid) => m[pid] === 'relais') ? 'relais' : 'direct', n: autres.filter((pid) => m[pid] === 'relais').length, parJoueur: m } : null;
+    }
+    return net.mode ? { global: net.mode, n: net.mode === 'relais' ? 1 : 0 } : null;
+  }
+  function majConnexion() {
+    if (!modePill || !modePill.isConnected) return;
+    const c = modesCo();
+    modePill.hidden = !c;
+    if (!c) { modePill.removeAttribute('data-mode'); return; }
+    const txt = isHost && c.n > 1 ? `relais ×${c.n}` : c.global;
+    if (modePill.textContent !== txt) modePill.textContent = txt;
+    modePill.dataset.mode = c.global;
+    const titre = isHost
+      ? (c.n ? `${c.n} joueur${c.n > 1 ? 's passent' : ' passe'} par le relais (serveur public) : un peu plus de retard dans les jeux en temps réel` : 'Tous les téléphones sont en direct')
+      : (c.global === 'relais' ? 'Tu passes par le relais (serveur public) : un peu plus de retard dans les jeux en temps réel' : 'Connexion directe avec l\'hôte');
+    if (modePill.title !== titre) modePill.title = titre;
   }
 
   // Pendant une partie, la tête de mon personnage est dans la barre du haut : elle saute de joie quand je marque des
@@ -1520,6 +1556,8 @@ export function start(ctx) {
     if (r.tvHost) wantFull = true; // salon du TV Mode (arrivé par le code tapé) : manette en plein écran aussi
     ensureShell();
     setText(headCount, `👤 ${r.players.filter((p) => p.on).length}`);
+    majConnexion();
+    clearInterval(modeTimer); modeTimer = setInterval(majConnexion, 1500); // la liaison peut changer sans nouvelle vue (passage en direct)
     maTete(r);
     if (!r.game) {
       destroyView();
@@ -2064,6 +2102,20 @@ export function start(ctx) {
     }
   }
 
+  /** Ligne du menu ⋯ : comment les téléphones sont reliés (« direct » = téléphone à téléphone, « relais » = serveur public). */
+  function texteConnexion() {
+    const c = modesCo();
+    if (!c) return null;
+    if (isHost) {
+      const noms = Object.entries(c.parJoueur).filter(([pid]) => pid !== me.pid).map(([pid, m]) => {
+        const p = room && room.players.find((x) => x.pid === pid);
+        return p ? `${p.name} : ${m}` : null;
+      }).filter(Boolean);
+      return noms.length ? h('p', { class: 'muted small co-detail' }, 'Connexions : ' + noms.join(' · ') + (c.n ? ' (le relais ajoute un peu de retard dans les jeux en temps réel)' : '')) : null;
+    }
+    return h('p', { class: 'muted small co-detail' }, 'Ta connexion : ' + (c.global === 'relais' ? 'par le relais (serveur public : un peu plus de retard dans les jeux en temps réel)' : 'directe avec l\'hôte'));
+  }
+
   async function roomMenu() {
     const actions = [];
     if (isLeader() && room && room.game) actions.push({ label: '🎮 Retour au salon', value: 'lobby' });
@@ -2075,7 +2127,8 @@ export function start(ctx) {
       content: h('div', { class: 'col' },
         h('p', { class: 'muted small' }, 'Pour inviter : code ', h('b', null, room ? room.code : ''), ' ou lien :'),
         h('input', { class: 'input', value: share, readonly: true, onclick: (e) => e.target.select() }),
-        room ? h('div', { class: 'scoreboard' }, room.players.map((p) => h('div', { class: 'score-row' }, h('span', { class: 'n' }, (p.on ? '🟢 ' : '⚪ ') + p.name), h('span', { class: 's' }, String(p.score))))) : null),
+        room ? h('div', { class: 'scoreboard' }, room.players.map((p) => h('div', { class: 'score-row' }, h('span', { class: 'n' }, (p.on ? '🟢 ' : '⚪ ') + p.name), h('span', { class: 's' }, String(p.score))))) : null,
+        texteConnexion()),
       actions: [...actions, { label: 'Fermer', value: null }],
     });
     if (v === 'lobby') send({ type: 'lobby:end' });
@@ -2114,6 +2167,7 @@ export function start(ctx) {
 
   return () => {
     closed = true;
+    clearInterval(modeTimer);
     relayCool(); // un autre écran (Rejoindre depuis le TV Mode) peut reprendre la demande faite d'avance
     document.removeEventListener('click', onTapFull, true);
     if (canFull && document.fullscreenElement) document.exitFullscreen().catch(() => {});

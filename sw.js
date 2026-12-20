@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '961ce1b1a0';
+const VERSION = 'd7fb724844';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-36f89d7025';
@@ -8,7 +8,7 @@ const LIB_CACHE = 'ambiance-3d-6f15fc42f9';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
   "./": "504c3e63d3234798",
-  "./css/jeux.css": "ac30fb9c5d1c0021",
+  "./css/jeux.css": "c9408dfb5defcbf9",
   "./css/radeau.css": "9ff8bdfc62d6ded8",
   "./css/style.css": "e0d7e3516f9e86d8",
   "./css/tele.css": "7c9018503ab13e86",
@@ -27,7 +27,7 @@ const ASSETS = {
   "./js/canvas.js": "1f2250f9b192dca1",
   "./js/common.js": "4275e6929e28256e",
   "./js/config.js": "fcb0ef8f5fb2c6c0",
-  "./js/conquete-art.js": "62c0aa4118efa267",
+  "./js/conquete-art.js": "4c790b947dd8f04e",
   "./js/conquete-core.js": "c0a0d57ca86b35a6",
   "./js/css.js": "4a246cfe212ebe24",
   "./js/data/action.js": "d902c2ef673ac572",
@@ -115,7 +115,7 @@ const ASSETS = {
   "./js/online/bonmot.js": "47fd3fb5e5652bab",
   "./js/online/cartes.js": "1636a2c7bbbc61d1",
   "./js/online/catalogue.js": "2bc2e459fec94d94",
-  "./js/online/conquete.js": "8c7ff99fbfa2a632",
+  "./js/online/conquete.js": "680b59e7c2a10ef2",
   "./js/online/course.js": "8e9da46d0a16c507",
   "./js/online/dessin.js": "4c312c7c2cffed13",
   "./js/online/diep.js": "7ca3e7bca4c93933",
@@ -137,9 +137,9 @@ const ASSETS = {
   "./js/online/profil.js": "73da650f53514d46",
   "./js/online/raccourcis.js": "e5419edfbee9c40e",
   "./js/online/race.js": "1fb17043ad43a797",
-  "./js/online/radeaux.js": "96d9922ffb36cb97",
+  "./js/online/radeaux.js": "900461312ac7880a",
   "./js/online/relay.js": "04351efd95fef397",
-  "./js/online/room.js": "aa2b65776c663fb3",
+  "./js/online/room.js": "8ef4e06e996b191b",
   "./js/online/save.js": "9895c36e88684304",
   "./js/online/slither.js": "44369cbc916ec0ba",
   "./js/online/soiree.js": "4b158b97ef6495e2",
@@ -155,7 +155,7 @@ const ASSETS = {
   "./js/perso-ecran.js": "949cb251cb5186cf",
   "./js/perso-pieces.js": "8a040e7b50be26d4",
   "./js/perso-place.js": "2d05a87465164c49",
-  "./js/perso.js": "1ebf31e90aef253e",
+  "./js/perso.js": "e3c0502b99231180",
   "./js/plateau-core.js": "3d62acbc16cf9d18",
   "./js/players.js": "296022148221adf1",
   "./js/podium.js": "562fbc8b8fb8fa06",

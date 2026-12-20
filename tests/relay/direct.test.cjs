@@ -127,6 +127,22 @@ run(async () => {
     await p.waitForSelector('.sal-jeux', { timeout: 40000 });
   }
   check(await until(bob3, async () => l3.some((x) => /Canal rapide ouvert/.test(x)), 25000), 'en ligne : Bob passe en direct (canal rapide)');
+  // Petite mention « direct » / « relais » dans la barre du salon, détail par joueur dans le menu ⋯.
+  const modeDe = (p) => p.locator('.mode-co').evaluate((e) => ({ texte: e.textContent, mode: e.dataset.mode, visible: !e.hidden && e.getBoundingClientRect().width > 0, titre: e.title })).catch(() => null);
+  check(await until(bob3, async () => { const m = await modeDe(bob3); return m && m.mode === 'direct' && m.visible; }, 15000), 'salon : Bob (en direct) voit « direct »', await modeDe(bob3));
+  check(await until(chloe3, async () => { const m = await modeDe(chloe3); return m && m.mode === 'relais' && m.visible; }, 15000), 'salon : Chloé (sans PeerJS) voit « relais »', await modeDe(chloe3));
+  check(await until(alice, async () => { const m = await modeDe(alice); return m && m.mode === 'relais' && m.visible && m.texte === 'relais'; }, 15000), 'salon : l\'hôte voit « relais » (Chloé passe par le relais)', await modeDe(alice));
+  check(await alice.evaluate(() => { const h = document.querySelector('.topbar h1'); return h.scrollWidth <= h.clientWidth + 1; }), 'salon à 390 px : le titre « Salon CODE » n\'est pas rogné par la mention');
+  check(await alice.evaluate(() => { const b = document.querySelector('.topbar'); const r = [...b.children].map((e) => e.getBoundingClientRect().right); return b.scrollWidth <= b.clientWidth + 1 && Math.max(...r) <= window.innerWidth + 1 && !!document.querySelector('.topbar .code').offsetWidth; }), 'salon : la mention tient dans la barre (code et menu toujours là)');
+  // Même chose sur un très petit téléphone (320 px) : la mention ne pousse ni le code ni le menu hors de la barre.
+  await alice.setViewportSize({ width: 320, height: 640 }); await W(alice, 400);
+  if (process.env.SHOTS) { await W(alice, 6000); await alice.screenshot({ path: 'out/mode-co-320.png', clip: { x: 0, y: 0, width: 320, height: 160 } }); }
+  check(await alice.evaluate(() => { const b = document.querySelector('.topbar'); return [...b.children].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 1) && b.scrollWidth <= b.clientWidth + 1 && document.documentElement.scrollWidth <= window.innerWidth + 1; }), 'salon à 320 px : la barre ne déborde pas (mention comprise)');
+  await alice.setViewportSize({ width: 390, height: 844 }); await W(alice, 300);
+  const ouvrirMenu = async (p) => { await p.getByRole('button', { name: 'Menu de la partie' }).click(); await p.locator('.co-detail').waitFor({ timeout: 5000 }); const t = await p.locator('.co-detail').innerText(); await p.getByRole('button', { name: 'Fermer' }).click(); return t; };
+  const mA = await ouvrirMenu(alice), mB = await ouvrirMenu(bob3), mC = await ouvrirMenu(chloe3);
+  check(/Bob : direct/.test(mA) && /Chloé : relais/.test(mA), 'menu de l\'hôte : « Bob : direct · Chloé : relais »', mA);
+  check(/directe/.test(mB) && /par le relais/.test(mC), 'menu des joueurs : « Ta connexion : directe » (Bob), « par le relais » (Chloé)', [mB, mC]);
   const tuile = alice.locator('.sal-jeux .rg-rangee[data-groupe="enligne"] .pick-tile', { hasText: 'La course des radeaux' });
   check(await tuile.count() === 1 && !(await alice.locator('.pick-tile .badge.tvonly').count()), 'salon Online : la course des radeaux dans « Seulement en ligne » (pas « Spécial télé »)');
   await salon.lancer(alice, 'La course des radeaux');

@@ -39,7 +39,7 @@ export function creerCarte(boite) {
   boite.append(cv, calque);
   const ctx = cv.getContext('2d');
   let cache = null, cctx = null, cacheSc = 0, cacheW = null, vuJv = -1, vuPlein = -1, vuOwn = null, cacheCols = '';
-  let largeur = 0, hauteur = 0, dpr = 1, besoinTaille = true, images = 0, lite = false, cqT = '', cqF = '';
+  let largeur = 0, hauteur = 0, dpr = 1, besoinTaille = true, images = 0, lite = false, visible = false, cqT = '', cqF = '';
   const cam = { x: 0, y: 0, sc: 0, suit: -1, pret: false };
   const persos = new Map(); // k → { box, svg, perso, nom, cle, vivant, x, y, mv, sens, coul }
   const flashs = []; // cases prises à l'instant : elles s'éclairent { i, t }
@@ -69,8 +69,11 @@ export function creerCarte(boite) {
   function taille() {
     const r = cv.getBoundingClientRect();
     dpr = Math.min(2, window.devicePixelRatio || 1);
+    visible = r.width >= 1 && r.height >= 1;
     largeur = Math.max(1, Math.round(r.width)); hauteur = Math.max(1, Math.round(r.height));
-    cv.width = Math.round(largeur * dpr); cv.height = Math.round(hauteur * dpr);
+    const cw = Math.round(largeur * dpr), ch = Math.round(hauteur * dpr);
+    if (cv.width !== cw) cv.width = cw;
+    if (cv.height !== ch) cv.height = ch;
     besoinTaille = false; cacheSc = 0;
   }
 
@@ -118,7 +121,7 @@ export function creerCarte(boite) {
       const box = document.createElement('div'); box.className = 'cq-p';
       const corps = document.createElement('div'); corps.className = 'cq-corps';
       const nom = document.createElement('div'); nom.className = 'cq-nom';
-      const fig = creerPerso({ perso, vivant: !lite && !calme(), toucher: false, ombre: true });
+      const fig = creerPerso({ perso, vivant: !lite && !calme(), toucher: false, ombre: true, images: 30 });
       corps.append(fig.el); box.append(corps, nom); calque.append(box);
       o = { box, corps, perso: fig, nom, cle, texte: '', vivant: null, x: 0, y: 0, mv: -1, sens: 0, coul: '' };
       persos.set(k, o);
@@ -169,7 +172,8 @@ export function creerCarte(boite) {
     if (!w || !w.own) return;
     lite = !!info.lite;
     couleurs = info.persos.map((p) => (p ? couleurHex(p.couleur) : '#888888'));
-    if (besoinTaille || !largeur) taille();
+    if (besoinTaille || !largeur || !visible) taille();   // la taille n'est lue qu'au premier dessin, quand elle change (ResizeObserver) ou tant que la boîte est cachée
+    if (!visible) return;                     // boîte cachée ou sans taille : rien à dessiner (et aucune lecture à chaque image)
     const Wm = largeurMonde(w.W), Hm = hauteurMonde(w.H);
     const suivre = info.suivre != null && info.suivre >= 0 ? w.e.find((e) => e.k === info.suivre) : null;
     let sc, ox, oy;
@@ -255,7 +259,8 @@ export function creerCarte(boite) {
       d[i * 4] = v[0]; d[i * 4 + 1] = v[1]; d[i * 4 + 2] = v[2]; d[i * 4 + 3] = t ? 170 : 255;
     }
     const tmp = mini.tmp || (mini.tmp = document.createElement('canvas'));
-    tmp.width = W; tmp.height = H;
+    if (tmp.width !== W) tmp.width = W;
+    if (tmp.height !== H) tmp.height = H;
     tmp.getContext('2d').putImageData(miniImg, 0, 0);
     g.imageSmoothingEnabled = false;
     g.clearRect(0, 0, c.width, c.height);
