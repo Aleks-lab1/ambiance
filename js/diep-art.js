@@ -1,6 +1,6 @@
 // Diep.io : rendu Canvas 2D fidèle (solo, Online, split-screen TV 1-4 joueurs, vue entière 5+ joueurs,
 // mini-carte, flèche du leader, aperçus de chars pour les cartes d'évolution) + sons synthétiques légers.
-import { TANKS, SHAPE_DEFS, TEAM_COLORS, champVueDe, scoreTxt, classement } from './diep-core.js';
+import { TANKS, SHAPE_DEFS, TEAM_COLORS, champVueDe, scoreTxt, premierDuClassement } from './diep-core.js';
 import { settings } from './store.js';
 import { buzz } from './sfx.js';
 
@@ -80,8 +80,17 @@ export const diepSfx = {
 };
 
 // ---------- Détection thème sombre Ambiance ----------
+// Le thème ne change pas à chaque image : `getComputedStyle` (recalcul de style) n'est relu qu'une fois par seconde.
+const SOMBRE = { t: -1e9, v: false };
 function estSombre() {
   if (typeof document === 'undefined') return false;
+  const now = typeof performance !== 'undefined' ? performance.now() : 0;
+  if (now - SOMBRE.t < 1000) return SOMBRE.v;
+  SOMBRE.t = now;
+  SOMBRE.v = lireSombre();
+  return SOMBRE.v;
+}
+function lireSombre() {
   const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg') || '';
   const m = bg.match(/#([0-9a-f]{6})/i);
   if (!m) return false;
@@ -113,6 +122,15 @@ function couleurProj(p, viewer) {
   if (p.team >= 0) return TEAM_COLORS[p.team % TEAM_COLORS.length];
   if (viewer && p.ownerId === viewer.id) return COLOR_SELF;
   return COLOR_ENEMY;
+}
+
+/**
+ * Mode allégé (lot 3.3) : `html.lite`, posé pour les télés et les appareils faibles ou tout seul quand la partie tombe sous 30 images/s
+ * (`js/online/leger.js`). Lu à chaque image. Il coupe la netteté (pixels normaux au lieu de 2×, 4 fois moins à peindre) et les petits
+ * effets (cercles d'explosion, pulsations) ; le champ de vision, les formes, les noms et la vue d'ensemble de la télé ne changent pas.
+ */
+function modeLeger() {
+  return typeof document !== 'undefined' && document.documentElement.classList.contains('lite');
 }
 
 // ---------- Primitives géométriques Diep.io ----------
@@ -193,7 +211,7 @@ function dessinerCanon(ctx, R, b, rec, strokeCol, barrelCol) {
   ctx.restore();
 }
 
-export function dessinerChar(ctx, e, t, fillCol, strokeCol, barrelCol, alpha = 1) {
+export function dessinerChar(ctx, e, t, fillCol, strokeCol, barrelCol, alpha = 1, leger = false) {
   const def = TANKS[e.tank] || TANKS.tank;
   const R = e.r || 22;
   ctx.save();
@@ -262,7 +280,7 @@ export function dessinerChar(ctx, e, t, fillCol, strokeCol, barrelCol, alpha = 1
   if (e.invinc > 0) {
     ctx.save();
     ctx.strokeStyle = '#ffffff';
-    ctx.globalAlpha = alpha * (0.45 + 0.45 * Math.sin(t * 14));
+    ctx.globalAlpha = alpha * (leger ? 0.7 : 0.45 + 0.45 * Math.sin(t * 14));   // allégé : l'info « invincible » reste, sans clignoter
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(0, 0, R + 7, 0, TAU);
@@ -313,7 +331,7 @@ export function dessinerApercuChar(canvas, tankId) {
 }
 
 // ---------- Dessin d'un viewport complet ----------
-function dessinerViewport(ctx, w, vx, vy, vw, vh, viewer, titre, isDark, nowSec) {
+function dessinerViewport(ctx, w, vx, vy, vw, vh, viewer, titre, isDark, nowSec, leger = false, premier) {
   const strokeCol = isDark ? STROKE_DARK : STROKE_LIGHT;
   const barrelCol = isDark ? BARREL_DARK : BARREL_FILL;
   const bgGrid = isDark ? '#1e2430' : '#cdcdcd';
@@ -434,7 +452,7 @@ function dessinerViewport(ctx, w, vx, vy, vw, vh, viewer, titre, isDark, nowSec)
     if (s.green) {
       ctx.save();
       ctx.fillStyle = 'rgba(118, 255, 122, 0.25)';
-      ctx.beginPath(); ctx.arc(s.x, s.y, s.r * 1.55 + Math.sin(w.t * 8) * 3, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r * 1.55 + (leger ? 0 : Math.sin(w.t * 8) * 3), 0, TAU); ctx.fill();
       ctx.restore();
     }
     ctx.fillStyle = s.hitFlash > 0.25 ? '#ff7b7b' : def.color;
@@ -447,7 +465,7 @@ function dessinerViewport(ctx, w, vx, vy, vw, vh, viewer, titre, isDark, nowSec)
   }
 
   // Effets d'explosion légers (polygones & chars détruits)
-  if (w.fx && w.fx.length) {
+  if (!leger && w.fx && w.fx.length) {
     for (let i = 0; i < w.fx.length; i++) {
       const f = w.fx[i];
       if (!inView(f.x, f.y)) continue;
@@ -543,7 +561,7 @@ function dessinerViewport(ctx, w, vx, vy, vw, vh, viewer, titre, isDark, nowSec)
 
     const fakeE = drawX === e.x && drawY === e.y ? e : { ...e, x: drawX, y: drawY };
     const bodyCol = e.hitFlash > 0.3 ? '#ff7b7b' : couleurEntite(e, viewer);
-    dessinerChar(ctx, fakeE, w.t, bodyCol, strokeCol, barrelCol, visAlpha);
+    dessinerChar(ctx, fakeE, w.t, bodyCol, strokeCol, barrelCol, visAlpha, leger);
 
     // Barre de vie + Nom + Score
     if (visAlpha > 0.2) {
@@ -575,7 +593,7 @@ function dessinerViewport(ctx, w, vx, vy, vw, vh, viewer, titre, isDark, nowSec)
 
   // Flèche du leader (si hors écran pour ce viewer)
   if (viewer) {
-    const top = classement(w)[0];
+    const top = premier === undefined ? premierDuClassement(w) : premier;
     if (top && top.vivant && top.id !== viewer.id && top.alpha > 0.25) {
       const dx = top.x - camX, dy = top.y - camY;
       const sx = dx * zoom, sy = dy * zoom;
@@ -631,10 +649,17 @@ function dessinerBarreVie(ctx, cx, y, width, ratio) {
 }
 
 // ---------- Mini-carte Diep.io ----------
-export function dessinerMiniCarte(canvas, w, viewer) {
+const TAILLES_MINI = new WeakMap();   // canvas → { t, cw, ch } : la taille CSS n'est relue que 2 fois par seconde (lecture = mise en page)
+export function dessinerMiniCarte(canvas, w, viewer, leger = modeLeger()) {
   const ctx = canvas.getContext('2d');
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const cw = canvas.clientWidth || 120, ch = canvas.clientHeight || 120;
+  const dpr = leger ? 1 : Math.min(2, window.devicePixelRatio || 1);
+  const now = performance.now();
+  let tl = TAILLES_MINI.get(canvas);
+  if (!tl || now - tl.t > 500 || !tl.cw) {
+    tl = { t: now, cw: canvas.clientWidth || 120, ch: canvas.clientHeight || 120 };
+    TAILLES_MINI.set(canvas, tl);
+  }
+  const cw = tl.cw, ch = tl.ch;
   if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
     canvas.width = Math.round(cw * dpr);
     canvas.height = Math.round(ch * dpr);
@@ -679,7 +704,7 @@ export function dessinerMiniCarte(canvas, w, viewer) {
   }
 
   // Dominators, Motherships, Boss, Leader & Soi-même
-  const top = classement(w)[0];
+  const top = premierDuClassement(w);
   for (const t of w.tanks) {
     if (!t.vivant) continue;
     if (t.dominator || t.mothership || t.boss) {
@@ -707,10 +732,18 @@ export function creerRenduDiep(box, opts = {}) {
   cv.className = 'dp-cv';
   box.append(cv);
   const ctx = cv.getContext('2d');
-  let W = 0, H = 0, dpr = 1;
+  let W = 0, H = 0, dpr = 0, aRelire = true;
+  const lite = typeof opts.lite === 'function' ? opts.lite : modeLeger;
+  // Taille de la boîte : relue seulement quand elle change (ResizeObserver), quand le mode allégé change la résolution, ou tant
+  // qu'elle est cachée. Avant : une lecture de mise en page (getBoundingClientRect) à CHAQUE image.
+  const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { aRelire = true; }) : null;
+  if (ro) ro.observe(box);
 
-  function resize() {
-    dpr = Math.min(2, window.devicePixelRatio || 1);
+  function resize(leger) {
+    const cible = leger ? 1 : Math.min(2, window.devicePixelRatio || 1);
+    if (ro && !aRelire && cible === dpr && W > 1 && H > 1) return;
+    aRelire = false;
+    dpr = cible;
     const r = box.getBoundingClientRect();
     W = Math.max(1, Math.round(r.width));
     H = Math.max(1, Math.round(r.height));
@@ -720,21 +753,23 @@ export function creerRenduDiep(box, opts = {}) {
 
   function peindre(w, viewerPid = null, tvMode = false) {
     if (!w) return;
-    resize();
+    const leger = lite();
+    resize(leger);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const isDark = estSombre();
     const nowSec = performance.now() / 1000;
+    const premier = premierDuClassement(w);   // une seule fois par image (flèche du leader de chaque vue)
 
     if (tvMode) {
       const humains = w.tanks.filter((t) => !t.bot && !t.boss && !t.closer && !t.dominator);
       const n = humains.length;
       if (n >= 1 && n <= 4) {
         if (n === 1) {
-          dessinerViewport(ctx, w, 0, 0, W, H, humains[0], `${humains[0].nom} · Niv. ${humains[0].niv}`, isDark, nowSec);
+          dessinerViewport(ctx, w, 0, 0, W, H, humains[0], `${humains[0].nom} · Niv. ${humains[0].niv}`, isDark, nowSec, leger, premier);
         } else if (n === 2) {
           const hw = Math.floor(W / 2);
-          dessinerViewport(ctx, w, 0, 0, hw, H, humains[0], `${humains[0].nom} · Niv. ${humains[0].niv}`, isDark, nowSec);
-          dessinerViewport(ctx, w, hw, 0, W - hw, H, humains[1], `${humains[1].nom} · Niv. ${humains[1].niv}`, isDark, nowSec);
+          dessinerViewport(ctx, w, 0, 0, hw, H, humains[0], `${humains[0].nom} · Niv. ${humains[0].niv}`, isDark, nowSec, leger, premier);
+          dessinerViewport(ctx, w, hw, 0, W - hw, H, humains[1], `${humains[1].nom} · Niv. ${humains[1].niv}`, isDark, nowSec, leger, premier);
           ctx.fillStyle = '#222'; ctx.fillRect(hw - 2, 0, 4, H);
         } else {
           // 3 ou 4 joueurs : grille 2×2
@@ -742,12 +777,12 @@ export function creerRenduDiep(box, opts = {}) {
           const rects = [[0, 0, hw, hh], [hw, 0, W - hw, hh], [0, hh, hw, H - hh], [hw, hh, W - hw, H - hh]];
           for (let i = 0; i < n; i++) {
             const [rx, ry, rw, rh] = rects[i];
-            dessinerViewport(ctx, w, rx, ry, rw, rh, humains[i], `${humains[i].nom} · Niv. ${humains[i].niv}`, isDark, nowSec);
+            dessinerViewport(ctx, w, rx, ry, rw, rh, humains[i], `${humains[i].nom} · Niv. ${humains[i].niv}`, isDark, nowSec, leger, premier);
           }
           if (n === 3) {
             // 4e case dédiée : vue globale de l'arène + classement !
             const [rx, ry, rw, rh] = rects[3];
-            dessinerViewport(ctx, w, rx, ry, rw, rh, null, 'Vue d\'ensemble', isDark, nowSec);
+            dessinerViewport(ctx, w, rx, ry, rw, rh, null, 'Vue d\'ensemble', isDark, nowSec, leger, premier);
           }
           ctx.fillStyle = '#222';
           ctx.fillRect(hw - 2, 0, 4, H);
@@ -756,13 +791,13 @@ export function creerRenduDiep(box, opts = {}) {
         return { mode: 'split', n };
       }
       // 5+ joueurs : vue globale de toute l'arène
-      dessinerViewport(ctx, w, 0, 0, W, H, null, '', isDark, nowSec);
+      dessinerViewport(ctx, w, 0, 0, W, H, null, '', isDark, nowSec, leger, premier);
       return { mode: 'global', n };
     }
 
     // Mode Solo / Online : caméra centrée sur le joueur
     const viewer = viewerPid ? w.tanks.find((t) => t.pid === viewerPid) : null;
-    dessinerViewport(ctx, w, 0, 0, W, H, viewer, '', isDark, nowSec);
+    dessinerViewport(ctx, w, 0, 0, W, H, viewer, '', isDark, nowSec, leger, premier);
     return { mode: 'single', W, H, viewer: viewer ? viewer.id : null };
   }
 
@@ -771,10 +806,11 @@ export function creerRenduDiep(box, opts = {}) {
     peindre,
     peindreCamera(w, cx, cy) {
       if (!w) return;
-      resize();
+      const leger = lite();
+      resize(leger);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const fake = { id: -999, team: -99, x: cx, y: cy, tank: 'sniper', niv: 20, predOff: { x: 0, y: 0 } };
-      dessinerViewport(ctx, w, 0, 0, W, H, fake, '', estSombre(), performance.now() / 1000);
+      dessinerViewport(ctx, w, 0, 0, W, H, fake, '', estSombre(), performance.now() / 1000, leger);
     },
     ecranVersMonde(clientX, clientY, w, viewer) {
       if (!w || !viewer) return { x: 0, y: 0 };
@@ -789,6 +825,6 @@ export function creerRenduDiep(box, opts = {}) {
         y: camY + (clientY - r.top - r.height / 2) / zoom,
       };
     },
-    destroy() { cv.remove(); },
+    destroy() { if (ro) ro.disconnect(); cv.remove(); },
   };
 }

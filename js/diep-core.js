@@ -2679,6 +2679,19 @@ export function classement(w) {
     .sort((a, b) => (b.score - a.score) || (b.kills - a.kills) || (a.id - b.id));
 }
 
+/**
+ * Premier du classement (même ordre que `classement(w)[0]`, mêmes égalités) en UN passage : sans copie ni tri. Le dessin le demande
+ * à chaque image (flèche du leader, mini-carte) : avant, `classement` filtrait, copiait et triait tous les chars, plusieurs fois.
+ */
+export function premierDuClassement(w) {
+  let meilleur;
+  for (const t of w.tanks) {
+    if (t.closer || t.dominator) continue;
+    if (!meilleur || ((meilleur.score - t.score) || (meilleur.kills - t.kills) || (t.id - meilleur.id)) < 0) meilleur = t;
+  }
+  return meilleur;
+}
+
 export function classementFinal(w) {
   return w.tanks
     .filter((t) => !t.closer && !t.dominator)
