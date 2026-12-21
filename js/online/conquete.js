@@ -20,7 +20,7 @@ import { podium } from '../podium.js';
 import { cartesTitres } from './titres.js';
 import { noterMort, noterPartie } from '../stats-io.js';
 import { annoncerEffets } from './effets-annonce.js';
-import { activePids, addScore, oups, playerOf, TV_PID, tvSay } from './kit.js';
+import { activePids, addScore, oups, playerOf, predictionActive, TV_PID, tvSay } from './kit.js';
 import { REGLAGES, BUTS, TEMPS, BOTS_MAX, creerMonde, champVue, casesDe, VUE, ajouterPerso, pas, part, classement, changements, carteEntiere,
   positions, carteDistante, predicteur, couleurHex, rejouerMaintenant, menace, NIVEAUX, NIVEAU_DEFAUT, chef, titresFin } from '../conquete-core.js';
 import { creerCarte } from '../conquete-art.js';
@@ -34,12 +34,6 @@ const FLUX = { direct: 1 / 20, relais: 1 / 10 };
 // Bots : quelques pièces pour les reconnaître (les ids existent dans js/perso-choix.js ; une pièce inconnue serait retirée).
 const BOTS_PERSO = [{ tete: ['moto'] }, { tete: ['cornes'], yeux: ['colere'] }, { oreilles: ['ecouteurs'] }, { tete: ['casquette'] },
   { tete: ['heaume'] }, { yeux: ['ronds'], tete: ['aureole'] }];
-
-/** La prédiction du joueur est en marche, sauf `window.__prediction = false` (tests) ou la clé `ambiance:prediction` = « 0 » du téléphone (interrupteur de secours). */
-const predictionActive = () => {
-  if (typeof window !== 'undefined' && window.__prediction === false) return false;
-  try { return localStorage.getItem('ambiance:prediction') !== '0'; } catch { return true; }
-};
 
 const nameOf = (room, pid) => (room.players.find((p) => p.pid === pid) || {}).name || '?';
 const say = (s, text) => { s.say = { n: (s.say ? s.say.n : 0) + 1, text }; };

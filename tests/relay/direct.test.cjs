@@ -180,6 +180,16 @@ run(async () => {
   const s1 = (await etat(bob3)).vu.s;
   check(s1 - s0 > 1, 'Bob pète : son radeau avance sur son téléphone', [s0, s1]);
   check(/\d:\d\d · Point 0 \/ 3/.test(await chloe3.locator('.mt-chip-t small').innerText()), 'Chloé (relais) : chrono et point de passage', await chloe3.locator('.mt-chip-t small').innerText());
+  // Prédiction du joueur : l'accusé de l'hôte (a: { q, d }) traverse la liaison directe (Bob) comme le relais chiffré (Chloé) :
+  // leurs deux téléphones dessinent leur radeau prédit, sans saut brusque ; l'hôte, qui lit sa partie, ne prédit rien.
+  const d4 = await chloe3.locator('.mt-droite').boundingBox();
+  await chloe3.mouse.move(d4.x + d4.width / 2, d4.y + d4.height / 2); await chloe3.mouse.down();
+  await W(chloe3, 2500);
+  await chloe3.mouse.up(); await W(chloe3, 600);
+  [ea, eb, ec] = [await etat(alice), await etat(bob3), await etat(chloe3)];
+  check(eb.prediction.utile && eb.prediction.recalages > 10 && eb.prediction.sauts === 0, 'prédiction : Bob (direct) dessine son radeau prédit, sans saut', eb.prediction);
+  check(ec.prediction.utile && ec.prediction.recalages > 5 && ec.prediction.sauts === 0, 'prédiction : Chloé (relais chiffré) aussi', ec.prediction);
+  check(!ea.prediction.utile && ea.prediction.recus === 0, 'prédiction : l\'hôte (Alice) ne prédit rien', ea.prediction);
   check(!(await chloe3.locator('.mt-touches').first().isVisible()), 'téléphone : pas de touches du clavier écrites sur la manette');
   const real3 = w3.errors.filter((e) => !/PeerJS|ERR_FAILED|peer|stun|turn/i.test(e));
   check(!real3.length, 'aucune erreur JS (course en ligne)', real3);

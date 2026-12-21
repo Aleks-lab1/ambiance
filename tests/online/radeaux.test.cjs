@@ -281,6 +281,19 @@ run(async () => {
   check(await m.at('B').locator('.mt-bouton.bloque').count() === 1 && /Bloqué/.test(await m.at('B').locator('.mt-bouton-t').innerText()), 'fesses toutes rouges : « Bloqué ! »');
   await m.page.mouse.up(); await W(300);
   check(!(await M(() => window.__h.s.input.B.p)), 'bouton lâché : il ne pète plus');
+  // Prédiction du joueur (téléphone qui n'est pas l'hôte) : l'hôte accuse les commandes de Bob dans son flux, Bob dessine son radeau
+  // tout de suite (et les obstacles au temps où ses commandes agiront) ; l'hôte, lui, lit sa partie : rien à prédire.
+  const pre = await M(() => { const vb = window.__h.views.B.course(), va = window.__h.views.A.course(); return { b: vb.prediction, a: va.prediction, vuB: vb.vu, trB: vb.lecteur.t, pkB: window.__h.fluxDernier.B, pkC: window.__h.fluxDernier.C }; });
+  check(pre.pkB.a && Number.isFinite(pre.pkB.a.q) && pre.pkB.a.d >= 0 && pre.pkB.a.d < 5 && !pre.pkC.a, 'hôte : le flux de Bob porte l\'accusé de ses commandes (q, d) ; Chloé, qui n\'a rien envoyé, n\'en a pas', [pre.pkB.a, pre.pkC.a]);
+  check(pre.b.actif && pre.b.ackVu && pre.b.utile && pre.b.recalages > 5 && pre.b.sauts === 0, 'Bob : son radeau est prédit (recalages à chaque paquet, aucun saut)', pre.b);
+  check(pre.vuB.t - pre.trB > 0.03, `Bob : les obstacles sont dessinés au temps où ses commandes agiront, en avance sur le lecteur (+${((pre.vuB.t - pre.trB) * 1000).toFixed(0)} ms)`, [pre.vuB.t, pre.trB]);
+  check(!pre.a.utile && pre.a.recus === 0, 'l\'hôte (Alice) ne prédit rien : il lit sa partie', pre.a);
+  // Interrupteur de secours : prédiction coupée = on dessine le lecteur, comme avant.
+  await M(() => { window.__prediction = false; }); await W(500);
+  const sans = await M(() => { const vb = window.__h.views.B.course(); return { vu: vb.vu.t, tr: vb.lecteur.t }; });
+  await M(() => { delete window.__prediction; }); await W(500);
+  const avec = await M(() => { const vb = window.__h.views.B.course(); return { vu: vb.vu.t, tr: vb.lecteur.t }; });
+  check(Math.abs(sans.vu - sans.tr) < 0.05 && avec.vu - avec.tr > 0.03, 'interrupteur : prédiction coupée → le lecteur (temps du monde retardé) ; remise → la prédiction reprend', [sans, avec]);
   // À la verticale : « Tourne ton téléphone » couvre la manette, et ce qu'on tenait est relâché.
   await m.page.mouse.move(pz.x + pz.width * 0.5, pz.y + pz.height * 0.5); await m.page.mouse.down(); await W(300);
   const tenu = await M(() => window.__h.s.input.B.p);
@@ -301,6 +314,24 @@ run(async () => {
   // Mobile : pas de touches du clavier écrites ; les commandes tactiles sont masquées sur PC (vérifié dans tvm ci-dessous).
   const touches = await m.at('A').locator('.mt-touches').evaluateAll((l) => l.map((e) => getComputedStyle(e).display !== 'none' ? e.innerText.replace(/\s+/g, ' ').trim() : ''));
   check(touches.join('') === '', 'pas de touches du clavier écrites sur les commandes', touches);
+  // Éclatement vu par Bob (prédit) : l'hôte fait éclater son radeau sur une bouée ; Bob le voit éclater (celui de l'hôte, jamais le sien),
+  // sans erreur, puis le radeau revient au départ et la prédiction reprend.
+  const cb = await M(async () => {
+    const K = await import('/js/radeaux-core.js');
+    const c = K.course(), l = window.__h.s.world.lanes[1], o = c.obstacles.find((x) => x.type === 'bouee');
+    Object.assign(l, { x: o.x, z: o.z, vx: 0, vz: 0, idx: c.chemin.localiser(o.x, o.z, 0, 400, {}).indice });
+    return { x: o.x, z: o.z };
+  });
+  let vBoom = null;
+  for (let k = 0; k < 30 && !(vBoom && vBoom.p.hote); k++) { await W(100); vBoom = await M(() => ({ p: window.__h.views.B.course().prediction, img: window.__h.views.B.course().vu.images })); }
+  check(vBoom && vBoom.p.hote && (await M(() => window.__h.s.world.lanes[1].morts)) >= 1, 'Bob voit éclater son radeau (l\'éclatement de l\'hôte, dessiné)', vBoom);
+  await W(300);
+  const img1 = await M(() => window.__h.views.B.course().vu.images); await W(300);
+  check(await M(() => window.__h.views.B.course().vu.images) > img1, 'l\'éclatement se dessine image après image, sans erreur');
+  for (let k = 0; k < 40 && (await M(() => window.__h.s.world.lanes[1].boom)); k++) await W(100);
+  await W(500);
+  const apresBoom = await M(() => ({ p: window.__h.views.B.course().prediction, s: window.__h.s.world.lanes[1].s, vu: window.__h.views.B.course().vu.s }));
+  check(!apresBoom.p.hote && apresBoom.p.utile && Math.abs(apresBoom.vu - apresBoom.s) < 1 && apresBoom.s < 12, 'après l\'éclatement : le radeau est revenu au départ chez Bob comme chez l\'hôte, la prédiction reprend', apresBoom);
   // Fin de la course.
   await M(async () => {
     const K = await import('/js/radeaux-core.js');

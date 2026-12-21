@@ -115,6 +115,13 @@ export const waitHost = () => h('p', { class: 'status-line' }, '⏳ En attente d
 /** Identifiant « personne » : view(room, s, TV_PID) = ce que voit un spectateur, sans aucun secret. */
 export const TV_PID = '__tv';
 
+/** La prédiction du joueur (La conquête, La course des radeaux) est en marche, sauf `window.__prediction = false` (tests) ou la clé
+ * `ambiance:prediction` = « 0 » du téléphone (interrupteur de secours). */
+export const predictionActive = () => {
+  if (typeof window !== 'undefined' && window.__prediction === false) return false;
+  try { return localStorage.getItem('ambiance:prediction') !== '0'; } catch { return true; }
+};
+
 /** Fin de partie à la télé : le podium en grand, centré (son spectacle, ses sons et ses confettis : js/podium.js). */
 export function tvEnd(room) {
   return [h('div', { class: 'tv-end' }, h('h1', null, '🏆 Fin de la partie !'), h('div', { class: 'tv-podium' }, podium(ranking(room))))];

@@ -35,31 +35,32 @@ aucun téléphone ne peut la cacher), et la traînée / le territoire qui vienne
 
 **À confirmer en vrai** : le ressenti sur de vrais téléphones et réseaux, les seuils `PREDICTION` (`lissage` 0,12 s, `saut` 4 u, `silence` 1 s).
 
-## La course des radeaux : PAS FAIT (étude)
+## La course des radeaux : FAIT (21 décembre 2026)
 
-Mesures d'une simulation jetable (non gardée dans le dépôt : vrai `pasRadeau`, faux réseau ; radeau seul à bord, puis à 2 avec un coéquipier dont
-le téléphone ignore les gestes ; écart de position du radeau à ce que le joueur a demandé, en mètres ; 14 parties de 14 s, parcours du début) :
+Code : `predicteurRadeau` de `js/radeaux-core.js` (physique `pasRadeau` **telle quelle**), accusé `a: { q, d }` ajouté par l'hôte à chaque `rdx-w`
+(`envoyerFlux` de `js/online/radeaux.js`), branchement dans `mount` (`mondeIci`, `envoyer`, `onMessage`, `update`). Détail et pièges : `CLAUDE.md`,
+« La course des radeaux », bullet « Prédiction du joueur ». Mesure : `node tests/outils/prediction-radeaux.mjs` (vrai `pasRadeau`, vrai lecteur, vrai
+prédicteur, faux réseau ; **pas** un vrai réseau).
+
+Écart du radeau dessiné à ce que le joueur a demandé (médiane, en mètres ; 14 parties de 12 à 14 s, début du parcours, le joueur glisse par à-coups et
+pète par périodes) :
 
 | Réseau simulé | Seul : sans → avec | À 2 : sans → avec |
 |---|---|---|
-| direct très bon | 0,43 → 0,07 m | 0,49 → 0,24 m |
-| direct sur mobile | 0,76 → 0,20 m | 0,89 → 0,53 m |
-| relais | 2,7 → 1,4 m | 2,7 → 1,8 m |
+| direct très bon (≈ 25 ms par sens) | 0,39 → 0,00 m | 0,33 → 0,10 m |
+| direct sur mobile (≈ 55 ms par sens) | 0,79 → 0,13 m | 0,64 → 0,29 m |
+| relais (≈ 170 ms par sens) | 2,10 → 0,36 m | 1,45 → 0,60 m |
+| relais chargé (flux 1/7 s) | 1,64 → 0,40 m | 1,53 → 0,69 m |
 
-Recalages : ≈ 0,05 à 0,28 m/s de mouvement parasite, aucun saut de plus de 2,5 m. Coût de calcul du rejeu : 3 à 7 µs par pas dans Node
-(≈ 80 à 225 pas par seconde simulée) : négligeable.
+**À deux, le gain est moindre** : ce que fait le coéquipier pendant le trajet est inconnu de ce téléphone (rejeu avec le coéquipier figé tel que l'hôte
+le dit). Mesure de la **prévision** (le radeau dessiné comparé à l'état que l'hôte aura vraiment au temps du monde annoncé) : écart moyen de 4 à 9 cm,
+p95 de 11 à 30 cm, recalage en cours p95 ≤ 0,16 m, **aucun saut brusque** : le téléphone devine bien ce que l'hôte fera de ses commandes.
 
-**Plan** (même méthode que La conquête) :
-- Hôte : ajouter à chaque paquet `rdx-w` d'un joueur l'accusé `a: { q, d }` (dernière commande reçue, depuis combien de temps du monde).
-- Téléphone : garder les commandes envoyées (`{ x, p, n, q }`), copier SA ligne du paquet (`paquetLigne` donne tout : x, z, a, vx, vz, w, s, idx, cp,
-  joueurs [angle, rouge, pète, glisse, bloqué]), rejouer `pasRadeau` (tel quel) de `envoi + d` à maintenant, avec **ses** commandes et ceux des
-  coéquipiers figés à leur état du paquet ; recaler en douceur ; recaler d'un coup après un éclatement ou un retour au dernier point.
-- **Découverte** : les obstacles qui bougent (rondin, portes…) sont dessinés au temps du monde AFFICHÉ (retard ≈ 0,1 s en direct, 0,5 à 0,7 s par
-  le relais, d'après le code : retard du lecteur + trajet de la commande), alors que ce qui te tue est évalué plus tard : tu cales ton passage sur
-  une image périmée. Avec la prédiction on dessine les obstacles au temps du monde où la commande agira (`w.t` prédit = temps de l'hôte + trajet
-  aller) ; ils sont des fonctions du temps (`formes(o, t, …)`), donc gratuit. Calcul, pas mesure sur vrai réseau.
-- Sons et jauge : le pet, les fesses qui rougissent et le hippo suivent l'état prédit : réponse immédiate.
-- Pièges prévus : coéquipiers (leurs gestes inconnus : l'écart double), `attend` / `appuis` absents du paquet, événements `boom` / `plouf` /
-  `choc` qui viennent de l'hôte (le radeau éclate à sa place chez l'hôte, un peu derrière le radeau prédit), `lecteurMonde` qui rend un objet
-  partagé (écrire la ligne prédite dans `W.lanes[k]` à chaque image et `W.t`), `evn` / sons.
-- À ne faire que sur demande de l'utilisateur, après avoir essayé La conquête en vrai.
+**Obstacles qui bougent** : dessinés avant au temps retardé du lecteur (−107 à −480 ms par rapport à l'hôte), maintenant au temps où les commandes
+agiront (+53 à +206 ms : temps de l'hôte + trajet aller) ; ce qu'on voit est ce que l'hôte évaluera. Le rejeu coûte 3 à 7 µs par pas (Node).
+
+**Piège de mesure** : un monde « oracle » (commandes sans délai) diverge de l'hôte de façon chaotique après un rebond ou une collision (queue p95 de
+2 à 5 m sans rapport avec la prédiction) : juger sur la médiane et sur la prévision.
+
+**À confirmer en vrai** : le ressenti sur de vrais téléphones et réseaux, les seuils `PREDICTION_RADEAU` (`lissage` 0,1 s, `saut` 3 m, `silence` 1 s),
+l'éclatement vu avec un vrai retard (le radeau s'arrête juste avant la pique en attendant l'hôte, ≈ un aller-retour).

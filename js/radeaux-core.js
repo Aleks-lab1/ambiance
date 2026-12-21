@@ -630,3 +630,219 @@ export function lecteurMonde() {
     etat: () => ({ delai: delai(), ecart, gigue, paquets: paquets.length, t: tr, dernier: paquets.length ? paquets[paquets.length - 1].t : null }),
   };
 }
+
+// ---------------------------------------------------------------------------------------------------
+// Prédiction du joueur (téléphone qui n'est pas l'hôte, mode Online sans télé). Même méthode que pour La conquête
+// (conquete-core.js, `predicteur`) : l'hôte garde la vérité, ce téléphone fait avancer SON radeau tout de suite avec la règle de
+// l'hôte (`pasRadeau`, telle quelle) et les commandes qu'il vient d'envoyer, puis se recale à chaque réponse de l'hôte.
+// Les obstacles qui bougent (rondin, portes, croix…) sont dessinés au temps du monde où les commandes d'aujourd'hui agiront
+// (temps de l'hôte + trajet de la commande) : ce qu'on voit est ce que l'hôte évaluera.
+
+/**
+ * Chiffres de la prédiction (PROVISOIRES, à régler en jouant) : `rejeuMax` = au-delà de ce retard (s) sur l'hôte, on lui fait
+ * confiance sans rejouer ; `saut` = écart (m) au-delà duquel on recale d'un coup (retour au point, gros choc) au lieu de
+ * glisser ; `lissage` = temps (s) que met un petit écart à se résorber ; `histoire` = durée (s) des commandes gardées ;
+ * `silence` = sans nouvelles de l'hôte depuis ce temps (s), on dessine de nouveau ce que l'hôte envoie ; `tempsLisse` = part du
+ * dernier trajet mesuré prise dans le temps affiché des obstacles (0…1).
+ */
+export const PREDICTION_RADEAU = { rejeuMax: 3, saut: 3, lissage: 0.1, histoire: 12, silence: 1, tempsLisse: 0.2 };
+
+const ligneVide = () => ({ k: 0, x: 0, z: 0, a: 0, vx: 0, vz: 0, w: 0, idx: 0, s: 0, cp: 0, morts: 0, joueurs: [], boom: null, retombe: -10, fin: null, place: 0, chocT: -10, contre: false });
+const joueurVide = () => ({ pid: 0, hippo: 0, angle: 0, rouge: 0, bloque: false, pete: false, attend: false, appuis: 0, glisse: 0 });
+
+/** Copie d'une ligne dans une autre (sans rien créer, sauf des joueurs la première fois). */
+function copierLigne(src, dst) {
+  dst.k = src.k; dst.x = src.x; dst.z = src.z; dst.a = src.a; dst.vx = src.vx; dst.vz = src.vz; dst.w = src.w;
+  dst.idx = src.idx; dst.s = src.s; dst.cp = src.cp; dst.morts = src.morts; dst.boom = src.boom; dst.retombe = src.retombe;
+  dst.fin = src.fin; dst.place = src.place; dst.chocT = src.chocT; dst.contre = src.contre;
+  const n = src.joueurs.length;
+  dst.joueurs.length = n;
+  for (let i = 0; i < n; i++) {
+    const a = src.joueurs[i], b = dst.joueurs[i] || (dst.joueurs[i] = joueurVide());
+    b.pid = a.pid; b.hippo = a.hippo; b.angle = a.angle; b.rouge = a.rouge; b.bloque = a.bloque; b.pete = a.pete; b.attend = a.attend; b.appuis = a.appuis; b.glisse = a.glisse;
+  }
+}
+
+/** Une ligne reçue (`paquetLigne`) lue dans `dst`. Les joueurs y sont numérotés (pid = leur rang). */
+function lireLigne(e, k, dst) {
+  dst.k = k; dst.x = nombre(e[0]); dst.z = nombre(e[1]); dst.a = nombre(e[2]); dst.vx = nombre(e[3]); dst.vz = nombre(e[4]); dst.w = nombre(e[5]);
+  dst.s = nombre(e[6]); dst.idx = nombre(e[7]); dst.cp = nombre(e[8]); dst.morts = nombre(e[9]);
+  const fin = nombre(e[10], -1); dst.fin = fin < 0 ? null : fin;
+  dst.retombe = nombre(e[11], -10);
+  const b = e[12];
+  dst.boom = Array.isArray(b) ? { t: nombre(b[0]), x: nombre(b[1]), z: nombre(b[2]), a: nombre(b[3]), vx: nombre(b[4]), vz: nombre(b[5]), graine: nombre(b[6]) } : null;
+  dst.place = 0; dst.chocT = -10; dst.contre = false;
+  const J = e[13];
+  dst.joueurs.length = J.length;
+  for (let i = 0; i < J.length; i++) {
+    const a = Array.isArray(J[i]) ? J[i] : [], j = dst.joueurs[i] || (dst.joueurs[i] = joueurVide());
+    j.pid = i; j.hippo = hippoDe(k, i); j.angle = nombre(a[0]); j.rouge = clamp(nombre(a[1]), 0, 1); j.pete = !!a[2]; j.glisse = nombre(a[3]); j.bloque = !!a[4];
+    j.attend = false; j.appuis = 0;
+  }
+}
+
+/**
+ * Le prédicteur d'un téléphone. Il ne change rien à la partie : seulement ce que CE téléphone dessine de SON radeau.
+ *   const pr = predicteurRadeau();
+ *   pr.commande(x, pete, appuis, q, t);                       // à chaque commande envoyée (q = son numéro d'envoi, t = horloge en s)
+ *   pr.recevoir({ m: paquet monde, k: mon radeau, i: mon rang, a: { q, d } | null, until }, maintenant);
+ *   pr.actif(true, maintenant);                               // la course tourne, je suis dans une équipe et pas arrivé
+ *   pr.avancer(maintenant); const ligne = pr.ligne(maintenant), t = pr.temps(), goAt = pr.goAt();   // à chaque image
+ * `ligne()` rend la ligne à dessiner à la place de celle du lecteur (objet réutilisé), ou null (on dessine le lecteur) ; `temps()`
+ * rend alors le temps du monde à utiliser pour tout le reste (obstacles, compte à rebours).
+ * Recalage (à chaque réponse de l'hôte) : l'hôte donne sa ligne (état à son temps `m.t`), la dernière commande reçue de moi (`a.q`)
+ * et depuis combien de temps (`a.d`). On sait quand le téléphone l'a envoyée : l'hôte en est là pour l'instant `envoi + d`. On part
+ * de sa ligne et on rejoue les commandes envoyées depuis (coéquipiers figés tels que l'hôte les dit) jusqu'à maintenant.
+ * L'écart avec ce qui est dessiné se résorbe en douceur (`lissage`), ou d'un coup s'il est grand.
+ * Jamais prédit : un éclatement, une arrivée (le radeau s'arrête juste avant et attend l'hôte), et tant que l'hôte n'a rien
+ * accusé (ancienne version, rien envoyé encore) : le téléphone dessine le lecteur, comme avant.
+ */
+export function predicteurRadeau() {
+  const P = PREDICTION_RADEAU;
+  const ZERO = { q: null, t: -Infinity, x: 0, p: false, n: 0 };
+  const cmds = [];
+  const cmdA = (t) => { for (let i = cmds.length - 1; i >= 0; i--) if (cmds[i].t <= t) return cmds[i]; return ZERO; };
+  const L = ligneVide(), A = ligneVide(), SV = ligneVide();
+  const D = { k: 0, bref: false, x: 0, z: 0, a: 0, vx: 0, vz: 0, w: 0, idx: 0, s: 0, cp: 0, morts: 0, joueurs: [], boom: null, retombe: -10, fin: null };
+  const wp = { t: 0, acc: 0, goAt: null, lanes: [], ev: [], evn: 0 };
+  const off = { x: 0, z: 0, a: 0, j: [0, 0, 0, 0] };
+  const CMD = { x: 0, pete: false, appuis: 0 }, REPOS = { x: 0, pete: false, appuis: 0 }, gel = [];
+  const memoB = { orig: null, obj: null }, memoR = { orig: null, val: -10 };
+  const st = { recus: 0, recalages: 0, sauts: 0, ignores: 0, sansAccuse: 0, ecart: 0, gels: 0 };
+  let marche = false, pret = false, utile = false, hote = false, ackVu = false, gele = false;
+  let dernier = -Infinity, recuT = -Infinity, tPrec = null, tAff = null, tOff = null, moi = 0, tCmd = 0, k = 0, retombePrec = null;
+  const cmdFn = (i) => {
+    if (i === moi) { const c = cmdA(tCmd); CMD.x = c.x; CMD.pete = c.p; CMD.appuis = c.n; return CMD; }
+    return gel[i] || REPOS;
+  };
+
+  /** Un pas de physique de ma ligne de travail (jamais jusqu'à un éclatement ni une arrivée : on s'arrête juste avant). */
+  function pas1(dt) {
+    if (!gele) {
+      copierLigne(L, SV);
+      const go = wp.goAt != null && wp.t >= wp.goAt - 1e-9;
+      pasRadeau(wp, L, dt, cmdFn, go);
+      wp.ev.length = 0;
+      if (L.boom || L.fin != null) { copierLigne(SV, L); gele = true; st.gels++; }
+    }
+    wp.t += dt;
+  }
+
+  function avancer(maintenant) {
+    if (tPrec == null) { tPrec = maintenant; return; }
+    const dt = maintenant - tPrec;
+    tPrec = maintenant;
+    if (!(dt > 0) || !marche || !pret || maintenant - recuT > P.silence) return;
+    let reste = Math.min(dt, 0.1), t = maintenant - reste;   // page cachée ou image très longue : pas plus de 0,1 s à rattraper
+    const fait = reste;
+    while (reste > 1e-9) { const d = Math.min(REGLAGES.pas, reste); tCmd = t; pas1(d); t += d; reste -= d; }
+    // Temps affiché des obstacles : il suit le temps prédit en douceur (il ne saute pas à chaque réponse de l'hôte).
+    if (tAff == null || Math.abs(wp.t - tAff) > 0.6) tAff = wp.t;
+    else tAff += fait * clamp(1 + (wp.t - tAff) * 1.5, 0.75, 1.3);
+    const f = Math.exp(-dt / P.lissage);
+    off.x *= f; off.z *= f; off.a *= f;
+    for (let i = 0; i < off.j.length; i++) off.j[i] *= f;
+  }
+
+  return {
+    /** Une commande vient d'être envoyée à l'hôte (q = son numéro d'envoi, t = horloge du téléphone en secondes). */
+    commande(x, pete, appuis, q, t) {
+      avancer(t);
+      cmds.push({ q, t, x: clamp(nombre(x), -1, 1), p: !!pete, n: Math.max(0, Math.floor(nombre(appuis))) });
+      while (cmds.length > 2 && cmds[1].t < t - P.histoire) cmds.shift();
+    },
+    /** La course tourne et mon radeau est en jeu ? (sinon on dessine simplement ce que dit l'hôte) */
+    actif(oui, maintenant) { oui = !!oui; if (oui && !marche && maintenant != null) tPrec = maintenant; marche = oui; },
+    /** Un paquet du monde de l'hôte. Renvoie vrai s'il a servi. */
+    recevoir(r, maintenant) {
+      const m = r && r.m, e = m && Array.isArray(m.l) && Number.isInteger(r.k) ? m.l[r.k] : null;
+      if (!e || !Number.isFinite(m.t) || e.length < 14 || !Array.isArray(e[13]) || !Number.isInteger(r.i) || r.i < 0 || r.i >= e[13].length) { st.ignores++; return false; }
+      if (m.t < dernier - 1) { dernier = -Infinity; pret = utile = hote = false; tOff = tAff = null; retombePrec = null; }   // monde reparti en arrière (partie reprise)
+      if (m.t <= dernier) { st.ignores++; return false; }             // ancien, ou en double (deux chemins)
+      dernier = m.t; recuT = maintenant; st.recus++;
+      avancer(maintenant);
+      const avant = pret && utile && !hote;
+      let ox = 0, oz = 0, oa = 0; const oj = [];
+      if (avant) { ox = L.x + off.x; oz = L.z + off.z; oa = L.a + off.a; for (let i = 0; i < L.joueurs.length; i++) oj[i] = L.joueurs[i].angle + (off.j[i] || 0); }
+      lireLigne(e, r.k, A);
+      k = r.k; moi = r.i;
+      const a = r.a && Number.isFinite(r.a.q) ? r.a : null;
+      if (a) ackVu = true;
+      // Quand l'hôte a-t-il été dans cet état, dans le temps de ce téléphone ?
+      const c = a ? cmds.find((x) => x.q === a.q) : null;
+      let tau;
+      if (c) {
+        tau = Math.min(maintenant, c.t + Math.max(0, nombre(a.d)));
+        const mes = m.t - tau;   // temps du monde où une commande envoyée à cet instant agira, moins l'horloge du téléphone
+        tOff = tOff == null || Math.abs(mes - tOff) > 0.6 ? mes : tOff + (mes - tOff) * P.tempsLisse;
+      } else if (tOff != null) tau = Math.min(maintenant, m.t - tOff);   // accusé inconnu (trop ancien) : le trajet mesuré avant fait foi
+      else { st.sansAccuse++; tau = maintenant; }
+      const goAt = nombre(m.go, -1) >= 0 ? m.go : (Number.isFinite(r.until) ? r.until : null);
+      const suivre = (pourEclat) => {   // rien à prédire : le téléphone dessine ce que dit l'hôte (ou son éclatement)
+        copierLigne(A, L); off.x = off.z = off.a = 0; off.j.fill(0);
+        wp.t = m.t + Math.max(0, maintenant - tau); wp.goAt = goAt; gele = true; pret = true; utile = false; hote = !!pourEclat;
+        if (hote && tAff == null) tAff = wp.t;
+        return true;
+      };
+      // Événements du dessin (éclatement, retombée) : repris au moment où le téléphone les voit pour la première fois, pour
+      // qu'ils commencent comme chez l'hôte (le temps affiché est en avance sur le monde reçu).
+      const decalage = Math.max(0, (maintenant - tau));
+      if (A.boom) {
+        if (memoB.orig !== A.boom.t) { memoB.orig = A.boom.t; memoB.obj = { ...A.boom, t: A.boom.t + decalage }; }
+      }
+      if (A.retombe !== memoR.orig) { memoR.orig = A.retombe; memoR.val = A.retombe < 0 ? A.retombe : A.retombe + decalage; }
+      if (!marche || A.fin != null || !ackVu) return suivre(false);
+      if (A.boom) return suivre(tOff != null);
+      if (!c && tOff == null) return suivre(false);   // ni accusé connu ni trajet mesuré : rien à prédire encore
+      if (maintenant - tau > P.rejeuMax) { st.sansAccuse++; return suivre(false); }
+      // Rejeu : l'état de l'hôte, puis les commandes envoyées depuis.
+      copierLigne(A, L);
+      const mienne = L.joueurs[moi];
+      mienne.appuis = c ? c.n : cmdA(tau).n;
+      gel.length = L.joueurs.length;
+      for (let i = 0; i < L.joueurs.length; i++) {
+        const j = L.joueurs[i];
+        if (i === moi) continue;
+        const g = gel[i] || (gel[i] = { x: 0, pete: false, appuis: 0 });
+        g.x = j.glisse; g.pete = j.pete; g.appuis = 0; j.appuis = 0;
+      }
+      wp.t = m.t; wp.goAt = goAt; gele = false;
+      for (let t = tau; t < maintenant - 1e-9;) { const d = Math.min(REGLAGES.pas, maintenant - t); tCmd = t; pas1(d); t += d; }
+      const teleporte = retombePrec != null && A.retombe !== retombePrec;
+      retombePrec = A.retombe;
+      st.recalages++;
+      if (avant && !teleporte) {
+        const ex = ox - L.x, ez = oz - L.z;
+        st.ecart = Math.hypot(ex, ez);
+        if (st.ecart > P.saut) { off.x = off.z = off.a = 0; off.j.fill(0); st.sauts++; }
+        else { off.x = ex; off.z = ez; off.a = ecart(oa - L.a); for (let i = 0; i < L.joueurs.length && i < off.j.length; i++) off.j[i] = ecart(oj[i] - L.joueurs[i].angle); }
+      } else { off.x = off.z = off.a = 0; off.j.fill(0); if (avant) st.sauts++; }
+      if (tAff == null) tAff = wp.t;
+      pret = true; utile = true; hote = false;
+      return true;
+    },
+    avancer,
+    /** La ligne de mon radeau à dessiner (objet réutilisé), ou null : on dessine alors le lecteur. */
+    ligne(maintenant) {
+      if (!marche || !pret || (!utile && !hote) || tPrec == null || tPrec - recuT > P.silence) return null;
+      void maintenant;
+      D.k = k; D.bref = false;
+      D.x = L.x + off.x; D.z = L.z + off.z; D.a = L.a + off.a; D.vx = L.vx; D.vz = L.vz; D.w = L.w; D.idx = L.idx; D.s = L.s; D.cp = L.cp; D.morts = L.morts;
+      D.fin = L.fin; D.boom = hote ? memoB.obj : null; D.retombe = memoR.val;
+      const n = L.joueurs.length;
+      D.joueurs.length = n;
+      for (let i = 0; i < n; i++) {
+        const s = L.joueurs[i], d = D.joueurs[i] || (D.joueurs[i] = { hippo: 0, angle: 0, rouge: 0, pete: false, glisse: 0, bloque: false });
+        d.hippo = s.hippo; d.angle = s.angle + (off.j[i] || 0); d.rouge = s.rouge; d.pete = s.pete; d.glisse = s.glisse; d.bloque = s.bloque;
+      }
+      return D;
+    },
+    /** Temps du monde à dessiner pour tout le reste quand `ligne()` rend quelque chose. */
+    temps: () => (tAff != null ? tAff : wp.t),
+    goAt: () => wp.goAt,
+    /** Le prédicteur sert-il (course en cours, accusé de l'hôte reçu) ? */
+    suit: () => marche && pret && (utile || hote),
+    vider() { cmds.length = 0; off.x = off.z = off.a = 0; off.j.fill(0); pret = utile = hote = ackVu = gele = false; dernier = -Infinity; recuT = -Infinity; tPrec = null; tAff = tOff = null; retombePrec = null; memoB.orig = null; memoR.orig = null; },
+    etat: () => ({ actif: marche, pret, utile, hote, gele, ...st, off: Math.hypot(off.x, off.z), commandes: cmds.length, t: tAff, trajet: tOff, ackVu }),
+  };
+}

@@ -17,9 +17,9 @@
 import { h, setText, shuffle, seg } from '../ui.js';
 import { sfx, buzz } from '../sfx.js';
 import { podium } from '../podium.js';
-import { activePids, addScore, TV_PID, tvSay } from './kit.js';
+import { activePids, addScore, predictionActive, TV_PID, tvSay } from './kit.js';
 import { REGLAGES, course, creerMonde, pasRadeau, avancee, equipesPossibles, equipesParDefaut, repartir, hippoDe,
-  paquetMonde, paquetLigne, brefLigne, lecteurMonde } from '../radeaux-core.js';
+  paquetMonde, paquetLigne, brefLigne, lecteurMonde, predicteurRadeau } from '../radeaux-core.js';
 import { createPiste, EQUIPES, temps2, dessinerHippo } from '../radeaux-art.js';
 import { CONFIG as C3D } from '../radeau/config.js';
 import { couleurJauge, teteHippo } from '../radeau/hippos.js';
@@ -111,7 +111,12 @@ function envoyerFlux(room, s, api) {
     if (!((api.rapide ? api.rapide(pid) : true) ? d : r)) return;
     if (!pleines) { pleines = w.lanes.map(paquetLigne); breves = w.lanes.map(brefLigne); }
     f.q++;
-    api.flux(pid, { t: 'rdx-w', gid: s.gid, q: f.q, m: paquetMonde(w, voir, pleines, breves) });
+    const msg = { t: 'rdx-w', gid: s.gid, q: f.q, m: paquetMonde(w, voir, pleines, breves) };
+    // Accusé de réception de la dernière commande reçue de ce joueur et depuis combien de temps du monde : son téléphone s'en sert
+    // pour prédire son radeau (rien pour une télé). Un téléphone d'une ancienne version l'ignore.
+    const inp = s.input[pid];
+    if (inp && inp.q != null) msg.a = { q: inp.q, d: Math.round(Math.max(0, w.t - inp.at) * 1000) / 1000 };
+    api.flux(pid, msg);
   };
   for (const pid of teles) envoi(pid, null);
   for (const pid of joueurs) {
@@ -332,6 +337,7 @@ export const radeauxOnline = {
       clearTimeout(sendT); sendT = null;
       sentAt = t; lastSent = cle;
       q = Math.max(q + 1, Date.now());
+      predire.commande(x, p, n, q, performance.now() / 1000);
       (g.vite || g.send)({ type: 'c', x, p: p ? 1 : 0, n, q });
     };
     // Tant qu'on tient une commande, on la redit chaque seconde (la télé relâche une manette sans nouvelles).
@@ -356,6 +362,9 @@ export const radeauxOnline = {
     const piste = createPiste(vue, { haut: 58 });
     let pisteS = null; // spectateur : créée à la demande
     const lecteur = lecteurMonde();
+    // Prédiction du joueur (téléphone qui n'est pas l'hôte) : mon radeau répond tout de suite, l'hôte garde la vérité (voir radeaux-core.js).
+    const predire = predicteurRadeau();
+    const monde = { t: 0, acc: 0, goAt: null, lanes: [], ev: [], evn: 0 }; // le monde dessiné quand mon radeau est prédit (réutilisé)
     let fluxGid = null, raf = 0, lastTs = 0, lastSec = null, parti = false, statutTxt = '', centreTxt = null, detruit = false;
     const vu = { t: null, s: null, images: 0 }; // dernière image dessinée (tests)
     const VOIR = [0];
@@ -366,11 +375,23 @@ export const radeauxOnline = {
     function mondeIci() {
       const loc = g.partieLocale ? g.partieLocale() : null;
       if (loc && loc.gid === view.gid && loc.world) return loc.world;
-      return lecteur.monde(performance.now() / 1000);
+      const maintenant = performance.now() / 1000, w0 = lecteur.monde(maintenant);
+      if (!w0 || !view.me || !predictionActive()) return w0;
+      // Mon radeau prédit (et le temps du monde où mes commandes agiront, pour les obstacles) ; les autres lignes viennent du lecteur.
+      predire.avancer(maintenant);
+      const mien = predire.ligne(maintenant);
+      if (!mien) return w0;
+      const n = w0.lanes.length;
+      monde.lanes.length = n;
+      for (let i = 0; i < n; i++) monde.lanes[i] = i === view.me.k ? mien : w0.lanes[i];
+      monde.t = predire.temps(); monde.goAt = predire.goAt(); monde.ev = w0.ev; monde.evn = w0.evn;
+      return monde;
     }
+    /** Mon rang dans mon radeau (le prédicteur doit savoir lequel des hippos est le mien). */
+    const rangMoi = () => { const e = view && view.me ? view.equipes[view.me.k] : null; return e ? e.joueurs.findIndex((j) => j.pid === g.me) : -1; };
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { piste.resize(); if (pisteS) pisteS.resize(); }) : null;
     /** Pour les tests (aussi sur le dessin : document.querySelector('.rdx-vue').__course()) : ce que dessine le téléphone. */
-    const courseEtat = () => ({ local: !!(g.partieLocale && g.partieLocale()), lecteur: lecteur.etat(), piste: piste.etat(),
+    const courseEtat = () => ({ local: !!(g.partieLocale && g.partieLocale()), lecteur: lecteur.etat(), prediction: predire.etat(), piste: piste.etat(),
       spect: pisteS ? pisteS.etat() : null, sons: sons ? sons.etat() : null, vu: { ...vu } });
     vue.__course = courseEtat;
     if (ro) ro.observe(vue);
@@ -514,11 +535,12 @@ export const radeauxOnline = {
       update(r, v) {
         void r;
         // Nouvelle partie (« Rejouer ») : le flux de la précédente est oublié.
-        if (v.gid !== fluxGid) { fluxGid = v.gid; lecteur.vider(); lastSec = null; parti = false; }
+        if (v.gid !== fluxGid) { fluxGid = v.gid; lecteur.vider(); predire.vider(); lastSec = null; parti = false; }
         view = v;
         const phase = v.phase, me = v.me;
         const course2 = (phase === 'ready' || phase === 'course') && !!me;
         const ligne = !v.tele && (phase === 'ready' || phase === 'course');
+        predire.actif(ligne && !!me && !(v.lane && v.lane.fin != null) && predictionActive(), performance.now() / 1000);
         teamsView.classList.toggle('hidden', phase !== 'equipes');
         spect.classList.toggle('hidden', phase === 'equipes' || phase === 'end' || !!me);
         spectVue.classList.toggle('hidden', !ligne || !!me);
@@ -563,10 +585,15 @@ export const radeauxOnline = {
         if (!msg) return;
         if (msg.t === 'rdx-w') {
           // Le monde envoyé par l'hôte (en ligne) : seulement celui de la partie affichée.
-          if (view && msg.gid === view.gid) lecteur.recevoir(msg.m, performance.now() / 1000);
+          if (view && msg.gid === view.gid) {
+            const now = performance.now() / 1000;
+            lecteur.recevoir(msg.m, now);
+            if (view.me && !view.tele) predire.recevoir({ m: msg.m, k: view.me.k, i: rangMoi(), a: msg.a, until: view.until }, now);
+          }
           return;
         }
         if (msg.t !== 'rdx') return;
+        if (predire.suit()) return; // ma jauge vient de mon radeau prédit (réponse immédiate) : le message de l'hôte arriverait en retard
         jauge = Math.max(0, Math.min(1, Number(msg.j) || 0));
         const b = !!msg.b;
         if (b && !bloque) buzz([60, 40, 60]);
