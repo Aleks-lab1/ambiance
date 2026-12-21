@@ -30,8 +30,7 @@ run(async () => {
   // ---- La télé se branche avec le code ----
   await tv.goto(URL); await W(tv, 400);
   await tv.locator('.mode-card', { hasText: 'TV Mode' }).click(); await W(tv, 400);
-  await tv.locator('.panel', { hasText: 'Afficher un salon déjà créé' }).locator('input').fill(code);
-  await tv.getByRole('button', { name: 'Afficher', exact: true }).click();
+  await tv.getByLabel('Code du salon à afficher').fill(code); // 4e lettre : la télé s'y branche toute seule
   await tv.waitForSelector('.tv-bigcode', { timeout: 30000 });
   check((await tv.locator('.tv-bigcode').innerText()).trim() === code && await tv.locator('.tv-bigqr svg').count() === 1, `télé : grand code ${code} et QR code pour rejoindre`);
   check(/#\/tv\//.test(tv.url()), 'télé : adresse #/tv/CODE (à recharger si besoin)', tv.url());

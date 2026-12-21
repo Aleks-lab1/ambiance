@@ -83,3 +83,14 @@ export function resumeText(saved) {
   const n = saved.n || (saved.room.players || []).length;
   return [saved.game && saved.game.label ? saved.game.label : '🎮 Au salon', `${n} joueur${n > 1 ? 's' : ''}`, ago].join(' · ');
 }
+
+// Page de l'hôte rechargée dans le même onglet (Safari le fait au retour dans l'appli) : son code, gardé pour l'onglet.
+const HOSTING = 'ambiance:hosting';
+export const setHosting = (code) => { try { if (code) sessionStorage.setItem(HOSTING, code); else sessionStorage.removeItem(HOSTING); } catch { /* */ } };
+/** Partie à reprendre toute seule sur cet appareil (télé du TV Mode ou salon Online), ou null. */
+export function hebergeEncore(tele) {
+  let code = null;
+  try { code = sessionStorage.getItem(HOSTING); } catch { /* */ }
+  const saved = code && loadHost();
+  return saved && saved.code === code && !!saved.room.tvHost === !!tele && Date.now() - saved.at < 30 * 60 * 1000 ? saved : null;
+}

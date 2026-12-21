@@ -7,13 +7,13 @@
 // - Bots IA humains (détection gestes canon « non » et spin-to-team, peur, protection, traîtres, trolls, clémence).
 
 import {
-  TANKS, TREE_TANK_IDS, SANDBOX_CYCLE_IDS, STATS_INFO,
+  TANKS, TREE_TANK_IDS, SANDBOX_CYCLE_IDS, STATS_INFO, nomsStats, familleArme,
   XP_NIVEAU, NIV_MAX, XP_MAX, pointsPourNiveau, niveauPourXp, maxStatDe, evolutionsPour, cheminVers,
 } from './diep-tanks.js';
 import { attribuerTitres, dureeTxt } from './titres-core.js';
 
 export {
-  TANKS, TREE_TANK_IDS, SANDBOX_CYCLE_IDS, STATS_INFO,
+  TANKS, TREE_TANK_IDS, SANDBOX_CYCLE_IDS, STATS_INFO, nomsStats, familleArme,
   XP_NIVEAU, NIV_MAX, XP_MAX, pointsPourNiveau, niveauPourXp, maxStatDe, evolutionsPour,
 };
 
@@ -794,9 +794,14 @@ function placerSpawn(w, e) {
     return;
   }
   if (!e.bot && !e.closer && !e.dominator && placerSpawnChoisi(w, e)) return;
+  const zoneMaze = w.mode === 'maze' && e.bot && !e.closer && !e.dominator;   // robots du Maze : près du centre (voir NID_BOT.mazeRayon)
   for (let essai = 0; essai < 45; essai++) {
-    const x = pad + w.safePad + alea(w) * Math.max(200, w.W - (pad + w.safePad) * 2);
-    const y = pad + w.safePad + alea(w) * Math.max(200, w.H - (pad + w.safePad) * 2);
+    let x = pad + w.safePad + alea(w) * Math.max(200, w.W - (pad + w.safePad) * 2);
+    let y = pad + w.safePad + alea(w) * Math.max(200, w.H - (pad + w.safePad) * 2);
+    if (zoneMaze && essai < 40) { // ramène le tirage dans le disque autour du nid (même nombre de tirages au hasard qu'avant)
+      const dx = x - w.nest.x, dy = y - w.nest.y, d = Math.hypot(dx, dy), rmax = w.W * NID_BOT.mazeRayon;
+      if (d > rmax) { x = w.nest.x + (dx / d) * rmax * (0.55 + 0.45 * (rmax / d)); y = w.nest.y + (dy / d) * rmax * (0.55 + 0.45 * (rmax / d)); }
+    }
     if (pointDansMur(w, x, y, e.r + 30)) continue;
     if (essai < 28 && hypot2(x - w.nest.x, y - w.nest.y) < (w.nest.r + 220) ** 2) continue;
     let proche = false;
@@ -828,18 +833,49 @@ function creerForme(w, kind, x, y) {
   };
 }
 
+/**
+ * Réapparition des formes (21 décembre 2026, retour de l'utilisateur : « quand je casse un pentagone géant il réapparaît direct,
+ * je me suis déjà fait tuer car il est réapparu sur moi »). Chiffres à nous (pas dans la source), à retoucher en jouant :
+ * - le pentagone Alpha (3 000 PV) met `alphaDelai` secondes à revenir après sa destruction ;
+ * - aucune forme neuve ne naît à moins de `distChar` unités d'un char vivant (`distAlpha` pour l'Alpha, qui est énorme) ;
+ * - si l'Alpha n'a pas trouvé de place (un char campe dans le nid), il réessaie `alphaReessai` secondes plus tard.
+ */
+export const REAPPARITION = { alphaDelai: 90, alphaReessai: 2, distChar: 450, distAlpha: 1500 };
+
+function loinDesChars(w, x, y, dmin) {
+  const d2 = dmin * dmin;
+  for (let i = 0; i < w.tanks.length; i++) {
+    const t = w.tanks[i];
+    if (!t.vivant || t.closer || t.dominator) continue;
+    if (hypot2(t.x - x, t.y - y) < d2) return false;
+  }
+  return true;
+}
+
+/** Faut-il (re)faire naître un Alpha maintenant ? (compte les Alpha, l'attente est dans `w.alphaDispo`) */
+function alphaAttendu(w) {
+  if (w.mode === 'breakout' || w.t < (w.alphaDispo || 0)) return false;
+  let alphas = 0;
+  for (let i = 0; i < w.shapes.length; i++) if (w.shapes[i].kind === 'alpha' && !w.shapes[i].dead) alphas++;
+  return alphas < (w.mode === 'maze' ? 2 : 1);
+}
+
 function peuplerFormes(w, cible, maxBatch = 60) {
-  let nestCount = 0, alphas = 0;
+  let nestCount = 0;
   for (let i = 0; i < w.shapes.length; i++) {
     const k = w.shapes[i].kind;
-    if (k === 'alpha') alphas++;
     if (k === 'pentagon' || k === 'alpha' || w.shapes[i].crasher) nestCount++;
   }
-  const maxAlphas = w.mode === 'maze' ? 2 : 1; // le grand Maze : 2
-  if (alphas < maxAlphas && w.mode !== 'breakout') {
-    const a = alea(w) * TAU, d = alea(w) * (w.nest.r * 0.72);
-    const x = w.nest.x + Math.cos(a) * d, y = w.nest.y + Math.sin(a) * d;
-    if (!pointDansMur(w, x, y, 100)) w.shapes.push(creerForme(w, 'alpha', x, y));
+  if (alphaAttendu(w)) {
+    let place = false;
+    for (let essai = 0; essai < 6 && !place; essai++) {
+      const a = alea(w) * TAU, d = alea(w) * (w.nest.r * 0.72);
+      const x = w.nest.x + Math.cos(a) * d, y = w.nest.y + Math.sin(a) * d;
+      if (pointDansMur(w, x, y, 100) || !loinDesChars(w, x, y, REAPPARITION.distAlpha)) continue;
+      w.shapes.push(creerForme(w, 'alpha', x, y));
+      place = true;
+    }
+    if (!place) w.alphaDispo = w.t + REAPPARITION.alphaReessai;
   }
   let guard = 0;
   const maxGuard = Math.max(60, maxBatch * 3);
@@ -862,6 +898,7 @@ function peuplerFormes(w, cible, maxBatch = 60) {
       else kind = rr < 0.66 ? 'square' : rr < 0.92 ? 'triangle' : 'pentagon';
     }
     if (pointDansMur(w, x, y, 42)) continue;
+    if (!loinDesChars(w, x, y, REAPPARITION.distChar)) continue;
     w.shapes.push(creerForme(w, kind, x, y));
   }
 }
@@ -1266,6 +1303,170 @@ function botEpargne(e, o) {
   return false;
 }
 
+// ---------- Ce que voient les robots : drones, balles, chemin dans le labyrinthe, nid (21 décembre 2026) ----------
+// Retour de l'utilisateur sur le Maze : « je croise rarement les bots, il n'y a personne au centre », « ils sont vraiment nuls »,
+// « les bots ne voient pas les drones : quand je les attaque de loin avec des drones ils ne les évitent pas, ils ne bougent pas ».
+// Avant, un robot ne regardait que les AUTRES CHARS (à 1 050 unités au plus) : ni les drones, ni les balles, ni un char qui le touche
+// de plus loin ; il farmait la forme la plus proche où qu'il soit (donc jamais le nid : ≈ 9 % du temps dedans dans le Maze) et se
+// coinçait contre les murs. Tous les chiffres sont à nous (pas dans la source) : à retoucher en jouant.
+export const VUE_BOT = {
+  intervalle: 0.1,    // s entre deux coups d'œil (un réflexe humain, et ça coûte peu)
+  rayon: 560,         // unités : drones et balles regardés
+  horizon: 0.9,       // s : une balle qui passe près de moi dans ce délai est une menace
+  marge: 34,          // unités : « près » = à moins de (mon rayon + celui de la balle + marge)
+  droneProche: 420,   // unités : un drone ennemi plus près que ça est visé (les balles l'arrêtent)…
+  proprio: 1100,      // …sauf si son propriétaire est à portée de tir (plus près que ça) et en vue : on vise le char
+  riposte: 2200,      // unités : on répond à un char qui nous touche, même de très loin
+  plusFort: 10,       // niveaux d'écart : face à un char bien plus fort, on s'éloigne au lieu de foncer
+};
+// Où un robot va farmer : le nid (pentagones : 130 XP chacun) quand il a du niveau, les carrés et triangles avant.
+// Mesuré (12 robots, 6 graines, 3 min) : dès le niveau 5, les robots arrivent trop tôt dans une zone pleine de crashers et se font
+// tuer en boucle (niveau médian 9 au lieu de 20, le 1er fait plus de 2 fois le 2e 32 % du temps) ; à 12 : niveau 12, 20 % ; à 18 : niveau 15, 6 %.
+export const NID_BOT = {
+  nivMin: 12, nivEtale: 6,  // niveau pour aller au nid : 12 à 17 selon le robot (d'après son numéro : pas de hasard de plus)
+  alphaNiv: 16,             // niveau pour oser s'attaquer à l'Alpha (3 000 PV)
+  enRoute: 150,             // unités : en route vers le nid, on tire sur ce qui est tout près (sans s'arrêter longtemps)
+  mazeRayon: 0.25,           // Maze : les robots naissent à moins de cette part de la largeur du centre (arène de 18 000 : sinon on ne se croise jamais)
+  ferme: 560,               // unités : portée de recherche d'une forme quand on farme
+  dedans: 0.9,              // part du rayon du nid à partir de laquelle on est « arrivé »
+};
+
+const niveauNid = (e) => NID_BOT.nivMin + ((e.id * 7) % NID_BOT.nivEtale);
+
+function tankDe(w, id) {
+  for (let i = 0; i < w.tanks.length; i++) if (w.tanks[i].id === id) return w.tanks[i];
+  return null;
+}
+
+/** Aucun mur sur le segment (à `pad` unités près) : un point tous les ≈ 110 unités. */
+function voieLibre(w, x1, y1, x2, y2, pad) {
+  if (!w.murs.length) return true;
+  const n = Math.max(2, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 110));
+  for (let i = 1; i <= n; i++) {
+    const t = i / n;
+    if (pointDansMur(w, x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, pad)) return false;
+  }
+  return true;
+}
+
+const _vueB = [];
+/**
+ * Un coup d'œil du robot autour de lui (toutes les 0,1 s, gardé dans `ia.vue` : des nombres seulement) :
+ * - `fx, fy, n` : de combien et de quel côté s'écarter des balles qui vont passer sur lui ;
+ * - `nDr, dd, dx, dy, dvx, dvy, own` : les drones ennemis à portée (le plus proche : où il est, où il va, à qui il est).
+ * Les drones et les balles d'un char qui l'épargne (trêve, allié) ne comptent pas.
+ */
+function regarderAutour(w, e) {
+  const ia = e.ia;
+  if (ia.vue && w.t < ia.vue.fin) return ia.vue;
+  const V = VUE_BOT;
+  const o = { fin: w.t + V.intervalle, t0: w.t, fx: 0, fy: 0, n: 0, nDr: 0, dd: Infinity, dx: 0, dy: 0, dvx: 0, dvy: 0, own: -1 };
+  let ownId = -1, ownEpargne = false;
+  const epargne = (id) => {
+    if (id !== ownId) { ownId = id; const t = tankDe(w, id); ownEpargne = !!t && botEpargne(e, t); }
+    return ownEpargne;
+  };
+
+  const near = G(w).b.query(e.x, e.y, V.rayon, _vueB);
+  for (let i = 0; i < near.length; i++) {
+    const b = near[i];
+    if (b.dead || b.ownerId === e.id) continue;
+    if (b.team >= 0 && e.team >= 0 && b.team === e.team) continue;
+    if (b.closer && e.closer) continue;
+    const px = b.x - e.x, py = b.y - e.y, v2 = b.vx * b.vx + b.vy * b.vy;
+    if (v2 < 900) { // un piège posé : un obstacle, on ne s'en approche pas
+      const d = Math.sqrt(px * px + py * py) || 1, lim = e.r + b.r + 70;
+      if (d < lim && !epargne(b.ownerId)) { const k = 1 - d / lim; o.fx -= (px / d) * k; o.fy -= (py / d) * k; o.n++; }
+      continue;
+    }
+    const t = -(px * b.vx + py * b.vy) / v2;           // quand la balle sera au plus près de moi
+    if (t <= 0 || t > V.horizon) continue;
+    const cx = px + b.vx * t, cy = py + b.vy * t;      // où elle passera, par rapport à moi
+    const lim = e.r + b.r + V.marge;
+    if (cx * cx + cy * cy > lim * lim) continue;
+    if (epargne(b.ownerId)) continue;
+    const vn = Math.sqrt(v2), nx = -b.vy / vn, ny = b.vx / vn;
+    let side = -(cx * nx + cy * ny);                   // de quel côté de sa trajectoire je suis
+    if (Math.abs(side) < 4) side = (e.id & 1) ? 1 : -1;
+    const sg = side > 0 ? 1 : -1, poids = 1 - t / V.horizon;
+    o.fx += nx * sg * poids; o.fy += ny * sg * poids; o.n++;
+  }
+  const fm = Math.hypot(o.fx, o.fy);
+  if (fm > 1.2) { o.fx = (o.fx / fm) * 1.2; o.fy = (o.fy / fm) * 1.2; }
+
+  const R2 = V.rayon * V.rayon;
+  let best2 = Infinity;
+  for (let i = 0; i < w.drones.length; i++) {
+    const d = w.drones[i];
+    if (d.dead || d.ownerId === e.id) continue;
+    if (d.team >= 0 && e.team >= 0 && d.team === e.team) continue;
+    if (d.closer && e.closer) continue;
+    const dx = d.x - e.x, dy = d.y - e.y, d2 = dx * dx + dy * dy;
+    if (d2 > R2 || epargne(d.ownerId)) continue;
+    o.nDr++;
+    if (d2 < best2) { best2 = d2; o.dx = d.x; o.dy = d.y; o.dvx = d.vx; o.dvy = d.vy; o.own = d.ownerId; }
+  }
+  if (o.nDr) o.dd = Math.sqrt(best2);
+  ia.vue = o;
+  return o;
+}
+
+// Chemin dans le labyrinthe : recherche en largeur sur les 36 × 36 cases (1 296 cases : quelques microsecondes), refaite au plus
+// toutes les 0,35 s par robot. `pointDeRoute` rend le point où se diriger pour aller vers (tx, ty), ou null si on peut y aller tout droit.
+const _bfsPar = new Int16Array(36 * 36), _bfsFile = new Int16Array(36 * 36), _bfsChemin = new Int16Array(36 * 36);
+function pointDeRoute(w, e, tx, ty) {
+  const mz = mazeGrid(w);
+  if (!mz) return null;
+  const pad = e.r + 22;
+  if (voieLibre(w, e.x, e.y, tx, ty, pad)) return null;
+  const ia = e.ia, cols = mz.cols, rows = mz.rows;
+  const tc = clamp(Math.floor(tx / mz.cw), 0, cols - 1), tr = clamp(Math.floor(ty / mz.ch), 0, rows - 1);
+  const rt = ia.route;
+  if (rt && w.t < rt.fin && rt.tc === tc && rt.tr === tr) return { x: rt.x, y: rt.y };
+
+  let c0 = clamp(Math.floor(e.x / mz.cw), 0, cols - 1), r0 = clamp(Math.floor(e.y / mz.ch), 0, rows - 1);
+  if (mz.cellRect[r0 * cols + c0] >= 0) { // collé contre un mur (poussé dedans) : la case libre voisine
+    let ok = false;
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nc = c0 + dc, nr = r0 + dr;
+      if (nc >= 0 && nc < cols && nr >= 0 && nr < rows && mz.cellRect[nr * cols + nc] < 0) { c0 = nc; r0 = nr; ok = true; break; }
+    }
+    if (!ok) return null;
+  }
+  const n = cols * rows;
+  _bfsPar.fill(-2);
+  const depart = r0 * cols + c0, visee = tr * cols + tc;
+  _bfsPar[depart] = -1;
+  let qh = 0, qt = 0, arrivee = depart, meilleur = Infinity;
+  _bfsFile[qt++] = depart;
+  while (qh < qt) {
+    const u = _bfsFile[qh++], uc = u % cols, ur = (u / cols) | 0;
+    const dd = (uc - tc) * (uc - tc) + (ur - tr) * (ur - tr);
+    if (dd < meilleur) { meilleur = dd; arrivee = u; if (u === visee) break; }
+    for (let k = 0; k < 4; k++) {
+      const nc = uc + (k === 0 ? 1 : k === 1 ? -1 : 0), nr = ur + (k === 2 ? 1 : k === 3 ? -1 : 0);
+      if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) continue;
+      const v = nr * cols + nc;
+      if (_bfsPar[v] !== -2 || mz.cellRect[v] >= 0) continue;
+      _bfsPar[v] = u;
+      _bfsFile[qt++] = v;
+    }
+  }
+  void n;
+  // Le chemin du départ à l'arrivée (on le remonte puis on le retourne), puis le point le plus loin qu'on voit en ligne droite.
+  let len = 0;
+  for (let u = arrivee; u !== -1; u = _bfsPar[u]) _bfsChemin[len++] = u;
+  let wp = null;
+  for (let k = Math.min(len - 1, 7); k >= 1; k--) { // _bfsChemin[len - 1] = départ ; _bfsChemin[len - 1 - k] = k cases plus loin
+    const u = _bfsChemin[len - 1 - k];
+    const x = ((u % cols) + 0.5) * mz.cw, y = (((u / cols) | 0) + 0.5) * mz.ch;
+    if (k === 1 || voieLibre(w, e.x, e.y, x, y, pad)) { wp = { x, y }; break; }
+  }
+  if (!wp) return null;
+  ia.route = { fin: w.t + 0.35, tc, tr, x: wp.x, y: wp.y };
+  return wp;
+}
+
 // ---------- IA humaine des bots ----------
 function majBotSocialEtDecision(w, e, dt) {
   const ia = e.ia;
@@ -1547,6 +1748,25 @@ function majBotSocialEtDecision(w, e, dt) {
     distEnnemi = Math.hypot(agresseurAllie.x - e.x, agresseurAllie.y - e.y);
   }
 
+  // Ce que le robot voit autour de lui (balles et drones ennemis) et qui l'attaque, même de très loin (drones d'un char hors de vue,
+  // sniper) : avant, il ne regardait que les chars à moins de 1 050 unités et ne réagissait à rien d'autre.
+  const vue = regarderAutour(w, e);
+  const adresse = 0.55 + ((e.id * 37) % 40) / 100;   // 0,55 à 0,94 : certains robots esquivent mieux que d'autres (sans hasard)
+  let riposte = false, fuiteAgresseur = null;
+  if (!ia.social && !agresseurAllie) {
+    let agr = null;
+    const valide = (a) => a && a.vivant && !a.closer && !a.dominator && !sontAllies(e, a) && !botEpargne(e, a);
+    if (e.lastAttacker != null && w.t - e.lastHitT < 4) { const a = tankDe(w, e.lastAttacker); if (valide(a)) agr = a; }
+    if (!agr && vue.nDr > 0 && vue.own >= 0) { const a = tankDe(w, vue.own); if (valide(a)) agr = a; }
+    if (agr) {
+      const da = Math.hypot(agr.x - e.x, agr.y - e.y);
+      if (da < VUE_BOT.riposte) {
+        if (agr.niv - e.niv >= VUE_BOT.plusFort && da > 380) fuiteAgresseur = agr;   // bien plus fort : on s'éloigne, on ne fonce pas
+        else if (plusProcheEnnemi !== agr && (!plusProcheEnnemi || da < distEnnemi || distEnnemi > 920)) { plusProcheEnnemi = agr; distEnnemi = da; riposte = true; }
+      }
+    }
+  }
+
   const margin = w.safePad + 220;
   let steerX = 0, steerY = 0;
   if (e.x < margin) steerX += 1.5;
@@ -1569,9 +1789,12 @@ function majBotSocialEtDecision(w, e, dt) {
   const isDrone = def.droneCap > 0 && def.barrels.some((b) => b.type === 'drone' || b.type === 'sunchip' || b.type === 'minion');
 
   let targetX = null, targetY = null, wantFire = false, isEnemy = false;
-  if (plusProcheEnnemi && distEnnemi < (isRam ? 780 : 920)) {
-    targetX = plusProcheEnnemi.x + plusProcheEnnemi.vx * 0.25;
-    targetY = plusProcheEnnemi.y + plusProcheEnnemi.vy * 0.25;
+  if (plusProcheEnnemi && (distEnnemi < (isRam ? 780 : 920) || (riposte && !isRam))) {
+    // Visée : la balle met ≈ d / 560 s à arriver (elle part vite puis ralentit) ; on vise là où sera le char (avant : toujours 0,25 s,
+    // donc loin derrière un char qui bouge). Un robot moins adroit anticipe moins bien.
+    const lead = clamp(distEnnemi / 560, 0.1, 0.7) * (0.55 + 0.45 * adresse);
+    targetX = plusProcheEnnemi.x + plusProcheEnnemi.vx * lead;
+    targetY = plusProcheEnnemi.y + plusProcheEnnemi.vy * lead;
     wantFire = true; isEnemy = true;
   } else if (w.mode === 'domination') {
     const dom = w.tanks.find((t) => t.dominator && t.team !== e.team);
@@ -1589,14 +1812,30 @@ function majBotSocialEtDecision(w, e, dt) {
     if (bestTile) { targetX = bestTile.x + bestTile.w / 2; targetY = bestTile.y + bestTile.h / 2; wantFire = bd < 460 * 460; }
   }
 
+  // Des drones ennemis tout près : on les vise (une balle les arrête) quand leur propriétaire est trop loin ou hors de vue.
+  // Un propriétaire à portée passe avant : s'il tombe, ses drones disparaissent avec lui.
+  if (vue.nDr > 0 && vue.dd < VUE_BOT.droneProche && !isRam
+      && (!isEnemy || distEnnemi > VUE_BOT.proprio || (w.murs.length && !ligneLibreMurs(w, e.x, e.y, targetX, targetY)))) {
+    const lead = (w.t - vue.t0) + 0.15;
+    targetX = vue.dx + vue.dvx * lead; targetY = vue.dy + vue.dvy * lead;
+    wantFire = true; isEnemy = true;
+  }
+
+  // Farmer : les carrés et triangles les plus proches tant qu'on est petit ; dès qu'on a un peu de niveau, le nid (pentagones),
+  // où se retrouvent les autres. Avant, un robot farmait la forme la plus proche où qu'il soit : jamais le centre.
+  let versNid = false;
+  if (targetX == null && w.mode !== 'breakout' && !e.mothership && w.nest && e.niv >= niveauNid(e)
+      && hypot2(e.x - w.nest.x, e.y - w.nest.y) > (w.nest.r * NID_BOT.dedans) ** 2) versNid = true;
   if (targetX == null) {
-    const near = G(w).s.query(e.x, e.y, 560, G(w).q);
+    const rayonS = versNid ? NID_BOT.enRoute : NID_BOT.ferme;
+    const near = G(w).s.query(e.x, e.y, rayonS, G(w).q);
     let bestS = null, bestScore = -1;
     for (let i = 0; i < near.length; i++) {
       const s = near[i];
       if (s.dead) continue;
+      if (s.kind === 'alpha' && e.niv < NID_BOT.alphaNiv) continue;   // 3 000 PV : trop gros pour un petit char
       const d2 = hypot2(s.x - e.x, s.y - e.y);
-      if (d2 > 560 * 560) continue;
+      if (d2 > rayonS * rayonS) continue;
       if (w.murs.length && !ligneLibreMurs(w, e.x, e.y, s.x, s.y)) continue;
       const val = (s.xp + (s.crasher ? 80 : 0)) / (Math.sqrt(d2) + 80);
       if (val > bestScore) { bestScore = val; bestS = s; }
@@ -1640,19 +1879,46 @@ function majBotSocialEtDecision(w, e, dt) {
     const desired = isRam ? 0 : isEnemy ? (e.hp < e.maxHp * 0.35 ? 480 : 300) : 200;
     const radial = d > desired + 45 ? 1 : d < desired - 45 ? -0.9 : 0;
     const tang = isEnemy && !isRam ? ia.strafe * 0.65 : 0;
-    steerX += Math.cos(ang) * radial - Math.sin(ang) * tang;
-    steerY += Math.sin(ang) * radial + Math.cos(ang) * tang;
+    // Un mur entre nous : on marche par le chemin du labyrinthe (avant : tout droit, contre le mur), on garde la visée sur la cible.
+    let wa = ang;
+    if (radial > 0 && w.murs.length && d > 200) {
+      const wp = pointDeRoute(w, e, targetX, targetY);
+      if (wp) wa = Math.atan2(wp.y - e.y, wp.x - e.x);
+    }
+    steerX += Math.cos(wa) * radial - Math.sin(wa) * tang;
+    steerY += Math.sin(wa) * radial + Math.cos(wa) * tang;
     if (isDrone) e.in.fire = true;
+  } else if (versNid) {
+    const wp = pointDeRoute(w, e, w.nest.x, w.nest.y);
+    const ang = Math.atan2((wp ? wp.y : w.nest.y) - e.y, (wp ? wp.x : w.nest.x) - e.x);
+    steerX += Math.cos(ang);
+    steerY += Math.sin(ang);
+    e.in.a = lerpA(e.a, ang, Math.min(1, dt * 6));
+    e.in.fire = false; e.in.repel = false;
   } else {
     ia.wanderT -= dt;
     if (ia.wanderT <= 0) {
-      ia.wanderA = Math.atan2(w.nest.y - e.y, w.nest.x - e.x) + (alea(w) - 0.5) * 2.2;
+      let base = Math.atan2(w.nest.y - e.y, w.nest.x - e.x);
+      const wp = w.murs.length ? pointDeRoute(w, e, w.nest.x, w.nest.y) : null;
+      if (wp) base = Math.atan2(wp.y - e.y, wp.x - e.x);
+      ia.wanderA = base + (alea(w) - 0.5) * 2.2;
       ia.wanderT = 2.0 + alea(w) * 3.0;
     }
     steerX += Math.cos(ia.wanderA) * 0.85;
     steerY += Math.sin(ia.wanderA) * 0.85;
     e.in.a = lerpA(e.a, ia.wanderA, Math.min(1, dt * 6));
     e.in.fire = false; e.in.repel = false;
+  }
+
+  // Esquive : se pousser de côté des balles qui vont passer sur nous (moins fort pour un char qui fonce, moins bien pour un robot maladroit).
+  if (vue.n > 0 && !e.pilotingDom) {
+    const k = (isRam ? 0.5 : 1) * adresse * 1.5;
+    steerX += vue.fx * k; steerY += vue.fy * k;
+  }
+  // Un char bien plus fort nous attaque de loin : on s'éloigne (on tire quand même sur ses drones s'il y en a).
+  if (fuiteAgresseur) {
+    const fa = Math.atan2(fuiteAgresseur.y - e.y, fuiteAgresseur.x - e.x);
+    steerX -= Math.cos(fa) * 1.1; steerY -= Math.sin(fa) * 1.1;
   }
 
   let m = Math.hypot(steerX, steerY);
@@ -2642,12 +2908,17 @@ export function pas(w, dt = REGLAGES.pas) {
     }
   }
 
+  // Un Alpha détruit ne revient pas tout de suite (voir REAPPARITION) : on note la date avant que son corps soit retiré.
+  for (let i = 0; i < w.shapes.length; i++) {
+    if (w.shapes[i].dead && w.shapes[i].kind === 'alpha') w.alphaDispo = w.t + REAPPARITION.alphaDelai;
+  }
+
   // Compactage propre des tableaux (zéro bug d'index !)
   compacter(w.bullets);
   compacter(w.drones);
   compacter(w.shapes);
 
-  if (w.shapes.length < w.shapeCap) peuplerFormes(w, w.shapeCap);
+  if (w.shapes.length < w.shapeCap || alphaAttendu(w)) peuplerFormes(w, w.shapeCap);
   return false;
 }
 

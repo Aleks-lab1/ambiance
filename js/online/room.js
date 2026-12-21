@@ -17,7 +17,7 @@ import { RelayHub, relayConnect, relayWarm, relayCool, relayPrepare, relayForget
 import { envoyerDirect, assembleur } from './frag.js';
 import { serveursIce, turnWarm, cheminReel } from './turn.js';
 import { creerMesurePing, mesureValable, pingPlusLent, niveauPing, texteMs } from './ping.js';
-import { pack, unpack, shiftTimes, saveHost, loadHost, clearHost, saveSeat, loadSeat, clearSeat, resumeText } from './save.js';
+import { pack, unpack, shiftTimes, saveHost, loadHost, clearHost, saveSeat, loadSeat, clearSeat, resumeText, setHosting, hebergeEncore } from './save.js';
 import { sfx, buzz } from '../sfx.js';
 import { createTvUi } from './tv.js';
 import { isSilent, setSilent, hiddenOnlineWhenSilent } from '../silent.js';
@@ -60,12 +60,6 @@ function peerOptions() {
   }
   return o;
 }
-
-// Cet onglet fait tourner une partie (code) : si la page se recharge (Safari qui la recharge au retour dans
-// l'appli, rechargement involontaire…), la partie reprend toute seule, sans passer par « Reprendre ».
-const HOSTING = 'ambiance:hosting';
-const setHosting = (code) => { try { if (code) sessionStorage.setItem(HOSTING, code); else sessionStorage.removeItem(HOSTING); } catch { /* */ } };
-const getHosting = () => { try { return sessionStorage.getItem(HOSTING); } catch { return null; } };
 
 function myPid() {
   let pid = null;
@@ -1167,6 +1161,12 @@ class Client {
 // =====================================================================
 // INTERFACE
 // =====================================================================
+/** Appelé par l'accueil quand on ouvre Online ou TV Mode : ce qui est long à charger l'est pendant qu'on choisit. */
+export function prechauffer() {
+  turnWarm(); // identifiants TURN (rien sans CONFIG.turnUrl)
+  loadGames().catch(() => { /* réessayé au moment de créer ou rejoindre */ });
+}
+
 export function start(ctx) {
   const { root, opts } = ctx;
   // Écran télé : rejoint la partie comme un écran (pas comme un joueur), affiche la vue publique en grand.
@@ -2261,13 +2261,10 @@ export function start(ctx) {
   // ---------- Démarrage ----------
   // Le catalogue des jeux se charge en fond, une fois l'écran affiché.
   setTimeout(() => loadGames().catch(() => { /* réessayé au moment de créer ou rejoindre */ }), 200);
-  const autoResume = () => {
-    const saved = loadHost();
-    return saved && getHosting() === saved.code && !!saved.room.tvHost === tvMode && Date.now() - saved.at < 30 * 60 * 1000 ? saved : null;
-  };
-  const toResume = (opts.resume && loadHost()) || (!opts.join && !opts.create && (opts.tv === true || !tvMode) && autoResume());
+  const toResume = (opts.resume && loadHost()) || (!opts.join && !opts.create && (opts.tv === true || !tvMode) && !opts.lancer && hebergeEncore(tvMode));
   if (tvMode && typeof opts.tv === 'string' && opts.tv.length === 4) joinRoom(opts.tv);
   else if (toResume) resumeRoom(toResume);
+  else if (tvMode && opts.lancer) createRoom({ tvHost: true }); // « Lancer la télé » déjà touché sur l'accueil
   else if (opts.create && me.name) createRoom();
   else if (opts.join && opts.join.length === 4 && me.name) joinRoom(opts.join);
   else entry();

@@ -1,5 +1,5 @@
 // Paper.io (La conquête) en Local : seul sur le téléphone, contre des robots (js/games/conquete.js).
-//  - le jeu est dans l'écran Local (rangée « Arcade & .io »), sa fiche propose « Jouer sur ce téléphone » et « En ligne » ;
+//  - le jeu est dans la feuille Local de l'accueil, sa fiche propose « Jouer » et les autres façons de jouer (en ligne, TV Mode) ;
 //  - écran de réglages : prénom, 4 robots « Difficile » par défaut, bandeau « Créer une partie », règles repliées ;
 //  - la partie tourne sans réseau : compte à rebours, manette plein écran, carte, mon personnage répond aux flèches,
 //    les robots bougent ; le menu ⋯ demande confirmation ; fin : podium, statistiques comptées, « Rejouer » ;
@@ -10,6 +10,7 @@ const { check, wait: W, run } = require('../lib/check.cjs');
 run(async () => {
   const { browser, page, errors } = await open('');
   await page.evaluate(() => localStorage.setItem('ambiance:players', JSON.stringify(['Alice', 'Bob'])));
+  await page.evaluate(() => localStorage.setItem('ambiance:installDismissed', 'true')); await page.reload(); await W(900);
   const partie = () => page.evaluate(() => {
     const m = document.querySelector('.cq-manette');
     const p = m && m.parentElement.__partie ? m.parentElement.__partie() : null;
@@ -24,14 +25,17 @@ run(async () => {
     return partie();
   };
 
-  // ---- L'écran Local : Paper.io y est, avec sa fiche ----
-  await page.goto('http://app.test/#/local'); await W(1200);
-  check(await page.locator('.tile[data-id="conquete"]').count() >= 1, 'Local : la case Paper.io est dans l\'écran Local');
-  await page.locator('.tile[data-id="conquete"]').first().click(); await W(700);
-  check(await page.locator('.loc-fiche .loc-play').count() === 1 && /Paper\.io/.test(await page.locator('.loc-fiche').innerText()), 'Local : sa fiche propose « Jouer sur ce téléphone »');
-  check(await page.getByRole('button', { name: /En ligne : chacun sur son téléphone/ }).count() === 1, 'Local : et « En ligne »');
-  await page.locator('.loc-fiche .loc-play').click(); await W(900);
-  check(/#\/conquete$/.test(page.url()), 'Jouer sur ce téléphone : l\'écran du jeu #/conquete', page.url());
+  // ---- L'accueil, feuille Local : Paper.io y est, avec sa fiche ----
+  await page.goto('http://app.test/#/local'); await W(1500);
+  const F = page.locator('.nv-feuille[data-m=local]');
+  await F.locator('.nv-grille').click(); await W(700);
+  check(await F.locator('.nv-tuile[data-id="conquete"]').count() === 1, 'Local : la tuile Paper.io est dans la feuille Local');
+  await F.locator('.nv-tuile[data-id="conquete"]').scrollIntoViewIfNeeded();
+  await F.locator('.nv-tuile[data-id="conquete"]').click(); await W(1200);
+  check(await page.locator('.nv-fiche .loc-play').count() === 1 && /Paper\.io/.test(await page.locator('.nv-fiche').innerText()), 'Local : sa fiche propose « Jouer »');
+  check((await page.locator('.nv-autres button').allInnerTexts()).join() === 'Chacun son téléphone,Sur la télé', 'Local : et les autres façons de jouer (en ligne, TV Mode)');
+  await page.locator('.nv-fiche .loc-play').click(); await W(1500);
+  check(/#\/conquete$/.test(page.url()), 'Jouer : l\'écran du jeu #/conquete', page.url());
 
   // ---- Réglages ----
   const ecran = async () => (await page.locator('.screen').innerText()).replace(/\n+/g, ' | ');

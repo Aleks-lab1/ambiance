@@ -113,6 +113,22 @@ run(async () => {
   await W(450);
   check((await M(() => window.__h.s.world.tanks.find((x) => x.pid === 'A').tank)) === 'twin', 'clic sur la carte d\'évolution fait passer en Twin');
 
+  // Noms des stats selon l'arme (21 décembre 2026) : « Vitesse balles » pour un Twin, « Vitesse drones » pour un Overseer, « Vitesse pièges » pour un Trapper.
+  {
+    const noms = () => m.at('A').locator('.dp-stat-n').evaluateAll((els) => els.map((e) => e.textContent));
+    const classe = async (id) => { await M((t) => { window.__h.s.world.tanks.find((x) => x.pid === 'A').tank = t; }, id); await W(500); };
+    let n = await noms();
+    check(n.length === 8 && n[3] === 'Vitesse balles' && n[4] === 'Pénétration' && n[5] === 'Dégâts balles' && n[0] === 'Régén. vie' && n[7] === 'Vitesse',
+      'Stats d\'un Twin : Vitesse balles / Pénétration / Dégâts balles', n);
+    await classe('overseer'); n = await noms();
+    check(n[3] === 'Vitesse drones' && n[4] === 'Santé drones' && n[5] === 'Dégâts drones' && n[6] === 'Cadence' && n[7] === 'Vitesse',
+      'Stats d\'un Overseer : Vitesse drones / Santé drones / Dégâts drones (les autres noms ne changent pas)', n);
+    await classe('trapper'); n = await noms();
+    check(n[3] === 'Vitesse pièges' && n[4] === 'Santé pièges' && n[5] === 'Dégâts pièges', 'Stats d\'un Trapper : pièges', n);
+    await classe('twin'); n = await noms();
+    check(n[3] === 'Vitesse balles' && n[4] === 'Pénétration', 'retour à un Twin : les noms des balles reviennent', n);
+  }
+
   // Statistiques locales (lot 2.6) : une vraie élimination d'Alice (bac à sable le temps d'un « suicide »), comptée une seule fois.
   await M(async () => {
     (await import('/js/stats-io.js')).effacerStats('diep');

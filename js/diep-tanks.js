@@ -40,6 +40,33 @@ export const STATS_INFO = [
   { id: 'spd', nom: 'Vitesse', court: 'Vitesse', couleur: '#6cf0e8' },
 ];
 
+// Les 3 stats « de projectile » (touches 4, 5, 6) changent de nom selon l'arme du char (demande de l'utilisateur, 21 décembre
+// 2026 : « à la place de Vitesse balles tu mets Vitesse drones »). Ce sont les mêmes stats : seul le mot change. Comme dans le vrai
+// Diep.io, la pénétration d'un drone ou d'un piège est sa santé.
+const NOMS_ARME = {
+  balles: ['Vitesse balles', 'Pénétration', 'Dégâts balles'],
+  drones: ['Vitesse drones', 'Santé drones', 'Dégâts drones'],
+  pieges: ['Vitesse pièges', 'Santé pièges', 'Dégâts pièges'],
+  minions: ['Vitesse minions', 'Santé minions', 'Dégâts minions'],
+};
+
+/** L'arme principale d'un char : celle de son premier canon qui tire (les canons « visual » ne comptent pas). */
+export function familleArme(tankDef) {
+  const def = tankDef || {};
+  const b = (def.barrels || []).find((x) => x.shape !== 'visual');
+  if (!b) return def.necro ? 'drones' : 'balles';   // le Necromancer n'a que des canons décoratifs : ses drones viennent des carrés
+  if (b.type === 'minion') return 'minions';
+  if (b.type === 'drone' || b.type === 'sunchip' || b.type === 'swarm') return 'drones';
+  if (b.type === 'trap') return 'pieges';
+  return 'balles';
+}
+
+/** Les noms (en français) des 8 statistiques pour cette classe, dans l'ordre des touches 1 à 8. */
+export function nomsStats(tankDef) {
+  const [vit, pen, deg] = NOMS_ARME[familleArme(tankDef)];
+  return STATS_INFO.map((st, i) => (i === 3 ? vit : i === 4 ? pen : i === 5 ? deg : st.nom));
+}
+
 // Courbe d'XP exacte de Diep.io (niveau 1 = 0 -> niveau 45 = 23 536 XP).
 export const XP_NIVEAU = [
   0, 4, 13, 28, 50, 78, 113, 157, 211, 275,

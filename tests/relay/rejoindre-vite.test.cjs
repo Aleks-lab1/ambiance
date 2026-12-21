@@ -34,14 +34,14 @@ run(async () => {
   // ---- Bob : écran Online, prénom, code, puis « Rejoindre » ----
   const bob = await nouveau('bob');
   await bob.goto(URL + '#/online');
-  await bob.getByPlaceholder('Ton prénom').fill('Bob');
   await bob.waitForFunction(() => window.__ws.filter((w) => w.readyState === 1).length >= 4, null, { timeout: 10000 })
     .then(() => check(true, 'écran Online : connexions aux 4 serveurs relais déjà ouvertes, avant de toucher quoi que ce soit'), () => check(false, 'connexions ouvertes d\'avance'));
   const open0 = enveloppes(broker, 'open');
-  await bob.getByLabel('Code du salon').fill(code.slice(0, 3));
+  await bob.locator('.nv-code-salon').fill(code.slice(0, 3));
   await wait(400);
   check(enveloppes(broker, 'open') === open0, '3 lettres : on ne frappe pas encore à la porte');
-  await bob.getByLabel('Code du salon').fill(code);
+  await bob.locator('.nv-code-salon').fill(code); // 4e lettre : le prénom est demandé (jamais donné sur ce téléphone)
+  await bob.locator('.modal').getByPlaceholder('Ton prénom').fill('Bob');
   await wait(600);
   check(enveloppes(broker, 'open') > open0, 'code tapé (4 lettres) : la demande part tout de suite, avant « Rejoindre »');
   check(!/Bob/.test(await host.locator('body').innerText()), '… sans se présenter : Bob n\'est pas encore dans le salon de l\'hôte');
@@ -72,8 +72,8 @@ run(async () => {
   // ---- David : tape le code, l'hôte recharge sa page, puis David touche « Rejoindre » ----
   const david = await nouveau('david');
   await david.goto(URL + '#/online');
-  await david.getByPlaceholder('Ton prénom').fill('David');
-  await david.getByLabel('Code du salon').fill(code);
+  await david.locator('.nv-code-salon').fill(code);
+  await david.locator('.modal').getByPlaceholder('Ton prénom').fill('David');
   await wait(800);
   await host.reload();
   await host.waitForSelector('.room-code', { timeout: 30000 });
@@ -88,10 +88,10 @@ run(async () => {
   // ---- Emma : connexions de réserve mortes sans le savoir (réseau changé) ----
   const emma = await nouveau('emma');
   await emma.goto(URL + '#/online');
-  await emma.getByPlaceholder('Ton prénom').fill('Emma');
   await emma.waitForFunction(() => window.__ws.filter((w) => w.readyState === 1).length >= 4, null, { timeout: 10000 });
   check(broker.muet('emma') >= 4, 'connexions de réserve d\'Emma rendues muettes');
-  await emma.getByLabel('Code du salon').fill(code);
+  await emma.locator('.nv-code-salon').fill(code);
+  await emma.locator('.modal').getByPlaceholder('Ton prénom').fill('Emma');
   const t2 = Date.now();
   await emma.getByRole('button', { name: 'Rejoindre le salon' }).click();
   await emma.waitForSelector('.lobby-players', { timeout: 20000 }).then(() => {
@@ -104,11 +104,12 @@ run(async () => {
   await farid.goto(URL + '#/');
   await wait(500);
   await farid.goto(URL + '#/online');
-  await farid.getByPlaceholder('Ton prénom').fill('Farid');
-  await farid.getByLabel('Code du salon').fill(code);
+  await farid.locator('.nv-code-salon').fill(code);
+  await farid.locator('.modal').getByPlaceholder('Ton prénom').fill('Farid');
   await wait(800);
   const x1 = enveloppes(broker, 'x');
-  await farid.getByRole('button', { name: 'Retour' }).click();
+  await farid.getByRole('button', { name: 'Annuler' }).click();
+  await farid.getByRole('button', { name: 'Revenir à l\'accueil' }).click();
   await wait(4000);
   check(await ouvertes(farid) === 0, 'écran quitté sans rejoindre : toutes les connexions au relais sont refermées', await ouvertes(farid));
   check(enveloppes(broker, 'x') > x1, '… et l\'hôte est prévenu que la demande est abandonnée');
@@ -117,17 +118,12 @@ run(async () => {
   // ---- TV Mode : « Je suis un joueur » reprend la demande faite sur l'écran du TV Mode ----
   const gus = await nouveau('gus');
   await gus.goto(URL + '#/tv');
-  await gus.evaluate(() => localStorage.setItem('ambiance:name', JSON.stringify('Gus')));
   await gus.getByLabel('Code affiché sur la télé').fill(code);
   await wait(800);
   const avantGus = { open: enveloppes(broker, 'open'), ws: await crees(gus) };
-  await gus.getByLabel('Code affiché sur la télé').press('Enter');
-  await gus.waitForSelector('.lobby-players, input[placeholder="Ton prénom"]', { timeout: 15000 });
-  if (await gus.locator('input[placeholder="Ton prénom"]').count()) {
-    await gus.getByPlaceholder('Ton prénom').fill('Gus');
-    await gus.getByRole('button', { name: 'Rejoindre le salon' }).click();
-    await gus.waitForSelector('.lobby-players', { timeout: 15000 });
-  }
+  await gus.locator('.modal').getByPlaceholder('Ton prénom').fill('Gus');
+  await gus.getByRole('button', { name: 'Rejoindre le salon' }).click();
+  await gus.waitForSelector('.lobby-players', { timeout: 15000 });
   check(enveloppes(broker, 'open') === avantGus.open && await crees(gus) === avantGus.ws, 'TV Mode → « Je suis un joueur » : la demande faite sur l\'écran du TV Mode est reprise', { avantGus, apres: { open: enveloppes(broker, 'open'), ws: await crees(gus) } });
 
   const real = errors.filter((e) => !/PeerJS|ERR_FAILED|peer/.test(e)); // PeerJS est bloqué exprès

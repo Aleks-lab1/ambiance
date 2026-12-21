@@ -2,13 +2,14 @@
 import assert from 'node:assert/strict';
 import {
   TANKS, TREE_TANK_IDS, SANDBOX_CYCLE_IDS, STATS_INFO,
-  XP_NIVEAU, NIV_MAX, XP_MAX, pointsPourNiveau, niveauPourXp, maxStatDe, cheminVers,
+  XP_NIVEAU, NIV_MAX, XP_MAX, pointsPourNiveau, niveauPourXp, maxStatDe, cheminVers, nomsStats, familleArme,
 } from '../../js/diep-tanks.js';
 import {
   MODES, MODE_IDS,
   creerMonde, pas, gagnerXp, pointsLibres, monterStat, mettreEnFileStat, evoluerChar,
   basculerDominator, actionSandbox, paquetMonde, paquetCarte, mondeDistant, bodyDmgDe, hpMaxDe, SHAPE_DEFS,
   vitesseDe, rayonChar, buildConseille, statAuto, appliquerAutoStats, viseeAssistee, ASSIST, TITRES, titresFin,
+  REAPPARITION, VUE_BOT, NID_BOT,
 } from '../../js/diep-core.js';
 import { pack, unpack } from '../../js/online/save.js';
 
@@ -688,6 +689,210 @@ test('Titres de fin (lot 2.4) : formes détruites, vie la plus longue, éliminat
   assert.ok(titresFin(wd).every((x) => !doms.some((d) => d.id === x.ref)), 'les Dominators ne gagnent aucun titre');
   // Un seul participant : rien.
   assert.equal(titresFin(creerMonde([{ pid: 'p1', nom: 'Alice' }], 0, { mode: 'ffa', seed: 35, bots: 0 })).length, 0);
+});
+
+
+test('Noms des stats selon l\'arme : balles, drones, pièges, minions (21 décembre 2026)', () => {
+  const noms = (id) => nomsStats(TANKS[id]).slice(3, 6);
+  assert.deepEqual(noms('tank'), ['Vitesse balles', 'Pénétration', 'Dégâts balles']);
+  assert.deepEqual(noms('overseer'), ['Vitesse drones', 'Santé drones', 'Dégâts drones']);
+  for (const id of ['overlord', 'manager', 'battleship', 'necromancer', 'mothership']) assert.equal(familleArme(TANKS[id]), 'drones', id);
+  assert.deepEqual(noms('trapper'), ['Vitesse pièges', 'Santé pièges', 'Dégâts pièges']);
+  for (const id of ['tri_trapper', 'mega_trapper', 'auto_trapper', 'overtrapper']) assert.equal(familleArme(TANKS[id]), 'pieges', id);
+  assert.deepEqual(noms('factory'), ['Vitesse minions', 'Santé minions', 'Dégâts minions']);
+  // Un Hybrid, un Gunner Trapper et les autres tireurs gardent « balles » (leur arme principale est un canon).
+  for (const id of ['hybrid', 'gunner_trapper', 'twin', 'sniper', 'smasher', 'auto_gunner']) assert.equal(familleArme(TANKS[id]), 'balles', id);
+  // Pour chacune des 54 classes : 8 noms, seuls les n° 4, 5 et 6 (touches 4 à 6) changent, jamais vides.
+  for (const id of Object.keys(TANKS)) {
+    const n = nomsStats(TANKS[id]);
+    assert.equal(n.length, 8, id);
+    assert.ok(n.every((x) => typeof x === 'string' && x.length > 0), id);
+    for (const i of [0, 1, 2, 6, 7]) assert.equal(n[i], STATS_INFO[i].nom, `${id} stat ${i + 1}`);
+  }
+});
+
+test('Pentagone Alpha : 90 s avant de revenir, jamais sur un char ; aucune forme neuve sur un char (21 décembre 2026)', () => {
+  const alphas = (w) => w.shapes.filter((x) => x.kind === 'alpha' && !x.dead);
+  const w = creerMonde([{ pid: 'p1', nom: 'Alice' }], 0, { mode: 'ffa', seed: 41 });
+  assert.equal(alphas(w).length, 1, 'un Alpha au départ');
+  const joueur = w.tanks[0];
+  joueur.x = 900; joueur.y = 900; joueur.vx = joueur.vy = 0;
+  // On détruit l'Alpha.
+  alphas(w)[0].dead = true;
+  const tMort = w.t;
+  let revenu = -1;
+  for (let i = 0; i < 100 * 60 && revenu < 0; i++) { pas(w, 1 / 60); if (alphas(w).length) revenu = w.t - tMort; }
+  assert.ok(revenu >= REAPPARITION.alphaDelai - 0.2 && revenu <= REAPPARITION.alphaDelai + 3, `l'Alpha revient après ${REAPPARITION.alphaDelai} s (revenu après ${revenu.toFixed(1)} s)`);
+  // Jamais sur un char : un joueur qui campe au centre du nid empêche l'Alpha de naître (même quand l'attente est finie)…
+  const w2 = creerMonde([{ pid: 'p1', nom: 'Alice' }], 0, { mode: 'ffa', seed: 42 });
+  const j2 = w2.tanks[0];
+  alphas(w2)[0].dead = true;
+  pas(w2, 1 / 60);
+  w2.alphaDispo = w2.t; // l'attente est finie
+  assert.equal(alphas(w2).length, 0, 'plus d\'Alpha');
+  for (let i = 0; i < 6 * 60; i++) { j2.x = w2.nest.x; j2.y = w2.nest.y; j2.vx = j2.vy = 0; pas(w2, 1 / 60); }
+  assert.equal(alphas(w2).length, 0, 'joueur au centre du nid : l\'Alpha ne naît pas sur lui, même 6 s après la fin de l\'attente');
+  // … et dès qu'il s'éloigne (au-delà de la portée), l'Alpha naît, à plus de distAlpha de lui.
+  j2.x = w2.nest.x + w2.nest.r + REAPPARITION.distAlpha + 600; j2.y = w2.nest.y; j2.vx = j2.vy = 0;
+  j2.x = Math.min(j2.x, w2.W - 200);
+  const loin = Math.hypot(j2.x - w2.nest.x, j2.y - w2.nest.y);
+  for (let i = 0; i < 6 * 60 && !alphas(w2).length; i++) { j2.vx = j2.vy = 0; pas(w2, 1 / 60); }
+  const a2 = alphas(w2)[0];
+  assert.ok(a2, `joueur loin (${loin.toFixed(0)} u du nid) : l'Alpha revient`);
+  assert.ok(Math.hypot(a2.x - j2.x, a2.y - j2.y) >= REAPPARITION.distAlpha - 5, 'à plus de distAlpha du joueur');
+  // Les formes ordinaires non plus ne naissent pas sur un char.
+  const w3 = creerMonde([{ pid: 'p1', nom: 'Alice' }], 0, { mode: 'ffa', seed: 43 });
+  const j3 = w3.tanks[0];
+  j3.x = 4000; j3.y = 4000; j3.vx = j3.vy = 0;
+  const avant = new Set(w3.shapes.map((x) => x.id));
+  w3.shapes = w3.shapes.filter((x) => Math.hypot(x.x - 4000, x.y - 4000) > 2500); // un grand vide autour du joueur : tout sera refait
+  const vides = w3.shapeCap - w3.shapes.length;
+  for (let i = 0; i < 20; i++) pas(w3, 1 / 60);
+  const neuves = w3.shapes.filter((x) => !avant.has(x.id));
+  assert.ok(vides > 20 && neuves.length > 20, `des formes neuves sont nées (${neuves.length})`);
+  const plusPres = Math.min(...neuves.map((x) => Math.hypot(x.x - j3.x, x.y - j3.y)));
+  assert.ok(plusPres >= REAPPARITION.distChar - 30, `aucune forme neuve à moins de ${REAPPARITION.distChar} unités du joueur (la plus proche : ${plusPres.toFixed(0)})`);
+});
+
+// Monde de test des robots : un seul robot, rien d'autre à farmer, pas d'Alpha qui consomme du hasard.
+function monde1(seed, opts = {}) {
+  const w = creerMonde([{ pid: 'H', nom: 'Hugo' }], 1, { mode: 'ffa', seed, ...opts });
+  w.shapes.length = 0; w.shapeCap = 0; w.alphaDispo = 1e9;
+  const h = w.tanks.find((t) => t.pid === 'H'), b = w.tanks.find((t) => t.bot);
+  h.x = 8800; h.y = 8800; h.vx = h.vy = 0; h.invinc = 0;
+  b.invinc = 0; b.vx = b.vy = 0;
+  b.ia.social = null; b.ia.socialCd = 1e9; b.ia.wanderT = 1e9; b.ia.wanderA = 0;
+  return { w, h, b };
+}
+const mettreNiv = (e, niv) => { e.xp = XP_NIVEAU[niv - 1]; e.score = e.xp; e.niv = niv; e.r = 25 * Math.pow(1.01, niv - 1); e.maxHp = 50 + (niv - 1) * 2 + e.stats[1] * 20; e.hp = e.maxHp; };
+
+test('Robots : esquivent les balles qui vont sur eux (21 décembre 2026)', () => {
+  const { w, h, b } = monde1(51);
+  b.x = 5000; b.y = 5000;
+  const balle = (y) => ({ id: w.seq++, ownerId: h.id, team: -1, closer: false, kind: 'bullet', x: 4750, y, vx: 500, vy: 0, a: 0, r: 8, hp: 20, maxHp: 20, dmg: 20, life: 3, maxLife: 3, dead: false });
+  // Sans balle : le robot continue tout droit (promenade figée vers la droite), aucun écart de côté.
+  for (let i = 0; i < 12; i++) pas(w, 1 / 60);
+  assert.ok(Math.abs(b.in.iy) < 0.05, `sans balle, pas d'écart de côté (iy = ${b.in.iy})`);
+  // Une balle qui passerait 10 unités sous son centre : il se pousse du côté où il est (vers le haut), fort.
+  w.bullets.push(balle(5010));
+  pas(w, 1 / 60); pas(w, 1 / 60);
+  b.ia.vue = null;
+  pas(w, 1 / 60);
+  assert.ok(b.in.iy < -0.4, `la balle passe juste en dessous de son centre : il se pousse vers le haut (iy = ${b.in.iy.toFixed(2)})`);
+  // Même balle mais 10 unités au-dessus : il se pousse dans l'autre sens.
+  const w2 = monde1(51); w2.b.x = 5000; w2.b.y = 5000;
+  for (let i = 0; i < 12; i++) pas(w2.w, 1 / 60);
+  w2.w.bullets.push({ ...balle(4990), id: w2.w.seq++, ownerId: w2.h.id });
+  pas(w2.w, 1 / 60); pas(w2.w, 1 / 60); w2.b.ia.vue = null; pas(w2.w, 1 / 60);
+  assert.ok(w2.b.in.iy > 0.4, `la balle passe juste au-dessus : il se pousse vers le bas (iy = ${w2.b.in.iy.toFixed(2)})`);
+  // Une balle qui passe loin ne le dérange pas ; une balle de son propre camp non plus.
+  const w3 = monde1(51); w3.b.x = 5000; w3.b.y = 5000;
+  for (let i = 0; i < 12; i++) pas(w3.w, 1 / 60);
+  w3.w.bullets.push({ ...balle(5400), id: w3.w.seq++, ownerId: w3.h.id });
+  w3.w.bullets.push({ ...balle(5005), id: w3.w.seq++, ownerId: w3.b.id });
+  pas(w3.w, 1 / 60); pas(w3.w, 1 / 60); w3.b.ia.vue = null; pas(w3.w, 1 / 60);
+  assert.ok(Math.abs(w3.b.in.iy) < 0.05, `balle lointaine et balle à lui : pas d'esquive (iy = ${w3.b.in.iy})`);
+});
+
+test('Robots : voient les drones ennemis (les visent) et répondent à un char qui les touche de loin (21 décembre 2026)', () => {
+  const unDrone = (w, owner, x, y) => ({
+    id: w.seq++, ownerId: owner.id, team: owner.team, closer: false, kind: 'drone', auto: false, x, y, vx: 0, vy: 0, a: 0,
+    r: 10, hp: 40, maxHp: 40, dmg: 10, spd: 300, life: 999, fireCd: 0.35, dead: false,
+  });
+  // 1. Un drone à 300 unités, son propriétaire à 4 000 : le robot tire dessus (avant : il ne voyait rien et se promenait sans tirer).
+  {
+    const { w, h, b } = monde1(52);
+    b.x = 5000; b.y = 5000;
+    const d = unDrone(w, h, 5300, 5000);
+    w.drones.push(d);
+    for (let i = 0; i < 25; i++) pas(w, 1 / 60);
+    assert.ok(b.in.fire, 'le robot tire');
+    const vers = Math.atan2(d.y - b.y, d.x - b.x);
+    let ecart = Math.abs(b.in.a - vers); if (ecart > Math.PI) ecart = Math.PI * 2 - ecart;
+    assert.ok(ecart < 0.6, `il vise le drone (écart de visée ${ecart.toFixed(2)} rad)`);
+  }
+  // 2. Un drone d'un propriétaire en trêve est ignoré.
+  {
+    const { w, h, b } = monde1(52);
+    b.x = 5000; b.y = 5000;
+    b.ia.treve.set(h.id, w.t + 60);
+    w.drones.push(unDrone(w, h, 5300, 5000));
+    for (let i = 0; i < 25; i++) pas(w, 1 / 60);
+    assert.ok(!b.in.fire, 'drone d\'un char en trêve : le robot ne tire pas');
+  }
+  // 3. Touché par un char à 1 500 unités (hors de l'ancienne portée de 920) : il répond, va vers lui et tire.
+  {
+    const { w, h, b } = monde1(53);
+    b.x = 5000; b.y = 5000; h.x = 6500; h.y = 5000;
+    b.lastAttacker = h.id; b.lastHitT = w.t;
+    for (let i = 0; i < 8; i++) pas(w, 1 / 60);
+    assert.ok(b.in.fire && b.in.ix > 0.5, `riposte : il tire et avance vers l'attaquant (ix = ${b.in.ix.toFixed(2)}, fire = ${b.in.fire})`);
+  }
+  // 4. Si l'attaquant est bien plus fort (10 niveaux de plus), il s'éloigne au lieu de foncer.
+  {
+    const { w, h, b } = monde1(53);
+    mettreNiv(b, 8); mettreNiv(h, 30);
+    b.x = 5000; b.y = 5000; h.x = 6500; h.y = 5000;
+    b.lastAttacker = h.id; b.lastHitT = w.t;
+    const d0 = Math.hypot(h.x - b.x, h.y - b.y);
+    for (let i = 0; i < 8; i++) pas(w, 1 / 60);
+    assert.ok(b.in.ix < -0.1, `face à un char bien plus fort, il s'éloigne (ix = ${b.in.ix.toFixed(2)})`);
+    for (let i = 0; i < 100; i++) { h.vx = h.vy = 0; h.x = 6500; h.y = 5000; b.lastAttacker = h.id; b.lastHitT = w.t; pas(w, 1 / 60); }
+    assert.ok(Math.hypot(h.x - b.x, h.y - b.y) > d0 + 60, `et la distance grandit en 2 s (${d0.toFixed(0)} → ${Math.hypot(h.x - b.x, h.y - b.y).toFixed(0)})`);
+  }
+  // 5. Touché il y a longtemps (plus de 4 s) : plus de riposte.
+  {
+    const { w, h, b } = monde1(53);
+    b.x = 5000; b.y = 5000; h.x = 6500; h.y = 5000;
+    b.lastAttacker = h.id; b.lastHitT = w.t - 10;
+    for (let i = 0; i < 8; i++) pas(w, 1 / 60);
+    assert.ok(!b.in.fire, 'un coup d\'il y a 10 s ne fait plus répondre');
+  }
+});
+
+test('Robots : un robot qui a du niveau va farmer au nid, et suit le chemin du labyrinthe (21 décembre 2026)', () => {
+  assert.ok(VUE_BOT.riposte > 1100 && NID_BOT.nivMin + NID_BOT.nivEtale - 1 <= 20, 'un robot niveau 20 est toujours au-dessus du seuil du nid');
+  // FFA : un robot niveau 20, loin du nid, avec des formes partout : il rejoint le nid (avant : il farmait la forme la plus proche, 40 s à ne jamais).
+  for (const seed of [1, 2, 3]) {
+    const w = creerMonde([], 1, { mode: 'ffa', seed });
+    const b = w.tanks[0];
+    mettreNiv(b, 20); b.stats = [3, 3, 3, 3, 3, 3, 3, 3]; b.x = 1500; b.y = 1500;
+    let arrive = -1;
+    for (let i = 0; i < 40 * 60 && arrive < 0; i++) { pas(w, 1 / 60); if (Math.hypot(b.x - w.nest.x, b.y - w.nest.y) < w.nest.r * 1.1) arrive = w.t; }
+    assert.ok(arrive > 0 && arrive < 30, `FFA seed ${seed} : le robot niv. 20 est au nid en moins de 30 s (arrivé à ${arrive.toFixed(0)} s)`);
+  }
+  // Maze : depuis 4 points éloignés (≈ 8 000 unités, murs entre), il arrive au centre. Avant, la moitié restait coincée contre les murs.
+  const libre = (w, x, y) => !w.murs.some((m) => x + 80 > m.x && x - 80 < m.x + m.w && y + 80 > m.y && y - 80 < m.y + m.h);
+  let arrives = 0, essais = 0;
+  for (const seed of [1, 2]) {
+    for (const ang of [0.3, 1.9, 3.5, 5.1]) {
+      const w = creerMonde([], 1, { mode: 'maze', seed });
+      const b = w.tanks[0];
+      mettreNiv(b, 20); b.stats = [3, 3, 3, 3, 3, 3, 3, 3];
+      let x = 0, y = 0, ok = false;
+      for (let r = 8200; r > 4000 && !ok; r -= 200) { x = w.nest.x + Math.cos(ang) * r; y = w.nest.y + Math.sin(ang) * r; ok = libre(w, x, y); }
+      b.x = x; b.y = y; b.vx = b.vy = 0;
+      essais++;
+      for (let i = 0; i < 110 * 60; i++) { pas(w, 1 / 60); if (Math.hypot(b.x - w.nest.x, b.y - w.nest.y) < w.nest.r * 1.1) { arrives++; break; } }
+    }
+  }
+  assert.ok(arrives >= essais - 1, `Maze : ${arrives} robots sur ${essais} arrivent au nid en 110 s (avant : la moitié)`);
+});
+
+test('Robots du Maze : on se croise au centre (21 décembre 2026)', () => {
+  // 12 robots, 2 graines, 2 min : deux fois plus de temps près du nid qu'avant (≈ 19 % du temps à moins de 3 500 unités avec l'ancienne IA, ≈ 45 % maintenant), et peu de robots coincés.
+  let pres = 0, n = 0, coinces = 0, mesures = 0;
+  for (const seed of [1, 2]) {
+    const w = creerMonde([], 12, { mode: 'maze', seed });
+    const pos = new Map();
+    for (let i = 0; i <= 120 * 60; i++) {
+      pas(w, 1 / 60);
+      if (i % 30 === 0) for (const e of w.tanks) if (e.vivant && e.bot) { n++; if (Math.hypot(e.x - w.nest.x, e.y - w.nest.y) < 3500) pres++; }
+      if (i % 1200 === 0 && i > 0) for (const e of w.tanks) if (e.vivant && e.bot) { const p = pos.get(e.id); if (p) { mesures++; if (Math.hypot(e.x - p.x, e.y - p.y) < 250) coinces++; } pos.set(e.id, { x: e.x, y: e.y }); }
+    }
+  }
+  assert.ok(pres / n >= 0.35, `au moins 35 % du temps à moins de 3 500 unités du centre (${(100 * pres / n).toFixed(0)} % ; avant : ≈ 19 %)`);
+  assert.ok(coinces / Math.max(1, mesures) < 0.2, `peu de robots immobiles pendant 20 s (${coinces} sur ${mesures})`);
 });
 
 console.log(`Diep.io unitaires OK (${ok} tests)`);

@@ -2,6 +2,8 @@
 // La composition de chaque image est dans scripts/images/scenes.mjs.
 //   node scripts/gen-images.mjs              → toutes les images
 //   node scripts/gen-images.mjs quiz roi     → seulement ces jeux
+// Chaque jeu est dessiné deux fois : img/jeux (540 × 360, cases et cartes, dans le cache de l'appli) et img/grand
+// (1620 × 1080, la carte du milieu et la fiche qui prend tout l'écran : chargée seulement quand on la regarde).
 // Style « autocollant » : des dessins colorés (dégradé), entourés d'un épais liseré blanc, avec une ombre douce,
 // posés sur le dégradé de la case (le dégradé, la trame de points et la lumière sont faits en CSS : .tile dans css/style.css).
 // Les silhouettes viennent de game-icons.net (licence CC BY 3.0, voir scripts/images/icons/CREDITS.md),
@@ -25,7 +27,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(root, 'scripts/images/icons');
 const EXTRA = process.env.ICONS_JSON; // paquet complet, pour ajouter des silhouettes
 const OUT = process.env.OUT_DIR || join(root, 'img/jeux');
-const W = 540, H = 360; // 3:2, assez net pour une case de ~180 px de large sur un écran « Retina » x3
+const GRAND = process.env.OUT_DIR ? join(process.env.OUT_DIR, 'grand') : join(root, 'img/grand');
+const W = 540, H = 360, FOIS = 3; // 3:2, assez net pour une case de ~180 px de large sur un écran « Retina » x3
 // Compression WebP par Pillow (Python) : la transparence est compressée elle aussi.
 const PY = `
 import sys, os
@@ -83,12 +86,20 @@ await page.addScriptTag({ content: fouleSrc + '\nwindow.FOULE = { drawGuy, palet
 
 const tmp = mkdtempSync(join(tmpdir(), 'ambiance-img-'));
 for (const id of todo) {
-  const url = await page.evaluate(draw, { items: SCENES[id], W, H });
-  writeFileSync(join(tmp, id + '.png'), Buffer.from(url.split(',')[1], 'base64'));
+  for (const [dossier, k] of [['petit', 1], ['grand', FOIS]]) {
+    const url = await page.evaluate(draw, { items: SCENES[id], W: W * k, H: H * k });
+    mkdirSync(join(tmp, dossier), { recursive: true });
+    writeFileSync(join(tmp, dossier, id + '.png'), Buffer.from(url.split(',')[1], 'base64'));
+  }
 }
-mkdirSync(OUT, { recursive: true });
-const py = spawnSync('python3', ['-I', '-c', PY, tmp, OUT, ...todo], { encoding: 'utf8' });
-if (py.status !== 0) throw new Error('Compression WebP impossible (pip install pillow) :\n' + (py.stderr || py.error || ''));
+for (const [dossier, out] of [['petit', OUT], ['grand', GRAND]]) {
+  mkdirSync(out, { recursive: true });
+  const py = spawnSync('python3', ['-I', '-c', PY, join(tmp, dossier), out, ...todo], { encoding: 'utf8' });
+  if (py.status !== 0) throw new Error('Compression WebP impossible (pip install pillow) :\n' + (py.stderr || py.error || ''));
+}
+// Place du dessin dans chaque image (cartes de l'accueil) : js/cadres.js.
+const cadres = spawnSync('python3', ['-I', join(root, 'scripts/gen-cadres.py')], { encoding: 'utf8' });
+if (cadres.status !== 0) throw new Error('Cadres des images impossibles :\n' + (cadres.stderr || cadres.error || ''));
 await browser.close();
 rmSync(tmp, { recursive: true, force: true });
 const total = todo.reduce((n, id) => n + statSync(join(OUT, id + '.webp')).size, 0);
@@ -564,7 +575,8 @@ function draw({ items, W, H }) {
     // 2. Liseré blanc : la silhouette élargie dans toutes les directions.
     const out = canvas(n); const ox = out.getContext('2d');
     const r = it.edge === 0 ? 0 : Math.max(2, S * (it.edge || 0.045));
-    for (let k = 0; k < 28 && r; k++) { const a = (k / 28) * Math.PI * 2; ox.drawImage(mask, Math.cos(a) * r, Math.sin(a) * r); }
+    const tours = W > 540 ? 180 : 28; // en grand, 28 copies laissaient un bord en dents de scie
+    for (let k = 0; k < tours && r; k++) { const a = (k / tours) * Math.PI * 2; ox.drawImage(mask, Math.cos(a) * r, Math.sin(a) * r); }
     ox.globalCompositeOperation = 'source-in'; ox.fillStyle = '#fff'; ox.fillRect(0, 0, n, n);
     // 3. Couleur : dégradé de la couleur éclaircie (en haut à gauche) à la couleur, un peu assombrie en bas.
     const col = it.c || DEF[it.k] || '#ffffff';

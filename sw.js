@@ -1,16 +1,18 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = 'fdaec93419';
+const VERSION = 'f70f1824ef';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-36f89d7025';
 // Moteur 3D et sons du radeau : rempli seulement quand on ouvre le jeu 3D, gardé tant que ces fichiers ne changent pas.
 const LIB_CACHE = 'ambiance-3d-6f15fc42f9';
+// Grandes images des jeux : enregistrées à mesure qu'on les regarde.
+const GRAND_CACHE = 'ambiance-grand-3678383645';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
   "./": "504c3e63d3234798",
-  "./css/jeux.css": "7f14cca7f3fa9078",
+  "./css/jeux.css": "9c22aeeaf8b2050f",
   "./css/radeau.css": "9ff8bdfc62d6ded8",
-  "./css/style.css": "e0d7e3516f9e86d8",
+  "./css/style.css": "3eefc8af1259f24c",
   "./css/tele.css": "f7446115d8941524",
   "./fonts/OFL.txt": "9bbd4f5f107895d5",
   "./fonts/fredoka-600.woff2": "b62f2898de150f01",
@@ -21,9 +23,12 @@ const ASSETS = {
   "./icons/icon-maskable-512.png": "087a4a21649112ad",
   "./icons/icon.svg": "cc8e85ccc698f341",
   "./index.html": "504c3e63d3234798",
-  "./js/app.js": "fef26f9761ef63c2",
+  "./js/accueil-scenes.js": "5781156f75cdecd9",
+  "./js/accueil.js": "24337e710e934049",
+  "./js/app.js": "8afee39f1e497f63",
   "./js/balade.js": "73f3f89cc11bcf6b",
   "./js/bonmot-core.js": "84d6a873785fd56d",
+  "./js/cadres.js": "af0d7f958d854aeb",
   "./js/canvas.js": "1f2250f9b192dca1",
   "./js/common.js": "4275e6929e28256e",
   "./js/config.js": "b249d883cd9941d3",
@@ -65,8 +70,8 @@ const ASSETS = {
   "./js/data/unisson.js": "1decb35f59f015c5",
   "./js/data/vraifaux.js": "ed4f9d581e3464fb",
   "./js/diep-art.js": "c881daea3d2f41fd",
-  "./js/diep-core.js": "654b15630f85ad6a",
-  "./js/diep-tanks.js": "3dde191a7862e8f8",
+  "./js/diep-core.js": "a38dfbe3f2ac16e5",
+  "./js/diep-tanks.js": "a8f994143cc09d32",
   "./js/effets-apercu.js": "1c6018e375e0a5fd",
   "./js/effets.js": "653c3e29f1cb0554",
   "./js/favorites.js": "294e843fa87726ee",
@@ -110,8 +115,6 @@ const ASSETS = {
   "./js/icons-data.js": "e2e974dd654e4d8a",
   "./js/icons-emoji.js": "551433b5a48baf15",
   "./js/icons.js": "cd5ec31949496b9d",
-  "./js/local.js": "b908d1a2fee62c3d",
-  "./js/modes-art.js": "7fb795feccbc3584",
   "./js/morpion-vue.js": "bc21ed2b8438a52e",
   "./js/nappe.js": "d87397754d1c23c2",
   "./js/online/aide.js": "60640c9d67423973",
@@ -122,7 +125,7 @@ const ASSETS = {
   "./js/online/conquete.js": "42d0c8995b47674c",
   "./js/online/course.js": "8e9da46d0a16c507",
   "./js/online/dessin.js": "4c312c7c2cffed13",
-  "./js/online/diep.js": "a7ccccc020ea3419",
+  "./js/online/diep.js": "d69fc019cb481962",
   "./js/online/effets-annonce.js": "8b87c76f5edce208",
   "./js/online/equipes.js": "adc470f3e69b5745",
   "./js/online/foule.js": "55a2618ff633a7db",
@@ -147,8 +150,8 @@ const ASSETS = {
   "./js/online/race.js": "1fb17043ad43a797",
   "./js/online/radeaux.js": "d9a4046e1562c764",
   "./js/online/relay.js": "04351efd95fef397",
-  "./js/online/room.js": "62a70f2d108c5a78",
-  "./js/online/save.js": "9895c36e88684304",
+  "./js/online/room.js": "55b5f1d6cd231973",
+  "./js/online/save.js": "05aec8335550218c",
   "./js/online/slither.js": "6d0364c573f653b9",
   "./js/online/soiree.js": "4b158b97ef6495e2",
   "./js/online/souris.js": "96e9ad5a53abbe3c",
@@ -164,7 +167,7 @@ const ASSETS = {
   "./js/perso-ecran.js": "92c2db6938115593",
   "./js/perso-pieces.js": "8a040e7b50be26d4",
   "./js/perso-place.js": "2d05a87465164c49",
-  "./js/perso.js": "052cc7e5409517de",
+  "./js/perso.js": "8dd6ceb277e51d3d",
   "./js/plateau-core.js": "3d62acbc16cf9d18",
   "./js/players.js": "296022148221adf1",
   "./js/podium.js": "562fbc8b8fb8fa06",
@@ -291,7 +294,7 @@ async function installApp() {
   const cache = await caches.open(CACHE);
   const anciens = new Map(); // url → { h, c } : empreinte notée et cache où se trouve le fichier
   for (const k of await caches.keys()) {
-    if (!k.startsWith('ambiance-') || k === CACHE || k.startsWith('ambiance-img-') || k.startsWith('ambiance-3d-')) continue;
+    if (!k.startsWith('ambiance-') || k === CACHE || k.startsWith('ambiance-img-') || k.startsWith('ambiance-3d-') || k.startsWith('ambiance-grand-')) continue;
     const c = await caches.open(k);
     const liste = await c.match(EMPREINTES).then((r) => r && r.json()).catch(() => null);
     if (liste) for (const [u, h] of Object.entries(liste)) if (h) anciens.set(u, { h, c });
@@ -327,7 +330,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('ambiance-') && k !== CACHE && k !== IMG_CACHE && k !== LIB_CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('ambiance-') && k !== CACHE && k !== IMG_CACHE && k !== LIB_CACHE && k !== GRAND_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -353,7 +356,7 @@ self.addEventListener('fetch', (event) => {
     })());
     return;
   }
-  const store = url.pathname.includes('/vendor/3d/') || url.pathname.includes('/assets/sons/') ? LIB_CACHE : CACHE;
+  const store = url.pathname.includes('/vendor/3d/') || url.pathname.includes('/assets/sons/') ? LIB_CACHE : url.pathname.includes('/img/grand/') ? GRAND_CACHE : CACHE;
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then((cached) => cached || fetch(req).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(store).then((c) => c.put(req, copy)); }

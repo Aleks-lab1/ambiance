@@ -49,6 +49,20 @@ nouveau, même outil (la colonne Diep.io du tableau ci-dessus date d'avant, avec
 Rien de net : la mortalité baisse d'un ou deux pour cent, le score monte à 3 min et baisse à 7 min (bruit). À 1 min c'est
 identique (pas encore de drones). Le « + 34 % de score » du premier essai (3 graines) n'a **pas** été confirmé.
 
+**Diep.io après la refonte de l'IA des robots, de l'Alpha et du Maze (21 décembre 2026, 12 robots, 6 graines, 420 s)**, arène libre,
+ancien code contre nouveau, même outil (décision de l'utilisateur : « trop facile, bots nuls », voir `docs/diep/SPEC.md`) :
+| | 1 min | 3 min | 7 min |
+|---|---|---|---|
+| Morts / robot / min, avant → après | 0,78 → 0,81 | 1,26 → 1,32 | 1,29 → 1,52 |
+| Vie médiane, avant → après | 30 s → 33,5 s | 26 s → 32 s | 27 s → 30 s |
+| Niveau médian, avant → après | 14,5 → 12 | 20 → 14 | 21 → 14 |
+| Score médian, avant → après | 818 → 498 | 1 814 → 713 | 2 081 → 691 |
+| 1er > 2 × le 2e, avant → après | 0 % → 1 % | 2 % → 16 % | 1 % → 21 % |
+Les robots sont **moins hauts en niveau** : ils vont farmer au nid (zone dangereuse, crashers) et se battent plus ; ils repartent à la moitié
+de leur niveau à chaque mort. Le seuil du nid (`NID_BOT.nivMin`) est le réglage qui compte : dès le niveau 5, niveau médian 9 et domination 47 % à
+7 min (⚠) ; dès 12 (retenu) : tout dans les cibles. Le délai de l'Alpha (20 / 45 / 90 s) ne change presque rien au niveau des robots (8-9 avec le
+nid dès 5). **Maze** (12 robots, 3 graines, 240 s) : près du nid 17-21 % → 45 % du temps, dans le nid 7-11 % → 16 %, robots immobiles 20 s 10-20 % → 4-9 %.
+
 **Duels de niveaux** (8 graines, 180 s, un tiers de robots à chaque niveau) :
 - Slither.io, taille à 3 min : normal 145 cm · difficile 144 cm · **expert 210 cm** ; morts par robot 0,57 · 0,33 · 0,25.
   Expert est nettement au-dessus ; normal et difficile sont au même niveau sur taille (le niveau difficile meurt moins).
@@ -60,7 +74,7 @@ identique (pas encore de drones). Le « + 34 % de score » du premier essai (3 g
 ## Ce qui est dans les cibles, ce qui ne l'est pas
 - **Dans les cibles** : tout ce qui est écrit au-dessus, pour les trois jeux.
 - **Hors cible, à surveiller (pas changé)** :
-  - **Diep.io : vie médiane d'un robot ≈ 25 s** à partir de 3 min (86 % tués par un char) : c'est court, mais chaque
+  - **Diep.io : vie médiane d'un robot ≈ 30 s** à partir de 3 min (85 % tués par un char) : c'est court, mais chaque
     réapparition est rapide et le jeu ressemble à ça en arène de 12 chars. À regarder avec de vrais joueurs.
   - **Paper.io : personne n'atteint 40 % en 7 min avec 5 robots « difficile »** (meilleur : 24,8 %). Pas un problème (le but
     est réglable de 25 à 75 %, sans limite de temps), mais une partie de robots seuls ne finit pas ; les humains font ce qu'ils veulent.
@@ -74,6 +88,9 @@ identique (pas encore de drones). Le « + 34 % de score » du premier essai (3 g
 - **Diep.io, vitesse des drones (20 décembre 2026, décision de l'utilisateur : « oui »)** : `(500 + 75 × stat) × vitesse du canon × DU`
   au lieu de `(640 + 78 × stat) × vitesse du canon` (≈ 283 u/s au lieu de 512 pour un Overseer niveau 0), aussi pour les
   carrés convertis du Necromancer. Effet mesuré avec des robots : aucun effet net (voir le tableau plus haut). À juger en jouant.
+- **Diep.io, robots, Alpha, Maze, noms des stats (21 décembre 2026, demande de l'utilisateur)** : l'IA voit les balles et les drones, répond de
+  loin, suit le labyrinthe, va au nid dès le niveau 12 ; l'Alpha revient 90 s après sa destruction ; robots du Maze nés près du centre. Mesures :
+  voir le tableau ci-dessus et `docs/diep/SPEC.md`. **À remesurer après tout réglage de `NID_BOT`, `VUE_BOT` ou `REAPPARITION`.**
 - **Slither.io et La conquête : aucun réglage changé** (aucun chiffre ne sortait des cibles de façon claire).
 - **Outil de mesure** : le critère « niveaux » accepte 5 % de bruit (`ordreNiveaux`) ; il faisait échouer des mesures
   où difficile et normal étaient à 1 cm l'un de l'autre.

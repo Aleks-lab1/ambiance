@@ -10,7 +10,7 @@ import { noterMort, noterPartie } from '../stats-io.js';
 import { rulesInfo } from '../common.js';
 import { activePids, addScore, playerOf, TV_PID, tvSay } from './kit.js';
 import {
-  TANKS, STATS_INFO, MODES, MODE_IDS, modeInfo,
+  TANKS, STATS_INFO, nomsStats, MODES, MODE_IDS, modeInfo,
   XP_CHOIX, BOTS_CHOIX, BOTS_DEFAUT, BOTS_MAX, TEMPS_CHOIX, SCORE_CHOIX, EQUIPES_CHOIX,
   TEAM_COLORS, REGLAGES, XP_NIVEAU, NIV_MAX,
   creerMonde, pas, pointsLibres, monterStat, mettreEnFileStat, evoluerChar,
@@ -245,6 +245,7 @@ export const diepOnline = {
         deathInfo: me.deathInfo || null, morts: me.morts,
         stats: me.stats.slice(),
         statMax: STATS_INFO.map((_, i) => maxStatDe(def, i)),
+        statNoms: nomsStats(def),   // « Vitesse drones », « Santé pièges »… selon l'arme du char
         pts: pointsLibres(me),
         evos: evolutionsPour(me.tank, me.niv),
         kills: me.kills, god: me.god,
@@ -284,6 +285,7 @@ export const diepOnline = {
     statsBox.append(statsBadge, statsRowsWrap);
 
     const statRows = STATS_INFO.map((st, idx) => {
+      const nomEl = h('span', { class: 'dp-stat-n' }, st.nom);
       const segs = Array.from({ length: 10 }, () => h('i'));
       const plus = h('span', { class: 'dp-stat-plus' }, '+');
       const btn = h('button', {
@@ -293,9 +295,9 @@ export const diepOnline = {
           ev.stopPropagation();
           g.send({ type: 'stat', i: idx, queue: keys.has('KeyM') });
         },
-      }, h('span', { class: 'dp-stat-k' }, String(idx + 1)), h('span', { class: 'dp-stat-n' }, st.nom), h('span', { class: 'dp-stat-bars' }, ...segs), plus);
+      }, h('span', { class: 'dp-stat-k' }, String(idx + 1)), nomEl, h('span', { class: 'dp-stat-bars' }, ...segs), plus);
       statsRowsWrap.append(btn);
-      return { btn, segs, plus };
+      return { btn, segs, plus, nomEl, nom: st.nom };
     });
 
     // Double barre bas-centre fidèle au vrai Diep.io : Score (verte) + Niveau/Classe (jaune)
@@ -706,6 +708,9 @@ export const diepOnline = {
           for (let i = 0; i < 8; i++) {
             const cap = me.statMax[i] || 0;
             const val = me.stats[i] || 0;
+            // Le nom suit l'arme du char (balles, drones, pièges, minions) ; refait seulement s'il change.
+            const nomVoulu = (me.statNoms && me.statNoms[i]) || STATS_INFO[i].nom;
+            if (statRows[i].nom !== nomVoulu) { statRows[i].nom = nomVoulu; setText(statRows[i].nomEl, nomVoulu); }
             statRows[i].btn.classList.toggle('hidden', cap === 0);
             const canUp = currentPts > 0 && val < cap;
             statRows[i].btn.disabled = !canUp;
