@@ -29,11 +29,14 @@ const digest = (list) => {
   return hash.digest('hex').slice(0, 10);
 };
 // Les images (img/) ont leur propre cache, gardé d'une version à l'autre tant qu'elles ne changent pas.
-const isImage = (f) => rel(f).startsWith('./img/');
+const isGrand = (f) => rel(f).startsWith('./img/grand/');
+const isImage = (f) => rel(f).startsWith('./img/') && !isGrand(f);
+// Grandes images des jeux (img/grand/, ~4 Mo) : à la demande, gardées dans leur cache tant qu'elles ne changent pas.
 // Moteur 3D (Three.js + Rapier, ~3 Mo, vendor/3d/) et sons du radeau (assets/sons/, ~0,5 Mo) : pas téléchargés d'office
 // par tout le monde. Ils sont mis dans leur propre cache la première fois qu'on ouvre le jeu 3D, et gardés d'une version à
 // l'autre tant qu'ils ne changent pas.
 const is3d = (f) => rel(f).startsWith('./vendor/3d/') || rel(f).startsWith('./assets/sons/');
+const grandVersion = digest(files.filter(isGrand));
 const version = digest(files);
 const imgVersion = digest(files.filter(isImage));
 const libVersion = digest(files.filter(is3d));
@@ -41,7 +44,7 @@ const libVersion = digest(files.filter(is3d));
 // à la mise à jour, un fichier dont l'empreinte n'a pas changé est recopié depuis l'ancien cache au lieu d'être
 // retéléchargé (le dictionnaire js/data/mots.js fait à lui seul 1,7 Mo).
 const empreinte = (f) => createHash('sha256').update(readFileSync(f)).digest('hex').slice(0, 16);
-const appFiles = files.filter((f) => !isImage(f) && !is3d(f));
+const appFiles = files.filter((f) => !isImage(f) && !isGrand(f) && !is3d(f));
 const assets = { './': empreinte(join(root, 'index.html')) };
 for (const f of appFiles) assets[rel(f)] = empreinte(f);
 const images = files.filter(isImage).map(rel);
@@ -53,6 +56,8 @@ const CACHE = 'ambiance-' + VERSION;
 const IMG_CACHE = 'ambiance-img-${imgVersion}';
 // Moteur 3D et sons du radeau : rempli seulement quand on ouvre le jeu 3D, gardé tant que ces fichiers ne changent pas.
 const LIB_CACHE = 'ambiance-3d-${libVersion}';
+// Grandes images des jeux : enregistrées à mesure qu'on les regarde.
+const GRAND_CACHE = 'ambiance-grand-${grandVersion}';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = ${JSON.stringify(assets, null, 2)};
 const IMAGES = ${JSON.stringify(images, null, 2)};
@@ -72,7 +77,7 @@ async function installApp() {
   const cache = await caches.open(CACHE);
   const anciens = new Map(); // url → { h, c } : empreinte notée et cache où se trouve le fichier
   for (const k of await caches.keys()) {
-    if (!k.startsWith('ambiance-') || k === CACHE || k.startsWith('ambiance-img-') || k.startsWith('ambiance-3d-')) continue;
+    if (!k.startsWith('ambiance-') || k === CACHE || k.startsWith('ambiance-img-') || k.startsWith('ambiance-3d-') || k.startsWith('ambiance-grand-')) continue;
     const c = await caches.open(k);
     const liste = await c.match(EMPREINTES).then((r) => r && r.json()).catch(() => null);
     if (liste) for (const [u, h] of Object.entries(liste)) if (h) anciens.set(u, { h, c });
@@ -108,7 +113,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('ambiance-') && k !== CACHE && k !== IMG_CACHE && k !== LIB_CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('ambiance-') && k !== CACHE && k !== IMG_CACHE && k !== LIB_CACHE && k !== GRAND_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -134,7 +139,7 @@ self.addEventListener('fetch', (event) => {
     })());
     return;
   }
-  const store = url.pathname.includes('/vendor/3d/') || url.pathname.includes('/assets/sons/') ? LIB_CACHE : CACHE;
+  const store = url.pathname.includes('/vendor/3d/') || url.pathname.includes('/assets/sons/') ? LIB_CACHE : url.pathname.includes('/img/grand/') ? GRAND_CACHE : CACHE;
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then((cached) => cached || fetch(req).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(store).then((c) => c.put(req, copy)); }

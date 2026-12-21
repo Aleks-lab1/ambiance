@@ -32,6 +32,8 @@ for (const id of ids) {
 }
 check(!bad.length, 'chaque jeu a son image img/jeux/<id>.webp (WebP transparent 540 × 360)', bad);
 check(total < 1.5 * 1024 * 1024, `poids total des images raisonnable (${Math.round(total / 1024)} Ko)`);
+const grandes = ids.filter((id) => { try { const z = webpSize(readFileSync(new URL(`img/grand/${id}.webp`, ROOT))); return !z || z[0] !== 1620 || z[1] !== 1080; } catch { return true; } });
+check(!grandes.length && readdirSync(new URL('img/grand/', ROOT)).length === ids.length, 'chaque jeu a sa grande image img/grand/<id>.webp (1620 × 1080), aucune en trop', grandes);
 const orphans = readdirSync(new URL('img/jeux/', ROOT)).filter((f) => f.endsWith('.webp') && !ids.includes(f.slice(0, -5)));
 check(!orphans.length, 'aucune image en trop dans img/jeux/', orphans);
 

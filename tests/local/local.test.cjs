@@ -60,8 +60,10 @@ async function telephone() {
   const F = page.locator('.nv-feuille[data-m=local]');
   const milieu = F.locator(`.nv-carte[data-id="${n.carte}"]`);
   check(!recouvre(await milieu.boundingBox(), await page.locator('.nv-dock').boundingBox()), 'la carte du milieu ne passe pas sous la barre des modes');
-  const centre = await milieu.locator('img').evaluate((i) => { const v = i.parentElement.getBoundingClientRect(), r = i.getBoundingClientRect(), s = getComputedStyle(i); const k = r.width / 540, g = (x) => +s.getPropertyValue(x); return { dx: r.left + (g('--x') + g('--w') / 2) * k - v.left - v.width / 2, dy: r.top + (g('--y') + g('--h') / 2) * k - v.top - v.height / 2, ok: i.naturalWidth > 0, l: g('--w') * k / v.width, h: g('--h') * k / v.height }; });
+  const centre = await milieu.locator('img').first().evaluate((i) => { const v = i.parentElement.getBoundingClientRect(), r = i.getBoundingClientRect(), s = getComputedStyle(i); const k = r.width / 540, g = (x) => +s.getPropertyValue(x); return { dx: r.left + (g('--x') + g('--w') / 2) * k - v.left - v.width / 2, dy: r.top + (g('--y') + g('--h') / 2) * k - v.top - v.height / 2, ok: i.naturalWidth > 0, l: g('--w') * k / v.width, h: g('--h') * k / v.height }; });
   check(centre.ok && Math.abs(centre.dx) < 2 && Math.abs(centre.dy) < 2 && Math.abs(Math.max(centre.l, centre.h) - 0.82) < 0.02, 'le dessin du jeu est centré et en grand dans sa carte', centre);
+  await page.waitForFunction((id) => document.querySelector(`.nv-feuille[data-m=local] .nv-carte[data-id="${id}"] .nv-fine`)?.naturalWidth === 1620, n.carte, { timeout: 5000 });
+  check(await page.locator('.nv-feuille[data-m=local] .nv-fine').count() === 1, 'la carte du milieu, et elle seule, passe en grande image');
   await shot(page, 'accueil-local');
   await F.locator('.nv-rail').evaluate((r) => { r.scrollLeft += r.querySelector('.nv-carte').offsetWidth * 2.1; }); await W(500);
   n = await calme(page);
@@ -110,6 +112,9 @@ async function telephone() {
   n = await calme(page, (x) => x.f === 1);
   const plein = await page.locator('.nv-fiche').boundingBox();
   check(n.fiche === jeu && mid.width < plein.width && mid.width >= avantB.width - 6 && plein.width === 390, 'la carte elle-même grandit en fiche', { avantB, mid, plein });
+  await page.waitForFunction(() => document.querySelector('.nv-fiche .nv-fine')?.naturalWidth === 1620, null, { timeout: 5000 }).catch(() => {});
+  const net = await page.locator('.nv-fiche .nv-fine').evaluate((i) => i.naturalWidth / (i.getBoundingClientRect().width * devicePixelRatio)).catch(() => 0);
+  check(net > 0.9, 'fiche : image nette (autant de points que l\'écran)', net);
   const bas = await page.locator('.nv-fiche .loc-play').boundingBox();
   check(bas.y + bas.height < 664 && (await page.locator('.nv-autres button').allInnerTexts()).join() === 'Chacun son téléphone,Sur la télé', 'fiche : « Jouer » sans défiler, et les autres façons de jouer');
   await page.locator('.nv-etoile').click(); await W(200);
@@ -118,6 +123,17 @@ async function telephone() {
   check(await page.locator('.nv-regles').isVisible() && (await page.locator('.nv-regles').innerText()).length > 40, '« Comment on joue » : les règles se déplient');
   await page.goBack(); n = await calme(page, (x) => !x.fiche);
   check(n.mode === 'local' && n.carte === jeu && await F.locator('.nv-envies button', { hasText: 'Favoris' }).count() === 1, 'touche Retour : la fiche redevient la carte ; l\'envie « Favoris » apparaît', n);
+  // Diep.io : son menu plein écran s'ouvre tout de suite en Local, puis Retour ramène aux cartes.
+  await F.locator('.nv-grille').click(); await calme(page, (x) => x.vue === 'mosaique');
+  await F.locator('.nv-envies button', { hasText: 'Tous' }).click(); await W(300);
+  await F.locator('.nv-tuile[data-id=diep]').click();
+  await page.waitForSelector('.dp-menu-go', { timeout: 8000 }); await W(700);
+  check(page.url().endsWith('#/diep') && !(await page.locator('.nv-fiche, .nv-flot').count()), 'toucher Diep.io en Local ouvre directement son menu', page.url());
+  await page.goBack(); n = await calme(page, (x) => x.vue === 'mosaique');
+  check(n.mode === 'local' && !n.fiche, 'Retour depuis le menu de Diep.io : les jeux, sans fiche', n);
+  await page.goBack(); await calme(page, (x) => x.vue === 'cartes');
+  await F.locator('.nv-envies button', { hasText: 'Réfléchir' }).click(); await W(600);
+  while ((n = await calme(page)).carte !== jeu) { await F.locator(`.nv-carte[data-id="${jeu}"] .nv-pli`).click(); await W(500); }
   // Tirer la fiche vers le bas.
   await F.locator(`.nv-carte[data-id="${jeu}"] .nv-pli`).click(); await calme(page, (x) => x.f === 1);
   await page.mouse.move(200, 160); await page.mouse.down(); for (let i = 1; i <= 14; i++) { await page.mouse.move(200, 160 + i * 20); await W(12); } await page.mouse.up();
@@ -158,9 +174,10 @@ async function ordinateur() {
   await page.keyboard.press('ArrowRight'); await W(400); n = await calme(page); check(n.carte !== c0, 'clavier : → change de carte');
   await page.locator('.nv-feuille[data-m=local] .nv-cote.g').click(); await W(400); n = await calme(page); check(n.carte === c0, 'bouton ‹ : carte précédente');
   await page.evaluate(() => document.activeElement.blur());
+  await page.keyboard.press('ArrowRight'); await W(400); const c1 = (await calme(page)).carte; // (Diep.io, au départ, n'a pas de fiche en Local)
   await page.keyboard.press('Enter'); n = await calme(page, (x) => x.f === 1);
   const r = await page.locator('.nv-fiche').boundingBox();
-  check(n.fiche === c0 && r.x > 100 && r.width < 1000 && r.y >= 0 && r.y + r.height <= 720, 'Entrée : la fiche s\'ouvre au milieu, entière', r);
+  check(n.fiche === c1 && r.x > 100 && r.width < 1000 && r.y >= 0 && r.y + r.height <= 720, 'Entrée : la fiche s\'ouvre au milieu, entière', r);
   await page.keyboard.press('Escape'); await calme(page, (x) => !x.fiche);
   await page.locator('.nv-feuille[data-m=local] .nv-nb').click(); await page.waitForSelector('.modal .chip-n'); await page.keyboard.press('Escape'); await W(600);
   n = await calme(page); check(n.mode === 'local' && !(await page.locator('.modal').count()), 'Échap ferme la fenêtre « On est combien ? », pas la feuille derrière', n);

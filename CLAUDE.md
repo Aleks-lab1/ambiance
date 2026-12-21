@@ -30,6 +30,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `catalogue.js` (catalogue des jeux chargé en fond), `save.js` (partie enregistrée chez l'hôte, place du joueur), `tv.js` (écran télé), `relay.js` (relais MQTT chiffré), `frag.js` (**gros messages coupés en morceaux sur la liaison directe** : voir « Gros messages en direct »), `turn.js` (**identifiants TURN demandés en fond** à un Worker Cloudflare, branché le 21 décembre 2026 : voir « Serveur TURN »), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non), `foule.js` (Dans la foule, TV Mode seulement), `radeaux.js` (La course des radeaux, TV Mode et Online), `conquete.js` (La conquête, TV Mode et Online), `manette.js` (**manette plein écran façon jeu mobile** de La course des radeaux et de La conquête, voir « Manette plein écran »), `profil.js` (écran « Ton personnage » ouvert par-dessus le salon : voir « Personnage des joueurs »), `course.js` (La Grande Course, TV Mode seulement), `loupmuet.js` (Loup-garou sans parler)…) |
 | `js/data/` | Contenu des jeux (questions, mots, défis…) : `ordre.js`, `curseur.js`, `quiz.js`… et le dictionnaire généré `mots.js` |
 | `img/jeux/` | Image de chaque jeu pour l'accueil (`<id>.webp`), **générée** par `scripts/gen-images.mjs` : ne pas modifier à la main |
+| `img/grand/` | Les mêmes images en 1620 × 1080 pour la carte du milieu et la fiche, **générées** aussi par `scripts/gen-images.mjs`, chargées à la demande |
 | `img/ui/` | Images de l'interface : `main.webp` (main du 4 en ligne, emoji Fluent 3D 🫳 `1faf3`, recadré, compressé par Pillow) |
 | `js/radeau/` | **Jeu du radeau en 3D** (en construction, page `#/radeau`) : voir « Jeu du radeau en 3D » |
 | `vendor/3d/` | Moteur 3D : Three.js 0.183.2 (`three.module.min.js` + `three.core.min.js`, MIT) et Rapier 3D 0.19.3 (`rapier.mjs`, WebAssembly inclus, Apache 2.0), licences à côté. Chargés seulement par la page du radeau |
@@ -120,6 +121,11 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 - **Fiche** (`.nv-fiche`) : la carte elle-même grandit. « Jouer », les deux autres façons de jouer (« Chacun son téléphone », « Sur la
   télé »), étoile, règles repliées ; elle se tire vers le bas. « Jouer » = la couleur du jeu inonde l'écran (`.nv-flot`) pendant que
   le jeu se charge. **Le salon garde sa propre fiche** (`ficheVue` de `rangees.js`, `.loc-fiche`).
+- **Diep.io en Local** (demande de l'utilisateur, « remets le magnifique menu ») : le toucher ouvre **directement son menu plein écran**
+  (`toucher`, `menuDirect`), sans fiche. En Online / TV : fiche, puis son menu dans le salon.
+- **Images nettes** : `img/jeux` (540 × 360) est trop petite pour la fiche ; `img/grand/<id>.webp` (**1620 × 1080**, générée en même temps)
+  se pose sur la petite dès qu'elle est prête (`affiner`, `.nv-fine`) : carte du milieu et fiche seulement, rendue quand la carte s'éloigne.
+  Jamais préchargée par le service worker (~4 Mo) : son cache à elle, `GRAND_CACHE`, à mesure qu'on regarde ; hors ligne, la petite reste.
 - **Online** : la 1re carte crée le salon (prénom dessus) ; en haut « On t'a donné un code ? » : **on entre tout seul à la 4e lettre**
   (`relayPrepare` déjà parti), le prénom est demandé dans une fenêtre s'il manque. **TV Mode** : grand écran = « Lancer la télé » ou
   « Code du salon à afficher » ; téléphone = « Code affiché sur la télé ». L'ancienne page d'entrée de `room.js` (`entry`) ne sert plus

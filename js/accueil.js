@@ -130,6 +130,27 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
     if (c) for (const [k, v] of [['--x', c[0]], ['--y', c[1]], ['--w', c[2]], ['--h', c[3]]]) img.style.setProperty(k, v);
     return img;
   }
+  /** Grande image (img/grand, 3 fois plus fine) posée sur la petite dès qu'elle est prête ; sans réseau, la petite reste. */
+  function affiner(vit, id) {
+    if (vit.dataset.fin === id) return;
+    vit.dataset.fin = id;
+    const petite = vit.querySelector('img'); if (!petite) return;
+    const i = h('img', { class: 'nv-fine', src: `img/grand/${id}.webp`, alt: '', decoding: 'async', draggable: 'false' });
+    i.style.cssText = petite.style.cssText;
+    i.decode().then(() => { if (vit.dataset.fin === id && petite.isConnected) { petite.after(i); petite.style.visibility = 'hidden'; } }, () => { if (vit.dataset.fin === id) delete vit.dataset.fin; });
+  }
+  function grossir(vit) { // carte repartie sur le côté : la petite image suffit (mémoire du téléphone)
+    if (!vit || !vit.dataset.fin) return;
+    delete vit.dataset.fin; vit.querySelector('.nv-fine')?.remove(); const p = vit.querySelector('img'); if (p) p.style.visibility = '';
+  }
+  /** La carte du milieu passe en grande image quand les cartes se posent. */
+  function affinerMilieu(f) {
+    clearTimeout(f.finition);
+    f.finition = setTimeout(() => {
+      if (fini.signal.aborted || mode !== f.m || f.vue !== 'cartes') return;
+      f.vis.forEach((c, i) => { const v = c.id !== 'salon' && c.pli.querySelector('.nv-vit'); if (v && i === f.cur) affiner(v, c.id); else if (v && Math.abs(i - f.cur) > 2) grossir(v); });
+    }, 220);
+  }
   const couleurs = (g) => { const [a, b] = gameColors(g.id, g.colors); return { '--a': a, '--b': b }; };
   function creerCarte(f, g) {
     const pli = h('button', { class: 'nv-pli', style: couleurs(g) }, h('span', { class: 'nv-vit' }, vitre(g)), h('b', { class: g.name.length > 15 ? 'long' : '' }, g.name), h('small', null, joueursText(g)));
@@ -197,9 +218,9 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
     sur(f.rail, 'click', (e) => {
       const p = e.target.closest('.nv-carte'); if (!p || f.jeton) return;
       const k = f.vis.findIndex((c) => c.el === p);
-      if (k !== f.cur) vers(f, k); else if (f.vis[k].id !== 'salon') ouvrirFiche(f, f.vis[k].id, f.vis[k].pli);
+      if (k !== f.cur) vers(f, k); else if (f.vis[k].id !== 'salon') toucher(f, f.vis[k].id, f.vis[k].pli);
     });
-    sur(f.mos, 'click', (e) => { const t = e.target.closest('.nv-tuile'); if (t) { f.champ.blur(); ouvrirFiche(f, t.dataset.id, t); } });
+    sur(f.mos, 'click', (e) => { const t = e.target.closest('.nv-tuile'); if (t) { f.champ.blur(); toucher(f, t.dataset.id, t); } });
   }
   function garnirTele(f) {
     const lancerTele = (e) => partir(e.currentTarget, 'tv', () => ouvrir('online', { tv: true, lancer: true }));
@@ -394,6 +415,7 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
       if (!f.pret || performance.now() - f.pret > 260) f.pjs.forEach(balance);
       f.pret = performance.now();
     }
+    if (f.s > 0.8) affinerMilieu(f);
   }
 
   // ---------- Aller d'un mode à l'autre ----------
@@ -529,13 +551,19 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
   }
 
   // ---------- Fiche : la carte grandit, et revient exactement où elle était ----------
+  /** Diep.io a son propre menu plein écran : en Local, il s'ouvre tout de suite, sans passer par la fiche. */
+  const menuDirect = (f, id) => f.m === 'local' && id === 'diep';
+  function toucher(f, id, src) {
+    if (menuDirect(f, id)) { f.choisi = true; partir(src, f.m, () => ouvrir(id)); return; }
+    ouvrirFiche(f, id, src);
+  }
   function ouvrirFiche(f, id, src, vite) {
     f.choisi = true; // ouvrir un jeu = l'avoir choisi : il reste au milieu quand on change de mode
     const g = gameById(id), M = MODES[f.m];
     const modes = ORDRE.filter((m) => m !== f.m && (m === 'tv' || base[m]().includes(g)));
     Object.assign(fiche, { jeu: g, src, feuille: f, f: vite ? 1 : 0, v: 0, but: 1, tenu: false });
     for (const [k, v] of Object.entries({ ...couleurs(g), '--c': M.c, '--t': M.t })) fe.style.setProperty(k, v);
-    fv.replaceChildren(vitre(g)); fv.firstChild.loading = 'eager'; fn.textContent = g.name;
+    delete fv.dataset.fin; fv.replaceChildren(vitre(g)); fv.firstChild.loading = 'eager'; affiner(fv, g.id); fn.textContent = g.name;
     const regles = h('div', { class: 'nv-regles rules', hidden: true }, (g.rules && g.rules.length ? g.rules : [g.desc]).map((r) => h('p', { html: r })));
     const bRegles = h('button', { class: 'nv-lien nv-bregles', 'aria-expanded': 'false', onclick: () => { regles.hidden = !regles.hidden; bRegles.setAttribute('aria-expanded', regles.hidden ? 'false' : 'true'); bruit('descend'); changerFiche(regles.hidden ? null : bRegles); } }, 'Comment on joue', IC.bas());
     const jouer = h('button', { class: 'nv-jouer loc-play', onclick: () => jouerA(jouer, f.m, g) }, M.jouer);
@@ -707,7 +735,7 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
     if (e.envie && e.envie !== f.envie && jeuxDe(f, e.envie).length) { f.envie = e.envie; peindreEnvies(f); trier(f, true); }
     const k = f.vis.findIndex((c) => c.id === e.jeu); if (k >= 0) placer(f, k);
     if (e.vue === 'mosaique' && f.vue === 'cartes') { f.q = e.q || ''; f.champ.value = f.q; basculer(f, { vite: true }); if (f.q) peindreMosaique(f); }
-    if (e.fiche && gameById(e.fiche)) { const src = f.vue === 'mosaique' ? f.tuiles.get(e.fiche) : f.vis[f.cur]?.id === e.fiche ? f.vis[f.cur].pli : null; if (src && src.isConnected) ouvrirFiche(f, e.fiche, src, true); }
+    if (e.fiche && gameById(e.fiche) && !(mode === 'local' && e.fiche === 'diep')) { const src = f.vue === 'mosaique' ? f.tuiles.get(e.fiche) : f.vis[f.cur]?.id === e.fiche ? f.vis[f.cur].pli : null; if (src && src.isConnected) ouvrirFiche(f, e.fiche, src, true); }
     if (e.code) setTimeout(() => f.code?.focus({ preventScroll: true }), 60);
   }
 
@@ -737,7 +765,7 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
     if (/^\p{L}$/u.test(e.key)) { if (f.vue === 'cartes') basculer(f); f.champ.focus(); return; } // taper une lettre = chercher
     if (f.vue !== 'cartes') return;
     if (/^Arrow(Left|Right)$/.test(e.key) && !e.target.closest('.nv-dock, .nv-envies')) { e.preventDefault(); vers(f, f.cur + sens, 240); }
-    else if (e.key === 'Enter' && !e.target.closest('button:not(.nv-retour)') && f.vis[f.cur] && f.vis[f.cur].id !== 'salon') { e.preventDefault(); ouvrirFiche(f, f.vis[f.cur].id, f.vis[f.cur].pli); }
+    else if (e.key === 'Enter' && !e.target.closest('button:not(.nv-retour)') && f.vis[f.cur] && f.vis[f.cur].id !== 'salon') { e.preventDefault(); toucher(f, f.vis[f.cur].id, f.vis[f.cur].pli); }
   }, { capture: true });
   /** Touche Retour : referme la fiche, puis la mosaïque. false = rien à refermer ici. */
   function retour() {

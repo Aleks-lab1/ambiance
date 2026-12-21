@@ -1,10 +1,12 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '10b721fda2';
+const VERSION = '37a57e3e52';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-36f89d7025';
 // Moteur 3D et sons du radeau : rempli seulement quand on ouvre le jeu 3D, gardé tant que ces fichiers ne changent pas.
 const LIB_CACHE = 'ambiance-3d-6f15fc42f9';
+// Grandes images des jeux : enregistrées à mesure qu'on les regarde.
+const GRAND_CACHE = 'ambiance-grand-3678383645';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
   "./": "504c3e63d3234798",
@@ -22,7 +24,7 @@ const ASSETS = {
   "./icons/icon.svg": "cc8e85ccc698f341",
   "./index.html": "504c3e63d3234798",
   "./js/accueil-scenes.js": "5781156f75cdecd9",
-  "./js/accueil.js": "47540d38c3372d1e",
+  "./js/accueil.js": "24337e710e934049",
   "./js/app.js": "8afee39f1e497f63",
   "./js/balade.js": "73f3f89cc11bcf6b",
   "./js/bonmot-core.js": "84d6a873785fd56d",
@@ -291,7 +293,7 @@ async function installApp() {
   const cache = await caches.open(CACHE);
   const anciens = new Map(); // url → { h, c } : empreinte notée et cache où se trouve le fichier
   for (const k of await caches.keys()) {
-    if (!k.startsWith('ambiance-') || k === CACHE || k.startsWith('ambiance-img-') || k.startsWith('ambiance-3d-')) continue;
+    if (!k.startsWith('ambiance-') || k === CACHE || k.startsWith('ambiance-img-') || k.startsWith('ambiance-3d-') || k.startsWith('ambiance-grand-')) continue;
     const c = await caches.open(k);
     const liste = await c.match(EMPREINTES).then((r) => r && r.json()).catch(() => null);
     if (liste) for (const [u, h] of Object.entries(liste)) if (h) anciens.set(u, { h, c });
@@ -327,7 +329,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('ambiance-') && k !== CACHE && k !== IMG_CACHE && k !== LIB_CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('ambiance-') && k !== CACHE && k !== IMG_CACHE && k !== LIB_CACHE && k !== GRAND_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -353,7 +355,7 @@ self.addEventListener('fetch', (event) => {
     })());
     return;
   }
-  const store = url.pathname.includes('/vendor/3d/') || url.pathname.includes('/assets/sons/') ? LIB_CACHE : CACHE;
+  const store = url.pathname.includes('/vendor/3d/') || url.pathname.includes('/assets/sons/') ? LIB_CACHE : url.pathname.includes('/img/grand/') ? GRAND_CACHE : CACHE;
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then((cached) => cached || fetch(req).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(store).then((c) => c.put(req, copy)); }
