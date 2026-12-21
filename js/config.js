@@ -27,11 +27,15 @@ export const CONFIG = {
   directTimeout: 15000,    // ms laissées à la connexion directe, essayée en même temps que le relais (elle le remplace si elle s'ouvre)
   hostWait: 5 * 60 * 1000, // ms pendant lesquelles un joueur attend l'hôte disparu (téléphone verrouillé, partie reprise…)
   rejoinGrace: 45000,      // ms laissées aux joueurs pour revenir quand l'hôte reprend une partie enregistrée
+  // Adresse du petit Worker de Cloudflare qui fabrique des identifiants TURN à durée courte (voir docs/turn/LISEZMOI.md).
+  // Branché le 21 décembre 2026. Vide = pas de TURN : rien ne change, aucune requête. Avec TURN, les téléphones en 4G / 5G
+  // restent en liaison « directe » (acheminée par un serveur de Cloudflare) au lieu de retomber sur le relais public.
+  turnUrl: 'https://ambiance-turn.nous-deux-alex.workers.dev',
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
     { urls: 'stun:global.stun.twilio.com:3478' },
-    // Pour que ça passe aussi en 4G/5G derrière des NAT stricts, ajoutez un serveur TURN :
+    // Un serveur TURN fixe (identifiants écrits ici, donc visibles de tous) se met ici ; mieux : `turnUrl` ci-dessus.
     // { urls: 'turn:turn.mondomaine.fr:3478', username: 'user', credential: 'motdepasse' },
   ],
 };

@@ -34,7 +34,7 @@ run(async () => {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.addInitScript((s) => { try { if (!localStorage.getItem('ambiance:settings')) localStorage.setItem('ambiance:settings', JSON.stringify(s)); } catch {} }, SETTINGS);
+  await page.addInitScript((s) => { if (window.__turnUrl === undefined) window.__turnUrl = ''; try { if (!localStorage.getItem('ambiance:settings')) localStorage.setItem('ambiance:settings', JSON.stringify(s)); } catch {} }, SETTINGS);
   // Attend qu'une condition (évaluée dans la page, éventuellement async) soit vraie.
   const until = async (fn, ms = 60000) => {
     for (const t0 = Date.now(); Date.now() - t0 < ms; await W(200)) if (await page.evaluate(fn).catch(() => false)) return true;

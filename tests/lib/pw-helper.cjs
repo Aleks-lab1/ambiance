@@ -34,7 +34,7 @@ async function open(hash = '', opts = {}) {
   await serveRepo(context);
   const page = await context.newPage();
   const errors = collectErrors(page);
-  await page.addInitScript((s) => { try { localStorage.setItem('ambiance:settings', JSON.stringify(s)); } catch {} }, SETTINGS);
+  await page.addInitScript((s) => { if (window.__turnUrl === undefined) window.__turnUrl = ''; try { localStorage.setItem('ambiance:settings', JSON.stringify(s)); } catch {} }, SETTINGS);
   await page.goto('http://app.test/' + hash);
   return { browser, page, errors };
 }

@@ -109,7 +109,7 @@ async function relayWorld(opts = {}) {
     await ctx.routeWebSocket(BROKER_RE, (ws) => { ws._qui = nom; broker.handle(ws); });
     const page = await ctx.newPage();
     collectErrors(page, errors);
-    await page.addInitScript((s) => { try { localStorage.setItem('ambiance:settings', JSON.stringify(s)); } catch {} }, SETTINGS);
+    await page.addInitScript((s) => { if (window.__turnUrl === undefined) window.__turnUrl = ''; try { localStorage.setItem('ambiance:settings', JSON.stringify(s)); } catch {} }, SETTINGS);
     return page;
   }
   return { browser, phone, broker, errors, peerServer };

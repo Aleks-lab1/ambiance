@@ -2,7 +2,8 @@
 // Le téléphone entre tout de suite par le relais (sans attendre le serveur PeerJS), puis passe en direct tout seul,
 // et ouvre un canal rapide (non ordonné) pour les commandes de La course des radeaux. Joystick progressif : un petit
 // geste fait glisser un peu. Puis La course des radeaux en ligne, sans télé : le téléphone de l'hôte envoie le monde
-// (flux) par le canal rapide à un joueur en direct et par le relais (chiffré) à un joueur sans PeerJS.
+// (flux) par le canal rapide à un joueur en direct et par le relais (chiffré) à un joueur sans PeerJS. Enfin La conquête
+// à 5 téléphones : la carte entière (plus de 16 300 octets) arrive à tous, en direct (coupée en morceaux) comme par le relais.
 const { relayWorld } = require('../lib/mock-relay.cjs');
 const { check, run } = require('../lib/check.cjs');
 const salon = require('../lib/salon.cjs');
@@ -174,4 +175,44 @@ run(async () => {
   const real3 = w3.errors.filter((e) => !/PeerJS|ERR_FAILED|peer|stun|turn/i.test(e));
   check(!real3.length, 'aucune erreur JS (course en ligne)', real3);
   await w3.browser.close();
+
+  // ---- La conquête à 5 : la carte entière fait plus de 16 300 octets, la limite d'un message PeerJS en JSON (jeté sans bruit).
+  // Avant le correctif, les téléphones en direct n'en recevaient jamais (écran bleu vide) ; seuls ceux du relais la voyaient. ----
+  const w4 = await relayWorld({ peer: true });
+  const noms4 = ['Alice', 'Bob', 'Chloé', 'David', 'Emma'];
+  const P4 = {}, l4 = {};
+  for (const n of noms4) { P4[n] = await w4.phone({ sansPeer: n === 'Emma' }); l4[n] = []; P4[n].on('console', (m) => l4[n].push(m.text())); }
+  await P4.Alice.goto(URL + '#/conquete'); await W(P4.Alice, 800);
+  await P4.Alice.locator('.online-banner .btn', { hasText: 'Créer une partie' }).click();
+  await P4.Alice.getByPlaceholder('Ton prénom').fill('Alice');
+  await P4.Alice.getByRole('button', { name: 'Créer le salon' }).click();
+  await P4.Alice.waitForSelector('.room-code', { timeout: 30000 });
+  const code4 = (await P4.Alice.locator('.room-code').innerText()).trim();
+  for (const n of noms4.slice(1)) {
+    await P4[n].goto(URL + '#/join/' + code4);
+    await P4[n].getByPlaceholder('Ton prénom').fill(n);
+    await P4[n].getByRole('button', { name: 'Rejoindre le salon' }).click();
+    await P4[n].waitForSelector('.sal-jeux', { timeout: 40000 });
+  }
+  check(await until(P4.Alice, async () => ['Bob', 'Chloé', 'David'].every((n) => l4[n].some((x) => /Canal rapide ouvert/.test(x))), 30000), 'conquête à 5 : Bob, Chloé et David passent en direct (Emma reste par le relais)');
+  await W(P4.Alice, 1500);
+  await salon.lancer(P4.Alice, 'Paper.io');
+  for (const n of noms4) await P4[n].waitForSelector('.mt', { timeout: 40000 });
+  const carte = (p) => p.evaluate(() => { const b = document.querySelector('.cq-vue'); if (!b || !b.__conquete) return null; const c = b.__conquete(); return { local: c.local, plein: c.distante ? c.distante.plein : 0, version: c.distante ? c.distante.version : -1, copie: c.copie ? c.copie.length : 0 }; });
+  const cartes = {};
+  check(await until(P4.Alice, async () => { for (const n of noms4.slice(1)) cartes[n] = await carte(P4[n]); return noms4.slice(1).every((n) => cartes[n] && cartes[n].plein >= 1 && cartes[n].copie > 16300); }, 25000),
+    'conquête à 5 : tous les téléphones ont la carte entière (plus de 16 300 octets), en direct comme par le relais', cartes);
+  check(!noms4.some((n) => l4[n].some((x) => /too big|trop gros/i.test(x))) && !w4.errors.some((e) => /too big/i.test(e)), 'aucun « message trop gros » refusé par PeerJS',
+    noms4.map((n) => l4[n].filter((x) => /too big/i.test(x))));
+  check((await carte(P4.Alice)).local === true, 'Alice (l\'hôte) lit son monde directement');
+  // Point « direct / relais » sur le ⋯ de la manette (la barre du salon, qui le montre, est cachée pendant la partie).
+  const point = (p) => p.locator('.mt .mt-co').evaluate((e) => { const r = e.getBoundingClientRect(); const dessus = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { mode: e.dataset.mode, visible: !e.hidden && r.width > 0, dessus: !!dessus && (dessus === e || dessus.contains(e) || e.contains(dessus)) }; }).catch(() => null);
+  const points = {};
+  check(await until(P4.Alice, async () => { for (const n of noms4) points[n] = await point(P4[n]); return noms4.every((n) => points[n] && points[n].visible); }, 15000), 'manette : un point sur le ⋯ chez chacun', points);
+  check(points.Bob.mode === 'direct' && points.Chloé.mode === 'direct' && points.David.mode === 'direct' && points.Emma.mode === 'relais' && points.Alice.mode === 'relais',
+    'manette : vert (direct) chez Bob, Chloé et David, orange (relais) chez Emma, et chez l\'hôte qui a un joueur par le relais', points);
+  check(Object.values(points).every((x) => x.dessus), 'manette : le point est bien au-dessus de tout (touchable / visible)', points);
+  const real4 = w4.errors.filter((e) => !/PeerJS|ERR_FAILED|peer|stun|turn|Failed to load resource/i.test(e));
+  check(!real4.length, 'aucune erreur JS (conquête à 5)', real4);
+  await w4.browser.close();
 });
