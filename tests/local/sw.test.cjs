@@ -98,17 +98,16 @@ run(async () => {
   online = false;
   await page.reload();
   await page.waitForSelector('.mode-card');
-  await W(500);
-  const modes = await page.evaluate(async () => { await document.fonts.ready; const l = [...document.querySelectorAll('.mode-card .mode-scene svg')]; return { n: l.length, ok: l.filter((s) => s.getBoundingClientRect().width > 60).length, font: document.fonts.check('700 40px Fredoka') }; });
-  check(modes.n === 3 && modes.ok === 3 && modes.font, `hors ligne : les 3 cases de l'accueil avec leur scène, police Fredoka chargée (${modes.ok}/3)`, modes);
-  await page.locator('.mode-card', { hasText: 'Local' }).click();
-  await page.waitForSelector('.tile');
+  await W(1500);
+  const modes = await page.evaluate(async () => { await document.fonts.ready; return { n: document.querySelectorAll('.mode-card').length, persos: document.querySelectorAll('.nv-pj .perso').length, chapeaux: document.querySelectorAll('.nv-pj [data-piece^="tete:"]').length, font: document.fonts.check('700 40px Fredoka') }; });
+  check(modes.n === 3 && modes.persos === 9 && modes.chapeaux >= 6 && modes.font, 'hors ligne : les 3 feuilles de l\'accueil avec leurs personnages (et leurs chapeaux), police Fredoka chargée', modes);
+  await page.locator('.mode-card', { hasText: 'Local' }).click(); await W(900);
   const nLocal = await page.evaluate(async () => (await import('/js/games/index.js')).LOCAL_GAMES.length);
-  // Tous les jeux de A à Z (les rangées se font défiler de côté : leurs images se chargent à mesure).
-  await page.locator('.loc-az button').first().click(); await W(300);
-  for (let y = 0; y < 16000; y += 700) { await page.evaluate((v) => window.scrollTo(0, v), y); await W(40); }
+  // Tous les jeux d'un coup (leurs images se chargent à mesure qu'on fait défiler).
+  await page.locator('.nv-feuille[data-m=local] .nv-grille').click(); await W(500);
+  for (let y = 0; y < 6000; y += 300) { await page.locator('.nv-feuille[data-m=local] .nv-mosaique').evaluate((e, v) => { e.scrollTop = v; }, y); await W(30); }
   await W(500);
-  const img = await page.evaluate(() => { const l = [...document.querySelectorAll('.loc-az img.tile-art')]; return { n: l.length, ok: l.filter((i) => i.complete && i.naturalWidth > 0).length, emo: document.querySelectorAll('.tile-emo').length }; });
+  const img = await page.evaluate(() => { const l = [...document.querySelectorAll('.nv-feuille[data-m=local] .nv-tuile img')]; return { n: l.length, ok: l.filter((i) => i.complete && i.naturalWidth > 0).length, emo: document.querySelectorAll('.nv-sans-image').length }; });
   check(img.n === nLocal && nTiles >= img.n && img.ok === img.n && !img.emo, `hors ligne : ${img.ok}/${img.n} images des jeux « Local » affichées`, img);
   const hand = await page.evaluate(() => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i.naturalWidth > 0); i.onerror = () => ok(false); i.src = 'img/ui/main.webp'; }));
   check(hand, 'hors ligne : image de la main (4 en ligne) disponible');

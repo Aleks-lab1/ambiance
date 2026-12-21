@@ -7,7 +7,7 @@ Aucun framework, aucune étape de build : ce sont des fichiers statiques à héb
 
 | | Mode | Pour quoi |
 |---|---|---|
-| 📱 | **Local** | Un seul téléphone qu'on se passe : 50 jeux (quiz, Sur le front, À vue de nez, jeux de cartes, Diep.io & Slither.io solo…), avec recherche, « On est combien ? », 🎲 au hasard, favoris et joués récemment. |
+| 📱 | **Local** | Un seul téléphone qu'on se passe : 50 jeux (quiz, Sur le front, À vue de nez, jeux de cartes, Diep.io & Slither.io solo…), en cartes à faire glisser, avec envies, recherche, nombre de joueurs, 🎲 au hasard, favoris et joués récemment. |
 | 🌐 | **Online** | Chacun sur son téléphone : **Créer le salon** ou **Rejoindre le salon** (code ou QR code). Celui qui a créé le salon lance les jeux, les autres **votent** pour ceux qu'ils veulent. |
 | 📺 | **TV Mode** | Sur un ordinateur ou une télé : **▶ Lancer la télé**, chacun scanne le QR code avec son téléphone. Le premier arrivé est le **chef 👑** (il lance les jeux, les autres votent), la télé affiche tout en grand. |
 
@@ -71,7 +71,7 @@ Dans les jeux où un seul joueur agit à la fois (Et si…, La Bouteille, Le Roi
 
 ### 🔕 Mode « Sans parler »
 
-Pour jouer à distance (sans appel) ou en silence. Il s'active d'un geste avec le **petit bouton rond à la bulle barrée**, en haut de l'accueil à côté de la roue ⚙️ (et en haut de l'écran « Local »), dans les **Réglages** ou dans le **salon en ligne** (le chef 👑 le choisit pour tout le monde, la télé l'affiche aussi), et se désactive de la même façon (ou par le bandeau de l'accueil).
+Pour jouer à distance (sans appel) ou en silence. Il s'active d'un geste avec le **petit bouton rond à la bulle barrée**, en haut de l'accueil à côté de la roue ⚙️ , dans les **Réglages** ou dans le **salon en ligne** (le chef 👑 le choisit pour tout le monde, la télé l'affiche aussi), et se désactive de la même façon (ou par le bandeau de l'accueil).
 
 - **12 jeux sont cachés**, car la voix ou le fait d'être ensemble est tout le jeu : Sur le front, Ni oui ni non, Mime express, Le Chapeau, Patate chaude, 3 en 5 secondes, Pour ou contre, Le Roi, La Bouteille, La roue des gages, Cap ou pas cap ?, Action ou vérité.
 - **5 jeux passent en version écrite** (en ligne) :
@@ -129,9 +129,9 @@ Pour jouer à distance (sans appel) ou en silence. Il s'active d'un geste avec l
 - 🖼️ **Accueil illustré** : chaque jeu a sa propre image (objets 3D, lumière, profondeur) dans une case rectangulaire, avec son nom incrusté en bas à gauche.
 - 👥 Liste de joueurs partagée par tous les jeux (prénoms utilisés dans les cartes, tours, équipes).
 - 🎨 **38 thèmes** dans les réglages : classiques, couleurs, stylés (Néon, Synthwave, Terminal, Arcade…), animés (aurore, disco, arc-en-ciel…) et marrants (pluie de chats, pizza, neige, Halloween…), avec fonds animés et particules désactivables. Le thème recolore aussi les cases des jeux et les écrans de jeu.
-- ⭐ **Favoris** : touche l'étoile dans la fiche d'un jeu pour le retrouver en haut de l'écran « Local ».
-- 🔎 **Trouver vite le bon jeu** : jeux **rangés par envie** (pour lancer la soirée, pour rire, bluff, en équipes, à deux…), à faire défiler de côté (flèches sur ordinateur), avec **« Tout voir »** pour afficher un groupe en grand ; recherche (« loup », « dés », « équipe »…), bouton **👥** (seulement les jeux jouables à ce nombre, deviné d'après les prénoms), **🎲 Choisis pour nous** (combien on est, l'envie, et 3 idées) et rangée **🕘 Joués récemment**. Toucher un jeu ouvre sa **fiche** (joueurs, durée, règles, « Jouer » ou « En ligne »).
-- 🗳️ **Salon en ligne** (Online et TV Mode) : les mêmes rangées par envie, un jeu touché s'ouvre en grand dans sa fiche comme dans Local (le chef le lance, les autres votent), les votes des joueurs en pastilles avec leur initiale sur les jeux, une rangée « Demandés », et le QR code qui se replie quand tout le monde est là.
+- ⭐ **Favoris** : touche l'étoile dans la fiche d'un jeu pour le retrouver dans l'envie « Favoris ».
+- 🔎 **Trouver vite le bon jeu** : on touche ou on tire une des 3 feuilles de l'accueil, puis on fait glisser les **cartes** des jeux ; **envies** (pour rire, bluff, en équipes, à deux…), bouton **👥** (seulement les jeux jouables à ce nombre), **🎲** qui choisit pour vous, **🔎** tous les jeux d'un coup et recherche (« loup », « dés », « équipe »…). Toucher une carte l'ouvre en grand : joueurs, durée, règles, « Jouer », « Chacun son téléphone » ou « Sur la télé ». La barre du bas change de mode sans perdre le jeu choisi.
+- 🗳️ **Salon en ligne** (Online et TV Mode) : les jeux en rangées par envie (« Tout voir »), un jeu touché s'ouvre en grand dans sa fiche (le chef le lance, les autres votent), les votes des joueurs en pastilles avec leur initiale sur les jeux, une rangée « Demandés », et le QR code qui se replie quand tout le monde est là.
 - 🍻 / 🧃 **Mode avec ou sans alcool** : les pénalités sont des gorgées ou des points de gage.
 - 🔞 Contenu 18+ verrouillé derrière une confirmation d'âge, et niveau 😈 **Hot++** (très explicite) derrière une seconde confirmation.
 - ✍️ **Cartes personnalisées** pour tous les jeux de questions et Le Chapeau.
@@ -212,7 +212,8 @@ Les niveaux d'intensité sont définis dans `js/data/levels.js`.
 ```
 index.html, manifest.webmanifest, sw.js (généré)
 css/style.css        styles de l'accueil ; jeux.css, tele.css, radeau.css chargés à la demande (js/css.js)
-js/app.js            accueil (Local, Online, TV Mode), écran Local, navigation, réglages, installation
+js/app.js            routes, historique, réglages, installation
+js/accueil.js        accueil et choix des jeux : 3 feuilles, cartes, fiche, barre des modes (accueil-scenes.js : dessins ; cadres.js : généré)
 js/silent.js         mode « Sans parler » (jeux cachés, jeux adaptés)
 js/games/index.js    catalogue des jeux
 js/games/*.js        un module par jeu (chargé à la demande)
@@ -230,8 +231,7 @@ js/online/conquete.js La conquête (TV Mode et Online) : partie, manette joystic
 js/conquete-core.js  La conquête : carte en hexagones, traînées, prises, robots, copie de la carte chez les joueurs (sans interface)
 js/conquete-art.js   La conquête : dessin de la carte et des personnages
 js/online/course.js  La Grande Course (TV Mode seulement) : couloirs, tapes, manches
-js/local.js          écran Local : rangées par envie, fiche du jeu, « Choisis pour nous »
-js/rangees.js        rangées par envie, « Tout voir », flèches (écran Local et salon en ligne)
+js/rangees.js        rangées par envie, « Tout voir », flèches (salon en ligne)
 js/finder.js         nombre de joueurs, recherche, joués récemment
 js/online/*.js       jeux en ligne (dessin, imposteur, votes, quiz/rapidité, écriture,
                      téléphone dessiné, menteur, cartes, paquet, hasard, oral…)

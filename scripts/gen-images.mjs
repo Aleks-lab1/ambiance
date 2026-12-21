@@ -89,6 +89,9 @@ for (const id of todo) {
 mkdirSync(OUT, { recursive: true });
 const py = spawnSync('python3', ['-I', '-c', PY, tmp, OUT, ...todo], { encoding: 'utf8' });
 if (py.status !== 0) throw new Error('Compression WebP impossible (pip install pillow) :\n' + (py.stderr || py.error || ''));
+// Place du dessin dans chaque image (cartes de l'accueil) : js/cadres.js.
+const cadres = spawnSync('python3', ['-I', join(root, 'scripts/gen-cadres.py')], { encoding: 'utf8' });
+if (cadres.status !== 0) throw new Error('Cadres des images impossibles :\n' + (cadres.stderr || cadres.error || ''));
 await browser.close();
 rmSync(tmp, { recursive: true, force: true });
 const total = todo.reduce((n, id) => n + statSync(join(OUT, id + '.webp')).size, 0);

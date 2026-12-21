@@ -11,7 +11,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | Dossier | Rôle |
 |---|---|
 | `index.html`, `manifest.webmanifest`, `sw.js` | Page unique, manifeste PWA, service worker (**généré**, ne pas modifier à la main) |
-| `js/` | Cœur : `app.js` (accueil 3 modes, écran Local `#/local`, routes `#/…`, réglages), `modes-art.js` (cases des 3 modes de l'accueil : scènes de pions en SVG animées, bouton qui s'enfonce), `local.js` (écran Local : rangées par envie, fiche du jeu, « Choisis pour nous »), `rangees.js` (rangées par envie, « Tout voir », flèches, fiche du jeu `ficheVue` / `montrerFiche` / `cacherFiche` : partagé par Local et le salon), `finder.js` (nombre de joueurs, recherche, joués récemment), `ui.js` (helper DOM `h()`, `topbar`, `shuffle`…), `common.js` (`onlineBanner`, dés…), `themes.js`, `config.js` (PeerJS, relais), `store.js`, `players.js`, `sfx.js`, `silent.js` (mode « Sans parler ») |
+| `js/` | Cœur : `app.js` (routes `#/…`, historique, réglages, monte l'accueil), **`accueil.js`** (accueil et choix des jeux : 3 feuilles Local / Online / TV Mode, cartes en éventail, fiche, barre des modes : voir « Accueil et choix des jeux »), `accueil-scenes.js` (icônes au trait et petites scènes de personnages des 3 feuilles), `cadres.js` (**généré** par `scripts/gen-cadres.py` : place du dessin dans chaque image de jeu), `rangees.js` (rangées par envie, « Tout voir », flèches, fiche du jeu `ficheVue` / `montrerFiche` / `cacherFiche` : salon en ligne ; l'accueil n'y prend que les envies `RANGEES` et les durées `DUREE`), `finder.js` (nombre de joueurs, recherche, joués récemment), `ui.js` (helper DOM `h()`, `topbar`, `shuffle`…), `common.js` (`onlineBanner`, dés…), `themes.js`, `config.js` (PeerJS, relais), `store.js`, `players.js`, `sfx.js`, `silent.js` (mode « Sans parler ») |
 | `js/*-core.js` | Logique sans interface, partagée entre jeu local et en ligne : `bonmot-core.js`, `plateau-core.js`, `race-core.js`, `foule-core.js` (Dans la foule : place, passants, poussées, fontaines), `radeaux-core.js` (La course des radeaux : parcours, obstacles, physique du radeau 2D, monde envoyé aux téléphones `paquetMonde` / `lecteurMonde`, **prédiction du joueur `predicteurRadeau`**), `conquete-core.js` (La conquête : carte en hexagones, traînées, boucles, robots, copie de la carte chez les téléphones `carteDistante`, règle de déplacement `deplacer`, **prédiction du joueur `predicteur`**) |
 | `js/foule-art.js` | Dans la foule : dessin animé des bonshommes (formes `SHAPE_D` / `EYE_D`), de la place et des fontaines (`createScene`, `drawGuy`, `drawAvatar`) ; aussi utilisé par La Grande Course (`tint`, `palette` d'une couleur) |
 | `js/conquete-art.js` | La conquête : dessin de la carte en hexagones sur un canvas et des personnages par-dessus (`creerCarte` : toute la carte à la télé, la carte autour de son personnage sur le téléphone, mini-carte) |
@@ -97,43 +97,47 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   Dans l'ordre : `[événement, année]`, année négative = av. J.-C.
 - Hot / Hot++ : réservé aux adultes (confirmation 18+), toujours consentant ; garder « chacun peut refuser ».
 
-## Accueil : 3 modes (Local, Online, TV Mode)
-- L'accueil (`renderHome`, `js/app.js`) : logo + ⚙️, bandeau de reprise, puis **3 grandes cases empilées de haut en bas**
-  (`.mode-card`). L'ancienne version (illustrations 3D découpées dans une maquette ChatGPT, étincelles, reflets) faisait
-  « trop IA » : **plus d'images**, tout est dessiné en SVG dans `js/modes-art.js` (styles « Cases des modes ») :
-  - **gros bouton physique** : la face colorée (`.mode-face`) posée sur sa tranche plus foncée (`::before`, `--edge`) ; sous le
-    doigt elle descend sur la tranche (`.is-down`) en **basculant du côté de l'appui** (`--tilt`), les pions se tassent, son
-    `clack` ; au lâcher elle remonte avec un rebond, l'histoire de la scène se joue (pions qui sautent) et on part 240 ms après
-    (`pressable`). Souris : la case s'incline vers le pointeur (`--mx`, `--my`, `perspective`) et la scène glisse (profondeur).
-    Couleurs fixes, texte encre `--ink` avec un relief couleur tranche : Local corail, Online menthe, TV Mode jaune ; trame de
-    points imprimée en haut à droite (`--dot`). Logo de l'accueil en Fredoka, en relief (`.home .logo`, deux `drop-shadow`).
-  - **diorama de pions** (`modeScene`, repère 170 × 170) : trois pions de jeu de société, toujours les mêmes joueurs (`CAST`),
-    ombrés comme de vraies pièces (silhouette `msil-<u>` + masque `mshade-<u>` qui assombrit le bord droit, reflets), posés
-    sur un **plateau en damier vu en perspective** (`board(cx, cy, w, t, n)`, couleurs `--b-top/--b-alt/--b-l/--b-r`).
-    Local : un plateau, un seul téléphone qui saute de pion en pion (pointillés = prochaine passe). Online : chacun sur sa
-    petite île, reliés au code du salon (lettres en tuiles). TV Mode : la télé au fond du plateau affiche le QR code, les pions
-    tiennent leur téléphone comme une manette.
-  - **Détails marrants** : pion blanc en chapeau de fête, dé et confettis sur le plateau de Local ; le téléphone vibre avant
-    d'être passé et, une fois sur trois environ, le pion blanc le garde pour lui (il le lance en l'air, le rattrape et se
-    dandine : « le pion blanc triche ») ; Online : un joueur sur son île à palmier ; TV Mode : un chat roux dort sur la télé
-    (queue qui bouge, « z »), il sursaute quand la télé s'allume ; doigt gardé appuyé : les pions trépignent (`.is-held`).
-    Hors des cases : le logo (`bouncyLogo`) fait sauter ses lettres en jouant do ré mi… quand on le touche (dégradé posé
-    sur chaque lettre), la phrase sous le logo est tirée au hasard (`TAGLINES`), la roue ⚙️ tourne, petit mot en bas
-    (`.home-foot`). Rester léger : quelques clins d'œil, pas de décor qui bouge partout.
-  - **Mouvement** : une entrée en scène au chargement (`intro` : les plateaux surgissent, les pions tombent un par un et leur
-    ombre grandit, puis les 3 histoires à la suite), puis une case à la fois toutes les 5,2 s, au survol de la souris et à
-    l'appui. Rien en animations réduites (`calm()`), pas de tour automatique en mode allégé (`html.lite`).
-    Animations : Web Animations sur les éléments SVG (`transform-box`), état gardé dans le DOM (le téléphone reste chez son pion).
-  - Tailles en **`cqh`/`cqw`** relatives à `.mode-face` (`container-type: size` : un `<button>` ne peut pas être ce repère).
-    Grand écran paysage (≥ 860 px, ordinateur, télé) : les 3 cases **côte à côte** ; la face devient portrait et
-    `@container (orientation: portrait)` met la scène en haut, le texte en bas. Case étroite (≤ 345 px) : scène plus petite.
-  Accès aux modes :
-  - **Local** → `#/local` (`js/local.js`, `LOCAL_META`) : les jeux à un seul téléphone = `LOCAL_GAMES` (`GAMES` sans les 8 jeux
-    `onlineOnly: true` : Dans sa tête, Qui suis-je, Téléphone dessiné, Menteur, La course des radeaux et La conquête (en ligne ou en
-    TV Mode), et les 2 jeux qui sont en plus `tvOnly` : Dans la foule, La Grande Course) : 50 jeux dans Local.
-  - **Online** → `#/online` : prénom, puis « Créer le salon » / « Rejoindre le salon » (code).
-  - **TV Mode** → `#/tv` : « ▶ Lancer la télé » (la télé crée le salon), « Je suis un joueur » (code), « Afficher un salon déjà créé ».
-- Les écrans `local` et `online` sont des « menus » pour `openScreen` (pas de « joué récemment », pas d'étoile favori).
+## Accueil et choix des jeux (`js/accueil.js`, 21 décembre 2026)
+- Demande de l'utilisateur : navigation « bien plus satisfaisante et fluide », « impressionnante en restant proche de la simplicité »,
+  « instinctive ». Un prototype jouable lui a été montré, il a répondu « Construire dans l'appli ». Remplace les 3 cases à pions
+  (`modes-art.js`) et l'ancien écran Local en rangées (`local.js`), tous deux supprimés. **Pas de choix Mobile / PC** : l'appareil est
+  reconnu tout seul (grand écran couché = TV Mode en premier, feuilles côte à côte, flèches, clavier).
+- **Une seule scène** (`.nv`) pour l'accueil, `#/local`, `#/online` et `#/tv` : trois grandes **feuilles** de couleur
+  (`.nv-feuille[data-m]` : Local corail, Online menthe, TV Mode jaune) empilées. Chaque feuille a une valeur `s` : 0 à l'accueil,
+  1 ouverte, -1 sortie par le bas ; un ressort ou le doigt la pousse, tout le reste en découle. On **touche** une feuille ou on la
+  **tire** vers le haut ; on tire la barre du haut vers le bas pour refermer. Tout est interruptible.
+- **`creerAccueil({ logo, boutons, bandeau, mode, etat, entree, surMode, surEtat, ouvrir })`** → `{ el, demarrer, aller, retour, etat, mode,
+  majBande, remettre, detruire }`. Les scènes : 3 personnages des joueurs (`creerPerso`, le premier = celui du téléphone).
+- **Dans une feuille** : barre (flèche, titre, **nombre de joueurs** en Local, **dé**, **loupe**), puces d'**envie** (`.nv-envies` : Tous,
+  Favoris, Récents, puis `RANGEES`), **cartes en éventail** (`.nv-rail`, défilement natif calé au milieu ; la carte du milieu est
+  droite et plus grande), **barre des modes** en bas (`.nv-dock`). Changer de mode garde le même jeu au milieu **si la personne a bougé
+  les cartes** (`f.choisi`), sinon Online s'ouvre sur sa première carte « Créer le salon ». Molette = les puces défilent.
+  - **Dé** : jamais un outil ni un des 3 derniers jeux joués. **Loupe** : tous les jeux d'un coup (`.nv-mosaique`) + recherche ; taper
+    une lettre au clavier l'ouvre. Recherche : début d'un mot du nom, de la description ou des envies ; accents ignorés sauf s'il
+    y en a un dans ce qu'on tape (« dés »). Jeu pas jouable à ce nombre → dit pourquoi, « Voir sans le nombre de joueurs ».
+  - **Nombre de joueurs** : choix fait dans les 6 dernières heures (`countChoice` de `finder.js` : 0 = « Peu importe »), sinon la
+    liste des prénoms (`autoCount`) ; seuls les jeux jouables à ce nombre sont montrés.
+- **Fiche** (`.nv-fiche`) : la carte elle-même grandit. « Jouer », les deux autres façons de jouer (« Chacun son téléphone », « Sur la
+  télé »), étoile, règles repliées ; elle se tire vers le bas. « Jouer » = la couleur du jeu inonde l'écran (`.nv-flot`) pendant que
+  le jeu se charge. **Le salon garde sa propre fiche** (`ficheVue` de `rangees.js`, `.loc-fiche`).
+- **Online** : la 1re carte crée le salon (prénom dessus) ; en haut « On t'a donné un code ? » : **on entre tout seul à la 4e lettre**
+  (`relayPrepare` déjà parti), le prénom est demandé dans une fenêtre s'il manque. **TV Mode** : grand écran = « Lancer la télé » ou
+  « Code du salon à afficher » ; téléphone = « Code affiché sur la télé ». L'ancienne page d'entrée de `room.js` (`entry`) ne sert plus
+  que pour `#/join/CODE` sans prénom et après une erreur.
+- **Historique** (tenu par `app.js`) : **une seule entrée pour les 3 feuilles** (changer de mode = `replaceState`) : un Retour ramène à
+  l'accueil. L'état garde le mode, l'envie, la carte, la vue et la fiche (`surEtat`) : Retour depuis un jeu retrouve la fiche. Retour
+  ferme dans l'ordre fiche → tous les jeux → feuille. Un **lien ouvert** (`popstate` sans état) change de page, il ne ferme pas la fiche.
+- **Bandeau de l'accueil** (`bandeau()` d'`app.js`) : une seule chose à la fois : partie à reprendre (`.resume-card`), mode sans parler
+  (`.silent-bar`), installer l'appli (`.install-card`).
+- LOCAL_GAMES = `GAMES` sans les 8 jeux `onlineOnly: true` (Dans sa tête, Qui suis-je, Téléphone dessiné, Menteur, La course des
+  radeaux, La conquête, et les 2 jeux `tvOnly` : Dans la foule, La Grande Course) : 50 jeux dans Local.
+- Animations réduites : tout est à sa place tout de suite. `html.lite` : personnages immobiles.
+- **Joués récemment** (`recent`, 8 max, enregistré par `openScreen`). Le champ `players` de chaque jeu doit rester lisible (`2-16`, `3+`,
+  `2`) : `unit/accueil.test.mjs` le vérifie. Un jeu ajouté doit être dans une envie de `RANGEES`, avoir sa `DUREE` (minutes, 60 = toute
+  la soirée, 0 = outil) et son cadre (`gen-images.mjs` refait `cadres.js`).
+- Tests : `document.querySelector('.nv').__nav()` → `{ mode, s, carte, n, vue, fiche, f, bouge }`.
+- **Pièges** : ne pas placer les cartes avant qu'elles soient mesurées (`f.pas <= 1`) ; `.nv svg { display: block }` exclut les icônes
+  `.ic` (elles sont dans le texte) ; vérifier à 320 × 568 et téléphone couché 750 × 342.
 
 ## Salon en ligne : le chef lance, les autres votent
 - Les jeux en ligne sont rangés **par envie** comme dans Local (`js/rangees.js`) : groupes « 📺 Spécial télé » (salon du TV
@@ -166,45 +170,11 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   jusqu'au bord droit) ; sur un téléphone, ces trois enveloppes sont en `display: contents` (rien ne change). Écran
   Online (`#/online`) : « Créer » et « Rejoindre » côte à côte dès 860 px (`.online-choices`).
 
-## Écran Local (`js/local.js`, `js/rangees.js`, `js/finder.js`)
-- **Barre collée en haut** (`.loc-bar`) : ←, recherche, bouton **👥** (`.loc-count` : nombre de joueurs ; feuille « On est
-  combien ? » avec « Peu importe », 2…8, 10+ et « Modifier les prénoms »), bouton rond du mode « Sans parler ». Le nombre vient
-  du choix fait dans les 6 dernières heures (`countChoice` de `finder.js` : 0 = « Peu importe », null = rien choisi), sinon de
-  la liste des prénoms (`autoCount`). Seuls les jeux jouables à ce nombre sont montrés (`fitsCount`).
-- Puis : **« 🎲 Choisis pour nous »** (`.loc-dice` : nombre → envie → 3 idées, `freshFirst` met les 3 derniers jeux joués à la
-  fin, « D'autres idées » ; nombre déjà connu = on passe à l'envie), rangées **⭐ Mes favoris** et **🕘 Joués récemment**
-  (sans répéter les favoris), **rangées par envie** (`RANGEES` de `rangees.js` : Arcade & .io, soirée, rire, bluff, réfléchir,
-  équipes, se connaître, à deux (`max: 2`), boire (si `settings.drink`), défis, vite fait (auto, `DUREE` ≤ 5), classiques,
-  outils ; à faire défiler de côté), puis « Voir les N jeux de A à Z ».
-- Chaque rangée a **« Tout voir »** (`teteRangee`) : le groupe seul en grande grille (`versGroupe` / `depuisGroupe` : les cases
-  visibles glissent à leur place, le titre monte ; Retour ou « ← Toutes les envies » revient aux rangées). Sur ordinateur
-  (souris : `@media (hover: hover) and (pointer: fine)`), **flèches transparentes** à gauche et à droite des rangées (`ligne`,
-  classes `can-prev` / `can-next` : seulement s'il reste des jeux de ce côté) ; pas de flèches au doigt.
-  **Durées estimées** `DUREE` (minutes, 60 = toute la soirée, 0 = outil).
-- **Grand écran (≥ 900 px)** : plus de colonne de 680 px (l'utilisateur : « des bords sont coupés, toute la place n'est
-  pas utilisée ») : barre et titres sur une colonne de 1 400 px au plus, **rangées d'un bord à l'autre de l'écran** (marge
-  `--pad`), cases plus grandes (largeur en `clamp`), groupe en grand en grille `auto-fill` de 240 px. Fiche du jeu sur
-  deux colonnes dès 860 px couché (image collée à gauche, le reste à droite).
-- **Fiche du jeu** (`ficheVue` de `rangees.js`, la même que dans le salon en ligne) : la case s'agrandit en fiche (View Transitions, `view-transition-name: loc-hero` ; changement instantané
-  sans l'API, en animations réduites ou en `html.lite`) : étoile favori (`.loc-star`), nom, phrase, joueurs, durée,
-  « Jouer sur ce téléphone » (`.loc-play`, ouvre l'écran du jeu), « En ligne » (crée le salon avec ce jeu), règles repliées,
-  « Dans le même esprit ». Par-dessus la liste (`.loc-fiche`, `html.loc-lock`).
-- **État gardé dans l'historique** : `ctx.saveState({ fiche, groupe })` (`openScreen` d'`app.js`, `history.replaceState`) :
-  Retour depuis un jeu retrouve la fiche (et le groupe en grand), chaque Retour suivant ferme feuille → fiche → groupe
-  (`ctx.setBack`), puis on revient à l'accueil. Pendant un Retour géré par l'écran, `saveState` ne touche pas l'historique
-  (`inBack` : sinon il écrasait l'entrée de l'accueil).
-- Recherche : chaque mot tapé = début d'un mot du nom, de la description, des catégories ou des rangées du jeu. Sans accent,
-  les accents sont ignorés ; **avec un accent, il compte** (« dés » ne doit pas trouver tous les jeux contenant « des »).
-  Aucun résultat pour ce nombre → « Voir sans le nombre de joueurs ».
-- **Joués récemment** (`recent`, 8 max, enregistré par `openScreen`). En haut de l'accueil, bandeau de reprise (voir « Partie
-  coupée »). Le champ `players` de chaque jeu doit rester lisible (`2-16`, `3+`, `2`) : `unit/accueil.test.mjs` le vérifie.
-- Un jeu ajouté doit être dans une rangée et avoir sa `DUREE` (`local/local.test.cjs` le vérifie).
-
 ## Accueil : images des jeux (style « autocollant »)
 - L'utilisateur **n'aime pas les emojis** (« ça fait trop IA ») : plus d'emojis 3D sur les cases, ni dans l'interface. Il veut
   des dessins **colorés et stylés** (les silhouettes toutes blanches étaient trop fades, certaines « ridicules » : éviter les
   visages et les dessins qu'on ne reconnaît pas en petit).
-- Chaque case (`.tile`, `caseJeu` dans `js/local.js`) : l'image `img/jeux/<id>.webp` (fond transparent, 540 × 360) = des
+- Chaque carte de l'accueil (`.nv-carte`, dessin centré et agrandi grâce à `js/cadres.js`) et chaque case du salon (`.pick-tile`) : l'image `img/jeux/<id>.webp` (fond transparent, 540 × 360) = des
   **autocollants** : chaque dessin est coloré (dégradé clair → couleur), entouré d'un **épais liseré blanc** et posé avec une ombre
   douce, sur le dégradé du jeu (`gameColors`, donc le thème). En CSS : lumière douce en haut à droite, **trame de points** qui
   s'efface vers la gauche et liseré clair (`::before`), voile sombre en bas, **nom incrusté en bas à gauche**. **Pas de description.**
@@ -235,7 +205,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   `gen-images.mjs`), poses `stand`, `walk`, `push`, `down`.
 - Silhouette pas encore copiée : récupérer le paquet `@iconify-json/game-icons` (commande en tête de `gen-images.mjs`) et relancer
   avec `ICONS_JSON=…` : le dessin manquant est copié dans `scripts/images/icons/`.
-- **Regarder le résultat** (capture d'écran de l'écran Local) avant de publier. `unit/images.test.mjs` vérifie une image par jeu.
+- **Regarder le résultat** (capture d'écran des cartes de Local) avant de publier. `unit/images.test.mjs` vérifie une image par jeu.
 - **Mise à jour légère** : `gen-sw.mjs` met dans `ASSETS` de `sw.js` l'**empreinte de chaque fichier** (`{ url: SHA-256 sur 16
   caractères }`). À l'installation d'une nouvelle version (`installApp`), un fichier dont l'empreinte n'a pas changé est
   **recopié de l'ancien cache** ; seuls les fichiers modifiés sont retéléchargés (avant : les ~5,7 Mo à chaque mise à jour).
@@ -248,12 +218,12 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 ## Mode « Sans parler » (`js/silent.js`)
 - Pour jouer à distance ou en silence. Réglage `settings.silent` (`isSilent`, `setSilent`), activable dans les Réglages et dans le
   salon (le chef : `lobby:silent` → `room.silent`, diffusé à tous et à la télé ; refusé pendant une partie ; votes et choix d'un jeu
-  caché retirés). **Petit bouton rond** `silentBtn` (accueil à côté de ⚙️, barre du haut de Local ; rose quand le mode est
-  activé, `aria-pressed`) : l'utilisateur ne trouvait pas le mode quand il n'était que dans les Réglages. Bandeau `silentBar` sur
-  l'accueil et l'écran Local (« Désactiver »). Icône du mode = **🔕 → bulle barrée** (`chat-circle-slash`) dans tous les textes du
+  caché retirés). **Petit bouton rond** `silentBtn` (accueil à côté de ⚙️ ; dans une feuille : puce « Sans parler ✕ » parmi les envies ; rose quand le mode est
+  activé, `aria-pressed`) : l'utilisateur ne trouvait pas le mode quand il n'était que dans les Réglages. Bandeau `.silent-bar` sur
+  l'accueil (« Désactiver »). Icône du mode = **🔕 → bulle barrée** (`chat-circle-slash`) dans tous les textes du
   mode ; 🤫 reste l'icône des secrets des jeux (Pendu…).
 - **12 jeux cachés** (`SILENT_HIDDEN` / `SILENT_HIDDEN_ONLINE`) dans Local (`localGames()`, favoris, joués récemment, au hasard), dans
-  le nombre de jeux de la case Local, et dans le salon (cases cachées par `updatePicker`, votes ignorés, `startGame` refuse) :
+  le bandeau de l'accueil, et dans le salon (cases cachées par `updatePicker`, votes ignorés, `startGame` refuse) :
   Sur le front, Ni oui ni non, Mime, Chapeau, Patate chaude, 3 en 5 s, Pour ou contre, Roi, Bouteille, Roue,
   Cap, Action ou vérité. Il reste 46 jeux sur 58 (38 dans Local).
 - **5 jeux adaptés** (`SILENT_ADAPTED`) : `startGame` (`room.js`) ajoute `silent` aux réglages, le jeu lit `st.silent` et le renvoie
@@ -2125,9 +2095,9 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   = un seul essai, mot refusé gardé) ; `relay/lobby-relay.test.cjs` le refait dans un vrai salon, chez l'hôte et chez un joueur.
 - `tests/online/telephone.test.cjs` : Téléphone dessiné (partie complète à 3, dessin à la souris avec les outils, plein écran,
   zoom, attente, dessin retracé, révélation gardée, réactions, image PNG de la chaîne, envois refusés, les 6 défis).
-- `tests/local/local.test.cjs` : écran Local (chaque jeu dans une rangée avec une durée, barre collée, « Tout voir » et
-  Retour, fiche, étoile → favoris, recherche, nombre de joueurs, « Choisis pour nous », Jouer puis Retour : fiche puis groupe
-  retrouvés, et le dernier Retour ramène à l'accueil ; 320 px ; flèches des rangées sur ordinateur, absentes au doigt).
+- `tests/local/local.test.cjs` : accueil et choix des jeux (feuilles tirées ou touchées, cartes, envies, dé, recherche, nombre de
+  joueurs, favoris, fiche, « Jouer » puis Retour, barre des modes, un seul Retour vers l'accueil, changements très rapides ; ordinateur au
+  clavier ; 320 × 568 et 750 × 342 : rien ne dépasse ; animations réduites).
 - `tests/local/ecrans.test.cjs` : mise en page selon l'écran (petit PC 1280 × 600 : Quiz révélé, 4 en ligne, Et si
   sans parler (texte tapé gardé), Memory, « Ton personnage » ; téléphone : pas de colonnes ; grand écran 1920 × 1000 :
   rangées de Local d'un bord à l'autre ; Online : cartes côte à côte). Une vue du simulateur `mp.cjs` seule, à la taille
@@ -2332,7 +2302,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   `lancer(page, nom)` (le chef : case → fiche → « Lancer »), `voter(page, nom)` (vote ou retire son vote, puis referme).
 - `tests/online/silent.test.cjs` : les 6 jeux en version écrite ; `tests/online/silent-tele.test.cjs` : leurs écrans télé
   (Et si, Mots interdits, Loup-garou : affichage, tout tient dans l'écran, aucun secret) ;
-  `tests/local/silent.test.cjs` : bouton rond (accueil, Local), réglage, case Local, écran Local et bandeau ; `relay/lobby-relay.test.cjs` vérifie aussi le mode
+  `tests/local/silent.test.cjs` : bouton rond, réglage, bandeau, jeux cachés de Local, puce « Sans parler » ; `relay/lobby-relay.test.cjs` vérifie aussi le mode
   sans parler dans un vrai salon (le chef l'active, les cases des jeux cachés disparaissent, Undercover passe à l'écrit).
 - `tests/` est exclu du service worker (`SKIP` dans `scripts/gen-sw.mjs`).
 

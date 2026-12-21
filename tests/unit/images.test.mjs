@@ -59,6 +59,10 @@ const { EMOJI, PREMIERES } = await import('../../js/icons-emoji.js');
 const ICONS = { ...PREMIERES, ...(await import('../../js/icons-data.js')).ICONS };
 const noIcon = Object.entries(EMOJI).filter(([, v]) => !ICONS[v.split('#')[0]]).map(([k]) => k);
 check(!noIcon.length && Object.keys(EMOJI).length > 300, `icônes de l'interface : ${Object.keys(EMOJI).length} emojis remplacés, chacun a son dessin`, noIcon);
-// Les 3 cases de l'accueil : scènes dessinées en SVG (js/modes-art.js), titres en Fredoka : la police et sa licence.
+// Place du dessin dans chaque image (js/cadres.js, généré par scripts/gen-cadres.py) : l'accueil centre et agrandit le jeu avec.
+const { CADRES } = await import('../../js/cadres.js');
+const sansCadre = GAMES.filter((g) => { const c = CADRES[g.id]; return !c || c[0] < 0 || c[1] < 0 || c[2] < 100 || c[3] < 80 || c[0] + c[2] > 540 || c[1] + c[3] > 360; }).map((g) => g.id);
+check(!sansCadre.length && Object.keys(CADRES).length === GAMES.length, 'chaque jeu a son cadre (js/cadres.js), aucun en trop', sansCadre);
+// Titres de l'accueil en Fredoka : la police et sa licence.
 check(['fonts/fredoka-700.woff2', 'fonts/fredoka-600.woff2', 'fonts/OFL.txt'].every((f) => existsSync(new URL(f, ROOT))), 'police Fredoka (titres des modes) et sa licence OFL présentes');
 done();

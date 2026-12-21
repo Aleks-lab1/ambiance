@@ -717,6 +717,7 @@ export function creerPerso({ perso = null, couleur = null, saut = true, toucher 
     },
     sauter,
     triste: triste_,
+    cligner() { if (anime && !dort && clin <= 0) { clin = 0.12; reveiller(); } }, // un clignement (utile en mode repos, sans animation continue)
     dormir(oui) {
       if (dort === !!oui) return;
       dort = !!oui;

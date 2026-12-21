@@ -1,15 +1,16 @@
 // Point d'entrée : accueil, navigation, réglages, installation PWA.
 import { h, mount, modal, toast, toggleRow, confirmBox, keepAwake, setText } from './ui.js';
 import { settings, saveSettings, get, set, resetSeen } from './store.js';
-import { GAMES, LOCAL_GAMES, gameById } from './games/index.js';
+import { GAMES, gameById } from './games/index.js';
 import { isSilent, setSilent, hiddenWhenSilent } from './silent.js';
 import { ensureAdult } from './common.js';
 import { isFav, toggleFav } from './favorites.js';
 import { sfx, buzz } from './sfx.js';
 import { THEMES, THEME_CATS, themeById, applyTheme, setTheme, themeSwatch, gameColors } from './themes.js';
 import { pushRecent } from './finder.js';
-import { loadHost, clearHost, loadSeat, clearSeat, resumeText } from './online/save.js';
-import { modeScene, pressable, calm } from './modes-art.js';
+import { loadHost, clearHost, loadSeat, clearSeat, resumeText, hebergeEncore } from './online/save.js';
+import { creerAccueil, MODES } from './accueil.js';
+import { calm } from './rangees.js';
 import { loadCss } from './css.js';
 import { rangeeSouris } from './online/souris.js';
 
@@ -60,12 +61,16 @@ let navToken = 0;
 let bypassGuard = false;
 let inBack = false; // vrai pendant que l'écran gère la touche Retour (voir saveState)
 
+// Accueil et choix des jeux (js/accueil.js) : une seule scène pour l'accueil, #/local, #/online et #/tv.
+let accueil = null;
+
 function teardown() {
   if (current?.cleanup) { try { current.cleanup(); } catch (e) { console.error(e); } }
   current = null;
   keepAwake(false);
   document.body.classList.remove('in-game');
 }
+function quitterAccueil() { if (accueil) { accueil.detruire(); accueil = null; } }
 
 function urlFor(id, opts) {
   if (id === 'local') return '#/local';
@@ -78,9 +83,34 @@ function urlFor(id, opts) {
   return '#/' + id + (opts?.online ? '/online' : '');
 }
 
+/** Feuille de l'accueil qui montre cet écran (« local », « online », « tv »), ou null : c'est un jeu, un salon, une autre page. */
+function feuilleDe(id, opts) {
+  if (id === 'local') return 'local';
+  if (id !== 'online' || opts.join || opts.create || opts.resume || opts.lancer || typeof opts.tv === 'string') return null;
+  const m = opts.tv ? 'tv' : 'online';
+  return hebergeEncore(m === 'tv') ? null : m; // page de l'hôte rechargée : la partie reprend toute seule (js/online/room.js)
+}
+const versFeuille = (m) => (m === 'tv' ? ['online', { tv: true }] : [m, {}]);
+
+/** Ouvre une feuille de l'accueil : celle qui est là s'anime, sinon l'accueil est refait avec cette feuille ouverte. */
+function ouvrirFeuille(m, opts, push, surAccueil) {
+  teardown();
+  ++navToken;
+  const [id, base] = versFeuille(m);
+  const { join, joinPrompt, parAccueil, ...reste } = opts;
+  const o = { ...reste, ...base, ...(joinPrompt ? { code: true } : {}), ...(parAccueil || surAccueil ? { parAccueil: true } : {}) };
+  const state = { screen: id, opts: o }, url = urlFor(id, o);
+  if (push) history.pushState(state, '', url);
+  document.title = `${MODES[m].nom} — Ambiance`;
+  current = { cleanup: null, guard: null, state, url, back: () => !!accueil && accueil.retour(), feuille: m };
+  if (accueil) { if (accueil.mode() !== m) { accueil.aller(m, { muet: true }); accueil.remettre(o); } } else monterAccueil(m, o, push ? null : 'retour');
+}
+
 async function openScreen(id, opts = {}, push = true) {
-  const menu = id === 'online' || id === 'local' || id === 'radeau' || id === 'manette' || id === 'perso'; // écrans de mode (et les pages du radeau, du personnage), pas des jeux
-  const meta = id === 'online' ? ONLINE_META : id === 'local' ? LOCAL_META : id === 'radeau' ? RADEAU_META : id === 'manette' ? MANETTE_META : id === 'perso' ? PERSO_META : gameById(id);
+  const feuille = feuilleDe(id, opts);
+  if (feuille) { ouvrirFeuille(feuille, opts, push); return; }
+  const menu = id === 'online' || id === 'radeau' || id === 'manette' || id === 'perso'; // écrans de mode (et les pages du radeau, du personnage), pas des jeux
+  const meta = id === 'online' ? ONLINE_META : id === 'radeau' ? RADEAU_META : id === 'manette' ? MANETTE_META : id === 'perso' ? PERSO_META : gameById(id);
   if (!meta) { renderHome(); return; }
   if (!menu) pushRecent(id);
   teardown();
@@ -90,9 +120,10 @@ async function openScreen(id, opts = {}, push = true) {
   const token = ++navToken;
   const gc = gameColors(id, meta.colors);
   const root = h('div', { class: 'screen game-screen', style: { '--g1': gc[0], '--g2': gc[1] } });
+  quitterAccueil();
   mount(root);
   document.title = `${meta.name} — Ambiance`;
-  if (id !== 'local') document.body.classList.add('in-game');
+  document.body.classList.add('in-game');
   // Feuilles de style de l'écran (js/css.js) : chargées en même temps que son code.
   const css = loadCss('jeux', ...(id === 'radeau' || id === 'manette' ? ['radeau'] : id === 'online' || opts.online ? ['tele'] : []));
   let mod;
@@ -109,7 +140,7 @@ async function openScreen(id, opts = {}, push = true) {
     setGuard: (msg) => { if (current) current.guard = msg; },
     // Touche Retour (télécommande, historique) : fn() → true si l'écran l'a gérée (on reste sur la page).
     setBack: (fn) => { if (current) current.back = fn; },
-    // État de l'écran gardé dans l'historique (ex. fiche ouverte dans Local) : retrouvé en revenant sur cette page.
+    // État de l'écran gardé dans l'historique : retrouvé en revenant sur cette page.
     saveState: (o) => {
       if (!current || current.state.screen !== id) return;
       current.state = { screen: id, opts: o };
@@ -121,7 +152,7 @@ async function openScreen(id, opts = {}, push = true) {
     open: (gid, o) => openScreen(gid, o, true),
     favButton: menu ? null : () => starButton(meta, 'icon-btn fav-top'),
   };
-  if (id !== 'local') keepAwake(true);
+  keepAwake(true);
   try {
     current.cleanup = mod.start(ctx) || null;
   } catch (e) {
@@ -137,13 +168,14 @@ function goHome() {
 
 window.addEventListener('popstate', async (e) => {
   let st = e.state;
+  const lien = !st; // nouvelle adresse (lien ouvert), pas la touche Retour : elle ne referme pas une fiche, elle change de page
   if (!st) {
     // Navigation par changement d'ancre (lien #/jeu ouvert alors que l'appli tourne déjà).
     const t = parseHash();
     st = t ? { screen: t.id, opts: t.opts } : { screen: 'home' };
     history.replaceState(st, '', location.href);
   }
-  if (current && current.back && !bypassGuard) {
+  if (current && current.back && !bypassGuard && !lien) {
     inBack = true;
     let gere = false;
     try { gere = current.back(); } finally { inBack = false; }
@@ -157,7 +189,7 @@ window.addEventListener('popstate', async (e) => {
     return;
   }
   bypassGuard = false;
-  if (st.screen === 'home') { teardown(); renderHome(); }
+  if (st.screen === 'home') { teardown(); if (accueil) { ++navToken; accueil.aller(null, { muet: true }); document.title = TITRE; } else renderHome(); }
   else openScreen(st.screen, st.opts || {}, false);
 });
 
@@ -192,22 +224,11 @@ let deferredInstall = null;
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
-// ---------------- Local : les jeux sur un seul téléphone (#/local, js/local.js) ----------------
-const LOCAL_META = {
-  id: 'local', name: 'Local', emoji: '📱', colors: ['#ff7a59', '#ff4d8d'],
-  load: () => import('./local.js').then((m) => ({ start: (ctx) => m.start(ctx, { silentBtn, silentBar, openSettings }) })),
-};
 // Mode « Sans parler » : les jeux où il faut parler sont cachés.
 const shown = (g) => !isSilent() || !hiddenWhenSilent(g.id);
-const localGames = () => LOCAL_GAMES.filter(shown);
 
-// ---------------- Accueil : 3 grandes cases Local / Online / TV Mode ----------------
-const MODES = [
-  // sub : les deux lignes du sous-titre (retour à la ligne voulu).
-  { id: 'local', name: 'Local', sub: ['Un seul téléphone', 'qu\'on se passe'], more: () => `${localGames().length} jeux`, go: () => openScreen('local') },
-  { id: 'online', name: 'Online', sub: ['Chacun joue sur', 'son téléphone'], more: 'Créer ou rejoindre un salon', go: () => openScreen('online') },
-  { id: 'tv', name: 'TV Mode', sub: ['La télé affiche,', 'les téléphones jouent'], more: 'On scanne le QR code', go: () => openScreen('online', { tv: true }) },
-];
+// ---------------- Accueil : 3 feuilles Local / Online / TV Mode (js/accueil.js) ----------------
+const TITRE = 'Ambiance — jeux de soirée';
 
 // Phrase sous le logo : une au hasard à chaque retour sur l'accueil.
 const TAGLINES = [
@@ -215,7 +236,6 @@ const TAGLINES = [
   (n) => `${n} jeux, zéro excuse pour s'ennuyer`,
   (n) => `${n} jeux et pas une seule règle de 40 pages`,
   () => 'Attention : fous rires possibles',
-  () => 'Le pion blanc triche, tout le monde le sait',
   () => 'Testé sur des amis. Ils sont encore amis.',
   () => 'Ce soir, quelqu\'un va tricher. Sûrement toi.',
 ];
@@ -254,93 +274,70 @@ function bouncyLogo() {
   return logo;
 }
 
-function renderHome() {
-  document.title = 'Ambiance — jeux de soirée';
+/** Ce qu'il y a à dire sous le titre, une seule chose à la fois : partie à reprendre, mode sans parler, installation. */
+function bandeau() {
+  const saved = loadHost();
+  const seat = !saved && loadSeat();
+  const redessiner = () => { if (accueil) accueil.majBande(); };
+  const carte = (cls, titre, texte, bouton, go, oublier, label) => h('div', { class: 'nv-carte-bande ' + cls },
+    h('div', { class: 'txt' }, h('b', null, titre), h('small', null, texte)),
+    bouton ? h('button', { class: 'go', onclick: () => { sfx.unlock(); go(); } }, bouton) : null,
+    oublier ? h('button', { class: 'oublier', 'aria-label': label, onclick: () => { oublier(); redessiner(); } }, '×') : null);
   // Partie en ligne coupée (appli fermée, téléphone verrouillé…) : on propose de la reprendre.
-  const resumeSlot = h('div');
-  function renderResume() {
-    const saved = loadHost();
-    const seat = !saved && loadSeat();
-    const forget = (fn) => () => { fn(); renderResume(); };
-    const card = (emo, title, sub, label, go, clear) => h('div', { class: 'panel resume-card' },
-      h('span', { class: 'emo' }, emo),
-      h('div', { class: 'txt' }, h('b', null, title), h('p', { class: 'muted small' }, sub)),
-      h('button', { class: 'icon-btn', 'aria-label': 'Oublier cette partie', onclick: forget(clear) }, '×'),
-      h('button', { class: 'btn btn-primary go', onclick: () => { sfx.unlock(); go(); } }, label));
-    if (saved) {
-      resumeSlot.replaceChildren(card('🔁', `Ta partie ${saved.code} n'est pas finie`, resumeText(saved), '▶ Reprendre la partie',
-        () => openScreen('online', { resume: true }), clearHost));
-    } else if (seat) {
-      resumeSlot.replaceChildren(card('🔌', `Tu étais dans la partie ${seat.code}`, 'Reviens : tu retrouveras ta place et tes points.', '▶ Revenir dans la partie',
-        () => openScreen('online', { join: seat.code }), clearSeat));
-    } else resumeSlot.replaceChildren();
+  if (saved) return carte('resume-card', `Ta partie ${saved.code} n'est pas finie`, resumeText(saved), 'Reprendre', () => openScreen('online', { resume: true }), clearHost, 'Oublier cette partie');
+  if (seat) return carte('resume-card', `Tu étais dans la partie ${seat.code}`, 'Tu retrouveras ta place et tes points.', 'Revenir', () => openScreen('online', { join: seat.code }), clearSeat, 'Oublier cette partie');
+  if (isSilent()) return carte('silent-bar', 'Mode sans parler', `${GAMES.filter(shown).length} jeux, tout se fait par écrit`, 'Désactiver', () => { setSilent(false); toast('Mode sans parler désactivé'); renderHome(null); });
+  if (isStandalone() || get('installDismissed', false)) return null;
+  const masquer = () => set('installDismissed', true);
+  if (deferredInstall) {
+    return carte('install-card', 'Installer Ambiance', 'En plein écran, même hors ligne', 'Installer',
+      async () => { deferredInstall.prompt(); await deferredInstall.userChoice.catch(() => {}); deferredInstall = null; redessiner(); }, masquer, 'Masquer');
   }
-  renderResume();
-  const installSlot = h('div');
-  function renderInstall() {
-    installSlot.replaceChildren();
-    if (isStandalone() || get('installDismissed', false)) return;
-    if (deferredInstall) {
-      installSlot.append(h('div', { class: 'panel install-card' },
-        h('span', { class: 'emo' }, '📲'),
-        h('div', { class: 'grow' }, h('b', null, 'Installer Ambiance'), h('p', { class: 'muted small' }, 'Sur l\'écran d\'accueil, en plein écran et même hors ligne.')),
-        h('button', { class: 'btn btn-primary btn-sm', onclick: async () => { deferredInstall.prompt(); await deferredInstall.userChoice.catch(() => {}); deferredInstall = null; renderInstall(); } }, 'Installer'),
-        h('button', { class: 'icon-btn', 'aria-label': 'Masquer', onclick: () => { set('installDismissed', true); renderInstall(); } }, '×')));
-    } else if (isIOS) {
-      installSlot.append(h('div', { class: 'panel install-card' },
-        h('span', { class: 'emo' }, '📲'),
-        h('div', { class: 'grow' }, h('b', null, 'Installer sur iPhone'), h('p', { class: 'muted small' }, 'Touche « Partager » ⬆️ puis « Sur l\'écran d\'accueil ».')),
-        h('button', { class: 'icon-btn', 'aria-label': 'Masquer', onclick: () => { set('installDismissed', true); renderInstall(); } }, '×')));
-    }
-  }
-  renderInstall();
-  homeInstallRefresh = renderInstall;
-  // Les 3 cases : gros boutons qui s'enfoncent, avec leur petite scène de pions (js/modes-art.js).
-  const scenes = [];
-  const cards = MODES.map((m) => {
-    const scene = modeScene(m.id);
-    scenes.push(scene);
-    const card = h('button', { class: 'mode-card mode-' + m.id },
-      h('span', { class: 'mode-face' },
-        h('span', { class: 'mode-txt' },
-          h('b', { class: 'mode-name' }, m.name),
-          h('span', { class: 'mode-sub' }, m.sub[0], h('br'), m.sub[1]),
-          h('span', { class: 'mode-more' }, typeof m.more === 'function' ? m.more() : m.more)),
-        scene.el));
-    pressable(card, {
-      play: scene.play,
-      onDown: () => { sfx.unlock(); sfx.clack(.5); buzz(12); },
-      onGo: () => { sfx.pop(); m.go(); },
-    });
-    return card;
-  });
-  const screen = h('div', { class: 'screen home' },
-    h('div', { class: 'home-head' },
-      h('div', null, bouncyLogo(), h('div', { class: 'tagline' }, TAGLINES[Math.floor(Math.random() * TAGLINES.length)](GAMES.length))),
-      h('div', { class: 'head-btns' },
-        persoBtn(),
-        silentBtn(renderHome),
-        h('button', { class: 'icon-btn gear-btn', 'aria-label': 'Réglages', onclick: openSettings }, '⚙️'))),
-    resumeSlot,
-    silentBar(renderHome),
-    h('div', { class: 'modes' }, cards),
-    installSlot,
-    h('p', { class: 'home-foot' }, 'Aucun pion n\'a été maltraité pendant la fabrication de cette appli.'),
-  );
-  mount(screen);
-  // Une seule mise en scène au chargement (les plateaux surgissent, les pions tombent, puis les histoires se suivent), puis de temps en temps une case rejoue la
-  // sienne pour donner envie, une à la fois. Rien en animations réduites ni en mode allégé.
-  if (calm()) return;
-  scenes.forEach((s, i) => { s.intro(260 + i * 150); setTimeout(() => s.play(), 1350 + i * 280); });
-  if (document.documentElement.classList.contains('lite')) return;
-  let k = 0;
-  const idle = setInterval(() => {
-    if (!screen.isConnected) { clearInterval(idle); return; }
-    if (!document.hidden) scenes[k++ % scenes.length].play();
-  }, 5200);
+  if (isIOS) return carte('install-card', 'Installer sur iPhone', 'Partager, puis « Sur l\'écran d\'accueil »', null, null, masquer, 'Masquer');
+  return null;
 }
 
-let homeInstallRefresh = null;
+/** Construit l'accueil dans la page, avec la feuille `mode` déjà ouverte (null : les trois feuilles). */
+function monterAccueil(mode, etat, entree) {
+  quitterAccueil();
+  accueil = creerAccueil({
+    logo: h('div', { class: 'nv-logo' }, bouncyLogo(), h('div', { class: 'tagline' }, TAGLINES[Math.floor(Math.random() * TAGLINES.length)](GAMES.length))),
+    boutons: [persoBtn(), silentBtn(() => renderHome(null)), h('button', { class: 'icon-btn gear-btn', 'aria-label': 'Réglages', title: 'Réglages', onclick: openSettings }, '⚙️')],
+    bandeau, mode, etat, entree,
+    ouvrir: (id, opts) => openScreen(id, opts, true),
+    // La personne a changé de feuille (doigt, bouton, clavier) : l'historique suit. Une seule page d'historique pour les
+    // trois feuilles : la touche Retour ramène toujours à l'accueil.
+    surMode: (m) => {
+      if (!m) {
+        if (current?.state.opts.parAccueil) { bypassGuard = true; history.back(); return; }
+        teardown(); ++navToken; history.replaceState({ screen: 'home' }, '', location.pathname + location.search); document.title = TITRE;
+        return;
+      }
+      const etaitOuverte = !!current?.feuille, par = !etaitOuverte || !!current.state.opts.parAccueil;
+      const [id, o] = versFeuille(m);
+      ouvrirFeuille(m, o, !etaitOuverte, par);
+      if (etaitOuverte) history.replaceState(current.state, '', current.url);
+      else current.state.opts.parAccueil = true;
+    },
+    surEtat: (e) => {
+      if (!current?.feuille) return;
+      const [, o] = versFeuille(current.feuille);
+      current.state = { ...current.state, opts: { ...o, ...e, ...(current.state.opts.parAccueil ? { parAccueil: true } : {}) } };
+      if (inBack) return; // Retour en cours : popstate remet cette page juste après
+      try { history.replaceState(current.state, '', current.url); } catch { /* */ }
+    },
+  });
+  mount(accueil.el);
+  accueil.demarrer();
+}
+
+/** L'accueil (entree : 'debut' = les feuilles arrivent, null = redessiné sur place, avec la même feuille ouverte). */
+function renderHome(entree = 'debut') {
+  if (current && !current.feuille) return; // un jeu est ouvert
+  const mode = accueil ? accueil.mode() : null, etat = accueil ? accueil.etat() : {};
+  if (!mode) document.title = TITRE;
+  monterAccueil(mode, etat, entree);
+}
 
 /** Petit bouton rond avec la tête du personnage du joueur (accueil) : ouvre l'écran « Ton personnage ». */
 function persoBtn() {
@@ -353,7 +350,7 @@ function persoBtn() {
   return btn;
 }
 
-/** Petit bouton rond 🔕 (bulle barrée) (accueil à côté de ⚙️, écran Local) : active ou coupe le mode « Sans parler » d'un geste, puis redessine l'écran. */
+/** Petit bouton rond 🔕 (bulle barrée) (accueil, à côté de ⚙️) : active ou coupe le mode « Sans parler » d'un geste, puis redessine l'écran. */
 function silentBtn(redraw) {
   const on = isSilent();
   return h('button', {
@@ -365,16 +362,6 @@ function silentBtn(redraw) {
       redraw();
     },
   }, '🔕');
-}
-
-/** Bandeau (accueil, écran Local) quand le mode « Sans parler » est activé ; « Désactiver » puis redessine l'écran. */
-function silentBar(redraw) {
-  if (!isSilent()) return null;
-  return h('div', { class: 'silent-bar' },
-    h('span', { class: 'emo' }, '🔕'),
-    h('span', { class: 'grow' }, h('b', null, 'Mode sans parler'),
-      h('span', { class: 'muted small', style: { display: 'block' } }, `${GAMES.filter(shown).length} jeux · tout se fait par écrit`)),
-    h('button', { class: 'chip', onclick: () => { setSilent(false); toast('Mode sans parler désactivé'); redraw(); } }, 'Désactiver'));
 }
 
 // ---------------- Thèmes ----------------
@@ -462,16 +449,14 @@ async function openSettings() {
     const { ouvrirStats } = await import('./stats-ecran.js');
     await ouvrirStats();
     openSettings();
-  } else if (!current) renderHome();
-  // Mode « Sans parler » ou gorgées changés depuis l'écran Local : la liste des jeux change.
-  else if (current.state.screen === 'local' && (isSilent() !== wasSilent || settings.drink !== wasDrink)) openScreen('local', {}, false);
+  } else if (isSilent() !== wasSilent || settings.drink !== wasDrink) renderHome(null); // la liste des jeux change
 }
 
 // ---------------- PWA ----------------
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredInstall = e;
-  homeInstallRefresh && !current && homeInstallRefresh();
+  if (accueil) accueil.majBande();
 });
 window.addEventListener('appinstalled', () => { deferredInstall = null; toast('Ambiance est installée 🎉'); });
 
@@ -504,12 +489,14 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 // ---------------- Démarrage ----------------
 applyTheme();
 // Changement de thème depuis les réglages : l'accueil se recolore aussitôt.
-document.addEventListener('theme-changed', () => { if (!current && document.querySelector('.home')) renderHome(); });
+document.addEventListener('theme-changed', () => { if (accueil) renderHome(null); });
 document.addEventListener('pointerdown', () => sfx.unlock(), { once: true });
 const target = parseHash();
 history.replaceState({ screen: 'home' }, '', location.pathname + location.search);
-renderHome();
-if (target) openScreen(target.id, target.opts, true);
+if (target) {
+  if (feuilleDe(target.id, target.opts)) target.opts.parAccueil = true; // l'accueil est juste avant dans l'historique
+  openScreen(target.id, target.opts, true);
+} else renderHome();
 // Styles des autres écrans (Local, jeux, salon) : chargés juste après le premier affichage de l'accueil, sans le retarder.
 requestAnimationFrame(() => setTimeout(() => loadCss('jeux'), 0));
 

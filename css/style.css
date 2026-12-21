@@ -254,134 +254,189 @@ details.panel[open] summary { margin-bottom: 10px; }
 .badge.new { background: #fff; color: #e0245e; }
 .badge { font-size: 11px; font-weight: 800; background: rgba(0, 0, 0, .2); padding: 3px 7px; border-radius: 999px; backdrop-filter: blur(4px); }
 .section-title { font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
-/* ---------- Accueil : les 3 cases des modes (js/modes-art.js) ---------- */
 @font-face { font-family: 'Fredoka'; src: url('../fonts/fredoka-700.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: swap; }
 @font-face { font-family: 'Fredoka'; src: url('../fonts/fredoka-600.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: swap; }
-.screen.home { min-height: 100vh; min-height: 100dvh; }
-/* Logo de l'accueil en relief, comme les cases (le dégradé suit le thème). */
-.home .logo { font-family: 'Fredoka', var(--font, ui-rounded, system-ui, sans-serif); font-weight: 700; font-size: 40px; line-height: 1.05; letter-spacing: -.01em; filter: drop-shadow(0 2px 0 rgba(28, 8, 64, .5)) drop-shadow(0 2px 0 rgba(28, 8, 64, .5)); }
-.modes { flex: 1; display: flex; flex-direction: column; gap: 16px; min-height: min(640px, calc(100dvh - 150px)); }
-/* Une case = un gros bouton : la face colorée posée sur sa tranche plus foncée. Sous le doigt, la face descend
-   sur la tranche en basculant un peu du côté de l'appui (--tilt) et les pions se tassent ; au lâcher, elle remonte
-   avec un petit rebond. Couleurs fixes (pas de thème). */
-.mode-card {
-  --ink: #26114f; --edge-h: 8px; --lift: 0px; --rot: 0deg; --mx: 0; --my: 0;
-  position: relative; flex: 1; min-height: 156px; border: 0; padding: 0; background: none; border-radius: 28px;
-  text-align: left; color: var(--ink); font-family: 'Fredoka', var(--font, ui-rounded, system-ui, sans-serif);
-  touch-action: manipulation; animation: modeIn .6s cubic-bezier(.2, .9, .3, 1.25) backwards;
+/* ---------- Accueil et choix des jeux (js/accueil.js) ----------
+   Trois feuilles de couleur empilées ; js/accueil.js calcule toutes les places (transform). Couleurs fixes (pas de thème) :
+   seuls le fond derrière les feuilles et le haut de l'accueil suivent le thème. */
+html.nv-actif:has(.nv), html.nv-actif:has(.nv) body { overflow: hidden; overscroll-behavior: none; }
+.nv {
+  --encre: #26114f; --gauche: env(safe-area-inset-left, 0px);
+  position: fixed; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none;
+  font-family: 'Fredoka', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif; font-weight: 600; line-height: 1.4;
 }
-.mode-card:nth-child(2) { animation-delay: .07s; }
-.mode-card:nth-child(3) { animation-delay: .14s; }
-.mode-card::before {
-  content: ''; position: absolute; inset: var(--edge-h) 0 0; border-radius: inherit; background: var(--edge);
-  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .12), 0 16px 24px -12px rgba(30, 10, 80, .55); transition: box-shadow .12s ease-out;
+.nv button, .nv input { font: inherit; }
+.nv p, .nv h3, .nv-salon-in b { text-wrap: balance; }
+.nv button { border: 0; background: none; padding: 0; cursor: pointer; color: inherit; touch-action: manipulation; }
+.nv svg:not(.ic) { display: block; }
+.nv :focus-visible { outline: 3px solid var(--encre); outline-offset: 3px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* Haut de l'accueil */
+.nv-haut.home-head { min-height: calc(76px + var(--st)); padding: var(--st) max(16px, env(safe-area-inset-right, 0px)) 0 max(20px, var(--gauche)); }
+.nv .logo { font-family: inherit; font-weight: 700; font-size: 36px; line-height: 1.05; letter-spacing: -.01em; }
+.nv .logo-wave span { background: none; color: var(--text); }
+.nv .tagline { display: none; margin: 0; font-weight: 600; font-size: 15px; }
+.nv .icon-btn { width: 46px; height: 46px; border-radius: 50%; background: rgba(255, 255, 255, .15); display: grid; place-items: center; color: var(--text); }
+.nv .perso-btn { background: #fff; }
+.nv .silent-btn.on { background: var(--accent); color: #fff; }
+.nv-haut :focus-visible, .nv-bande :focus-visible { outline-color: var(--text); }
+/* Une seule chose à dire sous le titre : partie à reprendre, mode sans parler, installation. */
+.nv-bande { padding: 0 max(14px, env(safe-area-inset-right, 0px)) 12px max(14px, var(--gauche)); display: grid; justify-items: center; }
+.nv-bande:empty { display: none; }
+.nv-carte-bande { width: 100%; max-width: 620px; display: flex; align-items: center; gap: 8px; min-height: 60px; padding: 8px 8px 8px 18px; border-radius: 22px; background: #fff; color: var(--encre); }
+.nv-carte-bande .txt { flex: 1; min-width: 0; line-height: 1.2; }
+.nv-carte-bande b, .nv-carte-bande small { display: block; }
+.nv-carte-bande small { font-size: 13px; color: #26114fbf; }
+.nv .nv-carte-bande .go { flex: none; min-height: 44px; padding: 0 16px; border-radius: 99px; background: var(--encre); color: #fff; }
+.nv .nv-carte-bande .oublier { flex: none; width: 40px; height: 44px; font-size: 24px; line-height: 1; }
+
+/* Les trois feuilles */
+.nv-feuille { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: var(--c); color: var(--encre); border-radius: 34px 34px 0 0; will-change: transform; overflow: hidden; contain: layout paint style; }
+.nv-feuille::before { content: ''; position: absolute; inset: 0 0 auto; height: 34px; border-radius: inherit; box-shadow: inset 0 5px 0 rgba(255, 255, 255, .35); opacity: var(--lu, 1); pointer-events: none; }
+.nv-feuille[data-m=local] { --c: #ff7a61; --t: #d44f38; } .nv-feuille[data-m=online] { --c: #2fd4b6; --t: #159a82; } .nv-feuille[data-m=tv] { --c: #ffc933; --t: #d79a00; }
+.nv .nv-ouvre { position: absolute; left: 0; top: 0; z-index: 6; touch-action: none; border-radius: 34px; outline-offset: -10px; }
+.ouverte .nv-ouvre { display: none; }
+.nv .nv-titre, .nv .nv-fiche h2, .nv .nv-tele h3 { text-shadow: none; } /* pas le halo du thème Néon : l'encre se lit mal */
+.nv-titre { position: absolute; left: 0; top: 0; margin: 0; font-weight: 700; line-height: 1; white-space: nowrap; transform-origin: 0 0; will-change: transform; z-index: 4; pointer-events: none; }
+.nv-phrase { position: absolute; margin: 0; line-height: 1.25; pointer-events: none; }
+.nv-scene { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; pointer-events: none; }
+.nv-scene > svg { overflow: visible; width: 100%; height: 100%; }
+.nv-pj { transform-box: fill-box; transform-origin: 50% 100%; }
+
+/* Barre du haut d'une feuille ouverte (on la tire vers le bas pour refermer) */
+.nv-barre { position: absolute; inset: 0 0 auto; height: calc(64px + var(--st)); display: flex; align-items: center; gap: 8px; padding: var(--st) max(14px, env(safe-area-inset-right, 0px)) 0 max(14px, var(--gauche)); z-index: 5; touch-action: none; cursor: grab; }
+.nv-barre i { flex: 1; }
+.nv .nv-rond, .nv .nv-nb { height: 46px; border-radius: 99px; background: rgba(255, 255, 255, .55); flex: none; transition: background .15s; }
+.nv .nv-rond { width: 46px; display: grid; place-items: center; }
+.nv-rond svg { width: 24px; height: 24px; }
+.nv .nv-nb { display: flex; align-items: center; gap: 7px; padding: 0 15px 0 12px; font-size: 18px; }
+.nv-nb svg { width: 23px; height: 23px; }
+.nv .nv-grille[aria-pressed=true] { background: var(--encre); color: #fff; }
+.nv-rond:active, .nv-nb:active, .nv .icon-btn:active { transform: scale(.9); }
+.nv-poignee { position: absolute; left: 50%; top: calc(6px + var(--st)); width: 44px; height: 5px; margin-left: -22px; border-radius: 9px; background: rgba(38, 17, 79, .25); }
+.nv-dedans { position: absolute; left: 0; right: 0; top: calc(64px + var(--st)); display: flex; flex-direction: column; }
+.nv-envies { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 4px 16px 6px; flex: none; position: relative; z-index: 3; }
+.nv-envies::-webkit-scrollbar { display: none; }
+.nv .nv-envies button { flex: none; min-height: 44px; padding: 0 17px; border-radius: 99px; background: rgba(255, 255, 255, .45); transition: background .15s, color .15s; }
+.nv .nv-envies button[aria-pressed=true] { background: var(--encre); color: #fff; }
+.nv .nv-envies .nv-muet { background: #fff; display: flex; align-items: center; gap: 6px; padding-right: 12px; }
+.nv-muet svg { width: 18px; height: 18px; }
+
+/* Code du salon */
+.nv-entrer { flex: none; margin: 2px 16px 8px; display: flex; align-items: center; gap: 12px; background: #fff; border-radius: 20px; padding: 6px 6px 6px 18px; position: relative; z-index: 3; }
+.nv-dedans > .nv-entrer { width: calc(100% - 32px); max-width: 520px; align-self: center; }
+.nv-entrer span { flex: 1; line-height: 1.15; }
+.nv input { border: 0; color: var(--encre); user-select: text; -webkit-user-select: text; }
+.nv .nv-code { width: 150px; height: 46px; border-radius: 15px; background: #d9f7f0; text-align: center; font-weight: 700; font-size: 22px; letter-spacing: .26em; padding: 0 0 0 .26em; text-transform: uppercase; }
+.nv input::placeholder { color: rgba(38, 17, 79, .5); opacity: 1; }
+.nv .nv-champ { width: 100%; height: 50px; border-radius: 17px; background: #f0ebfa; padding: 0 16px; font-size: 18px; -webkit-appearance: none; appearance: none; }
+
+/* L'éventail de cartes */
+.nv-zone { flex: 1; position: relative; min-height: 0; }
+.nv-rail { position: absolute; inset: 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; display: flex; align-items: flex-start; gap: 16px; }
+.nv-rail::-webkit-scrollbar { display: none; }
+.nv-rail.libre { scroll-snap-type: none; }
+.nv-carte { flex: none; scroll-snap-align: center; position: relative; }
+.nv .nv-pli { display: block; width: 100%; height: 100%; background: #fff; border-radius: 30px; box-shadow: 0 7px 0 rgba(38, 17, 79, .18); text-align: left; position: relative; will-change: transform; transform-origin: 50% 110%; }
+.nv-pli > .nv-vit { position: absolute; left: 9px; right: 9px; top: 9px; bottom: 98px; border-radius: 22px; }
+.nv-pli > b { position: absolute; left: 20px; right: 16px; bottom: 44px; height: 46px; display: flex; align-items: center; font-weight: 700; font-size: 26px; line-height: 1; }
+.nv-pli > b.long { font-size: 21px; }
+.nv-pli > small { position: absolute; left: 20px; bottom: 19px; font-size: 15px; line-height: 1.2; color: rgba(38, 17, 79, .75); }
+/* Le dessin du jeu, seul, centré et en grand (sa place dans l'image : js/cadres.js), à toutes les tailles de carte. */
+.nv-vit { display: block; overflow: hidden; container-type: size; background: linear-gradient(150deg, var(--a), var(--b)); position: relative; }
+.nv-vit img { --z: min(82cqw / var(--w, 540), 82cqh / var(--h, 360)); position: absolute; width: calc(var(--z) * 540); height: calc(var(--z) * 360); max-width: none; left: calc(50cqw - var(--z) * (var(--x, 0) + var(--w, 540) / 2)); top: calc(50cqh - var(--z) * (var(--y, 0) + var(--h, 360) / 2)); -webkit-user-drag: none; pointer-events: none; }
+.nv-sans-image { position: absolute; inset: 0; display: grid; place-items: center; font-size: 60px; color: #fff; }
+/* Première carte d'Online : créer le salon tout de suite */
+.nv-salon-in { height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 20px; text-align: center; }
+.nv-salon { container-type: size; }
+@container (max-height: 290px) { .nv-salon-in p { display: none; } }
+.nv .nv-salon-in .nv-champ { flex: none; }
+.nv-salon-in b { font-weight: 700; font-size: 27px; line-height: 1.08; }
+.nv-salon-in p { margin: 0 0 6px; line-height: 1.3; }
+.nv-salon-in .nv-champ { text-align: center; }
+.nv .nv-jouer { display: block; flex: none; width: 100%; height: 62px; border-radius: 24px; background: var(--c); color: #26114f; font-weight: 700; font-size: 22px; box-shadow: 0 6px 0 var(--t); transition: transform .08s, box-shadow .08s; }
+.nv .nv-jouer:active { transform: translateY(5px); box-shadow: 0 1px 0 var(--t); }
+.nv .nv-cote { display: none; }
+
+/* Tous les jeux d'un coup, avec la recherche */
+.nv-mosaique { position: absolute; inset: 0; overflow-y: auto; padding: 4px 16px calc(100px + var(--sb)); scrollbar-width: none; overscroll-behavior: contain; }
+.nv-cherche { position: relative; max-width: 620px; margin: 0 auto 14px; }
+.nv-cherche svg { position: absolute; left: 15px; top: 13px; width: 24px; height: 24px; }
+.nv .nv-cherche .nv-champ { background: #fff; padding-left: 50px; }
+.nv-tuiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 12px; }
+.nv .nv-tuile { background: #fff; border-radius: 20px; padding: 5px 5px 0; text-align: left; box-shadow: 0 5px 0 rgba(38, 17, 79, .16); display: block; min-width: 0; }
+.nv-tuile .nv-vit { border-radius: 16px; aspect-ratio: 1.25; }
+.nv-tuile b { display: flex; align-items: center; height: 46px; padding: 0 6px; font-size: 15px; line-height: 1.05; overflow-wrap: anywhere; }
+.nv-vide { text-align: center; max-width: 34ch; margin: 0 auto; }
+.nv-vide:not(:empty) { padding: 24px 0; }
+.nv-vide b { font-size: 21px; line-height: 1.15; }
+.nv-vide p { margin: 8px 0; }
+.nv .nv-lien { min-height: 44px; padding: 0 10px; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+
+/* TV Mode */
+.nv-tele { position: absolute; left: 16px; right: 16px; max-width: 520px; margin: 0 auto; background: #fff; border-radius: 30px; padding: 22px; text-align: center; box-shadow: 0 7px 0 rgba(38, 17, 79, .18); }
+.nv-tele h3 { margin: 0 0 14px; font-size: 25px; line-height: 1.1; font-weight: 700; }
+.nv-tele p { margin: 14px auto 8px; max-width: 36ch; line-height: 1.3; }
+.nv-tele h3 + p { margin: 0 auto 20px; font-size: 18px; }
+.nv .nv-code-tele { width: 100%; max-width: 280px; height: 72px; border-radius: 22px; background: #fff0c2; font-size: 38px; }
+.nv-tele .nv-entrer { background: #fff0c2; margin: 24px 0 0; text-align: left; } .nv .nv-tele .nv-entrer .nv-code { background: #fff; }
+
+/* Les trois modes restent sous le pouce */
+.nv-dock { --bas: var(--sb); position: absolute; left: 50%; bottom: max(14px, var(--sb)); width: min(372px, calc(100% - 28px)); margin-left: calc(min(372px, 100% - 28px) / -2); height: 62px; border-radius: 99px; background: #fff; color: var(--encre); box-shadow: 0 6px 0 rgba(38, 17, 79, .2); display: grid; grid-template-columns: repeat(3, 1fr); padding: 6px; z-index: 20; will-change: transform; }
+.nv-dock button { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 99px; white-space: nowrap; }
+.nv-dock svg { width: 22px; height: 22px; }
+.nv-pouce { position: absolute; left: 6px; top: 6px; bottom: 6px; border-radius: 99px; will-change: transform; }
+
+/* Fiche : la carte elle-même qui grandit */
+.nv-voile { position: absolute; inset: 0; background: #26114f; opacity: 0; z-index: 29; pointer-events: none; }
+.nv-fiche { position: absolute; left: 0; top: 0; z-index: 30; background: #fff; color: var(--encre); overflow: hidden; display: none; touch-action: none; will-change: transform, width, height; }
+.nv-fiche > .nv-vit { position: absolute; }
+.nv-fiche h2 { position: absolute; left: 0; top: 0; margin: 0; font-weight: 700; line-height: 1; transform-origin: 0 0; white-space: nowrap; }
+.nv-corps { position: absolute; padding: 0 22px calc(18px + var(--sb)); overflow: hidden; }
+.nv-corps.defile { overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; }
+.nv-desc { margin: 0 0 14px; font-size: 18px; line-height: 1.3; }
+.nv-faits { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.nv-faits span { background: #f0ebfa; border-radius: 99px; padding: 6px 15px; }
+.nv-autres { display: flex; gap: 10px; margin: 18px 0 8px; }
+.nv .nv-autres button { flex: 1; min-height: 48px; border-radius: 18px; background: #f0ebfa; font-size: 15px; line-height: 1.1; padding: 4px 8px; }
+.nv .nv-bregles { display: flex; align-items: center; gap: 6px; margin: 0 auto; }
+.nv-bregles svg { width: 18px; height: 18px; transition: transform .2s; } .nv-bregles[aria-expanded=true] svg { transform: rotate(180deg); }
+.nv .nv-regles.rules p { text-wrap: pretty; }
+.nv-regles.rules { padding: 8px 0 4px; font-size: 16px; line-height: 1.4; } .nv-regles.rules p, .nv-regles.rules b { color: var(--encre); }
+.nv .nv-fiche .nv-rond { position: absolute; right: 14px; top: calc(14px + var(--st)); background: #fff; z-index: 2; }
+.nv .nv-fiche .nv-etoile { right: 70px; } .nv-etoile.on svg { fill: #ffc933; }
+/* La couleur du bouton qui inonde l'écran quand on joue */
+.nv-flot { position: fixed; inset: 0; z-index: 60; pointer-events: none; }
+
+@media (max-width: 374px) {
+  .nv .icon-btn { width: 42px; height: 42px; } .nv .logo { font-size: 31px; } .nv-haut.home-head { padding-left: 16px; padding-right: 12px; }
+  .nv-barre { gap: 5px; padding-left: 10px; padding-right: 10px; } .nv .nv-rond { width: 42px; height: 42px; } .nv .nv-nb { height: 42px; padding: 0 11px 0 9px; gap: 5px; }
+  .nv .nv-dock svg { display: none; } .nv-entrer { padding-left: 14px; gap: 8px; } .nv .nv-entrer .nv-code { width: 124px; font-size: 20px; }
+  .nv-salon-in { padding: 14px; gap: 10px; } .nv-salon-in b { font-size: 22px; } .nv-salon-in p { font-size: 15px; }
 }
-.mode-face {
-  position: absolute; inset: 0 0 var(--edge-h); border-radius: inherit; overflow: hidden; container-type: size;
-  background: radial-gradient(110% 90% at 0% 0%, rgba(255, 255, 255, .2), transparent 55%), var(--face);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .55), inset 0 -2px 0 rgba(0, 0, 0, .06);
-  transform: translateY(var(--lift)) rotate(var(--rot));
-  transition: transform .24s cubic-bezier(.3, 1.8, .5, 1);
+@media (max-height: 480px) {
+  .nv-envies { padding-top: 0; }
+  .nv-feuille[data-m=online] .nv-entrer { position: absolute; right: 126px; top: -58px; margin: 0; width: 330px; z-index: 6; }
+  .nv-pli > .nv-vit { bottom: 44px; } .nv-pli > b { bottom: 6px; height: 34px; font-size: 19px; } .nv-pli > b.long { font-size: 16px; } .nv-pli > small { display: none; }
+  .nv-salon-in { padding: 10px 12px; gap: 6px; } .nv-salon-in b, .nv-salon-in p { display: none; } .nv .nv-salon-in .nv-champ { height: 44px; } .nv .nv-salon-in .nv-jouer { height: 46px; font-size: 18px; border-radius: 16px; }
+  .nv-desc { font-size: 15px; margin-bottom: 8px; } .nv-faits { margin-bottom: 10px; } .nv-faits span { padding: 3px 12px; font-size: 14px; }
+  .nv .nv-fiche .nv-jouer { height: 48px; border-radius: 18px; } .nv-autres { margin: 13px 0 4px; } .nv .nv-autres button { min-height: 44px; }
+  .nv-tele { padding: 14px; } .nv-tele h3 { font-size: 19px; margin-bottom: 8px; } .nv .nv-code-tele { height: 54px; font-size: 28px; } .nv-tele p { display: none; } .nv-tele h3 + p { display: block; margin: 0 auto 10px; font-size: 14px; } .nv-tele .nv-entrer { margin-top: 14px; }
+  .nv-dock { height: 54px; bottom: max(8px, var(--sb)); }
 }
-/* Trame de points imprimée (comme les cases des jeux), en haut à droite derrière la scène. */
-.mode-face::before {
-  content: ''; position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(circle, var(--dot) 1.3px, transparent 1.9px) 0 0 / 9px 9px;
-  -webkit-mask-image: radial-gradient(75% 95% at 88% 8%, #000 15%, transparent 70%); mask-image: radial-gradient(75% 95% at 88% 8%, #000 15%, transparent 70%);
+@media (min-width: 600px) and (min-aspect-ratio: 23/20) { .nv-barre { height: calc(76px + var(--st)); } .nv-dedans { top: calc(76px + var(--st)); } .nv-poignee { display: none; } }
+@media (min-width: 860px) and (min-aspect-ratio: 23/20) {
+  .nv-phrase br { display: none; }
+  .nv-haut.home-head { min-height: 92px; padding-inline: 34px; } .nv .logo { font-size: 42px; } .nv .tagline { display: block; }
+  .nv .icon-btn { width: 50px; height: 50px; }
+  .nv-barre { padding-inline: 26px; }
+  .nv-envies { justify-content: safe center; } .nv-dedans > .nv-entrer { align-self: center; width: 420px; }
+  .nv-tuiles { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; } .nv-mosaique { padding-inline: 34px; }
+  .nv-tuile b { font-size: 17px; }
+  .nv .nv-cote { position: absolute; z-index: 4; top: 42%; width: 58px; height: 58px; border-radius: 50%; background: #fff; display: grid; place-items: center; box-shadow: 0 5px 0 rgba(38, 17, 79, .2); }
+  .nv-cote svg { width: 28px; } .nv-cote.g { left: 26px; } .nv-cote.d { right: 26px; } .nv-cote:active { transform: translateY(4px); box-shadow: 0 1px 0 rgba(38, 17, 79, .2); }
 }
-.mode-card.is-down .mode-face { --lift: calc(var(--edge-h) - 1px); --rot: var(--tilt, 0deg); transition: transform .05s ease-out; }
-.mode-card.is-down::before { box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .12), 0 6px 10px -8px rgba(30, 10, 80, .5); }
-.mode-card:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
-/* Souris : la case monte un peu et s'incline vers le pointeur, la scène glisse (profondeur). */
-@media (hover: hover) and (pointer: fine) {
-  .mode-card:hover:not(.is-down) .mode-face { --lift: -4px; }
-  .mode-face { transform: perspective(900px) rotateX(calc(var(--my) * -2.5deg)) rotateY(calc(var(--mx) * 3deg)) translateY(var(--lift)) rotate(var(--rot)); }
-  .mode-scene { translate: calc(var(--mx) * 7px) calc(var(--my) * 5px); transition: translate .25s ease-out; }
-  .mode-txt { translate: calc(var(--mx) * -3px) calc(var(--my) * -2px); transition: translate .25s ease-out; }
-}
-.mode-local { --face: #ff6b57; --edge: #cc3f2d; --dot: rgba(160, 30, 20, .22); --glow: #ffd84d; --b-top: #ffe3dc; --b-alt: #ffc6b9; --b-l: #e2533f; --b-r: #b93422; }
-.mode-online { --face: #2fd4b6; --edge: #139a84; --dot: rgba(0, 90, 75, .2); --glow: #ffd84d; --b-top: #dcfcf5; --b-alt: #aef0e2; --b-l: #19a891; --b-r: #0d7d6a; }
-.mode-tv { --face: #ffc83a; --edge: #de9300; --dot: rgba(150, 90, 0, .2); --glow: #8ff0dd; --b-top: #fff4d4; --b-alt: #ffe196; --b-l: #e9a20f; --b-r: #bd7d00; }
-/* Texte à gauche (tailles en cqh/cqw de la face), scène à droite. */
-.mode-txt {
-  position: absolute; z-index: 1; inset: 0 auto 0 0; width: 62%; padding-left: clamp(18px, 8cqh, 34px);
-  display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2.2cqh;
-}
-.mode-name { font-weight: 700; font-size: clamp(32px, min(25cqh, 15cqw), 74px); line-height: .9; letter-spacing: -.025em; white-space: nowrap; text-shadow: 0 .06em 0 var(--edge); }
-.mode-sub { font-weight: 600; font-size: clamp(14px, min(8.6cqh, 5.4cqw), 24px); line-height: 1.14; white-space: nowrap; }
-.mode-more {
-  margin-top: 1.4cqh; font-weight: 600; font-size: clamp(12.5px, min(7cqh, 4.3cqw), 19px); line-height: 1; white-space: nowrap;
-  padding: .5em .85em; border-radius: 999px; background: var(--ink); color: var(--face); box-shadow: 0 .18em 0 var(--edge);
-}
-.mode-scene { position: absolute; right: 0; top: 0; width: min(50%, 116cqh); height: 100%; pointer-events: none; }
-.mode-scene svg { display: block; width: 100%; height: 100%; overflow: visible; }
-/* Plateau en damier vu en perspective. */
-.m-board, .m-drop, .m-rise { transform-box: fill-box; }
-.m-board { transform-origin: 50% 50%; }
-.m-drop, .m-rise { transform-origin: 50% 100%; }
-.m-bt { fill: var(--b-top); }
-.m-ba { fill: var(--b-alt); }
-.m-bl, .m-br, .m-bo { stroke: var(--ink); stroke-width: 2.4; stroke-linejoin: round; }
-.m-bl { fill: var(--b-l); }
-.m-br { fill: var(--b-r); }
-.m-bo { fill: none; }
-/* Pions : à plat + bord droit assombri + reflets. */
-.m-shadow { fill: var(--ink); opacity: .2; transform-box: fill-box; transform-origin: 50% 50%; }
-.m-pp { stroke: var(--ink); stroke-width: 2.6; stroke-linejoin: round; }
-.m-shade { fill: var(--ink); opacity: .2; }
-.m-shine { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; opacity: .8; }
-.m-shine2 { opacity: .45; stroke-width: 2; }
-.m-pawn { transform-box: fill-box; transform-origin: 50% 100%; transition: transform .1s ease-out; }
-.mode-card.is-down .m-pawn { transform: scale(1.08, .88); transition-duration: .06s; }
-.m-ph, .m-tv { fill: var(--ink); }
-.m-scr, .m-tvscr { fill: #fff; }
-.m-bar { fill: #fff; opacity: .5; }
-.m-q, .m-tile text { font-family: 'Fredoka', sans-serif; font-weight: 700; fill: var(--ink); }
-.m-q { font-size: 21px; }
-.m-dash { fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: .1 7; opacity: .55; }
-.m-carry, .m-dot { transform-box: view-box; transform-origin: 0 0; }
-.m-tile { transform-box: fill-box; transform-origin: 50% 50%; }
-.m-tile rect { fill: #fff; stroke: var(--ink); stroke-width: 2.4; }
-.m-tile text { font-size: 14px; }
-.m-dot { fill: #fff; stroke: var(--ink); stroke-width: 2.2; opacity: 0; }
-.m-padx { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
-.m-btn { fill: var(--ink); }
-.m-leg { fill: none; stroke: var(--ink); stroke-width: 5; stroke-linecap: round; }
-.m-qr { fill: var(--ink); }
-.m-screen { transform-box: fill-box; transform-origin: 50% 50%; }
-.m-blink { fill: #fff; opacity: 0; }
-/* Détails marrants des cases : dé, confettis, chapeau de fête, téléphone qui vibre, palmier, chat sur la télé. */
-.m-dt { fill: #fff; }
-.m-dl { fill: #ebe5f8; }
-.m-dr { fill: #cfc6ea; }
-.m-dt, .m-dl, .m-dr { stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; }
-.m-pip { fill: var(--ink); }
-.m-hatc { fill: #ffd84d; stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; }
-.m-hats { fill: none; stroke: #ff4d8d; stroke-width: 2.6; }
-.m-pom { fill: #fff; stroke: var(--ink); stroke-width: 2; }
-.m-buzz { fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; opacity: 0; }
-.m-shake { transform-box: fill-box; transform-origin: 50% 50%; }
-.m-trunko { fill: none; stroke: var(--ink); stroke-width: 7; stroke-linecap: round; }
-.m-trunk { fill: none; stroke: #d0914f; stroke-width: 3.4; stroke-linecap: round; }
-.m-leaf { fill: #3fcf72; stroke: var(--ink); stroke-width: 1.8; stroke-linejoin: round; }
-.m-nut { fill: #8a5a2b; stroke: var(--ink); stroke-width: 1.6; }
-.m-cat { transform-box: fill-box; transform-origin: 50% 100%; }
-.m-catb { fill: #ff9a3c; stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; }
-.m-stripe { fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; opacity: .5; }
-.m-eye { fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-linecap: round; }
-.m-tailo { fill: none; stroke: var(--ink); stroke-width: 5.8; stroke-linecap: round; }
-.m-tail { fill: none; stroke: #ff9a3c; stroke-width: 2.4; stroke-linecap: round; }
-.m-tailg { transform-box: view-box; transform-origin: 124px 13px; animation: mTail 3.4s ease-in-out infinite; }
-.m-z { font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 10px; fill: var(--ink); opacity: .5; animation: mZ 2.6s ease-in-out infinite; }
-.m-zz .m-z2 { font-size: 13px; animation-delay: -1.3s; }
-/* Doigt gardé appuyé : les pions trépignent. */
-.mode-card.is-held .m-pawn { animation: mTrample .08s linear infinite alternate; }
-@keyframes mTail { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(9deg); } }
-@keyframes mZ { 0%, 100% { translate: 0 0; } 50% { translate: 1px -2px; } }
-@keyframes mTrample { from { translate: -.8px 0; } to { translate: .8px -.7px; } }
-@media (prefers-reduced-motion: reduce) { .m-tailg, .m-z, .mode-card.is-held .m-pawn { animation: none; } }
-html.lite .m-tailg, html.lite .m-z { animation: none; }
-/* Logo qui saute en musique, roue des réglages qui tourne, petit mot en bas de l'accueil. */
+/* Logo qui saute en musique, roue des réglages qui tourne. */
 .logo-wave { display: inline-block; cursor: pointer; background: none; }
 .logo-wave span {
   display: inline-block; white-space: pre;
@@ -391,49 +446,6 @@ html.lite .m-tailg, html.lite .m-z { animation: none; }
 .gear-btn .ic { transition: rotate .7s cubic-bezier(.3, 1.6, .5, 1); }
 .gear-btn:active .ic { rotate: 120deg; transition-duration: .25s; }
 @media (hover: hover) and (pointer: fine) { .gear-btn:hover .ic { rotate: 90deg; } }
-.home-foot { margin: 4px 0 0; text-align: center; font-size: 12px; color: var(--muted); opacity: .75; }
-@keyframes modeIn { from { transform: translateY(28px) scale(.96); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .mode-card { animation: none; } .mode-face, .m-pawn { transition: none !important; } }
-/* Case étroite (petits téléphones) : la scène se serre un peu pour laisser la place à la pastille. */
-@container (max-width: 345px) {
-  .mode-scene { width: 43%; }
-  .mode-more { font-size: 12px; }
-}
-/* Grand écran en paysage (ordinateur, télé) : les 3 cases côte à côte, scène en haut, texte en bas. */
-@media (min-width: 860px) and (min-height: 540px) and (orientation: landscape) {
-  .screen.home { max-width: 1080px; }
-  .modes { flex: none; flex-direction: row; gap: 22px; min-height: 0; height: min(540px, calc(100dvh - 200px)); }
-  .mode-card { min-height: 0; }
-}
-@container (orientation: portrait) {
-  .mode-scene { inset: 4cqw 0 auto; width: 100%; height: 60%; }
-  .mode-txt { inset: auto 0 0; width: 100%; padding: 0 9cqw 9cqw; justify-content: flex-end; gap: 2.6cqw; }
-  .mode-name { font-size: 18cqw; }
-  .mode-sub { font-size: 6.6cqw; }
-  .mode-more { font-size: 5.4cqw; margin-top: 1.6cqw; }
-  .mode-face::before { -webkit-mask-image: radial-gradient(90% 60% at 50% 25%, #000 20%, transparent 75%); mask-image: radial-gradient(90% 60% at 50% 25%, #000 20%, transparent 75%); }
-}
-.install-card { display: flex; gap: 12px; align-items: center; }
-.install-card .emo { font-size: 30px; }
-/* Partie en ligne à reprendre (hôte) ou à rejoindre (joueur). */
-.resume-card { border: 2px solid rgba(255, 255, 255, .55); background: linear-gradient(135deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, .1)); box-shadow: var(--shadow); animation: up .3s ease; }
-.resume-card p { margin-top: 2px; }
-/* Accueil : emoji | texte | × , puis le bouton sous le texte. */
-.panel.resume-card:not(.col) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; }
-.resume-card .emo { font-size: 30px; }
-.resume-card .icon-btn { align-self: start; width: 36px; height: 36px; font-size: 18px; }
-.resume-card .go { grid-column: 2 / 4; margin-top: 8px; }
-
-/* Écran Local : recherche, « On est combien ? ». */
-.search-box { position: relative; display: flex; align-items: center; }
-.search-box .search-ico { position: absolute; left: 14px; font-size: 16px; pointer-events: none; }
-.search-box .input { padding-left: 42px; padding-right: 46px; }
-.search-box .input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
-.search-box .input::placeholder { color: var(--muted); opacity: .85; }
-.search-clear { position: absolute; right: 6px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .16); font-size: 20px; line-height: 1; display: grid; place-items: center; padding: 0; }
-.search-box:not(.has-text) .search-clear { display: none; }
-.chip.chip-n { min-width: 46px; text-align: center; padding: 9px 12px; flex: none; }
-.empty-find b { font-size: 17px; }
 .footer { text-align: center; color: var(--muted); font-size: 12px; padding-top: 8px; }
 
 /* ---------- Barre du haut ---------- */
@@ -507,11 +519,6 @@ html.lite *, html.lite *::before, html.lite *::after { -webkit-backdrop-filter: 
 
 
 /* ---------- Mode sans parler ---------- */
-.silent-bar {
-  display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line);
-  border-radius: 16px; padding: 10px 12px;
-}
-.silent-bar .emo { font-size: 22px; }
 .head-btns { display: flex; gap: 8px; flex: none; }
 /* Bouton de l'accueil avec la tête du personnage du joueur (js/perso.js, écran #/perso). */
 .perso-btn { padding: 0; overflow: hidden; border-radius: 50%; background: rgba(255, 255, 255, .85); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .5); }
