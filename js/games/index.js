@@ -102,6 +102,7 @@ export const GAMES = [
     desc: 'Avec ton personnage, prends le plus de terrain : sors de ta zone, fais une boucle et rentre chez toi… sans te faire couper !',
     tags: ['rapide'], players: '1-16',
     rules: [
+      '<b>En solo (Local) :</b> affronte des robots (de 0 à 6, trois niveaux) sur ta carte, avec ton personnage. Même joystick qu\'en ligne ; sur ordinateur, flèches ou ZQSD.',
       '<b>En ligne :</b> chacun sur son téléphone, qui montre la carte autour de son personnage. Un joystick sur tout l\'écran : pose le pouce n\'importe où et glisse-le pour avancer. Le téléphone du chef fait tourner la partie.',
       '<b>En TV Mode :</b> la télé montre toute la carte, chaque téléphone devient une manette.',
       'La carte est faite de petits hexagones. Chacun commence sur une petite zone à sa couleur. Quand tu sors de ta zone, les cases où tu marches se colorent légèrement : c\'est ta <b>traînée</b>.',
@@ -110,8 +111,7 @@ export const GAMES = [
       'Le premier à <b>40 % de la carte</b> gagne (réglable). Le chef peut aussi mettre une limite de temps (le plus grand terrain gagne) et ajouter des <b>bots</b>. Podium : 3, 2 et 1 points aux trois premiers.',
       '<b>Sur ordinateur :</b> flèches ou ZQSD pour avancer ; Échap ouvre le menu de la partie, F passe en plein écran, M coupe ou remet les sons.',
     ],
-    onlineOnly: true, // n'existe qu'en ligne : pas dans « Local » (en ligne sans télé, ou en TV Mode)
-    load: () => import('./enligne.js').then((m) => m.launcher('conquete', { tv: 'aussi' })),
+    load: () => import('./conquete.js'),
   },
   {
     id: 'course', name: 'La Grande Course', emoji: '🏃', colors: ['#ff7a45', '#ffb020'],

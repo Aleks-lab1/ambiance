@@ -7,7 +7,7 @@ Aucun framework, aucune étape de build : ce sont des fichiers statiques à héb
 
 | | Mode | Pour quoi |
 |---|---|---|
-| 📱 | **Local** | Un seul téléphone qu'on se passe : 50 jeux (quiz, Sur le front, À vue de nez, jeux de cartes, Diep.io & Slither.io solo…), avec recherche, « On est combien ? », 🎲 au hasard, favoris et joués récemment. |
+| 📱 | **Local** | Un seul téléphone qu'on se passe : 51 jeux (quiz, Sur le front, À vue de nez, jeux de cartes, Diep.io, Slither.io & Paper.io solo…), avec recherche, « On est combien ? », 🎲 au hasard, favoris et joués récemment. |
 | 🌐 | **Online** | Chacun sur son téléphone : **Créer le salon** ou **Rejoindre le salon** (code ou QR code). Celui qui a créé le salon lance les jeux, les autres **votent** pour ceux qu'ils veulent. |
 | 📺 | **TV Mode** | Sur un ordinateur ou une télé : **▶ Lancer la télé**, chacun scanne le QR code avec son téléphone. Le premier arrivé est le **chef 👑** (il lance les jeux, les autres votent), la télé affiche tout en grand. |
 
@@ -80,7 +80,7 @@ Pour jouer à distance (sans appel) ou en silence. Il s'active d'un geste avec l
   - **Mots interdits** : indices écrits, mots interdits bloqués, réponses vérifiées automatiquement.
   - **Et si… ?** : chacun écrit, puis vote anonyme.
   - **Loup-garou** : l'appli est le meneur, messages et votes sur le téléphone.
-- Les **41 autres** se jouent déjà sans parler (46 jeux en tout, dont 38 dans « Local »).
+- Les **41 autres** se jouent déjà sans parler (46 jeux en tout, dont 39 dans « Local »).
 
 ### 🃏 Questions et cartes (on touche la carte pour passer à la suivante)
 

@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '01c7ddf395';
+const VERSION = 'fdaec93419';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-36f89d7025';
@@ -79,6 +79,7 @@ const ASSETS = {
   "./js/games/cartes.js": "71c7d5ccef798013",
   "./js/games/chapeau.js": "89835b1eb67c145c",
   "./js/games/cinq.js": "fb2323eda63a8b4a",
+  "./js/games/conquete.js": "a43dab43415d37ad",
   "./js/games/couleurs.js": "7d1415034279b90b",
   "./js/games/debats.js": "800a776e41c2374e",
   "./js/games/dessin.js": "007efa567e653a01",
@@ -88,7 +89,7 @@ const ASSETS = {
   "./js/games/enligne.js": "0988e04a15473055",
   "./js/games/front.js": "3df035a1b6f36dca",
   "./js/games/imposteur.js": "7de9a41e59d384df",
-  "./js/games/index.js": "b4ca0b39afa2e12b",
+  "./js/games/index.js": "771fc48a65ac8b8c",
   "./js/games/loup.js": "f1ec6686a67d0a6c",
   "./js/games/morpion.js": "be92ce983b52fcc4",
   "./js/games/motmystere.js": "534b72e052467292",

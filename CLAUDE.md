@@ -128,9 +128,10 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
     Grand écran paysage (≥ 860 px, ordinateur, télé) : les 3 cases **côte à côte** ; la face devient portrait et
     `@container (orientation: portrait)` met la scène en haut, le texte en bas. Case étroite (≤ 345 px) : scène plus petite.
   Accès aux modes :
-  - **Local** → `#/local` (`js/local.js`, `LOCAL_META`) : les jeux à un seul téléphone = `LOCAL_GAMES` (`GAMES` sans les 8 jeux
-    `onlineOnly: true` : Dans sa tête, Qui suis-je, Téléphone dessiné, Menteur, La course des radeaux et La conquête (en ligne ou en
-    TV Mode), et les 2 jeux qui sont en plus `tvOnly` : Dans la foule, La Grande Course) : 50 jeux dans Local.
+  - **Local** → `#/local` (`js/local.js`, `LOCAL_META`) : les jeux à un seul téléphone = `LOCAL_GAMES` (`GAMES` sans les 7 jeux
+    `onlineOnly: true` : Dans sa tête, Qui suis-je, Téléphone dessiné, Menteur, La course des radeaux (en ligne ou en
+    TV Mode), et les 2 jeux qui sont en plus `tvOnly` : Dans la foule, La Grande Course) : 51 jeux dans Local (Paper.io y est
+    depuis le 21 décembre 2026, voir « La conquête en Local »).
   - **Online** → `#/online` : prénom, puis « Créer le salon » / « Rejoindre le salon » (code).
   - **TV Mode** → `#/tv` : « ▶ Lancer la télé » (la télé crée le salon), « Je suis un joueur » (code), « Afficher un salon déjà créé ».
 - Les écrans `local` et `online` sont des « menus » pour `openScreen` (pas de « joué récemment », pas d'étoile favori).
@@ -255,7 +256,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 - **12 jeux cachés** (`SILENT_HIDDEN` / `SILENT_HIDDEN_ONLINE`) dans Local (`localGames()`, favoris, joués récemment, au hasard), dans
   le nombre de jeux de la case Local, et dans le salon (cases cachées par `updatePicker`, votes ignorés, `startGame` refuse) :
   Sur le front, Ni oui ni non, Mime, Chapeau, Patate chaude, 3 en 5 s, Pour ou contre, Roi, Bouteille, Roue,
-  Cap, Action ou vérité. Il reste 46 jeux sur 58 (38 dans Local).
+  Cap, Action ou vérité. Il reste 46 jeux sur 58 (39 dans Local).
 - **5 jeux adaptés** (`SILENT_ADAPTED`) : `startGame` (`room.js`) ajoute `silent` aux réglages, le jeu lit `st.silent` et le renvoie
   dans `view` (`v.silent`). Undercover, ex-L'Imposteur (indices écrits à tour de rôle), Qui suis-je (question écrite + boutons Oui/Non),
   Mots interdits (`eq-mi` : indices filtrés par `usesWord`, réponses vérifiées par `matches`), Et si (`cartes.js` : réponses
@@ -348,7 +349,7 @@ export const monJeuOnline = {
   Pas de version sur un seul téléphone (exception à « chaque jeu existe aussi en local »).
 - Un jeu **`tele: true`** (La course des radeaux, La conquête) est pensé pour la télé mais se joue **aussi en ligne sans télé** : dans le
   salon du TV Mode, il est dans « 📺 Spécial télé » (`specialTele` de `room.js`) ; dans un salon Online, dans « 🌐 Seulement en
-  ligne ». Sa fiche (`launcher(id, { tv: 'aussi' })`) : « Se joue en ligne » puis « Ou en TV Mode ».
+  ligne ». Sa fiche (`launcher(id, { tv: 'aussi' })`) : « Se joue en ligne » puis « Ou en TV Mode ». (La conquête n'a plus cette fiche : elle a son écran Local, voir « La conquête », « En Local, seul contre des robots ».)
 - **Temps réel** : un module avec **`frame(room, s, dt, api)`** est appelé à chaque image chez l'hôte (`Host.startFrames`, boucle
   `requestAnimationFrame`, démarrée par `tick` ; en pause quand la page est cachée). `frame` renvoie `true` **seulement sur un événement**
   (phase, poussée, fontaine…), jamais à chaque image : la vue n'est pas renvoyée en continu. Les entrées de manette (`{ type: 'mv', d }`)
@@ -515,7 +516,21 @@ export const monJeuOnline = {
     et 3 premiers en haut à droite, pastille (sa tête, sa part, son rang, le but) ; télé = toute la carte (cache redessiné
     seulement sur les cases changées) + classement à droite avec barres vers le but et chrono. Cases prises qui flashent,
     petits hexagones qui éclatent quand quelqu'un perd, le personnage saute de joie quand il prend ou coupe.
-  - Tests : `unit/conquete.test.mjs` (logique, copie de la carte, reprise), `online/conquete.test.cjs` (télé, téléphones).
+  - **En Local, seul contre des robots** (21 décembre 2026, demande de l'utilisateur « Dans Local, ajoute-le aussi » : avant, `onlineOnly: true`,
+    donc absent de l'écran Local ; il était seulement dans les salons Online et TV Mode, sous « Arcade & .io ») : `js/games/conquete.js`
+    (`start(ctx)`, même schéma que `js/games/slither.js`) fait tourner **le module en ligne** `conqueteOnline` tel quel avec une fausse salle
+    (un seul joueur `p0`, son personnage, `lirePerso()`) et un faux `g` (`partieLocale: () => s` : la carte lit sa partie directement, **pas
+    de prédiction ni de réseau** ; `api = {}` : `envoyer()` ne fait rien) ; une boucle `requestAnimationFrame` appelle `mod.frame(…)` et
+    `view.update(…)` sur un événement. Écran de réglages : prénom (`getName` / `setName`), « Mon personnage », `mod.settingsForm` (but, temps,
+    bots, niveau, gardés dans la clé `conquete` du téléphone), bandeau « Créer une partie » (`onlineBanner`) et « Jouer ». **4 robots « difficile »
+    par défaut en Local** (`BOTS_LOCAL`, la salle en ligne garde `bots: 0` : en ligne les autres sont des joueurs) ; « Aucun » = seul sur la
+    carte. Menu ⋯ ou ← = « Quitter la partie en cours ? » (`ctx.setGuard`), fin = podium, titres, statistiques (`noterPartie`, comptées par le
+    module) puis « Réglages » / « Rejouer ». **Pas de points de salon** (`addScore` sur `room.players[0]`, jamais lus). Catalogue : plus de
+    `onlineOnly`, `load: () => import('./conquete.js')` ; la fiche Local propose « Jouer sur ce téléphone » et « En ligne » (même `ONLINE_GAMES` que
+    le salon). Dans les salons rien ne change (`tele: true` de l'objet en ligne : `specialTele` ; « Arcade & .io » ; il n'est simplement plus
+    compté parmi les jeux `onlineOnly`). La course des radeaux reste `onlineOnly`. Test : `local/conquete-local.test.cjs` (case, fiche, réglages, partie sans réseau, flèches, robots, menu, fin, Rejouer,
+    sans robot) ; compteurs mis à jour : `local/silent.test.cjs` (51 sur l'accueil), `local/jeux-locaux.test.cjs`.
+  - Tests : `unit/conquete.test.mjs` (logique, copie de la carte, reprise), `online/conquete.test.cjs` (télé, téléphones), `local/conquete-local.test.cjs` (Local).
 - **La Grande Course** (`js/online/course.js`, décembre 2026) : un couloir par joueur (16 couleurs `COULEURS_COURSE`), avec les
   bonshommes de Dans la foule ; chacun **tape** le plus vite possible sur son téléphone (`{ type: 'tap', r, n }` : nombre de tapes
   de la manche, au plus 20 tapes/s comptées) ; taper avant « Partez ! » = faux départ (il repart 1,4 s en retard). Piste de 50 m,
