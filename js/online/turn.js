@@ -141,7 +141,8 @@ export function creerTurn({ url, base, fetchFn, maintenant = () => Date.now(), s
 }
 
 // ── Instance de l'appli ────────────────────────────────────────────────────────────────────────────────────────────
-const adresseTurn = () => (typeof window !== 'undefined' && window.__turnUrl) || CONFIG.turnUrl || ''; // __turnUrl : tests
+// __turnUrl : tests seulement. Une chaîne (même vide = TURN coupé) l'emporte sur CONFIG ; absent ou null = l'adresse de CONFIG.
+const adresseTurn = () => (typeof window !== 'undefined' && typeof window.__turnUrl === 'string' ? window.__turnUrl : CONFIG.turnUrl) || '';
 let defaut = null;
 function instance() {
   if (!defaut) {

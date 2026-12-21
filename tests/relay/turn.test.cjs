@@ -1,12 +1,13 @@
 // Serveur TURN (js/online/turn.js, docs/turn/worker.js) dans un vrai navigateur : vraie liaison PeerJS / WebRTC entre onglets
 // (faux serveur PeerJS + faux relais), faux Worker d'identifiants (`page.route`).
 // Vérifié : les identifiants demandés en fond arrivent dans la configuration WebRTC de l'hôte ET du joueur, une seule demande
-// par page, sans cookie ; un Worker lent, en panne ou injoignable ne retarde rien et ne casse rien ; sans adresse (CONFIG.turnUrl
-// vide) il n'y a aucune requête ; le menu ⋯ dit « via TURN » quand la paire de candidats retenue passe par un serveur TURN.
+// par page, sans cookie ; un Worker lent, en panne ou injoignable ne retarde rien et ne casse rien ; sans adresse (`__turnUrl`
+// vide : les tests coupent TURN par défaut) il n'y a aucune requête ; sans surcharge d'essai, la page appelle l'adresse de CONFIG.turnUrl ; le menu ⋯ dit « via TURN » quand la paire de candidats retenue passe par un serveur TURN.
 // NON vérifié ici : une vraie liaison par un vrai serveur TURN (ni serveur TURN ni UDP dans le bac à sable) ; les statistiques
 // qui disent « relay » sont simulées dans la page (`__fauxTurn`) pour essayer le chemin « sonde → menu ».
 const { relayWorld } = require('../lib/mock-relay.cjs');
 const { check, run } = require('../lib/check.cjs');
+const fs = require('fs'), path = require('path');
 
 const URL = 'https://app.test/';
 const TURN_URL = 'https://turn.exemple.test/';
@@ -21,9 +22,10 @@ const CF = { iceServers: [
 ], ttl: 86400 };
 
 /** Dans la page : note la configuration de chaque RTCPeerConnection créée (window.__pcs) et les garde (window.__pcObjs) ; `__fauxTurn` = les statistiques disent « relay ». */
-function espion({ urlTurn, fauxTurn }) {
+function espion({ urlTurn, fauxTurn, config }) {
   window.__pcs = []; window.__pcObjs = []; window.__fauxTurn = fauxTurn;
   if (urlTurn) window.__turnUrl = urlTurn;
+  if (config) window.__turnUrl = null; // ni TURN coupé ni adresse d'essai : la page lit CONFIG.turnUrl
   const Vrai = window.RTCPeerConnection;
   const Faux = function (cfg, ...r) {
     const pc = new Vrai(cfg, ...r);
@@ -161,4 +163,26 @@ run(async () => {
   const e3 = w3.errors.filter((e) => !/PeerJS|ERR_FAILED|peer|stun|turn|turn\.exemple|Failed to load resource|net::/i.test(e));
   check(!e3.length, 'aucune erreur JS', e3);
   await w3.browser.close();
+
+  // ═══ 4. Sans surcharge d'essai, la page appelle bien l'adresse écrite dans js/config.js (faux Worker à cette adresse) ═══
+  const urlConfig = (fs.readFileSync(path.join(__dirname, '../../js/config.js'), 'utf8').match(/turnUrl:\s*'([^']+)'/) || [])[1];
+  check(!!urlConfig && /^https:\/\//.test(urlConfig), 'js/config.js a une adresse de Worker TURN', urlConfig);
+  const w4 = await relayWorld({ peer: true });
+  const a4 = await w4.phone({ nom: 'Alice' }), b4 = await w4.phone({ nom: 'Bob' });
+  const req4 = [];
+  for (const p of [a4, b4]) {
+    await p.context().route((u) => u.href.startsWith(urlConfig), async (route) => {
+      const r = route.request(); req4.push({ methode: r.method(), url: r.url(), t: Date.now() });
+      const cors = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET' };
+      if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+      return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(CF) });
+    });
+    await p.addInitScript(espion, { config: true, fauxTurn: false });
+  }
+  const { code: code4 } = await creer(a4, 'Alice');
+  await rejoindre(b4, 'Bob', code4);
+  await W(b4, 1500);
+  check(req4.length >= 1 && req4.every((r) => r.methode === 'GET'), 'sans surcharge d\'essai : la page appelle l\'adresse de CONFIG.turnUrl (GET)', req4.map((r) => r.methode + ' ' + r.url));
+  check(await until(b4, async () => (await pcs(a4)).some(aTurnCfg) && (await pcs(b4)).some(aTurnCfg), 15000), 'et les serveurs TURN reçus arrivent dans la configuration WebRTC de l\'hôte et du joueur');
+  await w4.browser.close();
 });

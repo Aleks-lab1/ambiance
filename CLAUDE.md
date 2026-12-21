@@ -24,7 +24,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/perso.js`, `js/perso-data.js`, `js/perso-pieces.js`, `js/perso-choix.js`, `js/perso-ecran.js`, `js/perso-place.js`, `js/balade.js` | **Personnage des joueurs** (en construction) : dessin animé, réglages gardés, pièces (cheveux, yeux, tête, barbe, bouche, oreilles, cou, habits), écran « Ton personnage » (`#/perso`), **le salon = une pièce où se promènent les personnages** (`creerPlace` ; où est chacun : `js/balade.js`, sans DOM), réactions pendant les parties : voir « Personnage des joueurs » ; `perso-data.js` est **généré** par `scripts/gen-perso.py`, `perso-pieces.js` (images des pièces, chargé à la demande) et `perso-choix.js` (liste des pièces) par `scripts/gen-pieces.py` |
 | `js/sortable.js`, `js/morpion-vue.js` | Composants animés partagés local + en ligne : liste à classer en glissant (`sortList`), plateaux du Morpion et du 4 en ligne (`tttView`, `c4View`) |
 | `js/games/` | Jeux sur un seul téléphone + **catalogue `js/games/index.js`** (les 58 jeux) |
-| `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `catalogue.js` (catalogue des jeux chargé en fond), `save.js` (partie enregistrée chez l'hôte, place du joueur), `tv.js` (écran télé), `relay.js` (relais MQTT chiffré), `frag.js` (**gros messages coupés en morceaux sur la liaison directe** : voir « Gros messages en direct »), `turn.js` (**identifiants TURN demandés en fond** à un Worker Cloudflare, prêt mais pas encore branché : voir « Serveur TURN »), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non), `foule.js` (Dans la foule, TV Mode seulement), `radeaux.js` (La course des radeaux, TV Mode et Online), `conquete.js` (La conquête, TV Mode et Online), `manette.js` (**manette plein écran façon jeu mobile** de La course des radeaux et de La conquête, voir « Manette plein écran »), `profil.js` (écran « Ton personnage » ouvert par-dessus le salon : voir « Personnage des joueurs »), `course.js` (La Grande Course, TV Mode seulement), `loupmuet.js` (Loup-garou sans parler)…) |
+| `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `catalogue.js` (catalogue des jeux chargé en fond), `save.js` (partie enregistrée chez l'hôte, place du joueur), `tv.js` (écran télé), `relay.js` (relais MQTT chiffré), `frag.js` (**gros messages coupés en morceaux sur la liaison directe** : voir « Gros messages en direct »), `turn.js` (**identifiants TURN demandés en fond** à un Worker Cloudflare, branché le 21 décembre 2026 : voir « Serveur TURN »), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non), `foule.js` (Dans la foule, TV Mode seulement), `radeaux.js` (La course des radeaux, TV Mode et Online), `conquete.js` (La conquête, TV Mode et Online), `manette.js` (**manette plein écran façon jeu mobile** de La course des radeaux et de La conquête, voir « Manette plein écran »), `profil.js` (écran « Ton personnage » ouvert par-dessus le salon : voir « Personnage des joueurs »), `course.js` (La Grande Course, TV Mode seulement), `loupmuet.js` (Loup-garou sans parler)…) |
 | `js/data/` | Contenu des jeux (questions, mots, défis…) : `ordre.js`, `curseur.js`, `quiz.js`… et le dictionnaire généré `mots.js` |
 | `img/jeux/` | Image de chaque jeu pour l'accueil (`<id>.webp`), **générée** par `scripts/gen-images.mjs` : ne pas modifier à la main |
 | `img/ui/` | Images de l'interface : `main.webp` (main du 4 en ligne, emoji Fluent 3D 🫳 `1faf3`, recadré, compressé par Pillow) |
@@ -1595,11 +1595,11 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   1. **Aller-retour réseau** : le jeu tourne chez l'hôte seulement, un joueur qui n'est pas l'hôte voit son personnage bouger **après**
      l'aller-retour (pas de prédiction chez lui). Délai entre le doigt et le mouvement affiché, La conquête : hôte 45 ms ; joueur en direct
      (WebRTC) ≈ 110-130 ms ; joueur par le relais 190 ms + 2 × le délai du serveur (≈ 410 ms à 120 ms par sens). Vrai relais shiftr.io
-     mesuré depuis le bac à sable : ≈ 180 ms par sens en médiane, 380 ms au 95e centile. **`CONFIG` n'a que des serveurs STUN, aucun TURN** :
+     mesuré depuis le bac à sable : ≈ 180 ms par sens en médiane, 380 ms au 95e centile. **`CONFIG.iceServers` n'avait que des serveurs STUN** (le TURN vient de `CONFIG.turnUrl`, depuis le 21 décembre) :
      sur 4G / 5G (NAT strict) le direct échoue souvent et on retombe sur le relais. **Depuis le 20 décembre 2026, l'écran le dit** :
      petite mention « direct » / « relais » (voir « Liaison directe ou relais » plus bas) : elle dira si un TURN vaut la peine.
-     **Serveur TURN : préparé le 21 décembre 2026** (demande « Prépare le TURN ») mais **pas encore branché**, il manque le compte
-     Cloudflare de l'utilisateur : voir « Serveur TURN » plus bas. **Prédiction du joueur** (afficher tout de suite son propre personnage,
+     **Serveur TURN : branché le 21 décembre 2026** (demande « Prépare le TURN », puis le Worker a été mis en
+     place dans le compte Cloudflare de l'utilisateur) : voir « Serveur TURN » plus bas. **Prédiction du joueur** (afficher tout de suite son propre personnage,
      corriger ensuite) = suite possible, **à ne faire que sur demande de l'utilisateur**.
   2. **Dessin** : le canvas de la carte est repeint à chaque image (≈ 300 cases à vue 16, plusieurs fois plus à vue 34) et les personnages
      SVG sont refaits à chaque image. **Fait** : personnages de la carte à 30 images/s (`images: 30`, option de `creerPerso`), plus
@@ -1647,23 +1647,37 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   morceaux abîmés, oubli, cartes de 1 à 8 personnages, gros paquet de cases), `relay/direct.test.cjs` (La conquête à 5 téléphones dont 4 en
   direct : tous ont la carte entière, aucune erreur « too big »).
 
-## Serveur TURN (21 décembre 2026, `js/online/turn.js`, `docs/turn/`) : prêt, pas encore branché
+## Serveur TURN (21 décembre 2026, `js/online/turn.js`, `docs/turn/`) : branché, pas encore éprouvé en vrai
 - But : un téléphone sur un réseau mobile strict (4G / 5G) n'ouvre pas la liaison directe et retombe sur le relais MQTT (point orange,
   plus de retard). Avec un serveur TURN, la liaison reste une vraie liaison PeerJS / WebRTC (`conn.relay` faux : canal rapide, flux
   à 20/s, comptée « direct »), seulement acheminée par un serveur. **Aucune garantie de gain** : ne change rien aux téléphones déjà
   en direct ; retard attendu = direct + quelques dizaines de ms (estimation, jamais mesurée : le bac à sable n'a ni UDP ni TURN).
-- **Désactivé tant que `CONFIG.turnUrl` (`js/config.js`) est vide** : aucune requête, la liste STUN d'avant telle quelle (testé).
-  Pour l'activer : l'utilisateur suit `docs/turn/LISEZMOI.md` (compte Cloudflare, clé TURN, Worker avec les secrets `TURN_KEY_ID` et
-  `TURN_KEY_API_TOKEN` réglés **par lui** dans son tableau de bord, jamais par le chat) puis donne **seulement l'adresse publique du
-  Worker** ; on l'écrit dans `CONFIG.turnUrl`, `node scripts/gen-sw.mjs`, publication. Ne jamais mettre le jeton ni la clé dans le
-  dépôt. Fournisseur choisi : Cloudflare Realtime TURN (0,05 $/Go sortant ; quota gratuit de 1 000 Go/mois annoncé par les pages de
-  tarifs mais **non confirmé pour TURN seul**, carte bancaire **non vérifiée** : les doc de Cloudflare n'étaient pas lisibles depuis
-  le bac à sable, les infos viennent de recherches web).
+- **Branché le 21 décembre 2026** : `CONFIG.turnUrl` (`js/config.js`) = l'adresse publique du Worker `ambiance-turn` du compte Cloudflare
+  de l'utilisateur (`*.workers.dev`). **Vide = désactivé** : aucune requête, la liste STUN d'avant telle quelle (testé). **Mise en place
+  faite par la session** (l'utilisateur a préféré ça à la voie manuelle de `docs/turn/LISEZMOI.md`) avec un **jeton d'API Cloudflare créé
+  par lui** (droits : Workers Scripts : Edit + Calls : Edit, expire le 28 décembre 2026) et enregistré sur la **carte sécurisée**
+  (`request_credential`, hôte `api.cloudflare.com` : la session ne voit jamais sa valeur, le proxy l'ajoute aux requêtes) : clé TURN
+  « ambiance » créée par l'API (`POST /accounts/<compte>/calls/turn_keys` renvoie `uid` = `TURN_KEY_ID` et `secret` =
+  `TURN_KEY_API_TOKEN`), Worker déployé par `PUT /accounts/<compte>/workers/scripts/ambiance-turn` (formulaire `metadata` + `worker.js`,
+  secrets en `secret_text` dans `bindings`), adresse `workers.dev` activée par `POST …/scripts/ambiance-turn/subdomain`
+  (`{"enabled": true}`). **Pour le redéployer** : même `PUT` avec `"keep_bindings": ["secret_text"]` dans `metadata` (les secrets
+  restent) ; ils ne sont **ni dans le dépôt ni dans une trace** (la valeur de la clé est passée par la session, jamais affichée, fichiers
+  temporaires effacés). **Ne pas écrire dans le dépôt** l'identifiant du compte ni celui de la clé. Ce compte a **un autre Worker, d'un
+  autre projet : ne jamais y toucher**. L'environnement cloud « ambiance » a gardé l'identifiant `api.cloudflare.com` et l'hôte du Worker
+  dans ses hôtes autorisés ; l'utilisateur doit **supprimer le jeton** chez Cloudflare (Mon profil → Jetons d'API) quand c'est fini.
+  **Vérifié en vrai, depuis le bac à sable** : la route `generate-ice-servers` répond (STUN + TURN `turn.cloudflare.com` en 3478 / 5349 /
+  443 / 80 avec identifiants, `ttl` 86400) ; le Worker refuse sans `Origin` (403), avec une autre origine (403), en POST (405), répond
+  au préalable CORS (204) et renvoie `access-control-allow-origin: https://ambiance.cheff.ch`. Fournisseur : Cloudflare Realtime TURN
+  (0,05 $/Go sortant ; quota gratuit de 1 000 Go/mois annoncé par les pages de tarifs mais **non confirmé pour TURN seul**, carte
+  bancaire **non vérifiée**).
+- **Interrupteur des tests** : `window.__turnUrl` (une **chaîne**, même vide = TURN coupé) l'emporte sur `CONFIG.turnUrl` ; absent ou `null` = l'adresse
+  de `CONFIG`. `pw-helper.cjs`, `mock-relay.cjs`, `local/local.test.cjs` et `local/sw.test.cjs` posent `''` par défaut (sinon chaque page
+  appellerait le vrai Worker) ; un test qui veut TURN pose son adresse (`relay/turn.test.cjs`), ou `null` pour lire `CONFIG`.
 - **Worker** (`docs/turn/worker.js`, hors appli et hors service worker, **un seul export `default`** : c'est ce que Cloudflare attend ;
   les tests le pilotent par `ctx.essai` = `{ fetchFn, maintenant, oublier }`, absent chez Cloudflare) : GET depuis `https://ambiance.cheff.ch`
   seulement (`Origin` vérifié, réglable par la variable `ORIGINES`, **pas un vrai verrou** : un programme peut mentir sur l'`Origin`),
   demande à `rtc.live.cloudflare.com/v1/turn/keys/<id>/credentials/generate-ice-servers` (puis l'ancienne route `generate` : les
-  pages de doc ne s'accordent pas, **API non vérifiée en vrai**), `ttl` 86400 s, mêmes identifiants gardés 30 min en mémoire, ceux
+  pages de doc ne s'accordent pas ; **la nouvelle route `generate-ice-servers` marche en vrai**, l'ancienne n'a pas été essayée), `ttl` 86400 s, mêmes identifiants gardés 30 min en mémoire, ceux
   qu'il garde resservis si Cloudflare tombe (tant qu'il reste plus de 2 h), port 53 retiré, réponse `{ iceServers: [...], ttl }`
   (toujours une liste), CORS limité à l'origine, ni la clé ni le jeton dans les réponses ni les erreurs.
 - **Client** (`turn.js`) : `serveursIce()` = STUN de `CONFIG.iceServers` + TURN reçus ; `peerOptions()` de `room.js` donne
@@ -1689,8 +1703,9 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - Tests : `unit/turn.test.mjs` (nettoyage, cache, pause, délai, renouvellement, `cheminDeStats`), `unit/turn-worker.test.mjs` (le Worker avec un
   faux Cloudflare), `relay/turn.test.cjs` (vrai PeerJS / WebRTC entre onglets : identifiants dans la configuration WebRTC de l'hôte et du
   joueur, une demande par page, sans cookie, cache, vraies statistiques « direct », menu « via TURN » avec des statistiques **simulées**, Worker
-  lent / 500 / injoignable / absent sans rien retarder). **Non testé** : une vraie liaison par un vrai serveur TURN, l'API de Cloudflare, le
-  quota gratuit, le gain de retard.
+  lent / 500 / injoignable / absent sans rien retarder, adresse de `CONFIG.turnUrl` réellement appelée). **Non testé** : une vraie liaison par
+  un vrai serveur TURN (pas d'UDP dans le bac à sable ; en vrai : le menu ⋯ dit « direct (via TURN) » ou « relais », voir ci-dessus), le quota
+  gratuit, le gain de retard.
 
 ## L'hôte quitte l'appli un moment (`js/online/room.js`)
 - Sur téléphone, une page en arrière-plan **dort** (plus aucun minuteur) et ses connexions meurent souvent. Avant, à son retour,

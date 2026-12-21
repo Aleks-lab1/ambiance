@@ -1,5 +1,10 @@
 # Serveur TURN d'Ambiance : mode d'emploi
 
+> **État (21 décembre 2026) : en place.** Le Worker `ambiance-turn` a été créé dans ton compte Cloudflare (avec un jeton d'API que tu as
+> fabriqué et donné par la carte sécurisée) et son adresse est dans `CONFIG.turnUrl` (`js/config.js`). Le reste de ce fichier décrit
+> comment le refaire à la main (autre compte, autre Worker) et comment tout vérifier. **Pense à supprimer le jeton d'API** chez
+> Cloudflare (Mon profil → Jetons d'API) : il ne sert plus. Le Worker et la clé TURN, eux, restent.
+
 ## À quoi ça sert
 En ligne, les téléphones essaient d'abord de se parler **directement** (WebRTC). Sur un réseau mobile « strict » (4G / 5G
 de certains opérateurs, Wi-Fi d'entreprise…), ça échoue souvent : le téléphone retombe sur le **relais** (un serveur public),

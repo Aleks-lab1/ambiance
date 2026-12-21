@@ -28,9 +28,9 @@ export const CONFIG = {
   hostWait: 5 * 60 * 1000, // ms pendant lesquelles un joueur attend l'hôte disparu (téléphone verrouillé, partie reprise…)
   rejoinGrace: 45000,      // ms laissées aux joueurs pour revenir quand l'hôte reprend une partie enregistrée
   // Adresse du petit Worker de Cloudflare qui fabrique des identifiants TURN à durée courte (voir docs/turn/LISEZMOI.md).
-  // Vide = pas de TURN : rien ne change, aucune requête. Avec TURN, les téléphones en 4G / 5G restent en liaison « directe »
-  // (acheminée par un serveur de Cloudflare) au lieu de retomber sur le relais public.
-  turnUrl: '',
+  // Branché le 21 décembre 2026. Vide = pas de TURN : rien ne change, aucune requête. Avec TURN, les téléphones en 4G / 5G
+  // restent en liaison « directe » (acheminée par un serveur de Cloudflare) au lieu de retomber sur le relais public.
+  turnUrl: 'https://ambiance-turn.nous-deux-alex.workers.dev',
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },

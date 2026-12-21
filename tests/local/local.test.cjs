@@ -128,7 +128,7 @@ run(async () => {
   await serveRepo(pc);
   const pp = await pc.newPage();
   const errPc = collectErrors(pp);
-  await pp.addInitScript((s) => { try { localStorage.setItem('ambiance:settings', JSON.stringify(s)); } catch {} }, SETTINGS);
+  await pp.addInitScript((s) => { if (window.__turnUrl === undefined) window.__turnUrl = ''; try { localStorage.setItem('ambiance:settings', JSON.stringify(s)); } catch {} }, SETTINGS);
   await pp.goto('http://app.test/#/local'); await W(1200);
   const wrap = pp.locator('.rg-rangee[data-groupe="soiree"] .rg-row-wrap');
   check(await wrap.evaluate((w) => w.classList.contains('can-next') && !w.classList.contains('can-prev')), 'PC : flèche à droite seulement au début');

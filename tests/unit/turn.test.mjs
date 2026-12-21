@@ -2,6 +2,7 @@
 // ni faire planter l'entrée dans un salon. Sans navigateur ni réseau (fetch, stockage et horloge simulés).
 import assert from 'node:assert/strict';
 import { nettoyerIce, aTurn, creerTurn, cheminDeStats, TURN } from '../../js/online/turn.js';
+import { CONFIG } from '../../js/config.js';
 
 let ok = 0;
 const t = async (nom, fn) => { await fn(); ok++; console.log('  ✓ ' + nom); };
@@ -228,6 +229,11 @@ await t('cheminDeStats : sans « transport » (Firefox ancien), la paire nominé
   assert.equal(cheminDeStats(stats([])), '');
   assert.equal(cheminDeStats(stats([{ id: 'P', type: 'candidate-pair', localCandidateId: 'L', remoteCandidateId: 'R', state: 'in-progress' }])), '');
   assert.equal(cheminDeStats(stats([null, { type: 'codec' }])), '');
+});
+
+await t('CONFIG.turnUrl : une adresse https de Worker, sans identifiant ni jeton dedans', () => {
+  assert.match(CONFIG.turnUrl, /^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev\/?$/);
+  assert.ok(!/[?@#]/.test(CONFIG.turnUrl), 'rien d\'autre que l\'adresse');
 });
 
 console.log(`\n${ok} vérifications turn : OK`);
