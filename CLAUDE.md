@@ -121,8 +121,9 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 - **Fiche** (`.nv-fiche`) : la carte elle-même grandit. « Jouer », les deux autres façons de jouer (« Chacun son téléphone », « Sur la
   télé »), étoile, règles repliées ; elle se tire vers le bas. « Jouer » = la couleur du jeu inonde l'écran (`.nv-flot`) pendant que
   le jeu se charge. **Le salon garde sa propre fiche** (`ficheVue` de `rangees.js`, `.loc-fiche`).
-- **Diep.io en Local** (demande de l'utilisateur, « remets le magnifique menu ») : le toucher ouvre **directement son menu plein écran**
-  (`toucher`, `menuDirect`), sans fiche. En Online / TV : fiche, puis son menu dans le salon.
+- **Diep.io et Slither.io en Local** (demandes de l'utilisateur, « remets le magnifique menu », puis « fais pareil pour le menu de
+  slither.io ») : les toucher ouvre **directement leur menu plein écran**
+  (`toucher`, `menuDirect`), sans fiche. En Online / TV : fiche, puis leur menu dans le salon.
 - **Images nettes** : `img/jeux` (540 × 360) est trop petite pour la fiche ; `img/grand/<id>.webp` (**1620 × 1080**, générée en même temps)
   se pose sur la petite dès qu'elle est prête (`affiner`, `.nv-fine`) : carte du milieu et fiche seulement, rendue quand la carte s'éloigne.
   Jamais préchargée par le service worker (~4 Mo) : son cache à elle, `GRAND_CACHE`, à mesure qu'on regarde ; hors ligne, la petite reste.
