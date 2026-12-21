@@ -19,6 +19,7 @@ import { surveillerImages } from './leger.js';
 import { podium } from '../podium.js';
 import { cartesTitres } from './titres.js';
 import { noterMort, noterPartie } from '../stats-io.js';
+import { annoncerEffets } from './effets-annonce.js';
 import { activePids, addScore, oups, playerOf, TV_PID, tvSay } from './kit.js';
 import { REGLAGES, BUTS, TEMPS, BOTS_MAX, creerMonde, champVue, casesDe, VUE, ajouterPerso, pas, part, classement, changements, carteEntiere,
   positions, carteDistante, couleurHex, rejouerMaintenant, menace, NIVEAUX, NIVEAU_DEFAUT, chef, titresFin } from '../conquete-core.js';
@@ -375,7 +376,7 @@ export const conqueteOnline = {
 
     function fin(v) {
       const moiRes = v.me >= 0 ? v.results.find((r) => r.k === v.me) : null;
-      if (moiRes) noterPartie('conquete', { cle: v.gid, place: v.results.length > 1 ? moiRes.place : 0, mesure: moiRes.pct });
+      if (moiRes && noterPartie('conquete', { cle: v.gid, place: v.results.length > 1 ? moiRes.place : 0, mesure: moiRes.pct })) annoncerEffets('conquete');
       const liste = v.results.map((r) => {
         const p = v.persos.find((x2) => x2.k === r.k) || {};
         return { name: (p.bot ? '🤖 ' : '') + (p.nom || '?'), score: r.pct, label: pctTxt(r.pct), rank: r.place, me: r.k === v.me, perso: p.perso ? { ...p.perso, couleur: p.couleur } : { couleur: p.couleur } };
@@ -422,7 +423,7 @@ export const conqueteOnline = {
         }
         const dMort = v.phase === 'jeu' ? infoMort(v) : null;
         // Statistiques de CET appareil (lot 2.6) : la vie qui vient de finir, comptée une fois.
-        if (dMort && v.me >= 0) noterMort('conquete', { cle: v.gid + ':' + v.mort.id, cause: v.mort.comment, vie: v.mort.duree, mesure: v.mort.pct });
+        if (dMort && v.me >= 0 && noterMort('conquete', { cle: v.gid + ':' + v.mort.id, cause: v.mort.comment, vie: v.mort.duree, mesure: v.mort.pct })) annoncerEffets('conquete');
         if (dMort) aide.cacher(); else if (v.me >= 0 && v.phase === 'jeu') aide.montrer();
         mort.maj(dMort);
         m.etat(v.phase === 'jeu' ? '' : 'attente');

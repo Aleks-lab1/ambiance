@@ -20,6 +20,9 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/podium.js` | **Podium de fin de partie** (spectacle, confettis, sons de fête) : voir « Podium et fête de fin de partie » |
 | `js/titres-core.js`, `js/online/titres.js` | **Résumé de fin avec titres** de Slither.io, La conquête et Diep.io : `attribuerTitres` (logique pure) et `cartesTitres` (cartes posées avec le podium) : voir « Résumé de fin avec titres » |
 | `js/online/leger.js` | **Mode allégé automatique** des jeux .io (lot 3.3) : `surveillerImages()` passe le site en `html.lite` quand une partie tombe sous 30 images/s ; `creerMesure` (logique pure) : voir « Mode allégé des jeux .io » |
+| `js/effets.js`, `js/effets-apercu.js`, `js/online/effets-annonce.js` | **Effets cosmétiques** de Slither.io et La conquête (lot 3.5) : `effets.js` (liste, seuils de déblocage, nettoyage, sans DOM), `effets-apercu.js` (petits dessins de l'onglet « Effets » de « Ton personnage »), `effets-annonce.js` (toast « Nouvel effet débloqué ») : voir « Effets cosmétiques » |
+| `js/nappe.js` | **Nappe de nuit / de Noël / d'Halloween** de Slither.io et La conquête (lot 3.6) : `VARIANTES`, `choisirVariante`, `lireVariante` : voir « Nappe de saison et de nuit » |
+| `js/online/ping.js` | **Ping discret** (lot 3.6) : `creerMesurePing`, `niveauPing`, `texteMs`, `pingPlusLent` (logique pure) : voir « Ping discret » |
 | `js/stats-io.js`, `js/stats-ecran.js` | **Statistiques locales des jeux .io** (lot 2.6) : `stats-io.js` (totaux gardés dans le téléphone, sans DOM) et `stats-ecran.js` (fenêtre « Mes statistiques » des Réglages, chargée à la demande) : voir « Équilibrage par les chiffres » |
 | `js/perso.js`, `js/perso-data.js`, `js/perso-pieces.js`, `js/perso-choix.js`, `js/perso-ecran.js`, `js/perso-place.js`, `js/balade.js` | **Personnage des joueurs** (en construction) : dessin animé, réglages gardés, pièces (cheveux, yeux, tête, barbe, bouche, oreilles, cou, habits), écran « Ton personnage » (`#/perso`), **le salon = une pièce où se promènent les personnages** (`creerPlace` ; où est chacun : `js/balade.js`, sans DOM), réactions pendant les parties : voir « Personnage des joueurs » ; `perso-data.js` est **généré** par `scripts/gen-perso.py`, `perso-pieces.js` (images des pièces, chargé à la demande) et `perso-choix.js` (liste des pièces) par `scripts/gen-pieces.py` |
 | `js/sortable.js`, `js/morpion-vue.js` | Composants animés partagés local + en ligne : liste à classer en glissant (`sortList`), plateaux du Morpion et du 4 en ligne (`tttView`, `c4View`) |
@@ -996,6 +999,61 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   hôte lent (changerait le jeu). **À confirmer sur un vrai vieux téléphone** (je ne peux pas le mesurer). Tests : `unit/leger.test.mjs` (mesure, faux DOM,
   `premierDuClassement`), `online/leger.test.cjs` (les 3 jeux à dpr 2 : 2× → 1× → 2× en pleine partie sans canvas vide ni erreur, porte d'essai dans le menu de
   Diep.io, jamais tout seul sans la porte).
+- **Ping discret** (21 décembre 2026, plan jeux .io lot 3.6 ; décision de l'utilisateur : **petit texte toujours visible**, « 45 ms » vert / orange / rouge,
+  l'hôte voit aussi son joueur le plus lent) : **aucun message de plus** sur le réseau. `Client` (`room.js`) envoie déjà un `ping` toutes les 4 s (et
+  dans `check()`) : il devient `{ t: 'ping', i: n, r: dernierMs }` ; l'hôte répond `{ t: 'pong', i }` et range le `r` (nombre borné) du joueur
+  (`Host.noterPing`, `Host.pings()` : seulement les joueurs connectés et les mesures de moins de 15 s) ; le joueur calcule l'aller-retour à l'arrivée du
+  `pong` (`mesurerPong`, un premier ping tout de suite après `welcome`, mesures remises à zéro par `adopt()` quand la liaison change). Une ancienne
+  version sans `i` ne mesure rien et rien ne casse. `js/online/ping.js` (pur, `unit/ping.test.mjs`) : médiane des 5 dernières mesures
+  (`creerMesurePing`, ignore ≤ 0 et > 10 s), `niveauPing(ms)` (`bon` < 90, `moyen` < 200, `lent`, '' si inconnu : seuils **à nous**, à retoucher en
+  jouant), `texteMs`, `pingPlusLent`. `modesCo()` donne `ms` (joueur : le sien ; hôte : le plus lent des autres) et `lent` (son prénom) ;
+  `gctx.liaison()` = `{ mode, n, ms, lent }`. **Affichage** : barre du salon `.ping-co` (`pingPill` / `majPing`, relue avec `majConnexion()` toutes
+  les 1,5 s ; **sous 600 px, petite étiquette posée sur le bas du bouton ⋯** : en ligne avec le titre, elle le coupait à 390 px), manette plein
+  écran `.mt-ping` à côté du ⋯ (`majLiaison` de `manette.js` : Slither.io, La conquête, La course des radeaux), Diep.io `.dp-ping` dans
+  `.dp-top-left` (minuteur 1,5 s nettoyé dans `destroy`), menu ⋯ (« Bob : direct · 45 ms »). **Limites** : mesuré sur la connexion normale (le canal
+  rapide peut être un peu plus vif) ; **l'hôte n'a pas de ping à lui** (il voit son joueur le plus lent) ; rien dans les jeux hors temps réel (la
+  barre du salon l'affiche partout). Test : `relay/direct.test.cjs` (couleur et texte chez Bob, Chloé et l'hôte, menu, manette, 320 / 390 px).
+- **Nappe de saison et de nuit** (21 décembre 2026, plan jeux .io lot 3.6 ; décision de l'utilisateur : **nuit + Noël + Halloween**, automatique) :
+  `js/nappe.js` (pur) : `VARIANTES` `classique` (les couleurs d'avant, **à l'identique**), `nuit`, `noel`, `halloween`, chacune avec `nappe` (Slither.io :
+  `fond` / `bande` / `croix` du vichy, couture `fil`, `contour` de la saucisse) et `carte` (La conquête : `dehors`, `joint`, `vide`, `vide2`, `miniJoint`).
+  `choisirVariante(date, sombre)` : **la fête passe avant la nuit** — Noël du 1er décembre au 6 janvier, Halloween du 20 octobre au 1er novembre — puis
+  `nuit` si le thème de l'appli est sombre, sinon `classique`. `themeEstSombre()` de `js/themes.js` (luminance du `base` du thème < 55 :
+  nuit, cerise, néon, synthwave, terminal, arcade, luxe, minimal, galaxie, halloween, aurore ; le thème par défaut « Ambiance » n'est PAS sombre ;
+  la règle `estSombre()` de Diep.io, plus large, n'a pas bougé). `lireVariante()` (cache d'une seconde) est relue à chaque image par
+  `creerArene` (`slither-art.js` : le motif `pat` est refait quand la variante change, le fond de la boîte aussi) et `creerCarte` (`conquete-art.js` :
+  `cacheSc = 0` refait le cache de la carte). **Le contour de la saucisse suit la variante** (clair sur nuit et Halloween, sinon il disparaîtrait).
+  **Tests** : sous `navigator.webdriver`, `lireVariante()` rend **toujours la classique** (aucun test ne dépend de la date) sauf si la page pose
+  `window.__nappeEssai` (`'nuit' | 'noel' | 'halloween' | 'classique'`) ou `window.__nappeDate` ; `etat()` de Slither.io rend `nappe` (contour), celui
+  de La conquête `carte` (couleur des cases vides). **Lisibilité** (`unit/nappe.test.mjs`) : contour ≥ 3:1 sur fond / bande / croix, et les 25 couleurs de
+  personnage ≥ min(1,4, contraste de la classique − 0,05) sur les cases vides. **Faiblesse d'avant, gardée** : le territoire BLANC est presque invisible
+  (≈ 1,05:1) sur les cases vides claires (classique et Noël). Réglé à l'œil sur des captures des 4 variantes ; **pas de réglage « choisir sa nappe »**
+  (non demandé : la variante est automatique).
+- **Effets cosmétiques** (21 décembre 2026, plan jeux .io lot 3.5 ; décisions de l'utilisateur : **vus par tout le monde** (téléphones et télé), choisis
+  dans l'onglet **« Effets » de « Ton personnage »** (accueil et salon), débloqués par les **records gardés dans le téléphone** (lot 2.6), **aucun effet sur
+  l'équilibre** ni sur l'état du monde et le réseau de jeu) : le personnage a un champ **`effets`** = `{ slither?: id, conquete?: id }` (`nettoyerPerso`,
+  `clePerso` : un effet de plus change la clé, donc le salon renvoie le personnage ; `habiller()` l'ignore) qui voyage avec tout le reste (`hello`,
+  `room.players[].perso`, `lobby:profil`, vues `persos[].perso`) : **aucun message de plus**. `js/effets.js` (sans DOM, `unit/effets.test.mjs`) : `EFFETS`
+  (3 par jeu, seuils **PROVISOIRES** à retoucher en jouant) — Slither.io : « Contour doré » (taille record ≥ 300 cm), « Traînée d'étoiles » (vie la plus
+  longue ≥ 60 s), « Onde arc-en-ciel » (≥ 600 cm) ; La conquête (affichée « Paper.io ») : « Territoire à pois » (record ≥ 10 %), « Territoire étoilé »
+  (≥ 25 %), « Aura brillante » (1 victoire) ; `nettoyerEffets` (ids connus, jamais d'objet partagé), `effetPorte(perso, jeu)`, `majDeblocages(jeu?)` (clé
+  `effets:debloques` ; **un effet gagné le reste même si on efface les statistiques** : la fenêtre « Effacer » le dit), `texteProgres` (« 180 / 300 cm »).
+  **Onglet « Effets »** (`vueEffets` de `perso-ecran.js`, vue paresseuse, 10e onglet, la bulle `.pe-nb` compte les jeux qui ont un effet) : deux blocs
+  (`.pe-effets-jeu`), une carte `.pe-effet[data-jeu][data-effet][data-etat="libre"|"verrou"]` par effet avec « Aucun » en premier (aperçu SVG de
+  `effets-apercu.js` à la couleur du personnage, refait quand elle change) ; verrouillé = aperçu pâli + cadenas + condition + barre et chiffre d'avancée,
+  `aria-disabled` (**Playwright le croit inactif : `click({ force: true })`**) ; le toucher le fait trembler et un toast rappelle la condition ; un effet
+  gagné depuis la dernière visite porte « Nouveau » ; toucher l'effet choisi le retire ; « Au hasard » n'y touche pas. **Toast** « Nouvel effet débloqué :
+  … (Ton personnage → Effets) » : `annoncerEffets(jeu)` de `js/online/effets-annonce.js`, appelé par `slither.js` et `conquete.js` quand `noterMort` /
+  `noterPartie` renvoie vrai. **Dessin** : Slither.io (`dessinerSaucisse(…, effet)`) — *or* = liseré doré sous le contour noir, *arc* = 3 passes de traits
+  pointillés de teintes qui tournent, *étoiles* = étoiles à 4 branches sur les 60 % de la queue ; les deux animés sont **coupés en `html.lite`**, fixes en
+  animations réduites ; `etat().effets` = `[{ k, effet, anime }]` des saucisses dessinées (seules celles en vue) et `__slither().effets` (téléphone) = ce
+  que le téléphone sait de chacun. La conquête — *pois* / *étoilé* peints dans le cache de la carte sur les cases du joueur quand les cases font au moins
+  4 px (clé du cache = couleurs ET effets), *aura* = `.cq-p[data-effet="aura"] .cq-corps::after` (halo qui pulse, fixe en `lite` et animations réduites,
+  `--cq-aura` = sa couleur) ; `etat().effets` / `auras`. **Jamais pour un robot** (`!p.bot`). **Limites** : déblocage vérifié **dans le téléphone** seulement
+  (un téléphone modifié pourrait montrer un effet non gagné : purement visuel) ; sur une petite carte à la télé, les cases sont trop petites pour les motifs
+  (l'aura se voit toujours) ; à ne pas confondre avec les pièces du personnage (pas de `PIECES`). Tests : `unit/effets.test.mjs`, `unit/perso.test.mjs`,
+  `local/perso.test.cjs` (onglet : cadenas, conditions, déblocage avec des statistiques posées, choix gardé, « Au hasard », effacement des stats, valeurs
+  abîmées, 320 px), `relay/profil.test.cjs` (choisi au salon → chez le chef), `online/slither.test.cjs` et `online/conquete.test.cjs` (télé et téléphones,
+  mode allégé, nappe par la porte d'essai).
 - **Diep.io sur téléphone et PC : visée assistée et stats auto** (`js/diep-core.js`, `js/online/diep.js`, lot 1.6) : deux petits boutons en bas à gauche (`.dp-opts` : « Visée » et « Stats auto », touches **V** et **B**), réglage gardé dans l'appareil (`diep:opts`) ; **activés au départ sur téléphone** (souris absente), coupés sur ordinateur. Le client dit son choix à l'hôte (`{ type: 'opt', assist, auto }`, renvoyé tant que `v.me.assist` / `v.me.auto` ne suivent pas : nouveau char, reprise) ; l'entité garde `assist` et `autoStats`. **Stats auto** : `buildConseille(classe)` (le build de `BOT_BUILDS` de la classe jouée, sinon tireur ; spike 2-1-7), `statAuto(e)` (le plus en retard sur des poids 5-4-3-3-2-2-1-1, jamais au-delà du maximum de la classe), `appliquerAutoStats(w, e)` appelé à chaque niveau gagné (`gagnerXp`), après une évolution et quand on active le réglage ; jamais pour un bot. **Visée assistée** : `viseeAssistee(w, e, a)` (`ASSIST` : portée 1 100 × champ de vision, cône 0,3 rad + taille de la cible, force 0,7 : la visée est tirée vers la cible, pas verrouillée) ; seulement quand le joueur tire (`fire` ou `autoFire`), pas en Spin ; un char ennemi passe avant une forme ; ignore alliés, chars invisibles ou morts, Closers et Dominators. Chiffres à nous, à régler en jouant. Tests : `unit/diep.test.mjs`, `online/diep.test.cjs`.
 - **Alerte de danger** (`js/online/alerte.js`, lot 1.3, Slither.io et La conquête) : `alerteDanger(parent)` → `{ maj(menace, { de, vue, diff }), niveau(), destroy() }` : bord de l'écran qui rougit (`.al-bord`, niveau 1 = danger proche, niveau 2 = très proche + `buzz` au plus toutes les 1,5 s) et flèche (`.al-fleche`) sur le bord vers la menace si elle est hors de la moitié de la vue ; reste 450 ms après la dernière menace. Le moteur la calcule (`menace(w, k, portée)` de `slither-core.js` : tête plus grosse ou qui booste et fonce vers moi, ou corps ennemi juste devant ; de `conquete-core.js` : adversaire vivant le plus proche de MA traînée, rien sans traînée ; `DANGER = { portee, proche }`) ; le module la lit toutes les 220 ms seulement si le joueur est vivant et en phase `jeu`.
 - **Résumé de fin avec titres** (17 décembre 2026, plan jeux .io lot 2.4 ; décisions de l'utilisateur : cartes **en même temps que le podium**
@@ -1210,8 +1268,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   prénom s'écrit directement sur son étiquette** (`.pe-nom` > `input.pe-champ`, placeholder « Ton prénom », crayon ;
   **le même prénom que le jeu en ligne** : `getName` / `setName`, nettoyé comme `cleanName` de `room.js`, 16
   caractères). Feuille blanche (`.pe-feuille`) : **onglets** Couleur / Cheveux / Yeux / Tête / Barbe / Bouche /
-  Oreilles / Cou / Habits (`.pe-onglet[data-onglet]`, pastille qui glisse `.pe-curseur`, nombre de pièces portées dans
-  une bulle `.pe-nb` ; au téléphone la barre défile de côté, sur grand écran les 9 tiennent sur une ligne, ou deux si la place manque :
+  Oreilles / Cou / Habits / **Effets** (lot 3.5 : voir « Effets cosmétiques » ; `.pe-onglet[data-onglet]`, pastille qui glisse `.pe-curseur`, nombre de pièces portées dans
+  une bulle `.pe-nb` ; au téléphone la barre défile de côté, sur grand écran les 10 tiennent sur une ligne, ou deux si la place manque (la bulle `.pe-nb` d'un onglet change sa largeur : `peindreOnglets` replace la pastille et fait défiler la barre pour garder l'onglet choisi visible) :
   la pastille suit avec `--x` / `--y` ; vue créée à la première ouverture),
   puis une **grille de vignettes** avec leur nom (`.pe-piece[data-piece]` > `.pe-vignette`, « Rien » / « Normaux » en
   premier ; vignettes de la bouche cadrées avec les yeux, sinon un objet seul ne se reconnaît pas ; 25 pastilles `.pe-coul` pour la couleur, nom jamais coupé au milieu). **Toucher une vignette met ou enlève
@@ -1630,6 +1688,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   **Pendant une partie en manette plein écran, la barre du salon est cachée** : le même point (`.mt-co`, vert / orange, `data-mode`,
   `aria-hidden`) est posé sur le coin du bouton ⋯ de la manette (`manette()` de `manette.js` ; `g.liaison()` de `room.js` =
   `{ mode, n }` d'après `modesCo()`, relu toutes les 1,5 s, minuteur arrêté par `destroy()`) ; le menu ⋯ donne le détail.
+  **Ping** (lot 3.6) : le temps d'aller-retour s'affiche à côté du point direct / relais : voir « Ping discret » (« Animations comme en vrai »).
 - **Gros messages en direct** (21 décembre 2026, `js/online/frag.js`) : **PeerJS en JSON jette tout message de 16 300 octets ou plus**
   (`chunkedMTU` : « Message too big for JSON channel », événement d'erreur, **rien n'est lancé**, `safeSend` ne voit rien) ; le relais
   MQTT n'a pas cette limite. Trouvé en simulant 5 téléphones dans La conquête : la carte entière (`cq-g` `full`, 2 caractères par
@@ -2130,6 +2189,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   `tests/unit/equilibrage.test.mjs` : l'outil de mesure `tests/outils/equilibrage.mjs` (rapport complet, même graine = mêmes chiffres, tolérance
   de l'ordre des niveaux). L'outil lui-même (plusieurs minutes) n'est **pas** dans `run-all.cjs`.
 - `tests/unit/leger.test.mjs` + `tests/online/leger.test.cjs` : mode allégé automatique et dessins allégés des jeux .io (lot 3.3, voir « Mode allégé des jeux .io »).
+- `tests/unit/ping.test.mjs`, `tests/unit/nappe.test.mjs`, `tests/unit/effets.test.mjs` : ping (médiane, bornes, niveaux), nappe (dates limites, fête avant nuit, thèmes sombres, contrastes des 25 couleurs sur les 4 variantes), effets cosmétiques et leurs aperçus (lot 3.5 / 3.6, voir « Ping discret », « Nappe de saison et de nuit », « Effets cosmétiques »).
 - `tests/unit/titres.test.mjs` : `attribuerTitres` (un titre par personne, seuil, égalités, moins de 2 participants, robots admis, `dureeTxt`) ; les compteurs et `titresFin` sont testés dans `unit/slither`, `unit/conquete` et `unit/diep`, l'affichage des cartes dans `online/slither`, `online/conquete` et `online/diep` (lot 2.4).
 - `tests/online/bonmot.test.cjs` : Le Bon Mot en ligne (saisie dans le cadre vue en direct, au début / à la fin / n'importe où /
   mélangé, mot refusé −3 s, tampon, BOUM, cœur brisé, temps qui raccourcit, thèmes, chaîne, seul, podium).

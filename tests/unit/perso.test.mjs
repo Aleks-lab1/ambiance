@@ -147,4 +147,8 @@ check(hsl(hc(blond, 0))[2] > 0.5 && Math.abs(hsl(hc(blond, 0))[0] - 45) < 8 && h
   'coiffure : le brun devient blond ; contour, perle et peau (corps rouge) inchangés', [hc(blond, 0), hc(blond, 1), hc(blond, 2), hc(blond, 3)]);
 const peauBleue = recolorer(px(chev, contour, degrade), '|#45b8ff', 'coiffure', '#2e221c');
 check(hc(peauBleue, 0) === '#2e221c' && hc(peauBleue, 1) === '#080504' && peauBleue[10] > peauBleue[8], 'coiffure : corps bleu → la peau des côtés rasés bleuit, les cheveux gardent leur couleur', [hc(peauBleue, 0), hc(peauBleue, 2)]);
+// Effets cosmétiques (lot 3.5) : gardés avec le personnage, nettoyés, et ils changent la clé (le salon renvoie le personnage).
+check(JSON.stringify(nettoyerPerso({ couleur: 'ciel', effets: { slither: 'or', conquete: 'aura' } })) === '{"couleur":"ciel","effets":{"slither":"or","conquete":"aura"}}', 'effets : un par jeu, gardés avec le personnage');
+check(JSON.stringify(nettoyerPerso({ couleur: 'ciel', effets: { slither: 'inconnu', conquete: 5, autre: 'or' } })) === '{"couleur":"ciel"}' && JSON.stringify(nettoyerPerso({ couleur: 'ciel', effets: 'or' })) === '{"couleur":"ciel"}', 'effets inconnus ou abîmés : retirés');
+check(clePerso({ couleur: 'ciel' }) !== clePerso({ couleur: 'ciel', effets: { slither: 'or' } }), 'clePerso : un effet de plus change la clé');
 done();

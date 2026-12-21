@@ -16,6 +16,7 @@ import { playersRange } from '../finder.js';
 import { RelayHub, relayConnect, relayWarm, relayCool, relayPrepare, relayForget } from './relay.js';
 import { envoyerDirect, assembleur } from './frag.js';
 import { serveursIce, turnWarm, cheminReel } from './turn.js';
+import { creerMesurePing, mesureValable, pingPlusLent, niveauPing, texteMs } from './ping.js';
 import { pack, unpack, shiftTimes, saveHost, loadHost, clearHost, saveSeat, loadSeat, clearSeat, resumeText } from './save.js';
 import { sfx, buzz } from '../sfx.js';
 import { createTvUi } from './tv.js';
@@ -349,9 +350,39 @@ class Host {
     return o;
   }
 
+  /** Retient la dernière mesure d'aller-retour rapportée par le joueur de cette connexion (ms, valeur nettoyée). */
+  noterPing(conn, r) {
+    const ms = mesureValable(r);
+    if (!ms) return;
+    for (const [pid, c] of this.conns) {
+      if (c !== conn) continue;
+      if (!this.rtts) this.rtts = new Map();
+      this.rtts.set(pid, { ms, t: Date.now() });
+      return;
+    }
+  }
+
+  /** Dernier aller-retour de chaque joueur connecté : { pid: ms } (rien pour qui n'a pas rapporté de mesure depuis 15 s). */
+  pings() {
+    const o = {};
+    if (!this.rtts) return o;
+    const now = Date.now();
+    for (const [pid, v] of this.rtts) {
+      const c = this.conns.get(pid);
+      if (c && c.open !== false && now - v.t < 15000) o[pid] = v.ms;
+    }
+    return o;
+  }
+
   onData(conn, m) {
     if (!m || typeof m !== 'object') return;
-    if (m.t === 'ping') { this.safeSend(conn, { t: 'pong' }); return; }
+    if (m.t === 'ping') {
+      // Le « pong » reprend le numéro du « ping » (le joueur y lit son aller-retour). Le joueur rapporte aussi sa dernière
+      // mesure (r) : l'hôte garde celle de chacun pour afficher le plus lent (aucun message de plus).
+      this.safeSend(conn, Number.isFinite(m.i) ? { t: 'pong', i: m.i } : { t: 'pong' });
+      this.noterPing(conn, m.r);
+      return;
+    }
     if (m.t === 'hello') {
       let pid = String(m.pid || '').slice(0, 40);
       if (!pid || pid === this.self) return;
@@ -826,10 +857,11 @@ class Client {
     this.lastMsg = Date.now();
     this.welcomed = false;
     this.lastErr = null;
+    this.pingN = 0; this.pingAt = new Map(); this.mesure = creerMesurePing(); // aller-retour jusqu'à l'hôte (ping.js)
     if (peer) this.setPeer(peer);
     this.ping = setInterval(() => {
       if (this.dead) return;
-      if (this.conn && this.conn.open) { try { this.conn.send({ t: 'ping' }); } catch { /* */ } }
+      if (this.conn && this.conn.open) this.envoyerPing(this.conn);
       const quiet = Date.now() - this.lastMsg;
       // L'hôte a prévenu qu'il quittait l'appli un instant : sa page dort, elle ne répond plus. On garde la
       // connexion ouverte (elle repart souvent telle quelle à son retour) au lieu d'en ouvrir de nouvelles.
@@ -871,6 +903,28 @@ class Client {
     if (!this.conn || this.conn.relay || this.tries.size) this.tryDirect();
   }
 
+  /** Envoie un « ping » numéroté (l'heure d'envoi est gardée : le « pong » qui revient donne l'aller-retour, voir `mesurerPong`).
+   * Il porte aussi la dernière mesure (r), que l'hôte retient pour montrer le joueur le plus lent. */
+  envoyerPing(conn) {
+    const i = ++this.pingN;
+    this.pingAt.set(i, performance.now());
+    if (this.pingAt.size > 8) this.pingAt.delete(this.pingAt.keys().next().value);
+    const r = this.mesure.ms();
+    try { conn.send(r ? { t: 'ping', i, r } : { t: 'ping', i }); } catch { /* */ }
+  }
+
+  /** Le « pong » d'un ping numéroté est revenu : aller-retour jusqu'à l'hôte (liaison en service seulement). */
+  mesurerPong(m) {
+    if (!Number.isFinite(m.i)) return; // ancienne version de l'hôte : pas de numéro, pas de mesure
+    const t0 = this.pingAt.get(m.i);
+    if (t0 === undefined) return;
+    this.pingAt.delete(m.i);
+    this.mesure.ajouter(performance.now() - t0);
+  }
+
+  /** Aller-retour jusqu'à l'hôte, en ms (médiane des dernières mesures) ; 0 tant qu'on n'a pas de mesure. */
+  get ms() { return this.mesure.ms(); }
+
   /** Connexion encore vivante ? Un « ping » doit avoir une réponse en quelques secondes, sinon on se reconnecte. */
   check() {
     if (this.dead || this.rt) return;
@@ -878,7 +932,7 @@ class Client {
     if (!(conn && conn.open)) { if (!this.tries.size) this.lost(); return; }
     if (this.hostAway) return; // l'hôte dort : il ne répondra pas, inutile de tout recommencer
     const sent = Date.now();
-    try { conn.send({ t: 'ping' }); } catch { /* */ }
+    this.envoyerPing(conn);
     if (conn.probe) conn.probe();
     clearTimeout(this.checkT);
     this.checkT = setTimeout(() => {
@@ -969,9 +1023,11 @@ class Client {
       if (m.t === 'welcome') this.adopt(conn);
       if (conn !== this.conn) return; // pas (encore) la connexion en service
       this.hostAway = m.t === 'away';
+      if (m.t === 'pong') this.mesurerPong(m);
       if (m.t === 'welcome') {
         this.welcomed = true; this.attempts = 0; this.lostAt = 0;
         this.onStatus('online');
+        this.envoyerPing(conn); // première mesure tout de suite (sinon on attendrait le prochain ping, 4 s)
         if (this.firstResolve) { this.firstResolve(m); this.firstResolve = null; this.firstReject = null; }
       }
       if (m.t === 'bye') { this.byeReason = m.reason; }
@@ -1003,6 +1059,7 @@ class Client {
     clearTimeout(conn._t);
     const old = this.conn;
     this.conn = conn;
+    this.mesure.reset(); this.pingAt.clear(); // autre liaison (direct / relais) : autre aller-retour
     if (old) { old._stale = true; setTimeout(() => { try { old.close(); } catch { /* */ } }, 500); }
     // En direct : le relais encore en attente ne sert plus.
     if (!conn.relay) for (const c of [...this.tries]) if (c._kind === 'relay') { this.tries.delete(c); c._stale = true; try { c.close(); } catch { /* */ } }
@@ -1485,7 +1542,7 @@ export function start(ctx) {
     nameOf: (pid) => (room && room.players.find((p) => p.pid === pid)?.name) || '?',
     hostBar: () => hostBar(),
     menu: () => roomMenu(),     // manette plein écran (barre du salon cachée) : menu de la partie (retour au salon, quitter)
-    liaison: () => { const c = modesCo(); return c ? { mode: c.global, n: c.n } : null; }, // manette : point « direct / relais » sur le ⋯ (la barre du salon est cachée)
+    liaison: () => { const c = modesCo(); return c ? { mode: c.global, n: c.n, ms: c.ms || 0, lent: c.lent || '' } : null; }, // manette : point « direct / relais » sur le ⋯ (la barre du salon est cachée)
     pleinEcran: () => goFull(true), // manette : plein écran au toucher (promesse : accordé ?)
     // Jeux en temps réel : sur l'appareil qui fait tourner la partie (l'hôte), son état, lu directement à chaque image
     // (les autres reçoivent le flux de l'hôte) ; null ailleurs.
@@ -1502,7 +1559,7 @@ export function start(ctx) {
   // ---------- Rendu ----------
   let shell = null;
   let body = null;
-  let headCount = null, modePill = null, modeTimer = 0;
+  let headCount = null, modePill = null, pingPill = null, modeTimer = 0;
   let moiBtn = null, moi = null, suivi = null; // ma tête dans la barre pendant une partie ; score et erreurs déjà vus
   function ensureShell() {
     if (body && body.isConnected) return;
@@ -1511,12 +1568,13 @@ export function start(ctx) {
     lobby = null; fermerFiche(true);
     headCount = h('span', { class: 'pill' });
     modePill = h('span', { class: 'mode-co', hidden: true });
+    pingPill = h('span', { class: 'ping-co', hidden: true }); // aller-retour jusqu'à l'hôte : « 45 ms » (vert, orange, rouge)
     moiBtn = h('button', { class: 'icon-btn perso-btn moi-tete', 'aria-label': 'Ton personnage', title: 'Ton personnage', hidden: true, onclick: () => moi && moi.perso.sauter() });
     moi = null; suivi = null;
     chargerPieces().catch(() => {}); // pièces des personnages (chapeaux, barbes…) : prêtes avant l'arrivée des joueurs
     const menu = h('button', { class: 'icon-btn', 'aria-label': 'Menu de la partie', onclick: roomMenu }, '⋯');
     body = h('div', { class: 'col grow', style: { gap: '14px' } });
-    const barre = header(h('div', { class: 'row' }, modePill, headCount, menu));
+    const barre = header(h('div', { class: 'row' }, modePill, pingPill, headCount, menu));
     barre.querySelector('.emo').after(moiBtn); // pendant une partie, ma tête prend la place de l'icône 🌐
     shell = [barre, body];
     root.replaceChildren(...shell);
@@ -1530,14 +1588,31 @@ export function start(ctx) {
     if (isHost) {
       const m = net.modes ? net.modes() : {};
       const autres = Object.keys(m).filter((pid) => pid !== me.pid);
-      return autres.length ? { global: autres.some((pid) => m[pid] === 'relais') ? 'relais' : 'direct', n: autres.filter((pid) => m[pid] === 'relais').length, parJoueur: m, turn: net.chemins ? net.chemins() : {} } : null;
+      // Ping : l'hôte n'a pas de ping à lui ; il voit celui de son joueur le plus lent (rapporté par chaque téléphone).
+      const pg = net.pings ? net.pings() : {};
+      const pire = pingPlusLent(pg);
+      const lent = pire && room ? room.players.find((x) => x.pid === pire.pid) : null;
+      return autres.length ? { global: autres.some((pid) => m[pid] === 'relais') ? 'relais' : 'direct', n: autres.filter((pid) => m[pid] === 'relais').length, parJoueur: m, turn: net.chemins ? net.chemins() : {}, parPing: pg, ms: pire ? pire.ms : 0, lent: lent ? lent.name : '' } : null;
     }
-    return net.mode ? { global: net.mode, n: net.mode === 'relais' ? 1 : 0, via: net.chemin || '' } : null;
+    return net.mode ? { global: net.mode, n: net.mode === 'relais' ? 1 : 0, via: net.chemin || '', ms: net.ms || 0 } : null;
+  }
+  /** Le petit « 45 ms » de la barre : caché tant qu'il n'y a pas de mesure ; couleur d'après `niveauPing`. */
+  function majPing(c) {
+    if (!pingPill) return;
+    const ms = c && c.ms ? c.ms : 0;
+    pingPill.hidden = !ms;
+    if (!ms) { pingPill.removeAttribute('data-niveau'); return; }
+    const txt = texteMs(ms);
+    if (pingPill.textContent !== txt) pingPill.textContent = txt;
+    pingPill.dataset.niveau = niveauPing(ms);
+    const titre = isHost ? `Le joueur le plus lent${c.lent ? ' : ' + c.lent : ''} (aller-retour jusqu'à toi)` : 'Temps de réponse jusqu\'à l\'hôte (aller-retour)';
+    if (pingPill.title !== titre) pingPill.title = titre;
   }
   function majConnexion() {
     if (!modePill || !modePill.isConnected) return;
     const c = modesCo();
     modePill.hidden = !c;
+    majPing(c);
     if (!c) { modePill.removeAttribute('data-mode'); return; }
     const txt = isHost && c.n > 1 ? `relais ×${c.n}` : c.global;
     if (modePill.textContent !== txt) modePill.textContent = txt;
@@ -2141,11 +2216,11 @@ export function start(ctx) {
     if (isHost) {
       const noms = Object.entries(c.parJoueur).filter(([pid]) => pid !== me.pid).map(([pid, m]) => {
         const p = room && room.players.find((x) => x.pid === pid);
-        return p ? `${p.name} : ${m}${c.turn[pid] ? ' (via TURN)' : ''}` : null;
+        return p ? `${p.name} : ${m}${c.turn[pid] ? ' (via TURN)' : ''}${c.parPing && c.parPing[pid] ? ' · ' + texteMs(c.parPing[pid]) : ''}` : null;
       }).filter(Boolean);
       return noms.length ? h('p', { class: 'muted small co-detail' }, 'Connexions : ' + noms.join(' · ') + (c.n ? ' (le relais ajoute un peu de retard dans les jeux en temps réel)' : '')) : null;
     }
-    return h('p', { class: 'muted small co-detail' }, 'Ta connexion : ' + (c.global === 'relais' ? 'par le relais (serveur public : un peu plus de retard dans les jeux en temps réel)' : c.via === 'turn' ? 'directe, acheminée par un serveur TURN' : 'directe avec l\'hôte'));
+    return h('p', { class: 'muted small co-detail' }, 'Ta connexion : ' + (c.global === 'relais' ? 'par le relais (serveur public : un peu plus de retard dans les jeux en temps réel)' : c.via === 'turn' ? 'directe, acheminée par un serveur TURN' : 'directe avec l\'hôte') + (c.ms ? ' · ' + texteMs(c.ms) : ''));
   }
 
   async function roomMenu() {

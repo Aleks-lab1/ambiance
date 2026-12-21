@@ -77,6 +77,23 @@ run(async () => {
   const alice = (await vus(tv, '.tv-bubbles')).Alice;
   check(alice && alice.couleur !== '#ff70b6' && !alice.casquette, 'le personnage d\'Alice n\'a pas bougé');
 
+  // ---- Un effet cosmétique choisi au salon (lot 3.5, onglet « Effets ») arrive chez le chef, nettoyé ----
+  await bob.evaluate(() => localStorage.setItem('ambiance:stats:conquete', JSON.stringify({ parties: 1, victoires: 1, morts: 0, vieTotale: 0, vieMax: 0, mesureTotale: 40, mesureMax: 40, causes: {}, modes: {} })));
+  await bob.getByRole('button', { name: 'Mon personnage et mon prénom' }).click();
+  await bob.waitForSelector(VOILE, { timeout: 15000 }); await W(bob, 400);
+  await bob.locator(`${VOILE} .pe-onglet[data-onglet="effets"]`).click(); await W(bob, 400);
+  check(await bob.locator(`${VOILE} .pe-effet[data-jeu="conquete"][data-effet="aura"]`).getAttribute('data-etat') === 'libre'
+    && await bob.locator(`${VOILE} .pe-effet[data-jeu="slither"][data-effet="or"]`).getAttribute('data-etat') === 'verrou', 'Effets au salon : l\'aura (1 victoire) est débloquée, le contour doré encore verrouillé');
+  await bob.locator(`${VOILE} .pe-effet[data-jeu="conquete"][data-effet="aura"]`).click(); await W(bob, 300);
+  await bob.getByRole('button', { name: 'C\'est moi !' }).click();
+  await bob.waitForFunction(() => !document.querySelector('.pe-voile'), null, { timeout: 5000 });
+  await host.waitForFunction(() => {
+    const sv = JSON.parse(localStorage.getItem('ambiance:host-save') || 'null');
+    return !!sv && sv.room.players.some((p) => p.name === 'Robert' && p.perso && p.perso.effets && p.perso.effets.conquete === 'aura');
+  }, null, { timeout: 12000 }).then(() => check(true, 'l\'effet choisi par Bob au salon arrive chez le chef (dans son personnage)'), () => check(false, 'l\'effet choisi par Bob au salon arrive chez le chef'));
+  const persoAlice = await host.evaluate(() => JSON.parse(localStorage.getItem('ambiance:host-save')).room.players.find((p) => p.name === 'Alice').perso);
+  check(!persoAlice.effets && (await vus(tv, '.tv-bubbles')).Robert.casquette, 'Alice n\'a pas d\'effet, et la casquette de Robert est toujours là');
+
   // ---- Prénom déjà pris : « Robert 2 » ; le salon fait foi ----
   await host.getByRole('button', { name: 'Mon personnage et mon prénom' }).click();
   await host.waitForSelector(VOILE, { timeout: 15000 }); await W(host, 400);

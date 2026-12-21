@@ -7,16 +7,23 @@
 import { REGLAGES, rayonDe, couleurHex, wrapX, wrapY, diffX, diffY } from './slither-core.js';
 import { creerPerso, clePerso, chargerPieces } from './perso.js';
 import { setText } from './ui.js';
+import { lireVariante } from './nappe.js';
+import { effetPorte } from './effets.js';
 
 const INK = '#1c1528';
-const NAPPE = {
-  fond: '#fdf6e7',      // crème chaud (fait ressortir toutes les couleurs de saucisses)
-  bande: '#f5e4cb',     // rayures vichy douces
-  croix: '#ecd3b2',     // intersections des carreaux vichy
-  fil: 'rgba(220, 96, 86, 0.24)', // couture discrète aux bords qui se rejoignent
-};
+// Couleurs de la nappe : voir js/nappe.js (classique, nuit, Noël, Halloween ; relues une fois par seconde).
 
 const calme = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Étoile à 4 branches de rayon r centrée en (x, y) (effet « Traînée d'étoiles »). */
+function etoile4(ctx, x, y, r) {
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = (Math.PI / 4) * i - Math.PI / 2, d = i % 2 ? r * 0.38 : r;
+    if (i) ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); else ctx.moveTo(x + Math.cos(a) * d, y + Math.sin(a) * d);
+  }
+  ctx.closePath();
+}
 
 /** Retire habits et collier : la saucisse garde toute sa tête personnalisée (cheveux, chapeau, yeux, barbe, bouche, oreilles). */
 export function sansHabits(p, couleur) {
@@ -55,6 +62,14 @@ export function creerArene(boite) {
   const tetes = new Map(); // k -> { box, wrap, perso, nom, cle, texte, coul, vivant, ang, tilt, lookT, vis, wCss, nomTop, nomFs, z, op }
   const eclats = []; // particules d'explosion { x, y, vx, vy, t, r, c }
   let pat = null, patPasPx = 0;
+  let effetsVus = []; // saucisses dessinées avec un effet cosmétique à la dernière image : { k, effet } (tests)
+  let nappe = lireVariante().nappe;   // variante courante de la nappe (classique, nuit, Noël, Halloween)
+  boite.style.background = nappe.fond;
+  /** La variante a changé (minuit passé, autre thème) : le motif vichy en cache est refait. */
+  function majNappe() {
+    const n = lireVariante().nappe;
+    if (n !== nappe) { nappe = n; pat = null; boite.style.background = n.fond; }
+  }
 
   function taille() {
     const r = cv.getBoundingClientRect();
@@ -102,11 +117,11 @@ export function creerArene(boite) {
     const tile = document.createElement('canvas');
     tile.width = p * 2; tile.height = p * 2;
     const g = tile.getContext('2d');
-    g.fillStyle = NAPPE.fond; g.fillRect(0, 0, p * 2, p * 2);
-    g.fillStyle = NAPPE.bande;
+    g.fillStyle = nappe.fond; g.fillRect(0, 0, p * 2, p * 2);
+    g.fillStyle = nappe.bande;
     g.fillRect(0, 0, p, p * 2);
     g.fillRect(0, 0, p * 2, p);
-    g.fillStyle = NAPPE.croix;
+    g.fillStyle = nappe.croix;
     g.fillRect(0, 0, p, p);
     pat = ctx.createPattern(tile, 'repeat');
     return pat;
@@ -125,21 +140,21 @@ export function creerArene(boite) {
       ctx.fillStyle = p;
       ctx.fillRect(0, 0, cv.width, cv.height);
     } else {
-      ctx.fillStyle = NAPPE.fond;
+      ctx.fillStyle = nappe.fond;
       ctx.fillRect(0, 0, cv.width, cv.height);
     }
 
     // En mode télé, cadre extérieur plus doux autour de la nappe 16:9 si l'écran a un autre ratio.
     if (!suivre) {
       const x0 = -ox * S, y0 = -oy * S, ww = w.W * S, hh = w.H * S;
-      ctx.fillStyle = NAPPE.fond;
+      ctx.fillStyle = nappe.fond;
       if (x0 > 0) { ctx.fillRect(0, 0, x0, cv.height); ctx.fillRect(x0 + ww, 0, cv.width - (x0 + ww), cv.height); }
       if (y0 > 0) { ctx.fillRect(0, 0, cv.width, y0); ctx.fillRect(0, y0 + hh, cv.width, cv.height - (y0 + hh)); }
     }
 
     // Couture discrète aux limites de boucle (x = 0, y = 0) pour sentir les bords sans mur.
     ctx.save();
-    ctx.strokeStyle = NAPPE.fil;
+    ctx.strokeStyle = nappe.fil;
     ctx.lineWidth = Math.max(2, S * 0.22);
     ctx.setLineDash([Math.max(8, S * 1.1), Math.max(6, S * 0.8)]);
     if (suivre) {
@@ -384,7 +399,7 @@ export function creerArene(boite) {
     ctx.restore();
   }
 
-  function dessinerSaucisse(w, e, colHex, sc, ox, oy, suivre) {
+  function dessinerSaucisse(w, e, colHex, sc, ox, oy, suivre, effet = '') {
     if (!e.vivant || !e.pts || !e.pts.length) return;
     const S = sc * dpr;
     const r = rayonDe(e.taille);
@@ -403,6 +418,7 @@ export function creerArene(boite) {
       if (!vis) return;
     }
 
+    if (effet) effetsVus.push({ k: e.k, effet, anime: effet === 'or' || !lite }); // anime : la partie animée est dessinée (coupée en mode allégé)
     ctx.save();
     if (e.inv > 0) ctx.globalAlpha = 0.55 + 0.35 * Math.sin((w.t || 0) * 18);
     ctx.lineCap = 'round';
@@ -433,8 +449,22 @@ export function creerArene(boite) {
         ctx.stroke();
         ctx.restore();
       }
+      // 2b. Effet « Contour doré » (lot 3.5) : un liseré doré autour du contour (léger : gardé en mode allégé).
+      if (effet === 'or') {
+        const liseré = Math.max(2.6 * dpr, rPx * 0.3);
+        ctx.save();
+        ctx.strokeStyle = '#a8690f';
+        ctx.lineWidth = rPx * 2 + contour * 2 + liseré + 2 * dpr;
+        tracerChemin(run, ox, oy, S);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffd24a';
+        ctx.lineWidth = rPx * 2 + contour * 2 + liseré;
+        tracerChemin(run, ox, oy, S);
+        ctx.stroke();
+        ctx.restore();
+      }
       // 3. Gros contour noir épais (signature visuelle du perso saucisse).
-      ctx.strokeStyle = '#0e0c14';
+      ctx.strokeStyle = nappe.contour;
       ctx.lineWidth = rPx * 2 + contour * 2;
       tracerChemin(run, ox, oy, S);
       ctx.stroke();
@@ -458,6 +488,23 @@ export function creerArene(boite) {
         ctx.restore();
       }
 
+      // 4c. Effet « Onde arc-en-ciel » (lot 3.5) : trois ondes de teintes différentes qui se suivent le long du corps ;
+      // la teinte tourne (fixe en animations réduites). Coupé en mode allégé.
+      if (effet === 'arc' && !lite) {
+        const pasOnde = Math.max(22 * dpr, rPx * 3);
+        const fige = calme();
+        for (let n = 0; n < 3; n++) {
+          ctx.save();
+          ctx.setLineDash([pasOnde / 3, (pasOnde * 2) / 3]);
+          ctx.lineDashOffset = (fige ? 0 : t * pasOnde * 1.4) - (n * pasOnde) / 3;
+          ctx.strokeStyle = `hsla(${Math.round(n * 120 + (fige ? 20 : (t * 70) % 360)) % 360}, 92%, 58%, 0.62)`;
+          ctx.lineWidth = rPx * 1.35;
+          tracerChemin(run, ox, oy, S);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
       // 5. Reflet brillant cartoon le long du dos.
       if (rPx > 5) {
         ctx.save();
@@ -466,6 +513,25 @@ export function creerArene(boite) {
         ctx.lineWidth = rPx * 0.52;
         tracerChemin(run, ox, oy, S);
         ctx.stroke();
+        ctx.restore();
+      }
+
+      // 6. Effet « Traînée d'étoiles » (lot 3.5) : des étoiles qui scintillent sur la queue (leur place ne dépend que du
+      // corps : aucun état gardé). Coupé en mode allégé, immobile en animations réduites.
+      if (effet === 'etoiles' && !lite && run.length > 4 && rPx > 3) {
+        const n = run.length, debut = Math.floor(n * 0.4), pasE = Math.max(2, Math.floor(n / 14));
+        const fige = calme();
+        ctx.save();
+        ctx.fillStyle = '#fff3a6';
+        ctx.strokeStyle = 'rgba(14, 12, 20, 0.55)';
+        ctx.lineWidth = Math.max(1, rPx * 0.07);
+        for (let i = debut; i < n; i += pasE) {
+          const p = run[i];
+          const tw = fige ? 1 : 0.55 + 0.45 * Math.sin(t * 6 + i * 1.9 + e.k);
+          const r = rPx * (0.72 - 0.3 * ((i - debut) / Math.max(1, n - debut))) * tw;
+          etoile4(ctx, (p[0] - ox) * S, (p[1] - oy) * S, r);
+          ctx.fill(); ctx.stroke();
+        }
         ctx.restore();
       }
     }
@@ -573,6 +639,8 @@ export function creerArene(boite) {
   function draw(w, info, dt = 0.016) {
     if (!w || !w.e) return;
     lite = !!info.lite;
+    majNappe();
+    effetsVus = [];
     if (lite !== liteTaille) besoinTaille = true;
     if (besoinTaille || !largeur) taille();
 
@@ -618,7 +686,7 @@ export function creerArene(boite) {
     const ordre = w.e.slice().sort((a, b) => a.taille - b.taille);
     for (const e of ordre) {
       const p = info.persos[e.k];
-      dessinerSaucisse(w, e, couleurHex(p ? p.couleur : e.couleur), sc, ox, oy, suivre);
+      dessinerSaucisse(w, e, couleurHex(p ? p.couleur : e.couleur), sc, ox, oy, suivre, p && !e.bot ? effetPorte(p.perso, 'slither') : '');
     }
     dessinerEclats(w, sc, ox, oy, suivre, dt);
     placerTetes(w, info, sc, ox, oy, suivre, dt);
@@ -629,12 +697,13 @@ export function creerArene(boite) {
   /** Mini-carte (téléphone) : toute l'énorme nappe, les saucisses en traits fins, sa position en gros point. */
   function mini(c, w, info) {
     if (!w || !w.e || !c.isConnected) return;
+    majNappe();
     const g = c.getContext('2d');
     const mw = c.width, mh = c.height;
-    g.fillStyle = NAPPE.fond;
+    g.fillStyle = nappe.fond;
     g.fillRect(0, 0, mw, mh);
     // Quelques lignes vichy très légères.
-    g.fillStyle = NAPPE.bande;
+    g.fillStyle = nappe.bande;
     for (let x = 0; x < mw; x += 20) g.fillRect(x, 0, 10, mh);
     const sx = mw / w.W, sy = mh / w.H;
     // Festins majeurs et gourmandises fuyardes.
@@ -680,7 +749,7 @@ export function creerArene(boite) {
       if (quoi === 'joie') o.perso.sauter();
     },
     resize() { besoinTaille = true; },
-    etat() { return { images, tetes: tetes.size, suit: cam.suit, sc: cam.sc }; },
+    etat() { return { images, tetes: tetes.size, suit: cam.suit, sc: cam.sc, effets: effetsVus.slice(), nappe: nappe.contour }; },
     destroy() {
       for (const o of tetes.values()) o.perso.destroy();
       tetes.clear();

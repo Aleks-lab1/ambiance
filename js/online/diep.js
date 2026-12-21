@@ -22,6 +22,7 @@ import { get, set } from '../store.js';
 import { creerRenduDiep, dessinerMiniCarte, dessinerApercuChar, diepSfx } from '../diep-art.js';
 import { raccourcisPC } from './raccourcis.js';
 import { surveillerImages } from './leger.js';
+import { niveauPing, texteMs } from './ping.js';
 
 const PAS = REGLAGES.pas;
 const FLUX = { direct: 1 / 20, relais: 1 / 10 };
@@ -309,6 +310,18 @@ export const diepOnline = {
     const domBtn = h('button', { class: 'dp-btn-pill dp-dom-btn hidden', onclick: () => g.send({ type: 'dom' }) }, '🛡️ Dominator (H)');
     const menuBtn = h('button', { class: 'mt-rond', 'aria-label': 'Menu de la partie (Échap)', title: 'Menu de la partie (Échap)', onclick: () => { if (g.menu) g.menu(); } }, '⋯');
     const finBtn = h('button', { class: 'mt-rond dp-fin hidden', 'aria-label': 'Terminer la partie', title: 'Terminer la partie', onclick: () => g.send({ type: 'stop' }) }, '🏁');
+    // Temps de réponse jusqu'à l'hôte (chez l'hôte : son joueur le plus lent), mis à jour toutes les 1,5 s.
+    const pingChip = h('span', { class: 'ping-co dp-ping', hidden: true });
+    const majPing = () => {
+      const c = g.liaison ? g.liaison() : null, ms = c && c.ms ? c.ms : 0;
+      pingChip.hidden = !ms;
+      if (!ms) { pingChip.removeAttribute('data-niveau'); return; }
+      const txt = texteMs(ms);
+      if (pingChip.textContent !== txt) pingChip.textContent = txt;
+      pingChip.dataset.niveau = niveauPing(ms);
+      pingChip.title = c.lent ? `Joueur le plus lent : ${c.lent}` : 'Temps de réponse jusqu\'à l\'hôte';
+    };
+    const pingT = g.liaison ? setInterval(majPing, 1500) : 0;
     const pleinBtn = h('button', { class: 'mt-rond dp-plein', 'aria-label': 'Plein écran', onclick: () => { if (g.pleinEcran) g.pleinEcran(); } }, '⛶');
 
     const afBtn = h('button', { class: 'dp-act-btn', onclick: () => { ctrl.autoFire = !ctrl.autoFire; majActBtns(); envoyerCtrl(true); } }, 'Auto');
@@ -344,7 +357,7 @@ export const diepOnline = {
       areneBox,
       tvInfo,
       zoneL, zoneR,
-      h('div', { class: 'dp-top-left' }, menuBtn, finBtn, pleinBtn, modeTag, domBtn, sbBar),
+      h('div', { class: 'dp-top-left' }, menuBtn, pingChip, finBtn, pleinBtn, modeTag, domBtn, sbBar),
       evoBox,
       bannerBox,
       h('div', { class: 'dp-coin' }, miniCv, topOl),
@@ -742,6 +755,7 @@ export const diepOnline = {
         window.removeEventListener('keydown', onKeyDown);
         window.removeEventListener('keyup', onKeyUp);
         raccourcis.destroy();
+        if (pingT) clearInterval(pingT);
         jeuWrap.removeEventListener('pointermove', onMouseMove);
         jeuWrap.removeEventListener('pointerdown', onMouseDown);
         window.removeEventListener('pointerup', onMouseUp);

@@ -72,7 +72,7 @@ export async function ouvrirStats() {
     h('p', { class: 'muted tiny' }, 'Gardées dans ce téléphone seulement, jamais envoyées. Seules tes propres parties sont comptées.'),
     blocs,
     h('button', { class: 'btn btn-soft stats-effacer', type: 'button', onclick: async () => {
-      if (await confirmBox('Effacer toutes tes statistiques ?', { ok: 'Effacer', cancel: 'Garder' })) { effacerStats(); peindre(); }
+      if (await confirmBox('Effacer toutes tes statistiques ? Les effets déjà débloqués restent à toi.', { ok: 'Effacer', cancel: 'Garder' })) { effacerStats(); peindre(); }
     } }, '🗑️ Effacer mes statistiques'));
   await modal({ title: '📊 Mes statistiques', content, actions: [{ label: 'Fermer', value: true, primary: true }] });
 }

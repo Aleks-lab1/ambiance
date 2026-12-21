@@ -63,6 +63,39 @@ run(async () => {
   check(l2.length === 1 && /Alice/.test(l2[0]), 'télé : Alice passe devant (30 % contre 20 %), la lueur passe à Alice', l2);
   await t.get(donner, [1, 0.28]); await t.get(prise, 1); await W(500);
   check((await lueurTv()).length === 0, 'télé : Bob revient à 28 % contre 30 % (course serrée), plus de lueur du tout', await lueurTv());
+  // Effets cosmétiques (lot 3.5) : l'effet choisi dans « Ton personnage » est vu à la télé (jamais chez les robots, ni un effet d'un autre jeu).
+  await t.get(() => {
+    const p = window.__tv.room.players;
+    p[0].perso = { couleur: 'ciel', effets: { conquete: 'pois' } };
+    p[1].perso = { couleur: 'vert', effets: { conquete: 'aura' } };
+    p[2].perso = { couleur: 'rose', effets: { conquete: 'etoile', slither: 'or', hack: 'x' } };
+    window.__tv.push();
+  });
+  await W(600);
+  const efTv = await t.get(() => document.querySelector('.cq-tv-carte').__conquete().carte);
+  check(JSON.stringify(efTv.effets) === '["pois","aura","etoile","",""]' && efTv.auras === 1, 'télé : effets d\'Alice (pois), Bob (aura) et Chloé (étoilé) ; aucun pour les 2 robots', efTv);
+  check(await t.page.locator('.cq-p[data-effet="aura"]').count() === 1 && /Bob/.test(await t.page.locator('.cq-p[data-effet="aura"] .cq-nom').innerText()), 'télé : l\'aura brillante est autour du personnage de Bob seulement');
+  const animAura = () => t.get(() => getComputedStyle(document.querySelector('.cq-p[data-effet="aura"] .cq-corps'), '::after').animationName);
+  check(await animAura() === 'cq-aura', 'télé : l\'aura pulse');
+  await t.get(() => document.documentElement.classList.add('lite')); await W(300);
+  check(await animAura() === 'none' && (await t.get(() => document.querySelector('.cq-tv-carte').__conquete().carte)).auras === 1, 'mode allégé : l\'aura ne pulse plus (elle reste, fixe)');
+  await t.get(() => document.documentElement.classList.remove('lite')); await W(300);
+  await t.get(() => { const p = window.__tv.room.players; p[1].perso = { couleur: 'vert', effets: { conquete: 'inconnu' } }; window.__tv.push(); });
+  await W(400);
+  check((await t.get(() => document.querySelector('.cq-tv-carte').__conquete().carte)).auras === 0 && await t.page.locator('.cq-p[data-effet]').count() === 0, 'télé : effet inconnu = rien, l\'aura disparaît quand Bob en change');
+  await t.get(() => { const p = window.__tv.room.players; p[0].perso = { couleur: 'rouge' }; p[1].perso = { couleur: 'vert' }; p[2].perso = { couleur: 'rose' }; window.__tv.push(); });
+  // Nappe de saison et de nuit (lot 3.6) : la carte change de couleurs avec la variante (porte d'essai), cache refait, puis retour à la classique.
+  const hashTv = () => t.get(() => { const cv = document.querySelector('.cq-tv-carte canvas:not(.cq-mini)'); const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let h = 0; for (let i = 0; i < d.length; i += 4) h = (h * 31 + d[i] + d[i + 1] * 3 + d[i + 2] * 7) | 0; return h; });
+  const videTv = () => t.get(() => document.querySelector('.cq-tv-carte').__conquete().carte.carte);
+  const hC0 = await hashTv(), vC0 = await videTv();
+  await t.get(() => { window.__nappeEssai = 'nuit'; }); await W(1500);
+  const hNuit = await hashTv(), vNuit = await videTv();
+  await t.get(() => { window.__nappeEssai = 'noel'; }); await W(1500);
+  const vNoel = await videTv();
+  await t.get(() => { window.__nappeEssai = null; }); await W(1500);
+  check(vC0 === '#f4f1fa' || /^#/.test(vC0), 'nappe : la carte classique a sa couleur de case vide', vC0);
+  check(vNuit === '#161e42' && vNoel === '#fff9f7' && await videTv() === vC0, 'nappe : nuit (cases bleu nuit), Noël (cases crème), puis retour à la classique', [vC0, vNuit, vNoel]);
+  check(hNuit !== hC0, 'nappe : la carte est repeinte avec les couleurs de la nuit (le cache est refait)', [hC0, hNuit]);
   // Chiffres de la partie pour les titres de fin (lot 2.4) : Alice la plus grosse boucle, Bob le plus sournois, Chloé la plus longue traînée.
   await t.get(() => { const w = window.__tv.s.world; w.e[0].gainMax = Math.round(w.W * w.H * 0.06); w.e[1].coupes = 3; w.e[2].trailMax = Math.ceil(w.W * 0.8); });
   await t.get(donner, [0, 0.4]);
@@ -211,6 +244,19 @@ run(async () => {
     && vueMi.vue > vue0[0].vue && vueMi.vue < vue1[0].vue && Math.abs(vue1[1].vue - vue0[1].vue) < 1,
   'zone agrandie : le champ de vision d\'Alice s\'élargit en douceur, celui de Bob ne change pas',
   { avant: vue0.map((v) => v.vue), milieu: vueMi.vue, apres: vue1.map((v) => v.vue), sc: [vue0[0].carte.sc, vue1[0].carte.sc] });
+
+  // Effets cosmétiques (lot 3.5) : le motif de territoire d'Alice (pois) est vu par Alice ET par Bob ; la carte est refaite à ce moment-là.
+  const hashCarte = (col) => m.at(col).evaluate((c) => { const cv = c.querySelector('.cq-vue canvas:not(.cq-mini)'); const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let h = 0; for (let i = 0; i < d.length; i += 4) h = (h * 31 + d[i] + d[i + 1] * 3 + d[i + 2] * 7) | 0; return h; });
+  const hA0 = await hashCarte('A');
+  await M(() => { window.__h.room.players[0].perso = { couleur: 'ciel', effets: { conquete: 'pois' } }; window.__h.push && window.__h.push(); });
+  await W(800);
+  const efA = await M(() => [document.querySelector('#v-A .cq-vue').__conquete().carte.effets, document.querySelector('#v-B .cq-vue').__conquete().carte.effets]);
+  check(efA[0][0] === 'pois' && efA[1][0] === 'pois' && efA[0].slice(1).every((x) => x === ''), 'téléphones : l\'effet d\'Alice (pois) est connu d\'Alice et de Bob, personne d\'autre n\'en a', efA);
+  const hA1 = await hashCarte('A');
+  check(hA1 !== hA0, 'téléphone d\'Alice : la carte est refaite avec les pois sur son territoire');
+  await M(() => { window.__h.room.players[0].perso = { couleur: 'ciel' }; window.__h.push && window.__h.push(); });
+  await W(800);
+  check((await M(() => document.querySelector('#v-B .cq-vue').__conquete().carte.effets))[0] === '', 'téléphones : sans effet, les pois disparaissent');
 
   await M(prise, 0); await W(900);   // Alice a déjà 30 % (champ de vision ci-dessus)
   const lA = await lueurs('A'), lB = await lueurs('B'), lC = await lueurs('C');

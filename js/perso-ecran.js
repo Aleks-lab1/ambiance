@@ -5,10 +5,13 @@
 // Mise en page : le grand personnage en haut (à gauche sur un grand écran), son prénom écrit sur son étiquette, puis une
 // feuille blanche avec les onglets et une grille de vignettes qui défile vers le bas. Chaque vignette est cadrée sur sa
 // pièce et ne montre que cette pièce. Sous la grille, « Couleur » des pièces portées qui se colorent (casquette, t-shirt…).
-import { h, topbar, setText } from './ui.js';
+import { h, topbar, setText, toast } from './ui.js';
 import { getName, setName } from './store.js';
 import { sfx, buzz } from './sfx.js';
-import { creerPerso, COULEURS_PERSO, COULEURS_PIECES, PIECES_PERSO, lirePerso, ecrirePerso, chargerPieces, pieceColorable, optionsPiece, piecesDe } from './perso.js';
+import { creerPerso, COULEURS_PERSO, COULEURS_PIECES, PIECES_PERSO, lirePerso, ecrirePerso, chargerPieces, pieceColorable, optionsPiece, piecesDe, couleurPerso } from './perso.js';
+import { EFFETS, JEUX_EFFETS, effetsDe, majDeblocages, lireDebloques, texteProgres, progres } from './effets.js';
+import { apercuEffet } from './effets-apercu.js';
+import { lireStats } from './stats-io.js';
 import { PIECES } from './perso-pieces.js';
 
 const SANS = { cheveux: 'Rien', yeux: 'Normaux', tete: 'Rien', barbe: 'Rien', bouche: 'Rien', oreilles: 'Rien', cou: 'Rien', habits: 'Rien' };
@@ -241,6 +244,76 @@ export function start(ctx) {
     }
   }
 
+  // --- Effets : un bloc par jeu (Slither.io, La conquête), une carte par effet. Un effet se gagne avec un record gardé dans ce
+  // téléphone (statistiques) : verrouillé avec sa condition et son avancée, puis débloqué pour de bon. Choisi = vu par tous les joueurs.
+  const cartesEffets = []; // { jeu, id, el, vignette, cle }
+  const neufs = new Set(); // « jeu:id » débloqués à l'ouverture de l'onglet (petite pastille « Nouveau »)
+  const effetChoisi = (jeu) => (choix.effets && choix.effets[jeu]) || '';
+  let debloques = lireDebloques();
+  function vueEffets() {
+    for (const n of majDeblocages()) neufs.add(n.jeu + ':' + n.id);
+    debloques = lireDebloques();
+    const blocsJeux = JEUX_EFFETS.map((jeu) => {
+      const stats = lireStats(jeu);
+      const cartes = [{ id: '', nom: 'Aucun' }, ...effetsDe(jeu)].map((def, i) => {
+        const libre = !def.id || debloques[jeu].includes(def.id);
+        const zone = h('span', { class: 'pe-zone' });
+        const vignette = h('span', { class: 'pe-vignette' }, zone, libre ? null : h('span', { class: 'pe-cadenas', 'aria-hidden': 'true' }, '🔒'));
+        const infos = [];
+        if (!libre) {
+          const p = progres(def, stats);
+          infos.push(
+            h('span', { class: 'pe-effet-cond' }, def.condition),
+            h('span', { class: 'pe-effet-prog' }, h('span', { class: 'pe-effet-barre', style: { '--p': Math.round(p.ratio * 100) + '%' } }), texteProgres(def, stats)),
+          );
+        }
+        const b = h('button', {
+          class: 'pe-effet', 'data-effet': def.id || 'aucun', 'data-jeu': jeu, 'data-etat': libre ? 'libre' : 'verrou', style: { '--i': i },
+          'aria-label': def.id ? (libre ? def.nom : `${def.nom} (verrouillé : ${def.condition})`) : 'Aucun effet', title: def.texte || 'Aucun effet',
+          'aria-pressed': effetChoisi(jeu) === def.id ? 'true' : 'false', 'aria-disabled': libre ? null : 'true',
+          onclick: () => choisirEffet(jeu, def, libre, vignette, stats),
+        }, vignette,
+        h('span', { class: 'pe-etiq' }, def.nom),
+        libre && neufs.has(jeu + ':' + def.id) ? h('span', { class: 'pe-effet-neuf' }, 'Nouveau') : null,
+        ...infos);
+        cartesEffets.push({ jeu, id: def.id, el: b, vignette, zone, cle: '' });
+        return b;
+      });
+      return h('section', { class: 'pe-effets-jeu', 'data-jeu': jeu },
+        h('h3', { class: 'pe-effets-titre' }, EFFETS[jeu].nom),
+        h('div', { class: 'pe-effets-grille', role: 'group', 'aria-label': 'Effets ' + EFFETS[jeu].nom }, cartes));
+    });
+    const racine = h('div', { class: 'pe-effets' }, blocsJeux,
+      h('p', { class: 'pe-effets-note' }, 'Un effet se débloque avec tes records, gardés dans ce téléphone. Tous les joueurs voient celui que tu choisis.'));
+    peindreEffets();
+    return racine;
+  }
+  function choisirEffet(jeu, def, libre, vignette, stats) {
+    rebond(vignette);
+    if (!libre) { // verrouillé : la carte tremble et on rappelle la condition
+      if (!calme()) { vignette.classList.remove('pe-non'); void vignette.offsetWidth; vignette.classList.add('pe-non'); }
+      toast(`${def.nom} : ${def.condition.charAt(0).toLowerCase()}${def.condition.slice(1)} (${texteProgres(def, stats)})`);
+      sfx.bad(); buzz(15);
+      return;
+    }
+    const avant = effetChoisi(jeu);
+    if (avant === def.id) { if (def.id) { choix.effets = { ...choix.effets }; delete choix.effets[jeu]; if (!Object.keys(choix.effets).length) delete choix.effets; appliquer(); sfx.tick(); } else { perso.sauter(); sfx.boing(); } buzz(8); return; }
+    const e = { ...(choix.effets || {}) };
+    if (def.id) e[jeu] = def.id; else delete e[jeu];
+    if (Object.keys(e).length) choix.effets = e; else delete choix.effets;
+    appliquer();
+    if (def.id) { perso.sauter(); eclats(perso.el); sfx.pop(); } else sfx.tick();
+    buzz(8);
+  }
+  // Aperçus à la couleur du personnage, cartes choisies.
+  function peindreEffets() {
+    for (const c of cartesEffets) {
+      c.el.setAttribute('aria-pressed', effetChoisi(c.jeu) === c.id ? 'true' : 'false');
+      const cle = choix.couleur;
+      if (c.cle !== cle) { c.cle = cle; c.zone.innerHTML = apercuEffet(c.jeu, c.id, couleurPerso(choix.couleur)); }
+    }
+  }
+
   // Le choix est gardé et tout l'écran le montre : grand personnage, boutons choisis, couleurs des vignettes, nombre de
   // pièces portées sur chaque onglet.
   function appliquer() {
@@ -254,12 +327,14 @@ export function start(ctx) {
     }
     peindreOnglets();
     peindreTeintes();
+    peindreEffets();
   }
   function peindreOnglets() {
     for (const b of btnOnglets) {
-      const n = liste(b.dataset.onglet).length, nb = b.querySelector('.pe-nb');
+      const n = b.dataset.onglet === 'effets' ? Object.keys(choix.effets || {}).length : liste(b.dataset.onglet).length, nb = b.querySelector('.pe-nb');
       if (nb) { nb.hidden = !n; setText(nb, String(n)); }
     }
+    placerCurseur(); // la bulle change la largeur de l'onglet choisi
   }
 
   // « Au hasard » : une couleur et des pièces tirées au sort (parfois deux habits : une veste sur un haut ; deux colliers).
@@ -295,7 +370,8 @@ export function start(ctx) {
 
   // --- Onglets : Couleur, puis une catégorie de pièces chacun ---
   const onglets = [{ id: 'couleur', nom: 'Couleur', vue: () => h('div', { class: 'pe-couleurs', role: 'group', 'aria-label': 'Couleur du personnage' }, pastilles) },
-    ...PIECES_PERSO.map((cat) => ({ id: cat.id, nom: cat.nom, vue: () => choixDe(cat) }))];
+    ...PIECES_PERSO.map((cat) => ({ id: cat.id, nom: cat.nom, vue: () => choixDe(cat) })),
+    { id: 'effets', nom: 'Effets', vue: vueEffets }];
   const vues = {};
   const contenu = h('div', { class: 'pe-contenu', role: 'tabpanel' });
   const curseur = h('span', { class: 'pe-curseur', 'aria-hidden': 'true' });
@@ -314,11 +390,16 @@ export function start(ctx) {
     curseur.style.setProperty('--w', b.offsetWidth + 'px');
     curseur.style.setProperty('--y', b.offsetTop + 'px'); // sur grand écran, les onglets peuvent passer sur 2 lignes
     curseur.style.setProperty('--h', b.offsetHeight + 'px');
+    // La barre défile de côté sur un téléphone : l'onglet choisi (et sa bulle) reste entièrement visible.
+    if (barre.scrollWidth > barre.clientWidth) {
+      const g = b.offsetLeft, l = barre;
+      if (g < l.scrollLeft + 8 || g + b.offsetWidth > l.scrollLeft + l.clientWidth - 8) l.scrollLeft = g + b.offsetWidth / 2 - l.clientWidth / 2;
+    }
   }
   // Le bouton choisi bien en vue dans la grille (sans faire défiler la page).
   function voirChoisi(haut) {
     const v = vues[contenu.dataset.onglet];
-    const choisi = v && v.querySelector('.pe-piece[aria-pressed="true"], .pe-coul[aria-pressed="true"]');
+    const choisi = v && v.querySelector('.pe-piece[aria-pressed="true"], .pe-coul[aria-pressed="true"], .pe-effet[aria-pressed="true"]');
     if (haut) contenu.scrollTop = 0;
     if (!choisi) return;
     const rc = contenu.getBoundingClientRect(), r = choisi.getBoundingClientRect();

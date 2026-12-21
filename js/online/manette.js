@@ -21,6 +21,7 @@
 import { h, setText } from '../ui.js';
 import { buzz } from '../sfx.js';
 import { raccourcisPC } from './raccourcis.js';
+import { niveauPing, texteMs } from './ping.js';
 
 const ZONE_MORTE = 0.06; // part de la course de la boule sans effet, au milieu (petite : le joystick apparaît sous le pouce)
 // Réponse progressive : juste après la zone morte, l'animal glisse déjà un peu (MINI), puis de plus en plus vite
@@ -46,10 +47,21 @@ export function manette(g, o) {
   // Petit point sur le ⋯ : vert = liaison directe avec l'hôte, orange = par le relais (la barre du salon, qui le montre, est cachée).
   const liaison = h('span', { class: 'mt-co', hidden: true, 'aria-hidden': 'true' });
   menu.append(liaison);
+  // À côté du ⋯ : le temps de réponse jusqu'à l'hôte, « 45 ms » (vert, orange, rouge) ; chez l'hôte, son joueur le plus lent.
+  const ping = h('span', { class: 'ping-co mt-ping', hidden: true });
   let liaisonT = 0;
   const majLiaison = () => {
     const c = g.liaison ? g.liaison() : null;
     liaison.hidden = !c;
+    const ms = c && c.ms ? c.ms : 0;
+    ping.hidden = !ms;
+    if (ms) {
+      const txt = texteMs(ms);
+      if (ping.textContent !== txt) ping.textContent = txt;
+      ping.dataset.niveau = niveauPing(ms);
+      const titre = c.lent ? `Joueur le plus lent : ${c.lent}` : 'Temps de réponse jusqu\'à l\'hôte';
+      if (ping.title !== titre) ping.title = titre;
+    } else ping.removeAttribute('data-niveau');
     if (!c) { liaison.removeAttribute('data-mode'); return; }
     liaison.dataset.mode = c.mode;
     liaison.dataset.n = String(c.n || 0);
@@ -62,7 +74,7 @@ export function manette(g, o) {
   const tourne = h('div', { class: 'mt-tourne' }, h('span', { class: 'mt-tourne-ic' }, '📱'), h('b', null, 'Tourne ton téléphone'),
     h('small', null, 'La manette se joue à l\'horizontale.'), aidePlein);
   if (o.fond) o.fond.classList.add('mt-fond');
-  const el = h('div', { class: 'mt hidden' + (o.fond ? ' avec-fond' : '') + (deuxD ? ' mt-2d' : '') + (sansBouton ? ' sans-bouton' : '') + (libre ? ' mt-libre' : '') }, o.fond || null, gauche, droite, h('div', { class: 'mt-haut' }, menu, infos, plein), h('div', { class: 'mt-milieu' }, centre, msg), tourne);
+  const el = h('div', { class: 'mt hidden' + (o.fond ? ' avec-fond' : '') + (deuxD ? ' mt-2d' : '') + (sansBouton ? ' sans-bouton' : '') + (libre ? ' mt-libre' : '') }, o.fond || null, gauche, droite, h('div', { class: 'mt-haut' }, menu, ping, infos, plein), h('div', { class: 'mt-milieu' }, centre, msg), tourne);
 
   let montre = false, ferme = false, verrou = false, essaiPlein = 0, msgT = 0, image = 0;
   let doigtG = null, doigtD = null, xStick = 0, xClavier = 0, bClavier = false, x = 0, appui = false;
