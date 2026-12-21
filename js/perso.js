@@ -8,6 +8,7 @@
 import { PERSO } from './perso-data.js';
 import { CHOIX } from './perso-choix.js';
 import { get, set } from './store.js';
+import { nettoyerEffets } from './effets.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const NOIR = '#000';
@@ -74,9 +75,10 @@ const MAX_PIECES = 8; // pièces portées au plus dans une catégorie
 export const piecesDe = (p, cat) => (p && Array.isArray(p[cat]) ? p[cat] : []);
 
 /** Le personnage du joueur, gardé dans le téléphone (clé « perso ») : { couleur, yeux?, cheveux?, tete?, barbe?, bouche?, oreilles?,
- * cou?, habits?, teintes? } : numéro de couleur, listes de pièces par catégorie (plusieurs à la fois, dans l'ordre où
+ * cou?, habits?, teintes?, effets? } : numéro de couleur, listes de pièces par catégorie (plusieurs à la fois, dans l'ordre où
  * elles ont été choisies ; yeux : une seule paire dessinée, et le cache-œil en plus), teintes = { pièce: couleur }
- * (couleur choisie pour une pièce qui se colore ; sinon celle du corps, ou la sienne). Une valeur inconnue ou abîmée
+ * (couleur choisie pour une pièce qui se colore ; sinon celle du corps, ou la sienne), effets = { slither?: id, conquete?: id }
+ * (effets cosmétiques des jeux .io, js/effets.js : du dessin seulement). Une valeur inconnue ou abîmée
  * donne le personnage par défaut (jamais de plantage). */
 export function lirePerso() {
   return nettoyerPerso(get('perso', null));
@@ -126,6 +128,9 @@ export function nettoyerPerso(p) {
     }
     if (Object.keys(tt).length) out.teintes = tt;
   }
+  // Effets cosmétiques des jeux .io (js/effets.js) : seulement des ids connus ; du dessin, aucun effet sur les parties.
+  const effets = nettoyerEffets(propre(p, 'effets'));
+  if (effets) out.effets = effets;
   return out;
 }
 

@@ -80,7 +80,7 @@ run(async () => {
 
   // Pièces : un onglet par catégorie, une petite tête par pièce ; la pièce touchée est portée et gardée.
   const onglets = await page.locator('.pe-onglet').allInnerTexts();
-  check(onglets.join(',') === 'Couleur,Cheveux,Yeux,Tête,Barbe,Bouche,Oreilles,Cou,Habits' && await page.locator('.pe-onglet[aria-selected="true"]').innerText() === 'Couleur', '9 onglets, « Couleur » ouvert', onglets);
+  check(onglets.join(',') === 'Couleur,Cheveux,Yeux,Tête,Barbe,Bouche,Oreilles,Cou,Habits,Effets' && await page.locator('.pe-onglet[aria-selected="true"]').innerText() === 'Couleur', '10 onglets (dont « Effets »), « Couleur » ouvert', onglets);
   const coupes = await page.locator('.pe-onglet').evaluateAll((l) => l.filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent));
   check(!coupes.length, 'aucun nom d\'onglet coupé (la barre défile de côté s\'il le faut)', coupes);
   await page.locator('.pe-onglet[data-onglet="tete"]').click(); await W(300);
@@ -262,6 +262,77 @@ run(async () => {
   await page.goBack(); await page.waitForSelector('.home-head .perso-btn .perso');
   check(!(await page.locator('.pe-ecran').count()), 'Retour ramène à l\'accueil');
 
+  // Effets (lot 3.5) : verrouillés tant que le record n'est pas là (condition et avancée), débloqués avec les statistiques gardées
+  // dans le téléphone, choix gardé dans le personnage, « Au hasard » n'y touche pas, déblocage gardé même si on efface les stats.
+  const STAT = (o) => JSON.stringify({ parties: 4, victoires: 0, morts: 4, vieTotale: 200, vieMax: 0, mesureTotale: 900, mesureMax: 0, causes: {}, modes: {}, ...o });
+  const perso = () => page.evaluate(() => JSON.parse(localStorage.getItem('ambiance:perso') || 'null'));
+  const carte = (jeu, id) => page.locator(`.pe-effet[data-jeu="${jeu}"][data-effet="${id}"]`);
+  await page.evaluate(() => {
+    for (const k of ['stats:slither', 'stats:conquete', 'effets:debloques']) localStorage.removeItem('ambiance:' + k);
+    localStorage.setItem('ambiance:perso', '{"couleur":"ciel"}');
+  });
+  await page.goto('http://app.test/#/perso'); await page.waitForSelector('.pe-ecran .perso'); await W(300);
+  await page.locator('.pe-onglet[data-onglet="effets"]').click(); await W(400);
+  check(await page.locator('.pe-effet').count() === 8 && await page.locator('.pe-effet[data-etat="verrou"]').count() === 6 && await page.locator('.pe-cadenas').count() === 6,
+    'Effets : 2 blocs (Slither.io, Paper.io), « Aucun » + 3 effets chacun, les 6 effets verrouillés ont un cadenas');
+  check(await page.locator('.pe-effet[aria-pressed="true"]').count() === 2 && await carte('slither', 'aucun').getAttribute('aria-pressed') === 'true' && await carte('conquete', 'aucun').getAttribute('aria-pressed') === 'true',
+    'Effets : « Aucun » choisi dans chaque jeu');
+  const cond = await carte('slither', 'or').innerText();
+  check(/Atteins 3 m de long/.test(cond) && /0 \/ 300 cm/.test(cond) && /Contour doré/.test(cond), 'effet verrouillé : sa condition et son avancée (« 0 / 300 cm »)', cond);
+  check(/10 %/.test(await carte('conquete', 'pois').innerText()) && /0 \/ 1 victoire/.test(await carte('conquete', 'aura').innerText()), 'Paper.io : « 0 / 10 % » et « 0 / 1 victoire »');
+  check(await carte('slither', 'or').getAttribute('aria-disabled') === 'true' && /verrouillé/.test(await carte('slither', 'or').getAttribute('aria-label')), 'effet verrouillé : aria-disabled et « verrouillé » pour les lecteurs d\'écran');
+  await carte('slither', 'or').click({ force: true }); await W(250); // aria-disabled : Playwright le croit inactif, un doigt le touche
+  check(await carte('slither', 'or').getAttribute('aria-pressed') === 'false' && !(await perso()).effets && /3 m de long/.test(await page.locator('#toasts .toast').last().innerText()), 'toucher un effet verrouillé : rien n\'est choisi, un message rappelle la condition');
+  check(await page.locator('.pe-effet-neuf').count() === 0, 'rien de « Nouveau » sans record');
+
+  // Records posés : « Contour doré » et « Traînée d'étoiles » (Slither.io) et « Aura brillante » (1 victoire) se débloquent.
+  await page.evaluate((st) => {
+    localStorage.setItem('ambiance:stats:slither', st.sl); localStorage.setItem('ambiance:stats:conquete', st.cq);
+  }, { sl: STAT({ vieMax: 82, mesureMax: 360 }), cq: STAT({ victoires: 1, mesureMax: 6 }) });
+  await page.goto('http://app.test/#/perso'); await page.waitForSelector('.pe-ecran .perso'); await W(300);
+  await page.locator('.pe-onglet[data-onglet="effets"]').click(); await W(400);
+  const etats = await page.locator('.pe-effet').evaluateAll((l) => l.map((e) => e.dataset.jeu + ':' + e.dataset.effet + '=' + e.dataset.etat));
+  check(etats.join() === 'slither:aucun=libre,slither:or=libre,slither:etoiles=libre,slither:arc=verrou,conquete:aucun=libre,conquete:pois=verrou,conquete:etoile=verrou,conquete:aura=libre',
+    'avec les records : or, étoiles et aura débloqués, arc-en-ciel / pois / étoilé encore verrouillés', etats);
+  check(/360 \/ 600 cm/.test(await carte('slither', 'arc').innerText()) && /6 \/ 10 %/.test(await carte('conquete', 'pois').innerText()), 'avancée vers le suivant : « 360 / 600 cm », « 6 / 10 % »');
+  check(await page.locator('.pe-effet-neuf').count() === 3, 'les 3 effets tout juste gagnés ont leur pastille « Nouveau »');
+  const gardes = await page.evaluate(() => JSON.parse(localStorage.getItem('ambiance:effets:debloques')));
+  check(JSON.stringify(gardes) === '{"slither":["or","etoiles"],"conquete":["aura"]}', 'déblocages gardés dans le téléphone', gardes);
+  const svgOr = await carte('slither', 'or').locator('.pe-zone').innerHTML();
+  check(svgOr.includes('#45b8ff') && svgOr.includes('#ffd24a'), 'aperçu à la couleur du personnage (ciel) avec le liseré doré');
+  await carte('slither', 'or').click(); await W(250);
+  check(await carte('slither', 'or').getAttribute('aria-pressed') === 'true' && await carte('slither', 'aucun').getAttribute('aria-pressed') === 'false' && JSON.stringify((await perso()).effets) === '{"slither":"or"}',
+    'Contour doré choisi : coche, « Aucun » décoché, gardé dans le personnage');
+  check(await page.locator('.pe-effets .pe-eclat, .pe-scene .pe-eclat').count() > 0, 'des étoiles jaillissent du grand personnage');
+  await carte('conquete', 'aura').click(); await W(250);
+  const nbEffets = () => page.locator('.pe-onglet[data-onglet="effets"] .pe-nb').evaluate((e) => (e.hidden ? '' : e.textContent));
+  check(JSON.stringify((await perso()).effets) === '{"slither":"or","conquete":"aura"}' && await nbEffets() === '2', 'un effet par jeu : les deux gardés, « 2 » sur l\'onglet');
+  await carte('slither', 'etoiles').click(); await W(250);
+  check(JSON.stringify((await perso()).effets) === '{"slither":"etoiles","conquete":"aura"}' && await carte('slither', 'or').getAttribute('aria-pressed') === 'false', 'un seul effet par jeu : « Traînée d\'étoiles » remplace le contour doré');
+  await carte('slither', 'etoiles').click(); await W(250);
+  check(JSON.stringify((await perso()).effets) === '{"conquete":"aura"}' && await nbEffets() === '1' && await carte('slither', 'aucun').getAttribute('aria-pressed') === 'true', 'toucher l\'effet choisi le retire (« Aucun » revient, « 1 » sur l\'onglet)');
+  await page.locator('.pe-coul, .pe-onglet[data-onglet="couleur"]').first().click(); await W(200);
+  await page.locator('.pe-coul[aria-label="Vert"]').click(); await W(200);
+  await page.locator('.pe-onglet[data-onglet="effets"]').click(); await W(300);
+  check((await carte('slither', 'or').locator('.pe-zone').innerHTML()).includes('#5fce4b'), 'changer la couleur du personnage change la couleur des aperçus');
+  await page.locator('.pe-hasard').click(); await W(300);
+  const apresHasard = await perso();
+  check(apresHasard.effets && apresHasard.effets.conquete === 'aura', '« Au hasard » ne touche pas aux effets', apresHasard);
+  await shot(page, 'perso-effets');
+
+  // Les déblocages restent gardés même si les statistiques sont effacées ; un effet qu'on n'a pas gagné n'est pas proposé.
+  await page.evaluate(() => { localStorage.removeItem('ambiance:stats:slither'); localStorage.removeItem('ambiance:stats:conquete'); });
+  await page.goto('http://app.test/#/perso'); await page.waitForSelector('.pe-ecran .perso'); await W(300);
+  await page.locator('.pe-onglet[data-onglet="effets"]').click(); await W(400);
+  check(await carte('slither', 'or').getAttribute('data-etat') === 'libre' && await carte('conquete', 'aura').getAttribute('data-etat') === 'libre' && await carte('slither', 'arc').getAttribute('data-etat') === 'verrou',
+    'statistiques effacées : les effets déjà gagnés restent débloqués, les autres restent verrouillés');
+  // Réglages d'effets abîmés ou inconnus : retirés, sans erreur.
+  await page.evaluate(() => localStorage.setItem('ambiance:perso', '{"couleur":"ciel","effets":{"slither":"inconnu","conquete":5,"autre":"or","__proto__":{"x":1}}}'));
+  await page.goto('http://app.test/#/perso'); await page.waitForSelector('.pe-ecran .perso'); await W(300);
+  await page.locator('.pe-onglet[data-onglet="effets"]').click(); await W(300);
+  check(await page.locator('.pe-effet[aria-pressed="true"]').count() === 2 && await carte('slither', 'aucun').getAttribute('aria-pressed') === 'true', 'effets inconnus ou abîmés : « Aucun » partout');
+  await page.evaluate(() => { localStorage.removeItem('ambiance:effets:debloques'); localStorage.setItem('ambiance:perso', '{"couleur":"rouge"}'); });
+
   // Valeurs abîmées ou inconnues : le personnage par défaut, sans erreur.
   for (const v of ['{"couleur":"fluo"}', '"rouge"', 'pas du json', 'null', '[1,2]']) {
     await page.evaluate((x) => localStorage.setItem('ambiance:perso', x), v);
@@ -291,6 +362,13 @@ run(async () => {
   const auHasard = await n.page.evaluate(() => JSON.parse(localStorage.getItem('ambiance:perso')));
   check(auHasard.couleur !== 'vert' && await n.page.locator('.pe-perso .perso-couleur').getAttribute('fill') !== '#5fce4b', '« Au hasard » : nouvelle couleur (et pièces tirées au sort), gardée', auHasard);
   check(await n.page.evaluate(() => document.documentElement.scrollWidth) <= 320, '320 px : le bouton « Au hasard » ne fait rien dépasser');
+  await n.page.locator('.pe-onglet[data-onglet="effets"]').click(); await W(500);
+  const vis = await n.page.evaluate(() => {
+    const b = document.querySelector('.pe-onglet[data-onglet="effets"]').getBoundingClientRect(), l = document.querySelector('.pe-onglets').getBoundingClientRect();
+    const cartes = [...document.querySelectorAll('.pe-effet')].map((e) => e.getBoundingClientRect()), c = document.querySelector('.pe-contenu').getBoundingClientRect();
+    return { dansBarre: b.left >= l.left - 1 && b.right <= l.right + 1, cartesDansEcran: cartes.every((r) => r.left >= c.left - 1 && r.right <= c.right + 1), large: document.documentElement.scrollWidth };
+  });
+  check(vis.dansBarre && vis.cartesDansEcran && vis.large <= 320, '320 px, onglet Effets : onglet visible dans la barre, cartes dans l\'écran, rien ne dépasse', vis);
   await shot(n.page, 'perso-320');
   check(!n.errors.length, 'aucune erreur (320 px)', n.errors);
   await n.browser.close();

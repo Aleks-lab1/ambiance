@@ -546,6 +546,8 @@ html.manette-on, html.manette-on body { overflow: hidden; overscroll-behavior: n
 .mt-co[hidden] { display: none; }
 .mt-co[data-mode="direct"] { background: #2fbf71; }
 .mt-co[data-mode="relais"] { background: #f2a33a; }
+/* Temps de réponse à côté du ⋯ (pastille .ping-co de jeux.css, cerclée d'encre comme les boutons ronds). */
+.mt-ping { align-self: center; pointer-events: none; border: 2px solid var(--mt-ink); font-size: 12px; padding: 1px 7px; }
 .mt-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 3px 16px 3px 4px; border-radius: 999px; background: var(--mt-eq);
   border: 3px solid var(--mt-ink); box-shadow: 0 3px 0 var(--mt-ink); }
 .mt-face { flex: none; width: 36px; height: 36px; border-radius: 50%; background: rgba(255, 255, 255, .4); }

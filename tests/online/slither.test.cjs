@@ -39,6 +39,36 @@ run(async () => {
   check(inB.inp.x === 1 && inB.inp.boost === true && inB.boost === true, 'joystick + Boost de Bob pris en compte, message plus ancien ignoré', inB);
   const vueTv = await t.get(() => document.querySelector('.sl-tv-carte').__slither());
   check(vueTv.arene.images > 8 && vueTv.arene.tetes === 18 && vueTv.arene.suit === -1, 'télé : toute la nappe dessinée avec les 18 têtes perso', vueTv.arene);
+  // Effets cosmétiques (lot 3.5) : vus à la télé sur les saucisses des joueurs seulement (jamais les robots, ni l'effet d'un autre jeu).
+  await t.get(() => {
+    const p = window.__tv.room.players;
+    p[0].perso = { couleur: 'ciel', effets: { slither: 'or' } };
+    p[1].perso = { couleur: 'rose', effets: { slither: 'arc' } };
+    p[2].perso = { couleur: 'vert', effets: { slither: 'etoiles', conquete: 'aura' } };
+    for (let k = 0; k < 3; k++) { const e = window.__tv.s.world.e[k]; e.vivant = true; e.taille = Math.max(e.taille, 150); }
+    window.__tv.push();
+  });
+  await W(700);
+  const attendu = { 0: 'or', 1: 'arc', 2: 'etoiles' };
+  const efS = await t.get(() => document.querySelector('.sl-tv-carte').__slither().arene.effets);
+  check(efS.length >= 1 && efS.every((x) => attendu[x.k] === x.effet && x.anime), 'télé : le contour doré, l\'onde et les étoiles sont dessinés sur les saucisses des joueurs, pas sur celles des robots', efS);
+  await t.get(() => document.documentElement.classList.add('lite')); await W(500);
+  const efL = await t.get(() => document.querySelector('.sl-tv-carte').__slither().arene.effets);
+  check(efL.length >= 1 && efL.every((x) => (x.effet === 'or') === x.anime), 'mode allégé : le contour doré reste, l\'onde et les étoiles (animés) ne sont plus dessinés', efL);
+  await t.get(() => document.documentElement.classList.remove('lite')); await W(300);
+  // Nappe de saison (lot 3.6) : la variante force le contour de la saucisse (test avec la porte d'essai) puis reprend la classique.
+  const contourNappe = () => t.get(() => document.querySelector('.sl-tv-carte').__slither().arene.nappe);
+  const c0 = await contourNappe();
+  await t.get(() => { window.__nappeEssai = 'nuit'; }); await W(1400);
+  const cNuit = await contourNappe();
+  await t.get(() => { window.__nappeEssai = 'noel'; }); await W(1400);
+  const cNoel = await contourNappe();
+  await t.get(() => { window.__nappeEssai = null; }); await W(1400);
+  check(c0 === '#0e0c14' && cNuit === '#eef2ff' && cNoel === '#0e0c14' && await contourNappe() === '#0e0c14', 'nappe : classique par défaut (tests), nuit = contour clair, Noël = contour sombre, retour à la classique', [c0, cNuit, cNoel]);
+  await t.get(() => { window.__nappeEssai = 'halloween'; }); await W(1400);
+  await t.shot('slither-tv-halloween');
+  await t.get(() => { window.__nappeEssai = null; }); await W(1300);
+  await t.get(() => { const p = window.__tv.room.players; for (const q of p) q.perso = { couleur: q.perso && q.perso.couleur || 'rouge' }; window.__tv.push(); });
   check(await t.fits(), 'télé : tout tient dans l\'écran même avec 15 bots');
   await t.shot('slither-tv-jeu');
 
@@ -90,6 +120,16 @@ run(async () => {
   check(!vB.local && vB.distante.plein >= 1 && nbProiesB > 3 && vB.arene.suit === 1 && vB.arene.images > 8, 'Bob reçoit le flux et la nourriture, caméra sur sa saucisse', vB);
   const flux = await M(() => window.__h.flux);
   check(!flux.A && flux.B > 5, 'positions envoyées par le flux à Bob, rien à l\'hôte', flux);
+
+  // Effets cosmétiques (lot 3.5) : l'effet d'Alice (arc-en-ciel) est connu et dessiné sur le téléphone de Bob aussi (flux), pas celui d'un robot.
+  await M(() => { window.__h.room.players[0].perso = { couleur: 'ciel', effets: { slither: 'or' } }; window.__h.push(); });
+  await W(900);
+  const efT = await M(() => [document.querySelector('#v-A .sl-vue').__slither(), document.querySelector('#v-B .sl-vue').__slither()]);
+  check(efT[0].arene.effets.length === 1 && efT[0].arene.effets[0].k === 0 && efT[0].arene.effets[0].effet === 'or', 'téléphone d\'Alice : son contour doré est dessiné', efT[0].arene.effets);
+  check(efT.every((v) => v.effets[0] && v.effets[0].slither === 'or') && efT[1].effets.slice(1).every((x) => !x), 'téléphone de Bob : il sait qu\'Alice porte le contour doré (envoyé avec les personnages), personne d\'autre', efT[1].effets);
+  await M(() => { window.__h.room.players[0].perso = { couleur: 'ciel' }; window.__h.push(); });
+  await W(600);
+  check(!(await M(() => document.querySelector('#v-B .sl-vue').__slither().effets[0])) && (await M(() => document.querySelector('#v-A .sl-vue').__slither().arene.effets)).length === 0, 'téléphones : sans effet choisi, plus de contour doré');
 
   // Portrait : « Tourne ton téléphone » couvre la manette.
   await m.page.setViewportSize({ width: 500, height: 900 }); await W(300);

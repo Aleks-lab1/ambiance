@@ -156,6 +156,21 @@ export function gameColors(id, original) {
 }
 export const themeById = (id) => THEMES.find((t) => t.id === id) || THEMES[0];
 
+/** Luminance perçue (0 à 255) d'une couleur #rrggbb. */
+export function luminance(hex) {
+  const m = /^#([0-9a-f]{6})$/i.exec(String(hex || ''));
+  if (!m) return 255;
+  const n = parseInt(m[1], 16);
+  return ((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114;
+}
+/** En dessous, la couleur unie du thème (`base`, la barre du téléphone) est sombre : Nuit étoilée, Cerise noire, Néon, Synthwave,
+ * Terminal, Arcade, Luxe, Minimal, Galaxie, Halloween, Aurore. Le thème par défaut (Ambiance, violet) n'est PAS sombre. */
+export const SEUIL_SOMBRE = 55;
+/** Le thème de l'appli est-il sombre ? (lu dans la liste des thèmes : aucun calcul de style) */
+export function themeEstSombre(id = settings.theme) {
+  return luminance(themeById(id).base) < SEUIL_SOMBRE;
+}
+
 let fxEl = null;
 const rnd = (a, b) => a + Math.random() * (b - a);
 

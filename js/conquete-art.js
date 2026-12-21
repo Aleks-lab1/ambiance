@@ -10,7 +10,10 @@
 import { R3, centreX, centreY, largeurMonde, hauteurMonde, couleurHex } from './conquete-core.js';
 import { creerPerso, clePerso } from './perso.js';
 import { setText } from './ui.js';
+import { lireVariante } from './nappe.js';
+import { effetPorte } from './effets.js';
 
+// Couleurs de la carte d'origine (claires). La variante dessinée (nuit, Noël, Halloween) vient de js/nappe.js.
 export const COULEURS = {
   dehors: '#cdd7ef',   // autour de la carte
   joint: '#dbe1f0',    // entre les hexagones
@@ -46,6 +49,9 @@ export function creerCarte(boite) {
   const eclats = []; // petits hexagones quand un personnage perd { x, y, vx, vy, t, c }
   const teinte = new Map(); // couleurs mélangées (case + traînée)
   let couleurs = []; // k → #rrggbb
+  let effets = []; // k → id de son effet cosmétique de La conquête (« pois », « etoile », « aura »), '' sinon (lot 3.5)
+  let C = lireVariante().carte; // couleurs de la carte : variante courante (classique, nuit, Noël, Halloween)
+  boite.style.background = C.dehors;
 
   function couleurDe(k) { return couleurs[k] || '#888888'; }
   function trace(a, b) { // couleur d'une case de traînée : la case teintée de la couleur de la traînée
@@ -54,7 +60,7 @@ export function creerCarte(boite) {
     if (!c) { c = melange(a, b, 0.42); teinte.set(cle, c); }
     return c;
   }
-  function vide(i, W) { const r = (i / W) | 0, c = i - r * W; return (c + 2 * r) % 3 === 0 ? COULEURS.vide2 : COULEURS.vide; }
+  function vide(i, W) { const r = (i / W) | 0, c = i - r * W; return (c + 2 * r) % 3 === 0 ? C.vide2 : C.vide; }
 
   /** Peint une case (centre x, y en px, rayon r en px). */
   function peindre(g, w, i, x, y, r) {
@@ -63,6 +69,20 @@ export function creerCarte(boite) {
     g.fillStyle = t ? trace(fond, couleurDe(t - 1)) : fond;
     g.beginPath(); hexa(g, x, y, r * 0.93); g.fill();
     if (o && !t) { g.fillStyle = 'rgba(255,255,255,.16)'; g.beginPath(); hexa(g, x - r * 0.08, y - r * 0.1, r * 0.55); g.fill(); }
+    // Effets de territoire (lot 3.5) : un petit motif clair sur chaque case du joueur, dessiné dans le cache de la carte
+    // (immobile, repeint seulement avec la case). Pas sur de toutes petites cases : on ne le verrait pas.
+    if (o && !t && r >= 4) {
+      const ef = effets[o - 1];
+      if (ef === 'pois') { g.fillStyle = 'rgba(255,255,255,.42)'; g.beginPath(); g.arc(x, y, r * 0.2, 0, Math.PI * 2); g.fill(); }
+      else if (ef === 'etoile') {
+        g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath();
+        for (let n = 0; n < 8; n++) {
+          const a = (Math.PI / 4) * n - Math.PI / 2, d = n % 2 ? r * 0.15 : r * 0.38;
+          if (n) g.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); else g.moveTo(x + Math.cos(a) * d, y + Math.sin(a) * d);
+        }
+        g.closePath(); g.fill();
+      }
+    }
     if (t) { g.strokeStyle = couleurDe(t - 1); g.lineWidth = Math.max(1, r * 0.1); g.beginPath(); hexa(g, x, y, r * 0.74); g.stroke(); }
   }
 
@@ -83,13 +103,13 @@ export function creerCarte(boite) {
     const Wm = largeurMonde(w.W), Hm = hauteurMonde(w.H);
     if (!cache) { cache = document.createElement('canvas'); cctx = cache.getContext('2d'); }
     cache.width = Math.max(1, Math.ceil(Wm * sc)); cache.height = Math.max(1, Math.ceil(Hm * sc));
-    cctx.fillStyle = COULEURS.joint; cctx.fillRect(0, 0, cache.width, cache.height);
+    cctx.fillStyle = C.joint; cctx.fillRect(0, 0, cache.width, cache.height);
     for (let i = 0; i < w.own.length; i++) { const r = (i / w.W) | 0; peindre(cctx, w, i, centreX(i - r * w.W, r) * sc, centreY(r) * sc, sc); }
     cacheSc = sc; cacheW = w;
   }
   function repeindreCache(w, i) {
     const r = (i / w.W) | 0, x = centreX(i - r * w.W, r) * cacheSc, y = centreY(r) * cacheSc;
-    cctx.fillStyle = COULEURS.joint; cctx.beginPath(); hexa(cctx, x, y, cacheSc * 1.02); cctx.fill();
+    cctx.fillStyle = C.joint; cctx.beginPath(); hexa(cctx, x, y, cacheSc * 1.02); cctx.fill();
     peindre(cctx, w, i, x, y, cacheSc);
   }
 
@@ -133,6 +153,11 @@ export function creerCarte(boite) {
     if (c !== o.coul) { o.coul = c; o.nom.style.background = c; }
     o.box.classList.toggle('moi', !!p.moi);
     o.box.classList.toggle('chef', !!p.chef);   // le leader a une lueur (voir `chef` de conquete-core.js)
+    // Effet « Aura brillante » (lot 3.5) : un halo dans sa couleur, posé par la feuille de style (`.cq-p[data-effet]`).
+    const ef = p.bot ? '' : effetPorte(p.perso, 'conquete');
+    const aura = ef === 'aura' ? 'aura' : '';
+    if ((o.box.dataset.effet || '') !== aura) { if (aura) o.box.dataset.effet = aura; else delete o.box.dataset.effet; }
+    if (aura && o.aura !== c) { o.aura = c; o.box.style.setProperty('--cq-aura', c); }
     return o;
   }
 
@@ -172,7 +197,10 @@ export function creerCarte(boite) {
   function draw(w, info, dt = 0.016) {
     if (!w || !w.own) return;
     lite = !!info.lite;
+    const carteC = lireVariante().carte;
+    if (carteC !== C) { C = carteC; cacheSc = 0; boite.style.background = C.dehors; }   // autre nappe (minuit passé, autre thème) : cache de la carte refait
     couleurs = info.persos.map((p) => (p ? couleurHex(p.couleur) : '#888888'));
+    effets = info.persos.map((p) => (p && !p.bot ? effetPorte(p.perso, 'conquete') : ''));
     if (lite !== liteTaille) besoinTaille = true;   // le mode allégé change la résolution : canvas et cache de la carte refaits
     if (besoinTaille || !largeur || !visible) taille();   // la taille n'est lue qu'au premier dessin, quand elle change (ResizeObserver) ou tant que la boîte est cachée
     if (!visible) return;                     // boîte cachée ou sans taille : rien à dessiner (et aucune lecture à chaque image)
@@ -195,12 +223,12 @@ export function creerCarte(boite) {
       ox = -(largeur / sc - Wm) / 2; oy = -(hauteur / sc - Hm) / 2;
       cam.pret = false; cam.suit = -1; cam.sc = sc; cam.x = Wm / 2; cam.y = Hm / 2;
     }
-    const colsKey = couleurs.join(',');
+    const colsKey = couleurs.join(',') + '|' + effets.join(',');   // couleurs ET motifs de territoire : un changement refait le cache
     if (colsKey !== cacheCols) { cacheCols = colsKey; cacheSc = 0; }
     changements(w, true);
     const S = sc * dpr;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = COULEURS.dehors; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.fillStyle = C.dehors; ctx.fillRect(0, 0, cv.width, cv.height);
     // Cache hors-écran sur télé ET sur téléphone : évite de redessiner ~800 hexagones par image (seules les cases
     // modifiées dans w.jr sont repeintes dans le cache, puis la zone visible est copiée en un seul drawImage).
     const cs = suivre ? Math.min(22, 3072 / Math.max(Wm, Hm)) : S;
@@ -254,7 +282,7 @@ export function creerCarte(boite) {
     const g = c.getContext('2d');
     const W = w.W, H = w.H;
     if (!miniImg || miniImg.width !== W || miniImg.height !== H) miniImg = g.createImageData(W, H);
-    const d = miniImg.data, cols = couleurs.map(rgb), vide = rgb(COULEURS.vide), joint = rgb('#c5cde3');
+    const d = miniImg.data, cols = couleurs.map(rgb), vide = rgb(C.vide), joint = rgb(C.miniJoint);
     for (let i = 0; i < W * H; i++) {
       const o = w.own[i], t = w.tr[i];
       const v = t ? cols[t - 1] || joint : o ? cols[o - 1] || joint : vide;
@@ -288,7 +316,8 @@ export function creerCarte(boite) {
     reagir(k, quoi) { const o = persos.get(k); if (!o) return; if (quoi === 'joie') o.perso.sauter(); else if (quoi === 'triste') o.perso.triste(); },
     /** Pour les tests : ce qui est dessiné. */
     etat: () => ({ images, sc: cam.sc, suit: cam.suit, cam: { x: cam.x, y: cam.y }, cache: !!cacheSc, version: vuJv, persos: persos.size,
-      vivants: [...persos.values()].filter((o) => o.vivant).length, flashs: flashs.length, largeur, hauteur }),
+      vivants: [...persos.values()].filter((o) => o.vivant).length, flashs: flashs.length, largeur, hauteur,
+      effets: effets.slice(), auras: [...persos.values()].filter((o) => o.box.dataset.effet === 'aura').length, carte: C.vide }),
     destroy() { for (const o of persos.values()) o.perso.destroy(); persos.clear(); calque.remove(); cv.remove(); },
   };
 }

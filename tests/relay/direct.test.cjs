@@ -133,6 +133,13 @@ run(async () => {
   check(await until(bob3, async () => { const m = await modeDe(bob3); return m && m.mode === 'direct' && m.visible; }, 15000), 'salon : Bob (en direct) voit « direct »', await modeDe(bob3));
   check(await until(chloe3, async () => { const m = await modeDe(chloe3); return m && m.mode === 'relais' && m.visible; }, 15000), 'salon : Chloé (sans PeerJS) voit « relais »', await modeDe(chloe3));
   check(await until(alice, async () => { const m = await modeDe(alice); return m && m.mode === 'relais' && m.visible && m.texte === 'relais'; }, 15000), 'salon : l\'hôte voit « relais » (Chloé passe par le relais)', await modeDe(alice));
+  // Temps de réponse « 45 ms » (lot 3.6) : chez chaque joueur, et chez l'hôte (son joueur le plus lent).
+  const pingDe = (p) => p.locator('.topbar .ping-co').evaluate((e) => ({ texte: e.textContent, niveau: e.dataset.niveau, visible: !e.hidden && e.getBoundingClientRect().width > 0, titre: e.title })).catch(() => null);
+  const pingOk = (x) => !!x && x.visible && /^\d+ ms$/.test(x.texte) && ['bon', 'moyen', 'lent'].includes(x.niveau)
+    && x.niveau === (parseInt(x.texte, 10) < 90 ? 'bon' : parseInt(x.texte, 10) < 200 ? 'moyen' : 'lent');
+  check(await until(bob3, async () => pingOk(await pingDe(bob3)), 15000), 'ping : Bob voit « NN ms » avec la couleur qui va avec', await pingDe(bob3));
+  check(await until(chloe3, async () => pingOk(await pingDe(chloe3)), 15000), 'ping : Chloé (par le relais) voit aussi « NN ms »', await pingDe(chloe3));
+  check(await until(alice, async () => { const x = await pingDe(alice); return pingOk(x) && /plus lent/.test(x.titre); }, 15000), 'ping : l\'hôte voit « NN ms » (son joueur le plus lent)', await pingDe(alice));
   check(await alice.evaluate(() => { const h = document.querySelector('.topbar h1'); return h.scrollWidth <= h.clientWidth + 1; }), 'salon à 390 px : le titre « Salon CODE » n\'est pas rogné par la mention');
   check(await alice.evaluate(() => { const b = document.querySelector('.topbar'); const r = [...b.children].map((e) => e.getBoundingClientRect().right); return b.scrollWidth <= b.clientWidth + 1 && Math.max(...r) <= window.innerWidth + 1 && !!document.querySelector('.topbar .code').offsetWidth; }), 'salon : la mention tient dans la barre (code et menu toujours là)');
   // Même chose sur un très petit téléphone (320 px) : la mention ne pousse ni le code ni le menu hors de la barre.
@@ -143,6 +150,8 @@ run(async () => {
   const ouvrirMenu = async (p) => { await p.getByRole('button', { name: 'Menu de la partie' }).click(); await p.locator('.co-detail').waitFor({ timeout: 5000 }); const t = await p.locator('.co-detail').innerText(); await p.getByRole('button', { name: 'Fermer' }).click(); return t; };
   const mA = await ouvrirMenu(alice), mB = await ouvrirMenu(bob3), mC = await ouvrirMenu(chloe3);
   check(/Bob : direct/.test(mA) && /Chloé : relais/.test(mA), 'menu de l\'hôte : « Bob : direct · Chloé : relais »', mA);
+  check(/Bob : direct · \d+ ms/.test(mA) && /Chloé : relais · \d+ ms/.test(mA), 'menu de l\'hôte : le temps de réponse de chaque joueur', mA);
+  check(/directe.* · \d+ ms/.test(mB), 'menu d\'un joueur : son temps de réponse', mB);
   check(/directe/.test(mB) && /par le relais/.test(mC), 'menu des joueurs : « Ta connexion : directe » (Bob), « par le relais » (Chloé)', [mB, mC]);
   const tuile = alice.locator('.sal-jeux .rg-rangee[data-groupe="enligne"] .pick-tile', { hasText: 'La course des radeaux' });
   check(await tuile.count() === 1 && !(await alice.locator('.pick-tile .badge.tvonly').count()), 'salon Online : la course des radeaux dans « Seulement en ligne » (pas « Spécial télé »)');
@@ -212,6 +221,10 @@ run(async () => {
   check(points.Bob.mode === 'direct' && points.Chloé.mode === 'direct' && points.David.mode === 'direct' && points.Emma.mode === 'relais' && points.Alice.mode === 'relais',
     'manette : vert (direct) chez Bob, Chloé et David, orange (relais) chez Emma, et chez l\'hôte qui a un joueur par le relais', points);
   check(Object.values(points).every((x) => x.dessus), 'manette : le point est bien au-dessus de tout (touchable / visible)', points);
+  // Temps de réponse à côté du ⋯ de la manette (la barre du salon est cachée) : chez chaque joueur et chez l'hôte.
+  const pingManette = (p) => p.locator('.mt .mt-ping').evaluate((e) => ({ texte: e.textContent, niveau: e.dataset.niveau, visible: !e.hidden && e.getBoundingClientRect().width > 0 })).catch(() => null);
+  const pings = {};
+  check(await until(P4.Alice, async () => { for (const n of noms4) pings[n] = await pingManette(P4[n]); return noms4.every((n) => pings[n] && pings[n].visible && /^\d+ ms$/.test(pings[n].texte) && pings[n].niveau); }, 20000), 'manette : « NN ms » à côté du ⋯ chez chacun (l\'hôte voit son joueur le plus lent)', pings);
   const real4 = w4.errors.filter((e) => !/PeerJS|ERR_FAILED|peer|stun|turn|Failed to load resource/i.test(e));
   check(!real4.length, 'aucune erreur JS (conquête à 5)', real4);
   await w4.browser.close();

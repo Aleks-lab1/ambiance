@@ -554,7 +554,19 @@ canvas.confetti.out { opacity: 0; }
   .mode-co::before { display: none; }
   .mode-co[data-mode="direct"] { background: #2fbf71; }
   .mode-co[data-mode="relais"] { background: #f2a33a; }
+  /* Le temps de réponse : une petite étiquette posée sur le bas du bouton ⋯ (sinon il rognait le titre « Salon CODE »). */
+  .topbar .ping-co { position: absolute; right: 1px; bottom: 0; z-index: 1; padding: 0 4px; font-size: 9px; line-height: 1.35; border: 1.5px solid #3a2a7a; pointer-events: none; }
 }
+
+/* Temps de réponse jusqu'à l'hôte (aller-retour), « 45 ms » : petite pastille vive à l'encre foncée, lisible sur tous les thèmes.
+   Vert < 90 ms, orange < 200 ms, rouge au-delà (js/online/ping.js). Même pastille dans la barre du salon, sur la manette
+   plein écran (.mt-ping, css/tele.css) et dans Diep.io (.dp-ping). */
+.ping-co { display: inline-flex; align-items: center; flex: none; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 800; line-height: 1.3;
+  font-variant-numeric: tabular-nums; white-space: nowrap; color: #1c1528; background: #9aa3b2; }
+.ping-co[hidden] { display: none; }
+.ping-co[data-niveau="bon"] { background: #2fbf71; }
+.ping-co[data-niveau="moyen"] { background: #f2a33a; }
+.ping-co[data-niveau="lent"] { background: #e5484d; color: #fff; }
 
 /* ---------- Téléphone dessiné ---------- */
 .tel { padding-bottom: 6px; }
@@ -1688,7 +1700,7 @@ html.lite .pe-contenu.entre .pe-piece, html.lite .pe-contenu.entre .pe-coul, htm
   .pe-pour-liste { flex-wrap: wrap; overflow: visible; }
   .pe-teintes-liste { display: grid; grid-template-columns: repeat(5, 32px); gap: 8px; justify-content: space-between; padding: 6px 4px 4px; overflow: visible; mask-image: none; }
   .pe-teinte { width: auto; }
-  /* Les 9 onglets sur une ligne, ou sur deux si la place manque (pas de barre qui défile de côté à la souris). */
+  /* Les 10 onglets sur une ligne, ou sur deux si la place manque (pas de barre qui défile de côté à la souris). */
   .pe-onglets { flex-wrap: wrap; overflow: visible; }
   .pe-onglet { padding: 9px 6px; font-size: 13px; }
   .pe-etiq { font-size: 13px; }
@@ -1699,6 +1711,63 @@ html.lite .pe-contenu.entre .pe-piece, html.lite .pe-contenu.entre .pe-coul, htm
   .pe-pieces { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); }
   .pe-onglet { padding: 10px 8px; font-size: 15px; }
   .pe-etiq { font-size: 14px; }
+}
+
+/* ---------- Ton personnage : onglet « Effets » (Slither.io, Paper.io) ---------- */
+.pe-effets { display: flex; flex-direction: column; gap: 16px; }
+.pe-effets-jeu { display: flex; flex-direction: column; gap: 8px; }
+.pe-effets-titre { margin: 0; padding: 0 2px; font-size: 14px; font-weight: 800; letter-spacing: .02em; color: #2a1856; }
+.pe-effets-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 12px 10px; }
+.pe-effet {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; padding: 0; border: 0; background: none;
+  color: #4b3a78; font: inherit; cursor: pointer;
+}
+.pe-effet .pe-apercu { display: block; width: 100%; height: 100%; pointer-events: none; }
+.pe-effet[data-effet="aucun"] .pe-vignette { background: repeating-linear-gradient(-45deg, #f6f3fc 0 8px, #efeaf9 8px 16px); }
+.pe-effet:active .pe-vignette { transform: scale(.92); }
+@media (hover: hover) and (pointer: fine) {
+  .pe-effet:hover .pe-vignette { transform: translateY(-2px); box-shadow: 0 0 0 2px #d9cdf5 inset, 0 5px 0 #d9cdf5; }
+}
+.pe-effet[aria-pressed="true"] .pe-vignette {
+  box-shadow: 0 0 0 3px var(--g2) inset, 0 0 0 6px rgba(124, 92, 255, .16) inset, 0 3px 0 #cbbcf2;
+  background: radial-gradient(circle at 50% 30%, #fff 0, #f1ebff 60%, #e4d9ff 100%);
+}
+.pe-effet[aria-pressed="true"] .pe-vignette::after {
+  content: ''; position: absolute; top: 5px; right: 5px; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--g2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 15px no-repeat;
+  box-shadow: 0 0 0 2.5px #fff; animation: pe-coche .38s cubic-bezier(.3, 1.7, .5, 1) both;
+}
+.pe-effet[aria-pressed="true"] .pe-etiq { color: #2a1856; font-weight: 800; }
+/* Verrouillé : l'aperçu est pâli, un cadenas dessus, la condition et l'avancée dessous. */
+.pe-effet[data-etat="verrou"] .pe-apercu { opacity: .35; filter: grayscale(.6); }
+.pe-effet[data-etat="verrou"] .pe-etiq { color: #8a7db0; }
+.pe-effet .pe-zone { display: block; width: 100%; height: 100%; }
+.pe-cadenas {
+  position: absolute; top: 50%; left: 50%; width: 34px; height: 34px; transform: translate(-50%, -50%);
+  display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #fff; color: #4b3a78; font-size: 18px;
+  box-shadow: 0 0 0 2.5px #d9cdf5, 0 3px 0 rgba(75, 58, 120, .18); pointer-events: none;
+}
+.pe-effet-cond { max-width: 100%; text-align: center; font-size: 11.5px; line-height: 1.2; font-weight: 600; color: #6d5f99; }
+.pe-effet-prog {
+  position: relative; display: block; width: 100%; padding-top: 7px; text-align: center; font-size: 11.5px; font-weight: 800; color: #4b3a78;
+  font-variant-numeric: tabular-nums;
+}
+.pe-effet-barre { position: absolute; top: 0; left: 6px; right: 6px; height: 4px; border-radius: 2px; background: #e6def6; overflow: hidden; }
+.pe-effet-barre::after { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--p, 0%); background: var(--g2); border-radius: 2px; }
+.pe-effet-neuf {
+  position: absolute; top: -4px; left: -2px; padding: 2px 7px; border-radius: 999px; background: #ffd24a; color: #3a2a00;
+  font-size: 10.5px; font-weight: 800; box-shadow: 0 0 0 2px #fff; transform: rotate(-6deg); pointer-events: none;
+}
+.pe-effets-note { margin: 2px 2px 0; font-size: 12px; line-height: 1.35; color: #8a7db0; text-align: center; }
+.pe-non { animation: pe-non .42s ease both; }
+@keyframes pe-non { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-6px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
+.pe-contenu.entre .pe-effet { animation: pe-entre .34s cubic-bezier(.3, 1.4, .5, 1) backwards; animation-delay: calc(min(var(--i, 0), 16) * 16ms); }
+html.lite .pe-contenu.entre .pe-effet { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .pe-contenu.entre .pe-effet, .pe-non, .pe-effet[aria-pressed="true"] .pe-vignette::after { animation: none; }
+}
+@media (min-width: 860px) and (min-height: 521px) {
+  .pe-effets-grille { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 16px 14px; }
 }
 
 /* ---------- Écrans de jeu : écran large ou bas (ordinateur, télé, petit téléphone) ----------
@@ -1856,6 +1925,15 @@ body:not(.tv-mode) .game-screen .scoreboard { display: grid; grid-template-colum
 @keyframes cq-lueur { 0%, 100% { scale: .94; } 50% { scale: 1.06; } }
 @media (prefers-reduced-motion: reduce) { .cq-p.chef .cq-corps::before { animation: none; } }
 html.lite .cq-p.chef .cq-corps::before { animation: none; }
+/* Effet « Aura brillante » (lot 3.5, js/effets.js) : un halo dans la couleur du joueur autour de son personnage (--cq-aura), qui pulse ;
+   la lueur dorée du leader garde ::before. Immobile en animations réduites et en mode allégé. */
+.cq-p[data-effet="aura"] .cq-corps::after { content: ''; position: absolute; left: 50%; top: 52%; width: 300%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; z-index: -1;
+  pointer-events: none; background: radial-gradient(circle, color-mix(in srgb, var(--cq-aura, #fff) 70%, #fff) 0, color-mix(in srgb, var(--cq-aura, #fff) 60%, transparent) 38%,
+    color-mix(in srgb, var(--cq-aura, #fff) 25%, transparent) 55%, transparent 68%);
+  animation: cq-aura 1.8s ease-in-out infinite; }
+@keyframes cq-aura { 0%, 100% { scale: .88; opacity: .8; } 50% { scale: 1.08; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .cq-p[data-effet="aura"] .cq-corps::after { animation: none; } }
+html.lite .cq-p[data-effet="aura"] .cq-corps::after { animation: none; }
 .cq-p.mort .cq-corps { opacity: 0; scale: .4; }
 .cq-p.mort .cq-nom { opacity: 0; }
 .cq-fond { position: absolute; inset: 0; pointer-events: none; }
@@ -2057,6 +2135,7 @@ html.lite .slk-chute { display: none; }
 .dp-top-left > * { pointer-events: auto; }
 .dp-top-left .mt-rond { color: #1b2647; background: rgba(255, 255, 255, .92); border: 2px solid #222; }
 .dp-top-left .dp-fin { background: #fff6e0; }
+.dp-top-left .dp-ping { align-self: center; pointer-events: none; border: 2px solid #222; }
 .dp-fin.hidden, .dp-plein.hidden, .dp-dom-btn.hidden, .dp-sb.hidden, .dp-stats-collapsed.hidden, .dp-stats-pts.hidden, .dp-stat-plus.hidden, .dp-respawn.hidden, .dp-tv-ctrl-info.hidden { display: none; }
 .dp-mode-pill { padding: 4px 10px; border-radius: 999px; background: rgba(25, 30, 42, .78); color: #fff;
   font: 700 12px/1.2 'Fredoka', var(--font, system-ui, sans-serif); pointer-events: none; }
