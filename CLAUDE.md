@@ -530,6 +530,31 @@ export const monJeuOnline = {
   (`acc`), Hyper Regen +10 %/s, Arena Closer ×3,5. Recul des formes = absorbtion (`absorb` de `SHAPE_DEFS` : pentagone 0,5, alpha 0,05, petit crasher 2, gros 0,1) × poussée de la balle (`b.dmg / 3`), frottement 10 %/tick pour les formes aussi ; XP d'un char tué = son score (plafonné au niv. 45), pas de multiplicateur d'XP selon le mode, 1 alpha au plus, nid ≈ 8 % des formes ; drones abîmés par les murs du Maze (`REGLAGES.murDrone`, chiffre à nous) ; Necromancer : carré touché ou tué par ses drones = un drone + son XP. Tout chiffre en du passe par `DU`. Formes : 800 pour 10 000 × 10 000 (densité de Diep.io, `shapeCap`). **État
   sauvegardable** : hasard = `w.graine` (`alea(w)` ; `w.hasardFixe` pour les tests), grilles de collision hors de l'état
   (`G(w)`, WeakMap). Tests : `unit/diep.test.mjs`.
+  **Maze trop facile, robots nuls, Alpha instantané, noms des stats** (21 décembre 2026, demande de l'utilisateur : « je croise rarement les
+  bots, ils sont nuls, personne au centre ; le pentagone géant réapparaît tout de suite, parfois sur moi ; les stats d'un tank à drones doivent
+  s'appeler « Vitesse drones » ; les bots ne voient pas mes drones ») ; détail, causes et chiffres : `docs/diep/SPEC.md`, `docs/equilibrage/RAPPORT.md`.
+  Chiffres **PROVISOIRES** (à nous), dans trois tables exportées de `diep-core.js` :
+  - **Noms des stats selon l'arme** (`familleArme(def)`, `nomsStats(def)` de `diep-tanks.js`) : famille du **premier canon tireur** (`balles`,
+    `drones` : drones, essaim, Necromancer, `pieges`, `minions` : Factory) ; seuls les n° 4 à 6 changent (« Vitesse drones / Santé drones /
+    Dégâts drones », « … pièges », « … minions »). `view().me.statNoms` → le panneau de `online/diep.js` ne refait le texte d'une ligne que s'il change.
+    Hybrid et Gunner Trapper restent « balles ». Un nouveau type de projectile : l'ajouter à `familleArme`.
+  - **Pentagone Alpha** (`REAPPARITION` : `alphaDelai` 90 s, `alphaReessai` 2 s, `distAlpha` 1 500, `distChar` 450) : un Alpha détruit ne revient
+    qu'après 90 s (`w.alphaDispo`, noté juste avant que son corps soit retiré), jamais à moins de 1 500 u d'un char vivant (nouvel essai 2 s plus
+    tard) ; une forme neuve ne naît jamais à moins de 450 u d'un char vivant (`loinDesChars`). Avant, `peuplerFormes` tournait à chaque pas :
+    l'Alpha (3 000 XP) revenait aussitôt, parfois sur le joueur. **Piège** : un Alpha qui naît consomme des tirages `alea` : un test qui vide
+    les formes pour isoler un scénario doit poser `w.alphaDispo = 1e9`, sinon le monde diverge sans rapport avec ce qu'on teste.
+  - **Perception et chemin des robots** (`VUE_BOT`, `regarderAutour(w, e)` → `ia.vue`, des nombres seulement, relue toutes les 0,1 s ;
+    `pointDeRoute`) : esquive des balles ennemies qui passeront près d'eux (horizon 0,9 s), tir sur les **drones ennemis** à moins de 420 u quand
+    le propriétaire est absent, à plus de 1 100 u ou derrière un mur, **riposte** contre un char qui les a touchés (`lastAttacker`, ≤ 4 s) même à
+    2 200 u, fuite devant un char 10 niveaux plus fort. Dans le Maze, un robot suit le **chemin du labyrinthe** (recherche en largeur sur la grille
+    36 × 36, route gardée 0,35 s) au lieu de se coincer contre un mur (robots immobiles 20 s : 10-20 % → 4-9 %). Les robots épargnés (`botEpargne`,
+    trêve) restent ignorés. **Pas de nouvel appel `alea` dans `initBotIA` ni le placement initial** (positions de départ figées par `reapparition.test.mjs`).
+  - **Le nid** (`NID_BOT`, `niveauNid(e)` = `nivMin` + (numéro × 7) mod `nivEtale`) : un robot de niveau ≥ **12 à 17** va farmer au nid, l'Alpha
+    seulement à partir du niveau 16 ; en Maze (`mazeRayon` 0,25), les robots **réapparaissent à moins de 0,25 × la largeur du nid** (même nombre
+    de tirages qu'avant : l'arène libre est inchangée). **Mesuré** (12 robots, 6 graines, 3 min) : nid dès le niveau 5 → niveau médian 9 et le 1er
+    écrase les autres 47 % du temps à 7 min (⚠) ; dès 12 (**retenu**) → niveau 14, domination 16-21 %, tout dans les cibles ; Maze : près du
+    nid 17-21 % → 45 % du temps. Les robots sont **moins hauts en niveau** qu'avant (niveau 20 → 14 à 3 min : ils se battent plus au centre).
+    **Non vérifié** : le ressenti en vrai, de vrais joueurs au centre du Maze.
 - **Slither.io** (`js/games/slither.js`, `js/online/slither.js`, `js/slither-core.js`, `js/slither-art.js`,
   `js/slither-menu.js`, décembre 2026 ; règles validées : `docs/slither/SPEC.md`) : saucisses = personnages des joueurs
   sur une nappe de pique-nique sans bord mortel, Local solo et en ligne (`tele: true`). **Menu à nous** (pendant du menu
@@ -2243,10 +2268,17 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   obstacles en avance et jamais à reculons, éclatement et retour au point, appui de 50 ms et de 5 ms, paquets abîmés, ancien hôte sans accusé, silence,
   partie reprise, arrivée, départ prévu par `until`, interrupteur).
 - `tests/unit/diep.test.mjs` : Diep.io (49 classes de l'arbre + 5 Sandbox, courbe XP, dégâts/vitesse/cadence authentiques,
-  collision au contact sur les formes, évolutions Smasher/Spike/Predator, 10 modes, bots sociaux, snapshot réseau).
+  collision au contact sur les formes, évolutions Smasher/Spike/Predator, 10 modes, bots sociaux, snapshot réseau ; 21 décembre 2026 :
+  noms des stats par arme, Alpha (90 s, jamais sur un char), formes neuves à 450 u d'un char, esquive des balles, tir sur les drones,
+  riposte et fuite, arrivée au nid en arène libre et dans le Maze, présence au centre du Maze ≥ 35 %).
+  `tests/online/diep.test.cjs` (Playwright : solo, TV Mode, Online ; noms des stats dans le panneau : Twin → balles, Overseer → drones,
+  Trapper → pièges, retour à Twin).
 - `tests/unit/reapparition.test.mjs` : réapparition des joueurs de Slither.io, La conquête et Diep.io (jamais sur un corps ni dans un mur, loin
   des grosses têtes et du leader, près de nourriture / de formes, cap qui s'éloigne de la menace, même graine = même endroit, 10 modes de
   Diep.io, bases et Breakout inchangés) ; robots seuls identiques à avant le lot.
+  **Piège** : l'état figé « robots seuls, 1 minute » de Diep.io (4 morts, score 11 481) dépend de l'IA des robots : il a été remesuré le 21 décembre
+  2026 (l'IA a changé) ; les positions de départ, elles, restent celles d'avant le lot. Tout réglage de `NID_BOT` / `VUE_BOT` le fait bouger :
+  le remesurer exprès, jamais « pour que ça passe » sans savoir pourquoi.
 - `tests/online/raccourcis.test.cjs` + `tests/unit/raccourcis.test.mjs` : commandes PC (Échap, F, M dans Slither.io, La conquête et
   Diep.io ; M tenue + chiffre de Diep.io ; fenêtre ouverte ; Local sur ordinateur avec la vraie fenêtre « Quitter la partie en cours ? » ;
   téléphone sans raccourci ; sensibilité de la souris douce / normale / vive ; ligne de réglage dans Réglages et Options). Le plein

@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '01c7ddf395';
+const VERSION = 'b18ed741d9';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-36f89d7025';
@@ -65,8 +65,8 @@ const ASSETS = {
   "./js/data/unisson.js": "1decb35f59f015c5",
   "./js/data/vraifaux.js": "ed4f9d581e3464fb",
   "./js/diep-art.js": "c881daea3d2f41fd",
-  "./js/diep-core.js": "654b15630f85ad6a",
-  "./js/diep-tanks.js": "3dde191a7862e8f8",
+  "./js/diep-core.js": "a38dfbe3f2ac16e5",
+  "./js/diep-tanks.js": "a8f994143cc09d32",
   "./js/effets-apercu.js": "1c6018e375e0a5fd",
   "./js/effets.js": "653c3e29f1cb0554",
   "./js/favorites.js": "294e843fa87726ee",
@@ -121,7 +121,7 @@ const ASSETS = {
   "./js/online/conquete.js": "42d0c8995b47674c",
   "./js/online/course.js": "8e9da46d0a16c507",
   "./js/online/dessin.js": "4c312c7c2cffed13",
-  "./js/online/diep.js": "a7ccccc020ea3419",
+  "./js/online/diep.js": "d69fc019cb481962",
   "./js/online/effets-annonce.js": "8b87c76f5edce208",
   "./js/online/equipes.js": "adc470f3e69b5745",
   "./js/online/foule.js": "55a2618ff633a7db",

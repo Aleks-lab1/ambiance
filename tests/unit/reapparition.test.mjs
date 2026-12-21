@@ -379,6 +379,9 @@ run(async () => {
       'robots seuls : positions de départ identiques à avant le lot', w0.tanks.slice(0, 4).map((t) => [r1(t.x), r1(t.y)]));
     for (let i = 0; i < 60 * 60; i++) D.pas(w0);
     const morts = w0.tanks.reduce((x, t) => x + t.morts, 0), score = Math.round(w0.tanks.reduce((x, t) => x + t.score, 0));
-    check(morts === 4 && score === 11681, 'robots seuls, 1 minute : même état qu\'avant le lot', { morts, score });
+    // Les positions de départ ci-dessus n'ont pas changé. L'état après 1 minute, lui, a été remesuré le 21 décembre 2026 : l'IA des
+    // robots a changé (ils voient les drones et les balles, répondent à un char lointain, vont farmer au nid, suivent le chemin du
+    // labyrinthe : voir « Perception des robots » du CLAUDE.md). Avant : 4 morts, score total 11 681 ; maintenant 4 morts, 11 481.
+    check(morts === 4 && score === 11481, 'robots seuls, 1 minute : état figé (après le changement d\'IA du 21 décembre 2026)', { morts, score });
   }
 });

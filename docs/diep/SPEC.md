@@ -101,3 +101,44 @@ ressenti (vitesse, difficulté) est listé avec des chiffres avant / après et a
   Shot 0,6 (nous 0,55) ; Gunner pen 0,45 (nous 0,5).
 - **Pièges** : famille Trapper dégâts 1 / pen 2 (nous 1,2 / 1,5 ou 1,8) ; Mega Trapper vitesse 2 / pen 3,2 / dégâts 1,6 (nous
   2,5 / 2,25 / 1,8) ; Hunter rechargement 2,5 (nous 2,53, négligeable).
+
+## Maze trop facile, robots nuls, Alpha instantané, noms des stats (21 décembre 2026)
+Demande de l'utilisateur (il joue au Maze) : « c'est trop facile, je croise rarement les bots et ils sont nuls, personne au centre là où il y a
+le plus de pentagones ; le pentagone géant réapparaît tout de suite (il est réapparu sur moi) ; avec un tank à drones les stats devraient
+s'appeler « Vitesse drones »… ; les bots ne voient pas mes drones, ils ne les évitent pas. » Tout vient de `js/diep-core.js`, `js/diep-tanks.js`
+et `js/online/diep.js` ; chiffres **PROVISOIRES** (à nous, à régler en jouant).
+
+**Causes trouvées (mesurées sur le moteur, sans navigateur)**
+- L'IA des robots ne regardait que les **chars** à moins de ≈ 1 050 u : ni balles, ni drones, ni un char lointain qui les touche ; elle farmait
+  **la forme la plus proche** (jamais le nid : 7-11 % du temps dedans en Maze) ; elle se **coinçait contre les murs** du labyrinthe (10-20 % des robots
+  immobiles pendant 20 s) ; en Maze, ils naissaient partout sur 18 000 × 18 000 : on ne se croisait jamais.
+- `peuplerFormes` était rappelée à **chaque pas** : l'Alpha (3 000 XP) revenait aussitôt, parfois sur le joueur (les formes neuves aussi). Une
+  fontaine d'XP : c'est ce qui faisait monter le joueur si vite.
+
+**Ce qui a changé**
+- **Alpha** (`REAPPARITION`) : revient **90 s** après sa destruction (`w.alphaDispo`), jamais à moins de **1 500 u** d'un char vivant (nouvel essai
+  2 s plus tard) ; les formes ordinaires ne naissent jamais à moins de **450 u** d'un char vivant. Mesuré : le délai (20, 45 ou 90 s) ne change presque
+  rien au niveau des robots (niveau médian 8-9 aux trois valeurs, avec le nid dès le niveau 5) : le délai n'est pas ce qui les ralentissait.
+- **Perception** (`regarderAutour`, `VUE_BOT`, relue toutes les 0,1 s, des nombres seulement dans `ia.vue`) : esquive des balles ennemies qui
+  passeront près d'eux dans les 0,9 s (se poussent du côté où ils sont), **tirent sur les drones ennemis** à moins de 420 u quand le propriétaire est
+  absent, à plus de 1 100 u ou derrière un mur, répondent à un char qui les touche (≤ 4 s) **même à 2 200 u**, s'éloignent d'un char **10 niveaux**
+  plus fort. Visée anticipée selon la distance et l'« adresse » du robot (d'après son numéro).
+- **Chemin du labyrinthe** (`pointDeRoute`) : recherche en largeur sur la grille 36 × 36 (1 296 cases), route gardée 0,35 s, point visible le plus
+  loin parmi 7 cases ; utilisé pour aller vers une cible derrière un mur, vers le nid et pour se promener. Robots immobiles 20 s : 10-20 % → 4-9 %.
+- **Le nid** (`NID_BOT`) : un robot de niveau ≥ **12 à 17** (selon son numéro : `niveauNid`) va farmer au nid ; l'Alpha seulement à partir du
+  niveau 16. En Maze, les robots **réapparaissent à moins de 0,25 × la largeur du centre** (`mazeRayon` ; même nombre de tirages au hasard
+  qu'avant : l'arène libre est inchangée). Mesuré (12 robots, Maze, 3 graines, 240 s) : près du nid (< 3 500 u) 17-21 % → **45 %** du temps,
+  dedans 7-11 % → **16 %**.
+- **Noms des stats** (`nomsStats`, `familleArme`) : « Vitesse / Santé / Dégâts » **drones**, **pièges** ou **minions** selon l'arme du premier
+  canon tireur ; seuls les n° 4 à 6 changent ; Necromancer = drones, Hybrid et Gunner Trapper restent « balles ».
+
+**Choix du seuil du nid (mesuré, 12 robots, 6 graines, arène libre, 3 min)** : nid dès le niveau 5 → niveau médian **9** (avant le lot : 20), le 1er
+fait plus de 2 fois le 2e **32 %** du temps (cible ≤ 40 à 7 min : 47 % → ⚠) ; dès 10 → niveau 12, 20 % ; dès 14 → 13, 14 % ; dès 18 → 15, 6 %. Les
+robots qui arrivent trop tôt dans une zone pleine de crashers se font tuer en boucle et repartent à la moitié de leur niveau. **Retenu : 12**.
+**Final** (6 graines, 420 s) : 3 min niveau médian 14, score médian 713, 1,32 mort / robot / min, domination 16 % ; 7 min niveau 14, domination 21 %.
+Avant le lot : niveau 20, score 1 814, domination 2 %. Le niveau des robots est donc **plus bas** qu'avant (ils se croisent et se battent
+plus : c'est voulu) ; à juger en jouant, `NID_BOT.nivMin` le règle.
+
+**Non vérifié** : le ressenti en vrai (je ne joue pas), les vrais joueurs au centre du Maze, les chiffres `VUE_BOT` / `NID_BOT` / `REAPPARITION`.
+Tests : `unit/diep.test.mjs` (noms des stats, Alpha, balles, drones, riposte, fuite, nid FFA et Maze, présence au centre du Maze),
+`unit/reapparition.test.mjs` (état figé de robots seuls remesuré), `online/diep.test.cjs` (noms des stats dans le panneau).
