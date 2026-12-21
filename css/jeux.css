@@ -2180,6 +2180,8 @@ html.lite .slk-chute { display: none; }
   background: rgba(255, 255, 255, .12); border: 2px solid rgba(255, 255, 255, .22); color: #fff; pointer-events: none; text-align: center; }
 .dp-tv-ctrl-hp { width: 150px; height: 10px; border-radius: 999px; background: rgba(0, 0, 0, .4); overflow: hidden; }
 .dp-tv-ctrl-hp i { display: block; height: 100%; background: #85e37d; transition: width .2s; }
+/* Mode allégé : les barres de Diep.io (score, XP, vie) et le panneau de stats changent de taille tout de suite, sans transition de largeur. */
+html.lite .dp-stats, html.lite .dp-score-bar i, html.lite .dp-xp i, html.lite .dp-tv-ctrl-hp i { transition: none; }
 
 @media (hover: hover) and (pointer: fine) {
   .dp-zone-l, .dp-zone-r { display: none; }

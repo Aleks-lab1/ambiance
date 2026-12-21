@@ -21,6 +21,7 @@ import { aideDebut, surOrdinateur } from './aide.js';
 import { get, set } from '../store.js';
 import { creerRenduDiep, dessinerMiniCarte, dessinerApercuChar, diepSfx } from '../diep-art.js';
 import { raccourcisPC } from './raccourcis.js';
+import { surveillerImages } from './leger.js';
 
 const PAS = REGLAGES.pas;
 const FLUX = { direct: 1 / 20, relais: 1 / 10 };
@@ -362,6 +363,8 @@ export const diepOnline = {
     });
 
     const rendu = creerRenduDiep(areneBox);
+    const lent = surveillerImages();   // sous 30 images/s : mode allégé tout seul (lot 3.3)
+    let nImage = 0;
     let dist = null, view = null, evoCle = '', fini = false, raf = 0, lastSend = 0, titresUi = null;
     let statsManualOpen = false, currentPts = 0, vuMoi = null;
 
@@ -563,8 +566,10 @@ export const diepOnline = {
           const src = meE.pilotingDom ? (w.tanks.find((t) => t.id === meE.pilotingDom) || meE) : meE;
           ctrl.a = Math.atan2(wp.y - src.y, wp.x - src.x);
         }
+        lent.image();
         rendu.peindre(w, g.me, false);
-        dessinerMiniCarte(miniCv, w, meE);
+        // Mode allégé : la mini-carte (petite, qui bouge peu) n'est repeinte qu'une image sur deux.
+        if (!document.documentElement.classList.contains('lite') || (++nImage & 1)) dessinerMiniCarte(miniCv, w, meE);
       }
       envoyerCtrl(false);
     };
@@ -742,6 +747,7 @@ export const diepOnline = {
         window.removeEventListener('pointerup', onMouseUp);
         jeuWrap.removeEventListener('contextmenu', onContext);
         aide.destroy();
+        lent.destroy();
         rendu.destroy();
       },
     };
@@ -762,6 +768,7 @@ export const diepOnline = {
     root.append(main);
 
     const rendu = creerRenduDiep(areneBox);
+    const lent = surveillerImages();
     let dist = null, v = null, raf = 0, fini = false, lastAnId = 0, sayT = null, titresUi = null;
 
     const shout = (txt) => {
@@ -779,6 +786,7 @@ export const diepOnline = {
         for (const ev of w.sfxEv) diepSfx.play(ev);
         w.sfxEv.length = 0;
       }
+      lent.image();
       rendu.peindre(w, null, true);
     };
     raf = requestAnimationFrame(loop);
@@ -829,7 +837,7 @@ export const diepOnline = {
         if (msg.t === 'dp-c' && msg.c) { dist = mondeDistant(msg.c); return; }
         if (msg.t === 'dp-w' && msg.m && dist) dist.recevoir(msg.m, performance.now() / 1000);
       },
-      destroy() { cancelAnimationFrame(raf); clearTimeout(sayT); if (titresUi) titresUi.destroy(); rendu.destroy(); },
+      destroy() { cancelAnimationFrame(raf); clearTimeout(sayT); if (titresUi) titresUi.destroy(); rendu.destroy(); lent.destroy(); },
     };
   },
 };
@@ -869,6 +877,7 @@ function resumeMode(w) {
 export function creerMenuDiep({ mode = 'ffa', meta = null, onBack, onMode, centerSlot = null, subSlot = null } = {}) {
   const bgBox = h('div', { class: 'dp-menu-bg' });
   const bgRendu = creerRenduDiep(bgBox);
+  const lentBg = surveillerImages();
   const bgMonde = creerMonde([], 8, { mode: mode === 'maze' ? 'maze' : 'ffa', bots: 8 });
   for (let i = 0; i < bgMonde.tanks.length; i++) {
     const t = bgMonde.tanks[i];
@@ -918,6 +927,7 @@ export function creerMenuDiep({ mode = 'ffa', meta = null, onBack, onMode, cente
     const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 1 / 60;
     lastTs = ts;
     if (document.visibilityState === 'hidden') return;
+    lentBg.image();
     pas(bgMonde, dt);
     const cx = bgMonde.nest.x + Math.cos(bgMonde.t * 0.14) * 320;
     const cy = bgMonde.nest.y + Math.sin(bgMonde.t * 0.11) * 260;
@@ -930,6 +940,7 @@ export function creerMenuDiep({ mode = 'ffa', meta = null, onBack, onMode, cente
     if (destroyed) return;
     destroyed = true;
     cancelAnimationFrame(raf);
+    lentBg.destroy();
     bgRendu.destroy();
   }
 

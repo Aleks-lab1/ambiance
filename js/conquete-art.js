@@ -39,7 +39,7 @@ export function creerCarte(boite) {
   boite.append(cv, calque);
   const ctx = cv.getContext('2d');
   let cache = null, cctx = null, cacheSc = 0, cacheW = null, vuJv = -1, vuPlein = -1, vuOwn = null, cacheCols = '';
-  let largeur = 0, hauteur = 0, dpr = 1, besoinTaille = true, images = 0, lite = false, visible = false, cqT = '', cqF = '';
+  let largeur = 0, hauteur = 0, dpr = 1, besoinTaille = true, images = 0, lite = false, liteTaille = false, visible = false, cqT = '', cqF = '';
   const cam = { x: 0, y: 0, sc: 0, suit: -1, pret: false };
   const persos = new Map(); // k → { box, svg, perso, nom, cle, vivant, x, y, mv, sens, coul }
   const flashs = []; // cases prises à l'instant : elles s'éclairent { i, t }
@@ -68,7 +68,8 @@ export function creerCarte(boite) {
 
   function taille() {
     const r = cv.getBoundingClientRect();
-    dpr = Math.min(2, window.devicePixelRatio || 1);
+    dpr = lite ? 1 : Math.min(2, window.devicePixelRatio || 1);   // mode allégé : pixels normaux (4 fois moins à peindre)
+    liteTaille = lite;
     visible = r.width >= 1 && r.height >= 1;
     largeur = Math.max(1, Math.round(r.width)); hauteur = Math.max(1, Math.round(r.height));
     const cw = Math.round(largeur * dpr), ch = Math.round(hauteur * dpr);
@@ -172,6 +173,7 @@ export function creerCarte(boite) {
     if (!w || !w.own) return;
     lite = !!info.lite;
     couleurs = info.persos.map((p) => (p ? couleurHex(p.couleur) : '#888888'));
+    if (lite !== liteTaille) besoinTaille = true;   // le mode allégé change la résolution : canvas et cache de la carte refaits
     if (besoinTaille || !largeur || !visible) taille();   // la taille n'est lue qu'au premier dessin, quand elle change (ResizeObserver) ou tant que la boîte est cachée
     if (!visible) return;                     // boîte cachée ou sans taille : rien à dessiner (et aucune lecture à chaque image)
     const Wm = largeurMonde(w.W), Hm = hauteurMonde(w.H);

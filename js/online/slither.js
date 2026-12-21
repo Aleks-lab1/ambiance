@@ -25,6 +25,7 @@ import { creerArene } from '../slither-art.js';
 import { nettoyerPerso } from '../perso.js';
 import { manette } from './manette.js';
 import { reglageSouris, suivreAngle } from './souris.js';
+import { surveillerImages } from './leger.js';
 
 const READY = 3.2; // compte à rebours (3, 2, 1, Partez !)
 const FIN = 2.6;   // annonce du vainqueur avant podium
@@ -426,6 +427,7 @@ export const slitherOnline = {
     }
 
     const info = { persos: [], suivre: -1, lite: false, vue: VUE.min };
+    const lent = surveillerImages();   // sous 30 images/s : mode allégé tout seul (lot 3.3)
     let vueBut = VUE.min;
     const demanderNourriture = () => { const t = performance.now(); if (t - syncAt > 1500) { syncAt = t; g.send({ type: 'sync' }); } };
 
@@ -437,6 +439,7 @@ export const slitherOnline = {
       if (!enLigne()) return;
       const w = mondeIci();
       if (!w || !w.e) return;
+      lent.image();
       info.lite = document.documentElement.classList.contains('lite');
       info.suivre = view.me;
       const moiW = view.me >= 0 ? w.e.find((e) => e.k === view.me) : null;
@@ -613,6 +616,7 @@ export const slitherOnline = {
         if (figTete) figTete.destroy();
         if (titresUi) titresUi.destroy();
         arene.destroy();
+        lent.destroy();
         aide.destroy();
         mort.destroy();
         alerte.destroy();
@@ -642,6 +646,7 @@ export const slitherOnline = {
     if (ro) ro.observe(areneBox);
     let v = null, raf = 0, last = 0, lastSay = 0, sayT = null, fini = false, gidVu = null, evVu = 0, lastSec = null, deadline = 0, listeCle = '', chronoTxt = '', titresUi = null;
     const info = { persos: [], suivre: -1, lite: false };
+    const lent = surveillerImages();
     const lignes = new Map();
 
     const shout = (text, keep = false) => {
@@ -695,6 +700,7 @@ export const slitherOnline = {
       }
       const w = v.world || distante.monde(performance.now() / 1000);
       if (!w || !w.e) return;
+      lent.image();
       info.lite = document.documentElement.classList.contains('lite');
       if (areneBox.isConnected && areneBox.clientWidth) arene.draw(w, info, dt);
       if (v.world && v.phase === 'jeu') {
@@ -758,7 +764,7 @@ export const slitherOnline = {
         if (msg.t === 'sl-f') distante.recevoirNourriture(msg);
         else if (msg.t === 'sl-w' && msg.m) { if (msg.f) distante.recevoirNourriture(msg.f); distante.recevoirFlux(msg.m, performance.now() / 1000); }
       },
-      destroy() { cancelAnimationFrame(raf); clearTimeout(sayT); if (ro) ro.disconnect(); if (titresUi) titresUi.destroy(); arene.destroy(); },
+      destroy() { cancelAnimationFrame(raf); clearTimeout(sayT); if (ro) ro.disconnect(); if (titresUi) titresUi.destroy(); arene.destroy(); lent.destroy(); },
     };
   },
 };

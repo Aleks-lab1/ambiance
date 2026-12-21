@@ -50,7 +50,7 @@ export function creerArene(boite) {
   boite.append(cv, calque);
   const ctx = cv.getContext('2d');
 
-  let largeur = 0, hauteur = 0, dpr = 1, besoinTaille = true, images = 0, lite = false;
+  let largeur = 0, hauteur = 0, dpr = 1, besoinTaille = true, images = 0, lite = false, liteTaille = false;
   const cam = { x: REGLAGES.W / 2, y: REGLAGES.H / 2, sc: 10, suit: -1, pret: false, viv: false };
   const tetes = new Map(); // k -> { box, wrap, perso, nom, cle, texte, coul, vivant, ang, tilt, lookT, vis, wCss, nomTop, nomFs, z, op }
   const eclats = []; // particules d'explosion { x, y, vx, vy, t, r, c }
@@ -58,7 +58,8 @@ export function creerArene(boite) {
 
   function taille() {
     const r = cv.getBoundingClientRect();
-    dpr = Math.min(2, window.devicePixelRatio || 1);
+    dpr = lite ? 1 : Math.min(2, window.devicePixelRatio || 1);   // mode allégé : pixels normaux (4 fois moins à peindre)
+    liteTaille = lite;
     largeur = Math.max(1, Math.round(r.width));
     hauteur = Math.max(1, Math.round(r.height));
     cv.width = Math.round(largeur * dpr);
@@ -572,6 +573,7 @@ export function creerArene(boite) {
   function draw(w, info, dt = 0.016) {
     if (!w || !w.e) return;
     lite = !!info.lite;
+    if (lite !== liteTaille) besoinTaille = true;
     if (besoinTaille || !largeur) taille();
 
     const cible = info.suivre != null && info.suivre >= 0 ? w.e.find((e) => e.k === info.suivre) : null;

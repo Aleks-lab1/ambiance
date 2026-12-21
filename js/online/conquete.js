@@ -15,6 +15,7 @@ import { secouer, motifVibration } from '../secousse.js';
 import { aideDebut } from './aide.js';
 import { ecranMort, dureeTxt } from './mort.js';
 import { alerteDanger } from './alerte.js';
+import { surveillerImages } from './leger.js';
 import { podium } from '../podium.js';
 import { cartesTitres } from './titres.js';
 import { noterMort, noterPartie } from '../stats-io.js';
@@ -314,6 +315,7 @@ export const conqueteOnline = {
       return distante.monde(performance.now() / 1000);
     }
     const info = { persos: [], suivre: -1, lite: false, vue: VUE.min };
+    const lent = surveillerImages();   // sous 30 images/s : mode allégé tout seul (lot 3.3)
     let vueBut = VUE.min;
     const demanderCarte = () => { const t = performance.now(); if (t - syncAt > 1500) { syncAt = t; g.send({ type: 'sync' }); } };
     const boucle = (ts) => {
@@ -324,6 +326,7 @@ export const conqueteOnline = {
       if (!enLigne()) return;
       const w = mondeIci();
       if (!w || !w.own) return;
+      lent.image();
       info.lite = document.documentElement.classList.contains('lite');
       info.suivre = view.me;
       if (ts - miniAt > 300) { miniAt = ts; carte.mini(miniCv, w, info); vueBut = view.me >= 0 ? champVue(casesDe(w, view.me)) : VUE.min; }
@@ -468,6 +471,7 @@ export const conqueteOnline = {
         if (figTete) figTete.destroy();
         if (titresUi) titresUi.destroy();
         carte.destroy();
+        lent.destroy();
         aide.destroy();
         mort.destroy();
         alerte.destroy();
@@ -496,6 +500,7 @@ export const conqueteOnline = {
     if (ro) ro.observe(carteBox);
     let v = null, raf = 0, last = 0, lastSay = 0, sayT = null, fini = false, gidVu = null, evVu = 0, lastSec = null, deadline = 0, listeCle = '', chronoTxt = '', titresUi = null;
     const info = { persos: [], suivre: -1, lite: false };
+    const lent = surveillerImages();
     const lignes = new Map();
 
     const shout = (text, keep = false) => {
@@ -545,6 +550,7 @@ export const conqueteOnline = {
       }
       const w = v.world || distante.monde(performance.now() / 1000);
       if (!w || !w.own) return;
+      lent.image();
       info.lite = document.documentElement.classList.contains('lite');
       if (carteBox.isConnected) carte.draw(w, info, dt);
       if (v.world && v.phase === 'jeu') {
@@ -602,7 +608,7 @@ export const conqueteOnline = {
         if (msg.t === 'cq-g') distante.recevoir(msg);
         else if (msg.t === 'cq-w' && msg.m) { if (msg.g) distante.recevoir(msg.g); distante.positions(msg.m, performance.now() / 1000); }
       },
-      destroy() { cancelAnimationFrame(raf); clearTimeout(sayT); if (ro) ro.disconnect(); if (titresUi) titresUi.destroy(); carte.destroy(); },
+      destroy() { cancelAnimationFrame(raf); clearTimeout(sayT); if (ro) ro.disconnect(); if (titresUi) titresUi.destroy(); carte.destroy(); lent.destroy(); },
     };
   },
 };
