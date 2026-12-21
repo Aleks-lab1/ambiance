@@ -43,6 +43,18 @@ export function manette(g, o) {
   const droite = h('div', { class: 'mt-droite' + (sansBouton ? ' hidden' : ''), role: 'button', 'aria-label': sansBouton ? 'Bouton' : o.bouton.aria || o.bouton.texte }, bouton);
   const infos = h('div', { class: 'mt-infos' });
   const menu = h('button', { class: 'mt-rond mt-menu', 'aria-label': o.raccourcis ? 'Menu de la partie (Échap)' : 'Menu de la partie', title: o.raccourcis ? 'Menu de la partie (Échap)' : null, onclick: () => { relacher(); if (g.menu) g.menu(); } }, '⋯');
+  // Petit point sur le ⋯ : vert = liaison directe avec l'hôte, orange = par le relais (la barre du salon, qui le montre, est cachée).
+  const liaison = h('span', { class: 'mt-co', hidden: true, 'aria-hidden': 'true' });
+  menu.append(liaison);
+  let liaisonT = 0;
+  const majLiaison = () => {
+    const c = g.liaison ? g.liaison() : null;
+    liaison.hidden = !c;
+    if (!c) { liaison.removeAttribute('data-mode'); return; }
+    liaison.dataset.mode = c.mode;
+    liaison.dataset.n = String(c.n || 0);
+  };
+  if (g.liaison) { majLiaison(); liaisonT = setInterval(majLiaison, 1500); }
   const plein = h('button', { class: 'mt-rond mt-plein hidden', 'aria-label': 'Plein écran', onclick: () => pleinEcran(true) }, '⛶');
   const centre = h('div', { class: 'mt-centre hidden' });
   const msg = h('div', { class: 'mt-msg hidden', role: 'status' });
@@ -290,7 +302,7 @@ export function manette(g, o) {
     destroy() {
       if (montre) { relacher(); deverrouiller(); document.documentElement.classList.remove('manette-on'); }
       ferme = true; montre = false;
-      clearTimeout(msgT); if (image) cancelAnimationFrame(image);
+      clearTimeout(msgT); if (image) cancelAnimationFrame(image); if (liaisonT) clearInterval(liaisonT);
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('keyup', onKey);
       if (raccourcis) raccourcis.destroy();

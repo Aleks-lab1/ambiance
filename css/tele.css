@@ -540,6 +540,12 @@ html.manette-on, html.manette-on body { overflow: hidden; overscroll-behavior: n
 .mt-rond { pointer-events: auto; flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 3px solid var(--mt-ink);
   background: rgba(255, 255, 255, .92); color: var(--mt-ink); font: inherit; font-size: 22px; line-height: 1; box-shadow: 0 3px 0 var(--mt-ink); cursor: pointer; touch-action: manipulation; }
 .mt-rond:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--mt-ink); }
+.mt-menu { position: relative; }
+/* Point « direct / relais » sur le coin du ⋯ (vert : direct, orange : relais) ; rien tant que personne n'est connecté. */
+.mt-co { position: absolute; top: -3px; right: -3px; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--mt-ink); background: #9aa3b2; pointer-events: none; }
+.mt-co[hidden] { display: none; }
+.mt-co[data-mode="direct"] { background: #2fbf71; }
+.mt-co[data-mode="relais"] { background: #f2a33a; }
 .mt-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 3px 16px 3px 4px; border-radius: 999px; background: var(--mt-eq);
   border: 3px solid var(--mt-ink); box-shadow: 0 3px 0 var(--mt-ink); }
 .mt-face { flex: none; width: 36px; height: 36px; border-radius: 50%; background: rgba(255, 255, 255, .4); }

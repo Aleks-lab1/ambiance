@@ -23,7 +23,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/perso.js`, `js/perso-data.js`, `js/perso-pieces.js`, `js/perso-choix.js`, `js/perso-ecran.js`, `js/perso-place.js`, `js/balade.js` | **Personnage des joueurs** (en construction) : dessin animé, réglages gardés, pièces (cheveux, yeux, tête, barbe, bouche, oreilles, cou, habits), écran « Ton personnage » (`#/perso`), **le salon = une pièce où se promènent les personnages** (`creerPlace` ; où est chacun : `js/balade.js`, sans DOM), réactions pendant les parties : voir « Personnage des joueurs » ; `perso-data.js` est **généré** par `scripts/gen-perso.py`, `perso-pieces.js` (images des pièces, chargé à la demande) et `perso-choix.js` (liste des pièces) par `scripts/gen-pieces.py` |
 | `js/sortable.js`, `js/morpion-vue.js` | Composants animés partagés local + en ligne : liste à classer en glissant (`sortList`), plateaux du Morpion et du 4 en ligne (`tttView`, `c4View`) |
 | `js/games/` | Jeux sur un seul téléphone + **catalogue `js/games/index.js`** (les 58 jeux) |
-| `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `catalogue.js` (catalogue des jeux chargé en fond), `save.js` (partie enregistrée chez l'hôte, place du joueur), `tv.js` (écran télé), `relay.js` (relais MQTT chiffré), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non), `foule.js` (Dans la foule, TV Mode seulement), `radeaux.js` (La course des radeaux, TV Mode et Online), `conquete.js` (La conquête, TV Mode et Online), `manette.js` (**manette plein écran façon jeu mobile** de La course des radeaux et de La conquête, voir « Manette plein écran »), `profil.js` (écran « Ton personnage » ouvert par-dessus le salon : voir « Personnage des joueurs »), `course.js` (La Grande Course, TV Mode seulement), `loupmuet.js` (Loup-garou sans parler)…) |
+| `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `catalogue.js` (catalogue des jeux chargé en fond), `save.js` (partie enregistrée chez l'hôte, place du joueur), `tv.js` (écran télé), `relay.js` (relais MQTT chiffré), `frag.js` (**gros messages coupés en morceaux sur la liaison directe** : voir « Gros messages en direct »), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non), `foule.js` (Dans la foule, TV Mode seulement), `radeaux.js` (La course des radeaux, TV Mode et Online), `conquete.js` (La conquête, TV Mode et Online), `manette.js` (**manette plein écran façon jeu mobile** de La course des radeaux et de La conquête, voir « Manette plein écran »), `profil.js` (écran « Ton personnage » ouvert par-dessus le salon : voir « Personnage des joueurs »), `course.js` (La Grande Course, TV Mode seulement), `loupmuet.js` (Loup-garou sans parler)…) |
 | `js/data/` | Contenu des jeux (questions, mots, défis…) : `ordre.js`, `curseur.js`, `quiz.js`… et le dictionnaire généré `mots.js` |
 | `img/jeux/` | Image de chaque jeu pour l'accueil (`<id>.webp`), **générée** par `scripts/gen-images.mjs` : ne pas modifier à la main |
 | `img/ui/` | Images de l'interface : `main.webp` (main du 4 en ligne, emoji Fluent 3D 🫳 `1faf3`, recadré, compressé par Pillow) |
@@ -446,6 +446,8 @@ export const monJeuOnline = {
     la version `a` jusqu'à `b`, d'après le journal `jr` du monde ; ou toute la carte `full`). Le téléphone recopie la carte
     (`carteDistante`) ; un trou dans les versions = il envoie `{ type: 'sync' }` et reçoit toute la carte. État du monde =
     données seulement (hasard dans `w.seed` : une partie reprise continue pareil ; `restore` oublie les commandes).
+    **Taille de la carte entière** : plus de 16 300 octets dès 4 personnages (voir « Gros messages en direct » : coupée en morceaux par la
+    connexion, rien à faire dans le jeu).
   - **Écrans** : téléphone = sa carte autour de son personnage derrière la manette (`creerCarte`, `info.suivre`) ;
     **plus sa zone est grande, plus il voit loin** (demande de l'utilisateur : `champVue(casesDe(w, k))` de
     `conquete-core.js`, 16 unités au départ, jusqu'à 34, suivi en douceur, il rétrécit après avoir perdu), mini-carte
@@ -1596,6 +1598,25 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   `.co-detail` : « Connexions : Bob : direct · Chloé : relais » chez l'hôte, « Ta connexion : directe… / par le relais… » chez un
   joueur). Aucun message réseau de plus. Test : `relay/direct.test.cjs` (Bob direct, Chloé sans PeerJS = relais, l'hôte voit
   « relais », menus, titre pas rogné à 390 px, barre qui ne déborde pas à 320 px).
+  **Pendant une partie en manette plein écran, la barre du salon est cachée** : le même point (`.mt-co`, vert / orange, `data-mode`,
+  `aria-hidden`) est posé sur le coin du bouton ⋯ de la manette (`manette()` de `manette.js` ; `g.liaison()` de `room.js` =
+  `{ mode, n }` d'après `modesCo()`, relu toutes les 1,5 s, minuteur arrêté par `destroy()`) ; le menu ⋯ donne le détail.
+- **Gros messages en direct** (21 décembre 2026, `js/online/frag.js`) : **PeerJS en JSON jette tout message de 16 300 octets ou plus**
+  (`chunkedMTU` : « Message too big for JSON channel », événement d'erreur, **rien n'est lancé**, `safeSend` ne voit rien) ; le relais
+  MQTT n'a pas cette limite. Trouvé en simulant 5 téléphones dans La conquête : la carte entière (`cq-g` `full`, 2 caractères par
+  case : 11,8 Ko à 1-2 joueurs, **15,2 Ko à 3 (juste sous la limite), 18,8 Ko à 4, 22,3 Ko à 5, 32 Ko à 8**) n'arrivait **jamais** aux
+  téléphones en direct (écran bleu vide, carte absente), seulement à ceux du relais ; une demande `sync` renvoyait le même message,
+  jeté aussi ; un gros paquet de cases changées (grande boucle) et un dessin du Téléphone dessiné (jusqu'à 40 000 nombres) étaient
+  jetés de la même façon. Correctif **général, au niveau de la connexion** (pas dans un jeu) : `envoyerDirect(conn, msg)` (utilisé par
+  `Host.safeSend` et par les `act` du `Client`) envoie tel quel un message de moins de `SEUIL` (15 000 octets UTF-8) et, sinon, le
+  coupe en morceaux `{ t: 'frag', id, i, n, d }` de `PART` (5 000) caractères sur la même connexion fiable et ordonnée ; `assembleur()`
+  (par connexion : `conn._asm`, dans `Host.attach` et dans le `data` du `Client`) remet le message entier au dernier morceau (pas plus de
+  4 messages en attente, oubliés après 30 s, bornes de `i` / `n`, JSON invalide = rien). Le relais n'est **jamais** coupé
+  (`conn.relay`). **Pas** pour le canal rapide (non ordonné : `f.send({ t: 'vite' | 'act' })`, petits messages seulement : si un jeu y
+  mettait un gros paquet, il serait encore jeté). Un nouveau jeu qui envoie un message de plus de ≈ 12 Ko peut le faire sans y penser,
+  **sauf par `api.flux`** quand le canal rapide est ouvert. Tests : `unit/frag.test.mjs` (coupe / remise, UTF-8, désordre, doublon,
+  morceaux abîmés, oubli, cartes de 1 à 8 personnages, gros paquet de cases), `relay/direct.test.cjs` (La conquête à 5 téléphones dont 4 en
+  direct : tous ont la carte entière, aucune erreur « too big »).
 
 ## L'hôte quitte l'appli un moment (`js/online/room.js`)
 - Sur téléphone, une page en arrière-plan **dort** (plus aucun minuteur) et ses connexions meurent souvent. Avant, à son retour,
@@ -1838,6 +1859,10 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - Un `style` en ligne (`--g1`, `--g2`) passe avant une classe CSS : la carte « rôle secret » du Loup-garou trahissait le rôle par sa couleur.
   Ne mettre les couleurs du rôle que quand la carte est retournée.
 - Tests : `open()` (pw-helper) remet les réglages à chaque chargement de page ; pour garder un réglage, naviguer sans recharger (`goBack`, `#/…`).
+- **PeerJS jette en silence un message de 16 300 octets ou plus** (liaison directe, JSON) : aucune exception, seulement un événement
+  d'erreur ; un test qui n'a que le relais (`mp.cjs`, `tv-sim.cjs`) ne le voit jamais. Passer par `envoyerDirect` (`frag.js`) pour tout envoi
+  sur une connexion PeerJS ; pour vérifier un gros message en vrai, `relay/direct.test.cjs` (vrai PeerJS entre onglets) et le journal
+  de la page (« Message too big for JSON channel »).
 - **Sauvegarde de l'hôte espacée pour les jeux en temps réel** (commit a2c4287, lag en ligne) : pour un module avec `frame`, `Host`
   n'enregistre la partie (`ambiance:host-save`) que 15 s après un événement et au plus toutes les 30 s (`scheduleSave`, `tick`) ;
   `visibilitychange` / `pagehide` enregistrent toujours tout de suite. Un test qui lit `host-save` pour savoir où en est La course
@@ -2038,7 +2063,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   direct, canal rapide, commandes de La course des radeaux hors du relais, joystick progressif, serveur PeerJS lent
   (entrée par le relais puis passage en direct sans coupure) ; La course des radeaux **en ligne sans télé** (salon créé depuis
   la fiche du jeu, Alice hôte, Bob en direct, Chloé sans PeerJS : `phone({ sansPeer: true })`) : course dessinée sur les 3,
-  flux ≈ 20/s en direct et ≈ 10/s par le relais (chiffré), liaison « direct » / « relais » vue chez chacun (pastille, menu ⋯), radeau de Bob qui avance quand il pète.
+  flux ≈ 20/s en direct et ≈ 10/s par le relais (chiffré), liaison « direct » / « relais » vue chez chacun (pastille, menu ⋯), radeau de Bob qui avance quand il pète ; **La conquête à 5 téléphones** (Emma sans PeerJS : 3 joueurs en direct + 1 par le relais) : tous ont la carte entière (> 16 300 octets), aucune erreur « message trop gros », point direct / relais sur le ⋯ de la manette de chacun.
+  `unit/frag.test.mjs` : coupe et remise des gros messages (voir « Gros messages en direct »).
 - `tests/relay/absence.test.cjs` : l'hôte s'absente 25 s en plein Quiz (page bloquée, connexions au relais coupées par
   `broker.kill(/\/h$/)` du faux relais) : personne déconnecté, minuteur en pause ; joueurs qui perdent leur serveur relais ;
   page de l'hôte rechargée → reprise automatique.

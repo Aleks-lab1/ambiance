@@ -14,6 +14,7 @@ import {
 import { gameColors } from '../themes.js';
 import { playersRange } from '../finder.js';
 import { RelayHub, relayConnect, relayWarm, relayCool, relayPrepare, relayForget } from './relay.js';
+import { envoyerDirect, assembleur } from './frag.js';
 import { pack, unpack, shiftTimes, saveHost, loadHost, clearHost, saveSeat, loadSeat, clearSeat, resumeText } from './save.js';
 import { sfx, buzz } from '../sfx.js';
 import { createTvUi } from './tv.js';
@@ -262,7 +263,11 @@ class Host {
   attach(conn) {
     if (conn.metadata && conn.metadata.fast) { this.attachFast(conn); return; }
     conn._seen = Date.now();
-    conn.on('data', (m) => { conn._seen = Date.now(); try { this.onData(conn, m); } catch (e) { console.error(e); } });
+    conn.on('data', (m) => {
+      conn._seen = Date.now();
+      if (m && m.t === 'frag') { m = (conn._asm || (conn._asm = assembleur())).ajouter(m); if (!m) return; } // gros message coupé (frag.js)
+      try { this.onData(conn, m); } catch (e) { console.error(e); }
+    });
     conn.on('close', () => this.onClose(conn));
     conn.on('error', () => this.onClose(conn));
   }
@@ -724,7 +729,7 @@ class Host {
     }
   }
 
-  safeSend(conn, msg) { try { if (conn.open) conn.send(msg); } catch (e) { console.warn('send', e); } }
+  safeSend(conn, msg) { try { if (conn.open) envoyerDirect(conn, msg); } catch (e) { console.warn('send', e); } }
 
   broadcast() {
     const now = Date.now();
@@ -940,6 +945,7 @@ class Client {
       if (conn._stale || this.dead) return;
       this.lastMsg = Date.now();
       if (!m || typeof m !== 'object') return;
+      if (m.t === 'frag') { m = (conn._asm || (conn._asm = assembleur())).ajouter(m); if (!m) return; } // gros message coupé (frag.js)
       if (m.t === 'welcome') this.adopt(conn);
       if (conn !== this.conn) return; // pas (encore) la connexion en service
       this.hostAway = m.t === 'away';
@@ -1018,7 +1024,7 @@ class Client {
   sendFast(a) {
     const f = this.fast;
     if (f && f.open && this.conn && !this.conn.relay && this.conn.open) { try { f.send({ t: 'act', a }); return true; } catch { /* */ } }
-    if (this.conn && this.conn.open) { try { this.conn.send({ t: 'act', a }); return true; } catch { /* */ } }
+    if (this.conn && this.conn.open) { try { envoyerDirect(this.conn, { t: 'act', a }); return true; } catch { /* */ } }
     return false;
   }
 
@@ -1056,7 +1062,7 @@ class Client {
   }
 
   send(a) {
-    if (this.conn && this.conn.open) { try { this.conn.send({ t: 'act', a }); return true; } catch { /* */ } }
+    if (this.conn && this.conn.open) { try { envoyerDirect(this.conn, { t: 'act', a }); return true; } catch { /* */ } }
     toast('Connexion en cours… réessaie dans un instant');
     return false;
   }
@@ -1454,6 +1460,7 @@ export function start(ctx) {
     nameOf: (pid) => (room && room.players.find((p) => p.pid === pid)?.name) || '?',
     hostBar: () => hostBar(),
     menu: () => roomMenu(),     // manette plein écran (barre du salon cachée) : menu de la partie (retour au salon, quitter)
+    liaison: () => { const c = modesCo(); return c ? { mode: c.global, n: c.n } : null; }, // manette : point « direct / relais » sur le ⋯ (la barre du salon est cachée)
     pleinEcran: () => goFull(true), // manette : plein écran au toucher (promesse : accordé ?)
     // Jeux en temps réel : sur l'appareil qui fait tourner la partie (l'hôte), son état, lu directement à chaque image
     // (les autres reçoivent le flux de l'hôte) ; null ailleurs.
