@@ -430,27 +430,36 @@ export function casesDe(w, k) {
 }
 
 /**
+ * Le déplacement d'un personnage pendant `dt` secondes, joystick (x, y) : zone morte, vitesse progressive, glisse le long
+ * du bord de la carte. `p` = { x, y } (et `sens`, mis à jour si on va nettement de côté) ; `mult` = part de la vitesse (les
+ * robots). Renvoie la part de vitesse utilisée (0 = il ne bouge pas). C'est le code de l'hôte (`pas`) ET celui de la
+ * prédiction du téléphone (`predicteur`) : une seule règle, jamais deux copies qui s'écartent.
+ */
+export function deplacer(W, H, p, x, y, dt, mult = 1) {
+  let m = Math.hypot(x, y);
+  if (m > 1) { x /= m; y /= m; m = 1; }
+  if (m <= REGLAGES.zoneMorte) return 0;
+  const f = (REGLAGES.lent + (1 - REGLAGES.lent) * Math.min(1, (m - REGLAGES.zoneMorte) / 0.5)) * mult;
+  const v = REGLAGES.vitesse * f * dt / m;
+  if (Math.abs(x) > 0.15) p.sens = x < 0 ? -1 : 1;
+  // Déplacement ; au bord de la carte, il glisse le long du bord.
+  const nx = Math.max(ZONE.gauche(W), Math.min(ZONE.droite(W), p.x + x * v)), ny = Math.max(ZONE.haut, Math.min(ZONE.bas(H), p.y + y * v));
+  if (caseEn(W, H, nx, ny) >= 0) { p.x = nx; p.y = ny; }
+  else if (caseEn(W, H, nx, p.y) >= 0) p.x = nx;
+  else if (caseEn(W, H, p.x, ny) >= 0) p.y = ny;
+  return f;
+}
+
+/**
  * Un pas de temps fixe. cmd(e) → { x, y } (joystick, -1…1 ; les bots ont le leur). go : la partie a commencé (avant, on
  * ne bouge pas).
  */
 export function pas(w, dt, cmd, go = true) {
-  const V = REGLAGES.vitesse, xMin = ZONE.gauche(w.W), xMax = ZONE.droite(w.W), yMax = ZONE.bas(w.H);
+  const xMin = ZONE.gauche(w.W), xMax = ZONE.droite(w.W), yMax = ZONE.bas(w.H);
   for (const e of w.e) {
     if (!e.vivant) continue;
     const c = go ? (e.bot ? piloteBot(w, e, dt) : cmd(e)) : null;
-    let x = c ? c.x || 0 : 0, y = c ? c.y || 0 : 0;
-    let m = Math.hypot(x, y);
-    if (m > 1) { x /= m; y /= m; m = 1; }
-    if (m <= REGLAGES.zoneMorte) { e.mv = 0; continue; }
-    const f = (REGLAGES.lent + (1 - REGLAGES.lent) * Math.min(1, (m - REGLAGES.zoneMorte) / 0.5)) * (e.bot ? paramsBot(w, e).vitesse : 1);
-    const v = V * f * dt / m;
-    e.mv = f;
-    if (Math.abs(x) > 0.15) e.sens = x < 0 ? -1 : 1;
-    // Déplacement ; au bord de la carte, il glisse le long du bord.
-    const nx = Math.max(xMin, Math.min(xMax, e.x + x * v)), ny = Math.max(ZONE.haut, Math.min(yMax, e.y + y * v));
-    if (caseEn(w.W, w.H, nx, ny) >= 0) { e.x = nx; e.y = ny; }
-    else if (caseEn(w.W, w.H, nx, e.y) >= 0) e.x = nx;
-    else if (caseEn(w.W, w.H, e.x, ny) >= 0) e.y = ny;
+    e.mv = deplacer(w.W, w.H, e, c ? c.x || 0 : 0, c ? c.y || 0 : 0, dt, e.bot ? paramsBot(w, e).vitesse : 1);
   }
   // Corps contre corps : ils se poussent (chacun de la moitié).
   const R2 = REGLAGES.rayon * 2;
@@ -769,3 +778,106 @@ export function carteDistante() {
   };
 }
 function findK(p, k) { for (let n = 0; n + 3 < p.length; n += 4) if (p[n] === k) return n; return -1; }
+
+// ---------------- Prédiction du joueur (téléphone qui n'est pas l'hôte) ----------------
+/**
+ * Chiffres de la prédiction (PROVISOIRES, à régler en jouant) : `rejeuMax` = au-delà de ce retard (s) sur l'hôte, on lui fait
+ * confiance sans rejouer ; `saut` = écart (unités) au-delà duquel on recale d'un coup (mort, retour, grosse poussée) au lieu
+ * de glisser ; `lissage` = temps (s) que met un petit écart à se résorber ; `histoire` = durée (s) des commandes gardées ;
+ * `silence` = sans nouvelles de l'hôte depuis ce temps (s), le personnage affiché s'arrête.
+ */
+export const PREDICTION = { rejeuMax: 3, saut: 4, lissage: 0.12, histoire: 12, silence: 1 };
+
+/**
+ * Le téléphone ne regarde plus son personnage avec le retard du réseau : il le fait avancer lui-même, tout de suite, avec la
+ * règle de l'hôte (`deplacer`) et les commandes qu'il vient d'envoyer, puis se recale quand l'hôte répond. L'hôte garde la
+ * vérité : rien ici ne change la partie, seulement ce que CE téléphone dessine de son propre personnage.
+ *
+ * Recalage (à chaque réponse de l'hôte) : la réponse donne où était le personnage chez l'hôte (`m`), la dernière commande
+ * reçue (`a.q`) et depuis combien de temps (`a.d`). On sait quand le téléphone l'a envoyée : l'hôte en est donc là pour
+ * l'instant `envoi + d`. On part de sa position et on rejoue les commandes envoyées depuis (sans les poussées des autres :
+ * inconnues) jusqu'à maintenant. L'écart avec ce qui est affiché se résorbe en douceur (`lissage`), ou d'un coup s'il est grand.
+ *
+ *   const pr = predicteur();
+ *   pr.commande(x, y, q, maintenant);                  // à chaque commande envoyée
+ *   pr.recevoir({ m: paquet de positions, k: mon numéro, a: { q, d } | null, W, H }, maintenant);
+ *   pr.actif(true);                                    // la partie tourne et je suis en jeu
+ *   pr.avancer(maintenant); pr.position() → { x, y, mv, sens } | null   // à chaque image
+ */
+export function predicteur() {
+  const ZERO = { q: null, t: -Infinity, x: 0, y: 0 };
+  const cmds = [];
+  const P = { x: 0, y: 0, sens: 1 }, off = { x: 0, y: 0 }, sortie = { x: 0, y: 0, mv: 0, sens: 1 };
+  let marche = false, pret = false, utile = false, dernier = -Infinity, recuT = -Infinity, tPrec = null, mv = 0, W = 0, H = 0;
+  const st = { recus: 0, recalages: 0, sauts: 0, ignores: 0, sansAccuse: 0, ecart: 0 };
+  const cmdA = (t) => { for (let i = cmds.length - 1; i >= 0; i--) if (cmds[i].t <= t) return cmds[i]; return ZERO; };
+
+  function avancer(maintenant) {
+    if (tPrec == null) { tPrec = maintenant; return; }
+    const dt = maintenant - tPrec;
+    tPrec = maintenant;
+    if (!marche || !pret || !(dt > 0) || maintenant - recuT > PREDICTION.silence) return;
+    let reste = Math.min(dt, 0.1), t = maintenant - reste;   // page cachée ou image très longue : on ne rattrape pas plus de 0,1 s
+    while (reste > 1e-9) {
+      const d = Math.min(REGLAGES.pas, reste), c = cmdA(t);
+      mv = deplacer(W, H, P, c.x, c.y, d);
+      t += d; reste -= d;
+    }
+    const k = Math.exp(-dt / PREDICTION.lissage);
+    off.x *= k; off.y *= k;
+  }
+
+  return {
+    /** Une commande vient d'être envoyée à l'hôte (q = son numéro d'envoi, t = horloge du téléphone en secondes). */
+    commande(x, y, q, t) {
+      avancer(t);
+      cmds.push({ q, t, x: Number(x) || 0, y: Number(y) || 0 });
+      while (cmds.length > 2 && cmds[1].t < t - PREDICTION.histoire) cmds.shift();
+    },
+    /** La partie tourne et mon personnage est en jeu ? (sinon on suit simplement l'hôte) */
+    actif(oui, maintenant) { oui = !!oui; if (oui && !marche && maintenant != null) tPrec = maintenant; marche = oui; },
+    /** Un paquet de positions de l'hôte. Renvoie vrai s'il a servi. */
+    recevoir(r, maintenant) {
+      const m = r && r.m;
+      if (!m || !Array.isArray(m.e) || !Number.isFinite(m.t) || !Number.isInteger(r.k) || r.k < 0 || !(r.W > 0) || !(r.H > 0)) { st.ignores++; return false; }
+      if (m.t < dernier - 1) { dernier = -Infinity; pret = false; }   // monde reparti en arrière (partie reprise) : on repart de zéro
+      if (m.t <= dernier) { st.ignores++; return false; }             // ancien, ou en double (deux chemins)
+      let n = -1;
+      for (let i = 0; i + 3 < m.e.length; i += 4) if (m.e[i] === r.k) { n = i; break; }
+      if (n < 0) { st.ignores++; return false; }
+      W = r.W | 0; H = r.H | 0;
+      dernier = m.t; recuT = maintenant;
+      st.recus++;
+      avancer(maintenant);
+      const A = { x: Number(m.e[n + 1]) / 100, y: Number(m.e[n + 2]) / 100, sens: P.sens };
+      if (!Number.isFinite(A.x) || !Number.isFinite(A.y)) { st.ignores++; return false; }
+      const vivant = (m.e[n + 3] & 1) !== 0;
+      const suivre = () => { P.x = A.x; P.y = A.y; off.x = off.y = 0; pret = true; utile = false; mv = 0; };   // rien à prédire : le téléphone dessine ce que dit l'hôte
+      if (!marche || !vivant || !r.a) { if (marche && vivant) st.sansAccuse++; suivre(); return true; }   // pas d'accusé de l'hôte (ancienne version) : pas de prédiction
+      // Quand l'hôte a-t-il été à cette position, dans le temps de ce téléphone ?
+      const c = Number.isFinite(r.a.q) ? cmds.find((x) => x.q === r.a.q) : null;
+      let tau = null;
+      if (c) tau = c.t + Math.max(0, Number(r.a.d) || 0);
+      else if (!cmds.length || Math.hypot(cmdA(maintenant).x, cmdA(maintenant).y) <= REGLAGES.zoneMorte) tau = maintenant;   // pouce levé : l'hôte est là où il est
+      if (tau == null) { st.sansAccuse++; if (!pret) suivre(); return true; }      // commande inconnue (trop ancienne) : on garde ce qu'on a
+      if (maintenant - tau > PREDICTION.rejeuMax) { st.sansAccuse++; suivre(); return true; }   // trop en retard : on fait confiance à l'hôte
+      for (let t = tau; t < maintenant;) { const d = Math.min(REGLAGES.pas, maintenant - t), k = cmdA(t); deplacer(W, H, A, k.x, k.y, d); t += d; }
+      const ex = pret && utile ? P.x + off.x - A.x : 0, ey = pret && utile ? P.y + off.y - A.y : 0;
+      P.x = A.x; P.y = A.y; P.sens = A.sens;
+      st.recalages++;
+      st.ecart = Math.hypot(ex, ey);
+      if (st.ecart > PREDICTION.saut) { off.x = off.y = 0; st.sauts++; } else { off.x = ex; off.y = ey; }
+      pret = true; utile = true;
+      return true;
+    },
+    avancer,
+    /** Où dessiner mon personnage (objet réutilisé), ou null si on ne prédit pas. */
+    position() {
+      if (!marche || !pret || !utile || tPrec == null || tPrec - recuT > PREDICTION.silence) return null;
+      sortie.x = P.x + off.x; sortie.y = P.y + off.y; sortie.mv = mv; sortie.sens = P.sens;
+      return sortie;
+    },
+    vider() { cmds.length = 0; off.x = off.y = 0; pret = false; utile = false; dernier = -Infinity; recuT = -Infinity; tPrec = null; mv = 0; },
+    etat: () => ({ actif: marche, pret, utile, ...st, off: Math.hypot(off.x, off.y), commandes: cmds.length }),
+  };
+}

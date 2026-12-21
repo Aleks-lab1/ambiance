@@ -124,6 +124,39 @@ run(async () => {
   const inB2 = await M(() => window.__h.s.input.B);
   const xB1 = await M(() => window.__h.s.world.e[1].x);
   check(inB.x > 0.5 && inB.y < -0.5 && inB2.x === 0 && inB2.y === 0 && xB1 - xB0 > 1, 'joystick : en diagonale (haut à droite), le personnage avance ; lâché, il s\'arrête', [inB, inB2, xB1 - xB0]);
+  // ---- Prédiction du joueur : mon personnage est dessiné là où mes commandes l'ont déjà mené, pas en retard sur le flux ----
+  {
+    const lire = () => M(() => {
+      const c = document.querySelector('#v-B .cq-vue').__conquete(), e = window.__h.s.world.e[1];
+      return { moi: c.moi, hote: { x: e.x, y: e.y }, p: c.prediction, accuse: window.__h.fluxDernier.B && window.__h.fluxDernier.B.a, accuseC: window.__h.fluxDernier.C && window.__h.fluxDernier.C.a };
+    });
+    await m.page.mouse.move(px, py); await m.page.mouse.down(); await W(80);
+    await m.page.mouse.move(px + 60, py - 60, { steps: 4 }); await W(900);
+    let guide = 0, proche = 0, n = 0, dernier = null;
+    for (let k = 0; k < 12; k++) {   // en mouvement : où est-il dessiné, où est-il vraiment chez l'hôte, où le flux lissé le mettait-il ?
+      const r = await lire(); dernier = r; await W(60);
+      if (!r.moi) continue;
+      n++;
+      guide += Math.hypot(r.moi.ref.x - r.hote.x, r.moi.ref.y - r.hote.y) - Math.hypot(r.moi.x - r.hote.x, r.moi.y - r.hote.y);
+      if (Math.hypot(r.moi.x - r.hote.x, r.moi.y - r.hote.y) < 1.2) proche++;
+    }
+    check(n >= 8 && dernier.p.actif && dernier.p.utile && dernier.p.recalages > 5 && dernier.p.sauts === 0, 'prédiction : en marche chez Bob (réponses de l\'hôte rejouées, aucun saut)', dernier.p);
+    check(n >= 8 && guide / n > 0.25 && proche >= n - 1, `prédiction : le personnage de Bob est dessiné plus près de sa vraie place chez l'hôte que le flux lissé (gain moyen ${(guide / Math.max(1, n)).toFixed(2)} unité)`, { n, guide, proche });
+    check(dernier.accuse && Number.isFinite(dernier.accuse.q) && dernier.accuse.d >= 0 && dernier.accuse.d < 1 && !dernier.accuseC, 'l\'hôte accuse réception de la dernière commande de Bob (numéro et âge) ; rien pour Chloé qui n\'a rien envoyé', [dernier.accuse, dernier.accuseC]);
+    const vAh = await M(() => document.querySelector('#v-A .cq-vue').__conquete());
+    check(vAh.prediction.recus === 0 && !vAh.moi, 'l\'hôte (Alice) ne prédit rien : il lit sa partie directement', vAh.prediction);
+    await m.page.mouse.up(); await W(900);
+    const repos = await lire();
+    check(repos.moi && Math.hypot(repos.moi.x - repos.hote.x, repos.moi.y - repos.hote.y) < 0.2, 'pouce levé : le personnage de Bob est exactement où l\'hôte l\'a arrêté', repos);
+    // Interrupteur de secours : sans prédiction, le téléphone dessine le flux lissé comme avant.
+    await M(() => { window.__prediction = false; });
+    await m.page.mouse.move(px, py); await m.page.mouse.down(); await W(80);
+    await m.page.mouse.move(px + 60, py - 60, { steps: 4 }); await W(500);
+    const coupe = await lire();
+    check(coupe.moi === null, 'interrupteur « __prediction = false » : plus de prédiction, le téléphone dessine ce que dit l\'hôte', coupe.moi);
+    await m.page.mouse.up(); await M(() => { delete window.__prediction; }); await W(400);
+    check((await lire()).moi !== null, 'et elle revient quand on le remet');
+  }
   await W(2600); await m.page.mouse.move(px + 20, py); await W(500);   // 2,5 s de lecture, puis le premier geste ferme l'aide
   check(await m.at('B').locator('.aide-debut:not(.part)').count() === 0 && (await M(() => Object.keys(localStorage).some((k) => k.endsWith('aide:conquete')))), 'aide : disparue au premier geste, et retenue (plus montrée ensuite)');
   // Debout : pas de « Tourne ton téléphone », la manette reste.

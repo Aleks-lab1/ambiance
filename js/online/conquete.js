@@ -21,7 +21,7 @@ import { cartesTitres } from './titres.js';
 import { noterMort, noterPartie } from '../stats-io.js';
 import { activePids, addScore, oups, playerOf, TV_PID, tvSay } from './kit.js';
 import { REGLAGES, BUTS, TEMPS, BOTS_MAX, creerMonde, champVue, casesDe, VUE, ajouterPerso, pas, part, classement, changements, carteEntiere,
-  positions, carteDistante, couleurHex, rejouerMaintenant, menace, NIVEAUX, NIVEAU_DEFAUT, chef, titresFin } from '../conquete-core.js';
+  positions, carteDistante, predicteur, couleurHex, rejouerMaintenant, menace, NIVEAUX, NIVEAU_DEFAUT, chef, titresFin } from '../conquete-core.js';
 import { creerCarte } from '../conquete-art.js';
 import { nettoyerPerso } from '../perso.js';
 import { manette } from './manette.js';
@@ -33,6 +33,12 @@ const FLUX = { direct: 1 / 20, relais: 1 / 10 };
 // Bots : quelques pièces pour les reconnaître (les ids existent dans js/perso-choix.js ; une pièce inconnue serait retirée).
 const BOTS_PERSO = [{ tete: ['moto'] }, { tete: ['cornes'], yeux: ['colere'] }, { oreilles: ['ecouteurs'] }, { tete: ['casquette'] },
   { tete: ['heaume'] }, { yeux: ['ronds'], tete: ['aureole'] }];
+
+/** La prédiction du joueur est en marche, sauf `window.__prediction = false` (tests) ou la clé `ambiance:prediction` = « 0 » du téléphone (interrupteur de secours). */
+const predictionActive = () => {
+  if (typeof window !== 'undefined' && window.__prediction === false) return false;
+  try { return localStorage.getItem('ambiance:prediction') !== '0'; } catch { return true; }
+};
 
 const nameOf = (room, pid) => (room.players.find((p) => p.pid === pid) || {}).name || '?';
 const say = (s, text) => { s.say = { n: (s.say ? s.say.n : 0) + 1, text }; };
@@ -97,6 +103,10 @@ function envoyer(room, s, api) {
     if (!pos) pos = { t: Math.round(w.t * 1000) / 1000, v: w.jv, e: positions(w) };
     f.q++;
     const pkt = deltaRelais ? { t: 'cq-w', gid: s.gid, q: f.q, m: pos, g: deltaRelais } : { t: 'cq-w', gid: s.gid, q: f.q, m: pos };
+    // Accusé de réception pour la prédiction de son téléphone (prediction du joueur) : la dernière commande reçue de lui et
+    // depuis combien de temps du monde l'hôte la tient. Rien pour une télé (pas de commande) ni sans commande reçue.
+    const inp = s.input[pid];
+    if (inp && inp.q != null) pkt.a = { q: inp.q, d: Math.round(Math.max(0, w.t - inp.at) * 1000) / 1000 };
     if (api.flux(pid, pkt) !== false && deltaRelais) s.envoye[pid] = w.jv;
   }
 }
@@ -287,6 +297,8 @@ export const conqueteOnline = {
 
     let view = null, lastMsg = 0, ended = false, teteCle = '', figTete = null, lastSay = 0, evVu = 0, titresUi = null;
     let x = 0, y = 0, sentAt = 0, sendT = null, lastSent = '', q = Date.now();
+    const predire = predicteur();   // prédiction du joueur (js/conquete-core.js) : voir mondeIci()
+    let moiAff = null;              // pour les tests : où mon personnage est dessiné, et où le flux lissé le mettait
     const envoyer = (vite = false) => {
       const cle = `${x},${y}`;
       if (cle === lastSent && !vite) return;
@@ -296,6 +308,7 @@ export const conqueteOnline = {
       clearTimeout(sendT); sendT = null;
       sentAt = t; lastSent = cle;
       q = Math.max(q + 1, Date.now());
+      predire.commande(x, y, q, performance.now() / 1000);
       (g.vite || g.send)({ type: 'c', x, y, q });
     };
     // Tant qu'on tient le joystick, on le redit chaque seconde (l'hôte arrête un personnage sans nouvelles).
@@ -312,7 +325,19 @@ export const conqueteOnline = {
     function mondeIci() {
       const loc = g.partieLocale ? g.partieLocale() : null;
       if (loc && loc.gid === view.gid && loc.world) return loc.world;
-      return distante.monde(performance.now() / 1000);
+      const maintenant = performance.now() / 1000, w = distante.monde(maintenant);
+      // Prédiction du joueur : MON personnage est dessiné là où il est déjà d'après mes commandes, pas là où l'hôte l'avait
+      // au moment du dernier paquet ; les autres restent comme avant (lissés, un peu en retard).
+      moiAff = null;
+      if (w && view.me >= 0 && view.phase === 'jeu' && predictionActive()) {
+        predire.avancer(maintenant);
+        const p = predire.position();
+        if (p) {
+          const e = w.e.find((o) => o.k === view.me);
+          if (e && e.vivant) { moiAff = { x: p.x, y: p.y, ref: { x: e.x, y: e.y } }; e.x = p.x; e.y = p.y; e.mv = p.mv > 0 ? 1 : 0; e.sens = p.sens; }
+        }
+      }
+      return w;
     }
     const info = { persos: [], suivre: -1, lite: false, vue: VUE.min };
     const lent = surveillerImages();   // sous 30 images/s : mode allégé tout seul (lot 3.3)
@@ -343,7 +368,7 @@ export const conqueteOnline = {
     /** Pour les tests : ce que dessine le téléphone. */
     carteBox.__conquete = () => {
       const c = distante.pret ? distante.monde(performance.now() / 1000) : null;
-      return { local: !!(g.partieLocale && g.partieLocale()), distante: distante.etat(), carte: carte.etat(), copie: c ? c.own.join('') + '|' + c.tr.join('') : null, vue: info.vue, vueBut };
+      return { local: !!(g.partieLocale && g.partieLocale()), distante: distante.etat(), carte: carte.etat(), copie: c ? c.own.join('') + '|' + c.tr.join('') : null, vue: info.vue, vueBut, prediction: predire.etat(), moi: moiAff ? { x: moiAff.x, y: moiAff.y, ref: moiAff.ref } : null };
     };
 
     function compteARebours() {
@@ -394,13 +419,14 @@ export const conqueteOnline = {
     return {
       update(r, v) {
         void r;
-        if (v.gid !== gidVu) { gidVu = v.gid; distante.vider(); lastSec = null; parti = false; evVu = 0; lastSay = 0; }
+        if (v.gid !== gidVu) { gidVu = v.gid; distante.vider(); predire.vider(); lastSec = null; parti = false; evVu = 0; lastSay = 0; }
         const avant = view;
         view = v;
         info.persos = [];
         const lead = leaderDe(v);
         for (const p of v.persos) info.persos[p.k] = { nom: p.nom, perso: p.perso, couleur: p.couleur, bot: p.bot, moi: p.k === v.me, chef: p.k === lead };
         const joue = v.me >= 0 && v.phase !== 'end';
+        predire.actif(!v.tele && v.me >= 0 && v.phase === 'jeu' && predictionActive(), performance.now() / 1000);
         m.montrer(joue);
         m.el.classList.toggle('cq-en-ligne', !v.tele);
         spect.classList.toggle('hidden', v.me >= 0 || v.phase === 'end');
@@ -459,6 +485,7 @@ export const conqueteOnline = {
         if (msg.t === 'cq-w' && msg.m) {
           if (msg.g && distante.recevoir(msg.g) === 'sync') demanderCarte();
           distante.positions(msg.m, performance.now() / 1000);
+          if (view.me >= 0) predire.recevoir({ m: msg.m, k: view.me, a: msg.a, W: view.W, H: view.H }, performance.now() / 1000);
           // Des cases changées n'arrivent pas : on redemande toute la carte.
           if (msg.m.v > distante.version) { if (!retard) retard = performance.now(); else if (performance.now() - retard > 1500) { retard = 0; demanderCarte(); } }
           else retard = 0;

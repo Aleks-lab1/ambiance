@@ -12,7 +12,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 |---|---|
 | `index.html`, `manifest.webmanifest`, `sw.js` | Page unique, manifeste PWA, service worker (**généré**, ne pas modifier à la main) |
 | `js/` | Cœur : `app.js` (accueil 3 modes, écran Local `#/local`, routes `#/…`, réglages), `modes-art.js` (cases des 3 modes de l'accueil : scènes de pions en SVG animées, bouton qui s'enfonce), `local.js` (écran Local : rangées par envie, fiche du jeu, « Choisis pour nous »), `rangees.js` (rangées par envie, « Tout voir », flèches, fiche du jeu `ficheVue` / `montrerFiche` / `cacherFiche` : partagé par Local et le salon), `finder.js` (nombre de joueurs, recherche, joués récemment), `ui.js` (helper DOM `h()`, `topbar`, `shuffle`…), `common.js` (`onlineBanner`, dés…), `themes.js`, `config.js` (PeerJS, relais), `store.js`, `players.js`, `sfx.js`, `silent.js` (mode « Sans parler ») |
-| `js/*-core.js` | Logique sans interface, partagée entre jeu local et en ligne : `bonmot-core.js`, `plateau-core.js`, `race-core.js`, `foule-core.js` (Dans la foule : place, passants, poussées, fontaines), `radeaux-core.js` (La course des radeaux : parcours, obstacles, physique du radeau 2D, monde envoyé aux téléphones `paquetMonde` / `lecteurMonde`), `conquete-core.js` (La conquête : carte en hexagones, traînées, boucles, robots, copie de la carte chez les téléphones `carteDistante`) |
+| `js/*-core.js` | Logique sans interface, partagée entre jeu local et en ligne : `bonmot-core.js`, `plateau-core.js`, `race-core.js`, `foule-core.js` (Dans la foule : place, passants, poussées, fontaines), `radeaux-core.js` (La course des radeaux : parcours, obstacles, physique du radeau 2D, monde envoyé aux téléphones `paquetMonde` / `lecteurMonde`), `conquete-core.js` (La conquête : carte en hexagones, traînées, boucles, robots, copie de la carte chez les téléphones `carteDistante`, règle de déplacement `deplacer`, **prédiction du joueur `predicteur`**) |
 | `js/foule-art.js` | Dans la foule : dessin animé des bonshommes (formes `SHAPE_D` / `EYE_D`), de la place et des fontaines (`createScene`, `drawGuy`, `drawAvatar`) ; aussi utilisé par La Grande Course (`tint`, `palette` d'une couleur) |
 | `js/conquete-art.js` | La conquête : dessin de la carte en hexagones sur un canvas et des personnages par-dessus (`creerCarte` : toute la carte à la télé, la carte autour de son personnage sur le téléphone, mini-carte) |
 | `js/radeaux-art.js` | La course des radeaux : dessin vu de dessus sur un canvas (`createPiste` : toutes les colonnes à la télé, son radeau seul en grand sur le téléphone ; couleurs des équipes `EQUIPES`, `dessinerHippo`, `temps2`) |
@@ -32,7 +32,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `vendor/3d/` | Moteur 3D : Three.js 0.183.2 (`three.module.min.js` + `three.core.min.js`, MIT) et Rapier 3D 0.19.3 (`rapier.mjs`, WebAssembly inclus, Apache 2.0), licences à côté. Chargés seulement par la page du radeau |
 | `assets/sons/` | Sons des pets du radeau : **fichiers audio de l'utilisateur** (`shortfart1-3.wav`, `longfart.wav`, `pffffart.wav`, copiés sans modification), crédits dans `assets/sons/CREDITS.md` (source et licence « à compléter »). Chargés seulement par la page du radeau |
 | `partage/`, `404.html`, `robots.txt`, `sitemap.xml` | Hors appli (exclus du service worker, `SKIP` de `gen-sw.mjs`) : `partage/apercu.jpg` = **image d'aperçu des liens partagés** (1200 × 630, **générée** par `scripts/gen-partage.mjs`, citée par les balises Open Graph / Twitter d'`index.html`) ; `404.html` = page « introuvable » de GitHub Pages (une adresse sans `#` comme `/join/ABCD` est renvoyée vers `/#/join/ABCD`) ; `robots.txt` et `sitemap.xml` (une seule adresse : les écrans sont après le `#`) |
-| `docs/` | Documents de travail (pas dans l'appli, ni dans le service worker) : `docs/conquete/SPEC.md` (règles de La conquête : réponses de l'utilisateur et choix à confirmer en jouant), `docs/fart-together/SPEC.md` (spec validée du jeu du radeau), `docs/fart-together/PARCOURS.md` (analyse du parcours de la démo, section par section, questions), `docs/equilibrage/RAPPORT.md` (mesures d'équilibre des jeux .io, cibles, ce qui reste à décider), `docs/turn/` (**Worker Cloudflare des identifiants TURN** `worker.js` + mode d'emploi `LISEZMOI.md` pour l'utilisateur : voir « Serveur TURN ») |
+| `docs/` | Documents de travail (pas dans l'appli, ni dans le service worker) : `docs/conquete/SPEC.md` (règles de La conquête : réponses de l'utilisateur et choix à confirmer en jouant), `docs/fart-together/SPEC.md` (spec validée du jeu du radeau), `docs/fart-together/PARCOURS.md` (analyse du parcours de la démo, section par section, questions), `docs/equilibrage/RAPPORT.md` (mesures d'équilibre des jeux .io, cibles, ce qui reste à décider), `docs/turn/` (**Worker Cloudflare des identifiants TURN** `worker.js` + mode d'emploi `LISEZMOI.md` pour l'utilisateur : voir « Serveur TURN »), `docs/prediction/ETUDE.md` (**étude de la prédiction du joueur** : mesures, ce qui est fait pour La conquête, plan pour La course des radeaux) |
 | `fonts/` | Police **Fredoka** (600, 700, licence OFL dans `OFL.txt`) pour les titres des cases de l'accueil |
 | `scripts/` | `gen-sw.mjs` (service worker), `gen-mots.mjs` (dictionnaire), `argot.txt` (argot/verlan ajoutés à la main), `gen-images.mjs` (images des jeux, compositions dans `images/scenes.mjs`, silhouettes game-icons.net dans `images/icons/` + `CREDITS.md`), `gen-icons.mjs` + `icons-map.mjs` (icônes de l'interface : table emoji → icône), `gen-perso.py` + `gen-pieces.py` + `perso/` (personnage des joueurs et ses pièces : dessins de l'utilisateur) |
 | `css/` | Feuilles de style, **découpées par écran** (voir « Chargement rapide ») : `style.css` (thèmes, boutons, accueil, fenêtres : seule chargée par `index.html`), `jeux.css` (Local, salon, jeux, podium), `tele.css` (écran télé), `radeau.css` (radeau 3D, manette), chargées par `js/css.js` |
@@ -449,6 +449,33 @@ export const monJeuOnline = {
     données seulement (hasard dans `w.seed` : une partie reprise continue pareil ; `restore` oublie les commandes).
     **Taille de la carte entière** : plus de 16 300 octets dès 4 personnages (voir « Gros messages en direct » : coupée en morceaux par la
     connexion, rien à faire dans le jeu).
+  - **Prédiction du joueur** (21 décembre 2026, demande de l'utilisateur après l'étude `docs/prediction/ETUDE.md` ; **seulement les téléphones qui
+    ne sont pas l'hôte**, en ligne sans télé) : avant, un joueur voyait son personnage avec le retard du réseau + celui du lissage du flux
+    (≈ 140 ms en direct très bon, 195 ms en direct mobile, 510 ms par le relais, mesuré en simulation avec le vrai moteur) ; maintenant son
+    téléphone **le fait avancer lui-même tout de suite** avec la règle de l'hôte et les commandes qu'il vient d'envoyer, puis se recale quand l'hôte
+    répond. **L'hôte garde la vérité** : rien ne change dans la partie, seulement ce que CE téléphone dessine de MON personnage (les autres restent
+    lissés et en retard ; la traînée colorée et le territoire pris viennent toujours de l'hôte, donc le personnage court un peu devant sa
+    traînée : ≈ 1 case en direct, 2 au relais). Fichiers : `deplacer(W, H, p, x, y, dt, mult)` (**la règle de déplacement de `pas`, sortie
+    en fonction : l'hôte et le téléphone n'ont qu'une copie** ; les robots restent identiques, vérifié par `unit/reapparition`) et
+    `predicteur()` de `conquete-core.js`, branchés dans `js/online/conquete.js` (`predire`, `mondeIci()`). **Accusé de réception** : l'hôte
+    ajoute à chaque paquet `cq-w` d'un joueur `a: { q, d }` (dernière commande reçue de lui et depuis combien de temps du monde ; rien pour une
+    télé, rien s'il n'a rien envoyé). Le téléphone note ses commandes envoyées (`commande(x, y, q, t)`, numéro `q` et horloge du téléphone) ; à
+    chaque paquet de positions, `recevoir({ m, k, a, W, H }, maintenant)` situe l'hôte dans son temps (`envoi de q + d`), repart de la position
+    de l'hôte et **rejoue les commandes envoyées depuis** jusqu'à maintenant (sans les poussées des autres, inconnues) ; l'écart avec ce qui est
+    dessiné se résorbe en douceur (`PREDICTION.lissage` 0,12 s) ou d'un coup au-delà de `PREDICTION.saut` (4 unités : mort, retour,
+    grosse poussée). **On prédit sur les commandes ENVOYÉES** (pas le joystick brut) : sinon le personnage dessiné devancerait celui de l'hôte
+    de la durée du freinage des envois (30 ms en direct, 90 ms par le relais). Pas de prédiction : pas en phase `jeu`, éliminé, **pas
+    d'accusé** (ancien hôte : le téléphone dessine le flux comme avant), sans nouvelles de l'hôte depuis 1 s (`PREDICTION.silence`, le
+    personnage s'arrête), commande trop ancienne. `position()` = null → le téléphone dessine le flux lissé. Interrupteurs de secours :
+    `window.__prediction = false` (tests) ou la clé `ambiance:prediction` = `0` du téléphone. Hôte : jamais (il lit sa partie). TV Mode :
+    jamais (les téléphones ne dessinent pas la carte). **Mesuré** (`tests/outils/prediction.mjs`, vrai moteur + faux réseau, joueur
+    qui tourne le pouce en continu, écart à ce que le joueur a demandé) : direct très bon 0,98 → 0,06 u, direct mobile 1,36 → 0,15 u, relais 3,58 → 0,67 u,
+    relais chargé 3,92 → 0,82 u (1 case = 1,73 u) ; recalage en cours au plus 0,37 u (95 %), **aucun saut brusque**. **Pas vérifié en vrai** :
+    réseau, téléphone, vrais pouces ; seuils `PREDICTION` à régler en jouant. **Piège** : ce qui est dessiné n'est plus ce que l'hôte a
+    (le personnage affiché est jusqu'à ≈ RTT devant) : un test qui lit la position du personnage chez un téléphone doit passer par
+    `__conquete().moi` (position dessinée et position du flux lissé `ref`) ou couper la prédiction (`window.__prediction = false`).
+    **La course des radeaux** : pas faite (étude et plan dans `docs/prediction/ETUDE.md` : `pasRadeau` sert tel quel, les obstacles se dessinent
+    au temps du monde où la commande agira) ; à ne faire que sur demande de l'utilisateur.
   - **Écrans** : téléphone = sa carte autour de son personnage derrière la manette (`creerCarte`, `info.suivre`) ;
     **plus sa zone est grande, plus il voit loin** (demande de l'utilisateur : `champVue(casesDe(w, k))` de
     `conquete-core.js`, 16 unités au départ, jusqu'à 34, suivi en douceur, il rétrécit après avoir perdu), mini-carte
@@ -1600,7 +1627,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
      petite mention « direct » / « relais » (voir « Liaison directe ou relais » plus bas) : elle dira si un TURN vaut la peine.
      **Serveur TURN : branché le 21 décembre 2026** (demande « Prépare le TURN », puis le Worker a été mis en
      place dans le compte Cloudflare de l'utilisateur) : voir « Serveur TURN » plus bas. **Prédiction du joueur** (afficher tout de suite son propre personnage,
-     corriger ensuite) = suite possible, **à ne faire que sur demande de l'utilisateur**.
+     corriger ensuite) : **faite pour La conquête le 21 décembre 2026** (voir « La conquête », bullet « Prédiction du joueur »), pas encore pour
+     La course des radeaux (`docs/prediction/ETUDE.md`), **à ne faire que sur demande de l'utilisateur**.
   2. **Dessin** : le canvas de la carte est repeint à chaque image (≈ 300 cases à vue 16, plusieurs fois plus à vue 34) et les personnages
      SVG sont refaits à chaque image. **Fait** : personnages de la carte à 30 images/s (`images: 30`, option de `creerPerso`), plus
      aucune lecture de taille (`clientWidth`, `getBoundingClientRect`) à chaque image (taille lue au premier dessin et quand `resize()`
@@ -2116,6 +2144,10 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   duels normal / difficile / expert dans la même carte, `chef`).
 - `tests/online/course.test.cjs` : La Grande Course (télé : faux départ, rythmes de tapes → classement, points, manche suivante,
   podium ; téléphones : bouton, faux départ, compteur, arrivée).
+- `tests/unit/prediction.test.mjs` + `tests/outils/prediction.mjs` (l'outil, hors `run-all` : `node tests/outils/prediction.mjs` donne le tableau) : prédiction
+  du joueur de La conquête (une seule règle de déplacement `pas` / `deplacer` à 1e-9 près, exactitude sans irrégularité du réseau, gain net et recalages
+  petits sur 4 réseaux simulés, paquets abîmés, ancien hôte sans accusé, mort et retour, silence, partie reprise) ; `online/conquete.test.cjs` vérifie
+  aussi le téléphone de Bob (personnage dessiné plus près de la vraie place que le flux lissé, accusé de l'hôte, hôte qui ne prédit pas, interrupteur).
 - `tests/unit/diep.test.mjs` : Diep.io (49 classes de l'arbre + 5 Sandbox, courbe XP, dégâts/vitesse/cadence authentiques,
   collision au contact sur les formes, évolutions Smasher/Spike/Predator, 10 modes, bots sociaux, snapshot réseau).
 - `tests/unit/reapparition.test.mjs` : réapparition des joueurs de Slither.io, La conquête et Diep.io (jamais sur un corps ni dans un mur, loin
