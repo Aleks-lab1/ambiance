@@ -15,6 +15,7 @@ import { gameColors } from '../themes.js';
 import { playersRange } from '../finder.js';
 import { RelayHub, relayConnect, relayWarm, relayCool, relayPrepare, relayForget } from './relay.js';
 import { envoyerDirect, assembleur } from './frag.js';
+import { serveursIce, turnWarm, cheminReel } from './turn.js';
 import { pack, unpack, shiftTimes, saveHost, loadHost, clearHost, saveSeat, loadSeat, clearSeat, resumeText } from './save.js';
 import { sfx, buzz } from '../sfx.js';
 import { createTvUi } from './tv.js';
@@ -45,7 +46,9 @@ function loadScript(src, globalName) {
 }
 
 function peerOptions() {
-  const o = { debug: 1, config: { iceServers: CONFIG.iceServers } };
+  // `iceServers` est un getter : PeerJS relit `config` à chaque nouvelle connexion WebRTC, une liste de serveurs TURN arrivée
+  // après la création du pair (demande en fond, turn.js) sert donc aux connexions suivantes, sans jamais rien retarder.
+  const o = { debug: 1, config: { get iceServers() { return serveursIce(); } } };
   const q = new URLSearchParams(location.search);
   const host = q.get('peerhost') || CONFIG.peerHost;
   if (host) {
@@ -117,6 +120,15 @@ function quickPeer(Peer, id, ms = 4000) {
 /** Pair PeerJS arrivé en retard : branché sur l'hôte s'il n'en a toujours pas, sinon on réessaie plus tard. */
 function lateAttach(host, late, Peer) {
   late.then((p) => { if (host.dead || host.peer) { try { p.destroy(); } catch { /* */ } } else host.attachPeer(p); }, () => host.retryPeer(Peer));
+}
+
+/**
+ * Une liaison PeerJS passe-t-elle par un serveur TURN ? Lu sur les statistiques WebRTC un peu après l'ouverture (la paire de
+ * candidats est alors choisie), puis une 2e fois (elle peut changer). Seulement pour le détail du menu ⋯ : aucun message réseau.
+ */
+function sonderChemin(conn) {
+  if (!conn || conn.relay) return;
+  for (const ms of [3000, 15000]) setTimeout(() => { cheminReel(conn).then((c) => { if (c) conn._chemin = c; }); }, ms);
 }
 
 function errText(e) {
@@ -270,6 +282,7 @@ class Host {
     });
     conn.on('close', () => this.onClose(conn));
     conn.on('error', () => this.onClose(conn));
+    sonderChemin(conn);
   }
 
   /**
@@ -326,6 +339,13 @@ class Host {
   modes() {
     const o = {};
     for (const [pid, c] of this.conns) if (c && c.open !== false) o[pid] = c.relay ? 'relais' : 'direct';
+    return o;
+  }
+
+  /** Les liaisons « directes » qui passent en fait par un serveur TURN (lu sur la paire de candidats retenue) : { pid: 'turn' }. */
+  chemins() {
+    const o = {};
+    for (const [pid, c] of this.conns) if (c && c.open !== false && !c.relay && c._chemin === 'turn') o[pid] = 'turn';
     return o;
   }
 
@@ -988,6 +1008,7 @@ class Client {
     if (!conn.relay) for (const c of [...this.tries]) if (c._kind === 'relay') { this.tries.delete(c); c._stale = true; try { c.close(); } catch { /* */ } }
     console.info(conn.relay ? 'Connexion par le relais.' : old ? 'Connexion directe établie : on quitte le relais.' : 'Connexion directe établie.');
     if (conn.relay) this.closeFast(); else this.openFast();
+    sonderChemin(conn);
   }
 
   /** Canal rapide (non ordonné) pour les commandes des jeux en temps réel, ouvert une fois en direct. */
@@ -1031,6 +1052,8 @@ class Client {
   get rapide() { return !!(this.fast && this.fast.open && this.conn && !this.conn.relay); }
   /** Comment ce téléphone est relié à l'hôte : 'direct', 'relais' ou '' (pas encore connecté). */
   get mode() { return this.conn && this.conn.open ? (this.conn.relay ? 'relais' : 'direct') : ''; }
+  /** `'turn'` si la liaison directe est en fait acheminée par un serveur TURN (sinon ''). */
+  get chemin() { return this.conn && this.conn.open && !this.conn.relay && this.conn._chemin === 'turn' ? 'turn' : ''; }
 
   fail(e) {
     if (this.firstReject) { this.firstReject(e); this.firstReject = null; this.destroy(); }
@@ -1112,6 +1135,7 @@ export function start(ctx) {
   function entry(msg) {
     ctx.setGuard(null);
     fermerProfil(false);
+    turnWarm(); // identifiants TURN demandés en fond (rien sans CONFIG.turnUrl)
     relayWarm(); // connexions aux serveurs relais ouvertes pendant qu'on tape : « Rejoindre » ou « Créer » vont plus vite
     const nameIn = h('input', { class: 'input', placeholder: 'Ton prénom', maxlength: '16', value: tvMode ? '' : me.name, autocomplete: 'nickname', enterkeyhint: 'next' });
     const getNameOk = () => {
@@ -1222,6 +1246,7 @@ export function start(ctx) {
   }
 
   async function getPeer() {
+    turnWarm(); // identifiants TURN demandés en fond (rien sans CONFIG.turnUrl) pendant que PeerJS se charge
     return loadScript('vendor/peerjs.min.js', 'Peer');
   }
 
@@ -1505,9 +1530,9 @@ export function start(ctx) {
     if (isHost) {
       const m = net.modes ? net.modes() : {};
       const autres = Object.keys(m).filter((pid) => pid !== me.pid);
-      return autres.length ? { global: autres.some((pid) => m[pid] === 'relais') ? 'relais' : 'direct', n: autres.filter((pid) => m[pid] === 'relais').length, parJoueur: m } : null;
+      return autres.length ? { global: autres.some((pid) => m[pid] === 'relais') ? 'relais' : 'direct', n: autres.filter((pid) => m[pid] === 'relais').length, parJoueur: m, turn: net.chemins ? net.chemins() : {} } : null;
     }
-    return net.mode ? { global: net.mode, n: net.mode === 'relais' ? 1 : 0 } : null;
+    return net.mode ? { global: net.mode, n: net.mode === 'relais' ? 1 : 0, via: net.chemin || '' } : null;
   }
   function majConnexion() {
     if (!modePill || !modePill.isConnected) return;
@@ -2116,11 +2141,11 @@ export function start(ctx) {
     if (isHost) {
       const noms = Object.entries(c.parJoueur).filter(([pid]) => pid !== me.pid).map(([pid, m]) => {
         const p = room && room.players.find((x) => x.pid === pid);
-        return p ? `${p.name} : ${m}` : null;
+        return p ? `${p.name} : ${m}${c.turn[pid] ? ' (via TURN)' : ''}` : null;
       }).filter(Boolean);
       return noms.length ? h('p', { class: 'muted small co-detail' }, 'Connexions : ' + noms.join(' · ') + (c.n ? ' (le relais ajoute un peu de retard dans les jeux en temps réel)' : '')) : null;
     }
-    return h('p', { class: 'muted small co-detail' }, 'Ta connexion : ' + (c.global === 'relais' ? 'par le relais (serveur public : un peu plus de retard dans les jeux en temps réel)' : 'directe avec l\'hôte'));
+    return h('p', { class: 'muted small co-detail' }, 'Ta connexion : ' + (c.global === 'relais' ? 'par le relais (serveur public : un peu plus de retard dans les jeux en temps réel)' : c.via === 'turn' ? 'directe, acheminée par un serveur TURN' : 'directe avec l\'hôte'));
   }
 
   async function roomMenu() {

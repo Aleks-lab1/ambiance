@@ -24,7 +24,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/perso.js`, `js/perso-data.js`, `js/perso-pieces.js`, `js/perso-choix.js`, `js/perso-ecran.js`, `js/perso-place.js`, `js/balade.js` | **Personnage des joueurs** (en construction) : dessin animé, réglages gardés, pièces (cheveux, yeux, tête, barbe, bouche, oreilles, cou, habits), écran « Ton personnage » (`#/perso`), **le salon = une pièce où se promènent les personnages** (`creerPlace` ; où est chacun : `js/balade.js`, sans DOM), réactions pendant les parties : voir « Personnage des joueurs » ; `perso-data.js` est **généré** par `scripts/gen-perso.py`, `perso-pieces.js` (images des pièces, chargé à la demande) et `perso-choix.js` (liste des pièces) par `scripts/gen-pieces.py` |
 | `js/sortable.js`, `js/morpion-vue.js` | Composants animés partagés local + en ligne : liste à classer en glissant (`sortList`), plateaux du Morpion et du 4 en ligne (`tttView`, `c4View`) |
 | `js/games/` | Jeux sur un seul téléphone + **catalogue `js/games/index.js`** (les 58 jeux) |
-| `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `catalogue.js` (catalogue des jeux chargé en fond), `save.js` (partie enregistrée chez l'hôte, place du joueur), `tv.js` (écran télé), `relay.js` (relais MQTT chiffré), `frag.js` (**gros messages coupés en morceaux sur la liaison directe** : voir « Gros messages en direct »), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non), `foule.js` (Dans la foule, TV Mode seulement), `radeaux.js` (La course des radeaux, TV Mode et Online), `conquete.js` (La conquête, TV Mode et Online), `manette.js` (**manette plein écran façon jeu mobile** de La course des radeaux et de La conquête, voir « Manette plein écran »), `profil.js` (écran « Ton personnage » ouvert par-dessus le salon : voir « Personnage des joueurs »), `course.js` (La Grande Course, TV Mode seulement), `loupmuet.js` (Loup-garou sans parler)…) |
+| `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `catalogue.js` (catalogue des jeux chargé en fond), `save.js` (partie enregistrée chez l'hôte, place du joueur), `tv.js` (écran télé), `relay.js` (relais MQTT chiffré), `frag.js` (**gros messages coupés en morceaux sur la liaison directe** : voir « Gros messages en direct »), `turn.js` (**identifiants TURN demandés en fond** à un Worker Cloudflare, prêt mais pas encore branché : voir « Serveur TURN »), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non), `foule.js` (Dans la foule, TV Mode seulement), `radeaux.js` (La course des radeaux, TV Mode et Online), `conquete.js` (La conquête, TV Mode et Online), `manette.js` (**manette plein écran façon jeu mobile** de La course des radeaux et de La conquête, voir « Manette plein écran »), `profil.js` (écran « Ton personnage » ouvert par-dessus le salon : voir « Personnage des joueurs »), `course.js` (La Grande Course, TV Mode seulement), `loupmuet.js` (Loup-garou sans parler)…) |
 | `js/data/` | Contenu des jeux (questions, mots, défis…) : `ordre.js`, `curseur.js`, `quiz.js`… et le dictionnaire généré `mots.js` |
 | `img/jeux/` | Image de chaque jeu pour l'accueil (`<id>.webp`), **générée** par `scripts/gen-images.mjs` : ne pas modifier à la main |
 | `img/ui/` | Images de l'interface : `main.webp` (main du 4 en ligne, emoji Fluent 3D 🫳 `1faf3`, recadré, compressé par Pillow) |
@@ -32,7 +32,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `vendor/3d/` | Moteur 3D : Three.js 0.183.2 (`three.module.min.js` + `three.core.min.js`, MIT) et Rapier 3D 0.19.3 (`rapier.mjs`, WebAssembly inclus, Apache 2.0), licences à côté. Chargés seulement par la page du radeau |
 | `assets/sons/` | Sons des pets du radeau : **fichiers audio de l'utilisateur** (`shortfart1-3.wav`, `longfart.wav`, `pffffart.wav`, copiés sans modification), crédits dans `assets/sons/CREDITS.md` (source et licence « à compléter »). Chargés seulement par la page du radeau |
 | `partage/`, `404.html`, `robots.txt`, `sitemap.xml` | Hors appli (exclus du service worker, `SKIP` de `gen-sw.mjs`) : `partage/apercu.jpg` = **image d'aperçu des liens partagés** (1200 × 630, **générée** par `scripts/gen-partage.mjs`, citée par les balises Open Graph / Twitter d'`index.html`) ; `404.html` = page « introuvable » de GitHub Pages (une adresse sans `#` comme `/join/ABCD` est renvoyée vers `/#/join/ABCD`) ; `robots.txt` et `sitemap.xml` (une seule adresse : les écrans sont après le `#`) |
-| `docs/` | Documents de travail (pas dans l'appli, ni dans le service worker) : `docs/conquete/SPEC.md` (règles de La conquête : réponses de l'utilisateur et choix à confirmer en jouant), `docs/fart-together/SPEC.md` (spec validée du jeu du radeau), `docs/fart-together/PARCOURS.md` (analyse du parcours de la démo, section par section, questions), `docs/equilibrage/RAPPORT.md` (mesures d'équilibre des jeux .io, cibles, ce qui reste à décider) |
+| `docs/` | Documents de travail (pas dans l'appli, ni dans le service worker) : `docs/conquete/SPEC.md` (règles de La conquête : réponses de l'utilisateur et choix à confirmer en jouant), `docs/fart-together/SPEC.md` (spec validée du jeu du radeau), `docs/fart-together/PARCOURS.md` (analyse du parcours de la démo, section par section, questions), `docs/equilibrage/RAPPORT.md` (mesures d'équilibre des jeux .io, cibles, ce qui reste à décider), `docs/turn/` (**Worker Cloudflare des identifiants TURN** `worker.js` + mode d'emploi `LISEZMOI.md` pour l'utilisateur : voir « Serveur TURN ») |
 | `fonts/` | Police **Fredoka** (600, 700, licence OFL dans `OFL.txt`) pour les titres des cases de l'accueil |
 | `scripts/` | `gen-sw.mjs` (service worker), `gen-mots.mjs` (dictionnaire), `argot.txt` (argot/verlan ajoutés à la main), `gen-images.mjs` (images des jeux, compositions dans `images/scenes.mjs`, silhouettes game-icons.net dans `images/icons/` + `CREDITS.md`), `gen-icons.mjs` + `icons-map.mjs` (icônes de l'interface : table emoji → icône), `gen-perso.py` + `gen-pieces.py` + `perso/` (personnage des joueurs et ses pièces : dessins de l'utilisateur) |
 | `css/` | Feuilles de style, **découpées par écran** (voir « Chargement rapide ») : `style.css` (thèmes, boutons, accueil, fenêtres : seule chargée par `index.html`), `jeux.css` (Local, salon, jeux, podium), `tele.css` (écran télé), `radeau.css` (radeau 3D, manette), chargées par `js/css.js` |
@@ -1598,9 +1598,9 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
      mesuré depuis le bac à sable : ≈ 180 ms par sens en médiane, 380 ms au 95e centile. **`CONFIG` n'a que des serveurs STUN, aucun TURN** :
      sur 4G / 5G (NAT strict) le direct échoue souvent et on retombe sur le relais. **Depuis le 20 décembre 2026, l'écran le dit** :
      petite mention « direct » / « relais » (voir « Liaison directe ou relais » plus bas) : elle dira si un TURN vaut la peine.
-     Pas corrigé : serveur TURN (demande un compte ; Cloudflare Realtime TURN : 1 000 Go/mois gratuits, puis 0,05 $/Go, à vérifier avant
-     de s'engager ; il faudrait aussi un petit serveur qui fabrique des identifiants à durée courte) et **prédiction du joueur**
-     (afficher tout de suite son propre personnage, corriger ensuite) = suites possibles, **à ne faire que sur demande de l'utilisateur**.
+     **Serveur TURN : préparé le 21 décembre 2026** (demande « Prépare le TURN ») mais **pas encore branché**, il manque le compte
+     Cloudflare de l'utilisateur : voir « Serveur TURN » plus bas. **Prédiction du joueur** (afficher tout de suite son propre personnage,
+     corriger ensuite) = suite possible, **à ne faire que sur demande de l'utilisateur**.
   2. **Dessin** : le canvas de la carte est repeint à chaque image (≈ 300 cases à vue 16, plusieurs fois plus à vue 34) et les personnages
      SVG sont refaits à chaque image. **Fait** : personnages de la carte à 30 images/s (`images: 30`, option de `creerPerso`), plus
      aucune lecture de taille (`clientWidth`, `getBoundingClientRect`) à chaque image (taille lue au premier dessin et quand `resize()`
@@ -1646,6 +1646,51 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   **sauf par `api.flux`** quand le canal rapide est ouvert. Tests : `unit/frag.test.mjs` (coupe / remise, UTF-8, désordre, doublon,
   morceaux abîmés, oubli, cartes de 1 à 8 personnages, gros paquet de cases), `relay/direct.test.cjs` (La conquête à 5 téléphones dont 4 en
   direct : tous ont la carte entière, aucune erreur « too big »).
+
+## Serveur TURN (21 décembre 2026, `js/online/turn.js`, `docs/turn/`) : prêt, pas encore branché
+- But : un téléphone sur un réseau mobile strict (4G / 5G) n'ouvre pas la liaison directe et retombe sur le relais MQTT (point orange,
+  plus de retard). Avec un serveur TURN, la liaison reste une vraie liaison PeerJS / WebRTC (`conn.relay` faux : canal rapide, flux
+  à 20/s, comptée « direct »), seulement acheminée par un serveur. **Aucune garantie de gain** : ne change rien aux téléphones déjà
+  en direct ; retard attendu = direct + quelques dizaines de ms (estimation, jamais mesurée : le bac à sable n'a ni UDP ni TURN).
+- **Désactivé tant que `CONFIG.turnUrl` (`js/config.js`) est vide** : aucune requête, la liste STUN d'avant telle quelle (testé).
+  Pour l'activer : l'utilisateur suit `docs/turn/LISEZMOI.md` (compte Cloudflare, clé TURN, Worker avec les secrets `TURN_KEY_ID` et
+  `TURN_KEY_API_TOKEN` réglés **par lui** dans son tableau de bord, jamais par le chat) puis donne **seulement l'adresse publique du
+  Worker** ; on l'écrit dans `CONFIG.turnUrl`, `node scripts/gen-sw.mjs`, publication. Ne jamais mettre le jeton ni la clé dans le
+  dépôt. Fournisseur choisi : Cloudflare Realtime TURN (0,05 $/Go sortant ; quota gratuit de 1 000 Go/mois annoncé par les pages de
+  tarifs mais **non confirmé pour TURN seul**, carte bancaire **non vérifiée** : les doc de Cloudflare n'étaient pas lisibles depuis
+  le bac à sable, les infos viennent de recherches web).
+- **Worker** (`docs/turn/worker.js`, hors appli et hors service worker, **un seul export `default`** : c'est ce que Cloudflare attend ;
+  les tests le pilotent par `ctx.essai` = `{ fetchFn, maintenant, oublier }`, absent chez Cloudflare) : GET depuis `https://ambiance.cheff.ch`
+  seulement (`Origin` vérifié, réglable par la variable `ORIGINES`, **pas un vrai verrou** : un programme peut mentir sur l'`Origin`),
+  demande à `rtc.live.cloudflare.com/v1/turn/keys/<id>/credentials/generate-ice-servers` (puis l'ancienne route `generate` : les
+  pages de doc ne s'accordent pas, **API non vérifiée en vrai**), `ttl` 86400 s, mêmes identifiants gardés 30 min en mémoire, ceux
+  qu'il garde resservis si Cloudflare tombe (tant qu'il reste plus de 2 h), port 53 retiré, réponse `{ iceServers: [...], ttl }`
+  (toujours une liste), CORS limité à l'origine, ni la clé ni le jeton dans les réponses ni les erreurs.
+- **Client** (`turn.js`) : `serveursIce()` = STUN de `CONFIG.iceServers` + TURN reçus ; `peerOptions()` de `room.js` donne
+  `config: { get iceServers() { return serveursIce(); } }` : **un getter**, parce que PeerJS fait `new RTCPeerConnection(options.config)`
+  à chaque nouvelle connexion (vérifié dans `vendor/peerjs.min.js`) : une liste de TURN arrivée après la création du pair sert aux
+  connexions suivantes. `turnWarm()` (dans `entry()` et `getPeer()`) lance la demande en fond ; **jamais d'attente** (règle « PeerJS ne
+  fait jamais attendre ») : 2,5 s au plus (`AbortController`), échec = STUN seuls et **pause d'une minute** avant de redemander,
+  réponse nettoyée (`nettoyerIce` : seulement `turn:` / `turns:` / `stun:`, pas de port 53 que les navigateurs refusent, TURN sans
+  identifiants retiré, au plus 6 entrées de 6 adresses), **cache dans `localStorage`** (`ambiance:turn`, moitié du `ttl` annoncé, 6 h au
+  plus, lié à l'adresse du Worker, relu et nettoyé, jamais cru s'il est abîmé), renouvellement en fond quand il reste moins de 10 min.
+  `window.__turnUrl` remplace `CONFIG.turnUrl` (tests seulement ; pas de paramètre d'adresse : un lien piégé ne doit pas changer le
+  serveur TURN d'un joueur). `creerTurn({ url, base, fetchFn, maintenant, stockage })` = la logique, testable sans réseau.
+- **Chemin réel de la liaison** : `cheminReel(conn)` / `cheminDeStats(stats)` lisent la paire de candidats retenue (`transport` →
+  `selectedCandidatePairId`, sinon paire nominée) ; un candidat « relay » = TURN. `sonderChemin(conn)` de `room.js` le lit 3 s et 15 s après
+  l'ouverture (hôte : `attach`, joueur : `adopt`), `conn._chemin`, `Host.chemins()` / `Client.chemin`. **Seulement pour le détail du menu ⋯**
+  (« Bob : direct (via TURN) », « Ta connexion : directe, acheminée par un serveur TURN ») : le point reste vert / « direct », aucun message
+  réseau. C'est ce qui dira, en vrai, si TURN sert.
+- **Piège** : PeerJS crée une première `RTCPeerConnection` « pour voir » (détection des fonctions) avec **sa propre configuration par défaut**
+  (STUN Google + TURN `*.turn.peerjs.com`, `peerjs` / `peerjsp`) : un test qui cherche « un TURN dans les configs » doit viser les serveurs du
+  Worker, pas n'importe quel `turn:`. Nos connexions réelles, elles, utilisent bien `CONFIG.iceServers` (+ TURN) : PeerJS ne retombe sur ses
+  serveurs par défaut que si on ne lui donne pas de `config`. Dans les tests, ne jamais mettre un vrai nom de serveur TURN (Chromium tente de
+  le joindre ; noms en `.test`).
+- Tests : `unit/turn.test.mjs` (nettoyage, cache, pause, délai, renouvellement, `cheminDeStats`), `unit/turn-worker.test.mjs` (le Worker avec un
+  faux Cloudflare), `relay/turn.test.cjs` (vrai PeerJS / WebRTC entre onglets : identifiants dans la configuration WebRTC de l'hôte et du
+  joueur, une demande par page, sans cookie, cache, vraies statistiques « direct », menu « via TURN » avec des statistiques **simulées**, Worker
+  lent / 500 / injoignable / absent sans rien retarder). **Non testé** : une vraie liaison par un vrai serveur TURN, l'API de Cloudflare, le
+  quota gratuit, le gain de retard.
 
 ## L'hôte quitte l'appli un moment (`js/online/room.js`)
 - Sur téléphone, une page en arrière-plan **dort** (plus aucun minuteur) et ses connexions meurent souvent. Avant, à son retour,
@@ -2096,6 +2141,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   la fiche du jeu, Alice hôte, Bob en direct, Chloé sans PeerJS : `phone({ sansPeer: true })`) : course dessinée sur les 3,
   flux ≈ 20/s en direct et ≈ 10/s par le relais (chiffré), liaison « direct » / « relais » vue chez chacun (pastille, menu ⋯), radeau de Bob qui avance quand il pète ; **La conquête à 5 téléphones** (Emma sans PeerJS : 3 joueurs en direct + 1 par le relais) : tous ont la carte entière (> 16 300 octets), aucune erreur « message trop gros », point direct / relais sur le ⋯ de la manette de chacun.
   `unit/frag.test.mjs` : coupe et remise des gros messages (voir « Gros messages en direct »).
+- `tests/unit/turn.test.mjs`, `tests/unit/turn-worker.test.mjs`, `tests/relay/turn.test.cjs` : serveur TURN (voir « Serveur TURN »).
 - `tests/relay/absence.test.cjs` : l'hôte s'absente 25 s en plein Quiz (page bloquée, connexions au relais coupées par
   `broker.kill(/\/h$/)` du faux relais) : personne déconnecté, minuteur en pause ; joueurs qui perdent leur serveur relais ;
   page de l'hôte rechargée → reprise automatique.
