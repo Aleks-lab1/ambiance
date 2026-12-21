@@ -2276,6 +2276,11 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   « Rejoindre », connexions de réserve muettes → connexions neuves, écran quitté = tout refermé, TV Mode → « Je suis un
   joueur »). `phone({ nom })` + `broker.muet(nom)` de `mock-relay.cjs` : connexions d'un téléphone qui restent
   ouvertes mais où plus rien ne passe (réseau changé). Le faux relais comprend `unsubscribe`.
+  **Test instable (21 décembre 2026)** : il échoue **de temps en temps sans qu'un code ait changé** (une ou deux vérifications sur 21 :
+  « David entre après le rechargement de l'hôte », « Emma entre malgré des connexions de réserve muettes », « … l'hôte est prévenu que la
+  demande est abandonnée » ; mesuré : 1 échec sur 4 sur un commit sans rapport, 3 sur 4 dans `run-all.cjs relay` sur un autre, seul il passe
+  presque toujours). Cause non trouvée (attentes fixes et délais du faux relais, machine chargée). Un échec isolé de ce fichier se relance seul
+  (`node relay/rejoindre-vite.test.cjs`) avant de chercher un défaut dans ce qu'on vient de modifier.
 - `tests/relay/direct.test.cjs` : **connexion directe réelle** entre les onglets (faux serveur PeerJS
   `makePeerServer` de `mock-relay.cjs`, option `relayWorld({ peer: true, peerDelay })`) : entrée rapide, passage en
   direct, canal rapide, commandes de La course des radeaux hors du relais, joystick progressif, serveur PeerJS lent
