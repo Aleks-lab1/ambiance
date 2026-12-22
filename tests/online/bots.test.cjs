@@ -52,7 +52,7 @@ async function salon(role) {
   await t.page.locator('.bots-fiche').getByRole('button', { name: 'Fermer' }).click();
   await t.page.waitForTimeout(1500);
   const rates = [];
-  for (const id of ids) { if (!(await t.lancer(id))) rates.push(id); await t.page.waitForTimeout(700); }
+  for (const id of ids) { if (!(await t.lancer(id))) rates.push(id); await t.page.waitForTimeout(400); }
   check(!rates.length, 'chaque jeu se lance : ' + rates.join(' '));
   check(!vraies(t.errors).length, 'aucune erreur : ' + vraies(t.errors).slice(0, 5).join(' | '));
   check(!t.avis.length, 'aucun bot en erreur : ' + t.avis.slice(0, 5).join(' | '));
@@ -71,10 +71,11 @@ async function salon(role) {
     const avant = await t.page.evaluate(etat);
     await t.page.evaluate(() => { window.__actes = 0; });
     // Le Loup-garou à voix haute se mène à la main : rien à attendre des bots.
-    const bouge = id === 'loup' || await t.page.waitForFunction(() => window.__actes > 0, null, { timeout: 16000 }).then(() => true, () => false);
-    await t.page.waitForTimeout(id === 'loup' ? 0 : 2500);
-    if (!bouge) muets.push(id);
-    else if (id !== 'loup' && avant === await t.page.evaluate(etat)) immobiles.push(id);
+    if (id === 'loup') continue;
+    const bouge = await t.page.waitForFunction(() => window.__actes > 0, null, { timeout: 16000 }).then(() => true, () => false);
+    if (!bouge) { muets.push(id); continue; }
+    const change = await t.page.waitForFunction(([av, f]) => av !== (0, eval)('(' + f + ')')(), [avant, etat.toString()], { timeout: 6000 }).then(() => true, () => false);
+    if (!change) immobiles.push(id);
   }
   check(!muets.length, 'les bots agissent dans chaque jeu : ' + muets.join(' '));
   check(!immobiles.length, 'la partie avance dans chaque jeu : ' + immobiles.join(' '));
