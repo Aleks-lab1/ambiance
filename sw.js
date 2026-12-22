@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = 'ace9a197d1';
+const VERSION = '54f4a42fc7';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-36f89d7025';
@@ -10,7 +10,7 @@ const GRAND_CACHE = 'ambiance-grand-3678383645';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
   "./": "504c3e63d3234798",
-  "./css/jeux.css": "7b55ed3523f524d9",
+  "./css/jeux.css": "e2e8eaf9432d39d1",
   "./css/radeau.css": "9ff8bdfc62d6ded8",
   "./css/style.css": "6aa808be7ff8a10a",
   "./css/tele.css": "9cc2cb078f473278",
@@ -25,9 +25,13 @@ const ASSETS = {
   "./index.html": "504c3e63d3234798",
   "./js/accueil-scenes.js": "5781156f75cdecd9",
   "./js/accueil.js": "eac3da7c3f5cb3d1",
-  "./js/app.js": "aee2dd6f82bd28d5",
+  "./js/app.js": "93d83b7979a9609b",
   "./js/balade.js": "73f3f89cc11bcf6b",
   "./js/bonmot-core.js": "84d6a873785fd56d",
+  "./js/bots/bot.js": "e17ecd62b1aea813",
+  "./js/bots/cerveaux.js": "ec3ee24e069a0550",
+  "./js/bots/page.js": "dcbfa3eabd977f4b",
+  "./js/bots/reseau.js": "38f8d0f577f8cd66",
   "./js/cadres.js": "af0d7f958d854aeb",
   "./js/canvas.js": "1f2250f9b192dca1",
   "./js/carte-jeu.js": "13ab381827807483",
@@ -151,7 +155,7 @@ const ASSETS = {
   "./js/online/race.js": "1fb17043ad43a797",
   "./js/online/radeaux.js": "d9a4046e1562c764",
   "./js/online/relay.js": "04351efd95fef397",
-  "./js/online/room.js": "3377091af92ef3fa",
+  "./js/online/room.js": "72cb6a5645aeb576",
   "./js/online/save.js": "05aec8335550218c",
   "./js/online/slither.js": "577e00e1f147f509",
   "./js/online/soiree.js": "4b158b97ef6495e2",

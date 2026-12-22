@@ -26,6 +26,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/online/ping.js` | **Ping discret** (lot 3.6) : `creerMesurePing`, `niveauPing`, `texteMs`, `pingPlusLent` (logique pure) : voir « Ping discret » |
 | `js/stats-io.js`, `js/stats-ecran.js` | **Statistiques locales des jeux .io** (lot 2.6) : `stats-io.js` (totaux gardés dans le téléphone, sans DOM) et `stats-ecran.js` (fenêtre « Mes statistiques » des Réglages, chargée à la demande) : voir « Équilibrage par les chiffres » |
 | `js/perso.js`, `js/perso-data.js`, `js/perso-pieces.js`, `js/perso-choix.js`, `js/perso-ecran.js`, `js/perso-place.js`, `js/balade.js` | **Personnage des joueurs** (en construction) : dessin animé, réglages gardés, pièces (cheveux, yeux, tête, barbe, bouche, oreilles, cou, habits), écran « Ton personnage » (`#/perso`), **le salon = une pièce où se promènent les personnages** (`creerPlace` ; où est chacun : `js/balade.js`, sans DOM), réactions pendant les parties : voir « Personnage des joueurs » ; `perso-data.js` est **généré** par `scripts/gen-perso.py`, `perso-pieces.js` (images des pièces, chargé à la demande) et `perso-choix.js` (liste des pièces) par `scripts/gen-pieces.py` |
+| `js/bots/` | **Page cachée `#/bots`** (ambiance.cheff.ch/#/bots) : un vrai salon rempli de bots pour essayer les jeux seul, chargée à la demande : voir « Essayer avec des bots » |
 | `js/sortable.js`, `js/morpion-vue.js` | Composants animés partagés local + en ligne : liste à classer en glissant (`sortList`), plateaux du Morpion et du 4 en ligne (`tttView`, `c4View`) |
 | `js/games/` | Jeux sur un seul téléphone + **catalogue `js/games/index.js`** (les 58 jeux) |
 | `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `catalogue.js` (catalogue des jeux chargé en fond), `save.js` (partie enregistrée chez l'hôte, place du joueur), `tv.js` (écran télé), `relay.js` (relais MQTT chiffré), `frag.js` (**gros messages coupés en morceaux sur la liaison directe** : voir « Gros messages en direct »), `turn.js` (**identifiants TURN demandés en fond** à un Worker Cloudflare, branché le 21 décembre 2026 : voir « Serveur TURN »), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non), `foule.js` (Dans la foule, TV Mode seulement), `radeaux.js` (La course des radeaux, TV Mode et Online), `conquete.js` (La conquête, TV Mode et Online), `manette.js` (**manette plein écran façon jeu mobile** de La course des radeaux et de La conquête, voir « Manette plein écran »), `profil.js` (écran « Ton personnage » ouvert par-dessus le salon : voir « Personnage des joueurs »), `course.js` (La Grande Course, TV Mode seulement), `loupmuet.js` (Loup-garou sans parler)…) |
@@ -252,6 +253,18 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 - Outils (`kit.js`) : `textForm` (champ + bouton à créer **une fois** par écran), `patchChildren(parent, parts)` (remplace
   `replaceChildren` sans déplacer le champ : le texte tapé et le clavier restent ouverts quand l'écran se met à jour), `usesWord`
   (mot ou mot de la même famille présent ? un mot de 2 lettres, comme « Or » : seulement le mot exact), `clueList` (bulles « Prénom : texte »).
+
+## Essayer avec des bots (`js/bots/`, page `#/bots`)
+- Demande de l'utilisateur (22 décembre 2026) : tester chaque jeu avec des bots, et choisir leur réseau (Wi-Fi ou 4G). Aucun lien dans les menus.
+- `page.js` : réglages (je joue / cet écran est la télé, nombre, réseau), puis un salon normal ; `brancherSalon(fn)` de `room.js` donne l'hôte.
+  Bouton 🤖 pendant le salon : réseau de chaque bot, ajouter / retirer, lancer n'importe quel jeu (coché une fois essayé). Ce salon n'est pas
+  enregistré (`hote.sansSauvegarde`) : un rechargement le ferme.
+- `bot.js` : un bot = un joueur sans écran (`hello`, `ping`, `act`) branché sur `Host.attach` ; `reseau.js` : **réseau simulé** (`RESEAUX` :
+  Wi-Fi 8-30 ms, 4G 45-100 ms, 4G faible 150-260 ms traitée comme le relais, avec accrocs ; chiffres à nous, pas des mesures) ; il ne
+  ralentit pas l'écran de la personne.
+- `cerveaux.js` : ce que fait un bot dans chaque jeu, d'après sa vue (`CERVEAUX`, `COMMANDES` pour les jeux en temps réel) ; pour les réponses
+  il regarde l'état de l'hôte et « sait » une partie du temps. **Un nouveau jeu en ligne : lui ajouter son cerveau** (sinon les bots ne font rien).
+- Tests : `unit/bots-reseau.test.mjs`, `online/bots.test.cjs` (≈ 6 min : tous les jeux, puis tous à la télé avec seulement des bots).
 
 ## Icônes, pas d'emojis (`js/icons.js`)
 - Le code garde ses emojis dans les textes (« 🎯 Au tour de Bob », `emoji: '🎲'` des jeux, niveaux, thèmes…), mais **à l'affichage

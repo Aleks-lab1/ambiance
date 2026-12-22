@@ -2254,3 +2254,17 @@ html.lite .dp-stats, html.lite .dp-score-bar i, html.lite .dp-xp i, html.lite .d
 @media (prefers-reduced-motion: reduce) { .titre-carte { animation: none; } }
 html.lite .titre-carte { animation: none; }
 @media (max-width: 340px) { .titres { grid-template-columns: minmax(0, 1fr); } }
+
+/* Page de test avec des bots (#/bots, js/bots/) : bouton 🤖 sur le bord gauche et panneau. */
+.bots-bouton { position: fixed; left: 0; top: 22%; z-index: 45; padding: 10px 10px 10px 8px; border: 0; border-radius: 0 16px 16px 0; background: #26114f; color: #fff; font: inherit; font-weight: 700; box-shadow: var(--shadow); cursor: pointer; }
+.bots-fiche { position: fixed; inset: 0 auto 0 0; z-index: 46; width: min(430px, 100%); overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: calc(14px + env(safe-area-inset-top)) 14px calc(20px + env(safe-area-inset-bottom)); background: #fff; color: #26114f; box-shadow: 8px 0 30px rgba(0, 0, 0, .3); font-size: 15px; }
+.bots-fiche[hidden] { display: none; }
+.bots-fiche h2, .bots-fiche h3 { margin: 0; }
+.bots-fiche > * { flex: none; }
+.bots-rang { align-items: center; gap: 8px; }
+.bots-rang .seg { flex: none; }
+.bots-jeux { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.bots-jeu { display: flex; justify-content: space-between; gap: 6px; text-align: left; padding: 10px; border: 2px solid #e4dcf5; border-radius: 12px; background: #fff; color: inherit; font: inherit; cursor: pointer; }
+.bots-jeu.fait { background: #e3f7ea; border-color: #9fd9b4; }
+.bots-fiche .btn { background: #efe9fb; color: #26114f; }
+.bots-rang .seg button { white-space: nowrap; }
