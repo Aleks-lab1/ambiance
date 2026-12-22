@@ -9,6 +9,7 @@ import { creerPerso, clePerso, chargerPieces } from './perso.js';
 import { setText } from './ui.js';
 import { lireVariante } from './nappe.js';
 import { effetPorte } from './effets.js';
+import { ratioDessin } from './online/tele-qualite.js';
 
 const INK = '#1c1528';
 // Couleurs de la nappe : voir js/nappe.js (classique, nuit, Noël, Halloween ; relues une fois par seconde).
@@ -73,7 +74,7 @@ export function creerArene(boite) {
 
   function taille() {
     const r = cv.getBoundingClientRect();
-    dpr = lite ? 1 : Math.min(2, window.devicePixelRatio || 1);   // mode allégé : pixels normaux (4 fois moins à peindre)
+    dpr = ratioDessin(lite);   // mode allégé : pixels normaux (4 fois moins à peindre) ; télé : réglage automatique
     liteTaille = lite;
     largeur = Math.max(1, Math.round(r.width));
     hauteur = Math.max(1, Math.round(r.height));
@@ -641,7 +642,7 @@ export function creerArene(boite) {
     lite = !!info.lite;
     majNappe();
     effetsVus = [];
-    if (lite !== liteTaille) besoinTaille = true;
+    if (lite !== liteTaille || ratioDessin(lite) !== dpr) besoinTaille = true;
     if (besoinTaille || !largeur) taille();
 
     const cible = info.suivre != null && info.suivre >= 0 ? w.e.find((e) => e.k === info.suivre) : null;

@@ -149,6 +149,10 @@ run(async () => {
   await david.mouse.move(pet.x + pet.width / 2, pet.y + pet.height / 2); await david.mouse.down();
   const jauge = () => david.locator('.mt-bouton').evaluate((e) => Number(e.style.getPropertyValue('--mt-k')) || 0);
   check(await until(david, async () => (await jauge()) > 0.2, 15000), 'radeaux : David pète, sa jauge revient de la télé sur son téléphone (message privé)', await jauge());
+  // Diagnostic de la télé : la liaison de chaque téléphone (js/online/tele-qualite.js).
+  await tv2.getByRole('button', { name: 'Diagnostic de l\'image' }).click();
+  const diagTxt = await tv2.locator('.tv-diag').innerText();
+  check(/David : (relais|direct)/.test(diagTxt) && /Chloé : (relais|direct)/.test(diagTxt) && /images par seconde/.test(diagTxt), 'diagnostic de la télé : images par seconde et liaison de chaque téléphone', diagTxt);
   await david.mouse.up();
 
   // ---- La télé ferme le salon ----

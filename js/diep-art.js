@@ -3,6 +3,7 @@
 import { TANKS, SHAPE_DEFS, TEAM_COLORS, champVueDe, scoreTxt, premierDuClassement } from './diep-core.js';
 import { settings } from './store.js';
 import { buzz } from './sfx.js';
+import { ratioDessin } from './online/tele-qualite.js';
 
 const TAU = Math.PI * 2;
 const STROKE_LIGHT = '#555555';
@@ -652,7 +653,7 @@ function dessinerBarreVie(ctx, cx, y, width, ratio) {
 const TAILLES_MINI = new WeakMap();   // canvas → { t, cw, ch } : la taille CSS n'est relue que 2 fois par seconde (lecture = mise en page)
 export function dessinerMiniCarte(canvas, w, viewer, leger = modeLeger()) {
   const ctx = canvas.getContext('2d');
-  const dpr = leger ? 1 : Math.min(2, window.devicePixelRatio || 1);
+  const dpr = ratioDessin(leger);
   const now = performance.now();
   let tl = TAILLES_MINI.get(canvas);
   if (!tl || now - tl.t > 500 || !tl.cw) {
@@ -740,7 +741,7 @@ export function creerRenduDiep(box, opts = {}) {
   if (ro) ro.observe(box);
 
   function resize(leger) {
-    const cible = leger ? 1 : Math.min(2, window.devicePixelRatio || 1);
+    const cible = ratioDessin(leger);
     if (ro && !aRelire && cible === dpr && W > 1 && H > 1) return;
     aRelire = false;
     dpr = cible;

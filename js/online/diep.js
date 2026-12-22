@@ -787,7 +787,6 @@ export const diepOnline = {
     root.append(main);
 
     const rendu = creerRenduDiep(areneBox);
-    const lent = surveillerImages();
     let dist = null, v = null, raf = 0, fini = false, lastAnId = 0, sayT = null, titresUi = null;
 
     const shout = (txt) => {
@@ -805,7 +804,6 @@ export const diepOnline = {
         for (const ev of w.sfxEv) diepSfx.play(ev);
         w.sfxEv.length = 0;
       }
-      lent.image();
       rendu.peindre(w, null, true);
     };
     raf = requestAnimationFrame(loop);
@@ -856,7 +854,7 @@ export const diepOnline = {
         if (msg.t === 'dp-c' && msg.c) { dist = mondeDistant(msg.c); return; }
         if (msg.t === 'dp-w' && msg.m && dist) dist.recevoir(msg.m, performance.now() / 1000);
       },
-      destroy() { cancelAnimationFrame(raf); clearTimeout(sayT); if (titresUi) titresUi.destroy(); rendu.destroy(); lent.destroy(); },
+      destroy() { cancelAnimationFrame(raf); clearTimeout(sayT); if (titresUi) titresUi.destroy(); rendu.destroy(); },
     };
   },
 };

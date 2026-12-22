@@ -648,7 +648,6 @@ export const slitherOnline = {
     if (ro) ro.observe(areneBox);
     let v = null, raf = 0, last = 0, lastSay = 0, sayT = null, fini = false, gidVu = null, evVu = 0, lastSec = null, deadline = 0, listeCle = '', chronoTxt = '', titresUi = null;
     const info = { persos: [], suivre: -1, lite: false };
-    const lent = surveillerImages();
     const lignes = new Map();
 
     const shout = (text, keep = false) => {
@@ -702,7 +701,6 @@ export const slitherOnline = {
       }
       const w = v.world || distante.monde(performance.now() / 1000);
       if (!w || !w.e) return;
-      lent.image();
       info.lite = document.documentElement.classList.contains('lite');
       if (areneBox.isConnected && areneBox.clientWidth) arene.draw(w, info, dt);
       if (v.world && v.phase === 'jeu') {
@@ -766,7 +764,7 @@ export const slitherOnline = {
         if (msg.t === 'sl-f') distante.recevoirNourriture(msg);
         else if (msg.t === 'sl-w' && msg.m) { if (msg.f) distante.recevoirNourriture(msg.f); distante.recevoirFlux(msg.m, performance.now() / 1000); }
       },
-      destroy() { cancelAnimationFrame(raf); clearTimeout(sayT); if (ro) ro.disconnect(); if (titresUi) titresUi.destroy(); arene.destroy(); lent.destroy(); },
+      destroy() { cancelAnimationFrame(raf); clearTimeout(sayT); if (ro) ro.disconnect(); if (titresUi) titresUi.destroy(); arene.destroy(); },
     };
   },
 };
