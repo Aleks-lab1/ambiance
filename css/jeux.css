@@ -245,35 +245,6 @@ html.drawing-full, html.drawing-full body { overflow: hidden; }
 /* Boutons du chef collés en bas de l'écran (Quiz…) : « Question suivante » sans faire défiler */
 .host-dock { position: sticky; bottom: calc(var(--sb) + 10px); z-index: 5; padding: 8px; border-radius: 18px; background: var(--bg2); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(20, 5, 50, .25); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .host-dock:empty { display: none; }
-.conn-banner.soft { background: var(--card2); color: var(--text); font-weight: 700; }
-/* Online : deux grands choix */
-.online-choice { border-radius: 24px; padding: 18px; display: flex; flex-direction: column; gap: 14px; color: #fff; box-shadow: var(--shadow); }
-/* Les deux cartes : l'une sous l'autre sur un téléphone, côte à côte sur un grand écran (avec les conseils à côté). */
-.online-choices { display: contents; }
-@media (min-width: 860px) {
-  .screen.game-screen:has(> .online-choices) { max-width: 1040px; }
-  .online-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: stretch; }
-  .online-choices .online-choice > .btn { margin-top: auto; }
-  .online-choices + .panel.rules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-  .online-choices + .panel.rules p { margin: 0; }
-}
-.online-choice.create { background: linear-gradient(135deg, var(--ob1, #2a7bff), var(--ob2, #7c5cff)); }
-.online-choice.join { background: linear-gradient(135deg, var(--ob2, #7c5cff), var(--ob3, #ff4d8d)); }
-.online-choice .oc-head { display: flex; gap: 12px; align-items: center; }
-.online-choice .oc-emo { font-size: 40px; line-height: 1; }
-.online-choice h2 { font-size: 24px; }
-.online-choice p { font-size: 14px; opacity: .92; margin-top: 2px; }
-.online-choice .btn { background: rgba(255, 255, 255, .96); color: #2a1a5e; border: 0; }
-.online-choice .code-input { background: rgba(255, 255, 255, .2); border-color: rgba(255, 255, 255, .5); color: #fff; }
-.online-choice .code-input::placeholder { color: rgba(255, 255, 255, .7); }
-/* TV Mode : écran de départ */
-.tvmode-hero { border-radius: 26px; padding: 22px 20px; text-align: center; color: #fff; display: flex; flex-direction: column; align-items: center; gap: 8px; background: linear-gradient(140deg, #7c3aed, #14b8a6); box-shadow: var(--shadow); }
-.tvmode-hero .tvmode-emo { font-size: 64px; line-height: 1; animation: pop .6s ease; }
-.tvmode-hero h2 { font-size: 26px; }
-.tvmode-hero p { opacity: .95; max-width: 34ch; }
-.tvmode-go { margin-top: 6px; background: #fff; color: #3b1a7a; border: 0; min-width: 70%; }
-.tvmode-steps { margin: 0; padding-left: 34px; display: flex; flex-direction: column; gap: 8px; color: var(--muted); }
-.tvmode-steps b { color: var(--text); }
 .room-head { display: flex; align-items: center; gap: 10px; }
 .room-head .code, .topbar .code { font-family: ui-monospace, monospace; font-weight: 900; letter-spacing: .15em; background: rgba(255, 255, 255, .09); padding: 6px 10px; border-radius: 10px; }
 .vote-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -1279,8 +1250,13 @@ canvas.confetti.out { opacity: 0; }
    Même monde que l'accueil (js/accueil.js) : feuille de couleur (menthe en Online, jaune avec une télé), cartes blanches,
    Fredoka, couleurs fixes (pas de thème). La pièce des personnages prend toute la place libre ; rien ne défile. */
 .screen.game-screen:has(.sal) { --encre: #26114f; max-width: none; height: 100vh; height: 100dvh; padding: var(--st) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px); gap: 0; overflow: hidden; background: var(--c); color: var(--encre); font-family: 'Fredoka', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif; font-weight: 600; }
-.screen.game-screen:has(.sal[data-m=online]), .loc-fiche[data-m=online] { --c: #2fd4b6; --t: #159a82; }
-.screen.game-screen:has(.sal[data-m=tv]), .loc-fiche[data-m=tv] { --c: #ffc933; --t: #d79a00; }
+.screen.game-screen:has(:is(.sal, .sal-attente)[data-m=online]), .loc-fiche[data-m=online] { --c: #2fd4b6; --t: #159a82; }
+.screen.game-screen:has(:is(.sal, .sal-attente)[data-m=tv]), .loc-fiche[data-m=tv] { --c: #ffc933; --t: #d79a00; }
+/* « Création du salon… », « Connexion… » : déjà aux couleurs du salon qui arrive. */
+.screen.game-screen:has(.sal-attente) { max-width: none; background: var(--c); color: #26114f; font-family: 'Fredoka', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif; font-weight: 600; }
+.screen.game-screen:has(.sal-attente) > .topbar h1, .sal-attente h2 { font: inherit; font-weight: 700; font-size: 26px; }
+.screen.game-screen:has(.sal-attente) > .topbar .emo { display: none; }
+.screen.game-screen:has(.sal-attente) > .topbar .icon-btn { width: 46px; height: 46px; border-radius: 50%; background: rgba(255, 255, 255, .55); color: inherit; }
 .screen.game-screen:has(.sal) > .topbar { flex: none; min-height: 62px; padding: 0 14px; }
 .screen.game-screen:has(.sal) > .topbar h1 { font: inherit; font-weight: 700; font-size: 26px; line-height: 1.2; }
 .screen.game-screen:has(.sal) > .topbar h1 .code { font: inherit; letter-spacing: .06em; background: none; padding: 0; color: inherit; }

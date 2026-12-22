@@ -34,7 +34,7 @@ run(async () => {
   await host.waitForTimeout(800);
   const t1 = Date.now();
   await cli.goto(APP + '#/join/' + code);
-  await cli.getByPlaceholder('Ton prénom').fill('Bob');
+  await cli.locator('.modal').getByPlaceholder('Ton prénom').fill('Bob');
   await cli.getByRole('button', { name: 'Rejoindre le salon' }).click();
   await host.waitForFunction(() => /Bob/.test(document.body.innerText), null, { timeout: 45000 });
   check(true, `Bob a rejoint en ${Date.now() - t1} ms`);

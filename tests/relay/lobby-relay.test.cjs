@@ -19,7 +19,7 @@ run(async () => {
   check(/^[A-Z0-9]{4,}$/.test(code), 'code de partie affiché', code);
   for (const [p, n] of [[c1, 'Bob'], [c2, 'Chloé']]) {
     await p.goto('http://app.test/#/join/' + code);
-    await p.getByPlaceholder('Ton prénom').fill(n);
+    await p.locator('.modal').getByPlaceholder('Ton prénom').fill(n);
     await p.getByRole('button', { name: 'Rejoindre le salon' }).click();
   }
   await host.waitForFunction(() => /Bob/.test(document.body.innerText) && /Chloé/.test(document.body.innerText), null, { timeout: 45000 });

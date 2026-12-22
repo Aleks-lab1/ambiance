@@ -44,7 +44,7 @@ run(async () => {
   const code = (await host.locator('.room-code').innerText()).trim();
   for (const [p, n] of [[bob, 'Bob'], [chloe, 'Chloé']]) {
     await p.goto(URL + '#/join/' + code);
-    await p.getByPlaceholder('Ton prénom').fill(n);
+    await p.locator('.modal').getByPlaceholder('Ton prénom').fill(n);
     await p.getByRole('button', { name: 'Rejoindre le salon' }).click();
   }
   await host.waitForFunction(() => /Bob/.test(document.body.innerText) && /Chloé/.test(document.body.innerText), null, { timeout: 45000 });

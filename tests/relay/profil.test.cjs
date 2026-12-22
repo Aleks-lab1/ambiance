@@ -24,7 +24,7 @@ run(async () => {
   await host.waitForSelector('.room-code', { timeout: 30000 });
   const code = (await host.locator('.room-code').innerText()).trim();
   await bob.goto(URL + '#/join/' + code);
-  await bob.getByPlaceholder('Ton prénom').fill('Bob');
+  await bob.locator('.modal').getByPlaceholder('Ton prénom').fill('Bob');
   await bob.getByRole('button', { name: 'Rejoindre le salon' }).click();
   await tv.goto(URL + '#/tv/' + code);
   await tv.waitForFunction(() => /Bob/.test(document.querySelector('.tv-bubbles')?.innerText || ''), null, { timeout: 45000 });

@@ -129,8 +129,11 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   Jamais préchargée par le service worker (~4 Mo) : son cache à elle, `GRAND_CACHE`, à mesure qu'on regarde ; hors ligne, la petite reste.
 - **Online** : la 1re carte crée le salon (prénom dessus) ; en haut « On t'a donné un code ? » : **on entre tout seul à la 4e lettre**
   (`relayPrepare` déjà parti), le prénom est demandé dans une fenêtre s'il manque. **TV Mode** : grand écran = « Lancer la télé » ou
-  « Code du salon à afficher » ; téléphone = « Code affiché sur la télé ». L'ancienne page d'entrée de `room.js` (`entry`) ne sert plus
-  que pour `#/join/CODE` sans prénom et après une erreur.
+  « Code du salon à afficher » ; téléphone = « Code affiché sur la télé ». **Plus de page d'entrée dans `room.js`** (ancienne page violette
+  « Créer / Rejoindre le salon », retirée le 22 décembre 2026 à la demande de l'utilisateur ; ne pas la remettre) : sans prénom (lien `#/join/CODE`,
+  QR code, « Créer une partie » d'un jeu), `entrerAvecPrenom` d'`app.js` pose la fenêtre « Comment tu t'appelles ? » (`demanderPrenom`) par-dessus
+  la page, en frappant déjà à la porte du salon ; salon introuvable = fenêtre avec la raison, « Réessayer » / « Changer de code » (`echec`) ;
+  salon fini = `ctx.versAccueil('online' | 'tv')` : retour à la page d'où l'on venait (`avant` de l'historique), sinon la feuille Online ou TV Mode.
 - **Historique** (tenu par `app.js`) : **une seule entrée pour les 3 feuilles** (changer de mode = `replaceState`) : un Retour ramène à
   l'accueil. L'état garde le mode, l'envie, la carte, la vue et la fiche (`surEtat`) : Retour depuis un jeu retrouve la fiche. Retour
   ferme dans l'ordre fiche → tous les jeux → feuille. Un **lien ouvert** (`popstate` sans état) change de page, il ne ferme pas la fiche.
@@ -1389,7 +1392,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   maintenant Robert » aux autres. `render` recopie dans `me.name` le prénom que le salon me donne (« Bob 2 » compris). Prénom
   effacé dans l'écran : le salon garde l'ancien et `setName` le remet. L'écran se ferme tout seul quand la partie commence
   (`fermerProfil()` dans `render`, avec envoi : le personnage suit), quand on quitte le salon (`fermerProfil(false)`, sans envoi),
-  dans `entry` et `busy`. La télé n'a pas de bouton : elle reçoit les nouveaux `players[]` (`viewForTv`) et `creerPlace` renomme et
+  dans `sortir` et `busy`. La télé n'a pas de bouton : elle reçoit les nouveaux `players[]` (`viewForTv`) et `creerPlace` renomme et
   rhabille. Rien en Local (pas de personnages). Test : `relay/profil.test.cjs`.
 - **Le salon = une petite pièce où les personnages se promènent** (demande de l'utilisateur, décembre 2026 : « un petit
   espace sympa où on peut voir les personnages des joueurs se balader ») : `creerPlace({ classe, classeCase, now,
@@ -1691,7 +1694,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   lent ») : mesuré avec le vrai relais, ~2 s après le toucher (ouvrir la connexion au serveur 0,7 s, attente fixe de
   0,25 s avant de frapper, 2 allers-retours), maintenant ~0,45 s si le code a été tapé une seconde avant, ~0,9 s sinon.
   `relay.js` : **réserve** de connexions aux serveurs relais ouverte dès l'écran d'entrée Online / TV Mode
-  (`relayWarm`, appelé par `entry()` ; `prendre` / `rendre`, connexion reprise seulement si le serveur a répondu
+  (`relayWarm`, appelé par `js/accueil.js` et `entrerAvecPrenom` ; `prendre` / `rendre`, connexion reprise seulement si le serveur a répondu
   depuis moins de 25 s et depuis le dernier retour dans l'appli : `utilisable`, `reveiller` ; `RelayHub` de l'hôte y
   puise aussi) ; **code complet tapé (4 lettres, collé ou venu du lien) = on frappe déjà à la porte**
   (`relayPrepare(code)` depuis `codeBox` : échange des clés `open`/`ok`, sans `hello` : l'hôte ne voit personne) ;
@@ -1821,7 +1824,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - **Client** (`turn.js`) : `serveursIce()` = STUN de `CONFIG.iceServers` + TURN reçus ; `peerOptions()` de `room.js` donne
   `config: { get iceServers() { return serveursIce(); } }` : **un getter**, parce que PeerJS fait `new RTCPeerConnection(options.config)`
   à chaque nouvelle connexion (vérifié dans `vendor/peerjs.min.js`) : une liste de TURN arrivée après la création du pair sert aux
-  connexions suivantes. `turnWarm()` (dans `entry()` et `getPeer()`) lance la demande en fond ; **jamais d'attente** (règle « PeerJS ne
+  connexions suivantes. `turnWarm()` (dans `prechauffer()` et `getPeer()`) lance la demande en fond ; **jamais d'attente** (règle « PeerJS ne
   fait jamais attendre ») : 2,5 s au plus (`AbortController`), échec = STUN seuls et **pause d'une minute** avant de redemander,
   réponse nettoyée (`nettoyerIce` : seulement `turn:` / `turns:` / `stun:`, pas de port 53 que les navigateurs refusent, TURN sans
   identifiants retiré, au plus 6 entrées de 6 adresses), **cache dans `localStorage`** (`ambiance:turn`, moitié du `ttl` annoncé, 6 h au
@@ -2298,6 +2301,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   (en **https://app.test/**, nécessaire pour `crypto.subtle` : `serveRepo` sert les deux). `phone(options)` crée aussi un écran
   télé (`{ viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false }`) : `relay/tele.test.cjs` (personnages du salon, télé branchée sur
   un salon Online) et `relay/tvmode.test.cjs` (la télé crée le salon, QR code en `/tv` et plein écran des téléphones, chef, votes, rechargement de la télé, relève du chef).
+- `tests/relay/invitation.test.cjs` : entrer par un lien sans prénom (fenêtre du prénom, annuler), salon fini → accueil ou jeu d'où l'on venait.
 - `tests/relay/rejoindre-vite.test.cjs` : rejoindre vite (connexions ouvertes dès l'écran Online, demande partie à
   la 4e lettre, « Rejoindre » sans nouvelle connexion ni demande, code corrigé, hôte rechargé entre le code et
   « Rejoindre », connexions de réserve muettes → connexions neuves, écran quitté = tout refermé, TV Mode → « Je suis un

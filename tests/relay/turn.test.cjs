@@ -77,7 +77,7 @@ async function creer(p, nom) {
 }
 async function rejoindre(p, nom, code) {
   await p.goto(URL + '#/join/' + code); await W(p, 300);
-  await p.getByPlaceholder('Ton prénom').fill(nom);
+  await p.locator('.modal').getByPlaceholder('Ton prénom').fill(nom);
   const t0 = Date.now();
   await p.getByRole('button', { name: 'Rejoindre le salon' }).click();
   await p.waitForSelector('.sal-jeux', { timeout: 40000 });

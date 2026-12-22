@@ -33,7 +33,7 @@ run(async () => {
   const temps = {};
   for (const [p, n] of [[bob, 'Bob'], [chloe, 'Chloé']]) {
     await p.goto(URL + '#/join/' + code + '/tv');
-    await p.getByPlaceholder('Ton prénom').fill(n);
+    await p.locator('.modal').getByPlaceholder('Ton prénom').fill(n);
     const t0 = Date.now();
     await p.getByRole('button', { name: 'Rejoindre le salon' }).click();
     await p.waitForSelector('.sal-jeux', { timeout: 40000 });
@@ -94,7 +94,7 @@ run(async () => {
   await tv2.waitForSelector('.tv-bigcode', { timeout: 30000 });
   const code2 = (await tv2.locator('.tv-bigcode').innerText()).trim();
   await dan.goto(URL + '#/join/' + code2 + '/tv');
-  await dan.getByPlaceholder('Ton prénom').fill('Dan');
+  await dan.locator('.modal').getByPlaceholder('Ton prénom').fill('Dan');
   const t0 = Date.now();
   await dan.getByRole('button', { name: 'Rejoindre le salon' }).click();
   await dan.waitForSelector('.sal-jeux', { timeout: 40000 });
@@ -117,13 +117,13 @@ run(async () => {
   await alice.goto(URL + '#/radeaux'); await W(alice, 800);
   check(/Ou en TV Mode/.test(await txt(alice)), 'fiche du jeu : en ligne, ou en TV Mode');
   await alice.locator('.online-banner .btn', { hasText: 'Créer une partie' }).click();
-  await alice.getByPlaceholder('Ton prénom').fill('Alice');
+  await alice.locator('.modal').getByPlaceholder('Ton prénom').fill('Alice');
   await alice.getByRole('button', { name: 'Créer le salon' }).click();
   await alice.waitForSelector('.room-code', { timeout: 30000 });
   const code3 = (await alice.locator('.room-code').innerText()).trim();
   for (const [p, n] of [[bob3, 'Bob'], [chloe3, 'Chloé']]) {
     await p.goto(URL + '#/join/' + code3);
-    await p.getByPlaceholder('Ton prénom').fill(n);
+    await p.locator('.modal').getByPlaceholder('Ton prénom').fill(n);
     await p.getByRole('button', { name: 'Rejoindre le salon' }).click();
     await p.waitForSelector('.sal-jeux', { timeout: 40000 });
   }
@@ -203,13 +203,13 @@ run(async () => {
   for (const n of noms4) { P4[n] = await w4.phone({ sansPeer: n === 'Emma' }); l4[n] = []; P4[n].on('console', (m) => l4[n].push(m.text())); }
   await P4.Alice.goto(URL + '#/conquete'); await W(P4.Alice, 800);
   await P4.Alice.locator('.online-banner .btn', { hasText: 'Créer une partie' }).click();
-  await P4.Alice.getByPlaceholder('Ton prénom').fill('Alice');
+  await P4.Alice.locator('.modal').getByPlaceholder('Ton prénom').fill('Alice');
   await P4.Alice.getByRole('button', { name: 'Créer le salon' }).click();
   await P4.Alice.waitForSelector('.room-code', { timeout: 30000 });
   const code4 = (await P4.Alice.locator('.room-code').innerText()).trim();
   for (const n of noms4.slice(1)) {
     await P4[n].goto(URL + '#/join/' + code4);
-    await P4[n].getByPlaceholder('Ton prénom').fill(n);
+    await P4[n].locator('.modal').getByPlaceholder('Ton prénom').fill(n);
     await P4[n].getByRole('button', { name: 'Rejoindre le salon' }).click();
     await P4[n].waitForSelector('.sal-jeux', { timeout: 40000 });
   }

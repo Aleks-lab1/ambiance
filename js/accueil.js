@@ -21,6 +21,22 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const borne = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const mel = (a, b, t) => a.map((x, i) => lerp(x, b[i], t));
 const nettoyerPrenom = (n) => String(n || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+
+/** Fenêtre « Comment tu t'appelles ? » : rend le prénom (gardé dans le téléphone), ou null si on annule. */
+export async function demanderPrenom(bouton, phrase) {
+  const champ = h('input', { class: 'input', placeholder: 'Ton prénom', maxlength: '16', autocomplete: 'nickname', enterkeyhint: 'go', 'aria-label': 'Ton prénom' });
+  for (;;) {
+    const v = await modal({
+      title: 'Comment tu t\'appelles ?', content: h('div', { class: 'col nv-prenom' }, phrase ? h('p', null, phrase) : null, champ),
+      actions: [{ label: 'Annuler', value: null }, { label: bouton, value: () => champ.value, primary: true }],
+      onOpen: (fermer) => { champ.onkeydown = (e) => { if (e.key === 'Enter') fermer(champ.value); }; setTimeout(() => champ.focus(), 50); },
+    });
+    if (v === null) return null;
+    const n = nettoyerPrenom(v);
+    if (n) { setName(n); return n; }
+    toast('Entre ton prénom');
+  }
+}
 const RESSORT_CSS = 'cubic-bezier(.2,1.15,.35,1)';
 
 export const MODES = {
@@ -673,15 +689,7 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
     const ecrit = F.online.salon && nettoyerPrenom(F.online.salon.champ.value);
     if (ecrit) { setName(ecrit); return ecrit; }
     if (getName()) return getName();
-    const champ = h('input', { class: 'input', placeholder: 'Ton prénom', maxlength: '16', autocomplete: 'nickname', enterkeyhint: 'go', 'aria-label': 'Ton prénom' });
-    const v = await modal({
-      title: 'Comment tu t\'appelles ?', content: champ, actions: [{ label: 'Annuler', value: null }, { label: bouton, value: () => champ.value, primary: true }],
-      onOpen: (fermer) => { champ.addEventListener('keydown', (e) => { if (e.key === 'Enter') fermer(champ.value); }); setTimeout(() => champ.focus(), 50); },
-    });
-    const n = nettoyerPrenom(v);
-    if (n) { setName(n); return n; }
-    if (v !== null) toast('Entre ton prénom');
-    return null;
+    return demanderPrenom(bouton);
   }
 
   // ---------- Réseau préparé d'avance : créer ou rejoindre un salon va plus vite ----------

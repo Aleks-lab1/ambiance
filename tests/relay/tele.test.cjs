@@ -38,7 +38,7 @@ run(async () => {
     await p.goto(URL); await W(p, 200);
     await p.evaluate((v) => localStorage.setItem('ambiance:perso', v), persos[n]);
     await p.goto(URL + '#/join/' + code);
-    await p.getByPlaceholder('Ton prénom').fill(n);
+    await p.locator('.modal').getByPlaceholder('Ton prénom').fill(n);
     await p.getByRole('button', { name: 'Rejoindre le salon' }).click();
   }
   await tv.waitForFunction(() => /Chloé/.test(document.querySelector('.tv-bubbles')?.innerText || ''), null, { timeout: 45000 });

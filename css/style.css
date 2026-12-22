@@ -469,6 +469,16 @@ html.nv-actif:has(.nv), html.nv-actif:has(.nv) body { overflow: hidden; overscro
 .modal h2 { font-size: 21px; }
 .modal-actions { display: flex; gap: 10px; }
 .modal-actions .btn { flex: 1; }
+/* « Comment tu t'appelles ? » (js/accueil.js, demanderPrenom) : la première chose que voit un invité, aux couleurs de l'accueil. */
+.modal:has(.nv-prenom) { background: #fff; color: #26114f; border: 0; border-radius: 28px; font-family: 'Fredoka', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif; font-weight: 600; }
+.modal:has(.nv-prenom) h2 { font: inherit; font-weight: 700; font-size: 26px; line-height: 1.15; }
+.nv-prenom p { margin: 0; font-size: 18px; }
+.modal .nv-prenom .input { background: #f0ebfa; border-color: transparent; color: #26114f; font: inherit; font-size: 20px; }
+.modal .nv-prenom .input:focus { border-color: #26114f; }
+.modal .nv-prenom .input::placeholder { color: #26114f99; }
+.modal:has(.nv-prenom) .btn { flex: 0 1 auto; padding-inline: 18px; border: 0; border-radius: 18px; background: #f0ebfa; color: #26114f; font: inherit; font-size: 18px; box-shadow: none; }
+.modal:has(.nv-prenom) .btn-primary { flex: 1; background: #2fd4b6; font-weight: 700; box-shadow: 0 4px 0 #159a82; }
+@media (max-width: 380px) { .modal:has(.nv-prenom) .btn { padding-inline: 10px; font-size: 16px; } }
 #toasts { position: fixed; left: 0; right: 0; top: calc(var(--st) + 10px); z-index: 80; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
 .toast {
   background: rgba(30, 22, 60, .96); border: 1px solid var(--line); padding: 10px 16px; border-radius: 14px;

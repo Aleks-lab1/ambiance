@@ -21,7 +21,7 @@ run(async () => {
   await host.waitForSelector('.room-code', { timeout: 30000 });
   const code = (await host.locator('.room-code').innerText()).trim();
   await bob.goto(URL + '#/join/' + code);
-  await bob.getByPlaceholder('Ton prénom').fill('Bob');
+  await bob.locator('.modal').getByPlaceholder('Ton prénom').fill('Bob');
   await bob.getByRole('button', { name: 'Rejoindre le salon' }).click();
   await host.waitForFunction(() => /Bob/.test(document.querySelector('.lobby-players')?.innerText || ''), null, { timeout: 30000 });
   await W(host, 1800); // le grand QR se replie

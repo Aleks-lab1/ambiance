@@ -13,7 +13,7 @@ import {
 import { vitre, couleursCarte } from '../carte-jeu.js';
 import { IC } from '../accueil-scenes.js';
 import { playersRange, matchSearch } from '../finder.js';
-import { RelayHub, relayConnect, relayWarm, relayCool, relayPrepare, relayForget } from './relay.js';
+import { RelayHub, relayConnect, relayCool } from './relay.js';
 import { envoyerDirect, assembleur } from './frag.js';
 import { serveursIce, turnWarm, cheminReel } from './turn.js';
 import { creerMesurePing, mesureValable, pingPlusLent, niveauPing, texteMs } from './ping.js';
@@ -1188,105 +1188,25 @@ export function start(ctx) {
   const pendingDraw = [];
   const pendingMsgs = [];
 
-  // ---------- Écran d'entrée ----------
-  function entry(msg) {
+  // ---------- Sortie ----------
+  // Pas d'écran d'entrée ici : on crée ou rejoint un salon depuis les feuilles de l'accueil (js/accueil.js), et le
+  // prénom d'un invité est demandé par app.js (entrerAvecPrenom). Un salon fini ou introuvable y ramène.
+  function sortir() {
+    if (closed) return;
     ctx.setGuard(null);
     fermerProfil(false);
-    turnWarm(); // identifiants TURN demandés en fond (rien sans CONFIG.turnUrl)
-    relayWarm(); // connexions aux serveurs relais ouvertes pendant qu'on tape : « Rejoindre » ou « Créer » vont plus vite
-    const nameIn = h('input', { class: 'input', placeholder: 'Ton prénom', maxlength: '16', value: tvMode ? '' : me.name, autocomplete: 'nickname', enterkeyhint: 'next' });
-    const getNameOk = () => {
-      const n = cleanName(nameIn.value);
-      if (!nameIn.value.trim()) { toast('Entre ton prénom'); nameIn.focus(); return null; }
-      me.name = n; setName(n);
-      return n;
-    };
-    const doCreate = () => { if (getNameOk()) createRoom(); };
-    const joinFirst = !!opts.join || opts.joinPrompt;
-    const saved = loadHost();
-    // Partie enregistrée sur cet appareil : proposée dans le bon mode (télé du TV Mode, ou salon Online).
-    const resumePanel = saved && !!saved.room.tvHost === tvMode ? h('div', { class: 'panel col resume-card' },
-      h('h3', null, `🔁 Reprendre ${saved.room.tvHost ? 'la télé' : 'ta partie'} ${saved.code}`),
-      h('p', { class: 'muted small' }, resumeText(saved)),
-      h('button', { class: 'btn btn-primary btn-block', onclick: () => resumeRoom(saved) }, 'Reprendre la partie'),
-      h('button', { class: 'btn btn-ghost btn-sm', onclick: () => { clearHost(); resumePanel.remove(); } }, 'Non merci, l\'oublier')) : null;
-    // Code complet (tapé, collé ou venu du lien) : on frappe déjà à la porte de l'hôte (relayPrepare, sans se
-    // présenter) ; « Rejoindre » n'a plus qu'à envoyer le prénom.
-    const preparer = (code) => { if (code.length === 4) relayPrepare(code); else relayForget(); };
-    const codeBox = (value, onGo, label) => {
-      const el = h('input', {
-        class: 'input code-input', placeholder: 'CODE', maxlength: '4', value: value || '', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', enterkeyhint: 'go',
-        'aria-label': label,
-        oninput: (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); preparer(e.target.value); },
-        onkeydown: (e) => { if (e.key === 'Enter') onGo(); },
-      });
-      if (el.value.length === 4) preparer(el.value);
-      return el;
-    };
-    const readCode = (el) => {
-      const code = el.value.trim().toUpperCase();
-      if (code.length !== 4) { toast('Le code fait 4 lettres'); el.focus(); return null; }
-      return code;
-    };
-    const banner = msg ? h('div', { class: 'conn-banner' }, msg) : null;
-
-    if (tvMode) {
-      // ---------- TV Mode : la télé crée le salon, les téléphones scannent le QR code ----------
-      const showIn = codeBox(opts.tv && opts.tv !== true ? opts.tv : '', () => doShow(), 'Code du salon à afficher');
-      const doShow = () => { const c = readCode(showIn); if (c) { sfx.unlock(); ctx.open('online', { tv: c }); } };
-      const playIn = codeBox('', () => doPlay(), 'Code affiché sur la télé');
-      const doPlay = () => { const c = readCode(playIn); if (c) ctx.open('online', { join: c, viaTv: true }); };
-      const narrow = matchMedia('(max-width: 700px)').matches;
-      root.replaceChildren(header(), banner, resumePanel,
-        narrow ? h('p', { class: 'conn-banner soft' }, '📱 Tu es sur un téléphone ? Lance la télé depuis l\'ordinateur ou la télé, ou rejoins comme joueur plus bas.') : null,
-        h('div', { class: 'tvmode-hero' },
-          h('div', { class: 'tvmode-emo' }, '📺'),
-          h('h2', null, 'Cet écran est la télé'),
-          h('p', null, 'La partie s\'affiche ici en grand. Chacun rejoint avec son téléphone en scannant le QR code : rien à installer.'),
-          h('button', { class: 'btn btn-big tvmode-go', onclick: () => { sfx.unlock(); createRoom({ tvHost: true }); } }, '▶ Lancer la télé')),
-        h('ol', { class: 'panel tvmode-steps' },
-          h('li', null, h('b', null, 'Lance la télé'), ' sur l\'ordinateur ou la télé (navigateur), ou sur un téléphone envoyé sur la télé (AirPlay, Chromecast).'),
-          h('li', null, h('b', null, 'Chacun scanne le QR code'), ' affiché à l\'écran et tape son prénom.'),
-          h('li', null, 'Le premier arrivé est le ', h('b', null, 'chef 👑'), ' : il lance les jeux, les autres votent pour ceux qu\'ils veulent.')),
-        h('div', { class: 'panel col' },
-          h('h3', null, '📱 Je suis un joueur'),
-          h('p', { class: 'muted small' }, 'Scanne le QR code de la télé avec l\'appareil photo, ou tape le code affiché.'),
-          h('div', { class: 'row' }, playIn, h('button', { class: 'btn btn-soft', style: { flex: 'none' }, onclick: doPlay }, 'Rejoindre'))),
-        h('div', { class: 'panel col' },
-          h('h3', null, '🔗 Afficher un salon déjà créé'),
-          h('p', { class: 'muted small' }, 'Un téléphone a déjà créé le salon (mode Online) ? Affiche-le ici en grand avec son code.'),
-          h('div', { class: 'row' }, showIn, h('button', { class: 'btn btn-soft', style: { flex: 'none' }, onclick: doShow }, 'Afficher'))));
-      return;
-    }
-
-    // ---------- Online : créer ou rejoindre un salon ----------
-    const codeIn = codeBox(opts.join || '', () => doJoin(), 'Code du salon');
-    const doJoin = () => {
-      goFull(); // touche Entrée du clavier (le toucher du bouton passe par onTapFull)
-      if (!getNameOk()) return;
-      const code = readCode(codeIn);
-      if (code) joinRoom(code);
-    };
-    const createCard = h('div', { class: 'online-choice create' },
-      h('div', { class: 'oc-head' }, h('span', { class: 'oc-emo' }, '🎉'), h('div', null, h('h2', null, 'Créer le salon'), h('p', null, 'Tu lances les jeux, les autres votent pour ceux qu\'ils veulent.'))),
-      h('button', { class: 'btn btn-big btn-block', onclick: doCreate }, 'Créer le salon'));
-    const joinCard = h('div', { class: 'online-choice join' },
-      h('div', { class: 'oc-head' }, h('span', { class: 'oc-emo' }, '🔑'), h('div', null, h('h2', null, 'Rejoindre le salon'), h('p', null, 'Tape le code, ou scanne le QR code de celui qui a créé le salon.'))),
-      codeIn, h('button', { class: 'btn btn-big btn-block', onclick: doJoin }, 'Rejoindre le salon'));
-    root.replaceChildren(
-      header(),
-      banner,
-      resumePanel,
-      h('label', { class: 'field' }, 'Ton prénom', nameIn),
-      h('div', { class: 'online-choices' }, ...(joinFirst ? [joinCard, createCard] : [createCard, joinCard])), // côte à côte sur grand écran
-      h('div', { class: 'panel rules' },
-        h('p', null, '📱 Chacun joue sur son téléphone. Pas besoin d\'installer l\'appli : le lien ou le QR code suffit.'),
-        h('p', null, '📶 Marche en Wi-Fi comme en 4G/5G, même si vous n\'êtes pas au même endroit.'),
-        h('p', null, '🔁 Appli fermée ou téléphone verrouillé ? L\'hôte reprend la partie là où elle en était, et chacun retrouve sa place et ses points.')),
-    );
-    if (opts.join && me.name) setTimeout(() => codeIn.value.length === 4 ? null : codeIn.focus(), 50);
-    else if (!me.name) setTimeout(() => nameIn.focus(), 50);
-    else if (joinFirst) setTimeout(() => codeIn.focus(), 50);
+    ctx.versAccueil(tvMode || me.tv || opts.viaTv ? 'tv' : 'online');
+  }
+  /** Le salon ne s'ouvre pas : on dit pourquoi, avec de quoi réessayer. */
+  async function echec(e, refaire, rejoint) {
+    if (closed) return;
+    ctx.setGuard(null);
+    const encore = await modal({
+      title: rejoint ? 'Impossible d\'entrer' : 'Impossible d\'ouvrir le salon', content: h('p', null, errText(e)),
+      actions: [{ label: rejoint ? 'Changer de code' : 'Fermer', value: false }, { label: 'Réessayer', value: true, primary: true }],
+    });
+    if (closed) return;
+    if (encore) refaire(); else sortir();
   }
 
   function header(extra) {
@@ -1299,7 +1219,7 @@ export function start(ctx) {
 
   function busy(text) {
     fermerProfil(false);
-    root.replaceChildren(header(), h('div', { class: 'big-center' }, h('div', { class: 'hero-emo' }, '📡'), h('h2', null, text), h('p', { class: 'muted' }, 'Quelques secondes…')));
+    root.replaceChildren(header(), h('div', { class: 'big-center sal-attente', 'data-m': tvMode || me.tv || opts.viaTv ? 'tv' : 'online' }, h('div', { class: 'hero-emo' }, '📡'), h('h2', null, text), h('p', null, 'Quelques secondes…')));
   }
 
   async function getPeer() {
@@ -1340,7 +1260,7 @@ export function start(ctx) {
       }
     } catch (e) {
       console.warn(e);
-      entry(errText(e));
+      echec(e, () => createRoom({ tvHost }));
     }
   }
 
@@ -1354,7 +1274,7 @@ export function start(ctx) {
       me.pid = saved.room.host;
       if (hostP) me.name = hostP.name;
     }
-    try { await loadGames(); } catch (e) { entry(errText(e)); return; }
+    try { await loadGames(); } catch (e) { echec(e, () => resumeRoom(saved)); return; }
     let Peer = null, peer = null, late = null;
     try {
       Peer = await getPeer();
@@ -1407,7 +1327,7 @@ export function start(ctx) {
       console.warn(e);
       if (client && !client.dead) client.destroy();
       if (net === client) net = null;
-      entry(errText(e));
+      echec(e, () => joinRoom(code), true);
     }
   }
 
@@ -1434,7 +1354,7 @@ export function start(ctx) {
       lobby = null; fermerFiche(true);
       ctx.setGuard(null);
       modal({ title: 'Partie terminée', content: h('p', null, reason || 'La connexion a été perdue.'), actions: [{ label: 'OK', value: true, primary: true }] });
-      entry();
+      sortir();
     }
   }
 
@@ -2279,7 +2199,9 @@ export function start(ctx) {
   else if (tvMode && opts.lancer) createRoom({ tvHost: true }); // « Lancer la télé » déjà touché sur l'accueil
   else if (opts.create && me.name) createRoom();
   else if (opts.join && opts.join.length === 4 && me.name) joinRoom(opts.join);
-  else entry();
+  else setTimeout(sortir, 0); // rien à ouvrir (partie oubliée entre-temps)
+  // Venu du QR code d'une télé : le toucher de « Rejoindre » vient d'avoir lieu, il suffit pour passer en plein écran.
+  if (opts.viaTv && navigator.userActivation?.isActive) goFull();
 
   return () => {
     closed = true;

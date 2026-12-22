@@ -1,6 +1,6 @@
 // Point d'entrée : accueil, navigation, réglages, installation PWA.
 import { h, mount, modal, toast, toggleRow, confirmBox, keepAwake, setText } from './ui.js';
-import { settings, saveSettings, get, set, resetSeen } from './store.js';
+import { settings, saveSettings, get, set, resetSeen, getName } from './store.js';
 import { GAMES, gameById } from './games/index.js';
 import { isSilent, setSilent, hiddenWhenSilent } from './silent.js';
 import { ensureAdult } from './common.js';
@@ -9,7 +9,7 @@ import { sfx, buzz } from './sfx.js';
 import { THEMES, THEME_CATS, themeById, applyTheme, setTheme, themeSwatch, gameColors } from './themes.js';
 import { pushRecent } from './finder.js';
 import { loadHost, clearHost, loadSeat, clearSeat, resumeText, hebergeEncore } from './online/save.js';
-import { creerAccueil, MODES } from './accueil.js';
+import { creerAccueil, demanderPrenom, MODES } from './accueil.js';
 import { calm } from './rangees.js';
 import { loadCss } from './css.js';
 import { rangeeSouris } from './online/souris.js';
@@ -106,15 +106,29 @@ function ouvrirFeuille(m, opts, push, surAccueil) {
   if (accueil) { if (accueil.mode() !== m) { accueil.aller(m, { muet: true }); accueil.remettre(o); } } else monterAccueil(m, o, push ? null : 'retour');
 }
 
+/** Créer ou rejoindre un salon sans prénom (lien ou QR code reçu, premier jeu en ligne) : on le demande, puis on entre. */
+async function entrerAvecPrenom(opts, push) {
+  if (!push) { teardown(); history.replaceState({ screen: 'home' }, '', location.pathname + location.search); } // lien ouvert pendant que l'appli tourne
+  if (!current && !accueil) renderHome();
+  const token = ++navToken;
+  // Pendant qu'on tape, on frappe déjà à la porte du salon (sans se présenter) : l'entrée est presque immédiate.
+  const relais = opts.join ? import('./online/relay.js').then((r) => { r.relayWarm(); r.relayPrepare(opts.join); return r; }).catch(() => null) : null;
+  const n = await demanderPrenom(opts.join ? 'Rejoindre le salon' : 'Créer le salon', opts.join ? `Tu es invité dans le salon ${opts.join}.` : '');
+  if (n && token === navToken) { openScreen('online', opts, true); return; }
+  relais?.then((r) => { if (r) { r.relayForget(); r.relayCool(); } });
+}
+
 async function openScreen(id, opts = {}, push = true) {
   const feuille = feuilleDe(id, opts);
   if (feuille) { ouvrirFeuille(feuille, opts, push); return; }
+  if (id === 'online' && !getName() && (opts.create || opts.join?.length === 4)) { entrerAvecPrenom(opts, push); return; }
   const menu = id === 'online' || id === 'radeau' || id === 'manette' || id === 'perso'; // écrans de mode (et les pages du radeau, du personnage), pas des jeux
   const meta = id === 'online' ? ONLINE_META : id === 'radeau' ? RADEAU_META : id === 'manette' ? MANETTE_META : id === 'perso' ? PERSO_META : gameById(id);
   if (!meta) { renderHome(); return; }
   if (!menu) pushRecent(id);
   teardown();
-  const state = { screen: id, opts };
+  const avant = push ? history.state?.screen : history.state?.avant; // la page d'où l'on vient (voir versAccueil)
+  const state = { screen: id, opts, avant };
   const url = urlFor(id, opts);
   if (push) history.pushState(state, '', url);
   const token = ++navToken;
@@ -137,6 +151,13 @@ async function openScreen(id, opts = {}, push = true) {
   const ctx = {
     root, meta, opts,
     exit: () => { bypassGuard = true; goHome(); },
+    // Fin d'un salon (partie fermée, code introuvable…) : la feuille « online » ou « tv », ou la page d'où l'on venait.
+    versAccueil: (m) => {
+      if (token !== navToken) return;
+      if (avant && avant !== 'home') { bypassGuard = true; goHome(); return; }
+      ouvrirFeuille(m, {}, false, avant === 'home');
+      history.replaceState(current.state, '', current.url);
+    },
     setGuard: (msg) => { if (current) current.guard = msg; },
     // Touche Retour (télécommande, historique) : fn() → true si l'écran l'a gérée (on reste sur la page).
     setBack: (fn) => { if (current) current.back = fn; },

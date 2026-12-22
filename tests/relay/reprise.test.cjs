@@ -41,7 +41,7 @@ run(async () => {
   const code = (await host.locator('.room-code').innerText()).trim();
   for (const [p, n] of [[bob, 'Bob'], [chloe, 'Chloé']]) {
     await p.goto(URL + '#/join/' + code);
-    await p.getByPlaceholder('Ton prénom').fill(n);
+    await p.locator('.modal').getByPlaceholder('Ton prénom').fill(n);
     await p.getByRole('button', { name: 'Rejoindre le salon' }).click();
   }
   await host.waitForFunction(() => /Bob/.test(document.body.innerText) && /Chloé/.test(document.body.innerText), null, { timeout: 45000 });
@@ -139,7 +139,7 @@ run(async () => {
   for (let i = 0; i < 50; i++) { st = await hostState(host2); if (st.players.find((p) => p.name === 'Bob' && !p.on)) break; await W(host2, 500); }
   const bob2 = await phone();
   await bob2.goto(URL + '#/join/' + code);
-  await bob2.getByPlaceholder('Ton prénom').fill('Bob');
+  await bob2.locator('.modal').getByPlaceholder('Ton prénom').fill('Bob');
   await bob2.getByRole('button', { name: 'Rejoindre le salon' }).click();
   await W(bob2, 5000);
   st = await hostState(host2);

@@ -62,11 +62,14 @@ run(async () => {
   // ---- Chloé : se trompe de code, le corrige, puis rejoint ----
   const chloe = await nouveau('chloe');
   await chloe.goto(URL + '#/join/' + 'ZZZZ'.replace(/./g, (c, i) => (code[i] === 'Z' ? 'X' : 'Z')));
-  await chloe.getByPlaceholder('Ton prénom').fill('Chloé');
-  await wait(800);
-  await chloe.getByLabel('Code du salon').fill(code);
-  await wait(600);
+  await chloe.locator('.modal').getByPlaceholder('Ton prénom').fill('Chloé');
   await chloe.getByRole('button', { name: 'Rejoindre le salon' }).click();
+  await chloe.getByRole('button', { name: 'Changer de code' }).waitFor({ timeout: 45000 });
+  check(/Partie introuvable/.test(await chloe.locator('.modal').innerText()) && await chloe.getByRole('button', { name: 'Réessayer' }).count() === 1, 'code du lien faux : « Partie introuvable », Réessayer ou Changer de code');
+  await chloe.getByRole('button', { name: 'Changer de code' }).click();
+  await wait(700);
+  check(/#\/online$/.test(chloe.url()) && await chloe.locator('.nv-code-salon').isVisible() && !(await chloe.locator('.game-screen').count()), '« Changer de code » ouvre la feuille Online (plus d\'ancienne page)', chloe.url());
+  await chloe.locator('.nv-code-salon').fill(code); // le prénom est déjà connu : on entre à la 4e lettre
   await chloe.waitForSelector('.lobby-players', { timeout: 15000 }).then(() => check(true, 'code du lien faux puis corrigé : Chloé rejoint le bon salon'), () => check(false, 'Chloé rejoint après avoir corrigé le code'));
 
   // ---- David : tape le code, l'hôte recharge sa page, puis David touche « Rejoindre » ----

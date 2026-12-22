@@ -42,7 +42,7 @@ run(async () => {
   const enPlein = {};
   for (const [p, n, lien] of [[bob, 'Bob', '/tv'], [chloe, 'Chloé', '/tv'], [david, 'David', '']]) {
     await p.goto(URL + '#/join/' + code + lien);
-    await p.getByPlaceholder('Ton prénom').fill(n);
+    await p.locator('.modal').getByPlaceholder('Ton prénom').fill(n);
     check(!(await plein(p)), `${n} : pas de plein écran avant de toucher « Rejoindre »`);
     await p.getByRole('button', { name: 'Rejoindre le salon' }).click();
     await p.waitForSelector('.sal-jeux', { timeout: 40000 });
@@ -152,13 +152,12 @@ run(async () => {
   await david.mouse.up();
 
   // ---- La télé ferme le salon ----
+  const avant = await plein(chloe);
   await tv2.locator('.tv-head button[aria-label="Fermer la télé"]').click(); await W(tv2, 300);
   await tv2.locator('.modal .btn', { hasText: 'Quitter' }).click();
   check(await until(chloe, async () => /L'hôte a fermé la partie/.test(await txt(chloe)), 10000), 'télé fermée : les joueurs sont prévenus');
-  await chloe.locator('.modal .btn', { hasText: 'OK' }).click(); await W(chloe, 200);
-  const avant = await plein(chloe);
-  await chloe.getByRole('button', { name: 'Retour' }).click(); await W(chloe, 500);
-  check(avant && !(await plein(chloe)) && await chloe.locator('.mode-card').count() === 3, 'Chloé quitte (←) : retour à l\'accueil, fin du plein écran', avant);
+  await chloe.locator('.modal .btn', { hasText: 'OK' }).click(); await W(chloe, 500);
+  check(avant && !(await plein(chloe)) && await chloe.locator('.mode-card').count() === 3 && !(await chloe.locator('.game-screen').count()), 'Chloé revient toute seule à l\'accueil (feuille TV Mode), fin du plein écran', avant);
   const real = errors.filter((e) => !/PeerJS|ERR_FAILED|peer/.test(e));
   check(!real.length, 'aucune erreur JS', real);
   await browser.close();
