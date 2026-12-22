@@ -20,6 +20,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/podium.js` | **Podium de fin de partie** (spectacle, confettis, sons de fête) : voir « Podium et fête de fin de partie » |
 | `js/titres-core.js`, `js/online/titres.js` | **Résumé de fin avec titres** de Slither.io, La conquête et Diep.io : `attribuerTitres` (logique pure) et `cartesTitres` (cartes posées avec le podium) : voir « Résumé de fin avec titres » |
 | `js/online/leger.js` | **Mode allégé automatique** des jeux .io (lot 3.3) : `surveillerImages()` passe le site en `html.lite` quand une partie tombe sous 30 images/s ; `creerMesure` (logique pure) : voir « Mode allégé des jeux .io » |
+| `js/online/tele-qualite.js` | **Netteté et fluidité de l'écran télé** des jeux en temps réel : réglage automatique, `ratioDessin(lite)` (résolution de tous leurs dessins), `rattraper` (vitesse du jeu), diagnostic : voir « Netteté et fluidité de la télé » |
 | `js/effets.js`, `js/effets-apercu.js`, `js/online/effets-annonce.js` | **Effets cosmétiques** de Slither.io et La conquête (lot 3.5) : `effets.js` (liste, seuils de déblocage, nettoyage, sans DOM), `effets-apercu.js` (petits dessins de l'onglet « Effets » de « Ton personnage »), `effets-annonce.js` (toast « Nouvel effet débloqué ») : voir « Effets cosmétiques » |
 | `js/nappe.js` | **Nappe de nuit / de Noël / d'Halloween** de Slither.io et La conquête (lot 3.6) : `VARIANTES`, `choisirVariante`, `lireVariante` : voir « Nappe de saison et de nuit » |
 | `js/online/ping.js` | **Ping discret** (lot 3.6) : `creerMesurePing`, `niveauPing`, `texteMs`, `pingPlusLent` (logique pure) : voir « Ping discret » |
@@ -1079,6 +1080,22 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   hôte lent (changerait le jeu). **À confirmer sur un vrai vieux téléphone** (je ne peux pas le mesurer). Tests : `unit/leger.test.mjs` (mesure, faux DOM,
   `premierDuClassement`), `online/leger.test.cjs` (les 3 jeux à dpr 2 : 2× → 1× → 2× en pleine partie sans canvas vide ni erreur, porte d'essai dans le menu de
   Diep.io, jamais tout seul sans la porte).
+- **Netteté et fluidité de la télé** (22 décembre 2026, demande de l'utilisateur : « garantir aucun lag sur le mode tv et que l'image soit au moins
+  nette » ; zéro lag n'est **pas** garantissable : puissance de la télé, Wi-Fi, traitement d'image) : `js/online/tele-qualite.js`. Causes lues dans le
+  code : toute télé reconnue est en `html.lite`, donc dessinée à 1× (540 lignes si elle annonce 960 × 540 à 2×) ; et la télé fait tourner la partie,
+  avec un pas plafonné à 0,05 s : sous 20 images/s, **le jeu lui-même ralentissait**. **Réglage** (`reglerTele`, démarré par `createTvUi` juste avant
+  `tvMount` pour tout jeu qui a `frame`, arrêté par `setMode` ; rien à faire dans un nouveau jeu) : crans `CRANS` = tout → sans effets (`html.lite` posé
+  puis retiré) → 1080 → 900 → 720 lignes, jamais moins, jamais plus fin que `devicePixelRatio` ; télé reconnue = part de 1080 sans effets et n'y monte
+  pas plus haut. `creerRegulateur` (logique pure) : 2 s sous 42 images/s = un cran de moins, 8 s à 48 ou plus = un cran de mieux ; remontée ratée =
+  ce cran n'est plus essayé ; si descendre n'apporte pas 15 % d'images, retour à l'image nette et on n'y touche plus (`fige` : télé bloquée à 30 images/s).
+  Cran gardé d'une partie à l'autre (la visite). Seuils `SEUILS` **PROVISOIRES**. **Un dessin de jeu prend sa résolution par `ratioDessin(lite)`** et la compare
+  à chaque image (`!== dpr` → `resize`) ; hors télé, elle rend la règle d'avant. Les écrans télé n'appellent plus `surveillerImages` (téléphones : inchangé).
+  **Vitesse** : `rattraper(ecoule, avancer)` dans `Host.startFrames` (tous les hôtes, téléphones aussi) : le jeu avance du vrai temps, par tranches de
+  0,05 s, 0,25 s au plus par image, arrêt après 40 ms de calcul ; un trou de plus d'1 s = pause. **Diagnostic** : bouton 📊 de la barre de la télé ou
+  touche **D**, pendant ces jeux seulement (`.tv-diag` : verdict, images/s, résolution, écran annoncé, liaison et ping de chaque téléphone par
+  `liaisons()` de `room.js`). Rien ne se règle sous `navigator.webdriver`, sauf `window.__teleEssai`. **Non vérifié sur une vraie télé.** Une télé qui annonce
+  960 × 540 à **1×** reste floue : le navigateur ne donne pas plus de pixels (le diagnostic le montre). Tests : `unit/tele-qualite.test.mjs`,
+  `online/tele-qualite.test.cjs` (`tvSim({ dpr })`).
 - **Ping discret** (21 décembre 2026, plan jeux .io lot 3.6 ; décision de l'utilisateur : **petit texte toujours visible**, « 45 ms » vert / orange / rouge,
   l'hôte voit aussi son joueur le plus lent) : **aucun message de plus** sur le réseau. `Client` (`room.js`) envoie déjà un `ping` toutes les 4 s (et
   dans `check()`) : il devient `{ t: 'ping', i: n, r: dernierMs }` ; l'hôte répond `{ t: 'pong', i }` et range le `r` (nombre borné) du joueur

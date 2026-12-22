@@ -9,6 +9,7 @@
 import { CONFIG as C3D } from './radeau/config.js';
 import { couleurJauge } from './radeau/hippos.js';
 import { course, formes, etatObstacle, TAILLES, REGLAGES, avancee } from './radeaux-core.js';
+import { ratioDessin } from './online/tele-qualite.js';
 
 const K = C3D.couleurs;
 const HIPPOS = C3D.personnages.hippos;
@@ -276,7 +277,7 @@ export function createPiste(cv, { haut = 0 } = {}) {
   function resize() {
     const r = cv.getBoundingClientRect();
     if (!r.width || !r.height) return;
-    dpr = Math.min(document.documentElement.classList.contains('lite') ? 1 : 2, window.devicePixelRatio || 1);
+    dpr = ratioDessin(document.documentElement.classList.contains('lite'));
     W = r.width; H = r.height;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   }
@@ -644,7 +645,7 @@ export function createPiste(cv, { haut = 0 } = {}) {
 
   const COLS = [];
   function draw(w, info, dt) {
-    if (!W) resize();
+    if (!W || ratioDessin(info.lite) !== dpr) resize();
     if (!W || !w || !w.lanes) return;
     temps = w.t;
     // Les lignes montrées (celles reçues en bref ne le sont pas), une colonne chacune.

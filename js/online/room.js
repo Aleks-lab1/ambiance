@@ -24,6 +24,7 @@ import { isSilent, setSilent, hiddenOnlineWhenSilent } from '../silent.js';
 import { creerPerso, clePerso, chargerPieces, lirePerso, nettoyerPerso } from '../perso.js';
 import { creerPlace } from '../perso-place.js';
 import { nouvelOrdre } from '../balade.js';
+import { rattraper } from './tele-qualite.js';
 import { creerMenuDiep } from './diep.js';
 import { BOTS_DEFAUT } from '../diep-core.js';
 
@@ -728,9 +729,12 @@ class Host {
     const loop = (ts) => {
       if (this.dead || !this.room.game || !this.mod || !this.mod.frame) { this.raf = 0; return; }
       this.raf = requestAnimationFrame(loop);
-      const dt = Math.min(0.05, Math.max(0, (ts - last) / 1000));
+      const ecoule = (ts - last) / 1000, gs = this.gs;
       last = ts;
-      try { if (this.mod.frame(this.room, this.gs, dt, this.api)) this.broadcast(); } catch (e) { console.error(e); }
+      // Image en retard : le jeu avance de tout le temps passé (par tranches), il ne ralentit plus avec l'affichage.
+      try {
+        if (rattraper(ecoule, (dt) => (this.gs === gs && this.room.game ? this.mod.frame(this.room, gs, dt, this.api) : null))) this.broadcast();
+      } catch (e) { console.error(e); }
     };
     this.raf = requestAnimationFrame(loop);
   }
@@ -1503,6 +1507,12 @@ export function start(ctx) {
   // Comment les téléphones sont reliés : « direct » (WebRTC) ou « relais » (serveur public : plus de retard dans les jeux
   // en temps réel). Un joueur voit sa propre liaison ; l'hôte voit « relais ×n » dès que n joueurs passent par le relais.
   // Rien tant que personne n'est connecté. Détail par joueur dans le menu ⋯ (roomMenu).
+  /** Liaison de chaque téléphone, pour le diagnostic de la télé qui fait tourner la partie ; null si un téléphone est l'hôte. */
+  function liaisons() {
+    if (!isHost || !net || !net.modes) return null;
+    const m = net.modes(), p = net.pings();
+    return (room ? room.players : []).filter((j) => m[j.pid]).map((j) => ({ nom: j.name, mode: m[j.pid], ms: p[j.pid] || 0 }));
+  }
   function modesCo() {
     if (!net) return null;
     if (isHost) {
@@ -1571,7 +1581,7 @@ export function start(ctx) {
       room = r;
       if (!tvUi || !root.querySelector('.tv')) {
         if (tvUi) tvUi.destroy();
-        tvUi = createTvUi(root, { now: () => Date.now() + offset, joinUrl: tvJoinUrl, qr: drawQr, host: tvHostMode, leave });
+        tvUi = createTvUi(root, { now: () => Date.now() + offset, joinUrl: tvJoinUrl, qr: drawQr, host: tvHostMode, leave, liaisons });
       }
       tvUi.render(r);
       return;

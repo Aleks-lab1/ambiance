@@ -7,6 +7,7 @@ import { h, setText, seg } from '../ui.js';
 import { sfx, buzz } from '../sfx.js';
 import { addScore, activePids, endScreen, TV_PID, tvSay, tvStage } from './kit.js';
 import { drawGuy, drawAvatar, palette, tint, INK } from '../foule-art.js';
+import { ratioDessin } from './tele-qualite.js';
 
 /** Une couleur par joueur (16 au plus), dans l'ordre d'arrivée dans la partie. */
 export const COULEURS_COURSE = [
@@ -254,7 +255,7 @@ export const courseOnline = {
     function resize() {
       const r = cv.getBoundingClientRect();
       if (!r.width || !r.height) return;
-      dpr = Math.min(2, window.devicePixelRatio || 1);
+      dpr = ratioDessin(false);
       W = r.width; H = r.height;
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     }
@@ -263,7 +264,7 @@ export const courseOnline = {
     const palOf = (c) => { if (!pals.has(c)) pals.set(c, palette(ctx, COULEURS_COURSE[c % COULEURS_COURSE.length])); return pals.get(c); };
 
     function draw(dt) {
-      if (!W) resize();
+      if (!W || ratioDessin(false) !== dpr) resize();
       if (!W || !v || !v.world) return;
       const w = v.world, rs = w.runners, n = Math.max(1, rs.length);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

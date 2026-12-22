@@ -11,8 +11,8 @@ const path = require('path');
 const fs = require('fs');
 const { open } = require('./pw-helper.cjs');
 
-async function tvSim({ width = 1280, height = 720 } = {}) {
-  const { browser, page, errors } = await open('', { viewport: { width, height }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
+async function tvSim({ width = 1280, height = 720, dpr = 1 } = {}) {
+  const { browser, page, errors } = await open('', { viewport: { width, height }, isMobile: false, hasTouch: false, deviceScaleFactor: dpr });
   await page.waitForTimeout(400);
   const load = (modPath, exportName, settings = {}, n = 4) => page.evaluate(async ({ modPath, exportName, settings, n }) => {
     const old = window.__tv;

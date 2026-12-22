@@ -13,6 +13,10 @@ import { tvEnd, reactionTour } from './kit.js';
 import { loadCss } from '../css.js';
 import { creerPerso, clePerso, chargerPieces } from '../perso.js';
 import { creerPlace } from '../perso-place.js';
+import { reglerTele, verdict } from './tele-qualite.js';
+import { texteMs } from './ping.js';
+
+let diagOuvert = false; // diagnostic affiché : gardé d'une partie à l'autre
 
 /**
  * g : { now(), joinUrl(code), qr(el, url) }.
@@ -52,10 +56,56 @@ export function createTvUi(root, g) {
   const nameOf = (pid) => (room && room.players.find((p) => p.pid === pid)?.name) || '?';
   const tvCtx = { now: () => g.now(), nameOf, get room() { return room; }, tv: true };
 
+  // ---------- Netteté et fluidité des jeux en temps réel (js/online/tele-qualite.js), et diagnostic ----------
+  let reglage = null, diagT = 0;
+  const diagLignes = {};
+  const diag = h('div', { class: 'tv-diag', role: 'status' });
+  const diagBtn = h('button', { class: 'icon-btn tv-fs', 'aria-label': 'Diagnostic de l\'image', title: 'Diagnostic de l\'image (D)', 'aria-pressed': 'false', onclick: () => montrerDiag(!diagOuvert) }, '📊');
+  diagBtn.hidden = true;
+  tv.querySelector('.tv-head').insertBefore(diagBtn, fs);
+  function ligneDiag(cle, texte) {
+    const e = diagLignes[cle] || (diagLignes[cle] = h('div', { class: 'tv-diag-' + cle }));
+    if (e.textContent !== texte) e.textContent = texte;
+    e.hidden = !texte;
+    return e;
+  }
+  function peindreDiag() {
+    if (!reglage) return;
+    const e = reglage.etat(), tel = g.liaisons ? g.liaisons() : null;
+    const els = [
+      ligneDiag('mot', verdict(e.ips, tel || [])),
+      ligneDiag('ips', `${e.ips || '…'} images par seconde`),
+      ligneDiag('net', `Image ${e.largeur} × ${e.hauteur}, effets ${e.effets ? 'complets' : 'réduits'}`),
+      ligneDiag('ecran', `Écran annoncé : ${e.ecran} (×${Math.round(e.dpr * 100) / 100})`),
+      ligneDiag('tel', tel ? tel.map((p) => `${p.nom} : ${p.mode}${p.ms ? ' · ' + texteMs(p.ms) : ''}`).join('\n') : 'Un téléphone fait tourner la partie'),
+    ];
+    if (!diag.childElementCount) diag.append(...els);
+  }
+  function montrerDiag(oui) {
+    diagOuvert = oui;
+    diagBtn.setAttribute('aria-pressed', String(oui));
+    clearInterval(diagT);
+    if (oui && reglage) { peindreDiag(); tv.append(diag); diagT = setInterval(peindreDiag, 1000); } else diag.remove();
+  }
+  function demarrerReglage() {
+    if (reglage) return;
+    reglage = reglerTele();
+    diagBtn.hidden = false;
+    montrerDiag(diagOuvert);
+  }
+  function arreterReglage() {
+    if (!reglage) return;
+    reglage.destroy(); reglage = null;
+    clearInterval(diagT); diag.remove(); diagBtn.hidden = true;
+  }
+  const surTouche = (e) => { if (reglage && e.code === 'KeyD' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) montrerDiag(!diagOuvert); };
+  document.addEventListener('keydown', surTouche);
+
   function setMode(m, type = null) {
     if (mode === m && gameType === type) return false;
     if (gameView && gameView.destroy) { try { gameView.destroy(); } catch (e) { console.error(e); } }
     gameView = null; lobby = null; generic = null;
+    arreterReglage();
     mode = m; gameType = type;
     stage.replaceChildren();
     stage.className = 'tv-stage tv-' + m;
@@ -212,6 +262,7 @@ export function createTvUi(root, g) {
         if (setMode('special', mod.id) || !gameView) {
           const [c1, c2] = gameColors(mod.id, mod.colors || ['#ff4d8d', '#7c5cff']);
           stage.style.setProperty('--g1', c1); stage.style.setProperty('--g2', c2);
+          if (mod.frame) demarrerReglage(); // avant le montage : les dessins lisent leur résolution tout de suite
           gameView = mod.tvMount(stage, tvCtx);
           sfx.go();
           while (pending.length && gameView.onDraw) gameView.onDraw(pending.shift());
@@ -231,6 +282,7 @@ export function createTvUi(root, g) {
     },
     destroy() {
       setMode(null);
+      document.removeEventListener('keydown', surTouche);
       document.body.classList.remove('tv-mode');
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     },

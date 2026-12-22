@@ -5,6 +5,7 @@
 // poupées de chiffon. Rien ici ne touche l'état de la partie : on ne fait que le lire.
 // Ce module ne crée rien au chargement (scripts/gen-images.mjs importe SHAPE_D et EYE_D dans Node).
 import { W, H, FOUNTAINS, SPEED, PUSH_TIME } from './foule-core.js';
+import { ratioDessin } from './online/tele-qualite.js';
 
 export const SHAPE_D = {
   head: 'M 27 23.5 A 23 22 0 1 0 73 23.5 A 23 22 0 1 0 27 23.5 Z',
@@ -234,7 +235,7 @@ export function createScene(cv, { sound = {} } = {}) {
   function resize() {
     const r = cv.getBoundingClientRect();
     if (!r.width || !r.height) return;
-    dpr = Math.min(2, window.devicePixelRatio || 1);
+    dpr = ratioDessin(false);
     cw = r.width; chh = r.height;
     cv.width = Math.round(cw * dpr); cv.height = Math.round(chh * dpr);
     vs = Math.min(cw / VIEW.w, chh / VIEW.h); ox = (cw - VIEW.w * vs) / 2 - VIEW.x * vs; oy = (chh - VIEW.h * vs) / 2 - VIEW.y * vs;
@@ -329,7 +330,7 @@ export function createScene(cv, { sound = {} } = {}) {
   }
 
   function draw(w, { color = 0, reveal = null, dt = 0.016 } = {}) {
-    if (!cw) resize();
+    if (!cw || ratioDessin(false) !== dpr) resize();
     if (!cw) return;
     if (w !== world) { world = w; anim = []; }
     if (palIdx !== color) { palIdx = color; pal = palette(ctx, color); }
