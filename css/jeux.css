@@ -1309,12 +1309,12 @@ canvas.confetti.out { opacity: 0; }
   .pl-fenetre { left: 5%; height: 60%; bottom: 20%; } .pl-horloge { right: 7%; height: 44%; top: 26%; } .pl-portrait { display: none; }
 }
 /* Ce que chacun demande : une bulle au-dessus de sa tête (le chef : le jeu choisi). */
-.pl-bulle { position: absolute; left: 0; bottom: calc(var(--pl-t) * 218 / 186 + 9px); transform-origin: 50% 100%; translate: -50% 0; animation: pl-bulle .38s cubic-bezier(.2, 1.3, .4, 1) backwards; }
-.pl-bulle button { position: relative; display: block; width: clamp(48px, calc(var(--pl-t) * .66), 104px); aspect-ratio: 1.2; padding: 4px; border-radius: 16px; background: #fff; box-shadow: 0 3px 0 rgba(38, 17, 79, .22); }
-.pl-bulle button::after { content: ''; position: absolute; left: 50%; bottom: -6px; width: 14px; height: 14px; margin-left: -7px; border-radius: 0 0 4px; background: #fff; transform: rotate(45deg); box-shadow: 2px 2px 0 rgba(38, 17, 79, .18); z-index: -1; }
+.pl-bulle { position: absolute; left: 0; bottom: calc(var(--pl-t) * 218 / 186 + 9px); transform: translateX(-50%); transform-origin: 50% 100%; animation: pl-bulle .38s cubic-bezier(.2, 1.3, .4, 1) backwards; }
+.pl-bulle > * { position: relative; display: block; width: clamp(48px, calc(var(--pl-t) * .66), 104px); aspect-ratio: 1.2; padding: 4px; border-radius: 16px; background: #fff; box-shadow: 0 3px 0 rgba(38, 17, 79, .22); }
+.pl-bulle > *::after { content: ''; position: absolute; left: 50%; bottom: -6px; width: 14px; height: 14px; margin-left: -7px; border-radius: 0 0 4px; background: #fff; transform: rotate(45deg); box-shadow: 2px 2px 0 rgba(38, 17, 79, .18); z-index: -1; }
 .pl-bulle .nv-vit { height: 100%; border-radius: 12px; }
 .pl-j.off .pl-bulle { display: none; }
-@keyframes pl-bulle { from { transform: scale(0); } }
+@keyframes pl-bulle { from { transform: translateX(-50%) scale(0); } }
 /* Le code du salon, suspendu au plafond. */
 .sal .sal-enseigne { position: absolute; z-index: 3; left: 50%; top: 18px; translate: -50% 0; transform-origin: 50% -18px; display: flex; align-items: center; gap: 14px; padding: 7px 16px 8px; border-radius: 18px; background: #fff; box-shadow: 0 4px 0 rgba(38, 17, 79, .22); animation: sal-balance 1.5s ease-out; }
 .sal-enseigne::before, .sal-enseigne::after { content: ''; position: absolute; top: -18px; height: 18px; width: 3px; background: #26114f; }

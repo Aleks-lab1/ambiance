@@ -27,26 +27,58 @@ body.tv-mode .screen > .conn-banner { position: fixed; top: 12px; left: 50%; tra
 .tv-row .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tv-row .sc { font-variant-numeric: tabular-nums; font-size: 1.1em; }
 .tv-row .gain { color: var(--ok); font-size: .85em; animation: pop .6s ease; }
-/* Salon : on invite à rejoindre */
-.tv-invite { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2em; align-items: center; border-radius: 1.5em; padding: 1.8em 2em; color: #fff; background: linear-gradient(135deg, var(--ob1, #2a7bff), var(--ob2, #7c5cff) 55%, var(--ob3, #ff4d8d)); box-shadow: var(--shadow); }
-.tv-invite h1 { font-size: 2.6em; }
-.tv-invite p { font-size: 1.15em; margin: .5em 0 .3em; opacity: .95; }
-.tv-bigcode { font-size: 5.5em; font-weight: 900; letter-spacing: .16em; line-height: 1; }
-.tv-bigqr { width: 12em; height: 12em; padding: .5em; border-radius: 1em; }
-.tv-next { display: flex; gap: .7em; align-items: baseline; justify-content: center; flex-wrap: wrap; font-size: 1.35em; }
-/* Le salon : la pièce où se promènent les personnages (js/perso-place.js, styles de base dans jeux.css), en grand. */
-.tv-stage.tv-lobby .tv-invite { padding: 1.1em 1.8em; gap: 1.5em; }
-.tv-stage.tv-lobby .tv-invite h1 { font-size: 2.1em; }
-.tv-stage.tv-lobby .tv-invite p { font-size: 1em; }
-.tv-stage.tv-lobby .tv-bigcode { font-size: 4em; }
-.tv-stage.tv-lobby .tv-bigqr { width: 8.6em; height: 8.6em; }
-.tv-bubbles.pl { --pl-t: 7.4em; --pl-mur: 30%; flex: 1 1 0px; height: auto; min-height: 15em; border-radius: 1.3em; }
-.tv-bubbles.pl:is([data-n="7"], [data-n="8"], [data-n="9"], [data-n="10"]) { --pl-t: 6em; }
-.tv-bubbles.pl:is([data-n="11"], [data-n="12"], [data-n="13"], [data-n="14"], [data-n="15"], [data-n="16"]) { --pl-t: 4.8em; }
+/* ---- Le salon : même monde que l'accueil (jaune : la télé a créé le salon, menthe : salon créé par un téléphone) ----
+   La pièce des personnages prend tout l'écran ; pas de classement (tout le monde est dans la pièce). Pas d'unités cq… ni
+   de :has() ici : vieilles télés. */
+.tv.salon { --encre: #26114f; --c: #ffc933; gap: .7em; padding: .8em 1.2em 1.1em; background: var(--c); color: var(--encre); font-family: 'Fredoka', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif; font-weight: 600; }
+.tv.salon[data-m=online] { --c: #2fd4b6; }
+.tv.salon .logo { font: inherit; font-weight: 700; font-size: 2em; line-height: 1.2; background: none; color: inherit; }
+.tv.salon .tv-title { text-align: right; font-weight: 700; font-size: 1.5em; }
+.tv.salon :is(.tv-join, .tv-side) { display: none; }
+.tv.salon .tv-fs { width: 2.5em; height: 2.5em; border-radius: 50%; background: rgba(255, 255, 255, .55); color: inherit; }
+.tv.salon .tv-main { grid-template-columns: minmax(0, 1fr); }
+.tv.salon .tv-stage { gap: 1em; }
+.tv-piece { position: relative; flex: 1 1 0px; min-height: 0; border-radius: 1.8em; box-shadow: 0 .4em 0 rgba(38, 17, 79, .18); }
+.tv-bubbles.pl { --pl-t: min(17vh, 11vw); --pl-mur: 42%; height: 100%; border-radius: 1.8em; box-shadow: none; }
+.tv-bubbles.pl:is([data-n="7"], [data-n="8"], [data-n="9"], [data-n="10"]) { --pl-t: min(14vh, 9vw); }
+.tv-bubbles.pl:is([data-n="11"], [data-n="12"], [data-n="13"], [data-n="14"], [data-n="15"], [data-n="16"]) { --pl-t: min(11.5vh, 7vw); }
 .tv-bubbles .pl-nom { top: .2em; }
-.tv-bubbles .pl-nom .pb-txt { font-size: 1.05em; padding: .1em .7em; max-width: 9em; }
-.tv-bubbles:not([data-n="1"], [data-n="2"], [data-n="3"], [data-n="4"], [data-n="5"], [data-n="6"]) .pl-nom .pb-txt { font-size: .9em; padding: 0 .5em; }
-.tv-bubbles .pl-portrait { border-width: .2em; }
+.tv-bubbles .pl-nom .pb-txt { font-weight: 700; font-size: 1.15em; padding: .1em .7em; max-width: 9em; }
+.tv-bubbles:not([data-n="1"], [data-n="2"], [data-n="3"], [data-n="4"], [data-n="5"], [data-n="6"]) .pl-nom .pb-txt { font-size: 1em; padding: 0 .55em; }
+.tv-bubbles .pl-portrait { right: 20%; border-width: .2em; }
+/* L'enseigne suspendue : QR code et code, lisibles depuis le canapé. */
+.tv-enseigne { position: absolute; z-index: 3; left: 50%; top: 1em; display: flex; align-items: center; gap: 1.3em; padding: .75em 1.7em .75em .75em; border-radius: 1.5em; background: #fff; box-shadow: 0 .3em 0 rgba(38, 17, 79, .22); transform: translateX(-50%); transform-origin: 50% -1em; animation: tv-balance 1.7s ease-out; }
+.tv-enseigne::before, .tv-enseigne::after { content: ''; position: absolute; top: -1em; height: 1em; width: .22em; background: #26114f; }
+.tv-enseigne::before { left: 18%; } .tv-enseigne::after { right: 18%; }
+@keyframes tv-balance { 0% { transform: translateX(-50%) rotate(-5deg); } 30% { transform: translateX(-50%) rotate(3.2deg); } 58% { transform: translateX(-50%) rotate(-1.7deg); } 80% { transform: translateX(-50%) rotate(.7deg); } 100% { transform: translateX(-50%); } }
+.tv.salon .tv-bigqr { width: min(27vh, 13em); height: min(27vh, 13em); padding: 0; }
+.tv-ens-txt { text-align: center; }
+.tv-ens-txt p { margin: 0; font-size: 1.25em; line-height: 1.25; }
+.tv-ens-txt p b { font-weight: 700; }
+.tv.salon .tv-bigcode { font: 700 min(12.5vh, 6em)/1.1 'Fredoka', ui-rounded, system-ui, sans-serif; letter-spacing: .06em; }
+.peuple .tv-enseigne { padding: .55em 1.3em .55em .55em; gap: 1em; border-radius: 1.2em; }
+.tv.salon .peuple .tv-bigqr { width: min(20vh, 10.5em); height: min(20vh, 10.5em); }
+.tv.salon .peuple .tv-bigcode { font-size: min(9vh, 4.4em); } .peuple .tv-ens-txt p { font-size: 1.05em; }
+.tv-muet { margin-left: .8em; padding: .25em .8em; font-size: .85em; border-radius: 99px; background: #26114f; color: #fff; }
+/* En bas : le prochain jeu, puis les votes en cartes. */
+.tv-bas { flex: none; display: flex; align-items: stretch; gap: 1em; min-height: 6.4em; padding-bottom: .3em; }
+.tv-next { flex: 1; min-width: 0; display: flex; align-items: center; gap: 1em; padding: .5em 1.4em .5em .5em; border-radius: 1.5em; background: #fff; box-shadow: 0 .3em 0 rgba(38, 17, 79, .2); }
+.tv-next > .nv-vit { flex: none; width: 7.4em; height: 5.4em; border-radius: 1.15em; }
+.tv-next-txt { min-width: 0; display: grid; line-height: 1.2; }
+.tv-next-txt:first-child { padding-left: 1.2em; }
+.tv-next-txt b { font-weight: 700; font-size: 1.9em; }
+.tv-next-txt small { font-size: 1.1em; color: #26114fcc; }
+.tv-votes { flex: none; display: flex; gap: .8em; max-width: 62%; }
+.tv-votes:empty { display: none; }
+.tv-vote { position: relative; width: 8em; display: flex; flex-direction: column; padding: .35em .35em 0; border-radius: 1.3em; background: #fff; box-shadow: 0 .3em 0 rgba(38, 17, 79, .2); animation: pop .4s ease; }
+.tv-vote .nv-vit { flex: 1 1 3.6em; border-radius: 1em; }
+.tv-vote .nm { padding: .3em .35em .35em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv-vote .nb { position: absolute; z-index: 1; right: -.35em; top: -.4em; min-width: 1.75em; height: 1.75em; display: grid; place-items: center; border-radius: 99px; background: #e8483b; color: #fff; font-size: 1.15em; font-weight: 700; animation: pop .4s ease; }
+@media (max-width: 820px), (orientation: portrait) {
+  .tv.salon .tv-bas { flex-wrap: wrap; } .tv.salon .tv-next { flex: 1 1 100%; } .tv.salon .tv-votes { max-width: 100%; }
+  .tv.salon .tv-bigqr { width: min(27vh, 30vw); height: min(27vh, 30vw); } .tv.salon .tv-bigcode { font-size: min(12.5vh, 14vw); } .tv-enseigne { width: max-content; max-width: 92%; }
+}
+@media (prefers-reduced-motion: reduce) { .tv-enseigne, .tv-vote, .tv-vote .nb { animation: none; } }
 /* Écran commun */
 .tv-generic { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: .5em; }
 .tv-hero { font-size: 6.5em; line-height: 1; animation: pop .6s ease; }
@@ -127,7 +159,6 @@ body.tv-mode .screen > .conn-banner { position: fixed; top: 12px; left: 50%; tra
 @media (max-width: 820px), (orientation: portrait) {
   .tv { height: auto; min-height: 100dvh; overflow: visible; font-size: 15px; }
   .tv-main, .tv-draw { grid-template-columns: 1fr; }
-  .tv-invite { grid-template-columns: 1fr; justify-items: center; text-align: center; }
   .tv-bigcode { font-size: 3.6em; }
   .tv-bigqr { width: 10em; height: 10em; }
   .tv-head .logo { display: none; }
@@ -135,12 +166,6 @@ body.tv-mode .screen > .conn-banner { position: fixed; top: 12px; left: 50%; tra
   .tv-split, .tv-split.wide-l { grid-template-columns: 1fr; }
 }
 body.tv-mode #toasts { top: auto; bottom: 24px; font-size: clamp(15px, 1.2vw, 26px); }
-.tv-votes { display: flex; flex-direction: column; gap: .45em; width: min(100%, 34em); margin: 0 auto; }
-.tv-votes .section-title { font-size: .9em; text-align: center; }
-.tv-vote { display: grid; grid-template-columns: minmax(0, 11em) 1fr auto; align-items: center; gap: .7em; font-weight: 800; font-size: 1.2em; }
-.tv-vote .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tv-vote .bar { height: .7em; border-radius: 999px; background: rgba(255, 255, 255, .15); overflow: hidden; }
-.tv-vote .bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--ok), #7cf0c8); transition: width .5s ease; }
 
 /* ---------- Écrans télé des jeux : outils communs (kit.js : tvTurn, tvSplit, tvBars, tvSay) ---------- */
 .tv-stage > .tv-fill { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1em; justify-content: center; }

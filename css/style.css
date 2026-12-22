@@ -345,6 +345,7 @@ html.nv-actif:has(.nv), html.nv-actif:has(.nv) body { overflow: hidden; overscro
 /* Le dessin du jeu, seul, centré et en grand (sa place dans l'image : js/cadres.js), à toutes les tailles de carte. */
 .nv-vit { display: block; overflow: hidden; container-type: size; background: linear-gradient(150deg, var(--a), var(--b)); position: relative; }
 .nv-vit img { --z: min(82cqw / var(--w, 540), 82cqh / var(--h, 360)); position: absolute; width: calc(var(--z) * 540); height: calc(var(--z) * 360); max-width: none; left: calc(50cqw - var(--z) * (var(--x, 0) + var(--w, 540) / 2)); top: calc(50cqh - var(--z) * (var(--y, 0) + var(--h, 360) / 2)); -webkit-user-drag: none; pointer-events: none; }
+@supports not (width: 1cqw) { .nv-vit img { left: 0; top: 0; width: 100%; height: 100%; object-fit: contain; } } /* vieilles télés */
 .nv-sans-image { position: absolute; inset: 0; display: grid; place-items: center; font-size: 60px; color: #fff; }
 /* Première carte d'Online : créer le salon tout de suite */
 .nv-salon-in { height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 20px; text-align: center; }

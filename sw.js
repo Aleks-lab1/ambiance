@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '55ff2bb3cc';
+const VERSION = 'bcc98ceaa6';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-36f89d7025';
@@ -10,10 +10,10 @@ const GRAND_CACHE = 'ambiance-grand-3678383645';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
   "./": "504c3e63d3234798",
-  "./css/jeux.css": "e2361cce07af48f4",
+  "./css/jeux.css": "f97da7c6c3dc8e97",
   "./css/radeau.css": "9ff8bdfc62d6ded8",
-  "./css/style.css": "033be1998fb0a82b",
-  "./css/tele.css": "42a8a160707e1368",
+  "./css/style.css": "47b3734135b253f2",
+  "./css/tele.css": "d375e4e935b6b751",
   "./fonts/OFL.txt": "9bbd4f5f107895d5",
   "./fonts/fredoka-600.woff2": "b62f2898de150f01",
   "./fonts/fredoka-700.woff2": "ee61b48acab42fcf",
@@ -160,7 +160,7 @@ const ASSETS = {
   "./js/online/titres.js": "2087975fe8894d33",
   "./js/online/tour.js": "813821d4775c0b99",
   "./js/online/turn.js": "494050c75afdd455",
-  "./js/online/tv.js": "1e3f67732d3329f8",
+  "./js/online/tv.js": "328b00b0b5106c22",
   "./js/online/unisson.js": "d052c95a0ae9d30e",
   "./js/online/vote.js": "087e1a934c7a145c",
   "./js/perso-choix.js": "b942176a544d741b",

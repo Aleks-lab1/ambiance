@@ -174,6 +174,11 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   lancement ; leur barre dit leur vote et le choix du chef (`.pick-info`). **Retirer un joueur** : menu ⋯ du chef (`roomMenu`).
 - **Règle d'or** : cartes, puces, barre et bulles sont gardées d'un `update` à l'autre ; `updatePicker` ne refait que ce qui a changé
   (`enviesCle`, `barCle`, `paintTile`, `paintVotes`).
+- **Sur la télé** (`renderLobby` de `tv.js`, même jour, demande de l'utilisateur) : même monde (`.tv.salon`, jaune, ou menthe pour un salon créé par
+  un téléphone : `data-m`). La pièce prend tout l'écran, **sans classement à droite** (caché : tout le monde est dans la pièce) ; enseigne
+  suspendue avec le QR code et le code (`.tv-enseigne`, `.tv-bigcode`, `.tv-bigqr` ; plus petite dès qu'un joueur est là, `.peuple`), bulles des
+  jeux demandés, en bas le prochain jeu (`.tv-next`) et les 4 jeux les plus votés en cartes avec leur nombre (`.tv-vote`), « n joueurs » et
+  « Sans parler » en haut. Rien n'y dépend de `:has()` ni des unités `cq…` (vieilles télés ; `@supports` de repli pour `.nv-vit img`).
 - `g.isHost` (dans `mount` des jeux) = **est le chef** (`room.host === me.pid`), pas « cet appareil fait tourner la partie ».
 
 ## Accueil : images des jeux (style « autocollant »)

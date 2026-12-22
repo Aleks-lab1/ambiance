@@ -6,7 +6,9 @@
 import { h, setText } from '../ui.js';
 import { sfx } from '../sfx.js';
 import { gameColors } from '../themes.js';
-import { onlineGame } from './catalogue.js';
+import { vitre, couleursCarte } from '../carte-jeu.js';
+import { gameById } from '../games/index.js';
+import { onlineGame, localIdOf } from './catalogue.js';
 import { tvEnd, reactionTour } from './kit.js';
 import { loadCss } from '../css.js';
 import { creerPerso, clePerso, chargerPieces } from '../perso.js';
@@ -28,11 +30,12 @@ export function createTvUi(root, g) {
   const sideTitle = h('div', { class: 'section-title' });
   const board = h('div', { class: 'tv-board' });
   const stage = h('div', { class: 'tv-stage' });
-  root.replaceChildren(h('div', { class: 'tv' },
+  const tv = h('div', { class: 'tv' },
     h('header', { class: 'tv-head' },
       h('div', { class: 'logo' }, 'Ambiance'), title,
       h('div', { class: 'tv-join' }, h('div', { class: 'tv-join-txt' }, h('span', null, 'Pour jouer'), code), qr), fs, quit),
-    h('div', { class: 'tv-main' }, stage, h('aside', { class: 'tv-side' }, sideTitle, board))));
+    h('div', { class: 'tv-main' }, stage, h('aside', { class: 'tv-side' }, sideTitle, board)));
+  root.replaceChildren(tv);
 
   let room = null;
   let qrFor = null;
@@ -56,51 +59,70 @@ export function createTvUi(root, g) {
     mode = m; gameType = type;
     stage.replaceChildren();
     stage.className = 'tv-stage tv-' + m;
+    tv.classList.toggle('salon', m === 'lobby'); // le salon : couleurs de l'accueil, la pièce prend tout l'écran
     return true;
   }
 
-  // ---------- Salon : on invite à rejoindre ----------
+  // ---------- Salon ----------
+  // La pièce où se promènent les personnages (js/perso-place.js : mêmes endroits au même moment que sur les téléphones)
+  // prend tout l'écran ; le code et le QR code y sont suspendus au plafond, le jeu que chacun demande est au-dessus de sa
+  // tête ; en bas, le prochain jeu et les votes. Tout est gardé d'une mise à jour à l'autre.
+  const carteDe = (gm) => gameById(localIdOf(gm.id)) || { id: gm.id, emoji: gm.emoji, colors: gm.colors || ['#7c5cff', '#ff4d8d'] };
+  const imageDe = (gm) => { const m = carteDe(gm), v = h('span', { class: 'nv-vit', style: couleursCarte(m) }, vitre(m)); v.firstChild.loading = 'eager'; return v; };
   function renderLobby() {
     if (setMode('lobby') || !lobby) {
       const bigQr = h('div', { class: 'tv-bigqr' });
-      const url = g.joinUrl(room.code);
-      g.qr(bigQr, url);
-      // Joueurs : la pièce où se promènent leurs personnages (js/perso-place.js), comme sur les téléphones (mêmes
-      // endroits au même moment), gardée d'une mise à jour à l'autre.
+      g.qr(bigQr, g.joinUrl(room.code));
       const bande = creerPlace({ classe: 'tv-bubbles', classeCase: 'tv-bubble', now: g.now });
-      lobby = { bande, players: bande.el, next: h('div', { class: 'tv-next' }), votes: h('div', { class: 'tv-votes' }) };
+      lobby = { bande, next: h('div', { class: 'tv-next' }), nextCle: null, votes: h('div', { class: 'tv-votes' }), lignes: new Map() };
       stage.append(
-        h('div', { class: 'tv-invite' },
-          h('div', { class: 'col' },
-            h('h1', null, 'Rejoignez la partie !'),
-            h('p', null, '📱 Scannez le QR code avec l\'appareil photo, ou ouvrez ', h('b', null, shortUrl()), ' → Online → Rejoindre le salon, et tapez le code :'),
-            h('div', { class: 'tv-bigcode' }, room.code)),
-          bigQr),
-        lobby.next, lobby.players, lobby.votes);
+        h('div', { class: 'tv-piece' }, bande.el,
+          h('div', { class: 'tv-enseigne' }, bigQr,
+            h('div', { class: 'tv-ens-txt' },
+              h('p', null, 'Scannez pour jouer'),
+              h('div', { class: 'tv-bigcode room-code' }, [...room.code].map((l) => h('span', null, l))),
+              h('p', null, 'ou tapez ce code sur ', h('b', null, shortUrl()))))),
+        h('div', { class: 'tv-bas' }, lobby.next, lobby.votes));
     }
+    tv.dataset.m = room.tvHost ? 'tv' : 'online';
     const pl = room.players;
-    lobby.bande.maj({ balade: room.balade, sauts: room.sauts, joueurs: pl.map((p) => ({
-      pid: p.pid, perso: p.perso, off: !p.on,
-      cle: p.name + '|' + (p.pid === room.host),
-      libelle: () => [h('span', { class: 'pb-txt' }, (p.pid === room.host ? '👑 ' : '') + p.name)],
-    })) });
+    const votes = room.votes || {};
+    lobby.bande.maj({ balade: room.balade, sauts: room.sauts, joueurs: pl.map((p) => {
+      const chefLa = p.pid === room.host;
+      const demande = p.on && onlineGame(chefLa ? room.pick || votes[p.pid] : votes[p.pid]);
+      return {
+        pid: p.pid, perso: p.perso, off: !p.on,
+        cle: p.name + '|' + chefLa,
+        libelle: () => [h('span', { class: 'pb-txt' }, (chefLa ? '👑 ' : '') + p.name)],
+        bulle: demande ? { cle: demande.id, el: () => h('div', { class: 'pl-bulle-in' }, imageDe(demande)) } : null,
+      };
+    }) });
+    stage.classList.toggle('peuple', pl.length > 0); // l'enseigne laisse de la place dès qu'il y a du monde
     const next = room.pick && onlineGame(room.pick);
     const chef = pl.find((p) => p.pid === room.host);
-    lobby.next.replaceChildren(...(next
-      ? [h('span', { class: 'muted' }, 'Prochain jeu'), h('b', null, `${next.emoji} ${next.name}`), h('span', { class: 'muted' }, next.short || '')]
-      : chef ? [h('span', null, `👑 ${chef.name} choisit le jeu, les autres votent sur leur téléphone`)]
-        : [h('span', { class: 'muted' }, '👑 Le premier joueur arrivé sera le chef : il choisira les jeux.')]),
-      room.silent ? h('span', { class: 'pill silent-pill' }, '🔕 Mode sans parler : tout se fait par écrit') : null);
-    // Votes des joueurs : barres qui grandissent.
+    const cle = next ? 'jeu:' + next.id : 'chef:' + (chef ? chef.name : '');
+    if (cle !== lobby.nextCle) {
+      lobby.nextCle = cle;
+      const texte = (petit, grand, sous) => h('span', { class: 'tv-next-txt' }, petit ? h('small', null, petit) : null, h('b', null, grand), sous ? h('small', null, sous) : null);
+      lobby.next.replaceChildren(...(next ? [imageDe(next), texte('Prochain jeu', next.name, next.short)]
+        : [chef ? texte(null, `👑 ${chef.name} choisit le jeu`, 'Les autres votent sur leur téléphone') : texte(null, 'La pièce attend ses joueurs', 'Le premier joueur arrivé sera le chef : il choisira les jeux.')]));
+    }
+    // Votes des joueurs, du jeu le plus demandé au moins demandé (les cartes gardent leur élément, le nombre saute).
     const counts = {};
-    for (const [pid, gid] of Object.entries(room.votes || {})) if (pl.some((p) => p.pid === pid && p.on)) counts[gid] = (counts[gid] || 0) + 1;
-    const ranked = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5);
-    const max = ranked.length ? ranked[0][1] : 1;
-    lobby.votes.replaceChildren(...(ranked.length ? [h('div', { class: 'section-title' }, '🗳️ Les votes'), ...ranked.map(([gid, n]) => {
-      const gm = onlineGame(gid);
-      return h('div', { class: 'tv-vote' }, h('span', { class: 'nm' }, gm ? `${gm.emoji} ${gm.name}` : gid),
-        h('span', { class: 'bar' }, h('span', { style: { width: Math.round((n / max) * 100) + '%' } })), h('b', null, String(n)));
-    })] : []));
+    for (const [pid, gid] of Object.entries(votes)) if (onlineGame(gid) && pl.some((p) => p.pid === pid && p.on)) counts[gid] = (counts[gid] || 0) + 1;
+    const ranked = Object.entries(counts).sort((x, y) => y[1] - x[1]).slice(0, 4);
+    for (const gid of lobby.lignes.keys()) if (!ranked.some(([id]) => id === gid)) lobby.lignes.delete(gid);
+    const cartes = ranked.map(([gid, n]) => {
+      let l = lobby.lignes.get(gid);
+      if (!l) {
+        const gm = onlineGame(gid), nb = h('b', { class: 'nb' });
+        l = { n: 0, nb, el: h('div', { class: 'tv-vote' }, imageDe(gm), nb, h('span', { class: 'nm' }, gm.name)) };
+        lobby.lignes.set(gid, l);
+      }
+      if (l.n !== n) { l.n = n; l.nb.replaceWith(l.nb = h('b', { class: 'nb', 'aria-label': `${n} vote${n > 1 ? 's' : ''}` }, String(n))); }
+      return l.el;
+    });
+    if (cartes.length !== lobby.votes.children.length || cartes.some((e, i) => lobby.votes.children[i] !== e)) lobby.votes.replaceChildren(...cartes);
   }
 
   // ---------- Écran commun (jeux sans écran télé spécial) ----------
@@ -184,7 +206,7 @@ export function createTvUi(root, g) {
         return;
       }
       const mod = r.game && onlineGame(r.game.type);
-      title.replaceChildren(...(mod ? [h('span', null, mod.emoji), ' ', mod.name] : [h('span', { class: 'muted' }, `${r.tvHost ? '📺 TV Mode · ' : ''}Salon ${r.code}`)]));
+      title.replaceChildren(...(mod ? [h('span', null, mod.emoji), ' ', mod.name] : r.players.length ? [`👥 ${r.players.length} joueur${r.players.length > 1 ? 's' : ''}`] : []), !mod && r.silent ? h('span', { class: 'tv-muet' }, '🔕 Sans parler') : '');
       if (!r.game || !mod) renderLobby();
       else if (r.game.special && mod.tvMount) {
         if (setMode('special', mod.id) || !gameView) {
