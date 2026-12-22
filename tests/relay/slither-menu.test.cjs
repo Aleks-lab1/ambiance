@@ -9,7 +9,7 @@ const { check, run } = require('../lib/check.cjs');
 
 const URL = 'https://app.test/';
 const W = (p, ms) => p.waitForTimeout(ms);
-const tuile = (p) => p.locator('.sal-jeux .pick-tile', { hasText: 'Slither.io' }).first();
+const tuile = (p) => p.locator('.sal-jeux .sal-carte', { hasText: 'Slither.io' }).first();
 
 run(async () => {
   const { browser, phone, errors } = await relayWorld();

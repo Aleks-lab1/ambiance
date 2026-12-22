@@ -239,29 +239,9 @@ html.drawing-full, html.drawing-full body { overflow: hidden; }
 .pl:is([data-n="7"], [data-n="8"], [data-n="9"], [data-n="10"]) { --pl-t: 54px; }
 .pl:is([data-n="11"], [data-n="12"], [data-n="13"], [data-n="14"], [data-n="15"], [data-n="16"]) { --pl-t: 46px; }
 .pl:not([data-n="1"], [data-n="2"], [data-n="3"], [data-n="4"], [data-n="5"], [data-n="6"]) .pl-nom .pb-txt { font-size: 10.5px; padding: 0 5px; }
-.pl-boite .pl-aide { margin: 2px 0 0; transition: opacity .4s; }
-.pl-boite .pl-aide.vu { opacity: .55; }
-/* Salon : jeux en ligne illustrés (même image que l'accueil), 3 par ligne ; le chef choisit, les autres votent. */
+/* Choix en grille (catégories de Sur le front). */
 .game-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 @media (min-width: 560px) { .game-pick { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.pick-tile {
-  position: relative; isolation: isolate; overflow: hidden; aspect-ratio: 3 / 2; border: 3px solid transparent; border-radius: 16px; padding: 0;
-  color: #fff; text-align: left; box-shadow: 0 3px 10px rgba(30, 10, 80, .16); transition: transform .1s ease, opacity .2s ease, border-color .2s ease;
-}
-.pick-tile:active { transform: scale(.95); }
-.pick-tile::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, rgba(20, 5, 40, .42)); pointer-events: none; }
-.pick-tile .tile-emo { font-size: 30px; }
-.pick-tile .nm { position: absolute; left: 7px; right: 6px; bottom: 5px; z-index: 1; font-weight: 900; font-size: 11.5px; line-height: 1.1; text-shadow: 0 1px 3px rgba(0, 0, 0, .5); }
-.pick-tile .badges { position: absolute; top: 5px; left: 5px; z-index: 1; }
-.pick-tile .badge { font-size: 9.5px; padding: 1px 6px; }
-.pick-tile.on { border-color: #fff; box-shadow: 0 0 0 3px var(--accent), 0 6px 16px rgba(30, 10, 80, .3); }
-.pick-tile.few { opacity: .55; }
-.pick-tile.few.on { opacity: 1; }
-.pick-info { color: var(--muted); font-size: 13.5px; font-weight: 700; }
-.lobby-bar { position: sticky; bottom: calc(var(--sb) + 10px); z-index: 5; display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 14px; border-radius: 18px; background: var(--bg2); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(20, 5, 50, .35); }
-.lobby-bar .lb-name { flex: 1; font-weight: 800; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lobby-bar .lb-name small { font-weight: 700; color: var(--warn); }
-.lobby-bar .btn { flex: none; padding-left: 14px; padding-right: 14px; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Boutons du chef collés en bas de l'écran (Quiz…) : « Question suivante » sans faire défiler */
 .host-dock { position: sticky; bottom: calc(var(--sb) + 10px); z-index: 5; padding: 8px; border-radius: 18px; background: var(--bg2); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(20, 5, 50, .25); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .host-dock:empty { display: none; }
@@ -1279,129 +1259,216 @@ canvas.confetti.out { opacity: 0; }
 .answers-list button.ans.on { border-color: var(--ok); box-shadow: 0 0 0 2px var(--ok) inset; }
 .answers-list .ans.win { border-color: var(--warn); background: linear-gradient(90deg, rgba(255, 176, 32, .2), var(--card)); }
 .qsj-yn .btn:last-child { grid-column: 1 / -1; }
-.silent-box:empty { display: none; }
 
-/* ---------- Jeux rangés par envie (js/rangees.js : écran Local et salon en ligne) ---------- */
-/* Rangées qu'on fait glisser de côté : la case suivante dépasse, pour montrer qu'il y en a d'autres. */
-.rg-rows { display: flex; flex-direction: column; gap: 18px; }
-.rg-rangee { display: flex; flex-direction: column; gap: 8px; }
-.rg-head { display: flex; align-items: center; gap: 10px; min-height: 26px; }
-.rg-head .section-title { margin-top: 0; }
-.rg-row { gap: 10px; scroll-snap-type: x mandatory; scroll-padding: 0 16px; padding-bottom: 6px; }
-.rg-row > .rg-t { flex: none; width: min(60vw, 250px); scroll-snap-align: start; }
-.rg-rangee.small .rg-row > .rg-t { width: min(42vw, 180px); }
-.rg-rangee.small .rg-t .name { font-size: 14px; }
-.rg-rangee.small .tile.rg-t .badges { display: none; }
-.tile.rg-t .name { font-size: clamp(14px, 4.4vw, 18px); }
-/* « Tout voir » à côté du titre d'une rangée : le groupe en grand. */
-.rg-voir {
-  display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px 3px 3px; border-radius: 999px; cursor: pointer;
-  border: 1px solid rgba(255, 255, 255, .3); background: rgba(255, 255, 255, .14); color: var(--text, #fff);
-  font: inherit; font-size: 12px; font-weight: 800; line-height: 1; white-space: nowrap; transition: background .15s, transform .15s;
-}
-.rg-voir:hover { background: rgba(255, 255, 255, .26); }
-.rg-voir:active { transform: scale(.95); }
-.rg-voir-n { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: rgba(255, 255, 255, .3); font-size: 11px; }
-.rg-voir-ch { display: grid; }
-@media (max-width: 360px) { .rg-voir-txt { display: none; } .rg-voir { padding-right: 6px; } }
-.rg-voir-ch svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
-/* Le groupe affiché en grand. */
-.rg-groupe-head { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-.rg-groupe-retour { margin-bottom: 2px; }
-.rg-groupe-titre { font-size: 24px; line-height: 1.15; }
-.rg-rows.rg-en-grand { gap: 14px; }
-::view-transition-group(rg-gtitre) { animation-duration: .38s; animation-timing-function: cubic-bezier(.2, .85, .25, 1); }
-::view-transition-group(*.rg-case) { animation-duration: .42s; animation-timing-function: cubic-bezier(.2, .85, .25, 1); }
+/* ---------- Jeux d'une envie : rangée qui défile de côté (js/rangees.js, salon en ligne) ---------- */
+.rg-row { gap: 12px; scroll-snap-type: x proximity; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .3s; }
-/* Flèches des rangées : seulement à la souris (au doigt, on fait glisser). Elles n'apparaissent que s'il reste des jeux de ce côté. */
-.rg-row-wrap { position: relative; }
+/* Flèches : seulement à la souris (au doigt, on fait glisser). Elles n'apparaissent que s'il reste des jeux de ce côté. */
+.rg-row-wrap { position: relative; min-width: 0; }
 .rg-arrow { display: none; }
 @media (hover: hover) and (pointer: fine) {
-  .rg-arrow {
-    display: flex; align-items: center; justify-content: center; position: absolute; top: 2px; bottom: 6px; z-index: 3;
-    width: 68px; padding: 0; border: 0; cursor: pointer; color: #fff; opacity: 0; pointer-events: none; transition: opacity .2s ease;
-  }
-  .rg-arrow.next { right: -16px; background: linear-gradient(to left, rgba(255, 255, 255, .32), rgba(255, 255, 255, 0)); }
-  .rg-arrow.prev { left: -16px; background: linear-gradient(to right, rgba(255, 255, 255, .32), rgba(255, 255, 255, 0)); }
-  .rg-row-wrap.can-next > .rg-arrow.next, .rg-row-wrap.can-prev > .rg-arrow.prev { opacity: .72; pointer-events: auto; }
-  .rg-row-wrap.can-next:hover > .rg-arrow.next, .rg-row-wrap.can-prev:hover > .rg-arrow.prev { opacity: 1; }
-  .rg-arrow-in {
-    display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%;
-    background: rgba(255, 255, 255, .28); border: 1.5px solid rgba(255, 255, 255, .7);
-    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 4px 14px rgba(40, 10, 80, .25);
-    transition: transform .18s ease, background .18s ease;
-  }
-  .rg-arrow:hover .rg-arrow-in { transform: scale(1.1); background: rgba(255, 255, 255, .45); }
-  .rg-arrow:active .rg-arrow-in { transform: scale(.94); }
-  .rg-arrow svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .3)); }
+  .rg-arrow { display: grid; place-items: center; position: absolute; top: 50%; z-index: 3; width: 54px; height: 54px; margin-top: -27px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; background: #fff; color: #26114f; box-shadow: 0 5px 0 rgba(38, 17, 79, .2); opacity: 0; pointer-events: none; transition: opacity .2s; }
+  .rg-arrow.next { right: 20px; } .rg-arrow.prev { left: 20px; }
+  .rg-row-wrap.can-next > .rg-arrow.next, .rg-row-wrap.can-prev > .rg-arrow.prev { opacity: 1; pointer-events: auto; }
+  .rg-arrow:active { transform: translateY(4px); box-shadow: 0 1px 0 rgba(38, 17, 79, .2); }
+  .rg-arrow svg { display: block; width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
   .rg-arrow.prev svg { transform: scaleX(-1); }
-  html.lite .rg-arrow-in { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(255, 255, 255, .5); }
 }
 
-/* ---------- Fiche d'un jeu dans le salon en ligne (js/rangees.js) ---------- */
-/* La fiche du jeu : la case touchée grandit et devient l'image du haut. */
-html.loc-lock, html.loc-lock body { overflow: hidden; }
-.loc-fiche {
-  position: fixed; inset: 0; z-index: 40; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
-  background: linear-gradient(172deg, var(--g1), var(--g2) 46%, color-mix(in srgb, var(--g2) 35%, var(--bg)) 78%, var(--bg));
-}
-.loc-fiche-in { max-width: 680px; margin: 0 auto; padding: calc(var(--st) + 12px) 16px calc(var(--sb) + 28px); display: flex; flex-direction: column; gap: 14px; }
-.loc-fiche-top { display: flex; align-items: center; gap: 10px; }
-.loc-fiche-top .icon-btn { background: rgba(0, 0, 0, .14); }
-.tile.loc-hero { width: 100%; border-radius: 26px; box-shadow: 0 14px 34px rgba(20, 5, 50, .3), inset 0 0 0 2px rgba(255, 255, 255, .25); }
-.tile.loc-hero .name { font-size: clamp(26px, 8vw, 36px); left: 18px; bottom: 14px; }
-.loc-fiche-body { gap: 14px; animation: locUp .42s cubic-bezier(.2, .85, .25, 1) .06s both; }
-.loc-pitch { font-size: 19px; font-weight: 700; line-height: 1.35; text-shadow: 0 1px 2px rgba(0, 0, 0, .18); }
-.loc-facts { display: flex; flex-wrap: wrap; gap: 8px; }
-.loc-fact { background: rgba(0, 0, 0, .16); border-radius: 999px; padding: 6px 12px; font-size: 14px; font-weight: 700; }
-.loc-play { background: #fff; color: #2a1a5e; box-shadow: 0 10px 26px rgba(20, 5, 50, .25); }
-.loc-fiche .btn-soft { background: rgba(0, 0, 0, .16); }
-.loc-fiche .panel { background: rgba(0, 0, 0, .14); border-color: rgba(255, 255, 255, .18); }
-.loc-fiche .rules p { color: rgba(255, 255, 255, .9); }
-.loc-fiche .section-title { color: rgba(255, 255, 255, .85); }
-@keyframes locUp { from { opacity: 0; transform: translateY(18px); } }
-/* Fiche sur un écran large et pas très haut (ordinateur) : l'image à gauche, le texte et « Jouer » à droite, sans
-   défiler pour trouver le bouton. */
-@media (min-width: 860px) and (orientation: landscape) {
-  .loc-fiche-in {
-    max-width: 1240px; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start;
-    column-gap: 32px; padding-left: 32px; padding-right: 32px;
-  }
-  .loc-fiche-top { grid-column: 1 / -1; }
-  .tile.loc-hero { grid-column: 1; justify-self: center; position: sticky; top: 12px; width: min(100%, calc((100dvh - 110px) * 1.5)); }
-  .tile.loc-hero .name { font-size: clamp(28px, 3vw, 44px); }
-  .loc-fiche-body { grid-column: 2; }
-}
+/* ---------- Salon en ligne (js/online/room.js) ----------
+   Même monde que l'accueil (js/accueil.js) : feuille de couleur (menthe en Online, jaune avec une télé), cartes blanches,
+   Fredoka, couleurs fixes (pas de thème). La pièce des personnages prend toute la place libre ; rien ne défile. */
+.screen.game-screen:has(.sal) { --encre: #26114f; max-width: none; height: 100vh; height: 100dvh; padding: var(--st) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px); gap: 0; overflow: hidden; background: var(--c); color: var(--encre); font-family: 'Fredoka', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif; font-weight: 600; }
+.screen.game-screen:has(.sal[data-m=online]), .loc-fiche[data-m=online] { --c: #2fd4b6; --t: #159a82; }
+.screen.game-screen:has(.sal[data-m=tv]), .loc-fiche[data-m=tv] { --c: #ffc933; --t: #d79a00; }
+.screen.game-screen:has(.sal) > .topbar { flex: none; min-height: 62px; padding: 0 14px; }
+.screen.game-screen:has(.sal) > .topbar h1 { font: inherit; font-weight: 700; font-size: 26px; line-height: 1.2; }
+.screen.game-screen:has(.sal) > .topbar h1 .code { font: inherit; letter-spacing: .06em; background: none; padding: 0; color: inherit; }
+.screen.game-screen:has(.sal) > .topbar .emo, .screen.game-screen:has(.sal[data-m=online]) > .topbar h1 .code { display: none; }
+.screen.game-screen:has(.sal) > .topbar .icon-btn { width: 46px; height: 46px; border-radius: 50%; background: rgba(255, 255, 255, .55); color: var(--encre); }
+.screen.game-screen:has(.sal) > .topbar :is(.pill, .mode-co) { background: rgba(255, 255, 255, .55); color: var(--encre); opacity: 1; border-color: transparent; }
+@media (max-width: 599px) { .screen.game-screen:has(.sal) > .topbar .mode-co { border: 2px solid #fff; } .screen.game-screen:has(.sal) > .topbar .mode-co[data-mode=direct] { background: #2fbf71; } .screen.game-screen:has(.sal) > .topbar .mode-co[data-mode=relais] { background: #f2a33a; } }
+.screen.game-screen:has(.sal) > .conn-banner { flex: none; margin: 0 14px 8px; }
+.col.grow:has(> .sal) { min-height: 0; }
+.sal { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.sal button { font: inherit; color: inherit; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+.sal :focus-visible, .loc-fiche :focus-visible { outline: 3px solid #26114f; outline-offset: 3px; }
+.sal svg:not(.ic, .perso) { display: block; }
 
-::view-transition-group(loc-hero) { animation-duration: .42s; animation-timing-function: cubic-bezier(.2, .85, .25, 1); }
-@media (prefers-reduced-motion: reduce) { .loc-fiche-body { animation: none !important; } }
+/* La pièce : la plus grande chose de l'écran. */
+.sal-piece { position: relative; flex: 1 1 0; min-width: 0; min-height: 0; margin: 0 12px; container-type: size; }
+.lobby-players.pl { height: 100%; border-radius: 30px; --pl-mur: 38%; box-shadow: none; }
+.sal-piece::after { content: ''; position: absolute; inset: 0; border-radius: 30px; box-shadow: 0 7px 0 rgba(38, 17, 79, .18); pointer-events: none; }
+.lobby-players .pl-joueurs { --pl-t: clamp(48px, min(27cqh, 23cqw), 210px); }
+.lobby-players:is([data-n="7"], [data-n="8"], [data-n="9"], [data-n="10"]) .pl-joueurs { --pl-t: clamp(46px, min(20cqh, 19cqw), 160px); }
+.lobby-players:is([data-n="11"], [data-n="12"], [data-n="13"], [data-n="14"], [data-n="15"], [data-n="16"]) .pl-joueurs { --pl-t: clamp(42px, min(17cqh, 16cqw), 130px); }
+.lobby-players .pl-nom .pb-txt { font-weight: 700; font-size: clamp(12.5px, 2.9cqh, 19px); }
+.lobby-players .pl-j.moi .pb-txt { background: #26114f; color: #fff; }
+.lobby-players .pl-nom .sal-av.sm { width: clamp(20px, 4cqh, 28px); height: clamp(20px, 4cqh, 28px); font-size: clamp(11px, 2.4cqh, 16px); }
+@container (max-width: 700px) {
+  .pl-fenetre { left: 5%; height: 60%; bottom: 20%; } .pl-horloge { right: 7%; height: 44%; top: 26%; } .pl-portrait { display: none; }
+}
+/* Ce que chacun demande : une bulle au-dessus de sa tête (le chef : le jeu choisi). */
+.pl-bulle { position: absolute; left: 0; bottom: calc(var(--pl-t) * 218 / 186 + 9px); transform-origin: 50% 100%; translate: -50% 0; animation: pl-bulle .38s cubic-bezier(.2, 1.3, .4, 1) backwards; }
+.pl-bulle button { position: relative; display: block; width: clamp(48px, calc(var(--pl-t) * .66), 104px); aspect-ratio: 1.2; padding: 4px; border-radius: 16px; background: #fff; box-shadow: 0 3px 0 rgba(38, 17, 79, .22); }
+.pl-bulle button::after { content: ''; position: absolute; left: 50%; bottom: -6px; width: 14px; height: 14px; margin-left: -7px; border-radius: 0 0 4px; background: #fff; transform: rotate(45deg); box-shadow: 2px 2px 0 rgba(38, 17, 79, .18); z-index: -1; }
+.pl-bulle .nv-vit { height: 100%; border-radius: 12px; }
+.pl-j.off .pl-bulle { display: none; }
+@keyframes pl-bulle { from { transform: scale(0); } }
+/* Le code du salon, suspendu au plafond. */
+.sal .sal-enseigne { position: absolute; z-index: 3; left: 50%; top: 18px; translate: -50% 0; transform-origin: 50% -18px; display: flex; align-items: center; gap: 14px; padding: 7px 16px 8px; border-radius: 18px; background: #fff; box-shadow: 0 4px 0 rgba(38, 17, 79, .22); animation: sal-balance 1.5s ease-out; }
+.sal-enseigne::before, .sal-enseigne::after { content: ''; position: absolute; top: -18px; height: 18px; width: 3px; background: #26114f; }
+.sal-enseigne::before { left: 22%; } .sal-enseigne::after { right: 22%; }
+.sal-enseigne:active { rotate: 2deg; }
+@keyframes sal-balance { 0% { transform: rotate(-7deg); } 30% { transform: rotate(4.5deg); } 58% { transform: rotate(-2.4deg); } 80% { transform: rotate(1deg); } 100% { transform: none; } }
+.sal-ens-txt { display: grid; justify-items: center; }
+.sal .room-code, .sal-code-grand { display: block; white-space: nowrap; font: 700 clamp(24px, 8.6cqh, 34px)/1.05 'Fredoka', ui-rounded, system-ui, sans-serif; letter-spacing: .07em; }
+.room-code span:nth-child(1), .sal-code-grand span:nth-child(1) { color: #e8483b; } .room-code span:nth-child(2), .sal-code-grand span:nth-child(2) { color: #0c8a74; }
+.room-code span:nth-child(3), .sal-code-grand span:nth-child(3) { color: #4d6bff; } .room-code span:nth-child(4), .sal-code-grand span:nth-child(4) { color: #9d5cff; }
+.sal-ens-inv { display: flex; align-items: center; gap: 5px; font-size: clamp(13px, 4cqh, 16px); line-height: 1.2; }
+.sal-ens-inv svg { width: 17px; height: 17px; }
+.qr.sal-qr { display: none; }
+/* En bas de la pièce : mon personnage, le mode sans parler ; l'aide s'efface après le premier toucher. */
+.sal-outils { position: absolute; z-index: 3; left: 10px; right: 10px; bottom: 10px; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; }
+.sal .sal-outil { pointer-events: auto; min-height: 44px; padding: 0 15px; display: inline-flex; align-items: center; gap: 6px; border-radius: 99px; background: #fff; color: #26114f; font-size: 15px; white-space: nowrap; box-shadow: 0 3px 0 rgba(38, 17, 79, .2); }
+.sal .sal-muet.on { background: #26114f; color: #fff; }
+.sal .sal-outil:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(38, 17, 79, .2); }
+.sal .pl-aide { position: absolute; z-index: 3; left: 50%; bottom: 64px; translate: -50% 0; width: max-content; max-width: calc(100% - 24px); margin: 0; padding: 7px 15px; border-radius: 16px; background: #26114f; color: #fff; font-size: 14px; line-height: 1.25; text-align: center; text-wrap: balance; pointer-events: none; transition: opacity .4s; }
+.sal .pl-aide.vu { opacity: 0; }
 
-/* ---------- Salon en ligne (js/online/room.js) : code replié, jeux par envie, pastilles des votes ---------- */
-.sal-code .room-code { line-height: 1.1; }
-.sal-code-band { display: flex; align-items: center; gap: 8px; }
-.sal-band { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; text-align: left; color: inherit; border: 1px solid var(--line); background: var(--card); border-radius: 18px; padding: 8px 10px; }
-.sal-band .room-code { font-size: 22px; letter-spacing: .14em; text-align: left; }
-@media (max-width: 360px) { .sal-band .chip { display: none; } } /* petit téléphone : la puce « QR code » passait sur le bouton partager */
-.qr.sal-qr.mini { width: 46px; height: 46px; padding: 3px; border-radius: 9px; margin: 0; flex: none; }
-::view-transition-group(sal-code), ::view-transition-group(sal-qr) { animation-duration: .38s; animation-timing-function: cubic-bezier(.2, .85, .25, 1); }
-.sal-av { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--c); color: #fff; font-size: 12px; font-weight: 900; line-height: 1; border: 2px solid #fff; box-shadow: 0 2px 5px rgba(0, 0, 0, .25); text-shadow: 0 1px 1px rgba(0, 0, 0, .3); flex: none; }
+/* Les jeux : puces, cartes, barre du bas. */
+.sal-table { flex: none; min-width: 0; display: flex; flex-direction: column; min-height: 0; padding-top: 14px; --ch: clamp(112px, 21vh, 236px); }
+@media (max-height: 640px) { .sal-table { padding-top: 11px; --ch: clamp(104px, 18.5vh, 118px); } }
+.sal-tete { display: flex; align-items: center; gap: 8px; padding-right: 14px; }
+.sal .sal-envies { flex: 1; min-width: 0; padding: 0 14px 4px; -webkit-mask-image: linear-gradient(to left, transparent, #000 26px); mask-image: linear-gradient(to left, transparent, #000 26px); }
+.sal .sal-envies button { flex: none; min-height: 44px; padding: 0 16px; border-radius: 99px; background: rgba(255, 255, 255, .45); font-size: 16px; transition: background .15s, color .15s; }
+.sal .sal-envies button[aria-pressed=true] { background: #26114f; color: #fff; }
+.sal-nb { display: inline-grid; place-items: center; min-width: 22px; height: 22px; margin-left: 7px; padding: 0 5px; border-radius: 99px; background: #e8483b; color: #fff; font-size: 14px; }
+.sal .nv-rond, .loc-fiche .nv-rond { flex: none; width: 46px; height: 46px; display: grid; place-items: center; border: 0; padding: 0; border-radius: 50%; background: rgba(255, 255, 255, .55); color: #26114f; font-size: 21px; }
+.sal .sal-cherche { display: none; }
+.sal .nv-champ { width: 100%; height: 50px; padding: 0 16px 0 50px; border: 0; border-radius: 17px; background: #fff; color: #26114f; font: inherit; font-size: 18px; -webkit-appearance: none; appearance: none; }
+.sal-vide { padding: 20px; text-align: center; font-size: 18px; }
+.scroll-x.sal-jeux { margin: 0; padding: 10px 14px 24px; scroll-padding: 0 14px; }
+.sal .sal-carte { position: relative; flex: none; height: var(--ch); width: calc(var(--ch) * .84); display: flex; flex-direction: column; padding: 6px 6px 0; border-radius: 22px; background: #fff; text-align: left; box-shadow: 0 5px 0 rgba(38, 17, 79, .18); transform-origin: 50% 120%; scroll-snap-align: start; }
+.sal-carte .nv-vit { flex: 1; width: 100%; border-radius: 17px; }
+.sal-carte > b { flex: none; display: flex; align-items: center; height: clamp(34px, calc(var(--ch) * .23), 50px); padding: 0 5px; font-weight: 600; font-size: clamp(14px, calc(var(--ch) * .088), 20px); line-height: 1; overflow-wrap: anywhere; }
+.sal-carte > b.long { font-size: clamp(11.5px, calc(var(--ch) * .074), 17px); }
+.sal .sal-carte.on { box-shadow: 0 0 0 4px #26114f, 0 8px 0 rgba(38, 17, 79, .3); }
+.sal .sal-carte:active { scale: .96; }
+.sal-manque { position: absolute; left: 11px; top: 11px; padding: 2px 8px; border-radius: 99px; background: #fff; font-size: 13px; line-height: 1.4; }
+@media (hover: hover) and (pointer: fine) { .sal .sal-carte { transition: translate .16s; } .sal .sal-carte:hover { translate: 0 -8px; z-index: 2; } }
+/* Barre du bas. */
+.lobby-bar { display: flex; align-items: center; gap: 9px; margin: 0 14px calc(var(--sb) + 14px); min-height: 66px; padding: 8px; border-radius: 26px; background: #fff; box-shadow: 0 5px 0 rgba(38, 17, 79, .2); }
+.lobby-bar.vide { padding-left: 20px; }
+.lobby-bar > .nv-vit { flex: none; width: 60px; height: 50px; border-radius: 18px; }
+.lobby-bar .lb-name { flex: 1; min-width: 0; display: grid; line-height: 1.15; }
+.lobby-bar .lb-name b { font-weight: 700; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lobby-bar .lb-name small { font-size: 14px; color: #26114fcc; overflow: hidden; text-overflow: ellipsis; }
+.sal .lobby-bar .nv-rond { background: #f0ebfa; }
+.sal .lb-go { flex: none; height: 46px; margin-bottom: 4px; padding: 0 20px; border-radius: 18px; background: var(--c); color: #26114f; font-weight: 700; font-size: 19px; box-shadow: 0 4px 0 var(--t); }
+.sal .lb-go:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--t); }
+.sal .lb-go:disabled { background: #e6e0f2; box-shadow: none; color: #26114f99; }
+/* Tous les jeux d'un coup. */
+.sal.tout .sal-piece { display: none; }
+.sal.tout .sal-table { flex: 1; padding-top: 0; overflow-y: auto; overscroll-behavior: contain; }
+.sal.tout .sal-tete { position: sticky; top: 0; z-index: 5; background: var(--c); padding-top: 2px; padding-bottom: 6px; }
+.sal.tout .sal-cherche { display: block; width: calc(100% - 28px); margin: 4px auto 6px; flex: none; }
+.sal.tout .rg-arrow { display: none; }
+.sal.tout .rg-row-wrap { flex: 1 0 auto; }
+.sal.tout .sal-jeux { display: grid; grid-template-columns: repeat(auto-fill, minmax(102px, 1fr)); overflow: visible; }
+.sal.tout .sal-carte { width: auto; height: 138px; --ch: 138px; }
+.sal.tout .lobby-bar { position: sticky; bottom: calc(var(--sb) + 14px); z-index: 5; flex: none; }
+
+@media (min-width: 860px) and (min-height: 481px) {
+  .screen.game-screen:has(.sal) > .topbar { min-height: clamp(60px, 9vh, 74px); padding: 0 26px; } .screen.game-screen:has(.sal) > .topbar h1 { font-size: 30px; }
+  .sal-piece { margin: 0 24px; }
+  .sal-table { display: grid; grid-template-columns: minmax(0, 1fr) minmax(400px, 36vw); align-items: center; column-gap: 10px; padding-top: clamp(13px, 2vh, 20px); }
+  .sal-tete { padding-right: 6px; } .sal .sal-envies { padding-left: 24px; } .sal .sal-envies button { font-size: 17px; }
+  .lobby-bar { grid-area: 1 / 2; margin: 0 24px 0 0; }
+  .sal-table > .rg-row-wrap, .sal-cherche, .sal-vide { grid-column: 1 / -1; }
+  .scroll-x.sal-jeux { gap: 16px; padding: 14px 24px clamp(24px, 3.4vh, 34px); scroll-padding: 0 24px; }
+  .sal-outils { left: 16px; right: 16px; bottom: 16px; justify-content: flex-start; } .sal .sal-outil { font-size: 17px; min-height: 48px; padding: 0 19px; }
+  .sal .pl-aide { bottom: 18px; font-size: 16px; padding: 10px 18px; }
+  .sal .sal-enseigne { padding: 10px 24px 12px 12px; border-radius: 22px; }
+  .qr.sal-qr { display: block; width: 26cqh; height: 26cqh; margin: 0; padding: 0; border-radius: 10px; }
+  .sal .room-code { font-size: clamp(30px, 11.6cqh, 74px); } .sal-ens-inv { font-size: clamp(14px, 4cqh, 21px); } .sal-ens-inv svg { width: 22px; height: 22px; }
+  .sal.tout .sal-table { align-content: start; } .sal.tout .sal-tete { background: none; position: static; } .sal.tout .sal-cherche { width: calc(100% - 48px); max-width: 620px; margin: 14px auto 0; }
+  .sal.tout .sal-jeux { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } .sal.tout .sal-carte { height: 190px; --ch: 190px; }
+  .sal.tout .lobby-bar { position: static; }
+}
+/* Téléphone couché : la pièce à gauche, les jeux à droite. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .screen.game-screen:has(.sal) > .topbar { min-height: 52px; } .screen.game-screen:has(.sal) > .topbar .icon-btn { width: 42px; height: 42px; }
+  .sal { flex-direction: row; } .sal-piece { flex: 1 1 0; margin: 0 0 12px 12px; }
+  .sal-table { flex: 0 0 52%; padding-top: 0; justify-content: space-between; --ch: clamp(110px, 38vh, 160px); }
+  .scroll-x.sal-jeux { padding: 6px 14px 14px; } .lobby-bar { min-height: 56px; padding: 6px; margin-bottom: calc(var(--sb) + 12px); } .lobby-bar > .nv-vit { height: 44px; width: 52px; }
+  .sal .pl-aide { bottom: 60px; }
+}
+/* Pièce très basse (petit téléphone, petit PC) : des boutons sans texte, une enseigne sans QR code (il est dans « Inviter »). */
+@container (max-height: 250px) {
+  .sal-outil span { display: none; } .sal .sal-outil { width: 40px; min-height: 40px; padding: 0; justify-content: center; font-size: 18px; } .sal .pl-aide { bottom: 12px; max-width: calc(100% - 130px); font-size: 13px; padding: 5px 12px; }
+  .sal .sal-enseigne { top: 10px; padding: 4px 13px 6px; } .sal-enseigne::before, .sal-enseigne::after { top: -10px; height: 10px; } .qr.sal-qr { display: none; }
+}
+@media (max-width: 350px) { .sal .sal-outil { font-size: 13.5px; padding: 0 11px; } .sal .lb-go { padding: 0 14px; font-size: 17px; } .lobby-bar .lb-name b { font-size: 16px; } .lobby-bar > .nv-vit { width: 50px; } }
+@media (prefers-reduced-motion: reduce) { .sal .sal-enseigne, .pl-bulle { animation: none; } }
+/* « Inviter » : le QR code et le code en grand. */
+.modal:has(.sal-inviter) { background: #fff; color: #26114f; border: 0; border-radius: 30px; font-family: 'Fredoka', ui-rounded, system-ui, sans-serif; font-weight: 600; }
+.modal:has(.sal-inviter) .btn { min-height: 52px; border-radius: 20px; background: #f0ebfa; color: #26114f; font: inherit; font-weight: 700; } .modal .sal-inviter .btn { font-size: 20px; background: #2fd4b6; box-shadow: 0 5px 0 #159a82; }
+.sal-inviter { gap: 14px; text-align: center; line-height: 1.3; }
+.qr.sal-qr-grand { display: block; width: min(64vw, 38vh, 280px); height: min(64vw, 38vh, 280px); }
+.sal-code-grand { padding: 6px 22px 8px; font-size: 58px; }
+
+/* Pastilles des votes. */
+.sal-av { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--c); color: #fff; font-size: 13px; font-weight: 700; line-height: 1; border: 2px solid #fff; box-shadow: 0 2px 5px rgba(0, 0, 0, .25); text-shadow: 0 1px 1px rgba(0, 0, 0, .3); flex: none; }
 .sal-av.sm { width: 22px; height: 22px; font-size: 11px; border-width: 1.5px; margin-left: -6px; }
 .sal-av.pop { animation: pop .4s ease; }
-.sal-votes { position: absolute; top: 5px; right: 5px; z-index: 2; display: flex; flex-direction: row-reverse; }
-.sal-votes .sal-av + .sal-av { margin-right: -7px; }
-.sal-jeux .pick-tile .nm, .sal-demandes .pick-tile .nm { font-size: 13px; left: 9px; bottom: 7px; }
-.pick-tile.voted:not(.on) { border-color: rgba(255, 255, 255, .85); }
-/* Fiche du jeu dans le salon (même fiche que Local) : votes, phrase du chef, boutons Lancer / Voter. */
-.sal-fiche-votes { display: flex; align-items: center; gap: 10px; font-weight: 800; }
+.sal-votes { position: absolute; top: 2px; right: 2px; z-index: 2; display: flex; flex-direction: row-reverse; }
+.sal-votes .sal-av + .sal-av { margin-right: -9px; }
+
+/* ---------- Fiche d'un jeu dans le salon (js/rangees.js) : la carte touchée grandit ---------- */
+html.loc-lock, html.loc-lock body { overflow: hidden; }
+.loc-fiche { position: fixed; inset: 0; z-index: 40; overflow-y: auto; overscroll-behavior: contain; background: #fff; color: #26114f; font-family: 'Fredoka', ui-rounded, system-ui, sans-serif; font-weight: 600; }
+.loc-fiche button { font-family: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+.loc-fiche-in { position: relative; min-height: 100%; }
+.nv-vit.loc-hero { width: 100%; height: min(44vh, 84vw); }
+.loc-fiche .loc-fiche-top { position: absolute; z-index: 2; right: 14px; top: calc(14px + var(--st)); display: flex; gap: 8px; }
+.loc-fiche .loc-fiche-top .nv-rond { background: #fff; } .loc-fiche-top svg { width: 24px; height: 24px; }
+.loc-fiche-body { gap: 15px; padding: 20px 22px calc(var(--sb) + 24px); max-width: 680px; margin: 0 auto; animation: locUp .42s cubic-bezier(.2, .85, .25, 1) .06s both; }
+@keyframes locUp { from { opacity: 0; transform: translateY(18px); } }
+.loc-fiche h2 { margin: 0; font-weight: 700; font-size: clamp(30px, 9vw, 40px); line-height: 1; text-shadow: none; }
+.loc-pitch { margin: 0; font-size: 18px; line-height: 1.3; }
+.loc-facts { display: flex; flex-wrap: wrap; gap: 8px; }
+.loc-fact { background: #f0ebfa; border-radius: 99px; padding: 6px 15px; font-size: 15px; }
+.loc-fiche .nv-jouer { width: 100%; min-height: 62px; padding: 6px 14px; border: 0; border-radius: 24px; background: var(--c); color: #26114f; font-weight: 700; font-size: 22px; line-height: 1.05; box-shadow: 0 6px 0 var(--t); transition: transform .08s, box-shadow .08s; }
+.loc-fiche .nv-jouer:active { transform: translateY(5px); box-shadow: 0 1px 0 var(--t); }
+.loc-fiche .loc-play:disabled { background: #e6e0f2; box-shadow: none; color: #26114f99; }
+.loc-fiche .btn-soft { min-height: 48px; border-radius: 18px; background: #f0ebfa; color: #26114f; font-weight: 600; font-size: 16px; }
+.loc-rules summary { width: max-content; margin: 0 auto; min-height: 44px; display: flex; align-items: center; cursor: pointer; list-style: none; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+.loc-rules summary::-webkit-details-marker { display: none; }
+.loc-fiche .rules { font-size: 16px; line-height: 1.4; } .loc-fiche .rules :is(p, b) { color: #26114f; }
+.loc-memes { min-width: 0; --ch: 136px; } .loc-memes h3 { margin: 0; font-size: 18px; font-weight: 700; }
+.loc-memes .scroll-x { margin: 0 -22px; padding: 10px 22px 12px; }
+.loc-memes .sal-carte { position: relative; flex: none; height: var(--ch); width: 114px; display: flex; flex-direction: column; padding: 5px 5px 0; border: 0; border-radius: 20px; background: #f0ebfa; text-align: left; }
+.sal-fiche-votes { display: flex; align-items: center; gap: 10px; }
 .sal-fiche-votes .sal-votes { position: static; flex-direction: row; padding-left: 7px; }
 .sal-fiche-votes .sal-av { width: 30px; height: 30px; font-size: 14px; margin-left: -7px; }
 .sal-fiche-votes .sal-votes .sal-av + .sal-av { margin-right: 0; }
-.sal-fiche-note { font-weight: 700; color: rgba(255, 255, 255, .92); }
-.sal-fiche-act { gap: 10px; }
-.sal-fiche-ok { font-weight: 800; font-size: 17px; text-align: center; }
-.loc-fiche .loc-play:disabled { opacity: .6; }
-.pick-tile.arrive { animation: pop .4s ease; }
-@media (prefers-reduced-motion: reduce) { .sal-av.pop, .pick-tile.arrive { animation: none; } }
+.loc-fiche .sal-fiche-note { margin: 0; line-height: 1.3; }
+.sal-fiche-act { gap: 14px; }
+.sal-fiche-ok { margin: 0; font-size: 18px; text-align: center; }
+/* Écran large : la fiche est une grande carte posée devant le salon, l'image à gauche. */
+@media (min-width: 700px) and (orientation: landscape) {
+  .loc-fiche { display: grid; padding: 14px; background: rgba(38, 17, 79, .5); }
+  .loc-fiche-in { margin: auto; width: min(1080px, 100%); min-height: min(620px, 100dvh - 28px); max-height: calc(100dvh - 28px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); background: #fff; border-radius: 34px; overflow: hidden; }
+  .nv-vit.loc-hero { height: 100%; } .loc-fiche .loc-fiche-top .nv-rond { background: #f0ebfa; }
+  .loc-fiche-body { min-width: 0; overflow-y: auto; margin: 0; padding: 30px 28px 24px; } .loc-fiche h2 { padding-right: 56px; font-size: clamp(28px, 3vw, 44px); }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .loc-fiche-body { padding: 16px 20px; gap: 9px; } .loc-fiche h2 { font-size: 25px; } .loc-pitch { font-size: 15px; } .loc-fact { padding: 3px 12px; font-size: 13px; } .loc-fact:nth-child(n+3) { display: none; }
+  .loc-fiche .nv-jouer { min-height: 50px; border-radius: 18px; font-size: 19px; }
+}
+::view-transition-group(loc-hero) { animation-duration: .42s; animation-timing-function: cubic-bezier(.2, .85, .25, 1); }
+@media (prefers-reduced-motion: reduce) { .loc-fiche-body, .sal-av.pop { animation: none; } }
 
 /* ---------- Ton personnage (#/perso, js/perso-ecran.js) : le grand personnage, son prénom, sa couleur et ses pièces ----------
    Téléphone : l'écran tient dans la hauteur, le personnage reste en vue et seule la grille des choix défile vers le bas.
@@ -1413,9 +1480,6 @@ html.pe-lock, html.pe-lock body { overflow: hidden; }
   position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; overflow: auto; overscroll-behavior: contain;
   background: var(--page-bg, var(--bg)); background-attachment: fixed;
 }
-/* « Le salon » + le bouton « Mon personnage et mon prénom » sur la même ligne (à la ligne si la place manque). */
-.pl-titre { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; }
-.pl-titre .section-title { margin: 0; }
 .screen.pe-ecran { height: 100vh; height: 100dvh; min-height: 0; gap: 12px; overflow: hidden; overflow: clip; padding-bottom: calc(var(--sb) + 14px); }
 .pe-hasard {
   display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 8px 14px 8px 11px; border: 0; border-radius: 999px;
@@ -1816,23 +1880,6 @@ body:not(.tv-mode) .game-screen .scoreboard { display: grid; grid-template-colum
   /* Réglages plus hauts que l'écran : le bouton pour commencer reste en vue, en bas. */
   .screen.game-screen:has(> .online-banner) > .btn-primary.btn-big:last-child { position: sticky; bottom: calc(var(--sb) + 12px); z-index: 3; }
 }
-/* Salon en ligne sur un grand écran couché : la pièce des personnages (et le code) à gauche, les jeux à droite, sur toute
-   la largeur (les rangées vont jusqu'au bord). Sur un téléphone, .sal-cote / .sal-gauche / .sal-droite n'existent pas. */
-.sal-cote, .sal-gauche, .sal-droite { display: contents; }
-@media (min-width: 1100px) and (orientation: landscape) {
-  .screen.game-screen:has(.sal-cote) { max-width: none; padding-left: 0; padding-right: 0; }
-  .screen.game-screen:has(.sal-cote) > .topbar { padding-left: 28px; padding-right: 28px; }
-  .sal-cote { display: grid; grid-template-columns: minmax(380px, .42fr) minmax(0, 1fr); column-gap: 32px; align-items: start; padding-left: 28px; }
-  .sal-gauche { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 12px; min-width: 0; }
-  .sal-droite { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding-right: 28px; }
-  .sal-droite .rg-row { margin-right: -28px; padding-right: 28px; scroll-padding-right: 28px; }
-  .sal-droite .rg-arrow.next { right: -28px; }
-  .sal-droite .rg-row > .rg-t { width: clamp(220px, 15vw, 300px); }
-  .sal-droite .rg-rangee.small .rg-row > .rg-t { width: clamp(170px, 11vw, 220px); }
-  .sal-droite .grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
-  .sal-cote + .lobby-bar { margin-left: 28px; margin-right: 28px; }
-}
-
 /* ---------- La conquête (js/online/conquete.js, js/conquete-art.js) ----------
    Carte d'hexagones sur un canvas (.cq-cv), personnages des joueurs posés par-dessus (.cq-p : position donnée par le
    script, --cq-t = taille d'un personnage, --cq-f = taille des prénoms). Téléphone : la carte derrière la manette

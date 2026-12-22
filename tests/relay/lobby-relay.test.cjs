@@ -24,27 +24,28 @@ run(async () => {
   }
   await host.waitForFunction(() => /Bob/.test(document.body.innerText) && /Chloé/.test(document.body.innerText), null, { timeout: 45000 });
   check(true, 'Bob et Chloé ont rejoint par le relais');
-  // Le QR code se replie en bandeau quand les joueurs sont là (le code reste affiché), et se déplie d'un appui.
-  await host.waitForSelector('.sal-code-band', { timeout: 5000 }).then(() => check(true, 'salon : le QR code se replie en bandeau quand les joueurs sont là'), () => check(false, 'salon : le QR code se replie'));
-  check((await host.locator('.sal-band .room-code').innerText()).trim() === code, 'bandeau : le code du salon reste affiché');
-  await host.locator('.sal-band').click(); await host.waitForTimeout(700);
-  check(await host.locator('.sal-code .qr:not(.mini) svg').count() === 1, 'bandeau touché : le grand QR code revient');
-  await host.getByRole('button', { name: 'Replier le QR code' }).click(); await host.waitForTimeout(700);
-  check(await host.locator('.sal-code-band').count() === 1, '« Replier le QR code » : de nouveau en bandeau');
+  // Le code est suspendu dans la pièce, chez tout le monde ; le toucher ouvre « Inviter » (QR code, lien).
+  check((await host.locator('.sal-piece .sal-enseigne .room-code').innerText()).trim() === code && (await c1.locator('.sal-enseigne .room-code').innerText()).trim() === code, 'salon : le code est accroché dans la pièce, chez le chef et chez les joueurs');
+  await host.locator('.sal-enseigne').click(); await host.waitForTimeout(500);
+  check(await host.locator('.sal-inviter .sal-qr-grand svg').count() === 1 && (await host.locator('.sal-code-grand').innerText()).trim() === code && await host.locator('.sal-inviter .btn', { hasText: 'Partager le lien' }).count() === 1, 'enseigne touchée : QR code et code en grand, « Partager le lien »');
+  await host.locator('.modal .btn', { hasText: 'Fermer' }).click();
+  // La pièce des personnages est la plus grande chose de l'écran, et rien ne défile.
+  const place = await host.evaluate(() => ({ piece: document.querySelector('.sal-piece').offsetHeight, table: document.querySelector('.sal-table').offsetHeight, deborde: document.documentElement.scrollHeight - innerHeight, bas: innerHeight - document.querySelector('.lobby-bar').getBoundingClientRect().bottom }));
+  check(place.piece >= 200 && place.deborde <= 0 && place.bas >= 0, 'salon : la pièce est grande, tout tient dans l\'écran', place);
   check(await host.locator('.lobby-players .sal-av').count() === 3, 'joueurs : une pastille (initiale) par joueur');
   // Les jeux rangés par envie, comme dans Local.
   await c1.waitForSelector('.sal-jeux', { timeout: 15000 });
-  const uniq = (p) => p.evaluate(() => new Set([...document.querySelectorAll('.sal-jeux .pick-tile')].map((t) => t.dataset.id)).size);
-  check(/Vote pour ton jeu/i.test(await c1.locator('body').innerText()), 'Bob (joueur) : « Vote pour ton jeu »');
-  check(await host.locator('.sal-jeux .rg-rangee').count() >= 8 && await host.locator('.sal-jeux .rg-rangee[data-groupe="enligne"]').count() === 1, 'salon : jeux rangés par envie, avec « Seulement en ligne »');
-  check(!(await c1.locator('.pick-tile', { hasText: 'Dans la foule' }).count()) && !(await host.locator('.pick-tile', { hasText: 'Dans la foule' }).count()), 'salon Online : pas de « Dans la foule » (jeu réservé au TV Mode)');
+  const uniq = (p) => p.evaluate(() => new Set([...document.querySelectorAll('.sal-jeux .sal-carte')].map((t) => t.dataset.id)).size);
+  check(/Touche un jeu pour voter/i.test(await c1.locator('.lobby-bar').innerText()), 'Bob (joueur) : « Touche un jeu pour voter »');
+  check(await host.locator('.sal-envies button').count() >= 8 && await host.locator('.sal-envies [data-e="enligne"]').count() === 1, 'salon : jeux rangés par envie, avec « Seulement en ligne »');
+  check(!(await c1.locator('.sal-carte', { hasText: 'Dans la foule' }).count()) && !(await host.locator('.sal-carte', { hasText: 'Dans la foule' }).count()), 'salon Online : pas de « Dans la foule » (jeu réservé au TV Mode)');
   // Les joueurs votent pour le jeu qu'ils veulent ; tout le monde voit leurs pastilles sur le jeu.
   // Le jeu touché s'ouvre d'abord en grand (fiche), comme dans Local : on vote depuis la fiche.
   await salon.ouvrirFiche(c1, 'Bataille navale');
-  check(await c1.locator('.loc-fiche').count() === 1 && /Bataille navale/.test(await c1.locator('.loc-fiche .loc-hero').innerText()), 'Bob : la case touchée s\'ouvre en fiche (Bataille navale en grand)');
+  check(await c1.locator('.loc-fiche').count() === 1 && /Bataille navale/.test(await c1.locator('.loc-fiche h2').innerText()), 'Bob : la case touchée s\'ouvre en fiche (Bataille navale en grand)');
   check(/Voter pour ce jeu/.test(await c1.locator('.loc-fiche .loc-play').innerText()) && !(await c1.locator('.loc-fiche', { hasText: /Lancer/ }).count()), 'fiche de Bob (joueur) : « Voter pour ce jeu », pas de « Lancer »');
-  check(await c1.locator('.loc-fiche details.loc-rules').count() === 1 && await c1.locator('.loc-fiche .rg-rangee .pick-tile').count() > 0, 'fiche : règles repliées et « Dans le même esprit »');
-  check(!(await c1.locator('.sal-jeux .pick-tile', { hasText: 'Bataille navale' }).first().locator('.sal-av').count()), 'ouvrir la fiche ne vote pas encore');
+  check(await c1.locator('.loc-fiche details.loc-rules').count() === 1 && await c1.locator('.loc-fiche .loc-memes .sal-carte').count() > 0, 'fiche : règles repliées et « Dans le même esprit »');
+  check(!(await c1.locator('.sal-jeux .sal-carte', { hasText: 'Bataille navale' }).first().locator('.sal-av').count()), 'ouvrir la fiche ne vote pas encore');
   await c1.locator('.loc-fiche .loc-play').click();
   await c1.waitForSelector('.loc-fiche .sal-fiche-ok', { timeout: 10000 }).then(() => check(true, 'Bob vote depuis la fiche : « Tu as voté pour ce jeu »'), () => check(false, 'Bob vote depuis la fiche'));
   check(!(await c1.evaluate(() => !!document.fullscreenElement)) && !(await host.evaluate(() => !!document.fullscreenElement)), 'salon Online (sans télé) : pas de plein écran, même après des touchers');
@@ -52,11 +53,11 @@ run(async () => {
   check(/2 à 16 joueurs|2 joueurs et plus/.test(await c1.locator('.loc-fiche .loc-facts').innerText()), 'fiche : nombre de joueurs en ligne (au moins 2)', await c1.locator('.loc-fiche .loc-facts').innerText());
   await shot(c1, 'salon-fiche-vote');
   await salon.fermerFiche(c1);
-  await host.waitForFunction(() => { const t = [...document.querySelectorAll('.sal-jeux .pick-tile')].find((x) => /Bataille navale/.test(x.innerText)); return t && [...t.querySelectorAll('.sal-votes .sal-av')].map((a) => a.textContent).join('') === 'B'; }, null, { timeout: 10000 })
+  await host.waitForFunction(() => { const t = [...document.querySelectorAll('.sal-jeux .sal-carte')].find((x) => /Bataille navale/.test(x.innerText)); return t && [...t.querySelectorAll('.sal-votes .sal-av')].map((a) => a.textContent).join('') === 'B'; }, null, { timeout: 10000 })
     .then(() => check(true, 'l\'hôte voit le vote de Bob (pastille « B » sur Bataille navale)'), () => check(false, 'l\'hôte voit le vote de Bob'));
-  check(await host.locator('.sal-demandes .pick-tile', { hasText: 'Bataille navale' }).count() === 1 && await host.locator('.sal-demandes .sal-av').count() === 1, 'hôte : rangée « Demandés » avec Bataille navale et la pastille de Bob');
+  check(/Demandés\s*1/.test(await host.locator('.sal-envies [data-e="demandes"]').innerText()) && await host.locator('.lobby-players .pl-bulle [aria-label="Bob demande Bataille navale"]').count() === 1, 'hôte : puce « Demandés 1 », et une bulle Bataille navale au-dessus de la tête de Bob');
   await salon.voter(c2, 'Bataille navale');
-  await c1.waitForFunction(() => document.querySelectorAll('.sal-demandes .sal-av').length === 2, null, { timeout: 10000 })
+  await c1.waitForFunction(() => document.querySelectorAll('.sal-jeux .sal-carte .sal-av').length === 2, null, { timeout: 10000 })
     .then(() => check(true, 'Chloé vote pareil : 2 pastilles chez Bob'), () => check(false, 'Chloé vote pareil : 2 pastilles chez Bob'));
   await salon.ouvrirFiche(c2, 'Bataille navale');
   check(/Retirer mon vote/.test(await c2.locator('.loc-fiche .sal-fiche-act').innerText()), 'Chloé rouvre la fiche : « Retirer mon vote »');
@@ -64,19 +65,27 @@ run(async () => {
   await c2.goBack(); await c2.waitForTimeout(900);
   check(!(await c2.locator('.loc-fiche').count()) && await c2.locator('.sal-jeux').count() === 1 && !(await c2.locator('.modal').count()), 'Retour : la fiche se ferme, on reste dans le salon');
   await salon.voter(c2, 'Bataille navale');
-  await c1.waitForFunction(() => document.querySelectorAll('.sal-demandes .sal-av').length === 1, null, { timeout: 10000 })
+  await c1.waitForFunction(() => document.querySelectorAll('.sal-jeux .sal-carte .sal-av').length === 1, null, { timeout: 10000 })
     .then(() => check(true, '« Retirer mon vote » : la pastille de Chloé disparaît'), () => check(false, 'retirer son vote'));
   await host.waitForTimeout(400);
   await shot(host, 'salon-votes');
-  // « Tout voir » : un groupe en grand, puis retour aux rangées (bouton, puis touche Retour).
-  const nTete = parseInt(await host.locator('.sal-jeux .rg-rangee[data-groupe="tete"] .rg-voir-n').innerText(), 10);
-  await host.locator('.sal-jeux .rg-rangee[data-groupe="tete"] .rg-voir').click(); await host.waitForTimeout(900);
-  check(await host.locator('.sal-grille .pick-tile').count() === nTete && await host.locator('.sal-jeux .rg-rangee').count() === 0, 'salon : « Tout voir » montre le groupe en grand', nTete);
-  await host.locator('.rg-groupe-retour').click(); await host.waitForTimeout(900);
-  check(await host.locator('.sal-jeux .rg-rangee').count() >= 8, 'salon : « Tous les jeux » revient aux rangées');
-  await host.locator('.sal-jeux .rg-rangee[data-groupe="rire"] .rg-voir').click(); await host.waitForTimeout(900);
+  // Puces d'envie, puis tous les jeux d'un coup avec la recherche (loupe), et la touche Retour.
+  const cartes = host.locator('.sal-jeux .sal-carte');
+  const tous = await cartes.count();
+  await host.locator('.sal-envies [data-e="tete"]').click(); await host.waitForTimeout(500);
+  const nTete = await cartes.count();
+  check(nTete >= 10 && nTete < tous && await host.locator('.sal-envies [data-e="tete"][aria-pressed="true"]').count() === 1, 'salon : la puce « Réfléchir » ne montre que ses jeux', [nTete, tous]);
+  await host.locator('.sal-envies [data-e="tout"]').click(); await host.waitForTimeout(300);
+  await host.locator('.sal-loupe').click(); await host.waitForTimeout(900);
+  await host.locator('.sal-cherche input').fill('bataille');
+  check(await cartes.count() === 1 && /Bataille navale/.test(await cartes.first().innerText()) && !(await host.locator('.sal-piece').isVisible()), 'loupe : tous les jeux d\'un coup, la recherche trouve Bataille navale');
+  await host.locator('.sal-cherche input').fill('zzzz');
+  check(/Aucun jeu/.test(await host.locator('.sal-vide').innerText()), 'recherche sans résultat : c\'est dit');
+  await host.keyboard.press('Escape'); await host.waitForTimeout(900);
+  check(await host.locator('.sal-piece').isVisible(), 'Échap : retour à la pièce');
+  await host.locator('.sal-loupe').click(); await host.waitForTimeout(900);
   await host.goBack(); await host.waitForTimeout(900);
-  check(await host.locator('.sal-jeux .rg-rangee').count() >= 8 && /#\/(online|join)/.test(host.url()) && !(await host.locator('.modal').count()), 'salon : la touche Retour referme le groupe sans quitter le salon', host.url());
+  check(await host.locator('.sal-piece').isVisible() && await cartes.count() === tous && /#\/(online|join)/.test(host.url()) && !(await host.locator('.modal').count()), 'salon : la touche Retour revient à la pièce sans quitter le salon', host.url());
   const picks = await uniq(host);
   console.log('  (jeux proposés dans le salon : ' + picks + ')');
   check(picks === 56, 'le salon propose tous les jeux en ligne (sauf Dans la foule et La Grande Course, TV Mode ; La course des radeaux, Paper.io, Slither.io et Diep.io comprises)', picks);
@@ -99,12 +108,11 @@ run(async () => {
   // Mode sans parler : l'hôte l'active dans le salon, les jeux où il faut parler disparaissent, Undercover passe à l'écrit.
   await host.locator('.icon-btn[aria-label="Menu de la partie"]').click(); await host.waitForTimeout(250);
   await host.locator('.modal .btn', { hasText: /Retour au salon/ }).click(); await host.waitForTimeout(500);
-  await host.locator('.toggle-row', { hasText: 'Mode sans parler' }).click(); await host.waitForTimeout(600);
+  await host.locator('.sal-muet').click(); await host.waitForTimeout(600);
   const silentPicks = await uniq(host);
-  check(silentPicks === picks - 12 && !(await host.locator('.sal-jeux .pick-tile', { hasText: 'Heads Up!' }).count()), 'sans parler : 12 jeux cachés dans le salon', [picks, silentPicks]);
-  await c1.waitForFunction(() => /Mode sans parler/.test(document.body.innerText), null, { timeout: 10000 });
+  check(silentPicks === picks - 12 && !(await host.locator('.sal-jeux .sal-carte', { hasText: 'Heads Up!' }).count()), 'sans parler : 12 jeux cachés dans le salon', [picks, silentPicks]);
+  await c1.waitForFunction(() => !!document.querySelector('.sal-muet.on:not(.hidden)'), null, { timeout: 10000 });
   check(true, 'les joueurs voient que le mode sans parler est activé');
-  await host.evaluate(() => window.scrollTo(0, document.querySelector('.silent-box').getBoundingClientRect().top + window.scrollY - 80));
   await shot(host, 'silent-lobby');
   await salon.lancer(host, 'Undercover');
   await c1.waitForFunction(() => /Les indices/.test(document.body.innerText), null, { timeout: 15000 });

@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = 'd909d131a8';
+const VERSION = '55ff2bb3cc';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-36f89d7025';
@@ -10,10 +10,10 @@ const GRAND_CACHE = 'ambiance-grand-3678383645';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
   "./": "504c3e63d3234798",
-  "./css/jeux.css": "9c22aeeaf8b2050f",
+  "./css/jeux.css": "e2361cce07af48f4",
   "./css/radeau.css": "9ff8bdfc62d6ded8",
-  "./css/style.css": "3eefc8af1259f24c",
-  "./css/tele.css": "f7446115d8941524",
+  "./css/style.css": "033be1998fb0a82b",
+  "./css/tele.css": "42a8a160707e1368",
   "./fonts/OFL.txt": "9bbd4f5f107895d5",
   "./fonts/fredoka-600.woff2": "b62f2898de150f01",
   "./fonts/fredoka-700.woff2": "ee61b48acab42fcf",
@@ -24,12 +24,13 @@ const ASSETS = {
   "./icons/icon.svg": "cc8e85ccc698f341",
   "./index.html": "504c3e63d3234798",
   "./js/accueil-scenes.js": "5781156f75cdecd9",
-  "./js/accueil.js": "ae06f9129d3f10fd",
+  "./js/accueil.js": "2882e81e8e5ecb1e",
   "./js/app.js": "8afee39f1e497f63",
   "./js/balade.js": "73f3f89cc11bcf6b",
   "./js/bonmot-core.js": "84d6a873785fd56d",
   "./js/cadres.js": "af0d7f958d854aeb",
   "./js/canvas.js": "1f2250f9b192dca1",
+  "./js/carte-jeu.js": "13ab381827807483",
   "./js/common.js": "4275e6929e28256e",
   "./js/config.js": "b249d883cd9941d3",
   "./js/conquete-art.js": "a638cb12c2c89f65",
@@ -150,7 +151,7 @@ const ASSETS = {
   "./js/online/race.js": "1fb17043ad43a797",
   "./js/online/radeaux.js": "d9a4046e1562c764",
   "./js/online/relay.js": "04351efd95fef397",
-  "./js/online/room.js": "55b5f1d6cd231973",
+  "./js/online/room.js": "71a9bbabe3672ca3",
   "./js/online/save.js": "05aec8335550218c",
   "./js/online/slither.js": "6d0364c573f653b9",
   "./js/online/soiree.js": "4b158b97ef6495e2",
@@ -166,7 +167,7 @@ const ASSETS = {
   "./js/perso-data.js": "366c7e3b377aac23",
   "./js/perso-ecran.js": "92c2db6938115593",
   "./js/perso-pieces.js": "8a040e7b50be26d4",
-  "./js/perso-place.js": "2d05a87465164c49",
+  "./js/perso-place.js": "5c0b6ee7d1ebf083",
   "./js/perso.js": "8dd6ceb277e51d3d",
   "./js/plateau-core.js": "3d62acbc16cf9d18",
   "./js/players.js": "296022148221adf1",
@@ -198,7 +199,7 @@ const ASSETS = {
   "./js/radeau/ui.js": "f4a8407368080620",
   "./js/radeaux-art.js": "2e2397e426b6d968",
   "./js/radeaux-core.js": "1566f5238ff6c8cf",
-  "./js/rangees.js": "bbda268074b4bcce",
+  "./js/rangees.js": "0f8fb393175bbbb9",
   "./js/secousse.js": "47fb8bf7a214b127",
   "./js/sfx.js": "d27250b16342fe29",
   "./js/silent.js": "c84eaf053f93779a",

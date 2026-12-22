@@ -44,7 +44,9 @@ run(async () => {
   await tv.waitForFunction(() => /Chloé/.test(document.querySelector('.tv-bubbles')?.innerText || ''), null, { timeout: 45000 });
   check(true, 'télé : Bob et Chloé apparaissent dans le salon');
   await W(host, 500);
-  check(/1 écran télé branché/.test(await host.locator('.tv-hint').innerText()), 'hôte : « 📺 1 écran télé branché »');
+  await host.locator('.sal-enseigne').click(); await W(host, 300);
+  check(/1 écran télé branché/.test(await host.locator('.tv-hint').innerText()), 'hôte, « Inviter » : « 📺 1 écran télé branché »');
+  await host.locator('.modal .btn', { hasText: 'Fermer' }).click();
   check((await host.locator('.topbar .pill').innerText()).trim() === '3' && await host.locator('.topbar .pill svg.ic').count() === 1 && (await host.locator('.lobby-players .lp').count()) === 3, 'la télé n\'est pas comptée comme joueur (3 joueurs)');
   // Personnages : la couleur de chacun, chez tous et à la télé.
   const couleurs = (p, sel) => p.evaluate((sel) => Object.fromEntries([...document.querySelectorAll(sel)].map((c) => [c.innerText.replace(/\s+/g, ' ').replace(/ ?toi$/i, '').trim(), c.querySelector('.perso-couleur')?.getAttribute('fill')])), sel);

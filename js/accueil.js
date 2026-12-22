@@ -8,12 +8,11 @@ import { h, modal, toast } from './ui.js';
 import { settings, getPlayers, getName, setName } from './store.js';
 import { GAMES, LOCAL_GAMES, FILTERS, gameById } from './games/index.js';
 import { isSilent, setSilent, hiddenWhenSilent } from './silent.js';
-import { gameColors } from './themes.js';
 import { getFavs, isFav, toggleFav } from './favorites.js';
 import { editPlayers } from './players.js';
 import { COUNTS, countLabel, fitsCount, matchSearch, setCount, countChoice, getRecent } from './finder.js';
-import { RANGEES, DUREE, rangeeActive, jeuxRangee, rangeesDe, dureeText, joueursText } from './rangees.js';
-import { CADRES } from './cadres.js';
+import { RANGEES, NOMS_ENVIES as NOMS, ENVIES, DUREE, rangeeActive, jeuxRangee, rangeesDe, dureeText, joueursText } from './rangees.js';
+import { vitre, affiner, couleursCarte } from './carte-jeu.js';
 import { sfx, buzz } from './sfx.js';
 import { IC, sceneMode, peupler } from './accueil-scenes.js';
 import { loadGames, cat } from './online/catalogue.js';
@@ -29,13 +28,6 @@ export const MODES = {
   online: { nom: 'Online', phrase: ['Chacun joue', 'sur son téléphone'], jouer: 'Créer le salon', c: '#2fd4b6', t: '#159a82', autre: 'Chacun son téléphone', icone: 'online' },
   tv: { nom: 'TV Mode', phrase: ['Un grand écran', 'et vos téléphones'], c: '#ffc933', t: '#d79a00', autre: 'Sur la télé', icone: 'tv' },
 };
-// Nom court de chaque envie (les rangées de js/rangees.js).
-const NOMS = {
-  arcade: 'Arcade', soiree: 'Pour commencer', rire: 'Pour rire', bluff: 'Bluff', tete: 'Réfléchir', equipes: 'En équipes', connaitre: 'Se connaître',
-  deux: 'À deux', boire: 'Pour boire', defis: 'Défis', vite: 'Vite fait', classiques: 'Classiques', outils: 'Outils',
-};
-const ENVIES = ['rire', 'bluff', 'tete', 'equipes', 'deux', 'arcade', 'vite', 'soiree', 'connaitre', 'boire', 'defis', 'classiques', 'outils'];
-
 /**
  * logo : élément du titre ; boutons : boutons du haut ; bandeau() : une seule chose à dire sous le titre (partie à
  * reprendre…) ou null ; mode, etat : feuille déjà ouverte et ce qu'on y voyait ({ envie, vue, jeu, fiche, q, code }) ;
@@ -122,23 +114,6 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
   const motsDe = (g) => [...g.tags.map((t) => FILTERS.find((x) => x.id === t)?.label || ''), ...rangeesDe(g.id).map((r) => r.titre)].join(' ');
   const chercher = (f, n) => base[f.m]().filter((g) => fitsCount(g, n) && matchSearch(g, f.q, motsDe(g)));
 
-  function vitre(g) {
-    const c = CADRES[g.id];
-    const img = h('img', { src: `img/jeux/${g.id}.webp`, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' });
-    img.addEventListener('error', () => img.replaceWith(h('span', { class: 'nv-sans-image' }, g.emoji)), { once: true });
-    // Le dessin est montré seul, centré et en grand : js/cadres.js dit où il se trouve dans l'image.
-    if (c) for (const [k, v] of [['--x', c[0]], ['--y', c[1]], ['--w', c[2]], ['--h', c[3]]]) img.style.setProperty(k, v);
-    return img;
-  }
-  /** Grande image (img/grand, 3 fois plus fine) posée sur la petite dès qu'elle est prête ; sans réseau, la petite reste. */
-  function affiner(vit, id) {
-    if (vit.dataset.fin === id) return;
-    vit.dataset.fin = id;
-    const petite = vit.querySelector('img'); if (!petite) return;
-    const i = h('img', { class: 'nv-fine', src: `img/grand/${id}.webp`, alt: '', decoding: 'async', draggable: 'false' });
-    i.style.cssText = petite.style.cssText;
-    i.decode().then(() => { if (vit.dataset.fin === id && petite.isConnected) { petite.after(i); petite.style.visibility = 'hidden'; } }, () => { if (vit.dataset.fin === id) delete vit.dataset.fin; });
-  }
   function grossir(vit) { // carte repartie sur le côté : la petite image suffit (mémoire du téléphone)
     if (!vit || !vit.dataset.fin) return;
     delete vit.dataset.fin; vit.querySelector('.nv-fine')?.remove(); const p = vit.querySelector('img'); if (p) p.style.visibility = '';
@@ -151,12 +126,11 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
       f.vis.forEach((c, i) => { const v = c.id !== 'salon' && c.pli.querySelector('.nv-vit'); if (v && i === f.cur) affiner(v, c.id); else if (v && Math.abs(i - f.cur) > 2) grossir(v); });
     }, 220);
   }
-  const couleurs = (g) => { const [a, b] = gameColors(g.id, g.colors); return { '--a': a, '--b': b }; };
   function creerCarte(f, g) {
-    const pli = h('button', { class: 'nv-pli', style: couleurs(g) }, h('span', { class: 'nv-vit' }, vitre(g)), h('b', { class: g.name.length > 15 ? 'long' : '' }, g.name), h('small', null, joueursText(g)));
+    const pli = h('button', { class: 'nv-pli', style: couleursCarte(g) }, h('span', { class: 'nv-vit' }, vitre(g)), h('b', { class: g.name.length > 15 ? 'long' : '' }, g.name), h('small', null, joueursText(g)));
     return { id: g.id, pli, el: h('div', { class: 'nv-carte', 'data-id': g.id }, pli) };
   }
-  const creerTuile = (g) => h('button', { class: 'nv-tuile', 'data-id': g.id, style: couleurs(g) }, h('span', { class: 'nv-vit' }, vitre(g)), h('b', null, g.name));
+  const creerTuile = (g) => h('button', { class: 'nv-tuile', 'data-id': g.id, style: couleursCarte(g) }, h('span', { class: 'nv-vit' }, vitre(g)), h('b', null, g.name));
 
   /** Première carte d'Online : créer le salon tout de suite, on choisira les jeux ensemble. */
   function carteSalon() {
@@ -562,7 +536,7 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
     const g = gameById(id), M = MODES[f.m];
     const modes = ORDRE.filter((m) => m !== f.m && (m === 'tv' || base[m]().includes(g)));
     Object.assign(fiche, { jeu: g, src, feuille: f, f: vite ? 1 : 0, v: 0, but: 1, tenu: false });
-    for (const [k, v] of Object.entries({ ...couleurs(g), '--c': M.c, '--t': M.t })) fe.style.setProperty(k, v);
+    for (const [k, v] of Object.entries({ ...couleursCarte(g), '--c': M.c, '--t': M.t })) fe.style.setProperty(k, v);
     delete fv.dataset.fin; fv.replaceChildren(vitre(g)); fv.firstChild.loading = 'eager'; affiner(fv, g.id); fn.textContent = g.name;
     const regles = h('div', { class: 'nv-regles rules', hidden: true }, (g.rules && g.rules.length ? g.rules : [g.desc]).map((r) => h('p', { html: r })));
     const bRegles = h('button', { class: 'nv-lien nv-bregles', 'aria-expanded': 'false', onclick: () => { regles.hidden = !regles.hidden; bRegles.setAttribute('aria-expanded', regles.hidden ? 'false' : 'true'); bruit('descend'); changerFiche(regles.hidden ? null : bRegles); } }, 'Comment on joue', IC.bas());

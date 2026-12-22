@@ -4,13 +4,13 @@ const W = (p, ms) => p.waitForTimeout(ms);
 
 /** Touche la case du jeu `nom` dans le salon et attend que sa fiche soit ouverte (transition finie). */
 async function ouvrirFiche(p, nom, zone = '.sal-jeux') {
-  await p.locator(`${zone} .pick-tile`, { hasText: nom }).first().click();
+  await p.locator(`${zone} .sal-carte`, { hasText: nom }).first().click();
   await p.waitForSelector('.loc-fiche .loc-fiche-body', { timeout: 10000 });
   await W(p, 550);
 }
-/** Referme la fiche ouverte (bouton ←) et attend qu'elle ait disparu. */
+/** Referme la fiche ouverte (croix) et attend qu'elle ait disparu. */
 async function fermerFiche(p) {
-  await p.locator('.loc-fiche-top .icon-btn').first().click();
+  await p.locator('.loc-fiche-top .nv-rond').first().click();
   await p.waitForFunction(() => !document.querySelector('.loc-fiche'), null, { timeout: 10000 });
   await W(p, 200);
 }
@@ -22,7 +22,7 @@ async function lancer(p, nom) {
 /** Un joueur vote pour le jeu `nom` (ou retire son vote) : case → fiche → bouton → fiche refermée. */
 async function voter(p, nom) {
   await ouvrirFiche(p, nom);
-  await p.locator('.loc-fiche .sal-fiche-act .btn').last().click();
+  await p.locator('.loc-fiche .sal-fiche-act button').last().click();
   await W(p, 300);
   await fermerFiche(p);
 }

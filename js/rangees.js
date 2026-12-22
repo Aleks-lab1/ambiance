@@ -1,10 +1,11 @@
 // Jeux rangés par envie (écran Local et salon en ligne) : rangées qu'on fait glisser de côté, flèches sur ordinateur,
-// bouton « Tout voir » (le groupe seul, en grand), fiche du jeu (la case touchée s'ouvre en grand), et transitions
+// fiche du jeu (la case touchée s'ouvre en grand), et transitions
 // « View Transitions » du navigateur (Safari 18+, Chrome ; sans elles, ou en animations réduites / mode allégé, l'écran
 // change tout de suite).
 import { h } from './ui.js';
 import { settings } from './store.js';
-import { gameColors } from './themes.js';
+import { vitre, affiner, couleursCarte } from './carte-jeu.js';
+import { IC } from './accueil-scenes.js';
 import { gameById } from './games/index.js';
 import { playersRange } from './finder.js';
 import { sfx } from './sfx.js';
@@ -26,6 +27,12 @@ export const RANGEES = [
   { id: 'classiques', titre: '🎲 Les classiques', jeux: ['yams', 'memory', 'bataille', 'morpion', 'pendu', 'petitbac', 'roi', 'action', 'loup', 'dessin', 'plusmoins', 'bus'] },
   { id: 'outils', titre: '🧰 Outils', jeux: ['doigt', 'outils'] },
 ];
+// Nom court de chaque envie (puces de l'accueil et du salon).
+export const NOMS_ENVIES = {
+  arcade: 'Arcade', soiree: 'Pour commencer', rire: 'Pour rire', bluff: 'Bluff', tete: 'Réfléchir', equipes: 'En équipes', connaitre: 'Se connaître',
+  deux: 'À deux', boire: 'Pour boire', defis: 'Défis', vite: 'Vite fait', classiques: 'Classiques', outils: 'Outils',
+};
+export const ENVIES = ['rire', 'bluff', 'tete', 'equipes', 'deux', 'arcade', 'vite', 'soiree', 'connaitre', 'boire', 'defis', 'classiques', 'outils'];
 // Durée d'une partie, en minutes (60 = toute la soirée, 0 = outil : pas de durée affichée).
 export const DUREE = {
   dessin: 20, imposteur: 15, curseur: 20, ordre: 10, chifoumi: 3, bataille: 15, memory: 10, yams: 25, quiz: 15, emojis: 10,
@@ -98,112 +105,32 @@ export function ligne(tiles) {
 }
 addEventListener('resize', () => document.querySelectorAll('.rg-row-wrap').forEach(majFleches));
 
-/** Titre sans son emoji du début (pour les textes lus à voix haute). */
-const sansEmoji = (t) => t.replace(/^\S+\s+/, '');
-/** En-tête d'une rangée : titre et petit bouton « Tout voir » (le groupe en grand). */
-export function teteRangee(titre, n, onVoir) {
-  return h('div', { class: 'rg-head' }, h('span', { class: 'section-title' }, titre),
-    onVoir ? h('button', { class: 'rg-voir', 'aria-label': `Voir en grand les ${n} jeux : ${sansEmoji(titre)}`, onclick: onVoir },
-      h('span', { class: 'rg-voir-n' }, String(n)), h('span', { class: 'rg-voir-txt' }, 'Tout voir'), h('span', { class: 'rg-voir-ch', html: CHEVRON })) : null);
-}
-/** En-tête d'un groupe affiché en grand. */
-export function teteGroupe(titre, texte, onRetour, retour) {
-  return h('div', { class: 'rg-groupe-head' },
-    h('button', { class: 'btn btn-ghost btn-sm rg-groupe-retour', onclick: onRetour }, '← ' + retour),
-    h('h2', { class: 'rg-groupe-titre' }, titre),
-    texte ? h('span', { class: 'muted small' }, texte) : null);
-}
-
-/** Donne un nom de transition aux cases de jeux visibles d'une zone (elles glisseront à leur nouvelle place). */
-function nommerCases(zone, ids) {
-  const noms = new Map();
-  for (const t of zone.querySelectorAll('.rg-t[data-id]')) {
-    const id = t.dataset.id;
-    if (noms.has(id) || (ids && !ids.includes(id))) continue;
-    const r = t.getBoundingClientRect();
-    if (r.right < 0 || r.left > innerWidth || r.bottom < 0 || r.top > innerHeight) continue;
-    // Case coupée par le bord de sa rangée : on ne la fait pas voler.
-    const row = t.closest('.rg-row');
-    if (row) { const b = row.getBoundingClientRect(); if (r.left < b.left - 1 || r.right > b.right + 1) continue; }
-    noms.set(id, t);
-  }
-  return noms;
-}
-function poserNoms(map, oui) {
-  for (const [id, t] of map) { t.style.viewTransitionName = oui ? 'rg-c-' + id : ''; t.style.viewTransitionClass = oui ? 'rg-case' : ''; }
-}
-function nettoyerNoms(zone) {
-  for (const el of zone.querySelectorAll('.section-title, .rg-groupe-titre, .rg-t')) { el.style.viewTransitionName = ''; el.style.viewTransitionClass = ''; }
-}
-/** Passe d'une rangée à son groupe en grand : les cases visibles glissent dans la grille, le titre monte. */
-export function versGroupe(zone, id, appliquer) {
-  const section = zone.querySelector(`[data-groupe="${id}"]`);
-  const titre = section && section.querySelector('.section-title');
-  const cases = section ? nommerCases(section) : new Map();
-  if (titre) titre.style.viewTransitionName = 'rg-gtitre';
-  poserNoms(cases, true);
-  return vt(() => {
-    if (titre) titre.style.viewTransitionName = '';
-    poserNoms(cases, false);
-    appliquer();
-    const nouveau = zone.querySelector('.rg-groupe-titre');
-    if (nouveau) nouveau.style.viewTransitionName = 'rg-gtitre';
-    poserNoms(nommerCases(zone, [...cases.keys()]), true);
-  }).then(() => nettoyerNoms(zone));
-}
-/** Retour du groupe en grand à toutes les rangées (même mouvement, à l'envers). */
-export function depuisGroupe(zone, id, appliquer) {
-  const titre = zone.querySelector('.rg-groupe-titre');
-  const cases = nommerCases(zone);
-  if (titre) titre.style.viewTransitionName = 'rg-gtitre';
-  poserNoms(cases, true);
-  return vt(() => {
-    if (titre) titre.style.viewTransitionName = '';
-    poserNoms(cases, false);
-    appliquer();
-    const section = zone.querySelector(`[data-groupe="${id}"]`);
-    if (section) {
-      const r = section.getBoundingClientRect();
-      if (r.top < 70 || r.bottom > innerHeight) section.scrollIntoView({ block: 'center' });
-      const t = section.querySelector('.section-title');
-      if (t) t.style.viewTransitionName = 'rg-gtitre';
-      poserNoms(nommerCases(section, [...cases.keys()]), true);
-    }
-  }).then(() => nettoyerNoms(zone));
-}
-
 // ---- Fiche du jeu : la case touchée grandit et devient l'image du haut d'une page posée par-dessus l'écran ----
-/** Image d'un jeu (`img/jeux/<id>.webp`) ; si elle manque, son emoji. */
-export function imageJeu(g, eager) {
-  const img = h('img', { class: 'tile-art', src: `img/jeux/${g.id}.webp`, alt: '', loading: eager ? 'eager' : 'lazy', decoding: 'async', draggable: 'false' });
-  img.addEventListener('error', () => img.replaceWith(h('span', { class: 'tile-emo', 'aria-hidden': 'true' }, g.emoji)), { once: true });
-  return img;
-}
 /**
  * Fiche d'un jeu. `g` : { id (image, couleurs), name, colors, desc, rules, emoji } (jeu du catalogue js/games/index.js).
- * fermer : bouton ←, haut : à droite en haut (étoile favori), faits : pastilles d'infos (textes), actions : sous les
+ * fermer : croix (ou toucher à côté), haut : à gauche de la croix, faits : pastilles d'infos (textes), actions : sous les
  * infos (boutons), suite : sous les règles (« Dans le même esprit »). → { el, hero }, à montrer avec `montrerFiche`.
  */
 export function ficheVue(g, { fermer, haut = null, faits = [], actions = [], suite = null }) {
-  const [c1, c2] = gameColors(g.id, g.colors);
-  const hero = h('div', { class: 'tile loc-hero', style: { '--g1': c1, '--g2': c2 } }, imageJeu(g, true), h('div', { class: 'name' }, g.name));
+  const hero = h('span', { class: 'nv-vit loc-hero', style: couleursCarte(g) }, vitre(g));
+  hero.firstChild.loading = 'eager'; affiner(hero, g.id);
   const regles = g.rules && g.rules.length ? g.rules : [g.desc];
-  const el = h('div', { class: 'loc-fiche', style: { '--g1': c1, '--g2': c2 }, role: 'dialog', 'aria-label': g.name },
+  const el = h('div', { class: 'loc-fiche', role: 'dialog', 'aria-label': g.name, onclick: (e) => { if (e.target === el) fermer(); } },
     h('div', { class: 'loc-fiche-in' },
-      h('div', { class: 'loc-fiche-top' },
-        h('button', { class: 'icon-btn', 'aria-label': 'Retour', onclick: fermer }, '←'), h('div', { class: 'grow' }), haut),
       hero,
+      h('div', { class: 'loc-fiche-top' }, haut, h('button', { class: 'nv-rond', 'aria-label': 'Fermer la fiche', title: 'Fermer la fiche', onclick: fermer }, IC.croix())),
       h('div', { class: 'loc-fiche-body col' },
+        h('h2', null, g.name),
         h('p', { class: 'loc-pitch' }, g.desc),
         h('div', { class: 'loc-facts' }, faits.filter(Boolean).map((f) => h('span', { class: 'loc-fact' }, f))),
         actions,
-        h('details', { class: 'panel loc-rules' }, h('summary', null, '📖 Comment on joue'), h('div', { class: 'rules' }, regles.map((r) => h('p', { html: r })))),
+        h('details', { class: 'loc-rules' }, h('summary', null, 'Comment on joue'), h('div', { class: 'rules' }, regles.map((r) => h('p', { html: r })))),
         suite)));
   return { el, hero };
 }
 /** Petite rangée « Dans le même esprit » d'une fiche (cases déjà faites). */
-export const rangeeMemes = (cases) => (cases.length ? h('section', { class: 'rg-rangee small' },
-  h('div', { class: 'rg-head' }, h('span', { class: 'section-title' }, 'Dans le même esprit')), ligne(cases)) : null);
+export const rangeeMemes = (cases) => (cases.length ? h('section', { class: 'loc-memes' },
+  h('h3', null, 'Dans le même esprit'), ligne(cases)) : null);
 /**
  * Montre la fiche `vue` : la case `depuis` s'agrandit jusqu'à elle (View Transition). `precedente` : fiche déjà ouverte
  * (on passe d'une fiche à l'autre par « Dans le même esprit »), retirée en même temps ; `avant` : à faire pendant le

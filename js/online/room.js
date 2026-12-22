@@ -2,17 +2,17 @@
 // Architecture : l'hôte garde l'état complet du jeu. Les clients envoient des
 // actions ; l'hôte les applique puis diffuse à chacun SA vue de l'état
 // (filtrée : par ex. le mot à dessiner n'est envoyé qu'au dessinateur).
-import { h, toast, modal, confirmBox, uid, chip, setText, toggleRow, copyView } from '../ui.js';
+import { h, toast, modal, confirmBox, uid, chip, setText, copyView } from '../ui.js';
 import { getName, setName, get, set } from '../store.js';
 import { CONFIG } from '../config.js';
 import { cat, loadGames, onlineGame, localIdOf } from './catalogue.js';
 import { gameById } from '../games/index.js';
 import {
-  RANGEES, rangeeActive, jeuxRangee, rangeesDe, dureeText, joueursText, ligne, majFleches, teteRangee, teteGroupe, versGroupe,
-  depuisGroupe, vt, occupe, ficheVue, rangeeMemes, montrerFiche, cacherFiche,
+  RANGEES, NOMS_ENVIES, ENVIES, rangeeActive, jeuxRangee, rangeesDe, dureeText, joueursText, ligne, majFleches, calm, vt, occupe, ficheVue, rangeeMemes, montrerFiche, cacherFiche,
 } from '../rangees.js';
-import { gameColors } from '../themes.js';
-import { playersRange } from '../finder.js';
+import { vitre, couleursCarte } from '../carte-jeu.js';
+import { IC } from '../accueil-scenes.js';
+import { playersRange, matchSearch } from '../finder.js';
 import { RelayHub, relayConnect, relayWarm, relayCool, relayPrepare, relayForget } from './relay.js';
 import { envoyerDirect, assembleur } from './frag.js';
 import { serveursIce, turnWarm, cheminReel } from './turn.js';
@@ -1695,18 +1695,17 @@ export function start(ctx) {
   }
 
   // ---------- Salon ----------
-  // Tout le monde voit les jeux en ligne (avec leur image), rangés par envie comme dans l'écran Local (js/rangees.js :
-  // rangées à faire glisser, flèches sur ordinateur, « Tout voir » = le groupe seul en grand). Un jeu touché s'ouvre
-  // en grand, en fiche, comme dans Local : le chef y lance le jeu (le jeu touché est aussi « choisi » : barre du bas,
-  // télé), les autres y votent : la pastille (initiale) de chaque joueur s'affiche sur le jeu, et la rangée « Demandés »
-  // montre les jeux votés. Le code du salon (QR) se replie en bandeau quand les joueurs sont là.
+  // La pièce où se promènent les personnages prend la place principale ; le code du salon y est accroché (enseigne à
+  // toucher pour inviter) et chacun porte au-dessus de sa tête le jeu qu'il demande. Dessous, les jeux en cartes, rangés
+  // par envie comme sur l'accueil (puces), et tous d'un coup avec la recherche (loupe). Une carte touchée s'ouvre en
+  // fiche : le chef y lance le jeu (le jeu touché est aussi « choisi » : barre du bas, télé), les autres y votent.
   let lobbyPick = null;
   let fiche = null;      // fiche ouverte : { id, g, el, hero, origine, votes, note, act, tiles, cle }
   let ficheJeton = null; // menu Slither.io en cours de chargement (oublié si la fiche est refermée entre-temps)
-  let pickGroupe = null; // rangée affichée en grand (« Tout voir »)
-  let hautAvant = 0;     // hauteur de défilement avant d'ouvrir un groupe
-  let codeFolded = false; // QR code replié en bandeau
-  let codeAuto = false;   // déjà replié tout seul une fois (quand les joueurs arrivent)
+  let salEnvie = 'tout';  // puce choisie
+  let salTout = false;    // tous les jeux d'un coup (la pièce laisse sa place)
+  let salCherche = '';    // recherche dans « tous les jeux »
+  let aideVue = false;    // l'aide de la pièce ne se montre qu'une fois
   const lobbySettings = {};
   const AV_COLORS = ['#ff8a3d', '#22c3a6', '#4d8dff', '#ff4d8d', '#9b6bff', '#e0a100', '#2fb344', '#00a6d6', '#e0245e', '#8d6e63'];
   const metaOf = (g) => gameById(localIdOf(g.id)) || { id: g.id, colors: ['#7c5cff', '#ff4d8d'], tags: [] };
@@ -1773,119 +1772,128 @@ export function start(ctx) {
     if (change) send(a);
   }
 
-  // Touche Retour : l'écran du personnage, la fiche ouverte, puis un groupe ouvert en grand revient aux rangées.
+  // Touche Retour : l'écran du personnage, la fiche ouverte, puis « tous les jeux » revient au salon.
   if (ctx.setBack) ctx.setBack(() => {
     if (profil || profilJeton) { fermerProfil(); return true; }
     if (!lobby || !room || room.game) return false;
     if (occupe()) return true;
     if (fiche || ficheJeton) { fermerFiche(); return true; } // aussi un menu encore en chargement (Slither.io)
-    if (pickGroupe) { quitterGroupe(); return true; }
+    if (salTout) { voirTout(false); return true; }
     return false;
   });
+
+  // Clavier (ordinateur) : Échap ferme la fiche, puis « tous les jeux ».
+  const surEchap = (e) => {
+    if (e.key !== 'Escape' || !lobby || profil || document.querySelector('.modal-overlay')) return;
+    if (fiche || ficheJeton) fermerFiche(); else if (salTout) voirTout(false);
+  };
+  document.addEventListener('keydown', surEchap);
 
   function renderLobby(prevCount) {
     const lead = isLeader();
     if (!lobby || lobby.lead !== lead) {
+      if (lobby) fermerFiche(true);
       body.replaceChildren();
       const inTv = !!room.tvHost;
-      const tvLine = h('p', { class: 'muted small center tv-hint' });
-      const code = isHost && !inTv ? h('div', { class: 'sal-code' }) : null;
-      // Joueurs : la pièce où se promènent leurs personnages (js/perso-place.js), gardée d'une mise à jour à l'autre.
+      const tvLine = h('p', { class: 'small center tv-hint' });
+      // La pièce où se promènent les personnages (js/perso-place.js) : c'est elle qui prend toute la place de l'écran.
       // Toucher le sol : mon personnage y va ; toucher un personnage : il saute (chez tout le monde).
+      const vuAide = () => { if (lobby) lobby.aide.classList.add('vu'); };
+      const outils = h('div', { class: 'sal-outils' });
       const bande = creerPlace({
-        classe: 'lobby-players', classeCase: 'lp', interactif: true, now: gctx.now,
-        onGo: (x, y) => { send({ type: 'lobby:go', x, y }); if (lobby && lobby.aide) lobby.aide.classList.add('vu'); },
-        onHop: (pid) => { send({ type: 'lobby:hop', pid }); sfx.boing(); buzz(10); },
+        classe: 'lobby-players', classeCase: 'lp', interactif: true, now: gctx.now, reserve: () => outils.offsetHeight + 4,
+        onGo: (x, y) => { send({ type: 'lobby:go', x, y }); vuAide(); },
+        onHop: (pid) => { send({ type: 'lobby:hop', pid }); sfx.boing(); buzz(10); vuAide(); },
       });
-      const players = bande.el;
-      const aide = h('p', { class: 'pl-aide muted tiny center' }, 'Touche le sol pour te promener, et un personnage pour le faire sauter.');
-      const monPerso = h('button', { class: 'btn btn-soft btn-sm pl-moi', onclick: modifierProfil }, '🙂 Mon personnage et mon prénom');
-      const info = h('p', { class: 'pick-info' });
-      const demandes = h('section', { class: 'rg-rangee small sal-demandes hidden' });
-      const rows = h('div', { class: 'rg-rows sal-jeux' });
+      const aide = h('p', { class: 'pl-aide' + (aideVue ? ' vu' : '') }, 'Touche le sol pour te promener');
+      if (!aideVue) { aideVue = true; setTimeout(() => aide.classList.add('vu'), 9000); }
+      const muet = lead ? h('button', { class: 'sal-outil sal-muet', 'aria-label': 'Mode sans parler', title: 'Mode sans parler', onclick: () => { const v = !room.silent; setSilent(v); send({ type: 'lobby:silent', v }); toast(v ? '🔕 Mode sans parler : tout se fait par écrit' : 'Mode sans parler désactivé', 2200); } }, '🔕', h('span', null, 'Sans parler'))
+        : h('span', { class: 'sal-outil sal-muet on' }, '🔕', h('span', null, 'Sans parler'));
+      outils.append(h('button', { class: 'sal-outil pl-moi', 'aria-label': 'Mon personnage et mon prénom', onclick: modifierProfil }, '🙂', h('span', null, 'Mon personnage')), muet);
+      // Le code du salon : une enseigne suspendue au plafond de la pièce (toucher = l'inviter en grand). Avec une télé, il
+      // est déjà affiché dessus.
+      const enseigne = inTv ? null : h('button', { class: 'sal-enseigne', 'aria-label': `Code du salon ${room.code} : inviter`, onclick: inviter },
+        qrSalon('sal-qr'), h('span', { class: 'sal-ens-txt' }, h('b', { class: 'room-code' }, lettresCode()), h('span', { class: 'sal-ens-inv' }, IC.joueurs(), 'Inviter')));
+      const piece = h('section', { class: 'sal-piece', 'aria-label': 'Le salon' }, bande.el, enseigne, aide, outils);
+      // Les jeux : puces d'envie, cartes à faire glisser, et tous les jeux d'un coup avec la recherche (loupe).
+      const envies = h('div', { class: 'nv-envies sal-envies', role: 'group', 'aria-label': 'Envies' });
+      const loupe = h('button', { class: 'nv-rond sal-loupe', onclick: () => voirTout(!salTout) });
+      const champ = h('input', { type: 'search', class: 'nv-champ', placeholder: 'Chercher un jeu', 'aria-label': 'Chercher un jeu', enterkeyhint: 'search', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false',
+        oninput: () => { salCherche = champ.value.trim(); montrerCartes(); }, onkeydown: (e) => { if (e.key === 'Enter') champ.blur(); } });
+      const vide = h('p', { class: 'sal-vide hidden' });
+      const rail = ligne([]);
+      const cartes = rail.firstChild;
+      cartes.classList.add('sal-jeux');
+      cartes.addEventListener('scroll', eventail, { passive: true });
+      cartes.addEventListener('wheel', (e) => { if (salTout || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return; e.preventDefault(); cartes.scrollBy({ left: Math.sign(e.deltaY) * cartes.clientWidth * 0.4, behavior: calm() ? 'auto' : 'smooth' }); }, { passive: false });
+      envies.addEventListener('wheel', (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); envies.scrollLeft += e.deltaY; } }, { passive: false });
       const bar = h('div', { class: 'lobby-bar' });
-      // Mode « Sans parler » : interrupteur chez le chef, simple mention chez les autres.
-      const silentSw = lead ? toggleRow('🔕 Mode sans parler', ' ', !!room.silent, (v) => { setSilent(v); send({ type: 'lobby:silent', v }); }) : null;
-      const silentBox = h('div', { class: lead ? 'panel silent-box' : 'silent-box' }, silentSw);
-      // Grand écran couché : la pièce (et le code) à gauche, les jeux à droite ; sur un téléphone, les deux colonnes
-      // n'existent pas (display: contents) et tout est l'un sous l'autre comme avant.
-      body.append(h('div', { class: 'sal-cote' },
-        h('div', { class: 'sal-gauche' }, ...[
-          code, code ? tvLine : null,
-          inTv ? h('p', { class: 'conn-banner soft' }, '📺 Le code, les votes et les jeux s\'affichent en grand sur la télé.') : null,
-          h('div', { class: 'col pl-boite' }, h('div', { class: 'pl-titre' }, h('div', { class: 'section-title' }, 'Le salon'), monPerso), players, aide),
-        ].filter(Boolean)),
-        h('div', { class: 'sal-droite' },
-          h('div', { class: 'section-title' }, lead ? '🎮 Choisis le jeu' : '🗳️ Vote pour ton jeu'),
-          silentBox, info, demandes, rows)), bar);
-      lobby = { lead, code, codeKey: '', players, bande, aide, info, demandes, topWrap: null, top: new Map(), rows, entries: [], silentShown: null, bar, tvLine, silentBox, silentSw };
-      renderRows();
+      const el = h('div', { class: 'sal', 'data-m': inTv ? 'tv' : 'online' }, piece,
+        h('section', { class: 'sal-table', 'aria-label': lead ? 'Choisis le jeu' : 'Vote pour ton jeu' },
+          h('div', { class: 'sal-tete' }, envies, loupe), h('div', { class: 'sal-cherche nv-cherche' }, IC.loupe(), champ), vide, rail, bar));
+      body.append(el);
+      salTout = false; salCherche = '';
+      lobby = { lead, el, bande, aide, muet, envies, loupe, champ, vide, rail, cartes, toutes: new Map(), vues: [], enviesCle: '', bar, barCle: '', tvLine };
+      if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(() => { if (!cartes.isConnected) ro.disconnect(); else eventail(); }); ro.observe(cartes); }
+      peindreLoupe();
     }
-    // Code du salon : grand avec le QR code, puis replié en bandeau quand les joueurs sont là.
-    if (lobby.code) {
-      const key = `${codeFolded}|${room.players.length > 1}`;
-      if (key !== lobby.codeKey) { lobby.codeKey = key; codeView(lobby.code); }
-      if (!codeAuto && onCount() >= 2) {
-        codeAuto = true;
-        setTimeout(() => { if (lobby && lobby.code && lobby.code.isConnected) plierCode(true); }, 1200);
-      }
-    }
-    // Écran télé (mode Online) : comment l'afficher, et combien sont branchés.
+    // Écran télé (mode Online) : comment l'afficher, et combien sont branchés (dans « Inviter »).
     lobby.tvLine.replaceChildren(...(room.tvs
       ? [`📺 ${room.tvs} écran${room.tvs > 1 ? 's' : ''} télé branché${room.tvs > 1 ? 's' : ''}`]
       : ['📺 Une télé ? Ambiance → ', h('b', null, 'TV Mode'), ' → Afficher un salon déjà créé → code ', h('b', null, room.code)]));
-    // Joueurs : leur personnage, puis leur pastille (initiale, même couleur que sur les votes) et leur prénom.
-    // (Retirer un joueur : menu ⋯ du chef, roomMenu : un ✕ sur chaque étiquette chargeait trop la pièce.)
+    // Joueurs : leur personnage, puis leur pastille (initiale, même couleur que sur les votes) et leur prénom ; au-dessus de
+    // leur tête, le jeu qu'ils demandent (le chef : le jeu qu'il a choisi). Retirer un joueur : menu ⋯ du chef.
+    const votes = room.votes || {};
     lobby.bande.maj({ balade: room.balade, sauts: room.sauts, joueurs: room.players.map((p, i) => {
-      const moi = p.pid === me.pid;
+      const moi = p.pid === me.pid, chef = p.pid === room.host;
+      const demande = p.on && onlineGame(chef ? room.pick || votes[p.pid] : votes[p.pid]);
       return {
         pid: p.pid, perso: p.perso, off: !p.on, moi,
-        cle: [p.name, p.pid === room.host, i, moi].join('|'),
+        cle: [p.name, chef, i, moi].join('|'),
         libelle: () => [
           pastille(p.pid, 'sm'),
-          h('span', { class: 'pb-txt' }, (p.pid === room.host ? '👑 ' : '') + p.name),
+          h('span', { class: 'pb-txt' }, (chef ? '👑 ' : '') + p.name),
           moi ? h('span', { class: 'pb-toi' }, 'toi') : null,
         ].filter(Boolean),
+        bulle: demande && !hideGame(demande.id) ? { cle: `${demande.id}|${p.name}`, el: () => {
+          const m = metaOf(demande);
+          const v = h('span', { class: 'nv-vit', style: couleursCarte(m) }, vitre(m));
+          return h('button', { 'data-id': demande.id, 'aria-label': `${p.name} ${chef ? 'a choisi' : 'demande'} ${demande.name}`, title: demande.name, onclick: () => ouvrirFiche(demande, v) }, v);
+        } } : null,
       };
     }) });
     if (room.players.length > prevCount && prevCount) { sfx.pop(); buzz(20); }
     updatePicker();
   }
 
-  function codeView(box) {
-    const shareUrl = joinUrl(room.code);
-    const share = async () => {
+  // ---- Inviter : le code, le QR code et le lien ----
+  const lettresCode = () => [...room.code].map((l) => h('span', null, l));
+  function qrSalon(cls) {
+    const qr = h('span', { class: 'qr ' + cls, role: 'img', 'aria-label': 'QR code pour rejoindre' });
+    drawQr(qr, joinUrl(room.code));
+    return qr;
+  }
+  async function inviter() {
+    if (!lobby || !room) return;
+    sfx.unlock(); sfx.pop();
+    const url = joinUrl(room.code);
+    const partager = async () => {
       try {
-        if (navigator.share) await navigator.share({ title: 'Ambiance', text: `Rejoins mon salon sur Ambiance ! Code : ${room.code}`, url: shareUrl });
-        else { await navigator.clipboard.writeText(shareUrl); toast('Lien copié 📋'); }
+        if (navigator.share) await navigator.share({ title: 'Ambiance', text: `Rejoins mon salon sur Ambiance ! Code : ${room.code}`, url });
+        else { await navigator.clipboard.writeText(url); toast('Lien copié 📋'); }
       } catch { /* annulé */ }
     };
-    const qr = h('div', { class: 'qr sal-qr' + (codeFolded ? ' mini' : ''), 'aria-label': 'QR code pour rejoindre', style: { viewTransitionName: 'sal-qr' } });
-    drawQr(qr, shareUrl);
-    const txt = (tag) => h(tag, { class: 'room-code', style: { viewTransitionName: 'sal-code' } }, room.code);
-    if (!codeFolded) {
-      box.className = 'panel col center sal-code';
-      box.replaceChildren(
-        h('p', { class: 'muted small' }, 'Code du salon'), txt('div'), qr,
-        h('button', { class: 'btn btn-soft', onclick: share }, '🔗 Partager le lien'),
-        room.players.length > 1 ? h('button', { class: 'btn btn-ghost btn-sm', onclick: () => plierCode(true) }, 'Replier le QR code') : null);
-    } else {
-      box.className = 'sal-code sal-code-band';
-      box.replaceChildren(
-        h('button', { class: 'sal-band', 'aria-label': `Code du salon ${room.code} : afficher le QR code`, onclick: () => plierCode(false) },
-          qr, h('span', { class: 'col', style: { gap: '0' } }, h('span', { class: 'muted tiny' }, 'Code du salon'), txt('b')),
-          h('span', { class: 'grow' }), h('span', { class: 'chip' }, '📷 QR code')),
-        h('button', { class: 'icon-btn', 'aria-label': 'Partager le lien', onclick: share }, '🔗'));
-    }
-  }
-  function plierCode(v) {
-    if (codeFolded === v || !lobby || !lobby.code) return;
-    if (v) codeAuto = true; // replié à la main : ne plus le replier tout seul
-    codeFolded = v;
-    vt(() => { if (!lobby || !lobby.code) return; lobby.codeKey = `${codeFolded}|${room.players.length > 1}`; codeView(lobby.code); });
+    await modal({
+      title: 'Inviter des joueurs',
+      content: h('div', { class: 'col center sal-inviter' },
+        h('p', null, 'Ils scannent ce QR code, ou ouvrent Ambiance → Online et tapent le code.'),
+        qrSalon('sal-qr-grand'), h('div', { class: 'sal-code-grand' }, lettresCode()),
+        h('button', { class: 'btn btn-primary btn-block', onclick: partager }, '🔗 Partager le lien'), lobby.tvLine),
+      actions: [{ label: 'Fermer', value: null }],
+    });
   }
 
-  // ---- Les jeux : groupes du salon, rangées, cases ----
+  // ---- Les jeux : envies, cartes ----
   function pickList() {
     const all = room.tvHost ? cat.ONLINE_GAMES : cat.ONLINE_GAMES.filter((g) => !g.tvOnly);
     return all.filter((g) => !hideGame(g.id));
@@ -1895,73 +1903,91 @@ export function start(ctx) {
    * (tele : La course des radeaux), dans le salon d'une télé seulement.
    */
   const specialTele = (g) => g.tvOnly || (!!g.tele && !!room && !!room.tvHost);
-  /** Les groupes : « Arcade & .io », « Spécial télé » (salon de la télé), « Seulement en ligne », puis les rangées par envie. */
-  function groupesSalon(list) {
+  /** Les puces : « Tous », « Demandés » (s'il y a des votes), « Spécial télé », « Seulement en ligne », puis les envies. */
+  function groupesSalon(votes) {
+    const list = pickList();
     const byLocal = new Map(list.map((g) => [metaOf(g).id, g]));
-    const out = [];
-    const arc = RANGEES.find((r) => r.id === 'arcade');
-    if (arc && rangeeActive(arc)) {
-      const l = jeuxRangee(arc, list.map(metaOf)).map((m) => byLocal.get(m.id)).filter(Boolean);
-      if (l.length) out.push({ id: arc.id, titre: arc.titre, list: l });
-    }
     const tele = list.filter(specialTele);
-    if (tele.length) out.push({ id: 'tele', titre: '📺 Spécial télé', list: tele });
     const seul = list.filter((g) => !specialTele(g) && metaOf(g).onlineOnly);
-    if (seul.length) out.push({ id: 'enligne', titre: '🌐 Seulement en ligne', list: seul });
-    for (const r of RANGEES) {
-      if (r.id === 'arcade' || !rangeeActive(r)) continue;
-      const l = jeuxRangee(r, list.map(metaOf)).map((m) => byLocal.get(m.id)).filter(Boolean);
-      if (l.length) out.push({ id: r.id, titre: r.titre, list: l });
-    }
-    return out;
+    const groupes = ENVIES.map((id) => {
+      const r = RANGEES.find((x) => x.id === id);
+      return { id, titre: NOMS_ENVIES[id], list: r && rangeeActive(r) ? jeuxRangee(r, list.map(metaOf)).map((m) => byLocal.get(m.id)).filter(Boolean) : [] };
+    });
+    const dans = (id) => groupes.find((x) => x.id === id).list;
+    // Les jeux votés, du plus demandé au moins demandé.
+    const demandes = Object.entries(votes).sort((a, b) => b[1].length - a[1].length).map(([gid]) => list.find((g) => g.id === gid)).filter(Boolean);
+    return [
+      { id: 'tout', titre: 'Tous', list: [...new Set([...tele, ...dans('arcade'), ...dans('soiree'), ...list])] },
+      { id: 'demandes', titre: 'Demandés', list: demandes },
+      { id: 'tele', titre: 'Spécial télé', list: tele },
+      { id: 'enligne', titre: 'Seulement en ligne', list: seul }, ...groupes,
+    ].filter((x) => x.list.length);
   }
-  function makeTile(g) {
+  function creerCarte(g) {
     const m = metaOf(g);
-    const [c1, c2] = gameColors(m.id, m.colors);
-    const img = h('img', { class: 'tile-art', src: `img/jeux/${m.id}.webp`, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' });
-    img.addEventListener('error', () => img.replaceWith(h('span', { class: 'tile-emo', 'aria-hidden': 'true' }, g.emoji)), { once: true });
+    const vit = h('span', { class: 'nv-vit rg-t', 'data-id': g.id, style: couleursCarte(m) }, vitre(m));
     const votes = h('span', { class: 'sal-votes' });
-    const lock = h('span', { class: 'badge lock hidden' });
-    const el = h('button', { class: 'pick-tile rg-t', 'data-id': g.id, style: { '--g1': c1, '--g2': c2 }, onclick: () => ouvrirFiche(g, el) },
-      img, h('span', { class: 'badges' }, specialTele(g) ? h('span', { class: 'badge tvonly' }, '📺 Spécial télé') : null, lock), votes, h('span', { class: 'nm' }, g.name));
-    return { el, votes, lock, g };
+    const lock = h('span', { class: 'sal-manque hidden' });
+    const el = h('button', { class: 'sal-carte', 'data-id': g.id, onclick: () => ouvrirFiche(g, vit) }, vit, votes, lock, h('b', { class: g.name.length > 13 ? 'long' : '' }, g.name));
+    return { el, vit, votes, lock, g };
   }
-  /** Refait les rangées (à l'ouverture du salon, quand le mode sans parler change, « Tout voir »). */
-  function renderRows() {
-    const rows = lobby.rows;
-    lobby.entries = [];
-    lobby.silentShown = !!room.silent;
-    const groupes = groupesSalon(pickList());
-    if (pickGroupe && !groupes.some((x) => x.id === pickGroupe)) pickGroupe = null;
-    const tuile = (g) => { const t = makeTile(g); lobby.entries.push(t); return t.el; };
-    rows.classList.toggle('rg-en-grand', !!pickGroupe);
-    if (pickGroupe) {
-      const gr = groupes.find((x) => x.id === pickGroupe);
-      rows.replaceChildren(teteGroupe(gr.titre, `${gr.list.length} jeu${gr.list.length > 1 ? 'x' : ''}`, quitterGroupe, 'Tous les jeux'),
-        h('div', { class: 'grid sal-grille' }, gr.list.map(tuile)));
-    } else {
-      rows.replaceChildren(...groupes.map((gr) => h('section', { class: 'rg-rangee small', 'data-groupe': gr.id },
-        teteRangee(gr.titre, gr.list.length, () => voirGroupe(gr.id)),
-        ligne(gr.list.map(tuile)))));
+  const carteDe = (g) => { let t = lobby.toutes.get(g.id); if (!t) { t = creerCarte(g); lobby.toutes.set(g.id, t); } return t; };
+  /** Puces et cartes de l'envie choisie (ou de la recherche) ; rien n'est touché si rien n'a changé. */
+  function montrerCartes() {
+    const groupes = groupesSalon(voteMap());
+    if (!groupes.some((x) => x.id === salEnvie)) salEnvie = 'tout';
+    const cle = groupes.map((x) => x.id + (x.id === 'demandes' ? x.list.length : '')).join('|');
+    if (cle !== lobby.enviesCle) {
+      lobby.enviesCle = cle;
+      const garde = lobby.envies.scrollLeft;
+      lobby.envies.replaceChildren(...groupes.map((x) => h('button', { 'data-e': x.id, onclick: (e) => choisirEnvie(x.id, e.currentTarget) }, x.titre, x.id === 'demandes' ? h('span', { class: 'sal-nb' }, String(x.list.length)) : null)));
+      lobby.envies.scrollLeft = garde;
     }
+    for (const b of lobby.envies.children) b.setAttribute('aria-pressed', !salCherche && b.dataset.e === salEnvie ? 'true' : 'false');
+    const mots = (g) => rangeesDe(metaOf(g).id).map((r) => r.titre).join(' ');
+    const liste = salCherche ? pickList().filter((g) => matchSearch({ name: g.name, desc: metaOf(g).desc || g.short }, salCherche, mots(g))) : groupes.find((x) => x.id === salEnvie).list;
+    const vues = liste.map(carteDe);
+    lobby.vide.classList.toggle('hidden', !!vues.length);
+    if (!vues.length) setText(lobby.vide, `Aucun jeu ne correspond à « ${salCherche} ». Essaie un autre mot.`);
+    if (vues.length === lobby.vues.length && vues.every((t, i) => lobby.vues[i] === t)) return;
+    lobby.vues = vues;
+    lobby.cartes.replaceChildren(...vues.map((t) => t.el));
+    peindreCartes();
+    requestAnimationFrame(() => { if (lobby) { eventail(); majFleches(lobby.rail); } });
   }
-  function voirGroupe(id) {
-    if (occupe() || !lobby) return;
+  function choisirEnvie(id, b) {
+    if (!lobby) return;
+    sfx.tick(); buzz(4);
+    salEnvie = id; salCherche = ''; lobby.champ.value = '';
+    montrerCartes();
+    (salTout ? lobby.el.querySelector('.sal-table') : lobby.cartes).scrollTo({ left: 0, top: 0 });
+    b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: calm() ? 'auto' : 'smooth' });
+    if (!calm()) lobby.vues.slice(0, 12).forEach((t, i) => t.vit.parentNode.animate([{ translate: '0 46px', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 360, delay: i * 24, easing: 'cubic-bezier(.2,1.15,.35,1)', fill: 'backwards' }));
+  }
+  /** Les cartes sont tenues comme une main de cartes : plus elles s'éloignent du milieu, plus elles penchent et descendent. */
+  function eventail() {
+    if (!lobby || !lobby.cartes.isConnected) return;
+    const l = lobby.cartes, W = l.clientWidth, x0 = l.scrollLeft;
+    const poses = lobby.vues.map((t) => { if (salTout || !W) return ''; const d = (t.el.offsetLeft + t.el.offsetWidth / 2 - x0) / W * 2 - 1; return Math.abs(d) > 1.6 ? null : `translateY(${(d * d * 13).toFixed(1)}px) rotate(${(d * 4).toFixed(2)}deg)`; });
+    lobby.vues.forEach((t, i) => { const p = poses[i]; if (p !== null && p !== t.pose) { t.pose = p; t.el.style.transform = p; } });
+  }
+  function peindreLoupe() {
+    lobby.el.classList.toggle('tout', salTout);
+    lobby.loupe.replaceChildren(salTout ? IC.croix() : IC.loupe());
+    lobby.loupe.setAttribute('aria-label', salTout ? 'Revenir au salon' : 'Chercher, voir tous les jeux');
+    lobby.loupe.title = lobby.loupe.getAttribute('aria-label');
+  }
+  /** Tous les jeux d'un coup, avec la recherche (la pièce laisse sa place), puis retour au salon. */
+  function voirTout(oui) {
+    if (occupe() || !lobby || salTout === oui) return;
     sfx.pop();
-    hautAvant = window.scrollY;
-    const rows = lobby.rows;
-    versGroupe(rows, id, () => {
-      pickGroupe = id; renderRows(); updatePicker();
-      window.scrollTo(0, Math.max(0, rows.getBoundingClientRect().top + window.scrollY - 70));
+    vt(() => {
+      if (!lobby) return;
+      salTout = oui; salCherche = ''; lobby.champ.value = '';
+      peindreLoupe(); montrerCartes(); eventail(); majFleches(lobby.rail);
     });
   }
-  function quitterGroupe() {
-    if (occupe() || !lobby || !pickGroupe) return;
-    sfx.pop();
-    const id = pickGroupe;
-    depuisGroupe(lobby.rows, id, () => { pickGroupe = null; renderRows(); updatePicker(); window.scrollTo(0, hautAvant); });
-  }
-  /** Met une case à jour (choisie, trop peu de joueurs, votes) sans la recréer. */
+  /** Met une carte à jour (choisie, trop peu de joueurs, votes) sans la recréer. */
   function paintTile(t, s) {
     const id = t.g.id;
     const pids = s.votes[id] || [];
@@ -1970,7 +1996,7 @@ export function start(ctx) {
     t.el.classList.toggle('few', tooFew);
     t.el.classList.toggle('voted', pids.length > 0);
     t.lock.classList.toggle('hidden', !tooFew);
-    if (tooFew) setText(t.lock, `👥 ${t.g.minPlayers}+`);
+    if (tooFew && t.min !== t.g.minPlayers) { t.min = t.g.minPlayers; setText(t.lock, `👥 ${t.g.minPlayers}+`); }
     paintVotes(t.votes, pids);
   }
   /** Pastilles des votes dans `box` : seules les nouvelles arrivent en sautant. */
@@ -1980,6 +2006,8 @@ export function start(ctx) {
     const have = new Set([...box.children].map((c) => c.dataset.pid));
     for (const pid of pids) if (!have.has(pid)) box.append(pastille(pid, 'pop'));
   }
+  const etatSalon = () => ({ lead: lobby.lead, votes: voteMap(), n: onCount(), myVote: room.votes && room.votes[me.pid] });
+  function peindreCartes(s = etatSalon()) { for (const t of lobby.vues) paintTile(t, s); }
 
   // ---- Fiche du jeu : la case touchée s'ouvre en grand (comme dans Local). Le chef y lance le jeu, les autres votent. ----
   function ouvrirFiche(g, el) {
@@ -2038,6 +2066,7 @@ export function start(ctx) {
     }
     const precedente = fiche;
     const vue = ficheSalon(g);
+    vue.el.dataset.m = room.tvHost ? 'tv' : 'online';
     montrerFiche(vue, el, precedente);
     fiche = { ...vue, id: g.id, origine: precedente ? precedente.origine : el };
     updatePicker();
@@ -2061,12 +2090,12 @@ export function start(ctx) {
       const x = liste.find((o) => metaOf(o).id === id);
       if (x && x.id !== g.id && !memes.includes(x)) memes.push(x);
     }
-    const tiles = memes.slice(0, 8).map(makeTile);
+    const tiles = memes.slice(0, 8).map(creerCarte);
     const votes = h('span', { class: 'sal-votes' });
     const votesLine = h('div', { class: 'sal-fiche-votes hidden' }, h('span', null, '🗳️ Demandé par'), votes);
     const note = h('p', { class: 'sal-fiche-note hidden' });
     const act = h('div', { class: 'col sal-fiche-act' });
-    const vue = ficheVue({ id: m.id, name: g.name, colors: m.colors, desc: m.desc || g.short, rules: m.rules, emoji: m.emoji }, {
+    const vue = ficheVue({ id: m.id, name: g.name, colors: m.colors, desc: m.desc || g.short, rules: m.rules, emoji: m.emoji || g.emoji }, {
       fermer: () => fermerFiche(),
       faits: [
         specialTele(g) ? '📺 Spécial télé' : null,
@@ -2111,7 +2140,7 @@ export function start(ctx) {
           h('button', { class: f.cls.pill, onclick: () => { lobbyPick = g.id; openSettings(); } }, '⚙️ Options'));
       } else {
         f.act.replaceChildren(
-          h('button', { class: 'btn btn-big btn-block loc-play', disabled: tooFew, onclick: () => { lobbyPick = g.id; sfx.go(); launch(); } }, `▶ Lancer ${g.name}`),
+          h('button', { class: 'nv-jouer loc-play', disabled: tooFew, onclick: () => { lobbyPick = g.id; sfx.go(); launch(); } }, `▶ Lancer ${g.name}`),
           h('button', { class: 'btn btn-soft btn-block', onclick: () => { lobbyPick = g.id; openSettings(); } }, '⚙️ Réglages du jeu'));
       }
     } else {
@@ -2124,7 +2153,7 @@ export function start(ctx) {
       } else {
         f.act.replaceChildren(...(voted
           ? [h('p', { class: 'sal-fiche-ok' }, '✅ Tu as voté pour ce jeu'), h('button', { class: 'btn btn-soft btn-block', onclick: voter }, 'Retirer mon vote')]
-          : [h('button', { class: 'btn btn-big btn-block loc-play', onclick: voter }, '🗳️ Voter pour ce jeu')]));
+          : [h('button', { class: 'nv-jouer loc-play', onclick: voter }, '🗳️ Voter pour ce jeu')]));
       }
     }
   }
@@ -2158,54 +2187,37 @@ export function start(ctx) {
   function updatePicker() {
     if (!lobby) return;
     const lead = lobby.lead;
-    if (lobby.silentShown !== !!room.silent) renderRows(); // mode sans parler changé : d'autres jeux à montrer
-    const votes = voteMap();
-    const myVote = room.votes && room.votes[me.pid];
     if (lead && !lobbyPick) lobbyPick = room.pick || null;
     if (lobbyPick && hideGame(lobbyPick)) lobbyPick = null;
-    const s = { lead, votes, n: onCount(), myVote };
-    for (const t of lobby.entries) paintTile(t, s);
-    if (lobby.silentSw) {
-      lobby.silentSw.querySelector('input').checked = !!room.silent;
-      setText(lobby.silentSw.querySelector('.lbl > span'), room.silent
-        ? `Tout se fait par écrit. Les jeux où il faut parler sont cachés (${pickList().length} jeux).`
-        : 'Pour jouer à distance ou en silence : cache les jeux où il faut parler.');
-    } else lobby.silentBox.replaceChildren(...(room.silent ? [h('span', { class: 'pill silent-pill' }, '🔕 Mode sans parler : tout se fait par écrit')] : []));
-    // Rangée « Demandés » : les jeux votés, du plus demandé au moins demandé (touche = choisir pour le chef, voter pour
-    // les autres). Les cases restent les mêmes d'une mise à jour à l'autre (appui en cours, pastilles).
-    const ranked = Object.entries(votes).filter(([gid]) => { const g = onlineGame(gid); return g && !hideGame(gid) && (room.tvHost || !g.tvOnly); })
-      .sort((a, b) => b[1].length - a[1].length);
-    lobby.demandes.classList.toggle('hidden', !ranked.length);
-    const top = new Map();
-    if (ranked.length) {
-      if (!lobby.topWrap) { lobby.topWrap = ligne([]); lobby.demandes.replaceChildren(teteRangee('🗳️ Demandés', 0, null), lobby.topWrap); }
-      const row = lobby.topWrap.firstChild;
-      const els = ranked.map(([gid]) => {
-        let t = lobby.top.get(gid);
-        if (!t) { t = makeTile(onlineGame(gid)); t.el.classList.add('arrive'); }
-        top.set(gid, t);
-        return t.el;
-      });
-      if (els.length !== row.children.length || els.some((e, i) => row.children[i] !== e)) row.replaceChildren(...els);
-      requestAnimationFrame(() => lobby && lobby.topWrap && majFleches(lobby.topWrap));
-    }
-    lobby.top = top;
-    for (const t of top.values()) paintTile(t, s);
+    const s = etatSalon();
+    montrerCartes();
+    peindreCartes(s);
+    if (lead) { lobby.muet.classList.toggle('on', !!room.silent); lobby.muet.setAttribute('aria-pressed', room.silent ? 'true' : 'false'); } else lobby.muet.classList.toggle('hidden', !room.silent);
     const chef = room.players.find((p) => p.pid === room.host);
-    const picked = room.pick && onlineGame(room.pick);
     if (fiche) paintFiche(s, chef);
+    // Barre du bas : le jeu choisi et « Lancer » chez le chef, son vote et le choix du chef chez les autres.
+    const mod = lead ? lobbyPick && onlineGame(lobbyPick) : s.myVote && onlineGame(s.myVote);
+    const manque = mod ? Math.max(0, mod.minPlayers - s.n) : 0;
+    const picked = room.pick && onlineGame(room.pick);
+    const cle = [mod && mod.id, manque, lead && s.n, chef && chef.name, lead || room.pick].join('|');
+    if (cle === lobby.barCle) return;
+    lobby.barCle = cle;
+    const m = mod && metaOf(mod);
+    const image = m ? h('span', { class: 'nv-vit', style: couleursCarte(m) }, vitre(m)) : null;
+    const texte = (titre, sous, cls = '') => h('span', { class: 'lb-name' }, h('b', null, titre), sous ? h('small', { class: cls }, sous) : null);
+    const inviterBtn = room.tvHost ? null : h('button', { class: 'lb-go', onclick: inviter }, 'Inviter');
+    lobby.bar.classList.toggle('vide', !mod);
     if (lead) {
-      setText(lobby.info, '👆 Touche un jeu pour le voir en grand et le lancer. Les pastilles sur les jeux = votes des joueurs.');
-      const mod = lobbyPick && onlineGame(lobbyPick);
+      const ilManque = `Il manque ${manque} joueur${manque > 1 ? 's' : ''}`;
       lobby.bar.replaceChildren(...(mod
-        ? [h('span', { class: 'lb-name' }, h('span', null, mod.emoji), ' ', mod.name, mod.minPlayers > s.n ? h('small', null, ` · ${mod.minPlayers} joueurs min.`) : null),
-          h('button', { class: 'icon-btn', 'aria-label': 'Réglages du jeu', onclick: openSettings }, '⚙️'),
-          h('button', { class: 'btn btn-primary', onclick: () => { sfx.go(); launch(); } }, `▶ Lancer ${mod.name}`)]
-        : [h('span', { class: 'lb-name muted' }, 'Choisis un jeu pour le lancer')]));
+        ? [image, texte(mod.name, manque ? ilManque : null),
+          h('button', { class: 'nv-rond', 'aria-label': 'Réglages du jeu', title: 'Réglages du jeu', onclick: openSettings }, '⚙️'),
+          manque && inviterBtn ? inviterBtn : h('button', { class: 'lb-go', disabled: !!manque, 'aria-label': `Lancer ${mod.name}`, onclick: () => { sfx.go(); launch(); } }, 'Lancer')]
+        : s.n < 2 && inviterBtn ? [texte('Personne d\'autre pour l\'instant', 'Invite tes amis, ils arrivent dans la pièce'), inviterBtn]
+          : [texte('Touche un jeu pour le lancer', 'Les bulles montrent ce que chacun demande')]).filter(Boolean));
     } else {
-      setText(lobby.info, `👑 ${chef ? chef.name : 'Le chef'} lance le jeu.${picked ? ` Il a choisi : ${picked.emoji} ${picked.name}.` : ''} Touche un jeu pour le voir en grand et voter !`);
-      const mine = myVote && onlineGame(myVote);
-      lobby.bar.replaceChildren(h('span', { class: 'lb-name' }, mine ? `🗳️ Ton vote : ${mine.emoji} ${mine.name}` : '🗳️ Touche le jeu que tu veux pour voter'));
+      const nom = chef ? chef.name : 'Le chef';
+      lobby.bar.replaceChildren(...[image, texte(mod ? `Ton vote : ${mod.name}` : 'Touche un jeu pour voter', picked ? `${nom} a choisi : ${picked.name}` : `${nom} lancera le jeu`, 'pick-info')].filter(Boolean));
     }
   }
 
@@ -2271,6 +2283,7 @@ export function start(ctx) {
 
   return () => {
     closed = true;
+    document.removeEventListener('keydown', surEchap);
     clearInterval(modeTimer);
     relayCool(); // un autre écran (Rejoindre depuis le TV Mode) peut reprendre la demande faite d'avance
     document.removeEventListener('click', onTapFull, true);

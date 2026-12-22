@@ -11,7 +11,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | Dossier | Rôle |
 |---|---|
 | `index.html`, `manifest.webmanifest`, `sw.js` | Page unique, manifeste PWA, service worker (**généré**, ne pas modifier à la main) |
-| `js/` | Cœur : `app.js` (routes `#/…`, historique, réglages, monte l'accueil), **`accueil.js`** (accueil et choix des jeux : 3 feuilles Local / Online / TV Mode, cartes en éventail, fiche, barre des modes : voir « Accueil et choix des jeux »), `accueil-scenes.js` (icônes au trait et petites scènes de personnages des 3 feuilles), `cadres.js` (**généré** par `scripts/gen-cadres.py` : place du dessin dans chaque image de jeu), `rangees.js` (rangées par envie, « Tout voir », flèches, fiche du jeu `ficheVue` / `montrerFiche` / `cacherFiche` : salon en ligne ; l'accueil n'y prend que les envies `RANGEES` et les durées `DUREE`), `finder.js` (nombre de joueurs, recherche, joués récemment), `ui.js` (helper DOM `h()`, `topbar`, `shuffle`…), `common.js` (`onlineBanner`, dés…), `themes.js`, `config.js` (PeerJS, relais), `store.js`, `players.js`, `sfx.js`, `silent.js` (mode « Sans parler ») |
+| `js/` | Cœur : `app.js` (routes `#/…`, historique, réglages, monte l'accueil), **`accueil.js`** (accueil et choix des jeux : 3 feuilles Local / Online / TV Mode, cartes en éventail, fiche, barre des modes : voir « Accueil et choix des jeux »), `accueil-scenes.js` (icônes au trait et petites scènes de personnages des 3 feuilles), `cadres.js` (**généré** par `scripts/gen-cadres.py` : place du dessin dans chaque image de jeu), `carte-jeu.js` (image d'un jeu sur une carte : accueil et salon), `rangees.js` (envies, rangée qui défile avec flèches, fiche du jeu `ficheVue` / `montrerFiche` / `cacherFiche` : salon en ligne ; l'accueil n'y prend que les envies `RANGEES` et les durées `DUREE`), `finder.js` (nombre de joueurs, recherche, joués récemment), `ui.js` (helper DOM `h()`, `topbar`, `shuffle`…), `common.js` (`onlineBanner`, dés…), `themes.js`, `config.js` (PeerJS, relais), `store.js`, `players.js`, `sfx.js`, `silent.js` (mode « Sans parler ») |
 | `js/*-core.js` | Logique sans interface, partagée entre jeu local et en ligne : `bonmot-core.js`, `plateau-core.js`, `race-core.js`, `foule-core.js` (Dans la foule : place, passants, poussées, fontaines), `radeaux-core.js` (La course des radeaux : parcours, obstacles, physique du radeau 2D, monde envoyé aux téléphones `paquetMonde` / `lecteurMonde`, **prédiction du joueur `predicteurRadeau`**), `conquete-core.js` (La conquête : carte en hexagones, traînées, boucles, robots, copie de la carte chez les téléphones `carteDistante`, règle de déplacement `deplacer`, **prédiction du joueur `predicteur`**) |
 | `js/foule-art.js` | Dans la foule : dessin animé des bonshommes (formes `SHAPE_D` / `EYE_D`), de la place et des fontaines (`createScene`, `drawGuy`, `drawAvatar`) ; aussi utilisé par La Grande Course (`tint`, `palette` d'une couleur) |
 | `js/conquete-art.js` | La conquête : dessin de la carte en hexagones sur un canvas et des personnages par-dessus (`creerCarte` : toute la carte à la télé, la carte autour de son personnage sur le téléphone, mini-carte) |
@@ -148,45 +148,43 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   `.ic` (elles sont dans le texte) ; vérifier à 320 × 568 et téléphone couché 750 × 342.
 
 ## Salon en ligne : le chef lance, les autres votent
-- Les jeux en ligne sont rangés **par envie** comme dans Local (`js/rangees.js`) : groupes « 📺 Spécial télé » (salon du TV
-  Mode seulement), « 🌐 Seulement en ligne », puis les `RANGEES` (`groupesSalon`, `pickList`), dans `.rg-rows.sal-jeux`.
-  Cases `.pick-tile.rg-t[data-id]` (image du jeu du catalogue via `localIdOf` de `js/online/games.js`). « Tout voir » et
-  flèches sur ordinateur comme dans Local (groupe en grand : `.grid.sal-grille`, Retour referme le groupe).
-- **Un jeu touché s'ouvre d'abord en grand, en fiche, comme dans Local** (demande de l'utilisateur, aussi en TV Mode) :
-  même fiche (`ficheVue`, `montrerFiche`, `cacherFiche` de `js/rangees.js` : la case grandit, View Transitions), avec les
-  votes (« 🗳️ Demandé par » + pastilles), le nombre de joueurs **en ligne** (`joueursEnLigne` : minimum du module), les
-  règles repliées et « Dans le même esprit » (cases du salon). `ficheSalon`, `paintFiche` (appelé par `updatePicker` :
-  boutons refaits seulement si leur contenu change, `cle`), `fermerFiche(vite)` (sans animation quand la partie commence
-  ou qu'on quitte ; touche Retour : fiche, puis groupe en grand).
-- **Le chef** (`room.host`) : le jeu dont il ouvre la fiche devient le jeu choisi (`lobby:pick` : barre du bas, « prochain
-  jeu » à la télé) ; il le lance par « ▶ Lancer … » de la fiche (grisé s'il manque des joueurs) ou de la barre du bas,
-  ⚙️ « Réglages du jeu » dans une fenêtre. **Les autres votent** dans la fiche (`lobby:vote` : « 🗳️ Voter pour ce jeu »,
-  puis « Retirer mon vote ») : `room.votes` { pid: jeu },
-  **pastilles avec l'initiale du joueur** sur les cases (`.sal-votes` > `.sal-av`, couleur = place du joueur, `pastille`), rangée
-  « 🗳️ Demandés » en haut (`.sal-demandes`), votes effacés au lancement. Jeux qui demandent plus de joueurs que de connectés :
-  case pâlie « 👥 n+ ». Les joueurs ont aussi leur pastille, sur leur étiquette dans **la pièce du salon** (où se
-  promènent les personnages, voir « Personnage des joueurs »). **Retirer un joueur** : menu ⋯ du chef (`roomMenu` :
-  « 👋 Retirer un joueur », puis qui, puis confirmation ; plus de ✕ sur les étiquettes, ça chargeait la pièce).
-- **Code du salon** (chef, hors TV Mode) : grand QR au début, qui **se replie en bandeau** (`.sal-code-band` : mini QR + code,
-  bouton 🔗 partager) 1,2 s après l'arrivée d'un 2e joueur (une seule fois) ; toucher le bandeau le déplie (`plierCode`).
-- **Règle d'or** : les cases sont gardées d'un `update` à l'autre ; `updatePicker` ne fait que les peindre (`paintTile` :
-  choisi, pâli, votes ; seules les nouvelles pastilles s'animent, `paintVotes`). Les rangées ne sont refaites qu'à la création du
-  salon, quand le chef change, quand le mode « Sans parler » change et pour « Tout voir ».
+- **Refait le 22 décembre 2026** (demande de l'utilisateur : « adapter au nouveau design », « mettre l'accent sur le salon avec les
+  personnages ») : même monde que l'accueil (feuille menthe, ou **jaune** quand la télé a créé le salon : `.sal[data-m]` ; cartes blanches,
+  Fredoka, couleurs fixes). **La pièce des personnages prend toute la place libre** et **rien ne défile** (`.screen:has(.sal)` =
+  hauteur de l'écran). `renderLobby` de `room.js` : `.sal` > `.sal-piece` (pièce, enseigne, aide, boutons) + `.sal-table` (puces, loupe,
+  cartes, barre du bas). Styles « Salon en ligne » de `css/jeux.css`. Ordinateur : barre du bas à droite des puces ; téléphone couché :
+  pièce à gauche, jeux à droite ; pièce très basse (`@container (max-height: 250px)`) : boutons sans texte, enseigne sans QR code.
+- **Dans la pièce** : le **code suspendu au plafond** (`.sal-enseigne` > `.room-code`, QR code dessus sur grand écran ; chez tous les joueurs,
+  mais pas avec une télé, qui l'affiche déjà) ; le toucher ouvre « Inviter » (`inviter()` : QR code et code en grand, partage du lien,
+  ligne télé `.tv-hint`). **Bulle au-dessus de chaque tête = le jeu demandé** (`bulle` de `creerPlace` ; chez le chef : le jeu
+  choisi) ; la toucher ouvre sa fiche. En bas : « Mon personnage » (`.pl-moi`) et « Sans parler » (`.sal-muet`, bouton chez le chef,
+  simple mention chez les autres) ; `reserve()` de `creerPlace` garde cette bande libre. L'aide (`.pl-aide`) s'efface au premier toucher ou après 9 s.
+- **Les jeux** : une rangée de cartes `.sal-carte[data-id]` (`.sal-jeux`, tenues en main : `eventail()`), triées par **puces** (`.sal-envies [data-e]` :
+  Tous, « Demandés n » s'il y a des votes, Spécial télé, Seulement en ligne, puis `ENVIES` / `NOMS_ENVIES` de `rangees.js`, partagées avec
+  l'accueil ; `groupesSalon`, `pickList`). **Loupe** = tous les jeux d'un coup avec la recherche (`voirTout`, `.sal.tout` : la pièce laisse sa place).
+  Images des cartes : `js/carte-jeu.js` (`vitre`, `couleursCarte`, `affiner`, partagé avec l'accueil). Jeu qui demande plus de joueurs que de
+  connectés : pastille « n+ » (`.sal-manque`), la carte n'est plus pâlie (seul dans le salon, tout était délavé).
+- **Une carte touchée s'ouvre d'abord en fiche** (aussi en TV Mode ; `ficheVue`, `montrerFiche`, `cacherFiche` de `js/rangees.js`, `.loc-fiche` :
+  feuille blanche plein écran au téléphone, grande carte devant le salon en paysage) : votes, nombre de joueurs **en ligne**
+  (`joueursEnLigne`), règles repliées, « Dans le même esprit ». `ficheSalon`, `paintFiche` (boutons refaits seulement si leur contenu change,
+  `cle`), `fermerFiche(vite)`. Diep.io et Slither.io gardent leur menu plein écran. Retour ou Échap : fiche, puis « tous les jeux ».
+- **Le chef** (`room.host`) : le jeu dont il ouvre la fiche devient le jeu choisi (`lobby:pick`) ; il le lance par la fiche ou la **barre du
+  bas** (`.lobby-bar` : image, nom, ⚙️, « Lancer » ; seul ou s'il manque du monde : « Inviter »). **Les autres votent** dans la fiche
+  (`lobby:vote`) : `room.votes` { pid: jeu }, pastilles avec l'initiale sur les cartes (`.sal-votes` > `.sal-av`, `pastille`), votes effacés au
+  lancement ; leur barre dit leur vote et le choix du chef (`.pick-info`). **Retirer un joueur** : menu ⋯ du chef (`roomMenu`).
+- **Règle d'or** : cartes, puces, barre et bulles sont gardées d'un `update` à l'autre ; `updatePicker` ne refait que ce qui a changé
+  (`enviesCle`, `barCle`, `paintTile`, `paintVotes`).
 - `g.isHost` (dans `mount` des jeux) = **est le chef** (`room.host === me.pid`), pas « cet appareil fait tourner la partie ».
-- **Grand écran couché (≥ 1100 px)** : deux colonnes sur toute la largeur (`renderLobby` : `.sal-cote` > `.sal-gauche` =
-  code, ligne télé, pièce du salon, collée en haut ; `.sal-droite` = « Choisis le jeu », mode sans parler, rangées qui vont
-  jusqu'au bord droit) ; sur un téléphone, ces trois enveloppes sont en `display: contents` (rien ne change). Écran
-  Online (`#/online`) : « Créer » et « Rejoindre » côte à côte dès 860 px (`.online-choices`).
 
 ## Accueil : images des jeux (style « autocollant »)
 - L'utilisateur **n'aime pas les emojis** (« ça fait trop IA ») : plus d'emojis 3D sur les cases, ni dans l'interface. Il veut
   des dessins **colorés et stylés** (les silhouettes toutes blanches étaient trop fades, certaines « ridicules » : éviter les
   visages et les dessins qu'on ne reconnaît pas en petit).
-- Chaque carte de l'accueil (`.nv-carte`, dessin centré et agrandi grâce à `js/cadres.js`) et chaque case du salon (`.pick-tile`) : l'image `img/jeux/<id>.webp` (fond transparent, 540 × 360) = des
+- Chaque carte de l'accueil (`.nv-carte`, dessin centré et agrandi grâce à `js/cadres.js`) et du salon (`.sal-carte`) : l'image `img/jeux/<id>.webp` (fond transparent, 540 × 360) = des
   **autocollants** : chaque dessin est coloré (dégradé clair → couleur), entouré d'un **épais liseré blanc** et posé avec une ombre
   douce, sur le dégradé du jeu (`gameColors`, donc le thème). En CSS : lumière douce en haut à droite, **trame de points** qui
   s'efface vers la gauche et liseré clair (`::before`), voile sombre en bas, **nom incrusté en bas à gauche**. **Pas de description.**
-  Case 3:2, pastilles en haut à gauche (l'étoile favori est dans la fiche). Mêmes styles pour le salon (`.pick-tile`).
+  Case 3:2, pastilles en haut à gauche (l'étoile favori est dans la fiche).
 - Composition de chaque image dans `scripts/images/scenes.mjs` (repère 300 × 200, élément principal vers (206, 90) en grand,
   éléments plus petits autour ; garder dégagés le bas à gauche (nom, parfois sur 2 lignes), les pastilles en haut à gauche
   (jusqu'à x ≈ 160 avec « 4 niveaux ») et le coin en haut à droite (x > 262, y < 36 : badge des votes dans le salon)) :
@@ -1372,8 +1370,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   valeurs connues, rien d'autre ne passe) dans `room.players[]` (donc dans la sauvegarde) et l'envoie dans les vues
   (`viewFor`, `viewForTv` : `players[].perso`). Un joueur sans personnage (ancienne version, tests) = personnage par défaut.
 - **Modifier son prénom et son personnage depuis le salon** (17 décembre 2026, demande de l'utilisateur : « pouvoir les modifier
-  après dans les différents salons ») : bouton « Mon personnage et mon prénom » (`.pl-moi`) sur la ligne du titre « Le salon »
-  (`.pl-titre`), sur les téléphones d'un salon Online **et** du TV Mode (pas à la télé). Il ouvre **le même écran que `#/perso`**
+  après dans les différents salons ») : bouton « Mon personnage et mon prénom » (`.pl-moi`)
+  en bas de la pièce, sur les téléphones d'un salon Online **et** du TV Mode (pas à la télé). Il ouvre **le même écran que `#/perso`**
   (`start(ctx)` de `perso-ecran.js`, inchangé) dans une couche plein écran **par-dessus le salon** : `ouvrirProfil({ onFerme })` de
   `js/online/profil.js` → `{ fermer(), ouvert() }` (faux `ctx` : `root`, `meta`, `exit` = fermer ; styles `.pe-voile` et `html.pe-lock`
   de `css/jeux.css`). **Ne pas y aller par l'adresse `#/perso`** : `openScreen` quitterait le salon (et fermerait la partie de l'hôte).
@@ -1414,7 +1412,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
     promener. Chez moi, il part tout de suite (`monOrdre`, oublié quand l'hôte l'a renvoyé ou après 3 s) ; petit rond
     blanc là où le doigt a touché (`.pl-rond`). **Toucher un personnage** (le sien ou un autre) = il saute chez tout le
     monde : `lobby:hop { pid }` → `room.sauts[pid]` +1 (300 ms entre deux) ; chez celui qui a touché, le saut part
-    tout de suite et le retour de l'hôte n'est pas rejoué (`attendus`). Aide sous la pièce (`.pl-aide`).
+    tout de suite et le retour de l'hôte n'est pas rejoué (`attendus`). Aide `.pl-aide`, bulles `.pl-bulle` : voir « Salon en ligne ».
   - **À l'écran** : une boucle `requestAnimationFrame` (en pause quand la pièce n'est pas à l'écran,
     `IntersectionObserver`) place chaque `.pl-j` (largeur et hauteur 0 : pour Playwright, attendre `state: 'attached'`)
     en `translate3d` + `scale` (plus petit au fond), ordre d'affichage selon la profondeur. L'écran **rattrape** la

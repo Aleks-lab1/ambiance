@@ -372,7 +372,6 @@ body.tv-mode #toasts { top: auto; bottom: 24px; font-size: clamp(15px, 1.2vw, 26
 
 
 /* ---------- Dans la foule (js/online/foule.js) : manette du téléphone et place à la télé ---------- */
-.pick-tile .badge.tvonly { background: linear-gradient(135deg, #5b6cff, #22c1c3); color: #fff; }
 .foule-pad { display: flex; flex-direction: column; gap: 10px; min-height: calc(100dvh - 120px); user-select: none; -webkit-user-select: none; }
 .fp-top { display: flex; align-items: center; gap: 12px; }
 .fp-avatar { width: 66px; height: 66px; flex: none; }

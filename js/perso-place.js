@@ -97,12 +97,13 @@ function decor() {
 
 /**
  * Crée la pièce. Options : classe (du conteneur), classeCase (de chaque joueur), now() (heure de l'hôte, ms),
+ * reserve() (hauteur à garder libre en bas de la pièce, pour des boutons posés dessus),
  * interactif (ce téléphone est un joueur : toucher le sol / un personnage), onGo(x, y), onHop(pid).
- * Renvoie { el, maj({ joueurs, balade, sauts }), destroy() } ; joueurs = [{ pid, perso, off, moi, cle, libelle }] :
+ * Renvoie { el, maj({ joueurs, balade, sauts }), destroy() } ; joueurs = [{ pid, perso, off, moi, cle, libelle, bulle }] :
  * perso = réglages reçus, off = déconnecté, moi = ce téléphone, libelle() = éléments de l'étiquette (refaits seulement
- * quand cle change) ; balade = { pid: ordre } (dernier « va là » de chaque joueur) ; sauts = { pid: nombre de sauts }.
+ * quand cle change) ; bulle = { cle, el() } : bulle de pensée au-dessus de sa tête (le jeu qu'il demande), ou null ; balade = { pid: ordre } (dernier « va là » de chaque joueur) ; sauts = { pid: nombre de sauts }.
  */
-export function creerPlace({ classe = '', classeCase = '', now = () => Date.now(), interactif = false, onGo = null, onHop = null } = {}) {
+export function creerPlace({ classe = '', classeCase = '', now = () => Date.now(), interactif = false, onGo = null, onHop = null, reserve = null } = {}) {
   const lite = () => document.documentElement.classList.contains('lite');
   const calme = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const scene = decor();
@@ -123,7 +124,7 @@ export function creerPlace({ classe = '', classeCase = '', now = () => Date.now(
     const premierePerso = joueurs.querySelector('.pl-corps');
     const t = premierePerso ? premierePerso.offsetHeight : hh * 0.35;
     const nom = joueurs.querySelector('.pl-nom');
-    const bas = (nom ? nom.offsetHeight : 18) + 6;
+    const bas = (nom ? nom.offsetHeight : 18) + 6 + (reserve ? reserve() : 0);
     dims.w = w; dims.h = hh; dims.t = t;
     dims.x0 = t * 0.24 + 4; dims.x1 = Math.max(dims.x0 + 1, w - t * 0.24 - 4);
     dims.y0 = (sol ? sol.offsetTop : hh * 0.3) + 4; dims.y1 = Math.max(dims.y0 + 1, hh - bas);
@@ -145,7 +146,7 @@ export function creerPlace({ classe = '', classeCase = '', now = () => Date.now(
     const corps = h('div', { class: 'pl-corps' }, chute);
     const c = {
       pid: j.pid, perso, nom, corps, el: h('div', { class: ('pl-j ' + classeCase).trim(), 'data-pid': j.pid }, corps, nom),
-      habit: clePerso(j.perso), cle: null, off: false, pos: null, px: 0, py: 0, vx: 0, ecrit: '', z: -1,
+      habit: clePerso(j.perso), cle: null, bulle: null, bulleEl: null, off: false, pos: null, px: 0, py: 0, vx: 0, ecrit: '', z: -1,
       pas: 0, penche: 0, regard: '', regardJusqua: 0, sauts: undefined, recale: true,
     };
     return c;
@@ -174,6 +175,13 @@ export function creerPlace({ classe = '', classeCase = '', now = () => Date.now(
         if (habit !== c.habit) { c.habit = habit; c.perso.habiller(j.perso); }
       }
       if (j.cle !== c.cle) { c.cle = j.cle; c.nom.replaceChildren(...(j.libelle ? j.libelle() : [])); }
+      const bk = j.bulle ? j.bulle.cle : null;
+      if (bk !== c.bulle) {
+        c.bulle = bk;
+        if (c.bulleEl) c.bulleEl.remove();
+        c.bulleEl = bk === null ? null : h('div', { class: 'pl-bulle' }, j.bulle.el());
+        if (c.bulleEl) c.el.append(c.bulleEl);
+      }
       if (!!j.off !== c.off) { c.off = !!j.off; c.el.classList.toggle('off', c.off); c.perso.dormir(c.off); }
       c.moi = !!j.moi;
       c.el.classList.toggle('moi', c.moi);
@@ -300,7 +308,7 @@ export function creerPlace({ classe = '', classeCase = '', now = () => Date.now(
 
   // ---------- Toucher (téléphone d'un joueur) ----------
   function surClic(e) {
-    if (e.target.closest('button')) return; // ✕ (retirer un joueur)
+    if (e.target.closest('button')) return; // bulle d'un joueur (le jeu qu'il demande)
     const j = e.target.closest('.pl-j');
     if (j) {
       const c = cases.get(j.dataset.pid);

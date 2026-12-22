@@ -52,9 +52,11 @@ run(async () => {
   check(!enPlein.David && /#\/join\/[A-Z]{4}$/.test(david.url()) && /#\/join\/[A-Z]{4}\/tv$/.test(bob.url()), 'code tapé : pas encore de plein écran (on ne savait pas que c\'était la télé) ; le lien garde « /tv »', [enPlein.David, david.url()]);
   check(await until(tv, async () => /David/.test(await tv.locator('.tv-bubbles').innerText())), 'télé : les 3 joueurs apparaissent');
   check(/Bob choisit le jeu/.test(await txt(tv)), 'télé : Bob, premier arrivé, est le chef 👑');
-  check(/Choisis le jeu/i.test(await txt(bob)) && /Vote pour ton jeu/i.test(await txt(chloe)), 'Bob choisit le jeu, Chloé et David votent');
+  check(/pour le lancer/i.test(await txt(bob)) && /pour voter/i.test(await txt(chloe)), 'Bob choisit le jeu, Chloé et David votent');
   check(!(await bob.locator('.room-code').count()), 'les téléphones n\'affichent pas le code (il est sur la télé)');
-  check(await bob.locator('.sal-jeux .rg-rangee').first().getAttribute('data-groupe') === 'arcade' && /Dans la foule/.test(await bob.locator('.sal-jeux .rg-rangee[data-groupe="tele"] .pick-tile').first().innerText()) && /Spécial télé/.test(await bob.locator('.sal-jeux .rg-rangee[data-groupe="tele"] .pick-tile').first().innerText()), 'salon de la télé : « Arcade & .io » en premier, « Dans la foule » (spécial télé) en tête de Spécial télé');
+  await bob.locator('.sal-envies [data-e="tele"]').click(); await W(bob, 400);
+  check(await bob.locator('.sal[data-m="tv"]').count() === 1 && /Dans la foule/.test(await bob.locator('.sal-jeux').innerText()), 'salon de la télé : puce « Spécial télé », avec « Dans la foule »');
+  await bob.locator('.sal-envies [data-e="tout"]').click(); await W(bob, 400);
 
   // ---- Votes ----
   // Le jeu touché s'ouvre en fiche (comme dans Local) : on y vote.
@@ -65,10 +67,10 @@ run(async () => {
   await salon.voter(david, 'Le Quiz');
   check(await plein(david), 'salon du TV Mode : le premier toucher de David le passe en plein écran');
   await W(bob, 800);
-  check(await bob.locator('.sal-jeux .pick-tile', { hasText: 'Le Quiz' }).first().locator('.sal-av').count() === 2, 'chez le chef : 2 pastilles (Chloé, David) sur Le Quiz');
+  check(await bob.locator('.sal-jeux .sal-carte', { hasText: 'Le Quiz' }).first().locator('.sal-av').count() === 2, 'chez le chef : 2 pastilles (Chloé, David) sur Le Quiz');
   check(/Le Quiz/.test(await tv.locator('.tv-votes').innerText()) && /2/.test(await tv.locator('.tv-vote').first().innerText()), 'télé : les votes s\'affichent (Le Quiz : 2)');
   await salon.voter(david, 'Le Quiz'); await W(bob, 600);
-  check(await bob.locator('.sal-jeux .pick-tile', { hasText: 'Le Quiz' }).first().locator('.sal-av').count() === 1, '« Retirer mon vote » dans la fiche');
+  check(await bob.locator('.sal-jeux .sal-carte', { hasText: 'Le Quiz' }).first().locator('.sal-av').count() === 1, '« Retirer mon vote » dans la fiche');
   check(/Ton vote : .*Le Quiz/.test(await chloe.locator('.lobby-bar').innerText()), 'Chloé voit son vote en bas de l\'écran');
 
   // ---- Le chef ouvre la fiche du jeu et le lance ----

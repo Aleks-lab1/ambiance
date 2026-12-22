@@ -131,7 +131,7 @@ Pour jouer à distance (sans appel) ou en silence. Il s'active d'un geste avec l
 - 🎨 **38 thèmes** dans les réglages : classiques, couleurs, stylés (Néon, Synthwave, Terminal, Arcade…), animés (aurore, disco, arc-en-ciel…) et marrants (pluie de chats, pizza, neige, Halloween…), avec fonds animés et particules désactivables. Le thème recolore aussi les cases des jeux et les écrans de jeu.
 - ⭐ **Favoris** : touche l'étoile dans la fiche d'un jeu pour le retrouver dans l'envie « Favoris ».
 - 🔎 **Trouver vite le bon jeu** : on touche ou on tire une des 3 feuilles de l'accueil, puis on fait glisser les **cartes** des jeux ; **envies** (pour rire, bluff, en équipes, à deux…), bouton **👥** (seulement les jeux jouables à ce nombre), **🎲** qui choisit pour vous, **🔎** tous les jeux d'un coup et recherche (« loup », « dés », « équipe »…). Toucher une carte l'ouvre en grand : joueurs, durée, règles, « Jouer », « Chacun son téléphone » ou « Sur la télé ». La barre du bas change de mode sans perdre le jeu choisi.
-- 🗳️ **Salon en ligne** (Online et TV Mode) : les jeux en rangées par envie (« Tout voir »), un jeu touché s'ouvre en grand dans sa fiche (le chef le lance, les autres votent), les votes des joueurs en pastilles avec leur initiale sur les jeux, une rangée « Demandés », et le QR code qui se replie quand tout le monde est là.
+- 🗳️ **Salon en ligne** (Online et TV Mode) : les personnages des joueurs se promènent dans une grande pièce, avec le code du salon suspendu au plafond (le toucher : QR code et lien pour inviter) et, au-dessus de chaque tête, le jeu que chacun demande. Dessous, les jeux en cartes, triés par envie, ou tous d'un coup avec la recherche ; un jeu touché s'ouvre en grand dans sa fiche (le chef le lance, les autres votent).
 - 🍻 / 🧃 **Mode avec ou sans alcool** : les pénalités sont des gorgées ou des points de gage.
 - 🔞 Contenu 18+ verrouillé derrière une confirmation d'âge, et niveau 😈 **Hot++** (très explicite) derrière une seconde confirmation.
 - ✍️ **Cartes personnalisées** pour tous les jeux de questions et Le Chapeau.
@@ -231,7 +231,7 @@ js/online/conquete.js La conquête (TV Mode et Online) : partie, manette joystic
 js/conquete-core.js  La conquête : carte en hexagones, traînées, prises, robots, copie de la carte chez les joueurs (sans interface)
 js/conquete-art.js   La conquête : dessin de la carte et des personnages
 js/online/course.js  La Grande Course (TV Mode seulement) : couloirs, tapes, manches
-js/rangees.js        rangées par envie, « Tout voir », flèches (salon en ligne)
+js/rangees.js        envies, rangée de cartes et fiche d'un jeu (salon en ligne)
 js/finder.js         nombre de joueurs, recherche, joués récemment
 js/online/*.js       jeux en ligne (dessin, imposteur, votes, quiz/rapidité, écriture,
                      téléphone dessiné, menteur, cartes, paquet, hasard, oral…)

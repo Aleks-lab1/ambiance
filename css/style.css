@@ -221,12 +221,12 @@ details.panel[open] summary { margin-bottom: 10px; }
 /* Case d'un jeu, style « boîte de jeu » : silhouettes blanches (img/jeux/<id>.webp, fond transparent, générée par
    scripts/gen-images.mjs) posées sur le dégradé du jeu (couleurs du thème), une lumière douce en haut à droite,
    une trame de points qui s'efface vers la gauche et un liseré clair ; nom incrusté en bas à gauche. */
-.tile, .pick-tile {
+.tile {
   background:
     radial-gradient(120% 95% at 88% 8%, rgba(255, 255, 255, .3), rgba(255, 255, 255, .08) 45%, rgba(255, 255, 255, 0) 62%),
     linear-gradient(150deg, var(--g1), var(--g2));
 }
-.tile::before, .pick-tile::before {
+.tile::before {
   content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
   background: radial-gradient(rgba(255, 255, 255, .16) 1.1px, transparent 1.6px) 0 0 / 11px 11px;
   -webkit-mask-image: linear-gradient(115deg, transparent 25%, #000 75%); mask-image: linear-gradient(115deg, transparent 25%, #000 75%);
