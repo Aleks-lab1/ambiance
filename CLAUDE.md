@@ -1937,7 +1937,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - `js/bonmot-core.js` : `makeDico()` → `{ size, has, playable, withPrefix, candidates, draw, countFor, examples, chainLetters, randomStart }`, `loadDico()`.
   Les mots sont comparés sans accents ni majuscules (`normWord`). Lettres « au début » (`start`), « à la fin » (`end` : pas de
   fins trop faciles, `END_SKIP` : s, x, z, nt, ai, ée… ; exemples sans formes conjuguées, `INFLECTED`), « n'importe où » (`in`).
-  `composeWord(lettres, tapé, pos)` (mot écrit dans le cadre), `LEVELS` + `levelOf(nombre, thème)` (difficulté du tirage,
+  `LEVELS` + `levelOf(nombre, thème)` (difficulté du tirage,
   d'après le nombre de mots possibles : **rien d'affiché**, l'utilisateur ne voulait pas d'étiquette ; les tirages durs
   donnent seulement +2 s ou +4 s), `minLength`.
 - **Thèmes** (`js/data/bonmot-themes.js`, 11 thèmes : `{ id, name, emoji, un, words, fem? }`) : `makeThemes(liste)` →
@@ -1948,11 +1948,13 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 ## Le Bon Mot (`js/online/bonmot.js` : un seul module pour l'en ligne, la télé et le téléphone partagé)
 - **Le jeu sur un seul téléphone** (`js/games/bonmot.js`) fait tourner ce module en local (joueur dont c'est le tour = `g.me`,
   `g.hotseat`), comme `hotseat` de `plateau.js` ; seul = contre la bombe (fin à la dernière vie, record de chaîne gardé).
-- **On écrit dans le grand cadre** : les lettres imposées sont des **tuiles en bois** (`.bm-t`), le joueur tape à la suite
-  (au début), devant (à la fin) ou tout le mot (n'importe où : les lettres deviennent des tuiles dès qu'elles y sont, et
-  restent rappelées en petites tuiles dans `.bm-kicker`). Un vrai `<input>` invisible couvre le cadre (`.bm-input`, 16 px :
-  pas de zoom sur iPhone). Chaque lettre part à l'hôte (`typing`) et les autres la voient arriver (`wordLine`, persistant :
-  seules les nouvelles lettres s'animent). Entrée = valider ; mot refusé = −3 s (`reject`), le chef peut l'accepter.
+- **Deux zones dans le grand cadre** (22 décembre 2026, demande de l'utilisateur : « que ce qu'on écrit soit dans une autre
+  zone que là où les lettres sont présentées ») : en haut les lettres imposées en **tuiles en bois** (`promptLine`,
+  `.bm-letters`, personne n'y écrit), en dessous un **champ blanc** (`wordLine`, `.bm-word`) où le joueur tape **le mot en
+  entier** (plus de « suite du mot » : l'hôte prend le texte tel quel). Les lettres imposées s'allument dans le mot quand elles
+  sont à la bonne place (`.bm-c.hit`). Ne pas remettre les tuiles dans la ligne tapée. Un vrai `<input>` invisible couvre le
+  cadre (`.bm-input`, 16 px : pas de zoom sur iPhone). Chaque lettre part à l'hôte (`typing`) et les autres la voient arriver
+  (seules les nouvelles lettres s'animent). Entrée = valider ; mot refusé = −3 s (`reject`), le chef peut l'accepter.
 - **Bombe** à la place du chrono (`bombView` : mèche qui raccourcit, étincelle, tic-tac qui accélère, cadre qui tremble
   sous 3 s), **BOUM** au temps écoulé, **cœur qui se brise** dans la barre des vies (`livesBar`, pastilles gardées),
   **tampon** « Validé ! » (« 9 lettres ! » à partir de 8). Temps qui raccourcit (réglage `shrink`) : −1 s par tour de table,
@@ -2288,7 +2290,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - `tests/unit/leger.test.mjs` + `tests/online/leger.test.cjs` : mode allégé automatique et dessins allégés des jeux .io (lot 3.3, voir « Mode allégé des jeux .io »).
 - `tests/unit/ping.test.mjs`, `tests/unit/nappe.test.mjs`, `tests/unit/effets.test.mjs` : ping (médiane, bornes, niveaux), nappe (dates limites, fête avant nuit, thèmes sombres, contrastes des 25 couleurs sur les 4 variantes), effets cosmétiques et leurs aperçus (lot 3.5 / 3.6, voir « Ping discret », « Nappe de saison et de nuit », « Effets cosmétiques »).
 - `tests/unit/titres.test.mjs` : `attribuerTitres` (un titre par personne, seuil, égalités, moins de 2 participants, robots admis, `dureeTxt`) ; les compteurs et `titresFin` sont testés dans `unit/slither`, `unit/conquete` et `unit/diep`, l'affichage des cartes dans `online/slither`, `online/conquete` et `online/diep` (lot 2.4).
-- `tests/online/bonmot.test.cjs` : Le Bon Mot en ligne (saisie dans le cadre vue en direct, au début / à la fin / n'importe où /
+- `tests/online/bonmot.test.cjs` : Le Bon Mot en ligne (saisie dans le champ vue en direct, au début / à la fin / n'importe où /
   mélangé, mot refusé −3 s, tampon, BOUM, cœur brisé, temps qui raccourcit, thèmes, chaîne, seul, podium).
 - `tests/demo/` : pages de test avec faux joueurs (hors tests automatiques, voir `tests/demo/README.md`).
 - `tests/lib/tv-sim.cjs` : **écran télé simulé** (1280 × 720, joueurs avec un personnage comme `mp.cjs`, Farid orange) branché sur la logique de l'hôte (`load(module, export, réglages, n)`,

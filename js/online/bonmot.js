@@ -1,5 +1,5 @@
 // Le Bon Mot : un seul module pour le jeu en ligne, l'écran télé et le jeu sur un seul téléphone (js/games/bonmot.js).
-// Le joueur écrit directement dans le gros cadre, à la suite (ou devant) des lettres imposées en tuiles de bois ;
+// Les lettres imposées sont affichées en tuiles de bois ; le joueur écrit le mot en entier dans le champ du dessous,
 // les autres voient chaque lettre arriver. Le temps est une bombe dont la mèche brûle.
 import { h, uid, seg, setText, toggleRow, shuffle } from '../ui.js';
 import { sfx, buzz } from '../sfx.js';
@@ -7,7 +7,7 @@ import { sip } from '../store.js';
 import { themeGrid } from '../common.js';
 import { podium } from '../podium.js';
 import { TV_PID, oups } from './kit.js';
-import { loadDico, normWord, fits, minLength, composeWord, LEVELS, levelOf, makeThemes } from '../bonmot-core.js';
+import { loadDico, normWord, fits, minLength, LEVELS, levelOf, makeThemes } from '../bonmot-core.js';
 import THEMES from '../data/bonmot-themes.js';
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
@@ -320,12 +320,9 @@ function problem(room, s, raw) {
 }
 
 function submit(room, s, typed) {
-  const t = String(typed ?? '').trim().replace(/\s+/g, ' ').slice(0, 32);
-  if (!t) return false;
-  let word = composeWord(s.letters, t, s.pos);
-  let err = problem(room, s, word);
-  // Le joueur a retapé les lettres imposées (« dernier » au lieu de « rnier ») : on prend ce qu'il a tapé.
-  if (err && s.pos !== 'in' && !problem(room, s, t)) { err = null; word = t; }
+  const word = String(typed ?? '').trim().replace(/\s+/g, ' ').slice(0, 32);
+  if (!word) return false;
+  const err = problem(room, s, word);
   if (err) return reject(s, err.text, err.refusable ? word : null);
   accept(room, s, word);
   return true;
@@ -383,80 +380,67 @@ function matchRange(raw, letters, pos = 'in') {
 }
 const commonPrefix = (a, b) => { let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; return i; };
 
+/** Les lettres imposées, dans leur zone à elles : des tuiles en bois que le joueur ne touche pas. */
+function promptLine(maxPx) {
+  const el = h('div', { class: 'bm-letters' });
+  let key = '';
+  return {
+    el,
+    /** `drop` : les tuiles tombent une à une (début du tour). */
+    set(letters, { drop = false } = {}) {
+      const k = String(letters || '');
+      if (k === key && !drop) return;
+      key = k;
+      el.style.fontSize = maxPx + 'px';
+      el.replaceChildren(...[...up(k)].map((c, i) => h('span', { class: 'bm-t' + (drop ? ' drop' : ''), style: drop ? { animationDelay: i * 90 + 'ms' } : null }, c)));
+    },
+  };
+}
+
 /**
- * Ligne du mot dans le gros cadre : tuiles en bois (lettres imposées) + lettres tapées + curseur.
- * Les tuiles restent les mêmes pendant qu'on tape ; seules les nouvelles lettres arrivent avec un petit saut.
+ * Le champ du mot, sous les lettres : on y écrit le mot en entier. Les lettres imposées s'y allument quand elles sont
+ * à la bonne place. Seules les nouvelles lettres arrivent avec un petit saut.
  */
 function wordLine(maxPx) {
   const el = h('div', { class: 'bm-word' });
-  let key = null, typedBox = null, caret = null, shown = '';
-  const tile = (c, i, cls = '', drop = false) => h('span', { class: 'bm-t' + cls + (drop ? ' drop' : ''), style: drop ? { animationDelay: i * 90 + 'ms' } : null }, c);
-  const ch = (c, pop) => h('span', { class: 'bm-c' + (pop ? ' pop' : '') + (c === ' ' ? ' sp' : '') }, c === ' ' ? ' ' : c);
+  let key = null, shown = '';
+  const ch = (c, pop, hit) => h('span', { class: 'bm-c' + (pop ? ' pop' : '') + (hit ? ' hit' : '') + (c === ' ' ? ' sp' : '') }, c === ' ' ? '\u00a0' : c);
 
   function fit() {
     const w = el.clientWidth;
     if (!w) return;
-    const tiles = el.querySelectorAll('.bm-t').length, chars = el.querySelectorAll('.bm-c').length;
-    const px = Math.max(16, Math.min(maxPx, (w - 8) / (tiles * 1.18 + chars * 0.6 + 0.4)));
-    el.style.fontSize = px.toFixed(1) + 'px';
+    const chars = el.querySelectorAll('.bm-c').length;
+    el.style.fontSize = Math.max(16, Math.min(maxPx, (w - 20) / (chars * 0.62 + 0.4))).toFixed(1) + 'px';
   }
 
   return {
     el,
-    /** Pendant le tour : `typed` = ce que le joueur a écrit (sans les lettres imposées, sauf « n'importe où »). */
-    live(letters, typed, pos, { caret: withCaret = true } = {}) {
+    /** Pendant le tour : `typed` = le mot écrit par le joueur. `hint` : texte du champ vide. */
+    live(letters, typed, pos, { hint = '' } = {}) {
       typed = String(typed || '');
       const k = 'live|' + letters + '|' + pos;
-      const fresh = k !== key;
-      if (pos !== 'in') {
-        if (fresh) {
-          key = k;
-          shown = '';
-          typedBox = h('span', { class: 'bm-typed' });
-          caret = h('i', { class: 'bm-caret' });
-          const tiles = up(letters).split('').map((c, i) => tile(c, i, '', true));
-          el.replaceChildren(...(pos === 'start' ? [...tiles, typedBox, caret] : [typedBox, caret, ...tiles]));
-        }
-        if (typed !== shown) {
-          const a = [...shown], b = [...typed];
-          const keepN = commonPrefix(a, b);
-          while (typedBox.childNodes.length > keepN) typedBox.lastChild.remove();
-          for (let i = keepN; i < b.length; i++) typedBox.append(ch(b[i], true));
-          shown = typed;
-        }
-        caret.hidden = !withCaret;
-      } else {
-        // « N'importe où » : on tape tout le mot ; les lettres imposées deviennent des tuiles dès qu'elles y sont.
-        const prevShown = fresh ? '' : shown;
-        const prevMatch = fresh ? null : matchRange(prevShown, letters);
-        key = k;
-        shown = typed;
-        const keepN = commonPrefix([...prevShown], [...typed]);
-        const m = matchRange(typed, letters);
-        const car = withCaret ? h('i', { class: 'bm-caret' }) : null;
-        if (!typed) el.replaceChildren(car, ...up(letters).split('').map((c, i) => tile(c, i, ' ghost', fresh)));
-        else {
-          const parts = [...typed].map((c, i) => (m && i >= m[0] && i < m[1]
-            ? tile(up(c), 0, ' in' + (prevMatch && prevMatch[0] === m[0] ? '' : ' flip'))
-            : ch(c, i >= keepN)));
-          el.replaceChildren(...parts, car);
-        }
-      }
+      const prev = k === key ? shown : '';
+      key = k;
+      shown = typed;
+      const keepN = commonPrefix([...prev], [...typed]);
+      const m = matchRange(typed, letters, pos);
+      const caret = h('i', { class: 'bm-caret' });
+      el.className = 'bm-word' + (el.classList.contains('nope') ? ' nope' : '');
+      el.replaceChildren(...(typed
+        ? [...[...typed].map((c, i) => ch(c, i >= keepN, !!m && i >= m[0] && i < m[1])), caret]
+        : [caret, hint ? h('span', { class: 'bm-ph' }, hint) : null].filter(Boolean)));
       fit();
     },
-    /** Mot fini (validé ou raté) : les lettres imposées en tuiles, au bon endroit. */
+    /** Mot fini (validé ou raté), les lettres imposées allumées. */
     final(raw, letters, pos, cls = '') {
-      key = 'final|' + raw + '|' + letters + '|' + cls;
+      key = null;
       shown = '';
-      const m = matchRange(raw, letters, pos) || matchRange(raw, letters);
-      const chars = [...raw];
-      if (!raw) el.replaceChildren(...up(letters).split('').map((c, i) => tile(c, i)));
-      else el.replaceChildren(...chars.map((c, i) => (m && i >= m[0] && i < m[1] ? tile(up(c), i) : ch(c, false))));
+      const m = matchRange(raw, letters, pos);
+      el.replaceChildren(...[...raw].map((c, i) => ch(c, false, !!m && i >= m[0] && i < m[1])));
       el.className = 'bm-word' + (cls ? ' ' + cls : '');
       fit();
     },
     clear() { key = null; shown = ''; el.className = 'bm-word'; el.replaceChildren(); },
-    reset() { el.className = 'bm-word'; },
     fit,
   };
 }
@@ -537,6 +521,7 @@ function livesBar(nameOf) {
 }
 
 // ---------------- Écran (téléphone et télé) ----------------
+const HINT = 'Écris ton mot';
 const NEXT_POS = { start: 'les lettres au début', end: 'les lettres à la fin', in: 'les lettres n\'importe où' };
 const kickerText = (v) => `${v.theme ? v.theme.un : 'Un mot'} qui ${v.pos === 'in' ? 'contient' : v.pos === 'end' ? 'finit par' : 'commence par'}`;
 
@@ -556,7 +541,8 @@ function createUI(g, { tv = false } = {}) {
   const modeChip = h('span', { class: 'bm-mode' });
   const bomb = bombView();
   const kicker = h('div', { class: 'kicker bm-kicker' });
-  const word = wordLine(tv ? 150 : 46);
+  const prompt = promptLine(tv ? 130 : 46);
+  const word = wordLine(tv ? 96 : 34);
   const sub = h('div', { class: 'sub bm-sub' });
   const next = h('div', { class: 'bm-next' });
   const fx = h('div', { class: 'bm-fx' });
@@ -568,7 +554,7 @@ function createUI(g, { tv = false } = {}) {
   });
   const card = h('div', { class: 'bm-card' + (tv ? ' tv-bm-card' : '') },
     h('div', { class: 'bm-cardtop' }, modeChip, h('div', { class: 'grow' }), bomb.el), kicker,
-    h('div', { class: 'bm-wordwrap' }, word.el, fx), sub, next, input);
+    prompt.el, h('div', { class: 'bm-wordwrap' }, word.el, fx), sub, next, input);
   const msg = h('div', { class: 'bm-msg', 'aria-live': 'polite' });
   const okBtn = tv ? null : h('button', { class: 'btn btn-primary bm-ok', type: 'button', onmousedown: keep, onclick: submitWord }, 'Valider');
   const hostSlot = h('div', { class: 'bm-host' });
@@ -585,14 +571,12 @@ function createUI(g, { tv = false } = {}) {
     if (!v || !mine() || v.phase !== 'play') { if (v && v.phase !== 'play') input.value = ''; return; }
     if (v.pos !== 'in') input.value = input.value.replace(/^\s+/, '');
     toEnd();
-    word.live(v.letters, input.value, v.pos);
+    word.live(v.letters, input.value, v.pos, { hint: HINT });
     g.send({ type: 'typing', v: input.value });
   }
   function onKey(e) {
     if (e.key === 'Enter') { e.preventDefault(); submitWord(); return; }
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End') { e.preventDefault(); return; }
-    // Effacer alors qu'il ne reste que les lettres imposées : elles ne s'effacent pas (elles tremblent).
-    if (e.key === 'Backspace' && !input.value && v && v.phase === 'play') { word.el.classList.remove('nope'); void word.el.offsetWidth; word.el.classList.add('nope'); }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End') e.preventDefault();
   }
   function submitWord() {
     if (!mine()) return;
@@ -626,6 +610,7 @@ function createUI(g, { tv = false } = {}) {
 
   // ----- Effets : mot tamponné, explosion -----
   function stamp(L) {
+    prompt.set(L.letters);
     word.final(L.word, L.letters, L.pos, 'done');
     const long = L.nlen >= LONG_WORD;
     fx.replaceChildren(h('div', { class: 'bm-stamp' + (long ? ' long' : '') }, long ? `${L.nlen} lettres !` : 'Validé !'));
@@ -633,7 +618,8 @@ function createUI(g, { tv = false } = {}) {
     if (L.pid === g.me && !tv) { sfx.ok(); buzz(30); } else setTimeout(() => sfx.ok(), 90);
   }
   function boom(L) {
-    word.final(L.typed ? composeWord(L.pos === 'in' ? '' : L.letters, L.typed, L.pos) : '', L.letters, L.pos, 'burnt');
+    prompt.set(L.letters);
+    word.final(L.typed || '', L.letters, L.pos, 'burnt');
     fx.replaceChildren(h('div', { class: 'bm-boom' }, h('div', { class: 'bm-burst' }), h('b', null, 'BOUM !')));
     bomb.state('boom');
     card.classList.remove('shake', 'panic'); void card.offsetWidth; card.classList.add('shake');
@@ -673,23 +659,22 @@ function createUI(g, { tv = false } = {}) {
     const fxNew = L && L.id !== lastFxId;
     if (v.phase === 'loading') {
       setText(kicker, '⏳ Chargement du dictionnaire…');
-      word.clear(); sub.replaceChildren(); next.replaceChildren(); fx.replaceChildren();
+      prompt.set(''); word.clear(); sub.replaceChildren(); next.replaceChildren(); fx.replaceChildren();
       bomb.state('idle');
       return;
     }
     if (v.phase === 'play') {
       fx.replaceChildren();
       next.replaceChildren();
-      word.reset();
+      word.clear();
       setText(kicker, kickerText(v));
-      // « N'importe où » : les lettres à placer restent visibles pendant qu'on écrit tout le mot.
-      if (v.pos === 'in') kicker.append(' ', miniTiles(v.letters));
+      prompt.set(v.letters, { drop: true });
       const lastWord = v.chain[v.chain.length - 1];
       setText(sub, lastWord ? `après « ${lastWord} »` : `Au moins ${v.minLen} lettres · accents facultatifs`);
       bomb.state('live');
       nextTick = 5000;
       if (input && mine()) input.value = '';
-      word.live(v.letters, mine() ? '' : v.typing, v.pos);
+      word.live(v.letters, mine() ? '' : v.typing, v.pos, { hint: mine() ? HINT : '' });
       for (let i = 0; i < v.letters.length; i++) setTimeout(() => sfx.clack(0.6), 220 + i * 90);
       sfx.go();
       if (mine()) {
@@ -703,7 +688,7 @@ function createUI(g, { tv = false } = {}) {
     bomb.state(L && L.kind === 'fail' && fxNew ? 'boom' : 'idle');
     if (L && fxNew && L.kind === 'ok') stamp(L);
     else if (L && fxNew && L.kind === 'fail') boom(L);
-    else if (!L || fxNew) { word.clear(); fx.replaceChildren(); }
+    else if (!L || fxNew) { prompt.set(''); word.clear(); fx.replaceChildren(); }
     if (!(L && L.kind === 'fail' && fxNew)) bomb.set(1, '');
     if (L) lastFxId = L.id;
     const okLine = L && L.kind === 'ok' ? (v.solo || g.hotseat ? 'Bien joué !' : `${nm(L.pid)} · +1 mot`) : null;
@@ -785,9 +770,9 @@ function createUI(g, { tv = false } = {}) {
       if (v.phase === 'play') {
         // Le joueur voit ce qu'il tape tout de suite ; les autres (et la télé) le voient arriver lettre par lettre.
         if (!mine()) {
-          const before = word.el.querySelectorAll('.bm-c, .bm-t.in').length;
+          const before = word.el.querySelectorAll('.bm-c').length;
           word.live(v.letters, v.typing, v.pos);
-          const after = word.el.querySelectorAll('.bm-c, .bm-t.in').length;
+          const after = word.el.querySelectorAll('.bm-c').length;
           if (after > before) sfx.clack(tv ? 0.35 : 0.2);
         }
         // Mot refusé : message, mèche raccourcie, le mot tremble.

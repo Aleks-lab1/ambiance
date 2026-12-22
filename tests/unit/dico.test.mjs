@@ -1,7 +1,7 @@
 // Dictionaire du Bon Mot (js/data/mots.js + js/bonmot-core.js), sans navigateur.
 import { createRequire } from 'node:module';
 import * as data from '../../js/data/mots.js';
-import { makeDico, makeThemes, normWord, fits, minLength, composeWord, levelOf, LEVELS } from '../../js/bonmot-core.js';
+import { makeDico, makeThemes, normWord, fits, minLength, levelOf, LEVELS } from '../../js/bonmot-core.js';
 import THEMES from '../../js/data/bonmot-themes.js';
 const { check, done } = createRequire(import.meta.url)('../lib/check.cjs');
 
@@ -31,7 +31,6 @@ const exEnd = d.examples('le', 'end', used, 5);
 check(exEnd.length > 0 && exEnd.every((w) => normWord(w).endsWith('le')), 'examples("le", à la fin)', exEnd);
 check(d.countFor('de', 'start') > d.countFor('wh', 'start'), 'countFor() : DE plus facile que WH', [d.countFor('de', 'start'), d.countFor('wh', 'start')]);
 // Mot écrit dans le cadre : les lettres imposées + ce que le joueur tape, au bon endroit.
-check(composeWord('de', 'rnier', 'start') === 'dernier' && composeWord('le', 'par', 'end') === 'parle' && composeWord('rn', 'dernier', 'in') === 'dernier', 'composeWord()');
 // Difficulté : 4 noms, temps bonus pour les 2 plus durs.
 check(LEVELS.length === 4 && LEVELS.every((l) => !l.name) && LEVELS[0].bonus === 0 && LEVELS[2].bonus === 2 && LEVELS[3].bonus === 4, 'bonus de temps des difficultés (sans nom)', LEVELS);
 check(levelOf(5000) === 0 && levelOf(5) === 3 && levelOf(100, true) === 0 && levelOf(3, true) === 3, 'levelOf()');

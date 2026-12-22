@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = 'c40539a17d';
+const VERSION = 'cd75ac29de';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-36f89d7025';
@@ -10,7 +10,7 @@ const GRAND_CACHE = 'ambiance-grand-3678383645';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
   "./": "504c3e63d3234798",
-  "./css/jeux.css": "7b55ed3523f524d9",
+  "./css/jeux.css": "3da02f24dc4426d1",
   "./css/radeau.css": "9ff8bdfc62d6ded8",
   "./css/style.css": "6aa808be7ff8a10a",
   "./css/tele.css": "d375e4e935b6b751",
@@ -27,7 +27,7 @@ const ASSETS = {
   "./js/accueil.js": "eac3da7c3f5cb3d1",
   "./js/app.js": "aee2dd6f82bd28d5",
   "./js/balade.js": "73f3f89cc11bcf6b",
-  "./js/bonmot-core.js": "84d6a873785fd56d",
+  "./js/bonmot-core.js": "8dbe6fde7f17f047",
   "./js/cadres.js": "af0d7f958d854aeb",
   "./js/canvas.js": "1f2250f9b192dca1",
   "./js/carte-jeu.js": "13ab381827807483",
@@ -95,7 +95,7 @@ const ASSETS = {
   "./js/games/enligne.js": "0988e04a15473055",
   "./js/games/front.js": "3df035a1b6f36dca",
   "./js/games/imposteur.js": "7de9a41e59d384df",
-  "./js/games/index.js": "771fc48a65ac8b8c",
+  "./js/games/index.js": "f20060095769d069",
   "./js/games/loup.js": "f1ec6686a67d0a6c",
   "./js/games/morpion.js": "be92ce983b52fcc4",
   "./js/games/motmystere.js": "534b72e052467292",
@@ -120,7 +120,7 @@ const ASSETS = {
   "./js/nappe.js": "d87397754d1c23c2",
   "./js/online/aide.js": "60640c9d67423973",
   "./js/online/alerte.js": "cac5db43e8b8099a",
-  "./js/online/bonmot.js": "47fd3fb5e5652bab",
+  "./js/online/bonmot.js": "5c9f9679e46be85c",
   "./js/online/cartes.js": "1636a2c7bbbc61d1",
   "./js/online/catalogue.js": "2bc2e459fec94d94",
   "./js/online/conquete.js": "42d0c8995b47674c",

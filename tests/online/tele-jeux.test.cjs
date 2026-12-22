@@ -163,9 +163,9 @@ const GAMES = [
   ['/js/online/bonmot.js', 'default', { pos: 'start' }, 3, async (t, see) => { // lettres au début (par défaut « Mélangé » : place tirée au hasard)
     await W(7000);
     const cur = await t.get(() => window.__tv.s.order[window.__tv.s.turn % window.__tv.s.order.length]);
-    // Le mot s'écrit en direct dans le grand cadre, après la tuile de bois de la lettre imposée.
+    // Le mot s'écrit en direct dans le champ, sous la tuile de bois de la lettre imposée.
     await t.act(cur, { type: 'typing', v: 'onjou' });
-    await see('saisie en direct', /o n j o u/, '.tv-bm-card .bm-word .bm-t');
+    await see('saisie en direct', /o n j o u/, '.tv-bm-card .bm-word .bm-c');
     check(await t.get(() => document.querySelector('.tv-bm .bm-bomb').getBoundingClientRect().width > 80), 'bonmot : la bombe est bien visible à la télé');
     await t.act(cur, { type: 'word', v: 'xqzw' });
     await see('mot refusé', /pas dans le dictionnaire/, '.tv-bm .bm-msg');
@@ -175,7 +175,7 @@ const GAMES = [
   }],
   ['/js/online/bonmot.js', 'default', { theme: 'animaux', pos: 'end', len: 1 }, 3, async (t, see) => {
     await W(7000);
-    await see('thème', /UN ANIMAL QUI FINIT PAR/, '.tv-bm-card .bm-word .bm-t');
+    await see('thème', /UN ANIMAL QUI FINIT PAR/, '.tv-bm-card .bm-letters .bm-t');
   }],
   ['/js/online/oral.js', 'frontOnline', {}, 3, async (t, see) => {
     await t.act(await S(t, 'guesser'), { type: 'start' });
