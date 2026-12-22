@@ -123,14 +123,16 @@ async function telephone() {
   check(await page.locator('.nv-regles').isVisible() && (await page.locator('.nv-regles').innerText()).length > 40, '« Comment on joue » : les règles se déplient');
   await page.goBack(); n = await calme(page, (x) => !x.fiche);
   check(n.mode === 'local' && n.carte === jeu && await F.locator('.nv-envies button', { hasText: 'Favoris' }).count() === 1, 'touche Retour : la fiche redevient la carte ; l\'envie « Favoris » apparaît', n);
-  // Diep.io : son menu plein écran s'ouvre tout de suite en Local, puis Retour ramène aux cartes.
+  // Diep.io et Slither.io : leur menu plein écran s'ouvre tout de suite en Local, puis Retour ramène aux cartes.
   await F.locator('.nv-grille').click(); await calme(page, (x) => x.vue === 'mosaique');
   await F.locator('.nv-envies button', { hasText: 'Tous' }).click(); await W(300);
-  await F.locator('.nv-tuile[data-id=diep]').click();
-  await page.waitForSelector('.dp-menu-go', { timeout: 8000 }); await W(700);
-  check(page.url().endsWith('#/diep') && !(await page.locator('.nv-fiche, .nv-flot').count()), 'toucher Diep.io en Local ouvre directement son menu', page.url());
-  await page.goBack(); n = await calme(page, (x) => x.vue === 'mosaique');
-  check(n.mode === 'local' && !n.fiche, 'Retour depuis le menu de Diep.io : les jeux, sans fiche', n);
+  for (const [id, nom, go] of [['diep', 'Diep.io', '.dp-menu-go'], ['slither', 'Slither.io', '.sl-menu-go']]) {
+    await F.locator(`.nv-tuile[data-id=${id}]`).click();
+    await page.waitForSelector(go, { timeout: 8000 }); await W(700);
+    check(page.url().endsWith('#/' + id) && !(await page.locator('.nv-fiche, .nv-flot').count()), `toucher ${nom} en Local ouvre directement son menu`, page.url());
+    await page.goBack(); n = await calme(page, (x) => x.vue === 'mosaique');
+    check(n.mode === 'local' && !n.fiche, `Retour depuis le menu de ${nom} : les jeux, sans fiche`, n);
+  }
   await page.goBack(); await calme(page, (x) => x.vue === 'cartes');
   await F.locator('.nv-envies button', { hasText: 'Réfléchir' }).click(); await W(600);
   while ((n = await calme(page)).carte !== jeu) { await F.locator(`.nv-carte[data-id="${jeu}"] .nv-pli`).click(); await W(500); }
@@ -174,7 +176,8 @@ async function ordinateur() {
   await page.keyboard.press('ArrowRight'); await W(400); n = await calme(page); check(n.carte !== c0, 'clavier : → change de carte');
   await page.locator('.nv-feuille[data-m=local] .nv-cote.g').click(); await W(400); n = await calme(page); check(n.carte === c0, 'bouton ‹ : carte précédente');
   await page.evaluate(() => document.activeElement.blur());
-  await page.keyboard.press('ArrowRight'); await W(400); const c1 = (await calme(page)).carte; // (Diep.io, au départ, n'a pas de fiche en Local)
+  let c1; // (Diep.io et Slither.io n'ont pas de fiche en Local : on avance jusqu'au jeu suivant)
+  do { await page.keyboard.press('ArrowRight'); await W(400); c1 = (await calme(page)).carte; } while (['diep', 'slither'].includes(c1));
   await page.keyboard.press('Enter'); n = await calme(page, (x) => x.f === 1);
   const r = await page.locator('.nv-fiche').boundingBox();
   check(n.fiche === c1 && r.x > 100 && r.width < 1000 && r.y >= 0 && r.y + r.height <= 720, 'Entrée : la fiche s\'ouvre au milieu, entière', r);

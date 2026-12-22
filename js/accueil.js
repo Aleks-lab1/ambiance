@@ -551,8 +551,8 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
   }
 
   // ---------- Fiche : la carte grandit, et revient exactement où elle était ----------
-  /** Diep.io a son propre menu plein écran : en Local, il s'ouvre tout de suite, sans passer par la fiche. */
-  const menuDirect = (f, id) => f.m === 'local' && id === 'diep';
+  /** Diep.io et Slither.io ont leur propre menu plein écran : en Local, il s'ouvre tout de suite, sans passer par la fiche. */
+  const menuDirect = (f, id) => f.m === 'local' && (id === 'diep' || id === 'slither');
   function toucher(f, id, src) {
     if (menuDirect(f, id)) { f.choisi = true; partir(src, f.m, () => ouvrir(id)); return; }
     ouvrirFiche(f, id, src);
@@ -735,7 +735,7 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
     if (e.envie && e.envie !== f.envie && jeuxDe(f, e.envie).length) { f.envie = e.envie; peindreEnvies(f); trier(f, true); }
     const k = f.vis.findIndex((c) => c.id === e.jeu); if (k >= 0) placer(f, k);
     if (e.vue === 'mosaique' && f.vue === 'cartes') { f.q = e.q || ''; f.champ.value = f.q; basculer(f, { vite: true }); if (f.q) peindreMosaique(f); }
-    if (e.fiche && gameById(e.fiche) && !(mode === 'local' && e.fiche === 'diep')) { const src = f.vue === 'mosaique' ? f.tuiles.get(e.fiche) : f.vis[f.cur]?.id === e.fiche ? f.vis[f.cur].pli : null; if (src && src.isConnected) ouvrirFiche(f, e.fiche, src, true); }
+    if (e.fiche && gameById(e.fiche) && !menuDirect(f, e.fiche)) { const src = f.vue === 'mosaique' ? f.tuiles.get(e.fiche) : f.vis[f.cur]?.id === e.fiche ? f.vis[f.cur].pli : null; if (src && src.isConnected) ouvrirFiche(f, e.fiche, src, true); }
     if (e.code) setTimeout(() => f.code?.focus({ preventScroll: true }), 60);
   }
 
