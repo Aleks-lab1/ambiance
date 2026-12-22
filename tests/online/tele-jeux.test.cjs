@@ -167,7 +167,7 @@ const GAMES = [
     await t.act(cur, { type: 'typing', v: 'onjou' });
     await see('saisie en direct', /o n j o u/, '.tv-bm-card .bm-word .bm-c');
     check(await t.get(() => document.querySelector('.tv-bm .bm-bomb').getBoundingClientRect().width > 80), 'bonmot : la bombe est bien visible à la télé');
-    await t.act(cur, { type: 'word', v: 'xqzw' });
+    await t.act(cur, { type: 'word', v: (await t.get(() => window.__tv.s.letters)) + 'xqzw' });
     await see('mot refusé', /pas dans le dictionnaire/, '.tv-bm .bm-msg');
     const ex = await t.get(async () => { const s = window.__tv.s; const d = await (await import('/js/bonmot-core.js')).loadDico(); return d.examples(s.letters, s.pos, new Set(), 1)[0]; });
     await t.act(cur, { type: 'word', v: ex });

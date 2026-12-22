@@ -32,14 +32,14 @@ run(async () => {
   check(await t.at(others[0]).locator('.bm-letters .bm-t').count() === 2, 'les 2 lettres imposées en tuiles de bois chez tout le monde');
   check(await t.page.locator('.bm-level').count() === 0 && !/Trop ez|C chaud là|C trop là/.test(await t.txt(p1)), 'pas d\'étiquette de difficulté');
   check(s.turnMs === (10 + [0, 0, 2, 4][s.level]) * 1000, 'tirage dur : temps en plus (sans étiquette)', s);
-  await typeIn(t, p1, 'xq');
+  await typeIn(t, p1, s.letters + 'xq');
   await W(300);
-  check(await t.at(others[1]).locator('.bm-word .bm-c').count() === 2, 'les autres voient chaque lettre arriver en direct dans le cadre');
+  check(await t.at(others[1]).locator('.bm-word .bm-c').count() === 4, 'les autres voient chaque lettre arriver en direct dans le cadre');
   const before = (await S(t)).deadline;
   await t.at(p1).locator('.bm-input').press('Enter');
   await W(300);
   check(/pas dans le dictionnaire/.test(await t.txt(p1)) && (await S(t)).deadline <= before - 2900, 'mot inconnu refusé, mèche raccourcie de 3 s');
-  await t.at(p1).locator('.bm-input').press('Backspace'); await t.at(p1).locator('.bm-input').press('Backspace');
+  await t.at(p1).locator('.bm-input').fill('');
   let a = await answer(t);
   await t.at(p1).locator('.bm-input').pressSequentially(a.typed, { delay: 20 });
   await t.at(p1).locator('.bm-input').press('Enter');
@@ -136,7 +136,7 @@ run(async () => {
     const un = await t.get(() => window.__h.G.view(window.__h.room, window.__h.s, 'A').theme.un);
     check((await t.at('A').locator('.bm-kicker').innerText()).toLowerCase().startsWith(un.toLowerCase()), `thème affiché : « ${un} qui commence par ${s.letters.toUpperCase()} »`);
     if (k === 0) {
-      await typeIn(t, s.cur, 'zzzzz');
+      await typeIn(t, s.cur, s.letters + 'zzzzz');
       await t.at(s.cur).locator('.bm-input').press('Enter');
       await W(250);
       check(/n'est pas dans la liste/.test(await t.txt(s.cur)), 'mot hors du thème refusé');
