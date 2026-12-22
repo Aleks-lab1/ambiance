@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = 'ace9a197d1';
+const VERSION = '2284bcb051';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-36f89d7025';
@@ -13,7 +13,7 @@ const ASSETS = {
   "./css/jeux.css": "7b55ed3523f524d9",
   "./css/radeau.css": "9ff8bdfc62d6ded8",
   "./css/style.css": "6aa808be7ff8a10a",
-  "./css/tele.css": "9cc2cb078f473278",
+  "./css/tele.css": "035799f2f0a86101",
   "./fonts/OFL.txt": "9bbd4f5f107895d5",
   "./fonts/fredoka-600.woff2": "b62f2898de150f01",
   "./fonts/fredoka-700.woff2": "ee61b48acab42fcf",
@@ -149,7 +149,7 @@ const ASSETS = {
   "./js/online/profil.js": "73da650f53514d46",
   "./js/online/raccourcis.js": "e5419edfbee9c40e",
   "./js/online/race.js": "1fb17043ad43a797",
-  "./js/online/radeaux.js": "d9a4046e1562c764",
+  "./js/online/radeaux.js": "09e4e6c59ed30f8d",
   "./js/online/relay.js": "04351efd95fef397",
   "./js/online/room.js": "3377091af92ef3fa",
   "./js/online/save.js": "05aec8335550218c",
@@ -198,7 +198,8 @@ const ASSETS = {
   "./js/radeau/rendu.js": "c7df104049602f6f",
   "./js/radeau/transport.js": "878ec3322a1b9f65",
   "./js/radeau/ui.js": "f4a8407368080620",
-  "./js/radeaux-art.js": "a48907788a92e01e",
+  "./js/radeaux-art.js": "8f3ffa49cbcf7074",
+  "./js/radeaux-cache.js": "7ea9bae919d15de7",
   "./js/radeaux-core.js": "1566f5238ff6c8cf",
   "./js/rangees.js": "0f8fb393175bbbb9",
   "./js/secousse.js": "47fb8bf7a214b127",
