@@ -19,6 +19,7 @@ const RADEAU_META = { id: 'radeau', name: 'Radeau 3D', emoji: '🚢', colors: ['
 // Manette-téléphone du radeau (SPEC.md §45) : page #/manette?salle=CODE ouverte par le QR code de la télé.
 // Personnage des joueurs (en construction) : écran « Ton personnage » (#/perso, js/perso-ecran.js).
 const PERSO_META = { id: 'perso', name: 'Ton personnage', emoji: '🙂', colors: ['#ff4d8d', '#7c5cff'], load: () => import('./perso-ecran.js') };
+const BOTS_META = { id: 'bots', name: 'Essai avec des bots', emoji: '🤖', colors: ['#7c5cff', '#2a7bff'], load: () => import('./bots/page.js') };
 const MANETTE_META = { id: 'manette', name: 'Manette', emoji: '🎮', colors: ['#36a6e5', '#97ce2d'], load: () => import('./radeau/manette.js') };
 
 const ONLINE_META = {
@@ -122,8 +123,8 @@ async function openScreen(id, opts = {}, push = true) {
   const feuille = feuilleDe(id, opts);
   if (feuille) { ouvrirFeuille(feuille, opts, push); return; }
   if (id === 'online' && !getName() && (opts.create || opts.join?.length === 4)) { entrerAvecPrenom(opts, push); return; }
-  const menu = id === 'online' || id === 'radeau' || id === 'manette' || id === 'perso'; // écrans de mode (et les pages du radeau, du personnage), pas des jeux
-  const meta = id === 'online' ? ONLINE_META : id === 'radeau' ? RADEAU_META : id === 'manette' ? MANETTE_META : id === 'perso' ? PERSO_META : gameById(id);
+  const menu = id === 'online' || id === 'radeau' || id === 'manette' || id === 'perso' || id === 'bots'; // écrans de mode (et les pages du radeau, du personnage), pas des jeux
+  const meta = id === 'online' ? ONLINE_META : id === 'radeau' ? RADEAU_META : id === 'manette' ? MANETTE_META : id === 'perso' ? PERSO_META : id === 'bots' ? BOTS_META : gameById(id);
   if (!meta) { renderHome(); return; }
   if (!menu) pushRecent(id);
   teardown();
@@ -223,6 +224,7 @@ function parseHash() {
   if (a === 'online') return { id: 'online', opts: {} };
   if (a === 'local') return { id: 'local', opts: {} };
   if (a === 'perso') return { id: 'perso', opts: {} };
+  if (a === 'bots') return { id: 'bots', opts: {} }; // page cachée : un salon rempli de bots pour essayer les jeux
   if (a === 'radeau') {
     const o = {};
     if (/[?&]debug=1\b/.test(location.hash)) o.debug = true;

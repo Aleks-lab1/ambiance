@@ -139,6 +139,10 @@ function errText(e) {
 // =====================================================================
 // HÔTE
 // =====================================================================
+// Page de test avec des bots (js/bots/page.js) : appelé une seule fois, avec l'hôte du prochain salon créé.
+let surSalon = null;
+export function brancherSalon(fn) { surSalon = fn; }
+
 class Host {
   // saved : partie enregistrée dans le téléphone (save.js) à reprendre, ou rien pour une nouvelle partie.
   // tvHost : cet appareil est la télé du TV Mode. Il fait tourner la partie mais n'est pas un joueur : le chef
@@ -240,7 +244,7 @@ class Host {
   }
 
   saveNow() {
-    if (this.dead) return;
+    if (this.dead || this.sansSauvegarde) return;
     clearTimeout(this.saveT); this.saveT = null;
     let game = null;
     if (this.room.game && this.mod) {
@@ -815,7 +819,7 @@ class Host {
 
   // keep = garder la partie enregistrée (fermeture involontaire) ; sinon l'hôte a quitté : plus rien à reprendre.
   destroy(keep) {
-    if (keep) this.saveNow(); else clearHost();
+    if (keep) this.saveNow(); else if (!this.sansSauvegarde) clearHost();
     this.dead = true;
     clearInterval(this.iv);
     clearInterval(this.hb);
@@ -1251,6 +1255,7 @@ export function start(ctx) {
       }
       isHost = true;
       net = new Host(peer, code, me, hostDeliver, null, { tvHost });
+      if (surSalon) { const brancher = surSalon; surSalon = null; brancher(net); }
       relayCool();
       if (late) lateAttach(net, late, Peer);
       else if (!peer) net.retryPeer(Peer);
