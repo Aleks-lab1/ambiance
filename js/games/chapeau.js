@@ -5,9 +5,9 @@ import { get, set, getCustom, setCustom } from '../store.js';
 import { teamsSetup, readyScreen, playTurn, reviewTurn, scoresScreen, finalScreen } from '../turn.js';
 
 export const ROUNDS = [
-  { name: 'Manche 1 : Décris !', emoji: '🗣️', rule: 'Fais deviner avec autant de mots que tu veux, sans dire le nom.' },
-  { name: 'Manche 2 : Un seul mot !', emoji: '☝️', rule: 'Un seul mot pour faire deviner. Pas de geste !' },
-  { name: 'Manche 3 : Mime !', emoji: '🤸', rule: 'Uniquement en mimant, sans un bruit.' },
+  { name: 'Manche 1 : Décris !', court: 'Décris', emoji: '🗣️', rule: 'Fais deviner avec autant de mots que tu veux, sans dire le nom.', suivre: 'décrit avec autant de mots que possible.' },
+  { name: 'Manche 2 : Un seul mot !', court: 'Un seul mot', emoji: '☝️', rule: 'Un seul mot pour faire deviner. Pas de geste !', suivre: 'n\'a droit qu\'à un seul mot.' },
+  { name: 'Manche 3 : Mime !', court: 'Mime', emoji: '🤸', rule: 'Uniquement en mimant, sans un bruit.', suivre: 'mime, sans un bruit.' },
 ];
 
 export function start(ctx) {
@@ -46,21 +46,21 @@ export function start(ctx) {
     for (let r = 0; r < 3; r++) {
       const R = ROUNDS[r];
       const remaining = shuffle(cards.slice());
-      await scoresScreen(root, { top, teams, scores, emoji: R.emoji, info: `${R.name} — ${R.rule}`, next: teams[ti], button: 'Commencer la manche' });
+      await scoresScreen(root, { top, teams, scores, manche: r, rounds: ROUNDS, info: R.rule, next: teams[ti], button: 'Commencer la manche' });
       while (remaining.length) {
         if (!alive || !root.isConnected) return;
         const team = teams[ti];
         const who = team.members.length ? team.members[turnCount[ti] % team.members.length] : null;
-        await readyScreen(root, { top, title: team.name, color: team.color, emoji: R.emoji, kicker: R.name, subtitle: (who ? `${who} fait deviner. ` : '') + R.rule + ` (${remaining.length} cartes restantes)` });
+        await readyScreen(root, { top, title: team.name, color: team.color, who, manche: r, rounds: ROUNDS, subtitle: R.rule });
         if (!alive) return;
         const { results, current } = await playTurn(root, {
-          label: `${team.name} · M${r + 1}`, color: team.color, duration: opts.duration,
+          label: team.name, color: team.color, duration: opts.duration,
           draw: (res, last) => {
             if (res === 'pass' && last) remaining.unshift(last);
             return remaining.pop() || null;
           },
-          render: (name) => h('div', { class: 'word-card' }, h('div', { class: 'hint' }, R.emoji + ' ' + R.name.split(': ')[1]), h('div', { class: 'w' }, name), h('div', { class: 'hint' }, `${remaining.length} restante${remaining.length > 1 ? 's' : ''} dans le chapeau`)),
-          buttons: [{ label: '⏭ Passer', cls: 'btn-soft', r: 'pass' }, { label: '✅ Trouvé', cls: 'btn-ok', r: 'ok' }],
+          mot: (name) => ({ w: name, tag: R.court }), chapeau: () => remaining.length,
+          buttons: [{ label: '⏭ Passer', cls: '', r: 'pass' }, { label: '✓ Trouvé', cls: 'eq-oui', r: 'ok' }],
         });
         if (!alive || !root.isConnected) return;
         if (current) remaining.unshift(current);
@@ -74,7 +74,7 @@ export function start(ctx) {
         scores[ti] += p;
         turnCount[ti]++;
         ti = (ti + 1) % teams.length;
-        if (remaining.length) await scoresScreen(root, { top, teams, scores, info: `${R.name} · ${remaining.length} cartes restantes`, next: teams[ti] });
+        if (remaining.length) await scoresScreen(root, { top, teams, scores, manche: r, rounds: ROUNDS, info: `Encore ${remaining.length} carte${remaining.length > 1 ? 's' : ''} dans le chapeau`, next: teams[ti] });
       }
     }
     ctx.setGuard(null);

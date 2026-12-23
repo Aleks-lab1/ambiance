@@ -1,8 +1,10 @@
 // Moteur des jeux en équipes : équipes, tours chronométrés, correction, scores.
-import { h, toast, countdown, timerView, shuffle, setText } from './ui.js';
+import { h, toast, countdown, shuffle, setText } from './ui.js';
 import { get, set, getPlayers } from './store.js';
 import { editPlayers } from './players.js';
-import { TEAM_COLORS, podium } from './common.js';
+import { podium } from './common.js';
+import { monde, barreTemps } from './partie.js';
+import { COULEURS_EQUIPE, persoEquipe, pioche, chapeau, debout, manches, ISSUES } from './equipes-vue.js';
 import { sfx, buzz } from './sfx.js';
 
 /** Éditeur d'équipes (noms + répartition des joueurs). */
@@ -14,7 +16,7 @@ export function teamsSetup() {
     wrap.replaceChildren(
       h('div', { class: 'team-list' }, teams.map((t, i) => [
         h('div', { class: 'team-row' },
-          h('span', { class: 'team-dot', style: { background: TEAM_COLORS[i] } }),
+          h('span', { class: 'team-dot', style: { background: COULEURS_EQUIPE[i] } }),
           h('input', { class: 'input', value: t.name, maxlength: '20', 'aria-label': `Nom de l'équipe ${i + 1}`, oninput: (e) => { t.name = e.target.value; save(); } }),
           teams.length > 2 ? h('button', { class: 'icon-btn', 'aria-label': 'Supprimer l\'équipe', onclick: () => { teams.splice(i, 1); save(); render(); } }, '×') : null),
         t.members && t.members.length ? h('div', { class: 'team-members' }, t.members.join(', ')) : null,
@@ -35,28 +37,33 @@ export function teamsSetup() {
   render();
   return {
     el: wrap,
-    get teams() { return teams.map((t, i) => ({ name: (t.name || '').trim() || `Équipe ${i + 1}`, members: t.members || [], color: TEAM_COLORS[i] })); },
+    get teams() { return teams.map((t, i) => ({ name: (t.name || '').trim() || `Équipe ${i + 1}`, members: t.members || [], color: COULEURS_EQUIPE[i], i })); },
   };
 }
 
 const pts = (results) => results.reduce((s, x) => s + (x.r === 'ok' ? 1 : x.r === 'buzz' ? -1 : 0), 0);
 
-/** Écran « Prêt ? » puis 3-2-1. */
-export function readyScreen(root, { top, kicker = 'Au tour de', title, color, subtitle, emoji = '⏳', button = 'C\'est parti !' }) {
+const dock = (...b) => h('div', { class: 'host-dock' }, ...b);
+/** Un personnage à la couleur de l'équipe `i`. */
+const perso = (i, k = 0) => ({ pid: `e${i}-${k}`, name: '', on: true, perso: persoEquipe(i) });
+
+/** « Passe le téléphone à… » sur la couleur de l'équipe, puis 3-2-1. */
+export function readyScreen(root, { top, title, color, who = null, subtitle, manche = -1, rounds = null, button = 'C\'est parti !' }) {
   return new Promise((resolve) => {
-    root.replaceChildren(top, h('div', { class: 'big-center' },
-      h('div', { class: 'hero-emo' }, emoji),
-      h('p', { class: 'muted' }, kicker),
-      h('h2', { style: { color } }, title),
-      subtitle ? h('p', { class: 'muted', style: { maxWidth: '32ch' } }, subtitle) : null,
-      h('button', { class: 'btn btn-primary btn-big', onclick: () => go() }, button)));
+    const qui = debout();
+    qui.set([perso(Math.max(0, COULEURS_EQUIPE.indexOf(color)))], 'pret');
+    const carte = h('div', { class: 'jn-carte eq-tour', style: { '--e': color } }, qui.el, h('div', null, h('p', null, 'Passe le téléphone à'), h('h2', null, who || title), who ? h('p', null, title) : null));
+    root.replaceChildren(top, monde('ici', rounds ? manches(rounds, manche) : null, carte,
+      subtitle ? h('p', { class: 'eq-regle' }, subtitle) : null, h('div', { class: 'grow' }),
+      dock(h('button', { class: 'btn btn-primary', onclick: () => go() }, button))));
     function go() {
       let n = 3;
       const num = h('div', { class: 'countdown-num' }, '3');
-      root.replaceChildren(top, h('div', { class: 'big-center' }, num));
+      qui.destroy();
+      root.replaceChildren(top, monde('ici', h('div', { class: 'jn-passe' }, num)));
       sfx.beep();
       const iv = setInterval(() => {
-        if (!root.isConnected) { clearInterval(iv); return; }
+        if (!num.isConnected) { clearInterval(iv); return; }
         n--;
         if (n > 0) { num.textContent = String(n); num.style.animation = 'none'; void num.offsetWidth; num.style.animation = ''; sfx.beep(); }
         else { clearInterval(iv); sfx.go(); resolve(); }
@@ -67,54 +74,57 @@ export function readyScreen(root, { top, kicker = 'Au tour de', title, color, su
 
 /**
  * Joue un tour chronométré.
- * opts.draw(lastResult, lastItem) → prochain item (ou null si plus rien)
+ * opts.draw(lastResult, lastItem) → prochain item (ou null si plus rien) ; mot(item) → { w, forbid, tag } ; chapeau() → cartes dedans
  * Résout { results, timeUp, current }
  */
-export function playTurn(root, { label, duration, draw, render, buttons, color }) {
+export function playTurn(root, { label, duration, draw, mot, buttons, color, chapeau: reste = null }) {
   return new Promise((resolve) => {
     const results = [];
     let item = draw(null, null);
     if (!item) { resolve({ results, timeUp: false, current: null }); return; }
-    const tv = timerView(duration);
-    const card = h('div', { class: 'play-area' });
-    const scoreEl = h('span', { class: 'pill' }, '0 pt');
-    const btns = h('div', { class: 'answer-btns' + (buttons.length === 3 ? ' three' : '') },
-      buttons.map((b) => h('button', { class: 'btn btn-big ' + b.cls, onclick: () => answer(b.r) }, b.label)));
+    const temps = barreTemps({ now: () => Date.now() });
+    const chap = reste ? chapeau() : null;
+    const pile = pioche({ chap });
+    const scoreEl = h('span', { class: 'sc' }, '0');
+    const btns = dock(buttons.map((b) => h('button', { class: 'btn ' + b.cls, onclick: () => answer(b.r) }, b.label)));
     const pause = h('button', { class: 'icon-btn', 'aria-label': 'Pause', onclick: togglePause }, '⏸');
-    root.replaceChildren(
-      h('div', { class: 'row' }, h('span', { class: 'pill', style: { color } }, label), h('div', { class: 'grow' }), scoreEl, pause),
-      tv.el, card, btns);
-    const show = () => card.replaceChildren(render(item));
-    show();
+    temps.el.append(pause);
+    const page = monde('ici', temps.el, h('div', { class: 'eq' }, h('div', { class: 'eq-e petit cur', style: { '--e': color } }, h('b', null, label), scoreEl)), pile.el, btns);
+    root.replaceChildren(page);
+    const show = (sort) => { pile.set(mot(item), results.length, sort); if (chap) chap.set(reste()); };
+    show('');
     let done = false;
     const t = countdown({
       seconds: duration,
       onTick: (left, s, changed) => {
-        if (!root.isConnected || !tv.el.isConnected) { t.stop(); done = true; return; }
-        tv.set(left, duration * 1000);
+        if (!page.isConnected) { t.stop(); temps.stop(); done = true; return; }
+        temps.set(Date.now() + left, duration * 1000);
         if (changed && s <= 5 && s > 0) sfx.tick();
       },
       onEnd: () => { if (done) return; sfx.bad(); buzz([200, 100, 300]); finish(true); },
     });
     function togglePause() {
-      if (t.paused) { t.resume(); setText(pause, '⏸'); card.style.filter = ''; btns.style.pointerEvents = ''; }
-      else { t.pause(); setText(pause, '▶️'); card.style.filter = 'blur(14px)'; btns.style.pointerEvents = 'none'; }
+      const oui = !t.paused;
+      if (oui) { t.pause(); temps.stop(); } else { t.resume(); }
+      setText(pause, oui ? '▶️' : '⏸');
+      pause.setAttribute('aria-label', oui ? 'Reprendre' : 'Pause');
+      page.classList.toggle('en-pause', oui); btns.inert = oui;
     }
     function answer(r) {
       if (done) return;
       results.push({ item, r });
       if (r === 'ok') { sfx.ok(); buzz(30); } else if (r === 'buzz') { sfx.bad(); buzz([80, 40, 80]); } else sfx.swoosh();
-      const p = pts(results);
-      scoreEl.textContent = `${p} pt${Math.abs(p) > 1 ? 's' : ''}`;
+      scoreEl.textContent = String(pts(results));
+      scoreEl.classList.remove('monte'); void scoreEl.offsetWidth; scoreEl.classList.add('monte');
       const last = item;
       item = draw(r, last);
       if (!item) { finish(false); return; }
-      show();
+      show(r);
     }
     function finish(timeUp) {
       if (done) return;
       done = true;
-      t.stop();
+      t.stop(); temps.stop();
       resolve({ results, timeUp, current: timeUp ? item : null });
     }
   });
@@ -123,46 +133,46 @@ export function playTurn(root, { label, duration, draw, render, buttons, color }
 /** Correction après un tour : on peut basculer chaque réponse. Résout le nombre de points. */
 export function reviewTurn(root, { top, results, title, labelOf }) {
   return new Promise((resolve) => {
-    const list = h('div', { class: 'result-list' });
-    const total = h('b');
-    const icon = { ok: '✅', pass: '⏭️', buzz: '🚫' };
+    const list = h('div', { class: 'eq-liste' });
+    const total = h('span');
     function render() {
-      list.replaceChildren(...results.map((x) => h('button', {
-        class: 'result-item' + (x.r === 'ok' ? '' : ' pass'),
-        onclick: () => { x.r = x.r === 'ok' ? 'pass' : x.r === 'pass' ? (x.wasBuzz ? 'buzz' : 'ok') : 'ok'; render(); },
-      }, h('span', { class: 't' }, labelOf(x.item)), h('span', { class: 'r' }, icon[x.r]))));
-      if (!results.length) list.append(h('p', { class: 'muted center' }, 'Aucune carte jouée.'));
-      total.textContent = `${pts(results)} point${Math.abs(pts(results)) > 1 ? 's' : ''}`;
+      list.replaceChildren(...results.map((x, i) => h('button', {
+        class: 'eq-mot', 'data-r': x.r,
+        onclick: () => { x.r = x.r === 'ok' ? 'pass' : x.r === 'pass' ? (x.wasBuzz ? 'buzz' : 'ok') : 'ok'; render(); list.children[i].focus(); },
+      }, h('i', null, ISSUES[x.r][0]), h('b', null, labelOf(x.item)), h('small', null, ISSUES[x.r][1]))));
+      if (!results.length) list.append(h('p', { class: 'center' }, 'Aucune carte jouée.'));
+      total.textContent = `Valider : ${pts(results)} point${Math.abs(pts(results)) > 1 ? 's' : ''}`;
     }
     results.forEach((x) => { if (x.r === 'buzz') x.wasBuzz = true; });
     render();
-    root.replaceChildren(top,
-      h('div', { class: 'center col', style: { gap: '4px' } }, h('div', { class: 'hero-emo' }, '⏰'), h('h2', null, title)),
-      h('p', { class: 'muted small center' }, 'Touche une carte pour corriger le résultat si besoin.'),
+    root.replaceChildren(top, monde('ici',
+      h('h2', { class: 'center' }, title),
+      results.length ? h('p', { class: 'center' }, 'Une erreur ? Touche la carte pour la corriger.') : null,
       list,
       h('div', { class: 'grow' }),
-      h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => resolve(pts(results)) }, 'Valider : ', total));
+      dock(h('button', { class: 'btn btn-primary', onclick: () => resolve(pts(results)) }, total))));
   });
 }
 
 /** Tableau des scores entre deux tours. */
-export function scoresScreen(root, { top, teams, scores, info, next, button = 'Continuer', emoji = '📊' }) {
+export function scoresScreen(root, { top, teams, scores, info, next, button = 'Continuer', manche = -1, rounds = null }) {
   return new Promise((resolve) => {
     const max = Math.max(...scores);
-    root.replaceChildren(top,
-      h('div', { class: 'center' }, h('div', { class: 'hero-emo' }, emoji), info ? h('p', { class: 'muted' }, info) : null),
-      h('div', { class: 'scoreboard' }, teams.map((t, i) => h('div', { class: 'score-row' + (scores[i] === max && max > 0 ? ' lead' : '') },
-        h('span', { class: 'team-dot', style: { background: t.color } }), h('span', { class: 'n' }, t.name), h('span', { class: 's' }, String(scores[i]))))),
-      next ? h('p', { class: 'center' }, 'Prochain tour : ', h('b', { style: { color: next.color } }, next.name), next.members && next.members.length ? h('span', { class: 'muted' }, ` (${next.members.join(', ')})`) : null) : null,
+    root.replaceChildren(top, monde('ici',
+      rounds ? manches(rounds, manche) : null,
+      info ? h('p', { class: 'eq-regle' }, info) : null,
+      h('div', { class: 'eq eq-scores' }, teams.map((t, i) => h('div', { class: 'eq-e' + (scores[i] === max && max > 0 ? ' gagne' : ''), style: { '--e': t.color } },
+        h('b', null, t.name), h('span', { class: 'sc' }, String(scores[i])), t.members.length ? h('small', null, t.members.join(', ')) : null))),
       h('div', { class: 'grow' }),
-      h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => resolve() }, button));
+      next ? h('p', { class: 'eq-regle' }, 'Prochain tour : ', h('b', null, next.name)) : null,
+      dock(h('button', { class: 'btn btn-primary', onclick: () => resolve() }, button))));
   });
 }
 
 export function finalScreen(root, { top, teams, scores, onReplay }) {
-  root.replaceChildren(top,
-    h('div', { class: 'center' }, h('div', { class: 'hero-emo' }, '🏆'), h('h2', null, 'Fin de la partie !')),
-    podium(teams.map((t, i) => ({ name: t.name, score: scores[i] }))),
+  root.replaceChildren(top, monde('ici',
+    h('div', { class: 'center' }, h('h2', null, 'Fin de la partie !')),
+    podium(teams.map((t, i) => ({ name: t.name, score: scores[i], perso: persoEquipe(i) }))),
     h('div', { class: 'grow' }),
-    h('button', { class: 'btn btn-primary btn-big btn-block', onclick: onReplay }, '🔁 Rejouer'));
+    dock(h('button', { class: 'btn btn-primary', onclick: onReplay }, '🔁 Rejouer'))));
 }

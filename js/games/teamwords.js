@@ -38,13 +38,12 @@ export function teamWordGame(cfg) {
             const team = teams[ti];
             const who = team.members.length ? team.members[r % team.members.length] : null;
             await readyScreen(root, {
-              top, title: team.name, color: team.color, emoji: meta.emoji,
-              subtitle: who ? `${who} ${cfg.verb} à son équipe. Les autres, ne regardez pas l'écran !` : cfg.readySub,
+              top, title: team.name, color: team.color, who, subtitle: cfg.readySub,
             });
             if (!alive) return;
             const { results } = await playTurn(root, {
               label: team.name, color: team.color, duration: opts.duration,
-              draw: () => deck.next(), render: cfg.render, buttons: cfg.buttons,
+              draw: () => deck.next(), mot: cfg.mot, buttons: cfg.buttons,
             });
             if (!alive || !root.isConnected) return;
             scores[ti] += await reviewTurn(root, { top, results, title: 'Temps écoulé !', labelOf: cfg.labelOf });
@@ -67,17 +66,13 @@ export const motsinterdits = teamWordGame({
   duration: 60,
   data: () => import('../data/motsinterdits.js'),
   verb: 'fait deviner',
-  readySub: 'Le joueur qui fait deviner prend le téléphone. Une équipe adverse surveille les mots interdits !',
-  render: ([w, ...f]) => h('div', { class: 'word-card' },
-    h('div', { class: 'hint' }, 'Fais deviner'),
-    h('div', { class: 'w' }, w),
-    h('div', { class: 'hint', style: { color: '#c21d3b' } }, 'Mots interdits'),
-    h('div', { class: 'forbid' }, f.map((x) => h('span', null, x)))),
+  readySub: 'Fais deviner à ton équipe. Une équipe adverse regarde l\'écran et surveille les mots interdits.',
+  mot: ([w, ...f]) => ({ w, forbid: f }),
   labelOf: (it) => it[0],
   buttons: [
-    { label: '🚫 Interdit', cls: 'btn-bad', r: 'buzz' },
-    { label: '⏭ Passer', cls: 'btn-soft', r: 'pass' },
-    { label: '✅ Trouvé', cls: 'btn-ok', r: 'ok' },
+    { label: '🚫 Interdit', cls: 'eq-non', r: 'buzz' },
+    { label: '⏭ Passer', cls: '', r: 'pass' },
+    { label: '✓ Trouvé', cls: 'eq-oui', r: 'ok' },
   ],
 });
 
@@ -86,11 +81,11 @@ export const mime = teamWordGame({
   duration: 60,
   data: () => import('../data/mime.js'),
   verb: 'mime',
-  readySub: 'Le mimeur prend le téléphone. Interdit de parler ou de faire du bruit !',
-  render: (w) => h('div', { class: 'word-card' }, h('div', { class: 'hint' }, '🤫 Mime'), h('div', { class: 'w' }, w)),
+  readySub: 'Fais deviner à ton équipe en mimant, sans parler ni faire de bruit.',
+  mot: (w) => ({ w, tag: 'Mime' }),
   labelOf: (it) => it,
   buttons: [
-    { label: '⏭ Passer', cls: 'btn-soft', r: 'pass' },
-    { label: '✅ Trouvé', cls: 'btn-ok', r: 'ok' },
+    { label: '⏭ Passer', cls: '', r: 'pass' },
+    { label: '✓ Trouvé', cls: 'eq-oui', r: 'ok' },
   ],
 });

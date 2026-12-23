@@ -179,6 +179,95 @@ async function dessinLocal() {
   await o.browser.close();
 }
 
+/** Taboo, Mime express, Time's Up! : chaque rôle (celui qui fait deviner, son équipe, les adversaires). */
+async function equipes(ex, nom, opts = {}) {
+  await Promise.all(['giver', 'mate', 'opp'].map(async (role) => {
+    const t = await mp('/js/online/equipes.js', ex, opts, 5), A = t.at('A');
+    await t.page.evaluate((r) => { const s = window.__h.s; s.teams = r === 'giver' ? [['A', 'B', 'E'], ['C', 'D']] : r === 'mate' ? [['B', 'A', 'E'], ['C', 'D']] : [['B', 'C', 'E'], ['A', 'D']]; window.__h.push(); }, role);
+    await seul(t);
+    const g = role === 'giver' ? 'A' : 'B', ch = ex === 'chapeauOnline', titre = `${nom}, ${role}`;
+    await lisible(t, `${titre}, avant le tour`);
+    check(await enVue(t, '#v-A .host-dock .btn-primary') && await A.locator('.eq-p').count() === 5, `${titre} : les deux équipes, « C'est parti » en vue`);
+    await A.getByRole('button', { name: /C'est parti/ }).click(); await W(500);
+    await t.page.evaluate((c) => { const s = window.__h.s; s.word = c ? 'Le Capitaine Crochet' : Array.isArray(s.word) ? ['Tremblement de terre', 'Secousse', 'Catastrophe', 'Magnitude', 'Bâtiment', 'Séisme'] : 'Se battre avec un parapluie au vent'; s.results.push({ label: 'x', r: 'pass' }); window.__h.push(); }, ch);
+    await W(700);
+    const mot = ch ? 'Capitaine' : ex === 'eqMI' ? 'Tremblement' : 'parapluie', html = await A.innerHTML();
+    check(html.includes(mot) === (role !== 'mate'), `${titre} : ${role === 'mate' ? 'le mot n\'est pas dans la page' : 'il voit la carte'}`);
+    await lisible(t, `${titre}, pendant le tour`);
+    const defile = await t.page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+    if (role !== 'mate' && (role === 'giver' || ex === 'eqMI')) check(await enVue(t, '#v-A .host-dock .btn') && (opts.silent || defile <= 1), `${titre} : boutons en vue, rien à faire défiler`, defile);
+    if (opts.silent && role !== 'opp') check(await enVue(t, '#v-A .chat-form .btn'), `${titre} : le champ est en vue`);
+    await t.page.evaluate(() => { for (const e of document.querySelectorAll('#v-A .eq-e, #v-A .eq-debout, #v-A .jn-temps, #v-A .chat-form')) e.dataset.garde = '1'; });
+    const n = await A.locator('[data-garde]').count(), avant = (await S(t)).score[0];
+    if (role === 'giver') await A.locator('.host-dock .eq-oui').click(); else await act(t, g, { type: 'ok' });
+    await W(120);
+    check((await S(t)).score[0] === avant + 1 && await A.locator('[data-garde]').count() === n && await A.locator('.eq-e .sc').first().innerText() === String(avant + 1), `${titre} : +1, le reste de l'écran ne bouge pas`);
+    if (role === 'mate' && !opts.silent) check(/Trouvé/.test(await A.locator('.eq-coup').innerText()) && !(await A.innerHTML()).includes(mot), `${titre} : « Trouvé ! » tamponné, sans le mot`);
+    if (role !== 'mate') { await W(900); check(await A.locator('.carte-mot').count() === 1, `${titre} : l'ancienne carte est partie`); }
+    if (role === 'opp' && ex === 'eqMI') {
+      await A.locator('.host-dock .eq-non').click(); await W(120);
+      check((await S(t)).score[0] === avant && /Interdit/.test(await A.locator('.carte-mot.part').innerText()), 'mot interdit : −1, la carte est tamponnée');
+    }
+    await t.page.evaluate(() => { window.__h.s.deadline = 0; }); await W(700);
+    check(await A.locator('.eq-mot').count() >= 3 && await enVue(t, '#v-A .host-dock .btn-primary'), `${titre} : la liste des cartes du tour`);
+    await lisible(t, `${titre}, fin du tour`);
+    await t.page.evaluate(() => { const s = window.__h.s; s.phase = 'end'; s.score = [4, 1]; window.__h.push(); }); await W(400);
+    check(/L'équipe rouge gagne/.test(await t.txt('A')) && await A.locator('.eq-fin .jn-perso').count() === 3, `${titre} : l'équipe gagnante debout`);
+    await sansErreur(t, titre);
+  }));
+}
+
+async function equipesTele() {
+  const tv = await tvSim(), s = () => tv.get(() => window.__tv.s);
+  const cadre = () => tv.page.evaluate(() => [...document.querySelectorAll('.tv-eqt .eq-p, .eq-tv-milieu > *, .eq-debout, .chap, .eq-mot')].every((e) => { if (!e.checkVisibility()) return true; const r = e.getBoundingClientRect(), z = document.querySelector('.eq-tv').getBoundingClientRect(); return r.top >= z.top - 2 && r.bottom <= z.bottom + 2 && r.left >= z.left - 2 && r.right <= z.right + 2; }));
+  for (const [ex, opts, n] of [['eqMI', {}, 4], ['eqMI', { silent: true }, 6], ['chapeauOnline', {}, 6], ['eqMime', {}, 4]]) {
+    const nom = `${ex}, télé, ${n} joueurs${opts.silent ? ', sans parler' : ''}`;
+    await tv.load('/js/online/equipes.js', ex, opts, n); await W(400);
+    const g = (await s()).teams[0][0];
+    check(await tv.fits() && await cadre() && await tv.page.locator('.tv-eqt .eq-p').count() === n && !(await tv.page.locator('.tv-side').first().isVisible()), `${nom} : une équipe de chaque côté, pas de classement`);
+    await tv.act(g, { type: 'start' }); await tv.act(g, { type: 'ok' });
+    for (let i = 0; i < 7; i++) await tv.act(g, { type: 'clue', t: 'un indice plutôt long pour remplir ' + i });
+    await W(400);
+    const w = (await s()).word, mot = Array.isArray(w) ? w[0] : w;
+    check(await tv.fits() && await cadre() && !(await tv.page.locator('.tv').innerHTML()).includes(mot) && /Trouvé/.test(await tv.page.locator('.eq-coup').innerText()), `${nom} : pendant le tour, jamais le mot`);
+    for (let i = 0; i < 13; i++) await tv.act(g, { type: i % 3 ? 'ok' : 'pass' });
+    await tv.get(() => { window.__tv.s.deadline = 0; }); await W(700);
+    check(await tv.fits() && await cadre() && await tv.page.locator('.eq-mot').count() === 15, `${nom} : les 15 cartes du tour tiennent`);
+  }
+  check(!tv.errors.length && !(await tv.state()).log.length, 'équipes à la télé : aucune erreur', [tv.errors, (await tv.state()).log]);
+  await tv.browser.close();
+}
+
+async function equipesLocal(id) {
+  const o = await open('#/' + id, { viewport: { width: 320, height: 568 } }), page = o.page, ch = id === 'chapeau';
+  await page.evaluate(() => localStorage.setItem('ambiance:teams', JSON.stringify([{ name: 'Les Licornes', members: ['Alice', 'Bob'] }, { name: 'Les Pirates', members: ['Chloé', 'David'] }])));
+  await page.reload(); await page.locator('.ap-pied .btn').click(); await page.waitForSelector('.jn');
+  const lis = async (nom) => { const d = await page.evaluate(defauts, ['.jn', CORAIL]); check(!d.length, `${id}, un seul téléphone, ${nom} : tout se lit`, d); };
+  const bouton = (nom) => page.locator('.host-dock').getByRole('button', { name: nom });
+  if (ch) { await lis('la manche'); await bouton('Commencer la manche').click(); }
+  check(/Alice/.test(await page.locator('.eq-tour h2').innerText()), 'à qui passer le téléphone'); await lis('passe le téléphone');
+  await bouton('C\'est parti !').click(); await page.waitForSelector('.carte-mot'); await W(400); await lis('la carte');
+  const reste = async () => +(await page.locator('.chap b').innerText()), n = ch ? await reste() : 0;
+  await bouton('Trouvé').click(); await bouton('Passer').click(); await bouton('Trouvé').click(); await W(100);
+  if (ch) check(await reste() === n - 2, 'la carte passée retourne dans le chapeau'); else { await bouton('Interdit').click(); await W(100); }
+  check(await page.locator('.eq-e .sc').innerText() === (ch ? '2' : '1'), 'les points');
+  await page.getByRole('button', { name: 'Pause' }).click(); await W(400);
+  const t0 = await page.locator('.timer-num').innerText(); await W(1300);
+  check(await page.locator('.timer-num').innerText() === t0 && await page.locator('.host-dock').evaluate((e) => e.inert), 'en pause : le temps et les boutons sont arrêtés');
+  await page.evaluate(() => { const v = Date.now; Date.now = () => v() + 70000; const p = performance.now.bind(performance); performance.now = () => p() + 70000; });
+  await page.getByRole('button', { name: 'Reprendre' }).click(); await W(300);
+  await page.evaluate(() => { const v = Date.now; Date.now = () => v() + 70000; const p = performance.now.bind(performance); performance.now = () => p() + 70000; });
+  await page.locator('.eq-liste').waitFor({ timeout: 8000 }); await lis('la correction');
+  const avant = await bouton(/Valider/).innerText();
+  await page.locator('.eq-mot[data-r=ok]').first().click();
+  check(await bouton(/Valider/).innerText() !== avant, 'toucher une carte corrige les points');
+  await bouton(/Valider/).click(); await W(200); await lis('les scores');
+  await bouton('Continuer').click();
+  check(/Chloé/.test(await page.locator('.eq-tour h2').innerText()), 'à l\'autre équipe');
+  check(!o.errors.length, 'aucune erreur', o.errors);
+  await o.browser.close();
+}
+
 /** Le Bon Mot : la bombe est au-dessus de celui qui joue et saute chez le suivant. */
 async function bombe() {
   const t = await mp('/js/online/bonmot.js', 'default', { len: 1, pos: 'start', time: 15 }, 4);
@@ -314,6 +403,10 @@ run(async () => {
 
   await Promise.all([loup(), loupMeneur(), bombe(), loupLocal(), teles()]);
   await Promise.all([pictionary(), telephone(), dessinsTele(), dessinLocal()]);
+  await Promise.all([equipes('eqMI', 'Taboo'), equipesTele(), equipesLocal('motsinterdits')]);
+  await Promise.all([equipes('chapeauOnline', 'Time\'s Up'), equipesLocal('chapeau')]);
+  await equipes('eqMI', 'Taboo sans parler', { silent: true });
+  await equipes('eqMime', 'Mime');
 
   console.log('Sur un seul téléphone');
   const o = await open('#/quiz', { viewport: { width: 320, height: 568 } }), page = o.page;

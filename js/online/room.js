@@ -288,7 +288,7 @@ class Host {
   copier(d, vite) {
     if (this.tvHost || this.dead || window.__sansReleve) return;
     const now = Date.now();
-    const la = (pid) => { const c = this.conns.get(pid); return !!(c && c._suc && c.open && now - c._seen < 10000); };
+    const la = (pid) => { const c = this.conns.get(pid); return !!(c && c._suc && !c._cache && c.open && now - c._seen < 10000); };
     const avant = this.remplacants.join();
     this.remplacants = this.remplacants.filter(la);
     if (this.remplacants.length < 2) {
@@ -310,7 +310,7 @@ class Host {
   }
 
   /** Un joueur connecté peut-il prendre la suite tout de suite ? */
-  get relayable() { return this.remplacants.some((pid) => this.conns.get(pid)?.open); }
+  get relayable() { return this.remplacants.some((pid) => this.conns.get(pid)?.open) || [...this.conns.values()].some((c) => c._suc && !c._cache && c.open); }
 
   /** L'hôte quitte exprès : il passe la main avec une copie toute fraîche. false = personne pour la prendre. */
   transmettre() {
@@ -465,6 +465,7 @@ class Host {
       // mesure (r) : l'hôte garde celle de chacun pour afficher le plus lent (aucun message de plus).
       this.safeSend(conn, Number.isFinite(m.i) ? { t: 'pong', i: m.i } : { t: 'pong' });
       this.noterPing(conn, m.r);
+      conn._cache = !!m.c;
       return;
     }
     if (m.t === 'hello') {
@@ -999,7 +1000,8 @@ class Client {
     }, 4000);
     // Retour dans l'appli (téléphone déverrouillé) ou retour du réseau : on vérifie tout de suite la connexion.
     this.onVis = () => {
-      if (document.visibilityState !== 'visible' || !this.welcomed) return;
+      if (!this.welcomed) return;
+      if (document.visibilityState !== 'visible') { if (this.conn && this.conn.open) this.envoyerPing(this.conn); return; }
       if (this.lostAt) this.lostAt = Date.now();
       this.reveil();
     };
@@ -1036,7 +1038,8 @@ class Client {
     this.pingAt.set(i, performance.now());
     if (this.pingAt.size > 8) this.pingAt.delete(this.pingAt.keys().next().value);
     const r = this.mesure.ms();
-    try { conn.send(r ? { t: 'ping', i, r } : { t: 'ping', i }); } catch { /* */ }
+    const c = document.visibilityState === 'hidden' ? { c: 1 } : {}; // appli pas à l'écran : pas un bon remplaçant de l'hôte
+    try { conn.send(r ? { t: 'ping', i, r, ...c } : { t: 'ping', i, ...c }); } catch { /* */ }
   }
 
   /** Le « pong » d'un ping numéroté est revenu : aller-retour jusqu'à l'hôte (liaison en service seulement). */
