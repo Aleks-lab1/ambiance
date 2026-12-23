@@ -1,11 +1,12 @@
-// Jeux de vote en ligne : Tu préfères, C'est un 10 mais…, Qui de nous…
+// Jeux de vote en ligne : Tu préfères, C'est un 10 mais…, Qui de nous…, Opinions impopulaires, Je n'ai jamais.
 import { h, setText } from '../ui.js';
-import { gameColors } from '../themes.js';
 import { LEVELS } from '../data/levels.js';
 import { levelPicker } from '../common.js';
-import { drinks, drinkPl } from '../store.js';
+import { drinks, drinkPl, sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
-import { drawNew, TV_PID, tvWho, tvBars, tvSay } from './kit.js';
+import { drawNew, TV_PID, tvWho } from './kit.js';
+import { monde, modeDe, rangTetes, suspects } from '../partie.js';
+import { camps, regle, niveau, noteRonde, verdict } from '../vote-vue.js';
 import TP from '../data/tupreferes.js';
 import DIX from '../data/dix.js';
 import QUI from '../data/qui.js';
@@ -13,11 +14,11 @@ import OP from '../data/opinions.js';
 import JAMAIS from '../data/jamais.js';
 
 const MODES = {
-  tp: { name: 'Tu préfères', emoji: '🤔', short: 'Votez pour un camp', data: TP, levels: LEVELS.tupreferes, kicker: 'Tu préfères…', min: 2, colors: ['#7c5cff', '#2ec5ff'] },
-  dix: { name: "C'est un 10 mais…", emoji: '💯', short: 'Notez sur 10', data: DIX, levels: LEVELS.dix, kicker: "C'est un 10 mais…", min: 2, colors: ['#ff3d6e', '#ffc93c'] },
-  op: { name: 'Opinions impopulaires', emoji: '🗣️', short: 'D\'accord ou pas ?', data: OP, levels: LEVELS.opinions, kicker: 'Opinion impopulaire…', min: 2, colors: ['#ee0979', '#ff6a00'] },
-  jamais: { name: 'Je n\'ai jamais', emoji: '🙊', short: 'Qui l\'a déjà fait ?', data: JAMAIS, levels: LEVELS.jamais, kicker: 'Je n\'ai jamais…', min: 2, colors: ['#ff4d8d', '#ff9a5a'] },
-  qui: { name: 'Qui de nous…', emoji: '👉', short: 'Désignez quelqu\'un', data: QUI, levels: LEVELS.qui, kicker: 'Qui de nous est le plus susceptible de…', min: 3, colors: ['#00b39b', '#5a6cff'] },
+  tp: { name: 'Tu préfères', emoji: '🤔', short: 'Votez pour un camp', data: TP, levels: LEVELS.tupreferes, kicker: 'Tu préfères…', min: 2 },
+  dix: { name: "C'est un 10 mais…", emoji: '💯', short: 'Notez sur 10', data: DIX, levels: LEVELS.dix, kicker: "C'est un 10 mais…", min: 2 },
+  op: { name: 'Opinions impopulaires', emoji: '🗣️', short: 'D\'accord ou pas ?', data: OP, levels: LEVELS.opinions, kicker: 'Opinion impopulaire…', min: 2 },
+  jamais: { name: 'Je n\'ai jamais', emoji: '🙊', short: 'Qui l\'a déjà fait ?', data: JAMAIS, levels: LEVELS.jamais, kicker: 'Je n\'ai jamais…', min: 2 },
+  qui: { name: 'Qui de nous…', emoji: '👉', short: 'Désignez quelqu\'un', data: QUI, levels: LEVELS.qui, kicker: 'Qui de nous est le plus susceptible de…', min: 3 },
 };
 
 const LOCAL_ID = { tp: 'tupreferes', dix: 'dix', qui: 'qui', op: 'opinions', jamais: 'jamais' };
@@ -25,7 +26,48 @@ const LOCAL_ID = { tp: 'tupreferes', dix: 'dix', qui: 'qui', op: 'opinions', jam
 function makeVote(mode) {
   const M = MODES[mode];
   const binary = mode === 'tp' || mode === 'op' || mode === 'jamais';
-  const optLabel = (it, i) => (mode === 'tp' ? it[i] : mode === 'jamais' ? (i === 0 ? '🙋 Je l\'ai déjà fait' : '🙅 Jamais') : (i === 0 ? '👍 D\'accord' : '👎 Pas d\'accord'));
+  const textes = (it) => (mode === 'tp' ? it : mode === 'jamais' ? ['Je l\'ai déjà fait', 'Jamais'] : ['D\'accord', 'Pas d\'accord']);
+  const niv = (v) => niveau(M.levels.find((l) => l.id === v.q.l) || M.levels[0], v.n);
+
+  /** La question : une carte blanche (Tu préfères : la question est dans les camps). `note` : ma nouvelle note. */
+  function carte(v) {
+    const it = v.q.it, titre = mode === 'dix' ? [h('span', null, 'C\'est un'), noteRonde(typeof it === 'object' ? it.n : 10), h('span', null, 'mais…')] : mode === 'qui' ? 'Qui de nous…' : M.kicker;
+    return h('div', { class: 'qcard anim vt-carte' + (mode === 'tp' ? ' seule' : ''), 'data-mode': mode }, h('span', { class: 'jn-theme' }, titre),
+      mode === 'tp' ? null : h('div', { class: 'big' }, mode === 'qui' ? h('small', null, 'est le plus susceptible de') : null, typeof it === 'object' ? it.t : mode === 'op' ? `« ${it} »` : it),
+      niv(v));
+  }
+
+  /** Le résultat, calculé une fois pour le téléphone et la télé. */
+  function bilan(room, v, nom) {
+    const joueur = (pid) => room.players.find((p) => p.pid === pid) || { pid, name: nom(pid), on: false };
+    const votes = Object.entries(v.votes || {});
+    if (binary) {
+      const gens = [0, 1].map((i) => votes.filter(([, x]) => x === i).map(([pid]) => joueur(pid)));
+      const [a, b] = gens.map((l) => l.map((p) => nom(p.pid)));
+      if (mode === 'jamais') return { gens, gage: [true, false], dit: a.length ? (a.length > 1 ? `${a.length} coupables ${drinkPl(1)} !` : `${a[0]} ${drinks(1)} !`) : 'Personne ? Bande de saints !', sous: a.length ? 'Racontez !' : '' };
+      if (!votes.length) return { gens, gage: [false, false], dit: 'Personne n\'a voté' };
+      if (a.length === b.length) return { gens, gage: [true, true], dit: 'Égalité parfaite !', sous: `Tout le monde ${drinks(1)}.` };
+      const k = a.length < b.length ? 0 : 1, min = [a, b][k];
+      return min.length ? { gens, gage: [k === 0, k === 1], dit: `La minorité ${drinks(1)} !`, sous: 'Et elle se justifie.' } : { gens, gage: [false, false], dit: 'Unanimité !', sous: 'Pas de minorité cette fois.' };
+    }
+    if (mode === 'dix') {
+      const liste = votes.map(([pid, x]) => ({ p: joueur(pid), x })).sort((x, y) => y.x - x.x);
+      return { liste, moyenne: liste.reduce((t, x) => t + x.x, 0) / (liste.length || 1) };
+    }
+    const par = {};
+    for (const [qui, cible] of votes) (par[cible] = par[cible] || []).push(nom(qui));
+    const rang = Object.entries(par).sort((x, y) => y[1].length - x[1].length), max = rang.length ? rang[0][1].length : 0;
+    const tete = rang.filter((x) => x[1].length === max).map((x) => x[0]);
+    return { par, rang, max, tete, dit: !max ? 'Personne n\'a voté' : tete.length > 1 ? 'Égalité !' : `${nom(tete[0])} ${drinks(max)} !`, sous: tete.length > 1 ? tete.map(nom).join(', ') : '' };
+  }
+  const virgule = (x) => x.toFixed(1).replace('.', ',');
+  const extremes = (l, nom) => (l.length > 1 && l[0].x !== l[l.length - 1].x ? `La plus haute : ${nom(l[0].p.pid)}. La plus basse : ${nom(l[l.length - 1].p.pid)}.` : '');
+  /** La rangée de Qui de nous : on touche quelqu'un ; au résultat, les voix de chacun et le tampon du plus désigné. */
+  const rangee = (room, v, b) => room.players.filter((p) => p.on || (b && b.par[p.pid])).map((p) => {
+    if (!b) return { p, cls: v.mine === p.pid ? 'vise' : '' };
+    const n = (b.par[p.pid] || []).length, top = n > 0 && n === b.max;
+    return { p, dessous: n ? n + ' voix' : ' ', cls: top ? 'sorti' : n ? '' : 'autre', tampon: top ? sip(b.tete.length > 1 ? 1 : b.max) : '' };
+  });
   const validLevels = (ls) => (Array.isArray(ls) ? ls.filter((l) => M.levels.some((x) => x.id === l)) : []);
 
   function next(s) {
@@ -43,6 +85,8 @@ function makeVote(mode) {
     short: M.short,
     emoji: M.emoji,
     minPlayers: M.min,
+    neuf: true,
+    sansScore: true, // on ne compte pas de points : la télé n'affiche pas le classement
     defaults: { levels: [M.levels[0].id] },
 
     settingsForm(st, set) {
@@ -90,193 +134,91 @@ function makeVote(mode) {
       };
     },
 
-    // Écran télé : la question en grand, qui a voté (sans dire quoi), puis les résultats qui s'allongent.
+    // Écran télé : la question, qui a voté (sans dire quoi), puis tout le monde rejoint son camp.
     tv(room, s) { return this.view(room, s, TV_PID); },
     tvMount(root, g) {
-      const [c1, c2] = gameColors('mode-' + mode, M.colors);
-      const bar = h('div', { class: 'tv-bar' });
-      const cardSlot = h('div');
-      const resSlot = h('div', { class: 'tv-fill' });
-      const who = tvWho();
-      const status = h('p', { class: 'tv-status' });
-      root.append(bar, cardSlot, resSlot, who.el, status);
-      let sides = null, lastN = -1, lastPhase = null;
-      const kicker = (v) => (mode === 'dix' && typeof v.q.it === 'object' ? `C'est un ${v.q.it.n} mais…` : M.kicker);
-      function buildCard(v) {
-        const lvl = M.levels.find((l) => l.id === v.q.l) || M.levels[0];
-        sides = binary ? [0, 1].map((i) => h('div', { class: 'tv-side' }, h('div', { class: 't' }, optLabel(v.q.it, i)), h('div', { class: 'res' }))) : null;
-        cardSlot.replaceChildren(h('div', { class: 'tv-card', style: { '--g1': c1, '--g2': c2 } },
-          h('div', { class: 'kicker' }, kicker(v)),
-          mode === 'tp' ? null : h('div', { class: 'q' }, typeof v.q.it === 'object' ? v.q.it.t : (mode === 'op' ? `« ${v.q.it} »` : v.q.it)),
-          sides ? h('div', { class: 'tv-vs' }, sides[0], h('div', { class: 'or' }, 'OU'), sides[1]) : null,
-          h('div', { class: 'foot' }, `${lvl.emoji} ${lvl.name} · Question n°${v.n}`)));
-      }
-      function results(v) {
-        const votes = Object.entries(v.votes || {});
-        const total = votes.length;
-        if (binary) {
-          const names = [0, 1].map((i) => votes.filter(([, x]) => x === i).map(([pid]) => g.nameOf(pid)));
-          names.forEach((list, i) => {
-            const fill = h('i');
-            sides[i].classList.toggle('win', list.length > names[1 - i].length);
-            sides[i].classList.toggle('lose', list.length < names[1 - i].length);
-            sides[i].querySelector('.res').replaceChildren(h('b', null, Math.round((list.length / Math.max(1, total)) * 100) + ' %'),
-              h('span', { class: 'bar' }, fill), h('span', { class: 'names' }, list.join(', ') || '—'));
-            requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = (list.length / Math.max(1, total)) * 100 + '%'; }));
-          });
-          const [a, b] = names;
-          let verdict;
-          if (mode === 'jamais') verdict = a.length ? `${a.join(', ')} ${a.length > 1 ? drinkPl(1) : drinks(1)} ! 🍹 Racontez !` : 'Personne ? Bande de saints 😇';
-          else if (a.length === b.length) verdict = 'Égalité parfaite ! Tout le monde trinque 🥂';
-          else { const min = a.length < b.length ? a : b; verdict = min.length ? `La minorité (${min.join(', ')}) ${drinks(1)} !` : 'Unanimité ! 🤝'; }
-          const say = tvSay(); say.set(verdict);
-          resSlot.replaceChildren(say.el);
-        } else if (mode === 'dix') {
-          const list = votes.map(([pid, x]) => ({ name: g.nameOf(pid), x })).sort((x, y) => y.x - x.x);
-          const avg = list.reduce((t, x) => t + x.x, 0) / (list.length || 1);
-          const hi = list[0], lo = list[list.length - 1];
-          resSlot.replaceChildren(h('div', { class: 'tv-avg' }, h('span', null, 'Note moyenne'), h('b', null, list.length ? avg.toFixed(1).replace('.', ',') : '—'), h('span', null, '/ 10')),
-            h('div', { class: 'tv-results' }, list.map((x) => h('span', { class: 'tv-res' }, `${x.name} · ${x.x}/10`))),
-            list.length > 1 && hi.x !== lo.x ? h('p', { class: 'tv-status' }, `😇 Plus indulgent : ${hi.name} · 😈 Plus sévère : ${lo.name}`) : null);
-        } else {
-          const counts = {};
-          for (const [voter, target] of votes) (counts[target] = counts[target] || []).push(g.nameOf(voter));
-          const ranked = Object.entries(counts).sort((x, y) => y[1].length - x[1].length);
-          const topV = ranked[0];
-          const tie = ranked[1] && ranked[1][1].length === topV[1].length;
-          const say = tvSay(); say.set(!topV ? 'Personne n\'a voté' : tie ? '🤝 Égalité !' : `👉 ${g.nameOf(topV[0])} ${drinks(topV[1].length)} !`);
-          resSlot.replaceChildren(say.el, tvBars(ranked.map(([pid, voters], i) => ({ label: g.nameOf(pid), n: voters.length, names: ['par ' + voters.join(', ')], win: i === 0 && !tie })), total));
-        }
-      }
+      const tete = h('div'), scene = h('div', { class: 'vt-scene' }), bas = h('div', { class: 'vt-bas' });
+      const who = tvWho(), status = h('p', { class: 'tv-status' });
+      root.append(h('div', { class: 'vt-tv', 'data-mode': mode }, tete, scene, bas));
+      const cote = binary ? camps(mode, g.nameOf, { grand: true }) : null, rang = mode === 'qui' ? suspects() : null;
+      let regl = null, lastN = -1, lastPhase = null;
+      if (cote || rang) scene.append((cote || rang).el);
+      const vide = () => { if (regl) { regl.destroy(); regl = null; } };
       return {
         update(room, v) {
-          const fresh = v.n !== lastN;
-          if (fresh) { buildCard(v); lastN = v.n; resSlot.replaceChildren(); sfx.swoosh(); }
-          const active = room.players.filter((p) => p.on);
-          bar.replaceChildren(h('span', { class: 'pill' }, `${M.emoji} ${M.name}`), h('div', { class: 'grow' }), h('span', { class: 'pill' }, v.phase === 'vote' ? `🗳️ ${v.voted.length}/${active.length} votes` : '📊 Résultats'));
-          if (v.phase === 'vote') {
-            who.el.classList.remove('hidden');
+          const fresh = v.n !== lastN, fini = v.phase === 'results', change = fresh || v.phase !== lastPhase;
+          if (fresh) { tete.replaceChildren(carte(v)); sfx.swoosh(); }
+          const b = fini ? bilan(room, v, g.nameOf) : null;
+          if (cote) cote.maj({ cle: v.n, textes: textes(v.q.it), fini, mien: null, gens: b ? b.gens : [[], []], gage: b ? b.gage : [], tampon: sip(1) });
+          if (rang) rang.maj(rangee(room, v, b).map((x) => (b ? x : { ...x, dessous: v.voted.includes(x.p.pid) ? 'a voté ✓' : ' ' })));
+          if (mode === 'dix' && change) { vide(); regl = regle(b ? b.liste : [], b ? b.moyenne : -9, g.nameOf, { grand: true }); scene.replaceChildren(regl.el); }
+          if (!fini) {
+            if (change) bas.replaceChildren(...(rang ? [status] : [who.el, status]));
             who.set(room, v.voted);
-            setText(status, mode === 'qui' ? '📱 Votez en secret sur vos téléphones : qui de vous ?' : mode === 'dix' ? '📱 Donnez votre nouvelle note sur vos téléphones' : '📱 Votez sur vos téléphones !');
-            if (!fresh && lastPhase !== 'vote') { buildCard(v); resSlot.replaceChildren(); }
-          } else {
-            who.el.classList.add('hidden');
-            status.textContent = '';
-            if (lastPhase !== 'results' || fresh) { results(v); sfx.end(); }
+            const la = room.players.filter((p) => p.on);
+            setText(status, `${rang ? 'Votez en secret sur vos téléphones' : mode === 'dix' ? 'Donnez votre nouvelle note sur vos téléphones' : 'Choisissez votre camp sur vos téléphones'} : ${la.filter((p) => v.voted.includes(p.pid)).length}/${la.length} ont voté`);
+          } else if (change) {
+            bas.replaceChildren(mode === 'dix' ? (b.liste.length ? h('div', { class: 'vt-moy' }, h('span', null, 'Note moyenne'), h('b', null, virgule(b.moyenne)), h('span', null, '/ 10'), h('small', null, extremes(b.liste, g.nameOf))) : verdict('Personne n\'a voté')) : verdict(b.dit, b.sous));
+            sfx.end();
           }
-          lastPhase = v.phase;
+          lastN = v.n; lastPhase = v.phase;
         },
-        destroy() {},
+        destroy() { vide(); if (cote) cote.destroy(); if (rang) rang.destroy(); },
       };
     },
 
     mount(root, g) {
-      const cardSlot = h('div');
-      const voteSlot = h('div', { class: 'col' });
-      const status = h('p', { class: 'status-line' });
-      const hostSlot = h('div', { class: 'col' });
-      root.append(cardSlot, voteSlot, status, hostSlot);
-      let lastN = -1, lastPhase = null, lastSig = null;
-
-      function renderCard(v) {
-        const lvl = M.levels.find((l) => l.id === v.q.l) || M.levels[0];
-        const card = h('div', { class: 'qcard anim', style: { '--g1': gameColors('mode-' + mode, M.colors)[0], '--g2': gameColors('mode-' + mode, M.colors)[1], minHeight: '0', padding: '22px 18px' } },
-          h('span', { class: 'badge lvl' }, `${lvl.emoji} ${lvl.name}`),
-          h('span', { class: 'count' }, `#${v.n}`),
-          h('div', { class: 'kicker', style: { marginTop: '14px' } }, mode === 'dix' && typeof v.q.it === 'object' ? `C'est un ${v.q.it.n} mais…` : M.kicker),
-          mode === 'tp' ? null : h('div', { class: 'big' }, typeof v.q.it === 'object' ? v.q.it.t : (mode === 'op' ? `« ${v.q.it} »` : v.q.it)),
-          binary ? h('div', { class: 'tp', 'data-slot': 'tp' }) : null);
-        cardSlot.replaceChildren(card);
-      }
-
-      function voteUI(room, v) {
-        const sendVote = (val) => { g.send({ type: 'vote', v: val }); sfx.pop(); buzz(15); };
-        if (binary) {
-          const slot = cardSlot.querySelector('[data-slot=tp]');
-          const opt = (i) => h('button', {
-            class: 'tp-opt' + (v.mine === i ? ' sel' : (v.mine != null ? ' dim' : '')),
-            onclick: v.phase === 'vote' ? () => sendVote(i) : null,
-          }, optLabel(v.q.it, i));
-          if (v.phase === 'vote') slot.replaceChildren(opt(0), h('div', { class: 'tp-or' }, 'OU'), opt(1));
-          else {
-            const votes = Object.entries(v.votes);
-            const total = votes.length || 1;
-            const side = (i) => votes.filter(([, x]) => x === i).map(([pid]) => g.nameOf(pid));
-            const a = side(0), b = side(1);
-            const bar = (i, names) => h('div', { class: 'bar-res' },
-              h('div', { class: 'lbl' }, h('span', null, optLabel(v.q.it, i)), h('span', null, Math.round(names.length / total * 100) + '%')),
-              h('div', { class: 'bar' }, h('i', { style: { width: (names.length / total * 100) + '%' } })),
-              h('div', { class: 'names' }, names.join(', ') || '—'));
-            let verdict;
-            if (mode === 'jamais') verdict = a.length ? `${a.join(', ')} ${a.length > 1 ? drinkPl(1) : drinks(1)} ! 🍹 Racontez !` : 'Personne ? Bande de saints 😇';
-            else if (a.length === b.length) verdict = 'Égalité parfaite ! Tout le monde trinque 🥂';
-            else { const min = a.length < b.length ? a : b; verdict = min.length ? `La minorité (${min.join(', ')}) ${drinks(1)} !` : 'Unanimité ! 🤝'; }
-            slot.replaceChildren(bar(0, a), bar(1, b), h('div', { class: 'foot' }, verdict));
-          }
-          voteSlot.replaceChildren();
-        } else if (mode === 'dix') {
-          if (v.phase === 'vote') {
-            voteSlot.replaceChildren(h('p', { class: 'muted small center' }, 'Ta nouvelle note :'),
-              h('div', { class: 'vote-grid nums' }, Array.from({ length: 11 }, (_, i) => h('button', { class: v.mine === i ? 'on' : '', onclick: () => sendVote(i), style: { background: v.mine === i ? '#fff' : 'var(--card2)' } }, String(i)))));
-          } else {
-            const votes = Object.entries(v.votes).map(([pid, x]) => ({ name: g.nameOf(pid), x })).sort((a, b) => b.x - a.x);
-            const avg = votes.reduce((s, x) => s + x.x, 0) / (votes.length || 1);
-            const hi = votes[0], lo = votes[votes.length - 1];
-            voteSlot.replaceChildren(h('div', { class: 'panel center col' },
-              h('p', { class: 'muted' }, 'Note moyenne'),
-              h('div', { class: 'letter-big', style: { fontSize: '72px' } }, avg.toFixed(1).replace('.', ',')),
-              h('div', { class: 'scoreboard' }, votes.map((x) => h('div', { class: 'score-row' }, h('span', { class: 'n' }, x.name), h('span', { class: 's' }, x.x + '/10')))),
-              votes.length > 1 && hi.x !== lo.x ? h('p', { class: 'small' }, `😇 Plus indulgent : ${hi.name} · 😈 Plus sévère : ${lo.name}`) : null));
-          }
-        } else if (mode === 'qui') {
-          if (v.phase === 'vote') {
-            voteSlot.replaceChildren(h('p', { class: 'muted small center' }, 'Désigne quelqu\'un (vote secret) :'),
-              h('div', { class: 'vote-grid' }, room.players.filter((p) => p.on).map((p) => h('button', { class: v.mine === p.pid ? 'on' : '', style: { background: v.mine === p.pid ? '#fff' : 'var(--card2)' }, onclick: () => sendVote(p.pid) }, p.name + (p.pid === g.me ? ' (moi)' : '')))));
-          } else {
-            const counts = {};
-            for (const [voter, target] of Object.entries(v.votes)) (counts[target] = counts[target] || []).push(g.nameOf(voter));
-            const ranked = Object.entries(counts).sort((a, b) => b[1].length - a[1].length);
-            const total = Object.keys(v.votes).length || 1;
-            const top = ranked[0];
-            const tie = ranked[1] && ranked[1][1].length === top[1].length;
-            voteSlot.replaceChildren(h('div', { class: 'panel col' },
-              top ? h('h3', { class: 'center' }, tie ? '🤝 Égalité !' : `👉 ${g.nameOf(top[0])} !`) : null,
-              ranked.map(([pid, voters]) => h('div', { class: 'bar-res' },
-                h('div', { class: 'lbl' }, h('span', null, g.nameOf(pid)), h('span', null, voters.length)),
-                h('div', { class: 'bar' }, h('i', { style: { width: (voters.length / total * 100) + '%', background: 'linear-gradient(90deg,#00b39b,#5a6cff)' } })),
-                h('div', { class: 'names muted' }, 'par ' + voters.join(', ')))),
-              top && !tie ? h('p', { class: 'center small' }, `${g.nameOf(top[0])} ${drinks(top[1].length)} !`) : null));
-          }
-        }
-      }
+      const cardSlot = h('div'), scene = h('div', { class: 'vt-scene' }), dit = h('div', { class: 'vt-bas' }), dock = h('div', { class: 'host-dock' });
+      const rangs = rangTetes(), status = h('p', { class: 'status-line' });
+      rangs.el.append(status);
+      const jn = monde('online', h('div', { class: 'vt', 'data-mode': mode }, cardSlot, scene, dit, rangs.el), g.isHost ? dock : null);
+      root.append(jn);
+      const cote = binary ? camps(mode, g.nameOf) : null, rang = mode === 'qui' ? suspects() : null;
+      if (cote || rang) scene.append((cote || rang).el);
+      const par = h('div', { class: 'vt-par' });
+      if (rang) scene.append(par);
+      let regl = null, notes = null, lastN = -1, lastPhase = null;
+      const voter = (x) => { g.send({ type: 'vote', v: x }); sfx.pop(); buzz(15); };
+      const vide = () => { if (regl) { regl.destroy(); regl = null; } };
+      const bouton = (texte, type, cls) => h('button', { class: 'btn ' + cls, onclick: () => g.send({ type }) }, texte);
 
       return {
         update(room, v) {
-          const fresh = v.n !== lastN;
-          if (fresh) { renderCard(v); lastN = v.n; }
-          // Boutons refaits seulement si ce qu'ils montrent change (pas à chaque vote des autres : un appui en cours
-          // sur un bouton recréé était perdu).
-          const sig = [v.n, v.phase, v.mine, v.phase === 'vote' ? (mode === 'qui' ? room.players.filter((p) => p.on).map((p) => p.pid + p.name) : '') : JSON.stringify(v.votes)].join('|');
-          if (fresh || sig !== lastSig) voteUI(room, v);
-          lastSig = sig;
-          const active = room.players.filter((p) => p.on);
-          if (v.phase === 'vote') {
-            const missing = active.filter((p) => !v.voted.includes(p.pid)).map((p) => p.name);
-            setText(status, `🗳️ ${v.voted.length}/${active.length} ont voté` + (missing.length && missing.length <= 4 ? ` · on attend ${missing.join(', ')}` : ''));
-          } else status.textContent = '';
-          if (v.phase === 'results' && lastPhase === 'vote') { sfx.end(); buzz(40); }
-          lastPhase = v.phase;
-          if (g.isHost) {
-            hostSlot.replaceChildren(
-              v.phase === 'vote'
-                ? h('button', { class: 'btn btn-soft btn-block', onclick: () => g.send({ type: 'reveal' }) }, '👀 Révéler sans attendre')
-                : h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => g.send({ type: 'next' }) }, 'Question suivante →'),
-              h('button', { class: 'btn btn-ghost btn-sm', onclick: () => g.send({ type: 'lobby:end' }) }, '🎮 Changer de jeu'));
-          } else {
-            hostSlot.replaceChildren(v.phase === 'results' ? h('p', { class: 'status-line' }, '⏳ L\'hôte passe à la question suivante…') : null);
+          jn.dataset.m = modeDe(room);
+          const fresh = v.n !== lastN, fini = v.phase === 'results', change = fresh || v.phase !== lastPhase;
+          if (fresh) cardSlot.replaceChildren(carte(v));
+          const b = fini ? bilan(room, v, g.nameOf) : null;
+          const moi = room.players.find((p) => p.pid === g.me);
+          // Camps, rangée et notes sont gardés : un appui en cours n'est jamais perdu quand un autre joueur vote.
+          if (cote) cote.maj({ cle: v.n, textes: textes(v.q.it), fini, mien: v.mine, gens: b ? b.gens : [0, 1].map((i) => (v.mine === i && moi ? [moi] : [])), gage: b ? b.gage : [], tampon: sip(1) }, voter);
+          if (rang) rang.maj(rangee(room, v, b), fini ? null : voter);
+          if (mode === 'dix') {
+            if (change && !fini) {
+              vide();
+              notes = Array.from({ length: 11 }, (_, i) => h('button', { class: 'vt-n', style: { '--k': i }, onclick: () => voter(i) }, String(i)));
+              scene.replaceChildren(h('p', { class: 'vt-invite' }, 'Ta nouvelle note'), h('div', { class: 'vt-notes' }, notes));
+            } else if (change) { vide(); regl = regle(b.liste, b.liste.length ? b.moyenne : -9, g.nameOf); scene.replaceChildren(regl.el); }
+            if (!fini) notes.forEach((e, i) => { e.classList.toggle('on', v.mine === i); e.setAttribute('aria-pressed', String(v.mine === i)); });
           }
+          if (change) {
+            dit.replaceChildren(...(!fini ? (rang ? [h('p', { class: 'vt-invite' }, 'Touche quelqu\'un, le vote est secret')] : [])
+              : mode === 'dix' ? (b.liste.length ? [h('div', { class: 'vt-moy' }, h('span', null, 'Note moyenne'), h('b', null, virgule(b.moyenne)), h('span', null, '/ 10'), h('small', null, extremes(b.liste, g.nameOf))),
+                h('div', { class: 'vt-liste' }, b.liste.map((x) => h('span', null, h('span', null, g.nameOf(x.p.pid)), h('b', null, String(x.x)))))] : [verdict('Personne n\'a voté')])
+                : [verdict(b.dit, b.sous)]));
+            if (rang) par.replaceChildren(...(b ? b.rang.map(([pid, l]) => h('p', null, h('b', null, g.nameOf(pid)), ` désigné par ${l.join(', ')}`)) : []));
+            rangs.el.hidden = fini && g.isHost;
+            for (const e of rangs.el.querySelectorAll('.jn-tete')) e.hidden = fini;
+            if (g.isHost) dock.replaceChildren(...(fini ? [bouton('Question suivante', 'next', 'btn-primary btn-big'), bouton('Changer de jeu', 'lobby:end', 'btn-ghost btn-sm')] : [bouton('Révéler sans attendre', 'reveal', 'btn-ghost')]));
+          }
+          if (!fini) {
+            rangs.set(room, v.voted);
+            const la = room.players.filter((p) => p.on), manque = la.filter((p) => !v.voted.includes(p.pid));
+            setText(status, v.mine != null && manque.length && manque.length <= 2 ? `On attend ${manque.map((p) => p.name).join(' et ')}` : `${la.length - manque.length}/${la.length} ont voté`);
+          } else if (change && !g.isHost) setText(status, 'L\'hôte passe à la question suivante…');
+          if (fini && lastPhase === 'vote') { sfx.end(); buzz(40); }
+          lastN = v.n; lastPhase = v.phase;
         },
-        destroy() {},
+        destroy() { vide(); rangs.destroy(); if (cote) cote.destroy(); if (rang) rang.destroy(); },
       };
     },
   };
