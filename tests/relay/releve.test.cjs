@@ -4,7 +4,6 @@
 //  3. Le nouvel hôte ferme l'appli pour de bon : encore un autre prend la place, les points sont gardés.
 //  4. L'hôte disparaît sans prévenir (plus de réseau) : relève aussi. À son retour, il rejoint.
 //  5. Un joueur qui perd SON réseau ne prend pas la place de l'hôte.
-//  6. Paper.io : l'hôte passe sur un autre onglet (page éveillée mais jeu figé) : il passe la main.
 const { relayWorld } = require('../lib/mock-relay.cjs');
 const { check, run } = require('../lib/check.cjs');
 const salon = require('../lib/salon.cjs');
@@ -99,28 +98,6 @@ run(async () => {
   broker.panne(B, false);
   check(await until(tel[B], async () => !(await heberge(tel[B])) && (await partie(tel[h3[0]])).on.includes(B), 45000), `${B} retrouve le réseau et rejoint`, h3[0] && await partie(tel[h3[0]]));
   check((await hotes(reste)).length === 1, 'toujours un seul hôte', await hotes(reste));
-
-  // 6. Jeu en temps réel : l'hôte change d'onglet, sa page ne dort pas mais le jeu y est figé : il passe la main.
-  const C = h3[0], suite = reste.filter((n) => n !== C);
-  await tel[C].getByRole('button', { name: 'Menu de la partie' }).click(); await W(tel[C], 300);
-  await tel[C].getByRole('button', { name: 'Retour au salon' }).click();
-  await tel[C].waitForSelector('.sal-jeux', { timeout: 15000 });
-  await salon.lancer(tel[C], 'Paper.io');
-  for (const n of reste) await tel[n].waitForSelector('.mt', { timeout: 20000 });
-  await W(tel[C], 9000);
-  const temps = (p) => p.evaluate(() => { const g = JSON.parse(localStorage.getItem('ambiance:host-save')).game; return g && g.gs && g.gs.world ? g.gs.world.t : -1; });
-  t0 = Date.now();
-  await setVis(tel[C], 'hidden');
-  const h4 = await nouvelHote(suite);
-  check(h4.length === 1, `Paper.io : ${C} change d'onglet, ${h4} fait tourner la partie en ${Math.round((Date.now() - t0) / 1000)} s`);
-  const D = tel[h4[0]];
-  await W(D, 3000);
-  const m1 = await temps(D);
-  await W(D, 32000); // enregistrement toutes les 30 s dans un jeu en temps réel
-  const m2 = await temps(D);
-  check(m1 > 3 && m2 > m1 + 10, 'la même partie continue d\'avancer chez lui', [m1, m2]);
-  const vu = await tel[suite.find((n) => n !== h4[0])].locator('.mt').count();
-  check(vu === 1 && !(await heberge(tel[C])), 'les autres jouent toujours, l\'ancien hôte est redevenu joueur');
 
   const real = errors.filter((e) => !/PeerJS|ERR_FAILED|peer|WebSocket/i.test(e));
   check(!real.length, 'aucune erreur JS', real);

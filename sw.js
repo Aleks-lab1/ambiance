@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = 'b98030eb27';
+const VERSION = '2825922935';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-417cf209da';
@@ -25,7 +25,7 @@ const ASSETS = {
   "./index.html": "0e17fcf959366a42",
   "./js/accueil-scenes.js": "5781156f75cdecd9",
   "./js/accueil.js": "eac3da7c3f5cb3d1",
-  "./js/app.js": "93d83b7979a9609b",
+  "./js/app.js": "bb8b4e3ce6fc847c",
   "./js/balade.js": "73f3f89cc11bcf6b",
   "./js/bonmot-core.js": "8dbe6fde7f17f047",
   "./js/bots/bot.js": "e17ecd62b1aea813",
@@ -155,7 +155,7 @@ const ASSETS = {
   "./js/online/race.js": "3f2ec925d43eb43a",
   "./js/online/radeaux.js": "09e4e6c59ed30f8d",
   "./js/online/relay.js": "4c69822949b57cfb",
-  "./js/online/room.js": "5419ace84a367b70",
+  "./js/online/room.js": "eb02e99327332d3a",
   "./js/online/royal.js": "43eb572281e2e335",
   "./js/online/save.js": "05aec8335550218c",
   "./js/online/slither.js": "577e00e1f147f509",

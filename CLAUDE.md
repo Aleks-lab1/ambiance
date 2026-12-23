@@ -1993,7 +1993,9 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 ## Relève de l'hôte (23 décembre 2026, `room.js`, `relay.js`)
 - Demande de l'utilisateur : le jeu continue si l'hôte sort de l'appli, et un autre joueur au hasard prend sa place s'il la ferme. Un téléphone endort
   une page en arrière-plan : dans les deux cas c'est donc **un autre téléphone qui fait tourner la partie** (délais : table `RELEVE`, PROVISOIRES).
-  **Pas dans un salon créé par la télé** (elle est l'hôte), ni quand l'hôte quitte par le menu (la partie est fermée pour tous, comme avant).
+  **Pas dans un salon créé par la télé** (elle est l'hôte).
+- **Quitter par le menu** (« oui, que Quitter passe aussi la main à un autre ») : `Host.transmettre` envoie une copie fraîche puis `prends` (`quitte: true`) :
+  relève immédiate, l'ancien hôte compté parti tout de suite. Personne d'autre dans le salon : il est fermé (« L'hôte a fermé la partie »), comme la télé.
 - **Copie** : à chaque `saveNow`, `Host.copier` envoie salle + état (`pack`) à **2 joueurs tirés au hasard** (`remplacants` ; message `copie`, coupé par
   `frag.js` aussi sur le relais ; direct d'abord pour un jeu en temps réel, copie lourde par le relais seulement quand l'hôte sort). La copie contient les
   secrets de la partie : jamais affichée, mais un joueur bricoleur pourrait la lire. Un état de jeu doit donc rester des données + `restore` (règle de la reprise).
@@ -2003,7 +2005,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   grand se retire (`onDepose` → `destroy(false, true)` puis `joinRoom`) et revient **comme joueur** ; un joueur refuse un `welcome` de mandat plus petit.
 - Jeu en temps réel et hôte sur un autre onglet (page éveillée, jeu figé) : l'hôte passe la main lui-même (`prends`).
 - `prendreLaReleve` : le `Client` devient `Host` (`{ releve: true }`), le nouvel hôte est aussi le chef ; l'ancien a 20 s avant d'être compté parti.
-- Tests : `relay/releve.test.cjs` ; `window.__sansReleve = true` coupe la relève (`absence`, `reprise` : attente du retour de l'hôte).
+- Tests : `relay/releve.test.cjs`, `relay/releve-quitter.test.cjs` ; `window.__sansReleve = true` coupe la relève (`absence`, `reprise` : attente du retour de l'hôte).
 
 ## Compteur de visiteurs (tableau de bord cheff.ch)
 - Petit script à la fin d'`index.html` : un numéro tiré au hasard par appareil et par jour (`localStorage` `cheff:visiteur`),

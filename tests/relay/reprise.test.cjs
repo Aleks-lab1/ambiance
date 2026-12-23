@@ -89,6 +89,7 @@ run(async () => {
 
   // ---- 3. Il rouvre l'appli : bandeau « Reprendre » ----
   const host2 = await hctx.newPage();
+  await host2.addInitScript(() => { window.__sansReleve = true; });
   host2.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   await host2.goto(URL); await W(host2, 800);
   const banner = await host2.locator('.resume-card').innerText().catch(() => '');

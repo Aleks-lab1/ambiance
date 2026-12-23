@@ -255,7 +255,7 @@ class Host {
     this.room = r;
     // Les joueurs qui étaient là ont un moment pour revenir avant d'être comptés comme partis.
     this.graceUntil = Date.now() + (CONFIG.rejoinGrace || 45000);
-    if (releve && ancien !== this.self) this.laterGone(ancien, PATIENCE.retour); // l'ancien hôte : comme tout joueur qui sort
+    if (releve && ancien !== this.self) this.laterGone(ancien, saved.quitte ? 500 : PATIENCE.retour); // l'ancien hôte : comme tout joueur qui sort
     const mod = r.game && onlineGame(r.game.type);
     this.resumedGame = false;
     if (mod && saved.game && saved.game.gs) {
@@ -286,7 +286,7 @@ class Host {
    * Jeux en temps réel (copie lourde) : les joueurs en direct d'abord.
    */
   copier(d, vite) {
-    if (this.tvHost || this.dead) return;
+    if (this.tvHost || this.dead || window.__sansReleve) return;
     const now = Date.now();
     const la = (pid) => { const c = this.conns.get(pid); return !!(c && c._suc && c.open && now - c._seen < 10000); };
     const avant = this.remplacants.join();
@@ -307,6 +307,23 @@ class Host {
       const m = { t: 'copie', rang, at: now, relais: this.hub.mqs.length > 0, ...d };
       for (const p of decouper(m) || [m]) this.safeSend(c, p); // en morceaux aussi par le relais
     });
+  }
+
+  /** Un joueur connecté peut-il prendre la suite tout de suite ? */
+  get relayable() { return this.remplacants.some((pid) => this.conns.get(pid)?.open); }
+
+  /** L'hôte quitte exprès : il passe la main avec une copie toute fraîche. false = personne pour la prendre. */
+  transmettre() {
+    if (this.dead || this.sansSauvegarde) return false;
+    this.saveNow(true); // choisit aussi un remplaçant s'il n'y en a pas encore
+    const pid = this.remplacants.find((x) => this.conns.get(x)?.open);
+    if (!pid) return false;
+    this.sendTo(pid, { t: 'prends', quitte: true });
+    // Les autres (et le remplaçant, si sa page est cachée) : comme une page fermée, le 2e remplaçant prend le relais au besoin.
+    // Chiffré, donc après la copie (partir() la doublerait).
+    for (const c of [...this.conns.values(), ...this.tvs.values()]) this.safeSend(c, { t: 'away', gone: true });
+    this.destroy(false, true);
+    return true;
   }
 
   saveNow(vite = false) {
@@ -910,7 +927,7 @@ class Host {
     window.removeEventListener('online', this.onOnline);
     this.finReseau();
     for (const t of this.leaving.values()) clearTimeout(t);
-    for (const c of [...this.conns.values(), ...this.tvs.values()]) { if (cede) { try { c.close(); } catch { /* */ } } else this.safeSend(c, { t: 'bye', reason: 'L\'hôte a fermé la partie.' }); }
+    for (const c of [...this.conns.values(), ...this.tvs.values()]) { if (cede) setTimeout(() => { try { c.close(); } catch { /* */ } }, 350); else this.safeSend(c, { t: 'bye', reason: 'L\'hôte a fermé la partie.' }); }
     this.hub.destroy();
     setTimeout(() => { try { this.peer && this.peer.destroy(); } catch { /* */ } }, 400);
   }
@@ -1181,7 +1198,7 @@ class Client {
       else if (m.t === 'welcome' || (m.t === 'state' && !m.cache)) this.depart = ''; // un dernier écran envoyé en sortant ne compte pas
       if (m.t === 'state') this.suite = !!(m.room && m.room.suite);
       if (m.t === 'copie') { if (m.room && m.room.cle && typeof m.at === 'number') this.copie = m; return; }
-      if (m.t === 'prends') { if (this.copie && this.onReleve && document.visibilityState === 'visible' && !window.__sansReleve) this.onReleve(this.copie); return; }
+      if (m.t === 'prends') { if (this.copie && this.onReleve && document.visibilityState === 'visible' && !window.__sansReleve) this.onReleve(m.quitte ? { ...this.copie, quitte: true } : this.copie); return; }
       if (m.t === 'pong') this.mesurerPong(m);
       if (m.t === 'welcome') {
         this.welcomed = true; this.attempts = 0; this.lostAt = 0;
@@ -1442,7 +1459,7 @@ export function start(ctx) {
       if (late) lateAttach(net, late, Peer);
       else if (!peer) net.retryPeer(Peer);
       setHosting(code);
-      ctx.setGuard(tvHost ? 'Fermer la télé ? La partie sera fermée pour tout le monde.' : 'Quitter la partie ? Elle sera fermée pour tout le monde.');
+      ctx.setGuard(tvHost ? 'Fermer la télé ? La partie sera fermée pour tout le monde.' : questionQuitter);
       net.broadcast();
       if (opts.game) {
         lobbyPick = opts.game;
@@ -1484,7 +1501,7 @@ export function start(ctx) {
     setHosting(code);
     if (late) lateAttach(net, late, Peer);
     else if (!peer && Peer) net.retryPeer(Peer);
-    ctx.setGuard(tvHostMode ? 'Fermer la télé ? La partie sera fermée pour tout le monde.' : 'Quitter la partie ? Elle sera fermée pour tout le monde.');
+    ctx.setGuard(tvHostMode ? 'Fermer la télé ? La partie sera fermée pour tout le monde.' : questionQuitter);
     lobbyPick = net.room.pick;
     net.broadcast();
     toast(net.resumedGame ? '🔁 Partie reprise ! Les joueurs reviennent automatiquement.' : '🔁 Partie reprise au salon : les joueurs reviennent automatiquement.', 3500);
@@ -1506,7 +1523,7 @@ export function start(ctx) {
     const hote = net;
     getPeer().then((Peer) => { if (net === hote) hote.retryPeer(Peer); }, () => { /* relais seul */ });
     setHosting(code);
-    ctx.setGuard('Quitter la partie ? Elle sera fermée pour tout le monde.');
+    ctx.setGuard(questionQuitter);
     lobbyPick = net.room.pick;
     net.broadcast();
     toast(`👑 ${ancien ? ancien.name : 'L\'hôte'} est parti : c'est toi l'hôte maintenant. Garde l'appli ouverte !`, 5000);
@@ -1806,6 +1823,10 @@ export function start(ctx) {
   }
 
   function render(r) {
+    if (room && room.host && r.host !== room.host && r.host !== me.pid && !r.tvHost) { // un autre joueur a pris la relève
+      const n = r.players.find((p) => p.pid === r.host);
+      if (n) toast(`👑 ${n.name} est l'hôte maintenant : la partie continue`, 3500);
+    }
     if (tvMode || tvHostMode) {
       room = r;
       if (!tvUi || !root.querySelector('.tv')) {
@@ -1816,10 +1837,6 @@ export function start(ctx) {
       return;
     }
     const prevPlayers = room ? room.players.length : 0;
-    if (room && room.host && r.host !== room.host && r.host !== me.pid && !r.tvHost) { // un autre joueur a pris la relève
-      const n = r.players.find((p) => p.pid === r.host);
-      if (n) toast(`👑 ${n.name} est l'hôte maintenant : la partie continue`, 3500);
-    }
     room = r;
     const mien = r.players.find((p) => p.pid === me.pid);
     if (mien && mien.name && mien.name !== me.name) me.name = mien.name; // mon prénom dans le salon (changé au salon, ou « Bob 2 »)
@@ -2425,9 +2442,14 @@ export function start(ctx) {
     }
   }
 
+  /** Ce que l'hôte lit avant de quitter. */
+  function questionQuitter() {
+    return net && isHost && net.relayable ? 'Quitter la partie ? Elle continuera sans toi : un autre joueur deviendra l\'hôte.' : 'Quitter la partie ?';
+  }
+
   async function leave() {
     if (net) {
-      const ok = await confirmBox(isHost ? `${tvHostMode ? 'Fermer la télé' : 'Quitter'} ? La partie sera fermée pour tout le monde.` : tvMode ? 'Quitter l\'écran télé ?' : 'Quitter la partie ?', { ok: 'Quitter', cancel: 'Rester' });
+      const ok = await confirmBox(isHost ? (tvHostMode ? 'Fermer la télé ? La partie sera fermée pour tout le monde.' : questionQuitter()) : tvMode ? 'Quitter l\'écran télé ?' : 'Quitter la partie ?', { ok: 'Quitter', cancel: 'Rester' });
       if (!ok) return;
     }
     ctx.exit();
@@ -2464,7 +2486,7 @@ export function start(ctx) {
     // On quitte l'écran de la partie (bouton retour confirmé) : rien à reprendre.
     if (net && !isHost) clearSeat();
     if (net && isHost) setHosting(null);
-    if (net) { net.destroy(); net = null; }
+    if (net) { if (!isHost || !net.transmettre()) net.destroy(); net = null; }
   };
 }
 
