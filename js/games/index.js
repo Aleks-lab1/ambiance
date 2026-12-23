@@ -232,6 +232,21 @@ export const GAMES = [
     load: () => import('./enligne.js').then((m) => m.launcher('royal', { tv: 'aussi' })),
   },
   {
+    id: 'fusee', name: 'La Fusée', emoji: '🚀', colors: ['#2b5bd7', '#7b3fe4'],
+    desc: 'Elle monte, les points aussi… Saute avant qu\'elle explose, mais pas trop tôt !',
+    tags: ['rapide'], players: '2-16', rules: [
+      'Tout le monde est à bord. À chaque étage, choisis en secret : <b>Sauter</b> pour garder les points de l\'étage, ou <b>Rester</b> pour viser plus haut.',
+      'Mais la fusée peut <b>exploser</b> à chaque montée, et de plus en plus facilement. Ceux qui sont encore à bord n\'ont rien pour ce vol !',
+      '<b>Points :</b> 1, 2, 3, 5, 7, 10, 14, puis 20 sur la Lune. Le dernier à bord gagne 3 points de plus s\'il s\'en sort.',
+      '<b>Déjà sauté ?</b> Parie sur l\'étage où elle explosera : de 1 à 4 points, plus tu paries tôt, plus ça rapporte.',
+      '<b>Au choix :</b> 3, 5 ou 8 vols, et le temps pour choisir.',
+      'La vitesse ne compte pas : une connexion lente ne fait perdre aucun point. Si ta connexion coupe, tu sautes tout seul avec tes points.',
+      '<b>Sur une télé</b> (TV Mode) : la fusée en grand, et qui est encore à bord.',
+    ],
+    onlineOnly: true, // n'existe qu'en ligne, comme Quiz Royal
+    load: () => import('./enligne.js').then((m) => m.launcher('fusee', { tv: 'aussi' })),
+  },
+  {
     id: 'telephone', name: 'Gartic Phone', emoji: '📞', colors: ['#00b09b', '#96c93d'],
     desc: 'Écris, dessine, devine… et regarde le message se déformer.',
     tags: [], players: '3-12', rules: [

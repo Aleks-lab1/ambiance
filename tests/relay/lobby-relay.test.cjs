@@ -88,11 +88,11 @@ run(async () => {
   check(await host.locator('.sal-piece').isVisible() && await cartes.count() === tous && /#\/(online|join)/.test(host.url()) && !(await host.locator('.modal').count()), 'salon : la touche Retour revient à la pièce sans quitter le salon', host.url());
   const picks = await uniq(host);
   console.log('  (jeux proposés dans le salon : ' + picks + ')');
-  check(picks === 57, 'le salon propose tous les jeux en ligne (sauf Dans la foule et La Grande Course, TV Mode ; La course des radeaux, Paper.io, Slither.io et Diep.io comprises)', picks);
+  check(picks === 58, 'le salon propose tous les jeux en ligne (sauf Dans la foule et La Grande Course, TV Mode ; La course des radeaux, Paper.io, Slither.io et Diep.io comprises)', picks);
   await host.getByRole('button', { name: /Lancer Tu préfères/ }).click();
-  await c1.waitForSelector('.tp-opt', { timeout: 15000 });
-  for (const p of [host, c1, c2]) await p.locator('.tp-opt').first().click();
-  await c1.waitForSelector('.bar-res', { timeout: 10000 });
+  await c1.waitForSelector('.camp', { timeout: 15000 });
+  for (const p of [host, c1, c2]) await p.locator('.camp').first().click();
+  await c1.waitForSelector('.camps.fini', { timeout: 10000 });
   check(true, 'Tu préfères : les votes circulent');
   await host.locator('.icon-btn[aria-label="Menu de la partie"]').click(); await host.waitForTimeout(250);
   await host.locator('.modal .btn', { hasText: /Retour au salon/ }).click(); await host.waitForTimeout(500);

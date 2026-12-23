@@ -24,8 +24,9 @@ import { conqueteOnline } from './conquete.js';
 import { slitherOnline } from './slither.js';
 import { diepOnline } from './diep.js';
 import { royalOnline } from './royal.js';
+import { fuseeOnline } from './fusee.js';
 
-export const ONLINE_GAMES = [dessin, imposteur, raceQuiz, royalOnline, telephone, menteur, raceEmoji, raceAnag, raceEstim, raceVf, raceCalc, bonmot, unisson, voteTP, voteDix, voteQui, voteOp, voteJamais,
+export const ONLINE_GAMES = [dessin, imposteur, raceQuiz, royalOnline, fuseeOnline, telephone, menteur, raceEmoji, raceAnag, raceEstim, raceVf, raceCalc, bonmot, unisson, voteTP, voteDix, voteQui, voteOp, voteJamais,
   eqMI, eqMime, petitbacOnline, patateOnline, reflexesOnline, couleursOnline, motmystereOnline, morpionOnline,
   debatsOnline, cinqOnline, deuxOnline, loupOnline,
   curseurOnline, danssateteOnline, ordreOnline, quisuisjeOnline, chifoumiOnline, batailleOnline, memoryOnline, yamsOnline,

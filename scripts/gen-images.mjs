@@ -396,6 +396,16 @@ function draw({ items, W, H }) {
         });
       },
     },
+    fusee: { // La Fusée : la même fusée que dans la partie (js/online/fusee.js), dessinée dans un cadre 100 × 150
+      parts: [['#ff9f1c', 'M35 110C31 130 42 134 50 149 58 134 69 130 65 110Z'], ['#ffe066', 'M42 110C40 123 46 126 50 135 54 126 60 123 58 110Z'], ['#ff4d5e', 'M29 74 10 101 12 119 34 106ZM71 74 90 101 88 119 66 106Z'],
+        ['#ffffff', 'M50 4C73 25 78 62 68 112H32C22 62 27 25 50 4Z'], ['#ff4d5e', 'M50 4C60 13 66 24 69.5 37H30.5C34 24 40 13 50 4Z'], ['#3a86ff', 'M37 60a13 13 0 1 0 26 0a13 13 0 1 0-26 0Z']],
+      shape(x, S) { x.save(); x.scale(S / 150, S / 150); x.translate(-50, -75); for (const [, d] of this.parts.slice(0, 4)) x.fill(new Path2D(d)); x.restore(); },
+      detail(x, S) {
+        x.save(); x.scale(S / 150, S / 150); x.translate(-50, -75); x.lineJoin = 'round'; x.lineWidth = 3.5; x.strokeStyle = '#3b3358';
+        this.parts.forEach(([c, d], i) => { const p = new Path2D(d); x.fillStyle = c; x.fill(p); if (i !== 1) x.stroke(p); });
+        x.stroke(new Path2D('M32 95H68')); x.restore();
+      },
+    },
     sausage: { // Slither.io : le personnage saucisse enroulé en S fluide avec ses grands yeux, ses petits pieds et des condiments
       shape: (x, S) => {
         const curve = () => {
