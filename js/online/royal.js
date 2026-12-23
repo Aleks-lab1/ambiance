@@ -5,7 +5,7 @@
 // par question, la vitesse ne compte pas, et une réponse partie à temps mais arrivée en retard (RETARD) est acceptée.
 import { h, uid, seg, setText } from '../ui.js';
 import { themeGrid } from '../common.js';
-import { monde, modeDe, rangTetes, figures } from '../partie.js';
+import { monde, modeDe, rangTetes, figures, remplir, pluriel, liste } from '../partie.js';
 import { cardFor } from '../race-vue.js';
 import { TV_PID, tvTimer, tvStage, tvSay, tvTurn, endScreen, cote, addScore, oups, playerOf } from './kit.js';
 import { creerPerso } from '../perso.js';
@@ -30,8 +30,6 @@ const vivants = (s) => Object.keys(s.vies).filter((p) => s.vies[p] > 0);
 const presents = (room, s) => vivants(s).filter((p) => (playerOf(room, p) || {}).on);
 /** Points d'une mise : le nombre d'adversaires qu'il reste à battre au survivant choisi (1 à 4). */
 const valeurMise = (n) => Math.max(1, Math.min(PTS.pari, n - 1));
-const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
-const liste = (noms) => (noms.length > 1 ? noms.slice(0, -1).join(', ') + ' et ' + noms[noms.length - 1] : noms[0] || '');
 const coeurs = (n) => '❤️'.repeat(Math.max(0, n));
 
 function debutManche(room, s) {
@@ -83,12 +81,6 @@ function suivant(room, s) {
   return true;
 }
 
-/** Remplit une zone seulement quand son contenu change (`cle`) : rien n'est recréé quand un autre joueur répond. */
-function remplir(zone, cle, faire) {
-  if (zone.dataset.k === cle) return;
-  zone.dataset.k = cle;
-  zone.replaceChildren(...[faire()].flat().filter(Boolean));
-}
 const MISE = (n) => `Mise sur un survivant : s'il gagne la manche, tu marques ${pluriel(valeurMise(n), 'point')}.`;
 
 export const royalOnline = {

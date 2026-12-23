@@ -836,3 +836,17 @@ html.lite .al-bord.n2 { animation: none; }
 @keyframes qr-tombe { 0% { transform: translateY(-1.1em); } 55% { transform: translateY(.45em) rotate(-4deg); } 100% { transform: translateY(.35em) rotate(-3deg); } }
 @media (prefers-reduced-motion: reduce) { .qr-j.mort { animation: none; } }
 html.lite .qr-j.mort { animation: none; }
+
+/* La Fusée (js/online/fusee.js) : le ciel à gauche (styles dans jeux.css), à droite l'étage et les joueurs (jetons de Quiz Royal). */
+.tv-stage > .fu-tv { font-size: min(1em, 2.1vh); }
+.fu-scene { flex: 1; min-height: 0; display: flex; gap: 1.4em; }
+.fu-tv .fu-ciel { flex: 0 0 36%; height: auto; font-size: 1.3em; border-radius: 1.2em; }
+.fu-cote { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: .8em; }
+.fu-tv .tv-bar { min-height: 4.4em; }
+.tv.neuf .fu-tv .tv-card { padding: 1.5em 1.4em .9em; } .tv.neuf .fu-tv .tv-card .q { font-size: 2.6em; }
+.fu-tv .tv-say { min-height: 2.4em; align-self: center; text-align: center; }
+.fu-tv .fu-gens > * { width: 3em; } .fu-tv .fu-boum b { font-size: 2.6em; }
+.fu-tv .qr-j { width: 6.6em; } .fu-tv .qr-tete .jn-tete { display: block; width: 100%; height: 100%; }
+.fu-tv .qr-j.sol:not(.mort) { background: #ffffff80; }
+.fu-tv .qr-mises { background: #0b6b51; } .fu-tv .qr-mises:empty { display: none; }
+.fu-tv .qr-arene[data-n="plein"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }

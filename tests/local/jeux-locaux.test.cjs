@@ -136,7 +136,7 @@ run(async () => {
   // Accueil (js/accueil.js, détaillé dans local/local.test.cjs) : 3 feuilles, tous les jeux dans « Local » avec leur image.
   await go(''); await W(900);
   const localIds = await page.evaluate(async () => (await import('/js/games/index.js')).LOCAL_GAMES.map((g) => g.id));
-  check(localIds.length === ids.length - 8 && !['royal', 'danssatete', 'quisuisje', 'telephone', 'menteur', 'foule', 'radeaux', 'course'].some((x) => localIds.includes(x)) && localIds.includes('conquete'), `Local : ${localIds.length} jeux, sans les 6 jeux qui n'existent qu'en ligne (dont La course des radeaux) ni les 2 jeux du TV Mode ; Paper.io (La conquête) y est, seul contre des robots`);
+  check(localIds.length === ids.length - 9 && !['royal', 'fusee', 'danssatete', 'quisuisje', 'telephone', 'menteur', 'foule', 'radeaux', 'course'].some((x) => localIds.includes(x)) && localIds.includes('conquete'), `Local : ${localIds.length} jeux, sans les 7 jeux qui n'existent qu'en ligne (dont La course des radeaux) ni les 2 jeux du TV Mode ; Paper.io (La conquête) y est, seul contre des robots`);
   await page.locator('.logo-wave').click(); await W(900);
   check(/#?\/?$/.test(new URL(page.url()).hash || '/') && await page.locator('.mode-card').count() === 3, 'accueil : le logo saute (on reste sur l\'accueil)');
   await page.locator('.mode-card', { hasText: 'Local' }).click(); await W(900);

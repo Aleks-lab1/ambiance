@@ -113,6 +113,13 @@ export const CERVEAUX = {
     if (!v.paris[x.moi] && !(v.res && v.res.fini) && chance(0.5)) return { type: 'pari', sur: au(Object.keys(v.vies).filter((p) => v.vies[p] > 0)) };
     return v.phase === 'reveal' ? suite(x) : null;
   },
+  fusee(x) { // La Fusée : reste souvent au début, saute de plus en plus ; au sol, il parie parfois
+    const v = x.v;
+    if (v.phase === 'intro' || v.phase === 'fin') return suite(x);
+    if (v.phase !== 'choix') return null;
+    if (v.bord.includes(x.moi)) return v.mine ? null : { type: 'choix', v: chance(0.08 + v.etage * 0.07) ? 'saute' : 'reste', e: v.etage };
+    return !v.pari && chance(0.3) ? { type: 'pari', etage: v.etage + hasard(9 - v.etage) } : null;
+  },
   debats(x) {
     const v = x.v;
     if (v.phase === 'result') return suite(x);

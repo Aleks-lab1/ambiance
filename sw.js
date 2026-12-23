@@ -1,19 +1,19 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = 'c773f27b78';
+const VERSION = 'a763bc38db';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
-const IMG_CACHE = 'ambiance-img-417cf209da';
+const IMG_CACHE = 'ambiance-img-83b758ecd4';
 // Moteur 3D et sons du radeau : rempli seulement quand on ouvre le jeu 3D, gardé tant que ces fichiers ne changent pas.
 const LIB_CACHE = 'ambiance-3d-6f15fc42f9';
 // Grandes images des jeux : enregistrées à mesure qu'on les regarde.
-const GRAND_CACHE = 'ambiance-grand-d159d52e58';
+const GRAND_CACHE = 'ambiance-grand-8e7e892143';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
-  "./": "0e17fcf959366a42",
-  "./css/jeux.css": "b7ed881525c77ef6",
+  "./": "b581b3b0684d3b12",
+  "./css/jeux.css": "f807d5cf3eb6cd72",
   "./css/radeau.css": "9ff8bdfc62d6ded8",
   "./css/style.css": "f0d177e59be29c52",
-  "./css/tele.css": "a390fdab99c08056",
+  "./css/tele.css": "ea504c54ab953f3d",
   "./fonts/OFL.txt": "9bbd4f5f107895d5",
   "./fonts/fredoka-600.woff2": "b62f2898de150f01",
   "./fonts/fredoka-700.woff2": "ee61b48acab42fcf",
@@ -22,17 +22,17 @@ const ASSETS = {
   "./icons/icon-512.png": "b13b40e086258d9f",
   "./icons/icon-maskable-512.png": "087a4a21649112ad",
   "./icons/icon.svg": "cc8e85ccc698f341",
-  "./index.html": "0e17fcf959366a42",
+  "./index.html": "b581b3b0684d3b12",
   "./js/accueil-scenes.js": "5781156f75cdecd9",
   "./js/accueil.js": "eac3da7c3f5cb3d1",
   "./js/app.js": "93d83b7979a9609b",
   "./js/balade.js": "73f3f89cc11bcf6b",
   "./js/bonmot-core.js": "8dbe6fde7f17f047",
   "./js/bots/bot.js": "e17ecd62b1aea813",
-  "./js/bots/cerveaux.js": "b74567734cb68574",
+  "./js/bots/cerveaux.js": "a98f2f5fca43970c",
   "./js/bots/page.js": "dcbfa3eabd977f4b",
   "./js/bots/reseau.js": "38f8d0f577f8cd66",
-  "./js/cadres.js": "0230bdbf57affe9e",
+  "./js/cadres.js": "81625a1feb3eae2c",
   "./js/canvas.js": "1f2250f9b192dca1",
   "./js/carte-jeu.js": "13ab381827807483",
   "./js/common.js": "12fc7f707d14ae72",
@@ -99,7 +99,7 @@ const ASSETS = {
   "./js/games/enligne.js": "1fa065abf1b80e42",
   "./js/games/front.js": "6441b7726e12a8d2",
   "./js/games/imposteur.js": "b2a8a02d1e3470d3",
-  "./js/games/index.js": "150a1fd76712a6b8",
+  "./js/games/index.js": "d1758b4942900c67",
   "./js/games/loup.js": "17fe1b842bf3b23f",
   "./js/games/morpion.js": "5560ca3ec9898e03",
   "./js/games/motmystere.js": "9bba987147916d66",
@@ -135,7 +135,8 @@ const ASSETS = {
   "./js/online/equipes.js": "2db8fb614d8274cf",
   "./js/online/foule.js": "55a2618ff633a7db",
   "./js/online/frag.js": "5d0f068ac6d293cd",
-  "./js/online/games.js": "c7d6605c568a03de",
+  "./js/online/fusee.js": "8afe6441136e4d97",
+  "./js/online/games.js": "b57d095106d1f55d",
   "./js/online/hasard.js": "54df68a0a931d46a",
   "./js/online/imposteur.js": "ec5571c99c62929a",
   "./js/online/kit.js": "42858c99cf2235ce",
@@ -156,7 +157,7 @@ const ASSETS = {
   "./js/online/radeaux.js": "09e4e6c59ed30f8d",
   "./js/online/relay.js": "04351efd95fef397",
   "./js/online/room.js": "72cb6a5645aeb576",
-  "./js/online/royal.js": "43eb572281e2e335",
+  "./js/online/royal.js": "3d2af9aeb5376a94",
   "./js/online/save.js": "05aec8335550218c",
   "./js/online/slither.js": "577e00e1f147f509",
   "./js/online/soiree.js": "4b158b97ef6495e2",
@@ -169,7 +170,7 @@ const ASSETS = {
   "./js/online/tv.js": "ca41bda397d948b9",
   "./js/online/unisson.js": "d052c95a0ae9d30e",
   "./js/online/vote.js": "087e1a934c7a145c",
-  "./js/partie.js": "ee9ccfabc21e59b6",
+  "./js/partie.js": "4510d66f09eb21f9",
   "./js/perso-choix.js": "b942176a544d741b",
   "./js/perso-data.js": "366c7e3b377aac23",
   "./js/perso-ecran.js": "92c2db6938115593",
@@ -208,7 +209,7 @@ const ASSETS = {
   "./js/radeaux-art.js": "8f3ffa49cbcf7074",
   "./js/radeaux-cache.js": "a382d7fd24999293",
   "./js/radeaux-core.js": "1566f5238ff6c8cf",
-  "./js/rangees.js": "8ae15bf44b4d6183",
+  "./js/rangees.js": "1590b5dc2fa044f2",
   "./js/secousse.js": "47fb8bf7a214b127",
   "./js/sfx.js": "d27250b16342fe29",
   "./js/silent.js": "c84eaf053f93779a",
@@ -223,7 +224,7 @@ const ASSETS = {
   "./js/titres-core.js": "d938308201c1151a",
   "./js/turn.js": "e47446dc01167fb4",
   "./js/ui.js": "be4fa17f1e18a72a",
-  "./manifest.webmanifest": "b7f9dd4cee47a6a5",
+  "./manifest.webmanifest": "25553811bc71b186",
   "./vendor/peerjs.min.js": "ad5d8870d1e38991",
   "./vendor/qrcode.js": "18ae399f81182bc9"
 };
@@ -256,6 +257,7 @@ const IMAGES = [
   "./img/jeux/etsi.webp",
   "./img/jeux/foule.webp",
   "./img/jeux/front.webp",
+  "./img/jeux/fusee.webp",
   "./img/jeux/imposteur.webp",
   "./img/jeux/jamais.webp",
   "./img/jeux/loup.webp",

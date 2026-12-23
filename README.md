@@ -1,6 +1,6 @@
 # 🎉 Ambiance — jeux de soirée (PWA)
 
-Une application web installable (PWA) avec **59 jeux de soirée** en français, **tous jouables en ligne, chacun sur son téléphone** (ou sur un seul téléphone qu'on se passe).
+Une application web installable (PWA) avec **60 jeux de soirée** en français, **tous jouables en ligne, chacun sur son téléphone** (ou sur un seul téléphone qu'on se passe).
 Aucun framework, aucune étape de build : ce sont des fichiers statiques à héberger n'importe où.
 
 ## L'accueil : 3 modes
@@ -33,6 +33,7 @@ Dans les jeux où un seul joueur agit à la fois (Et si…, La Bouteille, Le Roi
 | 🎨 | **Pictionary** | Un joueur dessine, les autres tapent leurs réponses ; points selon la vitesse, indices progressifs. Aussi jouable sur un seul écran. |
 | 🕵️ | **Undercover** | Tout le monde a le même mot sauf l'imposteur ; vote pour le démasquer. Aussi en se passant le téléphone. |
 | 👑 | **Quiz Royal** | Le quiz à élimination, pour les grands groupes : une erreur et tu tombes, les fantômes misent sur un survivant, le dernier debout gagne la manche. 1 à 5 manches, 1 à 3 vies, thème au choix. En ligne ou avec une télé ; la vitesse ne compte pas, donc une connexion lente ne pénalise personne. |
+| 🚀 | **La Fusée** | Tout le monde est à bord et la fusée monte : saute pour garder tes points, ou reste pour en avoir plus… mais elle peut exploser à chaque étage. Le dernier à bord a un bonus, ceux qui ont sauté parient sur l'explosion. 3, 5 ou 8 vols. En ligne ou avec une télé ; la vitesse ne compte pas. |
 | 🧠 | **Le Quiz** | Plus de 1 800 questions (QCM), environ 200 dans chacun des 9 thèmes : avant de lancer, on choisit son thème ou « Tout mélanger ». Le plus rapide marque le plus. Mode ∞ sans limite. Aussi sur un seul téléphone. |
 | 📞 | **Gartic Phone** | Écrire → dessiner → deviner → dessiner… puis révélation des chaînes : les dessins se retracent trait par trait, réactions qui s'envolent, chaîne à enregistrer en image. Outils de dessin complets et défis (éclair, une couleur, un seul trait, à l'aveugle, miroir, gros pinceau). Bouton « Une idée » : plus de 300 phrases rangées en 8 thèmes, choisi par le chef au lancement. |
 | 🎲 | **Perudo** | Dés secrets sur chaque téléphone, enchères et bluff. |
@@ -81,7 +82,7 @@ Pour jouer à distance (sans appel) ou en silence. Il s'active d'un geste avec l
   - **Mots interdits** : indices écrits, mots interdits bloqués, réponses vérifiées automatiquement.
   - **Et si… ?** : chacun écrit, puis vote anonyme.
   - **Loup-garou** : l'appli est le meneur, messages et votes sur le téléphone.
-- Les **42 autres** se jouent déjà sans parler (47 jeux en tout, dont 39 dans « Local »).
+- Les **43 autres** se jouent déjà sans parler (48 jeux en tout, dont 39 dans « Local »).
 
 ### 🃏 Questions et cartes (on touche la carte pour passer à la suivante)
 

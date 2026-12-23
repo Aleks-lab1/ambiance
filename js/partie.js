@@ -7,6 +7,16 @@ import { creerPerso, clePerso } from './perso.js';
 export const monde = (mode, ...enfants) => h('div', { class: 'jn', 'data-m': mode }, ...enfants);
 export const modeDe = (room) => (room && room.tvHost ? 'tv' : 'online');
 
+/** Remplit une zone seulement quand son contenu change (`cle`) : rien n'est recréé quand un autre joueur répond. */
+export function remplir(zone, cle, faire) {
+  if (zone.dataset.k === cle) return;
+  zone.dataset.k = cle;
+  zone.replaceChildren(...[faire()].flat().filter(Boolean));
+}
+export const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+/** « Alice, Bob et Chloé » */
+export const liste = (noms) => (noms.length > 1 ? noms.slice(0, -1).join(', ') + ' et ' + noms[noms.length - 1] : noms[0] || '');
+
 const lite = () => document.documentElement.classList.contains('lite');
 
 /**

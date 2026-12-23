@@ -232,6 +232,12 @@ const GAMES = [
     await t.act('A', { type: 'next' });
     await see('question', /Question 1/, '.tv-opt');
   }],
+  // La Fusée : partie complète dans online/fusee.test.cjs.
+  ['/js/online/fusee.js', 'fuseeOnline', {}, 5, async (t, see) => {
+    await see('annonce', /Tout le monde à bord/, '.fu-fusee');
+    await t.act('A', { type: 'next' });
+    await see('choix', /Étage 1\/8/, '.qr-j');
+  }],
   // La course des radeaux (TV Mode ou en ligne, temps réel) : équipes, puis la course ; partie complète dans online/radeaux.test.cjs.
   ['/js/online/radeaux.js', 'radeauxOnline', {}, 3, async (t, see) => {
     await see('équipes', /Le chef forme les équipes/, '.rdx-tv-team');
