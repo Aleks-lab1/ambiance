@@ -2309,3 +2309,23 @@ html.lite .titre-carte { animation: none; }
 .bots-jeu.fait { background: #e3f7ea; border-color: #9fd9b4; }
 .bots-fiche .btn { background: #efe9fb; color: #26114f; }
 .bots-rang .seg button { white-space: nowrap; }
+
+/* Quiz Royal (js/online/royal.js) : sur le téléphone. */
+.qr-carte { min-height: 0; padding: 22px 18px; }
+.qr-carte .hero-emo { font-size: 56px; }
+.qr-carte .qr-q { margin-top: 24px; font-size: clamp(20px, 5.4vw, 28px); }
+.qr-carte p { margin: 6px 0 0; font-weight: 700; }
+.qr-etat { display: grid; gap: 3px; padding: 12px 14px; border-radius: 18px; text-align: center; background: #fff; color: #26114f; box-shadow: var(--shadow); }
+.qr-etat b { font-size: 20px; line-height: 1.2; }
+.qr-etat span { font-size: 15px; font-weight: 600; }
+.qr-etat.ok { background: #c9f5dc; }
+.qr-etat.ko { background: #ffd9dc; }
+.qr-etat.sauf { background: #ffeeb0; }
+.qr-mise h3 { margin-bottom: 4px; }
+.qr-choix { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; margin-top: 10px; }
+.qr-choix .btn { min-width: 0; overflow-wrap: anywhere; }
+.qr-puces { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.qr-puces:empty { display: none; }
+.qr-puce { padding: 4px 10px; border-radius: 99px; background: #fff; color: #26114f; font-size: 13px; font-weight: 700; }
+.qr-puce.fait { background: #8fe8b8; }
+.qr-puce.mort { background: #26114fb0; color: #fff; }

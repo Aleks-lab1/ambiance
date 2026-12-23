@@ -226,6 +226,12 @@ const GAMES = [
     await W(3000);
     await see('partez', /Les passants ne poussent jamais/);
   }],
+  // Quiz Royal : partie complète dans online/royal.test.cjs.
+  ['/js/online/royal.js', 'royalOnline', {}, 5, async (t, see) => {
+    await see('annonce', /Une erreur et tu tombes/, '.qr-j');
+    await t.act('A', { type: 'next' });
+    await see('question', /Question 1/, '.tv-opt');
+  }],
   // La course des radeaux (TV Mode ou en ligne, temps réel) : équipes, puis la course ; partie complète dans online/radeaux.test.cjs.
   ['/js/online/radeaux.js', 'radeauxOnline', {}, 3, async (t, see) => {
     await see('équipes', /Le chef forme les équipes/, '.rdx-tv-team');

@@ -1,7 +1,7 @@
 # Ambiance : mémo pour Claude
 
 ## Le projet
-**Ambiance** est une appli web installable (PWA) de jeux de soirée en français : 58 jeux, **tous jouables en
+**Ambiance** est une appli web installable (PWA) de jeux de soirée en français : 59 jeux, **tous jouables en
 ligne** (chacun sur son téléphone) et aussi sur un seul téléphone. Elle est écrite en JavaScript simple (modules ES), **sans compilation ni dépendance
 npm**. Il suffit d'ouvrir `index.html`. Elle est publiée sur **GitHub Pages depuis la branche `gh-pages`**, à l'adresse **https://ambiance.cheff.ch** (fichier `CNAME` à la racine,
 DNS chez Infomaniak : enregistrement CNAME `ambiance` → `aleks-lab1.github.io`). Ne pas supprimer `CNAME`.
@@ -28,8 +28,8 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/perso.js`, `js/perso-data.js`, `js/perso-pieces.js`, `js/perso-choix.js`, `js/perso-ecran.js`, `js/perso-place.js`, `js/balade.js` | **Personnage des joueurs** (en construction) : dessin animé, réglages gardés, pièces (cheveux, yeux, tête, barbe, bouche, oreilles, cou, habits), écran « Ton personnage » (`#/perso`), **le salon = une pièce où se promènent les personnages** (`creerPlace` ; où est chacun : `js/balade.js`, sans DOM), réactions pendant les parties : voir « Personnage des joueurs » ; `perso-data.js` est **généré** par `scripts/gen-perso.py`, `perso-pieces.js` (images des pièces, chargé à la demande) et `perso-choix.js` (liste des pièces) par `scripts/gen-pieces.py` |
 | `js/bots/` | **Page cachée `#/bots`** (ambiance.cheff.ch/#/bots) : un vrai salon rempli de bots pour essayer les jeux seul, chargée à la demande : voir « Essayer avec des bots » |
 | `js/sortable.js`, `js/morpion-vue.js` | Composants animés partagés local + en ligne : liste à classer en glissant (`sortList`), plateaux du Morpion et du 4 en ligne (`tttView`, `c4View`) |
-| `js/games/` | Jeux sur un seul téléphone + **catalogue `js/games/index.js`** (les 58 jeux) |
-| `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `catalogue.js` (catalogue des jeux chargé en fond), `save.js` (partie enregistrée chez l'hôte, place du joueur), `tv.js` (écran télé), `relay.js` (relais MQTT chiffré), `frag.js` (**gros messages coupés en morceaux sur la liaison directe** : voir « Gros messages en direct »), `turn.js` (**identifiants TURN demandés en fond** à un Worker Cloudflare, branché le 21 décembre 2026 : voir « Serveur TURN »), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non), `foule.js` (Dans la foule, TV Mode seulement), `radeaux.js` (La course des radeaux, TV Mode et Online), `conquete.js` (La conquête, TV Mode et Online), `manette.js` (**manette plein écran façon jeu mobile** de La course des radeaux et de La conquête, voir « Manette plein écran »), `profil.js` (écran « Ton personnage » ouvert par-dessus le salon : voir « Personnage des joueurs »), `course.js` (La Grande Course, TV Mode seulement), `loupmuet.js` (Loup-garou sans parler)…) |
+| `js/games/` | Jeux sur un seul téléphone + **catalogue `js/games/index.js`** (les 59 jeux) |
+| `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `catalogue.js` (catalogue des jeux chargé en fond), `save.js` (partie enregistrée chez l'hôte, place du joueur), `tv.js` (écran télé), `relay.js` (relais MQTT chiffré), `frag.js` (**gros messages coupés en morceaux sur la liaison directe** : voir « Gros messages en direct »), `turn.js` (**identifiants TURN demandés en fond** à un Worker Cloudflare, branché le 21 décembre 2026 : voir « Serveur TURN »), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non), `foule.js` (Dans la foule, TV Mode seulement), `radeaux.js` (La course des radeaux, TV Mode et Online), `conquete.js` (La conquête, TV Mode et Online), `manette.js` (**manette plein écran façon jeu mobile** de La course des radeaux et de La conquête, voir « Manette plein écran »), `profil.js` (écran « Ton personnage » ouvert par-dessus le salon : voir « Personnage des joueurs »), `course.js` (La Grande Course, TV Mode seulement), `loupmuet.js` (Loup-garou sans parler), `royal.js` (Quiz Royal : voir « Quiz Royal »)…) |
 | `js/data/` | Contenu des jeux (questions, mots, défis…) : `ordre.js`, `curseur.js`, `quiz.js`… et le dictionnaire généré `mots.js` |
 | `img/jeux/` | Image de chaque jeu pour l'accueil (`<id>.webp`), **générée** par `scripts/gen-images.mjs` : ne pas modifier à la main |
 | `img/grand/` | Les mêmes images en 1620 × 1080 pour la carte du milieu et la fiche, **générées** aussi par `scripts/gen-images.mjs`, chargées à la demande |
@@ -93,6 +93,21 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   Après un ajout, `unit/race-core.test.mjs` vérifie le format et l'absence de doublons. Anagrammes : éviter les mots qui forment un autre
   mot courant (« voilier/olivier », « serpent/présent ») : le script de vérification compare avec `COMMUNS` de `js/data/mots.js`.
 
+## Quiz Royal (`js/online/royal.js`, 23 décembre 2026)
+- Demande de l'utilisateur : un jeu pour **grand groupe**, en ligne et à la télé, « qui ne lag pas même sur de vieilles télés ou de mauvaises
+  connexions » ; il a choisi cette idée, son nom, et le **thème en option** (dans ⚙️, donc pas de `choose` au lancement comme le Quiz).
+- **Seulement en ligne** (`onlineOnly`, `tele: true`, `launcher('royal', { tv: 'aussi' })`), questions et mémoire « déjà vues » du Quiz
+  (`questionSource('quiz', …)`). Réglages `rounds` 1/3/5 (3), `vies` 1/2/3 (1), `time` 10/15/20/30 (15), `themes`.
+- Étapes : `intro` → `q` → `reveal` → … → `fin` (bilan de la manche) → manche suivante ou `end` ; tout avance seul. Mauvaise réponse ou pas de
+  réponse = une vie ; **personne n'a trouvé = tout le monde est sauvé** ; 15 questions au plus par manche (`MAX_Q`), puis partage. Fantôme =
+  `vies` à 0 ou absent (arrivé en cours de manche) : une mise à la fois sur un survivant (`paris`), qui vaut le nombre d'adversaires à battre (1 à 4) ;
+  perdue si le favori tombe, il peut alors miser à nouveau. Points : bonne réponse 1, dernier debout 5 (3 si partagé). Chiffres PROVISOIRES.
+- **Contre le lag** : pas de `frame`, un message par joueur et par question, la vitesse ne rapporte rien, `RETARD` (1,5 s après le chrono, une
+  réponse encore en route compte), télé en personnages immobiles, seulement `transform`. **Le chef ne peut pas couper une question** (il ferait
+  tomber ceux qui n'ont pas répondu) : ne pas ajouter « Révéler maintenant ».
+- Télé : `.qr-tv` a sa taille de texte liée à la hauteur (`min(1em, 2.1vh)`) : question longue + 16 joueurs tiennent en 960 × 540. Plus de 8
+  joueurs : jetons sur 2 rangées de 8 (`data-n="plein"`). Test : `online/royal.test.cjs` (règles, téléphones, 320 px, petit PC, télé à 16).
+
 ## Contenu des jeux (`js/data/`)
 - Les ajouts de novembre 2026 sont marqués `// Lot 2` dans chaque fichier. `unit/contenu.test.mjs` vérifie le format de tout le contenu et
   l'absence de doublons dans chaque paquet (comparaison sans accents, « œ » = « oe ») : le lancer après chaque ajout.
@@ -141,7 +156,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   ferme dans l'ordre fiche → tous les jeux → feuille. Un **lien ouvert** (`popstate` sans état) change de page, il ne ferme pas la fiche.
 - **Bandeau de l'accueil** (`bandeau()` d'`app.js`) : une seule chose à la fois : partie à reprendre (`.resume-card`), mode sans parler
   (`.silent-bar`), installer l'appli (`.install-card`).
-- LOCAL_GAMES = `GAMES` sans les 7 jeux `onlineOnly: true` (Dans sa tête, Qui suis-je, Téléphone dessiné, Menteur, La course des
+- LOCAL_GAMES = `GAMES` sans les 8 jeux `onlineOnly: true` (Quiz Royal, Dans sa tête, Qui suis-je, Téléphone dessiné, Menteur, La course des
   radeaux, et les 2 jeux `tvOnly` : Dans la foule, La Grande Course) : 51 jeux dans Local (La conquête / Paper.io y est depuis le
   21 décembre 2026 : voir « La conquête », « En Local, seul contre des robots »).
 - Animations réduites : tout est à sa place tout de suite. `html.lite` : personnages immobiles.
@@ -258,7 +273,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 - **12 jeux cachés** (`SILENT_HIDDEN` / `SILENT_HIDDEN_ONLINE`) dans Local (`localGames()`, favoris, joués récemment, au hasard), dans
   le bandeau de l'accueil, et dans le salon (cases cachées par `updatePicker`, votes ignorés, `startGame` refuse) :
   Sur le front, Ni oui ni non, Mime, Chapeau, Patate chaude, 3 en 5 s, Pour ou contre, Roi, Bouteille, Roue,
-  Cap, Action ou vérité. Il reste 46 jeux sur 58 (39 dans Local).
+  Cap, Action ou vérité. Il reste 47 jeux sur 59 (39 dans Local).
 - **5 jeux adaptés** (`SILENT_ADAPTED`) : `startGame` (`room.js`) ajoute `silent` aux réglages, le jeu lit `st.silent` et le renvoie
   dans `view` (`v.silent`). Undercover, ex-L'Imposteur (indices écrits à tour de rôle), Qui suis-je (question écrite + boutons Oui/Non),
   Mots interdits (`eq-mi` : indices filtrés par `usesWord`, réponses vérifiées par `matches`), Et si (`cartes.js` : réponses
@@ -347,7 +362,7 @@ export const monJeuOnline = {
 - **Règles repliées, sur tous les jeux** : `rulesInfo(meta, titre, ...enPlus)` (`js/common.js`) = petit bouton « ℹ️ Info »
   qui affiche les règles seulement si on le touche (demande de l'utilisateur). Ne plus mettre de panneau `.panel.rules`
   ouvert sur l'écran de réglages d'un jeu (les panneaux pendant la partie, Petit bac ou Imposteur, restent).
-  `local/jeux-locaux.test.cjs` vérifie que chacun des 58 écrans a un seul bouton « Info » et aucune règle affichée d'office.
+  `local/jeux-locaux.test.cjs` vérifie que chacun des 59 écrans a un seul bouton « Info » et aucune règle affichée d'office.
 - Écran de réglages : `avantPartie(ctx, onlineBanner(…), rulesInfo(…), réglages…, bouton)`. Mettre `onlineBanner(ctx, 'idEnLigne')` (`js/common.js`) sur l'écran de réglages (bandeau « 🌐 En ligne (recommandé) »). Jeux de cartes
   (`cardGame` dans `js/games/cartes.js`) : `online: 'idEnLigne'` (+ `onlineLabel` pour le texte du bouton). Ajouter une règle « <b>En ligne :</b> … ».
   S'il n'existe **qu'en ligne** : `load: () => import('./enligne.js').then((m) => m.launcher('idEnLigne'))`.
@@ -562,7 +577,7 @@ export const monJeuOnline = {
     `onlineOnly`, `load: () => import('./conquete.js')` ; la fiche de la feuille Local (`js/accueil.js`) propose « Jouer » (l'écran du jeu) et, dessous, « Chacun son téléphone » / « Sur la télé »
     (même `ONLINE_GAMES` que le salon). Dans les salons rien ne change (`tele: true` de l'objet en ligne : `specialTele` ; « Arcade & .io » ; il n'est simplement plus
     compté parmi les jeux `onlineOnly`). La course des radeaux reste `onlineOnly`. Test : `local/conquete-local.test.cjs` (tuile de la feuille Local, fiche, réglages, partie sans réseau, flèches, robots, menu, fin, Rejouer,
-    sans robot) ; compteur mis à jour : `local/jeux-locaux.test.cjs` (7 jeux seulement en ligne).
+    sans robot) ; compteur mis à jour : `local/jeux-locaux.test.cjs` (8 jeux seulement en ligne avec Quiz Royal).
   - Tests : `unit/conquete.test.mjs` (logique, copie de la carte, reprise), `online/conquete.test.cjs` (télé, téléphones), `local/conquete-local.test.cjs` (Local).
 - **La Grande Course** (`js/online/course.js`, décembre 2026) : un couloir par joueur (16 couleurs `COULEURS_COURSE`), avec les
   bonshommes de Dans la foule ; chacun **tape** le plus vite possible sur son téléphone (`{ type: 'tap', r, n }` : nombre de tapes
@@ -1697,12 +1712,12 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   pas un joueur** (ni dans `room.players`, ni dans les scores), ses actions sont ignorées. Elle reçoit `viewForTv()` :
   - jeu avec écran télé : `mod.tv(room, s)` = **`view(room, s, TV_PID)`** (un spectateur qui ne connaît aucun secret) ;
   - autres jeux : seulement `{ ended }` → écran commun (« 📱 À vous de jouer sur vos téléphones ! », podium à la fin).
-  **Ne jamais envoyer à la télé la vue d'un vrai joueur**, ni `settings`. `online/tele-secrets.test.cjs` vérifie, pour les 58 jeux,
+  **Ne jamais envoyer à la télé la vue d'un vrai joueur**, ni `settings`. `online/tele-secrets.test.cjs` vérifie, pour les 59 jeux,
   que la télé ne reçoit aucun texte visible seulement par certains joueurs.
 - Traits de dessin (`api.relay`) et `onSync` : envoyés à la télé **seulement si le module a `tvRelay: true`** (Je dessine,
   Téléphone dessiné). Le Téléphone dessiné ne relaie **que les réactions** de la révélation (`{ k: 'tel-r' }`) : ses phrases
   et dessins passent en messages privés (`api.sendTo`), jamais par `relay`.
-- **Écrans spéciaux : 53 jeux sur 58**, pensés pour un écran paysage (tout tient dans l'écran, rien ne défile) : jeux de rapidité
+- **Écrans spéciaux : 54 jeux sur 59**, pensés pour un écran paysage (tout tient dans l'écran, rien ne défile) : jeux de rapidité
   (`makeRace`), Je dessine, Loup-garou, les 5 votes (question, puis barres qui
   s'allongent), Et si / Cap / Action ou vérité (à qui le tour, la carte en grand), Bouteille et Roue (elles
   tournent en grand, `spinTicks`), Qui commence ?, Boîte à outils, Le Roi / Plus ou moins / Le Bus (cartes qui se retournent),
@@ -1738,7 +1753,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   de classe (sinon la partie reprend au salon). Ce qui vit hors de l'état (dictionnaire, pioche `questionSource` dans une WeakMap)
   se recrée dans un crochet **`restore(room, s, api)`** du module (exemples : `race.js`, `bonmot.js`, Mot mystère, Pendu).
   Le dictionnaire peut être encore en chargement juste après la reprise : protéger chaque `dico.…` (`if (!dico)`).
-  `online/reprise-jeux.test.cjs` recharge chacun des 58 jeux et compare la vue de chaque joueur.
+  `online/reprise-jeux.test.cjs` recharge chacun des 59 jeux et compare la vue de chaque joueur.
 - Côté joueur : attente de l'hôte jusqu'à `CONFIG.hostWait` (5 min) ; après 2 échecs en direct, il passe au relais (un hôte
   qui reprend n'a parfois que le relais). L'hôte prévient en partant (`{ t: 'away', gone }` → « Alice a quitté l'appli un instant… »).
 - Place du joueur (`seat` : code + pid) : il revient avec le même identifiant (bandeau « Revenir dans la partie »). L'hôte rend
@@ -1980,7 +1995,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   chargée tout de suite après l'accueil, `createTvUi` charge `tele.css` lui-même.
 - **Icônes chargées en fond** : voir « Icônes, pas d'emojis » (`icons-data.js` n'est plus dans les imports de l'accueil).
 - **Catalogue des jeux en ligne chargé en fond** (`js/online/catalogue.js` : `loadGames()`, `cat`, `onlineGame`, `localIdOf`) :
-  `room.js` et `tv.js` n'importent plus `games.js` (58 jeux + contenu ≈ 1,6 Mo). L'écran Online / TV Mode s'affiche tout de
+  `room.js` et `tv.js` n'importent plus `games.js` (59 jeux + contenu ≈ 1,6 Mo). L'écran Online / TV Mode s'affiche tout de
   suite ; `createRoom`, `joinRoom` et `resumeRoom` attendent `loadGames()`. **Ne pas réimporter `./games.js` directement** dans
   `room.js` ou `tv.js`.
 - Service worker enregistré **6 s après le chargement, au calme** (`whenCalm` de `app.js`), tout de suite s'il contrôle déjà la
