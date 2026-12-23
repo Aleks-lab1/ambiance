@@ -19,7 +19,7 @@ run(async () => {
   await page.locator('.theme-tile', { hasText: 'Sport' }).click(); await W(150);
   check(await page.locator('.theme-tile.on').count() === 1 && /Sport/.test(await page.locator('.theme-tile.on').innerText()), 'Quiz : un seul thème choisi à la fois');
   await big().click(); await W(300);
-  check(/Sport/.test(await page.locator('.qcard .badge').first().innerText()), 'Quiz : la question vient du thème choisi (Sport)');
+  check(/Sport/.test(await page.locator('.qcard .jn-theme').first().innerText()), 'Quiz : la question vient du thème choisi (Sport)');
   await page.evaluate(() => localStorage.setItem('ambiance:race:quiz', JSON.stringify({ count: 15, themes: [] })));
   await go('quiz'); await big().click(); await W(300);
   check(!(await page.getByRole('button', { name: /Révéler/ }).count()), 'Quiz : plus de bouton « Révéler la réponse »');

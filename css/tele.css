@@ -403,6 +403,42 @@ body.tv-mode #toasts { top: auto; bottom: 24px; font-size: clamp(15px, 1.2vw, 26
 .tv-seq .seq-count { font-size: 9em; }
 
 
+/* ---------- Partie au style de l'accueil (module.neuf : jeux de rapidité, Undercover). Ni :has() ni cq… : vieilles télés. ---------- */
+.tv.neuf { --encre: #26114f; --c: #ffc933; --text: #26114f; --muted: #26114fcc; --card: #fff; --card2: #fff; --line: transparent; --shadow: 0 .35em 0 rgba(38, 17, 79, .18); background: var(--c); color: var(--encre); font-family: 'Fredoka', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif; font-weight: 600; }
+.tv.neuf[data-m=online] { --c: #2fd4b6; }
+.tv.neuf :is(b, h1, .tv-title, .tv-code, .tv-row, .tv-chip, .tv-res, .tv-say, .tv-status, .tv-timer, .section-title, .tv-card .q, .tv-opt, .calc-big) { font-weight: 700; text-shadow: none; }
+.tv.neuf .logo { background: none; color: inherit; font-weight: 700; }
+.tv.neuf .tv-fs { border-radius: 50%; background: rgba(255, 255, 255, .55); color: inherit; }
+.tv.neuf .tv-main > .tv-side { justify-content: flex-start; background: #fff; border: 0; }
+.tv.neuf .tv-side .section-title { color: inherit; text-transform: none; letter-spacing: 0; font-size: 1.15em; }
+.tv.neuf .tv-row { background: #f0ebfa; } .tv.neuf .tv-row .gain { color: #0b6b51; } .tv.neuf .tv-tete { background: #fff; }
+.tv.neuf .pill { background: #fff; color: inherit; font-weight: 700; }
+.tv.neuf .tv-card { background: #fff; color: inherit; padding: 2em 1.8em 1.6em; margin-top: .4em; }
+.tv.neuf .tv-card .kicker:first-child { position: absolute; top: -.75em; left: 50%; padding: .2em 1em; border-radius: 99px; background: #26114f; color: #fff; font-size: 1.15em; font-weight: 700; text-transform: none; letter-spacing: 0; opacity: 1; white-space: nowrap; transform: translateX(-50%) rotate(-1.5deg); }
+.tv.neuf .tv-card .kicker:not(:first-child) { text-transform: none; letter-spacing: 0; font-size: 1.15em; opacity: 1; }
+.tv.neuf .tiles span { background: #ffc933; color: #26114f; box-shadow: 0 .15em 0 #b98300; }
+.tv.neuf .tv-opt { background: #fff; color: inherit; border-radius: 1em; padding: .5em 1em .5em .5em; box-shadow: 0 .25em 0 rgba(38, 17, 79, .2); }
+.tv.neuf .tv-opt b { width: 2em; height: 2em; border-radius: .6em; background: var(--q); }
+.tv.neuf .tv-opt.good { background: #0b6b51; color: #fff; outline: 0; } .tv.neuf .tv-opt.good b { background: #fff; color: #26114f; }
+.tv.neuf .tv-opt.dim { opacity: 1; background: rgba(255, 255, 255, .5); filter: none; box-shadow: none; } .tv.neuf .tv-opt.dim b { opacity: .55; } .tv.neuf .tv-opt .who { font-size: .7em; }
+.tv.neuf .tv-opt { font-size: 1.75em; } .tv.neuf .tv-card .q { font-size: 2.6em; }
+.tv.neuf .tv-end h1 { position: relative; z-index: 1; }
+.tv.neuf .tv-timer { background: #fff; border-color: #26114f; } .tv.neuf .tv-timer.low { background: #b3261b; color: #fff; border-color: #b3261b; }
+.tv.neuf .tv-chip { background: rgba(255, 255, 255, .5); border-color: transparent; } .tv.neuf :is(.tv-chip.done, .tv-res.ok) { background: #0b6b51; color: #fff; } .tv.neuf .tv-res { background: #fff; }
+.tv.neuf .tv-answer { color: inherit; } .tv.neuf .tv-answer span { color: inherit; font-weight: 600; }
+.tv.neuf .podium .nm { text-shadow: none; }
+/* Undercover : la rangée de suspects en grand. */
+.tv-us-dit { display: grid; gap: .2em; } .tv.neuf .tv-us-dit .tv-say { font-size: 2.6em; } .tv.neuf .tv-us-dit .tv-status { font-size: 1.4em; color: inherit; }
+.tv .sus { grid-template-columns: repeat(var(--col-tv), minmax(0, 11em)); flex: none; border-radius: 1.6em; box-shadow: 0 .4em 0 rgba(38, 17, 79, .18); }
+.tv .sus .sus-j { --p: 34vh; padding: 3.4em .3em .7em; background-size: auto; }
+.tv .sus:is([data-n="9"], [data-n="10"], [data-n="11"], [data-n="12"], [data-n="13"], [data-n="14"], [data-n="15"], [data-n="16"]) .sus-j { --p: 12.5vh; padding-top: 1.8em; }
+.tv .sus-nom { font-size: 1.35em; padding: .1em .6em; border-radius: .4em; } .tv .sus-dessous { font-size: 1.1em; }
+.tv .sus-num { top: .5em; font-size: 1.3em; min-width: 1.7em; height: 1.7em; line-height: 1.7em; }
+.tv .sus .sus-tampon { font-size: 1.35em; padding: .1em .45em; border-width: .13em; }
+.tv-us-bas { min-height: 5em; } .tv-us-bas .jn-mots { max-width: 40em; margin: 0 auto; }
+.tv-us-bas .jn-mots small { font-size: 1.1em; } .tv-us-bas .jn-mots b { font-size: 1.9em; }
+.tv-us-bas .clue-list { justify-content: center; } .tv-us-bas .cl { background: #fff; border: 0; font-size: 1.3em; border-radius: .6em; }
+
 /* ---------- Dans la foule (js/online/foule.js) : manette du téléphone et place à la télé ---------- */
 .foule-pad { display: flex; flex-direction: column; gap: 10px; min-height: calc(100dvh - 120px); user-select: none; -webkit-user-select: none; }
 .fp-top { display: flex; align-items: center; gap: 12px; }

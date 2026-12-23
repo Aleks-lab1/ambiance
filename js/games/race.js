@@ -1,21 +1,12 @@
 // Quiz, Émojis mystères, Anagrammes, À vue de nez : version un seul téléphone.
 import { h, topbar, seg, setText } from '../ui.js';
-import { gameColors } from '../themes.js';
 import { get, set, getPlayers } from '../store.js';
 import { avantPartie, themeGrid, onlineBanner, podium, rulesInfo } from '../common.js';
 import { playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
+import { monde } from '../partie.js';
+import { cardFor } from '../race-vue.js';
 import { RACE_MODES, questionSource, isQcm, CALC_LEVELS, COUNT_LABEL, quizThemes, themeChoice, themesOf } from '../race-core.js';
-
-export function cardFor(mode, q) {
-  const M = RACE_MODES[mode];
-  const style = { '--g1': gameColors('mode-' + mode, M.colors)[0], '--g2': gameColors('mode-' + mode, M.colors)[1], minHeight: '0', padding: '22px 18px' };
-  if (isQcm(mode)) return h('div', { class: 'qcard anim', style }, h('span', { class: 'badge lvl' }, q.theme), h('div', { class: 'big', style: { marginTop: '16px', fontSize: 'clamp(20px,5.4vw,28px)' } }, q.q));
-  if (mode === 'calc') return h('div', { class: 'qcard anim', style }, h('div', { class: 'kicker' }, M.kicker), h('div', { class: 'calc-big' }, q.q, ' = ?'));
-  if (mode === 'emoji') return h('div', { class: 'qcard anim', style }, h('span', { class: 'badge lvl' }, q.cat), h('div', { class: 'emoji-big' }, q.e));
-  if (mode === 'anag') return h('div', { class: 'qcard anim', style }, h('div', { class: 'kicker' }, `${M.kicker} · ${q.len} lettres`), h('div', { class: 'tiles' }, q.s.split('').map((c) => h('span', null, c))));
-  return h('div', { class: 'qcard anim', style }, h('div', { class: 'kicker' }, M.kicker), h('div', { class: 'big', style: { fontSize: 'clamp(20px,5.4vw,28px)' } }, q.q), q.unit ? h('div', { class: 'foot' }, `Réponse en : ${q.unit}`) : null);
-}
 
 function raceLocal(mode, load, onlineId) {
   return {
@@ -52,9 +43,9 @@ function raceLocal(mode, load, onlineId) {
         const src = questionSource(mode, data, { themes: opts.themes, level: opts.level });
         const total = opts.count || Infinity;
         const list = [];
-        const counter = () => (total === Infinity ? `${meta.emoji} ${i + 1} · ∞` : `${meta.emoji} ${i + 1}/${total}`);
+        const counter = () => h('span', { class: 'jn-no' }, 'Question ', h('b', null, String(i + 1)), total === Infinity ? ' · ∞' : '/' + total);
         const nextLabel = () => (i + 1 < total ? 'Question suivante →' : '🏆 Voir les résultats');
-        const stopBtn = () => (i + 1 < total ? h('button', { class: 'btn btn-ghost btn-sm', onclick: end }, '🏁 Terminer la partie') : null);
+        const stopBtn = () => (i + 1 < total ? h('button', { class: 'btn btn-ghost btn-sm', 'aria-label': 'Terminer la partie', onclick: end }, 'Terminer') : null);
         const players = getPlayers();
         const scores = Object.fromEntries(players.map((p) => [p, 0]));
         let i = 0;
@@ -66,7 +57,7 @@ function raceLocal(mode, load, onlineId) {
           let revealed = false;
           const card = cardFor(mode, Q.pub);
           if (isQcm(mode)) { showQcm(Q); return; }
-          const answer = h('div', { class: 'answer-reveal hidden' }, h('span', { class: 'muted small' }, 'La réponse'), h('b', null, Q.ans.text), Q.ans.note ? h('span', { class: 'small muted' }, Q.ans.note) : null);
+          const answer = h('div', { class: 'answer-reveal hidden' }, h('span', null, 'La réponse'), h('b', null, Q.ans.text), Q.ans.note ? h('span', { class: 'small muted' }, Q.ans.note) : null);
           const gained = new Set();
           const chips = players.length ? h('div', { class: 'chips' }, players.map((p) => {
             const c = h('button', { class: 'chip' }, `${p} · ${scores[p]}`);
@@ -87,11 +78,11 @@ function raceLocal(mode, load, onlineId) {
               sfx.ok(); buzz(30);
             } else { i++; show(); }
           };
-          root.replaceChildren(top,
-            h('div', { class: 'row' }, h('span', { class: 'pill' }, counter())),
+          root.replaceChildren(top, monde('ici',
+            h('div', { class: 'row' }, counter()),
             card, answer,
             whoBox,
-            h('div', { class: 'grow' }), btn, stopBtn());
+            h('div', { class: 'grow' }), h('div', { class: 'host-dock' }, btn, stopBtn())));
           sfx.swoosh();
         }
 
@@ -101,39 +92,39 @@ function raceLocal(mode, load, onlineId) {
           const who = players.length ? players[i % players.length] : null;
           const next = h('button', { class: 'btn btn-primary btn-big btn-block hidden' }, nextLabel());
           next.onclick = () => { i++; show(); };
-          const answer = h('div', { class: 'answer-reveal hidden' }, h('span', { class: 'muted small' }, 'La réponse'), h('b', null, Q.ans.text), Q.ans.note ? h('span', { class: 'small muted' }, Q.ans.note) : null);
-          const result = h('p', { class: 'center hidden', style: { fontWeight: '800', margin: '0' } });
+          const result = h('strong');
+          const answer = h('div', { class: 'answer-reveal hidden' }, result, h('span', { class: 'rep' }, 'La réponse : ', h('b', null, Q.ans.text)), Q.ans.note ? h('span', null, Q.ans.note) : null);
           let answered = false;
-          const btns = Q.pub.opts.map((o, k) => h('button', { class: 'quiz-opt', onclick: () => pick(k) }, h('b', null, 'ABCD'[k]), o));
+          const btns = Q.pub.opts.map((o, k) => h('button', { class: 'quiz-opt', 'data-k': k, onclick: () => pick(k) }, h('b', null, 'ABCD'[k]), o));
           function pick(k) {
             if (answered) return;
             answered = true;
             const ok = k === Q.ans.i;
             btns.forEach((b, j) => { b.disabled = true; b.classList.add(j === Q.ans.i ? 'good' : j === k ? 'bad' : 'dim'); });
             if (who && ok) scores[who]++;
-            setText(result, ok ? (who ? `✅ Bien joué ${who} ! +1 point` : '✅ Bonne réponse !') : (who ? `❌ Raté pour ${who}…` : '❌ Raté…'));
-            result.classList.remove('hidden');
+            setText(result, ok ? (who ? `Bien joué ${who} ! +1 point` : 'Bonne réponse !') : (who ? `Raté pour ${who}…` : 'Raté…'));
+            answer.classList.toggle('ok', ok);
             answer.classList.remove('hidden');
             next.classList.remove('hidden');
             if (ok) { sfx.ok(); buzz(30); } else { sfx.bad(); buzz(80); }
           }
-          root.replaceChildren(top,
+          root.replaceChildren(top, monde('ici',
             h('div', { class: 'row' },
-              h('span', { class: 'pill' }, counter()),
-              who ? h('span', { class: 'pill' }, `🎯 Au tour de ${who} · ${scores[who]} pt${scores[who] > 1 ? 's' : ''}`) : null),
-            cardFor(mode, Q.pub), h('div', { class: 'quiz-opts' + (mode === 'vf' ? ' vf' : '') }, btns), result, answer,
-            h('div', { class: 'grow' }), next, stopBtn());
+              counter(), h('div', { class: 'grow' }),
+              who ? h('span', { class: 'pill' }, `Au tour de ${who} · ${scores[who]} pt${scores[who] > 1 ? 's' : ''}`) : null),
+            cardFor(mode, Q.pub), h('div', { class: 'quiz-opts' + (mode === 'vf' ? ' vf' : '') }, btns), answer,
+            h('div', { class: 'grow' }), h('div', { class: 'host-dock' }, next, stopBtn())));
           sfx.swoosh();
         }
 
         function end() {
           if (!players.length) sfx.fanfare(); // sinon : la fête du podium
-          root.replaceChildren(topbar(ctx, { onBack: setup }),
+          root.replaceChildren(topbar(ctx, { onBack: setup }), monde('ici',
             h('div', { class: 'center' }, h('div', { class: 'hero-emo' }, '🏆'), h('h2', null, 'Fin de la partie !')),
             players.length ? podium(players.map((p) => ({ name: p, score: scores[p] }))) : h('p', { class: 'center muted' }, `${list.length} question${list.length > 1 ? 's' : ''} jouée${list.length > 1 ? 's' : ''}.`),
             h('div', { class: 'grow' }),
             h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => play(data) }, '🔁 Rejouer'),
-            h('button', { class: 'btn btn-soft btn-block', onclick: setup }, 'Réglages'));
+            h('button', { class: 'btn btn-soft btn-block', onclick: setup }, 'Réglages')));
         }
         show();
       }

@@ -2,6 +2,8 @@
 import { h, uid, seg, setText, modal } from '../ui.js';
 import { gameColors } from '../themes.js';
 import { podium, themeGrid } from '../common.js';
+import { monde, modeDe, rangTetes, figures } from '../partie.js';
+import { cardFor } from '../race-vue.js';
 import { TV_PID, tvTimer, tvEnd, tvWho, ranking, oups, cote } from './kit.js';
 import { sfx, buzz } from '../sfx.js';
 import { RACE_MODES, questionSource, matches, estimPoints, formatNumber, isQcm, isText, CALC_LEVELS, COUNT_LABEL, quizThemes, themeChoice, themesOf } from '../race-core.js';
@@ -61,6 +63,7 @@ function makeRace(mode) {
     short: M.short,
     emoji: M.emoji,
     minPlayers: 2,
+    neuf: true, // style de l'accueil dans la partie, aussi à la télé (.tv.neuf)
     defaults: { count: 10, time: mode === 'quiz' ? 20 : mode === 'vf' ? 15 : mode === 'calc' ? 20 : mode === 'estim' ? 25 : 40, themes: mode === 'quiz' ? [] : undefined, level: mode === 'calc' ? 'moyen' : undefined },
 
     settingsForm(st, set) {
@@ -152,7 +155,7 @@ function makeRace(mode) {
       const Q = s.list[s.i];
       const mine = s.answers[pid];
       return {
-        gid: s.gid, mode, i: s.i, n: s.st.count || 0, phase: s.phase, deadline: s.deadline, revealUntil: s.revealUntil,
+        gid: s.gid, mode, i: s.i, n: s.st.count || 0, phase: s.phase, time: s.st.time, deadline: s.deadline, revealUntil: s.revealUntil,
         q: Q ? Q.pub : null,
         hint: mode === 'anag' && s.hinted && Q ? Q.ans.text.charAt(0).toUpperCase() : null,
         answered: Object.keys(s.answers).filter((p) => !text || s.answers[p].ok),
@@ -211,7 +214,7 @@ function makeRace(mode) {
           if (qcm) {
             if (optSlot.dataset.k !== qKey) {
               optSlot.dataset.k = qKey;
-              optSlot.replaceChildren(h('div', { class: 'tv-opts' }, v.q.opts.map((o, i) => h('div', { class: 'tv-opt c' + i }, h('b', null, 'ABCD'[i]), h('span', { class: 't' }, o), h('span', { class: 'who' })))));
+              optSlot.replaceChildren(h('div', { class: 'tv-opts' }, v.q.opts.map((o, i) => h('div', { class: 'tv-opt c' + i, 'data-k': i }, h('b', null, 'ABCD'[i]), h('span', { class: 't' }, o), h('span', { class: 'who' })))));
             }
             optSlot.querySelectorAll('.tv-opt').forEach((el, i) => {
               const good = !!v.reveal && i === v.reveal.ans.i;
@@ -231,39 +234,36 @@ function makeRace(mode) {
     },
 
     mount(root, g) {
-      const head = h('div', { class: 'row' });
+      const head = h('div', { class: 'row jn-tete-partie' });
       const cardSlot = h('div');
       const answerSlot = h('div', { class: 'col' });
       const revealSlot = h('div', { class: 'col slot' }); // la réponse et les points (à droite sur un écran large)
+      const rang = rangTetes();                           // qui a répondu
+      const figs = figures({ tete: true });               // têtes des résultats
       const status = h('p', { class: 'status-line' });
       const hostSlot = h('div', { class: 'col host-dock' });
-      const deux = cote([cardSlot, answerSlot], [revealSlot, status, hostSlot]);
-      root.append(head, deux.el);
-      const timer = h('span', { class: 'pill timer-num', style: { fontSize: '15px' } });
-      let v = null, room = null, lastKey = null, lastTick = null;
+      rang.el.append(status);
+      const deux = cote([cardSlot, answerSlot], [revealSlot, rang.el, hostSlot]);
+      // Le temps : une barre qui se vide, et les secondes en gros.
+      const timer = h('span', { class: 'timer-num' });
+      const jauge = h('i');
+      const temps = h('div', { class: 'jn-temps' }, h('span', { class: 'jn-jauge' }, jauge), timer);
+      const el = monde('online', head, temps, deux.el);
+      root.append(el);
+      let v = null, room = null, lastKey = null, lastTick = null, hostCle = null, revCle = null;
       let input = null, wrongEl = null;
 
       const iv = setInterval(updTimer, 200);
       function updTimer() {
         if (!v) return;
-        if (v.phase === 'q') {
-          const sec = Math.ceil(Math.max(0, v.deadline - g.now()) / 1000);
-          setText(timer, '⏱ ' + sec);
-          timer.classList.toggle('low', sec <= 5);
-          if (sec <= 5 && sec > 0 && sec !== lastTick) { lastTick = sec; sfx.tick(); }
-        } else if (v.phase === 'reveal') {
-          setText(timer, '⏭ ' + Math.ceil(Math.max(0, v.revealUntil - g.now()) / 1000));
-          timer.classList.remove('low');
-        } else timer.textContent = '';
-      }
-
-      function cardFor(q) {
-        const style = { '--g1': gameColors('mode-' + mode, M.colors)[0], '--g2': gameColors('mode-' + mode, M.colors)[1], minHeight: '0', padding: '22px 18px' };
-        if (qcm) return h('div', { class: 'qcard anim', style }, h('span', { class: 'badge lvl' }, q.theme), h('div', { class: 'big', style: { marginTop: '16px', fontSize: 'clamp(20px,5.4vw,28px)' } }, q.q));
-        if (mode === 'calc') return h('div', { class: 'qcard anim', style }, h('div', { class: 'kicker' }, M.kicker), h('div', { class: 'calc-big' }, q.q, ' = ?'));
-        if (mode === 'emoji') return h('div', { class: 'qcard anim', style }, h('span', { class: 'badge lvl' }, q.cat), h('div', { class: 'emoji-big' }, q.e));
-        if (mode === 'anag') return h('div', { class: 'qcard anim', style }, h('div', { class: 'kicker' }, `${M.kicker} · ${q.len} lettres`), h('div', { class: 'tiles' }, q.s.split('').map((c) => h('span', null, c))));
-        return h('div', { class: 'qcard anim', style }, h('div', { class: 'kicker' }, M.kicker), h('div', { class: 'big', style: { fontSize: 'clamp(20px,5.4vw,28px)' } }, q.q), q.unit ? h('div', { class: 'foot' }, `Réponse en : ${q.unit}`) : null);
+        const fin = v.phase === 'q' ? v.deadline : v.phase === 'reveal' ? v.revealUntil : 0;
+        const left = Math.max(0, fin - g.now()), sec = Math.ceil(left / 1000);
+        const low = v.phase === 'q' && sec <= 5;
+        jauge.style.transform = `scaleX(${clamp01(left / ((v.phase === 'q' ? v.time : REVEAL_MS / 1000) * 1000))})`;
+        timer.textContent = fin ? String(sec) : '';
+        temps.classList.toggle('low', low);
+        temps.classList.toggle('pause', v.phase === 'reveal'); // avant la question suivante
+        if (low && sec > 0 && sec !== lastTick) { lastTick = sec; sfx.tick(); }
       }
 
       function answerUI() {
@@ -272,13 +272,13 @@ function makeRace(mode) {
         if (qcm) {
           return [h('div', { class: 'quiz-opts' + (mode === 'vf' ? ' vf' : '') }, v.q.opts.map((o, i) => h('button', {
             class: 'quiz-opt' + (v.mine && v.mine.v === i ? ' on' : '') + (v.mine && v.mine.v !== i ? ' dim' : ''),
-            disabled: !!v.mine,
+            disabled: !!v.mine, 'data-k': i,
             onclick: () => { send(i); sfx.pop(); buzz(15); },
           }, h('b', null, 'ABCD'[i]), o))),
-          v.mine ? h('p', { class: 'muted small center' }, 'Réponse enregistrée 🔒') : null];
+          ];
         }
         if (text) {
-          if (v.mine && v.mine.ok) return [h('div', { class: 'panel center' }, h('h3', null, `✅ Trouvé : ${v.mine.v}`), h('p', { class: 'muted small' }, 'Bravo ! Attends les autres…'))];
+          if (v.mine && v.mine.ok) return [h('div', { class: 'answer-reveal ok' }, h('span', null, 'Trouvé !'), h('b', null, v.mine.v))];
           input = h('input', { class: 'input', placeholder: mode === 'calc' ? 'Le résultat…' : 'Ta réponse…', inputmode: mode === 'calc' ? 'decimal' : null, maxlength: '80', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'send' });
           wrongEl = h('p', { class: 'small center hidden', style: { color: 'var(--warn)' } });
           return [h('form', { class: 'chat-form', onsubmit: (e) => { e.preventDefault(); const t = input.value.trim(); if (t) { send(t); input.value = ''; } } },
@@ -297,27 +297,30 @@ function makeRace(mode) {
         const answeredPids = new Set(res.map((x) => x.pid));
         const missing = (room ? room.players.filter((p) => p.on && !answeredPids.has(p.pid)) : []);
         if (qcm) {
-          [...answerSlot.querySelectorAll('.quiz-opt')].forEach((b, i) => { b.classList.toggle('good', i === r.ans.i); });
+          [...answerSlot.querySelectorAll('.quiz-opt')].forEach((b, i) => { b.classList.toggle('good', i === r.ans.i); b.classList.toggle('bad', b.classList.contains('on') && i !== r.ans.i); });
           const opts = answerSlot.querySelector('.quiz-opts');
           if (opts) opts.classList.add('fini'); // téléphone debout : seules la bonne réponse et la mienne restent (css)
         }
+        const mine = res.find((x) => x.pid === g.me);
+        const verdict = mine && mine.pts ? `Bien joué ! +${mine.pts}` : mine && mode !== 'estim' ? 'Raté…' : mine ? null : 'Pas de réponse';
+        const ligne = (p, x) => h('div', { class: 'score-row' + (x && x.pts ? ' lead' : '') + (p.pid === g.me ? ' me' : '') }, figs.fig(p),
+          h('span', { class: 'n' }, p.name, h('small', null, x ? label(x) : 'Pas de réponse')), h('span', { class: 's' }, x && x.pts ? '+' + x.pts : '0'));
         return [
-          h('div', { class: 'answer-reveal' }, h('span', { class: 'muted small' }, 'La réponse'), h('b', null, r.ans.text), r.ans.note ? h('span', { class: 'small muted' }, r.ans.note) : null),
+          h('div', { class: 'answer-reveal' + (mine && mine.pts ? ' ok' : '') }, verdict ? h('strong', null, verdict) : null, ...(qcm ? [h('span', { class: 'rep' }, 'La réponse : ', h('b', null, r.ans.text))] : [h('span', null, 'La réponse'), h('b', null, r.ans.text)]), r.ans.note ? h('span', null, r.ans.note) : null),
           h('div', { class: 'scoreboard' },
-            res.map((x) => h('div', { class: 'score-row' + (x.pts ? ' lead' : '') },
-              h('span', null, x.ok || x.pts ? '✅' : '❌'), h('span', { class: 'n' }, g.nameOf(x.pid), h('span', { class: 'muted small' }, ' · ' + label(x))),
-              h('span', { class: 's' }, x.pts ? '+' + x.pts : '0'))),
-            missing.map((p) => h('div', { class: 'score-row', style: { opacity: '.5' } }, h('span', null, '💤'), h('span', { class: 'n' }, p.name), h('span', { class: 's' }, '0')))),
+            res.map((x) => ligne(player(room, x.pid) || { pid: x.pid, name: g.nameOf(x.pid) }, x)), missing.map((p) => ligne(p, null))),
         ];
       }
 
       return {
         update(r, view) {
           room = r; v = view;
+          el.dataset.m = modeDe(r);
           const key = v.gid + ':' + v.i + ':' + v.phase;
           const me = r.players.find((p) => p.pid === g.me);
           if (v.phase === 'end') {
-            head.replaceChildren(); cardSlot.replaceChildren(); revealSlot.replaceChildren(); status.textContent = ''; hostSlot.replaceChildren();
+            head.replaceChildren(); cardSlot.replaceChildren(); revealSlot.replaceChildren(); status.textContent = ''; hostSlot.replaceChildren(); hostCle = revCle = null;
+            temps.classList.add('hidden'); rang.el.classList.add('hidden');
             answerSlot.dataset.a = ''; delete cardSlot.dataset.k; deux.seul(true);
             answerSlot.replaceChildren(h('div', { class: 'center' }, h('div', { class: 'hero-emo' }, '🏆'), h('h2', null, 'Fin de la partie !')),
               podium(ranking(r, g)), g.hostBar());
@@ -325,9 +328,10 @@ function makeRace(mode) {
             return;
           }
           deux.seul(false);
-          head.replaceChildren(h('span', { class: 'pill' }, v.n ? `${M.emoji} ${v.i + 1}/${v.n}` : `${M.emoji} ${v.i + 1} · ∞`), h('div', { class: 'grow' }), h('span', { class: 'pill' }, '🏆 ' + (me ? me.score : 0)), timer);
+          temps.classList.remove('hidden'); rang.el.classList.toggle('hidden', v.phase !== 'q');
+          head.replaceChildren(h('span', { class: 'jn-no' }, 'Question ', h('b', null, String(v.i + 1)), v.n ? '/' + v.n : ' · ∞'), h('div', { class: 'grow' }), h('span', { class: 'pill' }, '🏆 ' + (me ? me.score : 0)));
           const qKey = v.gid + ':' + v.i;
-          if (cardSlot.dataset.k !== qKey) { cardSlot.dataset.k = qKey; cardSlot.replaceChildren(cardFor(v.q)); }
+          if (cardSlot.dataset.k !== qKey) { cardSlot.dataset.k = qKey; cardSlot.replaceChildren(cardFor(mode, v.q)); }
           if (v.hint && !cardSlot.querySelector('.hint-line')) { const c = cardSlot.querySelector('.qcard'); c && c.append(h('div', { class: 'foot hint-line' }, `💡 Indice : commence par « ${v.hint} »`)); }
           if (v.phase === 'q') {
             // Zone de réponse refaite seulement quand elle change vraiment (question, réponse donnée, trouvé) : un autre
@@ -335,18 +339,20 @@ function makeRace(mode) {
             // ni les boutons (un appui en cours était perdu).
             const aKey = qKey + '|' + (text ? (v.mine && v.mine.ok ? 'ok' : 'in') : v.mine ? 'm' + v.mine.v : '-');
             if (answerSlot.dataset.a !== aKey) { answerSlot.dataset.a = aKey; wrongEl = null; answerSlot.replaceChildren(...answerUI().filter(Boolean)); }
-            revealSlot.replaceChildren();
+            revealSlot.replaceChildren(); revCle = null;
+            rang.set(r, v.answered);
             if (wrongEl) {
               setText(wrongEl, v.wrong ? `❌ « ${v.wrong.last} » : ce n'est pas ça (${v.wrong.n} essai${v.wrong.n > 1 ? 's' : ''})` : '');
               wrongEl.classList.toggle('hidden', !v.wrong);
             }
             const total = r.players.filter((p) => p.on).length;
-            setText(status, text ? `🔎 ${v.answered.length}/${total} ont trouvé` : `🗳️ ${v.answered.length}/${total} ont répondu`);
+            setText(status, `${v.answered.length}/${total} ${text ? 'ont trouvé' : 'ont répondu'}`);
           } else {
             answerSlot.dataset.a = '';
             const keep = answerSlot.querySelector('.quiz-opts'); // les réponses du Quiz restent (bonne en vert)
             answerSlot.replaceChildren(...[keep].filter(Boolean));
-            revealSlot.replaceChildren(...revealUI());
+            const rc = key + r.players.map((p) => p.pid + p.name + p.on).join(); // pas refait (ni rejoué) à chaque mise à jour
+            if (revCle !== rc) { revCle = rc; revealSlot.replaceChildren(...revealUI()); }
             status.textContent = '';
           }
           if (key !== lastKey) {
@@ -360,13 +366,14 @@ function makeRace(mode) {
           answerSlot.dataset.ok = v.mine && v.mine.ok ? '1' : '';
           lastKey = key;
           const last = v.n && v.i + 1 >= v.n;
-          hostSlot.replaceChildren(...(g.isHost ? [
+          const hc = `${g.isHost}|${v.phase}|${last}`;
+          if (hostCle !== hc) { hostCle = hc; hostSlot.replaceChildren(...(g.isHost ? [
             h('button', { class: 'btn ' + (v.phase === 'reveal' ? 'btn-primary btn-big' : 'btn-soft') + ' btn-block', onclick: () => g.send({ type: 'next' }) }, v.phase === 'reveal' ? (last ? '🏆 Voir le classement' : 'Question suivante →') : '⏭ Révéler maintenant'),
-            !last ? h('button', { class: 'btn btn-ghost btn-sm', onclick: () => g.send({ type: 'stop' }) }, '🏁 Terminer la partie') : null,
-          ].filter(Boolean) : []));
+            !last ? h('button', { class: 'btn btn-ghost btn-sm', 'aria-label': 'Terminer la partie', onclick: () => g.send({ type: 'stop' }) }, 'Terminer') : null,
+          ].filter(Boolean) : [])); }
           updTimer();
         },
-        destroy() { clearInterval(iv); },
+        destroy() { clearInterval(iv); rang.destroy(); figs.destroy(); },
       };
     },
   };

@@ -466,51 +466,51 @@ html.nv-actif:has(.nv), html.nv-actif:has(.nv) body { overflow: hidden; overscro
 .modal-actions.pile { flex-direction: column; position: static; } .modal-actions.pile .btn { flex: none; }
 @media (max-width: 380px) { .modal { --pad: 18px; } .modal .btn { padding-inline: 10px; } }
 
-/* ---------- Feuille blanche : fenêtres et écran d'avant-partie (.ap-feuille, js/common.js) ----------
+/* ---------- Feuille blanche : fenêtres, écran d'avant-partie (.ap-feuille, js/common.js), jeux refaits (.jn, js/partie.js) ----------
    Le monde de l'accueil : papier blanc, encre violette, Fredoka. Couleurs fixes, sans thème. Tout ce qu'on y pose (réglages des
    jeux, listes, règles) passe par ces règles : ne pas y écrire de blanc transparent, il ne se verrait pas. */
-:is(.modal, .ap-feuille) {
+:is(.modal, .ap-feuille, .jn) {
   --encre: #26114f; --lilas: #f0ebfa; --lilas2: #ded4f3;
   --text: var(--encre); --muted: #26114fbf; --card: #f8f5fd; --card2: #fff; --line: #26114f24; --c: #2fd4b6; --t: #159a82;
   color-scheme: light; background: #fff; color: var(--encre);
   font-family: 'Fredoka', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif; font-weight: 600;
 }
-:is(.modal, .ap-feuille) :is(b, h3, h4, .btn, .chip, label.field, .theme-cat, summary) { font-weight: 700; }
-:is(.modal, .ap-feuille) :is(h1, h2, h3) { text-shadow: none; }
-:is(.modal, .ap-feuille) a { color: inherit; }
-:is(.modal, .ap-feuille) :focus-visible { outline: 3px solid var(--encre); outline-offset: 2px; }
-:is(.modal, .ap-feuille) .btn { background: var(--lilas); color: var(--encre); border: 0; border-radius: 20px; min-height: 52px; font-size: 17px; line-height: 1.15; box-shadow: none; }
-:is(.modal, .ap-feuille) .btn-sm { min-height: 44px; border-radius: 16px; font-size: 15px; }
-:is(.modal, .ap-feuille) .btn-primary { background: var(--c); box-shadow: 0 5px 0 var(--t); margin-bottom: 5px; transition: transform .08s, box-shadow .08s; }
-:is(.modal, .ap-feuille) .btn-primary:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--t); }
+:is(.modal, .ap-feuille, .jn) :is(b, h3, h4, .btn, .chip, label.field, .theme-cat, summary) { font-weight: 700; }
+:is(.modal, .ap-feuille, .jn) :is(h1, h2, h3) { text-shadow: none; }
+:is(.modal, .ap-feuille, .jn) a { color: inherit; }
+:is(.modal, .ap-feuille, .jn) :focus-visible { outline: 3px solid var(--encre); outline-offset: 2px; }
+:is(.modal, .ap-feuille, .jn) .btn { background: var(--lilas); color: var(--encre); border: 0; border-radius: 20px; min-height: 52px; font-size: 17px; line-height: 1.15; box-shadow: none; }
+:is(.modal, .ap-feuille, .jn) .btn-sm { min-height: 44px; border-radius: 16px; font-size: 15px; }
+:is(.modal, .ap-feuille, .jn) .btn-primary { background: var(--c); box-shadow: 0 5px 0 var(--t); margin-bottom: 5px; transition: transform .08s, box-shadow .08s; }
+:is(.modal, .ap-feuille, .jn) .btn-primary:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--t); }
 .modal-actions:has(.btn-primary) .btn:not(.btn-primary) { margin-bottom: 5px; }
-:is(.modal, .ap-feuille) .btn-bad { background: #ff7a61; }
-:is(.modal, .ap-feuille) .icon-btn { background: var(--lilas); border-radius: 50%; }
-:is(.modal, .ap-feuille) .input { background: var(--lilas); border: 2px solid transparent; border-radius: 17px; color: var(--encre); font: inherit; font-size: 18px; }
-:is(.modal, .ap-feuille) .input:focus { border-color: var(--encre); background: var(--lilas); outline: none; }
-:is(.modal, .ap-feuille) .input::placeholder { color: #26114f99; opacity: 1; }
-:is(.modal, .ap-feuille) :is(label.field, .section-title) { color: var(--encre); font-size: 17px; font-weight: 700; letter-spacing: 0; text-transform: none; }
-:is(.modal, .ap-feuille) label.field { gap: 8px; }
+:is(.modal, .ap-feuille, .jn) .btn-bad { background: #ff7a61; }
+:is(.modal, .ap-feuille, .jn) .icon-btn { background: var(--lilas); border-radius: 50%; }
+:is(.modal, .ap-feuille, .jn) .input { background: var(--lilas); border: 2px solid transparent; border-radius: 17px; color: var(--encre); font: inherit; font-size: 18px; }
+:is(.modal, .ap-feuille, .jn) .input:focus { border-color: var(--encre); background: var(--lilas); outline: none; }
+:is(.modal, .ap-feuille, .jn) .input::placeholder { color: #26114f99; opacity: 1; }
+:is(.modal, .ap-feuille, .jn) :is(label.field, .section-title) { color: var(--encre); font-size: 17px; font-weight: 700; letter-spacing: 0; text-transform: none; }
+:is(.modal, .ap-feuille, .jn) label.field { gap: 8px; }
 /* Un choix : pastilles lilas, celui qu'on a pris à l'encre (comme les envies de l'accueil). */
-:is(.modal, .ap-feuille) .seg { flex-wrap: wrap; background: var(--lilas); border-radius: 18px; padding: 4px; }
-:is(.modal, .ap-feuille) .seg button { min-height: 44px; border-radius: 14px; font-size: 15px; line-height: 1.1; font-weight: 600; color: var(--encre); transition: background .15s, color .15s; }
-:is(.modal, .ap-feuille) .seg button.on { background: var(--encre); color: #fff; box-shadow: none; }
-:is(.modal, .ap-feuille) .chip { background: var(--lilas); border: 0; padding: 11px 16px; font-size: 15px; }
-:is(.modal, .ap-feuille) .chip.on { background: var(--encre); color: #fff; }
-:is(.modal, .ap-feuille) .theme-tile { background: var(--lilas); border: 0; border-radius: 18px; box-shadow: none; }
-:is(.modal, .ap-feuille) .theme-tile.on { background: var(--encre); color: #fff; }
-:is(.modal, .ap-feuille) .theme-tile.on small { color: #fffc; }
-:is(.modal, .ap-feuille) :is(.panel, .stats-jeu) { border: 0; border-radius: 22px; background: var(--card); }
-:is(.modal, .ap-feuille) .toggle-row .lbl span { font-size: 14px; line-height: 1.25; }
-:is(.modal, .ap-feuille) .switch i { background: #cbbde8; }
-:is(.modal, .ap-feuille) .switch input:checked + i { background: #12b394; }
-:is(.modal, .ap-feuille) .switch input:focus-visible + i { outline: 3px solid var(--encre); outline-offset: 2px; }
-:is(.modal, .ap-feuille) .players-bar { background: var(--lilas); border: 0; border-radius: 20px; }
-:is(.modal, .ap-feuille) .players-bar .chip { background: #fff; padding: 8px 14px; }
-:is(.modal, .ap-feuille) .pchip { background: var(--lilas); } :is(.modal, .ap-feuille) .pchip .x { background: #fff; }
-:is(.modal, .ap-feuille) .score-row { background: var(--lilas); border: 0; }
-:is(.modal, .ap-feuille) .stats-barre { background: var(--lilas2); } :is(.modal, .ap-feuille) .stats-barre i { background: #12b394; }
-:is(.modal, .ap-feuille) .theme-sw.on { border-color: #fff; box-shadow: 0 0 0 3px var(--encre); }
+:is(.modal, .ap-feuille, .jn) .seg { flex-wrap: wrap; background: var(--lilas); border-radius: 18px; padding: 4px; }
+:is(.modal, .ap-feuille, .jn) .seg button { min-height: 44px; border-radius: 14px; font-size: 15px; line-height: 1.1; font-weight: 600; color: var(--encre); transition: background .15s, color .15s; }
+:is(.modal, .ap-feuille, .jn) .seg button.on { background: var(--encre); color: #fff; box-shadow: none; }
+:is(.modal, .ap-feuille, .jn) .chip { background: var(--lilas); border: 0; padding: 11px 16px; font-size: 15px; }
+:is(.modal, .ap-feuille, .jn) .chip.on { background: var(--encre); color: #fff; }
+:is(.modal, .ap-feuille, .jn) .theme-tile { background: var(--lilas); border: 0; border-radius: 18px; box-shadow: none; }
+:is(.modal, .ap-feuille, .jn) .theme-tile.on { background: var(--encre); color: #fff; }
+:is(.modal, .ap-feuille, .jn) .theme-tile.on small { color: #fffc; }
+:is(.modal, .ap-feuille, .jn) :is(.panel, .stats-jeu) { border: 0; border-radius: 22px; background: var(--card); }
+:is(.modal, .ap-feuille, .jn) .toggle-row .lbl span { font-size: 14px; line-height: 1.25; }
+:is(.modal, .ap-feuille, .jn) .switch i { background: #cbbde8; }
+:is(.modal, .ap-feuille, .jn) .switch input:checked + i { background: #12b394; }
+:is(.modal, .ap-feuille, .jn) .switch input:focus-visible + i { outline: 3px solid var(--encre); outline-offset: 2px; }
+:is(.modal, .ap-feuille, .jn) .players-bar { background: var(--lilas); border: 0; border-radius: 20px; }
+:is(.modal, .ap-feuille, .jn) .players-bar .chip { background: #fff; padding: 8px 14px; }
+:is(.modal, .ap-feuille, .jn) .pchip { background: var(--lilas); } :is(.modal, .ap-feuille, .jn) .pchip .x { background: #fff; }
+:is(.modal, .ap-feuille, .jn) .score-row { background: var(--lilas); border: 0; }
+:is(.modal, .ap-feuille, .jn) .stats-barre { background: var(--lilas2); } :is(.modal, .ap-feuille, .jn) .stats-barre i { background: #12b394; }
+:is(.modal, .ap-feuille, .jn) .theme-sw.on { border-color: #fff; box-shadow: 0 0 0 3px var(--encre); }
 /* « Comment tu t'appelles ? » (js/accueil.js, demanderPrenom) : la première chose que voit un invité. */
 .nv-prenom p { margin: 0; font-size: 18px; }
 #toasts { position: fixed; left: 0; right: 0; top: calc(var(--st) + 10px); z-index: 80; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
