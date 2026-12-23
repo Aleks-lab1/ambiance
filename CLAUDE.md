@@ -17,6 +17,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/conquete-art.js` | La conquête : dessin de la carte en hexagones sur un canvas et des personnages par-dessus (`creerCarte` : toute la carte à la télé, la carte autour de son personnage sur le téléphone, mini-carte) |
 | `js/radeaux-art.js`, `js/radeaux-cache.js` | La course des radeaux : dessin vu de dessus sur un canvas (`createPiste` : toutes les colonnes à la télé, son radeau seul en grand sur le téléphone ; couleurs des équipes `EQUIPES`, `dessinerHippo`, `temps2`) ; `radeaux-cache.js` : images gardées (carreaux du paysage, petits dessins) |
 | `js/icons.js`, `js/icons-emoji.js`, `js/icons-data.js` | **Icônes de l'interface à la place des emojis** (voir « Icônes, pas d'emojis ») ; `icons-emoji.js` et `icons-data.js` sont **générés** par `scripts/gen-icons.mjs` |
+| `js/partie.js`, `js/race-vue.js` | **Intérieur des parties au style de l'accueil** : voir « Dans la partie » |
 | `js/podium.js` | **Podium de fin de partie** (spectacle, confettis, sons de fête) : voir « Podium et fête de fin de partie » |
 | `js/titres-core.js`, `js/online/titres.js` | **Résumé de fin avec titres** de Slither.io, La conquête et Diep.io : `attribuerTitres` (logique pure) et `cartesTitres` (cartes posées avec le podium) : voir « Résumé de fin avec titres » |
 | `js/online/leger.js` | **Mode allégé automatique** des jeux .io (lot 3.3) : `surveillerImages()` passe le site en `html.lite` quand une partie tombe sous 30 images/s ; `creerMesure` (logique pure) : voir « Mode allégé des jeux .io » |
@@ -153,8 +154,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   `.ic` (elles sont dans le texte) ; vérifier à 320 × 568 et téléphone couché 750 × 342.
 
 ## Avant la partie et fenêtres : la feuille blanche (23 décembre 2026)
-- Demande de l'utilisateur (« go pour la 1 ») : l'écran avant la partie et les fenêtres dans le style de l'accueil. Prochaine étape annoncée :
-  l'intérieur des jeux les plus joués, un par un (ils sont encore sur le fond du thème).
+- Demande de l'utilisateur (« go pour la 1 ») : l'écran avant la partie et les fenêtres dans le style de l'accueil. La suite : « Dans la partie ».
 - **`avantPartie(ctx, ...enfants)`** (`js/common.js`) : **tout écran de réglages d'un jeu passe par lui** (jamais `root.replaceChildren(topbar(ctx), …)`
   avec les réglages). `.ap` > `.ap-tete` (image du jeu sur ses couleurs, retour, étoile) + `.ap-feuille` (nom, description, « Info » à côté
   du nom, réglages) ; le `.btn-primary.btn-big` des enfants va dans `.ap-pied`, **toujours en vue en bas**. Rappelé (réglage changé), il garde
@@ -168,6 +168,29 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   sans titre est écrite en grand. Messages (`toast`) : pastille encre.
 - Test : `local/avant-partie.test.cjs` (les 56 écrans et les réglages en ligne de tous les jeux à 320 × 568 : contraste ≥ 4,5, rien ne dépasse,
   bouton en vue ; ordinateur).
+
+## Dans la partie : les jeux refaits au style de l'accueil (23 décembre 2026)
+- Étape 2, **jeu par jeu** (l'utilisateur choisit lesquels). Faits : **Quiz et Undercover**, puis **Loup-garou et Bon Mot** (ses réponses) ; les 5 autres jeux de
+  rapidité ont suivi le Quiz (même code). Les autres sont encore sur le fond du thème.
+- **`js/partie.js`** : `monde(mode, ...enfants)` = `.jn[data-m]` (corail `ici`, menthe `online`, jaune `tv` ; `modeDe(room)`, à remettre dans `update`),
+  `figures({ tete })` (un personnage gardé par joueur), `rangTetes()` (qui a répondu), `enveloppe()` (mot secret : **le mot n'est dans la page que pendant
+  qu'elle est ouverte**), `suspects()` (rangée de personnages contre le mur : ordre de parole, vote, tampons), `deuxMots`.
+- **Refaire un jeu** : tout mettre dans `monde(…)` (téléphone et Local, `topbar` dehors), `neuf: true` dans le module (télé : `.tv.neuf`, sans `:has()` ni `cq…`), le
+  bouton du chef dans un `.host-dock` (collé en bas, sur une ligne), le reste vient de « Feuille blanche » (`style.css`) et « Dans la partie » (`jeux.css`).
+  Pas de couleur transparente derrière un texte pâli : pâlir le fond, pas le texte. L'ajouter à `online/partie.test.cjs`.
+- **Quiz** (`js/race-vue.js` : carte de question commune) : barre de temps (`.jn-jauge`), réponses en papier blanc, lettre sur sa couleur **la même au
+  téléphone et à la télé** (`data-k`), bonne réponse verte, la mienne rouge si ratée, mon résultat en grand. Vue : `time` ajouté.
+- **Undercover** : enveloppe, puis rangée de suspects (4 par rangée au plus sur téléphone). **Il a maintenant un écran télé** (la rangée ; `TV_PID`, aucun secret
+  avant la révélation, on voit qui a voté mais pas pour qui).
+- **Loup-garou** (`js/online/equipes.js` avec meneur, `loupmuet.js` sans parler, `js/games/loup.js` sur un téléphone) : `carteRole()` (le rôle n'est dans la
+  page que retournée ; elle se recache à chaque étape sans parler) et `village()` : la rangée de suspects la nuit (lune, tout le monde dort) ou le jour, morts =
+  tombes, rôles tamponnés à la fin. **On agit en touchant quelqu'un** : morsure, vision, protection, vote, tir ; le meneur touche pour éliminer, une tombe pour
+  ramener. `habitant()` = ce que tout le monde voit de quelqu'un. Télé : tout l'écran est le village. Local : couleurs `persoLocal(i)`.
+  **Piège** : un personnage retiré de la page s'arrête (restait endormi le jour) : `loup.js` garde le village en place (`ecran`, `patchChildren`).
+- **Bon Mot** : `rangBombe()` : les joueurs en rang, la **bombe au-dessus de celui qui joue, elle saute chez le suivant** (`.bm-vol`) ; le rang défile s'il y a trop
+  de monde. Télé : personnages debout, tailles des lettres selon la hauteur (`grand`). `g.ici` = sur un seul téléphone (corail).
+- `barreTemps(g)` : la barre du temps, `set(fin, durée)`.
+- Tests : `online/partie.test.cjs` ; `tests/lib/lisible.cjs` (`defauts` : contraste et débordement, partagé avec `avant-partie`).
 
 ## Salon en ligne : le chef lance, les autres votent
 - **Refait le 22 décembre 2026** (demande de l'utilisateur : « adapter au nouveau design », « mettre l'accent sur le salon avec les
@@ -1702,7 +1725,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - Traits de dessin (`api.relay`) et `onSync` : envoyés à la télé **seulement si le module a `tvRelay: true`** (Je dessine,
   Téléphone dessiné). Le Téléphone dessiné ne relaie **que les réactions** de la révélation (`{ k: 'tel-r' }`) : ses phrases
   et dessins passent en messages privés (`api.sendTo`), jamais par `relay`.
-- **Écrans spéciaux : 53 jeux sur 58**, pensés pour un écran paysage (tout tient dans l'écran, rien ne défile) : jeux de rapidité
+- **Écrans spéciaux : 54 jeux sur 58**, pensés pour un écran paysage (tout tient dans l'écran, rien ne défile) : jeux de rapidité
   (`makeRace`), Je dessine, Loup-garou, les 5 votes (question, puis barres qui
   s'allongent), Et si / Cap / Action ou vérité (à qui le tour, la carte en grand), Bouteille et Roue (elles
   tournent en grand, `spinTicks`), Qui commence ?, Boîte à outils, Le Roi / Plus ou moins / Le Bus (cartes qui se retournent),
@@ -1711,7 +1734,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   Chifoumi, les 3 jeux par équipes (scores des équipes, jamais le mot), Unisson, Bon Mot (la saisie en direct),
   Sur le front, Ni oui ni non, Patate chaude, La Séquence, Dans la foule (la place en temps réel, TV Mode seulement), La course des radeaux et La conquête (TV Mode, ou télé branchée sur un salon Online : flux de l'hôte), La Grande Course (TV Mode seulement), Téléphone dessiné (manche et défi,
   puis la révélation en grand). **Sans écran spécial** (écran commun) : Réflexes,
-  Couleurs pièges, Undercover, Menteur, Qui suis-je (le jeu se passe sur les téléphones ou tout y est secret).
+  Couleurs pièges, Menteur, Qui suis-je (le jeu se passe sur les téléphones ou tout y est secret).
 - Outils dans `kit.js` : `tvTimer(g)` (compte à rebours), `tvEnd(room)` (podium), `tvWho()` (pastilles « ✓ a répondu », gardées
   d'une mise à jour à l'autre), `tvTurn(emoji, prénom, phrase, joueur)` (« à qui le tour », avec le personnage du joueur : voir
   « Personnage des joueurs »), `tvSplit(gauche, droite)` (deux colonnes :
@@ -2050,8 +2073,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   sont à la bonne place (`.bm-c.hit`). Ne pas remettre les tuiles dans la ligne tapée. Un vrai `<input>` invisible couvre le
   cadre (`.bm-input`, 16 px : pas de zoom sur iPhone). Chaque lettre part à l'hôte (`typing`) et les autres la voient arriver
   (seules les nouvelles lettres s'animent). Entrée = valider ; mot refusé = −3 s (`reject`), le chef peut l'accepter.
-- **Bombe** à la place du chrono (`bombView` : mèche qui raccourcit, étincelle, tic-tac qui accélère, cadre qui tremble
-  sous 3 s), **BOUM** au temps écoulé, **cœur qui se brise** dans la barre des vies (`livesBar`, pastilles gardées),
+- **Bombe** à la place du chrono, au-dessus du joueur dont c'est le tour (`bombView` : mèche qui raccourcit, étincelle, tic-tac qui accélère, cadre qui tremble
+  sous 3 s), **BOUM** au temps écoulé, **cœur qui se brise** sous le joueur (`rangBombe`, gardés),
   **tampon** « Validé ! » (« 9 lettres ! » à partir de 8). Temps qui raccourcit (réglage `shrink`) : −1 s par tour de table,
   jamais sous la moitié, + bonus de difficulté. Écart entre deux joueurs : 1,6 s (1,2 s seul, 2,6 s en se passant le téléphone).
 - Fin : podium où **le dernier en vie gagne** (`rank` explicite, voir Podium), score = mots trouvés.

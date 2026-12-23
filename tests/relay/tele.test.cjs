@@ -4,7 +4,7 @@
 //    sur les téléphones et à la télé, petite tête dans le classement ;
 //  - Le Quiz : même question que sur les téléphones, 4 grandes réponses, puis qui a répondu quoi ;
 //  - Pictionary : le dessin arrive à la télé, le mot reste caché ;
-//  - Undercover (sans écran spécial) : écran commun, aucun mot secret.
+//  - Undercover : la rangée de suspects, aucun mot secret.
 const { relayWorld } = require('../lib/mock-relay.cjs');
 const { check, run } = require('../lib/check.cjs');
 const salon = require('../lib/salon.cjs');
@@ -122,13 +122,13 @@ run(async () => {
   check(ink > 500, `Pictionary : le dessin arrive à la télé (${ink} points)`);
   check(word.length > 2 && !(await txt(tv)).toLowerCase().includes(word.toLowerCase()) && await tv.locator('.tv-word .word-mask').count() === 1, `Pictionary : le mot (« ${word} ») reste caché à la télé`);
 
-  // ---- Undercover : écran commun, aucun mot secret ----
+  // ---- Undercover : la rangée de suspects, aucun mot secret ----
   await launch('Undercover');
   await W(tv, 800);
   const gs = await host.evaluate(() => JSON.parse(localStorage.getItem('ambiance:host-save')).game.gs);
   const secrets = [...new Set(JSON.stringify(gs.words || gs.pair || gs).match(/[A-Za-zÀ-ÿ' -]{3,}/g) || [])].filter((w) => !/^(st|round|roles|words|pair|order|votes|result|phase|imp|civ)$/.test(w));
   const tvText = await txt(tv);
-  check(/À vous de jouer sur vos téléphones/.test(tvText), 'Undercover : écran commun « À vous de jouer sur vos téléphones »');
+  check(/Un mot chacun/.test(tvText) && await tv.locator('.sus-j').count() === 3, 'Undercover : tout le monde contre le mur, dans l\'ordre de parole', tvText);
   check(secrets.length > 0 && !secrets.some((w) => tvText.includes(w)), 'Undercover : aucun mot secret à la télé', secrets);
 
   // ---- L'hôte ferme la partie : la télé est prévenue ----

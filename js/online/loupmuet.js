@@ -2,10 +2,11 @@
 // Nuit : les loups choisissent une victime (et s'écrivent en secret), la voyante espionne, le docteur protège.
 // Jour : on discute par écrit puis on vote. Le chasseur emporte quelqu'un en mourant.
 // Utilisé par loupOnline (equipes.js) quand le réglage `silent` est activé.
-import { h, uid, shuffle, pick, seg, setText } from '../ui.js';
+import { h, uid, shuffle, pick, seg } from '../ui.js';
 import { sfx, buzz } from '../sfx.js';
 import { ROLES } from '../games/loup.js';
-import { activePids, addScore, isOn, timerPill, patchChildren, textForm, cote } from './kit.js';
+import { activePids, addScore, isOn, playerOf, patchChildren, textForm, cote } from './kit.js';
+import { monde, modeDe, barreTemps, carteRole, village } from '../partie.js';
 
 const NIGHT_TIME = 75; // secondes
 const HUNTER_TIME = 40;
@@ -176,7 +177,8 @@ export function silentView(room, s, pid) {
   const isWolf = role === 'loup';
   const end = s.phase === 'end';
   const v = {
-    gid: s.gid, silent: true, phase: s.phase, day: s.day, deadline: s.deadline, players: s.players, alive: s.alive,
+    gid: s.gid, silent: true, phase: s.phase, day: s.day, deadline: s.deadline,
+    total: 1000 * (s.phase === 'night' ? NIGHT_TIME : s.phase === 'hunter' ? HUNTER_TIME : s.st.debate || 180), players: s.players, alive: s.alive,
     myRole: role, winner: s.winner, news: s.news, hunter: s.hunter || null,
     wolves: isWolf || end ? s.players.filter((p) => s.role[p] === 'loup') : null,
     roles: end ? s.role : Object.fromEntries(s.players.filter((p) => !s.alive[p]).map((p) => [p, s.role[p]])),
@@ -208,166 +210,163 @@ function newsText(ev, me, nm) {
   return '🤷 Personne n\'a voté : personne n\'est éliminé aujourd\'hui.';
 }
 
+/** Une personne du village, telle que tout le monde la voit : debout, tombe avec son rôle, ou rôle tamponné à la fin. */
+export function habitant(room, v, pid, fini) {
+  const role = v.roles[pid], x = { p: playerOf(room, pid) || { pid, name: '?', on: false } };
+  if (fini && role) { x.tampon = ROLES[role].name; x.bon = role !== 'loup'; } else if (!v.alive[pid]) { x.mort = true; x.dessous = role ? ROLES[role].name : ''; x.fixe = true; }
+  return x;
+}
+const voixDe = (votes) => { const n = {}; for (const t of Object.values(votes || {})) n[t] = (n[t] || 0) + 1; return n; };
+const VICTOIRE = { loups: ['Les loups ont gagné !', 'Ils sont aussi nombreux que les villageois.'], village: ['Le village a gagné !', 'Il ne reste plus aucun loup.'] };
+
 /**
- * Écran télé (vue d'un spectateur : aucun secret) : la phase en grand, la dernière nouvelle, les votes du jour
- * et le village. `els` = éléments de l'écran télé du Loup-garou (equipes.js), gardés d'une mise à jour à l'autre.
+ * Écran télé (vue d'un spectateur : aucun secret) : le village en grand, la phase et la dernière nouvelle dans le ciel, les votes
+ * du jour sous les prénoms. `els` = éléments de l'écran télé du Loup-garou (equipes.js), gardés d'une mise à jour à l'autre.
  */
-export function silentTv(els, v, g) {
-  const { wrap, dayN, script, banner, village } = els;
+export function silentTv(els, room, v, g) {
   const nm = (p) => g.nameOf(p);
-  wrap.classList.toggle('day', v.phase !== 'night');
-  setText(dayN, `🤖 L'appli est le meneur · ${v.phase === 'night' ? 'Nuit' : 'Jour'} ${v.day}`);
+  const nuit = v.phase === 'night', fin = v.phase === 'end';
+  els.meneur(`L'appli est le meneur · ${nuit ? 'Nuit' : 'Jour'} ${v.day}`);
   const key = `${v.gid}:${v.phase}:${v.day}`;
-  if (key !== els.key) {
-    setText(script, v.phase === 'night' ? '🌙 La nuit tombe… Chacun agit en secret sur son téléphone.'
-      : v.phase === 'day' ? '☀️ Le village discute par écrit et vote sur les téléphones !'
-        : v.phase === 'hunter' ? `🏹 Le chasseur ${nm(v.hunter)} choisit qui il emporte…`
-          : '🏁 La partie est finie : voici tous les rôles !');
-    script.style.animation = 'none'; void script.offsetWidth; script.style.animation = '';
-    if (els.key) (v.phase === 'night' ? sfx.swoosh : sfx.go)();
-    els.key = key;
-  }
+  if (key !== els.key) { if (els.key) (nuit ? sfx.swoosh : sfx.go)(); els.key = key; }
   const last = v.news && v.news[v.news.length - 1];
-  const win = v.phase === 'end' ? (v.winner === 'loups' ? '🐺 Les loups-garous ont gagné !' : '🎉 Le village a gagné !') : '';
-  const txt = win || (last ? newsText(last, null, nm) : '');
-  banner.classList.toggle('hidden', !txt);
-  setText(banner, txt);
-  const votes = {};
-  if (v.votes) for (const t of Object.values(v.votes)) votes[t] = (votes[t] || 0) + 1;
-  village.replaceChildren(...v.players.map((p) => {
-    const R = v.roles[p] ? ROLES[v.roles[p]] : null;
-    return h('div', { class: 'tv-villager' + (v.alive[p] ? '' : ' dead') },
-      h('span', { class: 'e' }, R ? R.emoji : (v.alive[p] ? '🙂' : '💀')), h('span', null, nm(p) + (v.alive[p] ? '' : ' ✝')),
-      R ? h('span', { class: 'r' }, R.name) : null, votes[p] ? h('span', { class: 'r' }, `🗳️ ${votes[p]}`) : null);
-  }));
+  const n = voixDe(v.votes);
+  els.vil.maj({
+    nuit: nuit || (fin && v.winner === 'loups'),
+    titre: nuit ? 'La nuit tombe…' : fin ? VICTOIRE[v.winner][0] : v.phase === 'hunter' ? `Le chasseur ${nm(v.hunter)} choisit qui il emporte…` : 'Le village discute et vote !',
+    sous: nuit ? 'Chacun agit en secret sur son téléphone.' : last ? newsText(last, null, nm) : '',
+    gens: v.players.map((p) => { const x = habitant(room, v, p, fin); x.dort = nuit; if (n[p] && !x.mort) x.dessous = `${n[p]} voix`; return x; }),
+  });
 }
 
 // ---------------- Affichage ----------------
-export function silentMount(main, g) {
-  const tp = timerPill(g);
+export function silentMount(root, g) {
+  const temps = barreTemps(g);
   const chatTf = textForm({ placeholder: 'Ton message…', max: 200, button: '➤', onSubmit: (t) => { g.send({ type: 'say', t }); } });
   const wolfTf = textForm({ placeholder: 'Message secret aux loups…', max: 200, button: '➤', onSubmit: (t) => { g.send({ type: 'say', t }); } });
   const chatLog = h('div', { class: 'chat', 'aria-live': 'polite' });
-  const deux = cote(); // grand écran couché : la nuit / la discussion à gauche, vote et joueurs à droite
   const wolfLog = h('div', { class: 'chat', style: { minHeight: '70px' } });
-  let shown = false, lastGid = null, lastKey = null, lastMsg = 0;
+  const role = carteRole({ surOuverture: () => sfx.card() });
+  const vil = village();
+  const no = h('b'), quand = h('span');
+  const tete = h('div', { class: 'row jn-no' }, h('span', null, quand, ' ', no));
+  const mort = h('p', { class: 'jn-note' }, 'Tu es mort : tu peux lire, mais plus écrire ni voter.');
+  const news = h('div', { class: 'jn-carte jn-news' });
+  const discute = h('div', { class: 'jn-carte jn-chat' }), meute = h('div', { class: 'jn-carte jn-chat' });
+  const visions = h('div', { class: 'jn-carte jn-chat' }), votes = h('div', { class: 'jn-carte jn-chat' });
+  const passer = h('div', { class: 'host-dock' }, h('button', { class: 'btn btn-ghost', onclick: () => g.send({ type: 'skip' }) }, 'Passer à l\'étape suivante'));
+  let bar = null; // boutons de fin (gardés)
+  const deux = cote(); // grand écran couché : le village à gauche, la discussion à droite
+  const el = monde('online', tete, temps.el, deux.el);
+  let lastGid = null, lastKey = null, lastMsg = 0, newsCle = null;
   const nm = (p) => g.nameOf(p);
-  const R = (role) => `${ROLES[role].emoji} ${ROLES[role].name}`;
+  const R = (x) => `${ROLES[x].emoji} ${ROLES[x].name}`;
 
   const newsOf = (ev, me) => newsText(ev, me, nm);
 
-  function fillChat(el, list, me) {
-    const near = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
-    el.replaceChildren(...(list.length ? list.map((m) => (m.sys
+  function fillChat(log, list, me) {
+    const near = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
+    log.replaceChildren(...(list.length ? list.map((m) => (m.sys
       ? h('div', { class: 'm sys' }, newsOf(m.sys, me))
       : h('div', { class: 'm' + (m.pid === me ? ' priv' : '') }, h('b', null, (m.pid === me ? 'Toi' : nm(m.pid)) + ' : '), m.t)))
       : [h('div', { class: 'm sys' }, 'Aucun message pour l\'instant.')]));
-    if (near || list.length < 6) el.scrollTop = el.scrollHeight;
+    if (near || list.length < 6) log.scrollTop = log.scrollHeight;
   }
 
-  /** Liste de joueurs à toucher (cible de la nuit, vote du jour…). */
-  function pickList(list, onPick, { sel = null, count = null, disabled = () => false } = {}) {
-    return h('div', { class: 'plist-sel' }, list.map((p) => h('button', {
-      class: sel === p ? 'on' : '', disabled: disabled(p),
-      onclick: () => { onPick(p); sfx.pop(); buzz(15); },
-    }, h('span', null, p === g.me ? 'Toi' : nm(p)), count ? h('span', { class: 'rl' }, count(p)) : null)));
+  /** Ce que montre le village à cette étape, et ce que fait un toucher : { titre, sous, touche, gens }. */
+  function scene(room, v, me, alive) {
+    const fin = v.phase === 'end', nuit = v.phase === 'night';
+    const gens = v.players.map((p) => { const x = habitant(room, v, p, fin); x.dort = nuit; return x; });
+    const viser = (sel, qui, pas = () => false) => { for (const x of gens) { if (x.mort) continue; const p = x.p.pid; x.fixe = pas(p); if (p === sel) x.cls = 'vise'; const t = qui ? qui(p) : ''; if (t) x.dessous = t; } };
+    const parQui = (o, p) => Object.entries(o).filter(([, t]) => t === p).map(([w]) => (w === me ? 'toi' : nm(w))).join(', ');
+    if (fin) {
+      for (const x of gens) if ((v.roles[x.p.pid] === 'loup') !== (v.winner === 'loups')) x.cls = 'autre';
+      return { titre: VICTOIRE[v.winner][0], sous: VICTOIRE[v.winner][1], gens };
+    }
+    if (nuit) {
+      if (alive && v.myRole === 'loup') {
+        viser(v.wolfVotes[me], (p) => (v.wolves.includes(p) ? 'loup' : parQui(v.wolfVotes, p)), (p) => v.wolves.includes(p));
+        for (const x of gens) if (v.wolves.includes(x.p.pid)) x.dort = false;
+        return { titre: 'Choisis la victime', sous: v.wolves.length > 1 ? 'Mets-toi d\'accord avec ta meute.' : 'Tout le village dort.', gens, touche: (p) => g.send({ type: 'bite', pid: p }) };
+      }
+      if (alive && v.myRole === 'voyante') {
+        viser(null, null, (p) => p === me);
+        for (const x of gens) if (x.p.pid === me) x.dort = v.seerDone;
+        return v.seerDone ? { titre: 'C\'est fait. Rendors-toi…', gens } : { titre: 'Qui veux-tu espionner ?', sous: 'Tu verras son vrai rôle.', gens, touche: (p) => g.send({ type: 'see', pid: p }) };
+      }
+      if (alive && v.myRole === 'docteur') {
+        viser(v.save, null, (p) => p === v.lastSave);
+        for (const x of gens) if (x.p.pid === me) x.dort = false;
+        return { titre: 'Qui protèges-tu cette nuit ?', sous: v.lastSave ? `Pas ${v.lastSave === me ? 'toi' : nm(v.lastSave)} deux nuits de suite.` : 'Tu peux te protéger toi-même.', gens, touche: (p) => g.send({ type: 'save', pid: p }) };
+      }
+      return { titre: 'Le village dort…', sous: 'Attends le lever du jour.', gens };
+    }
+    if (v.phase === 'hunter') {
+      return v.hunter === me ? { titre: 'Tu es mort… Emporte quelqu\'un avec toi !', gens, touche: (p) => g.send({ type: 'shoot', pid: p }) }
+        : { titre: `Le chasseur ${nm(v.hunter)} choisit qui il emporte…`, gens };
+    }
+    const n = voixDe(v.votes);
+    viser(v.votes[me], (p) => (n[p] ? `${n[p]} voix` : ''), (p) => p === me);
+    const ont = `${Object.keys(v.votes).length}/${v.players.filter((p) => v.alive[p]).length} ont voté`;
+    return { titre: 'Qui éliminer ?', sous: alive ? `Touche celui que tu soupçonnes. ${ont}.` : ont, gens, touche: alive ? (p) => g.send({ type: 'vote', pid: p }) : null };
   }
 
   function update(r, v) {
-    if (v.gid !== lastGid) { shown = false; lastGid = v.gid; chatTf.clear(); wolfTf.clear(); }
-    const me = g.me;
-    const alive = v.alive[me];
+    el.dataset.m = modeDe(r);
+    if (v.gid !== lastGid) { lastGid = v.gid; role.ferme(); chatTf.clear(); wolfTf.clear(); bar = null; }
+    const me = g.me, alive = !!v.alive[me], fin = v.phase === 'end', nuit = v.phase === 'night';
     const key = `${v.gid}:${v.phase}:${v.day}`;
-    tp.set(v.phase === 'end' ? 0 : v.deadline);
-    const parts = [h('div', { class: 'row' },
-      h('span', { class: 'pill' }, v.phase === 'night' ? `🌙 Nuit ${v.day}` : v.phase === 'end' ? '🏁 Fin' : `☀️ Jour ${v.day}`),
-      h('div', { class: 'grow' }), tp.el)];
-    const droite = [];
-
-    // Carte du rôle (touche pour voir / cacher)
+    if (key !== lastKey) role.ferme(); // nouvelle étape : le rôle se recache tout seul
+    temps.set(fin ? 0 : v.deadline, v.total);
+    quand.textContent = nuit ? 'Nuit' : fin ? 'Fin, jour' : 'Jour';
+    no.textContent = v.day;
     const Ro = v.myRole ? ROLES[v.myRole] : null;
-    if (Ro && v.phase !== 'end') {
-      parts.push(h('button', {
-        class: 'role-card loup-secret' + (shown ? '' : ' hidden-role'), style: shown ? { '--g1': Ro.colors[0], '--g2': Ro.colors[1], width: '100%', padding: '16px' } : { width: '100%', padding: '16px' }, // caché : couleur neutre (sinon elle trahit le rôle)
-        onclick: () => { shown = !shown; sfx.pop(); update(r, v); },
-      }, shown ? [h('div', { class: 'emo', style: { fontSize: '54px' } }, Ro.emoji), h('h2', null, Ro.name), h('p', { class: 'small' }, Ro.desc),
-        v.myRole === 'loup' && v.wolves.length > 1 ? h('p', null, h('b', null, `Ta meute : ${v.wolves.filter((p) => p !== me).map(nm).join(', ')}`)) : null,
-        h('p', { class: 'small' }, 'Touche pour cacher')] : [h('b', null, '🂠 Ton rôle secret'), h('span', { class: 'small' }, 'Touche pour le voir (cache ton écran !)')]));
-    } else if (!Ro) parts.push(h('p', { class: 'center muted' }, '👀 Tu regardes la partie.'));
-    if (Ro && !alive && v.phase !== 'end') parts.push(h('div', { class: 'conn-banner' }, '✝ Tu es mort : tu peux lire, mais plus écrire ni voter.'));
+    if (Ro) role.set({ role: Ro, plus: v.myRole === 'loup' && v.wolves.length > 1 ? `Ta meute : ${v.wolves.filter((p) => p !== me).map(nm).join(', ')}` : '' });
 
-    // Dernières nouvelles
-    if (v.news.length && v.phase !== 'night') parts.push(h('div', { class: 'panel col' }, v.news.map((ev) => h('b', null, newsOf(ev, me)))));
+    const sc = scene(r, v, me, alive);
+    vil.maj({ nuit: nuit || (fin && v.winner === 'loups'), titre: sc.titre, sous: sc.sous || '', gens: sc.gens }, sc.touche ? (p) => { sc.touche(p); sfx.pop(); buzz(15); } : null);
 
-    if (v.phase === 'night') {
-      if (alive && v.myRole === 'loup') {
-        const targets = v.players.filter((p) => v.alive[p] && !v.wolves.includes(p));
-        const voters = (p) => Object.entries(v.wolfVotes).filter(([, t]) => t === p).map(([w]) => (w === me ? 'toi' : nm(w)));
-        parts.push(h('div', { class: 'panel col' }, h('h3', null, '🐺 Choisis la victime avec ta meute'),
-          pickList(targets, (p) => g.send({ type: 'bite', pid: p }), { sel: v.wolfVotes[me], count: (p) => voters(p).join(', ') })),
-        v.wolves.length > 1 ? h('div', { class: 'col' }, h('div', { class: 'section-title' }, '🤫 Entre loups'), wolfLog, wolfTf.form) : null);
-        fillChat(wolfLog, v.wolfChat, me);
-      } else if (alive && v.myRole === 'voyante') {
-        parts.push(h('div', { class: 'panel col' }, h('h3', null, '🔮 Qui veux-tu espionner ?'),
-          v.seerDone ? h('p', null, 'C\'est fait. Rendors-toi…') : pickList(v.players.filter((p) => v.alive[p] && p !== me), (p) => g.send({ type: 'see', pid: p }))));
-      } else if (alive && v.myRole === 'docteur') {
-        parts.push(h('div', { class: 'panel col' }, h('h3', null, '🩺 Qui protèges-tu cette nuit ?'),
-          v.lastSave ? h('p', { class: 'muted small' }, `Pas ${v.lastSave === me ? 'toi' : nm(v.lastSave)} deux nuits de suite.`) : null,
-          pickList(v.players.filter((p) => v.alive[p]), (p) => g.send({ type: 'save', pid: p }), { sel: v.save, disabled: (p) => p === v.lastSave })));
-      } else {
-        parts.push(h('div', { class: 'big-center', style: { padding: '12px 0' } }, h('div', { class: 'hero-emo' }, '🌙'), h('h2', null, 'Le village dort…'), h('p', { class: 'muted' }, 'Attends le lever du jour.')));
-      }
-    } else if (v.phase === 'day' || v.phase === 'hunter') {
-      parts.push(h('div', { class: 'section-title' }, '💬 Le village discute'), chatLog, alive ? chatTf.form : null);
-      // Les nouvelles du moment sont déjà en haut : pas besoin de les répéter dans la discussion.
-      const fresh = new Set(v.news.map((ev) => JSON.stringify(ev)));
-      fillChat(chatLog, v.chat.filter((m) => !m.sys || !fresh.has(JSON.stringify(m.sys))), me);
-      if (v.phase === 'hunter') {
-        droite.push(h('div', { class: 'panel col' }, v.hunter === me
-          ? [h('h3', null, '🏹 Tu es mort… Emporte quelqu\'un avec toi !'), pickList(v.players.filter((p) => v.alive[p]), (p) => g.send({ type: 'shoot', pid: p }))]
-          : h('h3', null, `🏹 Le chasseur ${nm(v.hunter)} choisit qui il emporte…`)));
-      } else {
-        const nAlive = v.players.filter((p) => v.alive[p]).length;
-        const voters = (p) => Object.entries(v.votes).filter(([, t]) => t === p).map(([x]) => (x === me ? 'toi' : nm(x)));
-        droite.push(h('div', { class: 'panel col' }, h('h3', null, '🗳️ Qui éliminer ?'),
-          alive ? pickList(v.players.filter((p) => v.alive[p] && p !== me), (p) => g.send({ type: 'vote', pid: p }), { sel: v.votes[me], count: (p) => voters(p).join(', ') })
-            : h('div', { class: 'col small' }, Object.entries(v.votes).map(([x, t]) => h('div', null, `${nm(x)} → ${nm(t)}`))),
-          h('p', { class: 'status-line' }, `${Object.keys(v.votes).length}/${nAlive} votes`)));
-      }
-    } else if (v.phase === 'end') {
-      parts.push(h('div', { class: 'role-card', style: { '--g1': v.winner === 'loups' ? '#7a0c2e' : '#2f7d32', '--g2': v.winner === 'loups' ? '#2b0a3d' : '#1b4d3e' } },
-        h('div', { class: 'emo' }, v.winner === 'loups' ? '🐺' : '🎉'),
-        h('h2', null, v.winner === 'loups' ? 'Les loups ont gagné !' : 'Le village a gagné !'),
-        h('p', null, v.winner === 'loups' ? 'Ils sont aussi nombreux que les villageois.' : 'Il ne reste plus aucun loup.')),
-      h('div', { class: 'section-title' }, '💬 La discussion'), chatLog);
-      fillChat(chatLog, v.chat, me);
+    const nk = key + JSON.stringify(v.news);
+    if (nk !== newsCle) { newsCle = nk; news.replaceChildren(...v.news.map((ev) => h('b', null, newsOf(ev, me)))); }
+    const gauche = [
+      Ro && !fin ? role.el : !Ro ? h('p', { class: 'jn-note' }, 'Tu regardes la partie.') : null,
+      Ro && !alive && !fin ? mort : null, v.news.length && !nuit ? news : null, vil.el];
+    const droite = [];
+    if (nuit && alive && v.myRole === 'loup' && v.wolves.length > 1) {
+      fillChat(wolfLog, v.wolfChat, me);
+      patchChildren(meute, [meute.firstChild || h('h3', null, 'Entre loups'), wolfLog, wolfTf.form]);
+      droite.push(meute);
     }
-
-    if (v.seen && v.seen.length) droite.push(h('div', { class: 'panel col' }, h('h3', null, '🔮 Tes visions'),
-      v.seen.map((x) => h('div', { class: 'small' }, `Nuit ${x.day} : ${nm(x.pid)} est ${R(x.role)}`))));
-
-    // Tous les joueurs (rôles des morts révélés, tous à la fin)
-    droite.push(h('div', { class: 'scoreboard' }, v.players.map((p) => {
-      const rr = v.roles[p] ? ROLES[v.roles[p]] : null;
-      return h('div', { class: 'score-row', style: { opacity: v.alive[p] ? 1 : 0.5 } },
-        h('span', null, rr ? rr.emoji : '❔'), h('span', { class: 'n' }, (p === me ? 'Toi' : nm(p)) + (v.alive[p] ? '' : ' ✝')),
-        h('span', { class: 'muted small' }, rr ? rr.name : ''));
-    })));
-    if (v.phase === 'end') droite.push(g.hostBar());
-    else if (g.isHost) droite.push(h('button', { class: 'btn btn-ghost btn-sm', onclick: () => g.send({ type: 'skip' }) }, '⏭ Passer à l\'étape suivante'));
+    if (!nuit) {
+      // Les nouvelles du moment sont déjà en haut : pas besoin de les répéter dans la discussion.
+      const fresh = new Set(fin ? [] : v.news.map((ev) => JSON.stringify(ev)));
+      fillChat(chatLog, v.chat.filter((m) => !m.sys || !fresh.has(JSON.stringify(m.sys))), me);
+      patchChildren(discute, [discute.firstChild || h('h3', null, 'Le village discute'), chatLog, alive && !fin ? chatTf.form : null]);
+      droite.push(discute);
+    }
+    if (v.phase === 'day' && Object.keys(v.votes).length) {
+      votes.replaceChildren(h('h3', null, 'Les votes'), h('div', { class: 'jn-votes' }, Object.entries(v.votes).map(([x, t]) => h('span', null, `${nm(x)} → ${nm(t)}`))));
+      droite.push(votes);
+    }
+    if (v.seen && v.seen.length) {
+      visions.replaceChildren(h('h3', null, 'Tes visions'), ...v.seen.map((x) => h('p', null, `Nuit ${x.day} : ${nm(x.pid)} est ${R(x.role)}`)));
+      droite.push(visions);
+    }
+    if (fin) droite.push(bar ||= g.hostBar());
+    else if (g.isHost) droite.push(passer);
 
     if (key !== lastKey) {
-      if (v.phase === 'night') { sfx.swoosh(); if (alive && ['loup', 'voyante', 'docteur'].includes(v.myRole)) buzz([40, 30, 80]); }
+      if (nuit) { sfx.swoosh(); if (alive && ['loup', 'voyante', 'docteur'].includes(v.myRole)) buzz([40, 30, 80]); }
       if (v.phase === 'day') { sfx.go(); buzz(30); }
-      if (v.phase === 'end') sfx.fanfare();
+      if (fin) sfx.fanfare();
       lastKey = key;
     }
     const lm = v.chat.length ? v.chat[v.chat.length - 1].id : 0;
     if (lm > lastMsg && lastMsg && v.phase === 'day') sfx.tick();
     lastMsg = lm;
-    patchChildren(main, [deux.el]);
-    deux.patch(parts, droite);
+    if (!el.isConnected) root.replaceChildren(el);
+    deux.patch(gauche, droite);
   }
 
-  return { update, destroy() { tp.stop(); } };
+  return { update, destroy() { temps.stop(); vil.destroy(); } };
 }
