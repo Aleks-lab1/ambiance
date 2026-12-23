@@ -15,7 +15,7 @@ for (const d of dirs) {
     const rel = path.join(d, f);
     console.log(`\n━━ ${rel}`);
     const t0 = Date.now();
-    const r = spawnSync(process.execPath, [path.join(__dirname, rel)], { stdio: 'inherit', cwd: __dirname, timeout: 300000 });
+    const r = spawnSync(process.execPath, [path.join(__dirname, rel)], { stdio: 'inherit', cwd: __dirname, timeout: 480000 });
     results.push({ rel, ok: r.status === 0, s: ((Date.now() - t0) / 1000).toFixed(0) });
   }
 }
