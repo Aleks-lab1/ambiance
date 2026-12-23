@@ -3,6 +3,7 @@
 const { mp } = require('../lib/mp.cjs');
 const { tvSim } = require('../lib/tv-sim.cjs');
 const { open } = require('../lib/pw-helper.cjs');
+const { defauts } = require('../lib/lisible.cjs');
 const { check, wait: W, run } = require('../lib/check.cjs');
 
 const regles = () => (async () => {
@@ -107,7 +108,7 @@ run(async () => {
   await t.page.evaluate(() => { window.__opt = document.querySelector('#v-D .quiz-opt'); });
   await rep('A', true); await rep('B', true); await rep('C', false); await W(150);
   check(await t.page.evaluate(() => window.__opt.isConnected), 'les boutons restent les mêmes quand un autre répond');
-  check(await t.at('D').locator('.qr-puce.fait').count() === 3 && /enregistrée/.test(await t.txt('A')), 'qui a répondu, réponse enregistrée');
+  check(await t.at('D').locator('.jn-rang .jn-tete.fait').count() === 3 && /3\/4 ont répondu/.test(await t.txt('A')), 'qui a répondu, réponse enregistrée');
   check(!(await t.at('A').getByRole('button', { name: /suivante|Révéler/ }).count()), 'le chef ne peut pas couper la question');
   await rep('D', false); await W(300);
   check(/Tu restes debout/.test(await t.txt('A')) && /Chloé et David tombent/.test(await t.txt('A')), 'A reste debout', await t.txt('A'));
@@ -130,7 +131,7 @@ run(async () => {
   for (const [w, he] of [[320, 568], [1280, 600]]) {
     const p = await mp('/js/online/royal.js', 'royalOnline', { rounds: 1, vies: 1 }, 5, { viewport: { width: w, height: he } });
     await p.page.addStyleTag({ content: '#app > div { display: block !important; padding: 0 !important; } #v-A, #v-B, #v-D, #v-E { display: none !important; }' });
-    const larg = async (nom) => { await W(400); const m = await p.page.evaluate(() => [document.documentElement.scrollWidth, document.querySelector('#v-C').scrollHeight]); check(m[0] <= w + 1 && (w < 900 || m[1] <= he - 60), `${w} px (${nom}) : rien ne dépasse`, m); if (process.env.SHOTS) await p.page.screenshot({ path: `out/royal-${w}-${nom}.png` }); };
+    const larg = async (nom) => { await W(400); const m = await p.page.evaluate(() => [document.documentElement.scrollWidth, document.querySelector('#v-C').scrollHeight]); check(m[0] <= w + 1 && (w < 900 || m[1] <= he - 60), `${w} px (${nom}) : rien ne dépasse`, m); if (w < 900) { const d = await p.page.evaluate(defauts, ['#v-C .jn', [47, 212, 182]]); check(!d.length, `${w} px (${nom}) : tout se lit`, d); } if (process.env.SHOTS) await p.page.screenshot({ path: `out/royal-${w}-${nom}.png` }); };
     await larg('annonce');
     await p.page.evaluate(() => { const H = window.__h; H.G.action(H.room, H.s, 'A', { type: 'next' }); H.push(); });
     await larg('question');

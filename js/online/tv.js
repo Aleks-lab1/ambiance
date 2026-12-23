@@ -110,6 +110,7 @@ export function createTvUi(root, g) {
     stage.replaceChildren();
     stage.className = 'tv-stage tv-' + m;
     tv.classList.toggle('salon', m === 'lobby'); // le salon : couleurs de l'accueil, la pièce prend tout l'écran
+    tv.classList.toggle('neuf', m === 'special' && !!(onlineGame(type) || {}).neuf); // jeu refait au style de l'accueil (module.neuf)
     return true;
   }
 
@@ -260,6 +261,7 @@ export function createTvUi(root, g) {
       if (!r.game || !mod) renderLobby();
       else if (r.game.special && mod.tvMount) {
         if (setMode('special', mod.id) || !gameView) {
+          tv.dataset.m = r.tvHost ? 'tv' : 'online';
           const [c1, c2] = gameColors(mod.id, mod.colors || ['#ff4d8d', '#7c5cff']);
           stage.style.setProperty('--g1', c1); stage.style.setProperty('--g2', c2);
           if (mod.frame) demarrerReglage(); // avant le montage : les dessins lisent leur résolution tout de suite

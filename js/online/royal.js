@@ -4,15 +4,15 @@
 // Pensé pour les vieilles télés et les mauvaises connexions : rien en temps réel, un seul petit message par joueur et
 // par question, la vitesse ne compte pas, et une réponse partie à temps mais arrivée en retard (RETARD) est acceptée.
 import { h, uid, seg, setText } from '../ui.js';
-import { gameColors } from '../themes.js';
 import { themeGrid } from '../common.js';
-import { TV_PID, tvTimer, tvStage, tvSay, tvTurn, timerPill, endScreen, cote, addScore, oups, playerOf } from './kit.js';
+import { monde, modeDe, rangTetes, figures } from '../partie.js';
+import { cardFor } from '../race-vue.js';
+import { TV_PID, tvTimer, tvStage, tvSay, tvTurn, endScreen, cote, addScore, oups, playerOf } from './kit.js';
 import { creerPerso } from '../perso.js';
 import { sfx, buzz } from '../sfx.js';
 import { questionSource, quizThemes, themeChoice, themesOf } from '../race-core.js';
 import QUIZ from '../data/quiz.js';
 
-const COULEURS = ['#5e35d6', '#e0407f'];
 const INTRO = 5000, REVELE = 7500, BILAN = 10000; // durée de chaque étape sans question (ms)
 const RETARD = 1500; // après la fin du chrono, les réponses encore en route sont acceptées (ms)
 const MAX_Q = 15; // au-delà, les survivants se partagent la manche
@@ -89,12 +89,11 @@ function remplir(zone, cle, faire) {
   zone.dataset.k = cle;
   zone.replaceChildren(...[faire()].flat().filter(Boolean));
 }
-const style = () => { const [a, b] = gameColors('royal', COULEURS); return { '--g1': a, '--g2': b }; };
 const MISE = (n) => `Mise sur un survivant : s'il gagne la manche, tu marques ${pluriel(valeurMise(n), 'point')}.`;
 
 export const royalOnline = {
   id: 'royal', name: 'Quiz Royal', short: 'Une erreur et tu tombes : le dernier debout gagne', emoji: '👑', minPlayers: 2,
-  tele: true,
+  tele: true, neuf: true, // style de l'accueil dans la partie (js/partie.js), aussi à la télé (.tv.neuf)
   defaults: { rounds: 3, vies: 1, time: 15, themes: [] },
 
   settingsForm: (st, set) => h('div', { class: 'col' },
@@ -143,7 +142,7 @@ export const royalOnline = {
 
   view(room, s, pid) {
     return {
-      gid: s.gid, phase: s.phase, manche: s.manche, manches: s.st.rounds, i: s.i, viesMax: s.st.vies, deadline: s.deadline, until: s.until,
+      gid: s.gid, phase: s.phase, manche: s.manche, manches: s.st.rounds, i: s.i, viesMax: s.st.vies, time: s.st.time, deadline: s.deadline, until: s.until,
       vies: s.vies, paris: s.paris, q: s.phase === 'q' || s.phase === 'reveal' ? s.q.pub : null,
       repondu: s.phase === 'q' ? Object.keys(s.answers) : [],
       mine: s.answers[pid] != null ? s.answers[pid] : null,
@@ -151,104 +150,117 @@ export const royalOnline = {
     };
   },
 
-  // ---------- Téléphone ----------
+  // ---------- Téléphone (même papier que le Quiz) ----------
   mount(root, g) {
-    const infos = h('span', { class: 'pill' }), score = h('span', { class: 'pill' }), timer = timerPill(g);
-    const head = h('div', { class: 'row qr-head' }, infos, h('div', { class: 'grow' }), score, timer.el);
+    const manche = h('span', { class: 'jn-no' }), vies = h('span', { class: 'qr-vies' }), score = h('span', { class: 'pill' });
+    const head = h('div', { class: 'row jn-tete-partie' }, manche, vies, h('div', { class: 'grow' }), score);
+    const jauge = h('i'), secondes = h('span', { class: 'timer-num' }); // une barre qui se vide, les secondes en gros
+    const temps = h('div', { class: 'jn-temps' }, h('span', { class: 'jn-jauge' }, jauge), secondes);
     const carte = h('div'), reponses = h('div', { class: 'col' });
-    const etat = h('div', { class: 'slot' }), mise = h('div', { class: 'slot' }), places = h('div', { class: 'qr-puces' }), chef = h('div', { class: 'col host-dock' });
-    const deux = cote([carte, reponses], [etat, mise, places, chef]);
-    root.append(head, deux.el);
-    let avant = null;
+    const etat = h('div', { class: 'slot' }), mise = h('div', { class: 'slot' }), chef = h('div', { class: 'col host-dock' });
+    const rang = rangTetes(), figs = figures({ tete: true }), status = h('p', { class: 'status-line' }); // têtes de ceux qui sont debout
+    rang.el.append(status);
+    const deux = cote([carte, reponses], [etat, mise, rang.el, chef]);
+    const el = monde('online', head, temps, deux.el);
+    root.append(el);
+    let v = null, avant = null, tic = null;
 
-    const bandeau = (ton, titre, texte) => h('div', { class: 'qr-etat ' + ton }, h('b', null, titre), texte ? h('span', null, texte) : null);
-    function monEtat(v) { // ce qui vient de m'arriver, à la révélation
-      const r = v.res, moi = g.me;
-      const reste = Object.values(v.vies).filter((n) => n > 0).length;
-      const suite = r.tombes.length ? `${liste(r.tombes.map(g.nameOf))} ${r.tombes.length > 1 ? 'tombent' : 'tombe'}. ` : '';
-      const debout = `Encore ${reste} debout.`;
-      if (r.sauves) return bandeau('sauf', '🍀 Personne n\'a trouvé', 'Tout le monde est sauvé !');
-      if (r.justes.includes(moi)) return bandeau('ok', '✅ Tu restes debout !', suite + debout);
-      if (r.touches.includes(moi)) return bandeau('ko', '💔 Raté !', `Il te reste ${pluriel(v.vies[moi], 'vie')}. ${debout}`);
-      if (r.tombes.includes(moi)) return bandeau('ko', '👻 Tu tombes !', r.fini ? null : 'Te voilà fantôme : tu peux encore marquer des points.');
-      return bandeau('', `👻 ${debout}`, r.tombes.length ? suite : 'Personne ne tombe.');
+    const iv = setInterval(compte, 200);
+    function compte() {
+      if (!v || v.phase !== 'q') return;
+      const left = Math.max(0, v.deadline - g.now()), sec = Math.ceil(left / 1000), low = sec <= 5;
+      jauge.style.transform = `scaleX(${Math.min(1, left / (v.time * 1000))})`;
+      secondes.textContent = String(sec);
+      temps.classList.toggle('low', low);
+      if (low && sec > 0 && sec !== tic) { tic = sec; if (v.vies[g.me] > 0 && v.mine == null) sfx.tick(); }
     }
-    function choixMise(v) {
-      const debout = Object.keys(v.vies).filter((p) => v.vies[p] > 0);
-      return h('div', { class: 'panel qr-mise' }, h('h3', null, '👻 Qui sera le dernier debout ?'), h('p', { class: 'muted small' }, MISE(debout.length)),
-        h('div', { class: 'qr-choix' }, debout.map((p) => h('button', { class: 'btn btn-soft', onclick: () => { g.send({ type: 'pari', sur: p }); sfx.pop(); buzz(15); } }, g.nameOf(p)))));
+    const bandeau = (titre, texte, ok) => h('div', { class: 'answer-reveal' + (ok ? ' ok' : '') }, h('strong', null, titre), texte ? h('span', null, texte) : null);
+    function monEtat() { // ce qui vient de m'arriver, à la révélation
+      const r = v.res, moi = g.me;
+      const debout = `Encore ${Object.values(v.vies).filter((n) => n > 0).length} debout.`;
+      const chute = r.tombes.length ? `${liste(r.tombes.map(g.nameOf))} ${r.tombes.length > 1 ? 'tombent' : 'tombe'}. ` : '';
+      if (r.sauves) return bandeau('Personne n\'a trouvé', 'Tout le monde est sauvé !', true);
+      if (r.justes.includes(moi)) return bandeau('Tu restes debout !', chute + debout, true);
+      if (r.touches.includes(moi)) return bandeau('💔 Raté…', `Il te reste ${pluriel(v.vies[moi], 'vie')}. ${debout}`);
+      if (r.tombes.includes(moi)) return bandeau('👻 Tu tombes !', r.fini ? null : 'Te voilà fantôme : tu peux encore marquer des points.');
+      return bandeau(debout, chute || 'Personne ne tombe.');
+    }
+    function choixMise(room) {
+      const debout = room.players.filter((p) => v.vies[p.pid] > 0);
+      return h('div', { class: 'jn-carte qr-mise' }, h('h3', null, '👻 Qui sera le dernier debout ?'), h('p', null, MISE(debout.length)),
+        h('div', { class: 'qr-choix' }, debout.map((p) => h('button', { class: 'btn', onclick: () => { g.send({ type: 'pari', sur: p.pid }); sfx.pop(); buzz(15); } }, figs.fig(p), h('span', null, p.name)))));
     }
 
     return {
-      update(room, v) {
+      update(room, vue) {
+        v = vue;
+        el.dataset.m = modeDe(room);
         const moi = playerOf(room, g.me), etape = [v.gid, v.manche, v.i, v.phase].join(':');
         const neuf = etape !== avant; avant = etape;
-        if (v.phase === 'end') {
-          timer.set(0); head.classList.add('hidden'); deux.seul(true);
-          remplir(carte, etape, () => []); remplir(etat, etape, () => []); remplir(mise, etape, () => []); remplir(places, etape, () => []); remplir(chef, etape, () => []);
+        const fini = v.phase === 'end';
+        head.classList.toggle('hidden', fini); deux.seul(fini);
+        temps.classList.toggle('hidden', v.phase !== 'q'); rang.el.classList.toggle('hidden', v.phase !== 'q');
+        if (fini) {
+          for (const z of [carte, etat, mise, chef]) remplir(z, etape, () => []);
           remplir(reponses, etape, () => endScreen(room, g));
           return;
         }
-        head.classList.remove('hidden'); deux.seul(false);
-        const enVie = v.vies[g.me] > 0, debout = Object.keys(v.vies).filter((p) => v.vies[p] > 0), pari = v.paris[g.me];
-        setText(infos, `👑 Manche ${v.manche}/${v.manches}` + (enVie && v.viesMax > 1 ? ' · ' + coeurs(v.vies[g.me]) : ''));
+        const enVie = v.vies[g.me] > 0, debout = room.players.filter((p) => v.vies[p.pid] > 0), pari = v.paris[g.me];
+        remplir(manche, v.manche + '/' + v.manches, () => ['Manche ', h('b', null, String(v.manche)), '/' + v.manches]);
+        setText(vies, enVie && v.viesMax > 1 ? coeurs(v.vies[g.me]) : '');
         setText(score, '🏆 ' + (moi ? moi.score : 0));
-        timer.set(v.phase === 'q' ? v.deadline : 0);
+        compte();
 
-        remplir(carte, [v.gid, v.manche, v.i, v.phase === 'intro' || v.phase === 'fin' ? v.phase : 'q'].join(':'), () => {
+        remplir(carte, [v.gid, v.manche, v.i, v.phase === 'intro' || v.phase === 'fin' ? v.phase + enVie : 'q'].join(':'), () => {
+          const annonce = (titre, texte) => h('div', { class: 'qcard anim qr-carte' }, h('div', { class: 'hero-emo' }, '👑'), h('div', { class: 'big' }, titre), texte ? h('p', null, texte) : null);
           if (v.phase === 'intro') {
-            return h('div', { class: 'qcard anim qr-carte', style: style() }, h('div', { class: 'hero-emo' }, '👑'), h('div', { class: 'big' }, `Manche ${v.manche}`),
-              h('p', null, enVie ? `${pluriel(debout.length, 'joueur')} debout. ${v.viesMax > 1 ? `Tu as ${v.viesMax} vies` : 'Une erreur et tu tombes'} : reste le dernier !` : 'La manche commence sans toi : tu pourras miser sur un survivant.'));
+            return annonce(`Manche ${v.manche}`, enVie ? `${pluriel(debout.length, 'joueur')} debout. ${v.viesMax > 1 ? `Tu as ${v.viesMax} vies` : 'Une erreur et tu tombes'} : reste le dernier !` : 'La manche commence sans toi : tu pourras miser sur un survivant.');
           }
           if (v.phase === 'fin') {
             const b = v.bilan, gagne = b.gagnants.includes(g.me), monPari = b.paris.find((p) => p.pid === g.me);
-            const titre = !b.gagnants.length ? 'Plus personne debout' : gagne ? (b.gagnants.length > 1 ? 'Vous restez debout !' : 'Tu es le dernier debout !') : `${liste(b.gagnants.map(g.nameOf))} ${b.gagnants.length > 1 ? 'restent' : 'reste'} debout`;
-            return h('div', { class: 'qcard anim qr-carte', style: style() }, h('div', { class: 'hero-emo' }, '👑'), h('div', { class: 'big' }, titre),
-              gagne ? h('p', null, `+${pluriel(b.pts, 'point')}`) : monPari ? h('p', null, `👻 Bien misé : +${pluriel(monPari.pts, 'point')}`) : null);
+            return annonce(!b.gagnants.length ? 'Plus personne debout' : gagne ? (b.gagnants.length > 1 ? 'Vous restez debout !' : 'Tu es le dernier debout !') : `${liste(b.gagnants.map(g.nameOf))} ${b.gagnants.length > 1 ? 'restent' : 'reste'} debout`,
+              gagne ? `+${pluriel(b.pts, 'point')}` : monPari ? `Bien misé : +${pluriel(monPari.pts, 'point')}` : null);
           }
-          return h('div', { class: 'qcard anim qr-carte', style: style() }, h('span', { class: 'badge lvl' }, v.q.theme), h('div', { class: 'big qr-q' }, v.q.q));
+          return cardFor('quiz', v.q);
         });
 
         // Réponses : refaites seulement si ma réponse, ma mise ou l'étape change.
         remplir(reponses, [etape, v.mine, enVie, v.phase === 'q' && !enVie ? !!pari + ':' + debout.length : ''].join('|'), () => {
           if (!v.q) return [];
-          if (v.phase === 'q' && !enVie && !pari) return choixMise(v);
+          if (v.phase === 'q' && !enVie && !pari) return choixMise(room);
           const r = v.res;
-          return [
-            h('div', { class: 'quiz-opts' + (r ? ' fini' : '') }, v.q.opts.map((o, i) => h('button', {
-              class: 'quiz-opt' + (v.mine === i ? ' on' : '') + (r ? (i === r.bon ? ' good' : v.mine === i ? ' bad' : ' dim') : v.mine != null && v.mine !== i ? ' dim' : ''),
-              disabled: !!r || !enVie || v.mine != null,
-              onclick: () => { g.send({ type: 'answer', v: i }); sfx.pop(); buzz(15); },
-            }, h('b', null, 'ABCD'[i]), o))),
-            !r && v.mine != null ? h('p', { class: 'muted small center' }, 'Réponse enregistrée 🔒') : null,
-          ];
+          return h('div', { class: 'quiz-opts' + (r ? ' fini' : '') }, v.q.opts.map((o, i) => h('button', {
+            class: 'quiz-opt' + (v.mine === i ? ' on' : '') + (r ? (i === r.bon ? ' good' : v.mine === i ? ' bad' : ' dim') : v.mine != null && v.mine !== i ? ' dim' : ''),
+            disabled: !!r || !enVie || v.mine != null, 'data-k': i,
+            onclick: () => { g.send({ type: 'answer', v: i }); sfx.pop(); buzz(15); },
+          }, h('b', null, 'ABCD'[i]), o)));
         });
-        remplir(etat, etape, () => (v.res ? monEtat(v) : []));
+        remplir(etat, etape, () => (v.res ? monEtat() : []));
         remplir(mise, [v.phase, v.manche, enVie, pari ? pari.sur : '', v.phase === 'reveal' && !v.res.fini ? debout.length : ''].join('|'), () => {
           if (enVie || !v.q) return [];
-          if (pari) return h('div', { class: 'qr-etat' }, h('b', null, `👻 Tu mises sur ${g.nameOf(pari.sur)}`), h('span', null, `+${pluriel(pari.pts, 'point')} si c'est le dernier debout.`));
-          return v.phase === 'reveal' && !v.res.fini ? choixMise(v) : [];
+          if (pari) return bandeau(`👻 Tu mises sur ${g.nameOf(pari.sur)}`, `+${pluriel(pari.pts, 'point')} si c'est le dernier debout.`);
+          return v.phase === 'reveal' && !v.res.fini ? choixMise(room) : [];
         });
-        // Qui est encore debout (et a répondu) : visible aussi sans télé.
-        remplir(places, JSON.stringify([v.phase, v.vies, v.repondu, room.players.map((p) => [p.name, p.on])]), () => (v.q ? room.players.map((p) => {
-          const n = v.vies[p.pid] > 0 ? v.vies[p.pid] : 0;
-          return h('span', { class: 'qr-puce' + (n ? '' : ' mort') + (v.repondu.includes(p.pid) ? ' fait' : ''), style: p.on ? null : { opacity: '.5' } },
-            (n ? '' : '👻 ') + p.name + (n && v.viesMax > 1 ? ' ' + n : ''), n && v.viesMax > 1 ? '❤️' : null);
-        }) : []));
+        if (v.phase === 'q') {
+          rang.set({ players: debout }, v.repondu);
+          const fantomes = room.players.length - debout.length;
+          setText(status, `${v.repondu.length}/${debout.filter((p) => p.on).length} ont répondu` + (fantomes ? ` · 👻 ${fantomes}` : ''));
+        }
         remplir(chef, etape + g.isHost, () => (g.isHost ? [
           v.phase === 'q' ? null : h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => g.send({ type: 'next' }) },
             v.phase === 'intro' ? 'Première question →' : v.phase === 'fin' ? (v.manche >= v.manches ? '🏆 Voir le classement' : 'Manche suivante →') : v.res.fini ? 'Voir qui gagne →' : 'Question suivante →'),
-          h('button', { class: 'btn btn-ghost btn-sm', onclick: () => g.send({ type: 'stop' }) }, '🏁 Terminer la partie'),
+          h('button', { class: 'btn btn-ghost btn-sm', 'aria-label': 'Terminer la partie', onclick: () => g.send({ type: 'stop' }) }, 'Terminer'),
         ] : []));
 
         if (neuf) {
+          tic = null;
           if (v.phase === 'q') sfx.go();
           else if (v.phase === 'reveal') {
             if (v.res.justes.includes(g.me)) { sfx.ok(); buzz(40); } else if (v.res.tombes.includes(g.me)) { sfx.boom(); buzz([60, 40, 120]); } else if (v.res.touches.includes(g.me)) { sfx.bad(); buzz(80); }
           } else if (v.phase === 'fin' && v.bilan.gagnants.includes(g.me)) { sfx.fanfare(); buzz([40, 30, 80]); }
         }
       },
-      destroy() { timer.stop(); },
+      destroy() { clearInterval(iv); rang.destroy(); figs.destroy(); },
     };
   },
 
@@ -312,7 +324,7 @@ export const royalOnline = {
         peindre(room, v);
         remplir(carte, [v.gid, v.manche, v.i, v.q ? 'q' : v.phase].join(':'), () => {
           if (v.phase === 'intro') {
-            return h('div', { class: 'tv-card', style: style() }, h('div', { class: 'kicker' }, `${pluriel(debout, 'joueur')} debout`), h('div', { class: 'q' }, `👑 Manche ${v.manche}`),
+            return h('div', { class: 'tv-card' }, h('div', { class: 'kicker' }, `${pluriel(debout, 'joueur')} debout`), h('div', { class: 'q' }, `👑 Manche ${v.manche}`),
               h('div', { class: 'qr-regle' }, v.viesMax > 1 ? `${v.viesMax} vies chacun : le dernier debout gagne !` : 'Une erreur et tu tombes : le dernier debout gagne !'));
           }
           if (v.phase === 'fin') {
@@ -321,9 +333,9 @@ export const royalOnline = {
             if (b.gagnants.length === 1) return [h('div', { class: 'qr-gagnant' }, tvTurn('👑', g.nameOf(b.gagnants[0]), `remporte la manche ${v.manche} : +${pluriel(b.pts, 'point')}`, playerOf(room, b.gagnants[0]))), paris];
             return [h('h1', { class: 'center' }, b.gagnants.length ? `👑 ${liste(b.gagnants.map(g.nameOf))} se partagent la manche !` : 'Plus personne debout'), paris];
           }
-          return h('div', { class: 'tv-card', style: style() }, h('div', { class: 'kicker' }, v.q.theme), h('div', { class: 'q' }, v.q.q));
+          return h('div', { class: 'tv-card' }, h('div', { class: 'kicker' }, v.q.theme), h('div', { class: 'q' }, v.q.q));
         });
-        remplir(choix, v.q ? [v.gid, v.manche, v.i].join(':') : '', () => (v.q ? h('div', { class: 'tv-opts' }, v.q.opts.map((o, i) => h('div', { class: 'tv-opt c' + i }, h('b', null, 'ABCD'[i]), h('span', { class: 't' }, o), h('span', { class: 'who' })))) : []));
+        remplir(choix, v.q ? [v.gid, v.manche, v.i].join(':') : '', () => (v.q ? h('div', { class: 'tv-opts' }, v.q.opts.map((o, i) => h('div', { class: 'tv-opt c' + i, 'data-k': i }, h('b', null, 'ABCD'[i]), h('span', { class: 't' }, o), h('span', { class: 'who' })))) : []));
         choix.querySelectorAll('.tv-opt').forEach((el, i) => {
           const r = v.res;
           el.classList.toggle('good', !!r && i === r.bon);

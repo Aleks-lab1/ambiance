@@ -134,7 +134,7 @@ run(async () => {
     }
     return out;
   });
-  check(res.special.length >= 54, `${res.special.length} jeux avec un écran télé spécial`, res.special);
+  check(res.special.length >= 55, `${res.special.length} jeux avec un écran télé spécial`, res.special);
   check(!res.generic.length, `les ${res.n - res.special.length} autres n'envoient à la télé que « partie finie ou non »`, res.generic);
   check(!res.bad.length, `aucun secret envoyé à la télé (${res.steps} situations vérifiées sur ${res.n} jeux)`, res.bad);
   check(!errors.length, 'aucune erreur JS', errors);

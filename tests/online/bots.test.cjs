@@ -72,7 +72,8 @@ async function salon(role) {
     await t.page.evaluate(() => { window.__actes = 0; });
     // Le Loup-garou à voix haute se mène à la main : rien à attendre des bots.
     if (id === 'loup') continue;
-    const bouge = await t.page.waitForFunction(() => window.__actes > 0, null, { timeout: 16000 }).then(() => true, () => false);
+    // 60 s : dans le Bon Mot, un bot peut sécher (15 % du temps) et laisser exploser la bombe avant que le suivant joue.
+    const bouge = await t.page.waitForFunction(() => window.__actes > 0, null, { timeout: 60000 }).then(() => true, () => false);
     if (!bouge) { muets.push(id); continue; }
     const change = await t.page.waitForFunction(([av, f]) => av !== (0, eval)('(' + f + ')')(), [avant, etat.toString()], { timeout: 6000 }).then(() => true, () => false);
     if (!change) immobiles.push(id);
