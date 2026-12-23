@@ -74,6 +74,8 @@ export const SCENES = {
   memory: [memtiles(204, 96, 106, -6, { c: Y })],
   yams: [i('perspective-dice-six-faces-five', 104, 84, 70, -18, { c: B }), M('rolling-dices', R, 6), i('dice-six-faces-three', 272, 144, 48, -14, { c: Y })],
   // Le buzzer du jeu télé.
+  // Une couronne de roi au-dessus de la mêlée et un joueur éliminé, devenu fantôme.
+  royal: [i('queen-crown', 214, 80, 118, 8, { c: Y }), i('ghost', 128, 92, 74, -8, { c: C })],
   quiz: [i('light-bulb', 112, 60, 56, -14, { c: Y }), buzzer(212, 98, 122, 0, { c: Y })],
   // Le micro de scène et la couronne du gagnant.
   telephone: [i('rotary-phone', 196, 90, 122, -6, { c: R }), i('pencil', 258, 128, 64, 28, { c: Y })],

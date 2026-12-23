@@ -72,6 +72,113 @@ async function loupMeneur() {
   await sansErreur(t, 'meneur');
 }
 
+/** Pictionary : la feuille, les cases du mot, les joueurs et leurs propositions. */
+const TRAIT = [{ k: 's', id: 1, c: '#e53935', w: 14, p: [200, 400] }, { k: 'a', id: 1, p: [260, 200, 420, 120, 600, 220] }];
+async function pictionary() {
+  for (const role of ['dessine', 'devine']) {
+    const t = await mp('/js/online/dessin.js', 'default', { hints: false }, 4);
+    if (role === 'devine') await t.page.evaluate(() => { const s = window.__h.s; s.drawer = 'B'; window.__h.push(); });
+    await seul(t);
+    const A = t.at('A'), d = role === 'dessine' ? 'A' : 'B', devin = role === 'dessine' ? 'B' : 'C';
+    await lisible(t, `Pictionary, ${role} : le choix du mot`);
+    check(await A.locator('.choices .btn').count() === (role === 'dessine' ? 3 : 0), 'seul celui qui dessine voit les 3 mots');
+    if (role === 'dessine') await A.locator('.choices .btn').first().click(); else await act(t, d, { type: 'choose', i: 0 });
+    await t.page.evaluate(() => { window.__h.s.word = 'chat-huant'; window.__h.push(); });
+    await act(t, d, { type: 'op', op: TRAIT[0] }); await act(t, d, { type: 'op', op: TRAIT[1] });
+    await W(300);
+    if (role === 'devine') {
+      check(await A.locator('.pi-cases-mot i').count() === 10 && await A.locator('.pi-cases-mot i.signe').count() === 1 && !(await A.innerHTML()).includes('huant'), 'une case par lettre, le mot n\'est pas dans la page');
+      check(await enVue(t, '#v-A .chat-form .btn'), 'la réponse est sous la feuille, en vue');
+    } else check(await A.locator('.tools').isVisible() && !(await A.locator('.chat-form').isVisible()), 'il a ses crayons');
+    await act(t, devin, { type: 'guess', text: 'un hibou' }); await W(150);
+    await t.page.evaluate(() => { for (const e of document.querySelectorAll('#v-A .pi-bulles .m, #v-A .pi-j')) e.dataset.garde = '1'; });
+    const n = await A.locator('.pi-bulles [data-garde]').count();
+    await act(t, 'D', { type: 'guess', text: 'chat huant' }); await act(t, 'D', { type: 'guess', text: 'Chat-huant' }); await W(400);
+    check(await A.locator('.pi-bulles [data-garde]').count() === n && await A.locator('.pi-j[data-garde]').count() === 4, 'bulles et joueurs gardés d\'une mise à jour à l\'autre');
+    check(await A.locator('.pi-j.ok[data-pid="D"]').count() === 1, 'celui qui a trouvé passe au vert');
+    await lisible(t, `Pictionary, ${role}`);
+    await t.page.evaluate(() => { window.__h.s.deadline = 0; }); await W(700);
+    check(/Chat-huant/i.test(await A.locator('.pi-mot-la').innerText()) && /David a trouvé/.test(await A.locator('.word-banner').innerText()), 'à la fin du tour : le mot sur la feuille, qui a trouvé');
+    await lisible(t, 'Pictionary, le mot');
+    await sansErreur(t, 'Pictionary');
+  }
+}
+
+/** Téléphone dessiné : écrire, dessiner, attendre, deviner, la chaîne, la fin. */
+async function telephone() {
+  const t = await mp('/js/online/telephone.js', 'default', { defis: 'toujours' }, 3);
+  await seul(t);
+  const A = t.at('A'), tous = async (r, c) => { for (const p of ['B', 'C', 'A']) await act(t, p, { type: 'submit', round: r, content: c }); await W(400); };
+  await lisible(t, 'Téléphone, écrire');
+  check(await enVue(t, '#v-A .host-dock .btn-primary'), '« Envoyer » en vue');
+  await A.locator('input.input').fill('Un chat'); await A.getByRole('button', { name: 'Envoyer', exact: true }).click(); await W(1300);
+  check(await A.locator('.tel-env.got').count() === 1 && await A.locator('.tel-chip .jn-tete').count() === 3, 'la phrase part dans l\'enveloppe, on voit qui a fini');
+  await lisible(t, 'Téléphone, l\'attente');
+  await tous(0, 'Un chat qui fait du ski sur une très grande montagne');
+  await lisible(t, 'Téléphone, dessiner');
+  await tous(1, [{ k: 's', id: 1, c: '#e53935', w: 14, p: [200, 400, 260, 200, 420, 120] }]); await W(1500);
+  await lisible(t, 'Téléphone, deviner');
+  await tous(2, 'Une anticonstitutionnellement grande saucisse');
+  await act(t, 'A', { type: 'step' }); await W(1500);
+  check(await A.locator('.tel-step.droite').count() === 1 && await enVue(t, '#v-A .tel-foot .btn-primary'), 'la chaîne se raconte à gauche puis à droite, le bouton du chef en vue');
+  check(await A.locator('.tel-step').last().evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.top < document.querySelector('#v-A .tel-foot').getBoundingClientRect().top; }), 'la nouvelle étape n\'est pas cachée par les boutons');
+  await act(t, 'A', { type: 'step' }); await W(1800);
+  await lisible(t, 'Téléphone, la chaîne');
+  for (let i = 0; i < 7; i++) await act(t, 'A', { type: 'step' });
+  await W(600);
+  await A.getByRole('button', { name: 'Voir les étapes' }).first().click(); await W(300);
+  await lisible(t, 'Téléphone, la fin');
+  await sansErreur(t, 'Téléphone dessiné');
+}
+
+async function dessinsTele() {
+  const tv = await tvSim(), s = () => tv.get(() => window.__tv.s);
+  const cadre = () => tv.page.evaluate(() => ['.tv-draw .board-wrap', '.pi-tv-cote', '.tel-tv-play .sus', '.tel-tv-end > :first-child'].every((q) => { const e = document.querySelector(q); if (!e || !e.checkVisibility()) return true; const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth; }));
+  for (const n of [3, 6]) {
+    await tv.load('/js/online/dessin.js', 'default', { hints: false }, n); await W(400);
+    const d = (await s()).drawer, autres = 'ABCDEF'.slice(0, n).split('').filter((p) => p !== d);
+    check(await tv.fits() && await cadre(), `Pictionary, télé, ${n} joueurs : tout tient`);
+    await tv.act(d, { type: 'choose', i: 0 }); await tv.get(() => { window.__tv.s.word = 'chat-huant'; }); for (const op of TRAIT) await tv.act(d, { type: 'op', op });
+    for (const p of autres) await tv.act(p, { type: 'guess', text: 'une réponse assez longue pour prendre deux lignes ' + p });
+    await W(400);
+    check(await tv.fits() && await cadre() && await tv.page.locator('.pi-cases-mot i').count() > 1 && !(await tv.page.locator('.tv').innerHTML()).includes('huant'), 'les propositions en bulles, le mot reste caché', [await tv.fits(), await cadre()]);
+    await tv.act(autres[0], { type: 'guess', text: (await s()).word }); await tv.get(() => { window.__tv.s.deadline = 0; }); await W(700);
+    check(await tv.page.locator('.pi-mot-la').isVisible() && await tv.fits(), 'le mot sur la feuille');
+    await tv.load('/js/online/telephone.js', 'default', { defis: 'toujours' }, n); await W(400);
+    await tv.act('A', { type: 'submit', round: 0, content: 'Un chat' }); await W(600);
+    check(await tv.page.locator('.tel-tv-play .sus-j').count() === n && await tv.page.locator('.sus-tampon:not(:empty)').count() === 1 && !(await tv.page.locator('.tv-side').first().isVisible()) && await tv.fits() && await cadre(), `Téléphone dessiné, télé, ${n} joueurs : tout le monde debout, « Fini ! », pas de classement`);
+    const { order, R } = await s();
+    for (let r = 0; r < R; r++) for (const p of order) await tv.act(p, { type: 'submit', round: r, content: r % 2 ? [{ k: 's', id: 1, c: '#e53935', w: 14, p: [200, 400, 260, 200] }] : 'Un hippopotame qui mange une glace' });
+    await tv.act('A', { type: 'step' }); await W(1500);
+    check(await tv.fits(), 'une étape de la chaîne tient');
+    for (let i = 0; i < R * n; i++) await tv.act('A', { type: 'step' });
+    await W(500);
+    check(await tv.fits() && await cadre() && await tv.page.locator('.tel-tv-end').evaluate((e) => e.scrollHeight <= e.clientHeight + 1), 'la fin : toutes les chaînes tiennent');
+  }
+  check(!tv.errors.length && !(await tv.state()).log.length, 'dessins à la télé : aucune erreur', [tv.errors, (await tv.state()).log]);
+  await tv.browser.close();
+}
+
+async function dessinLocal() {
+  const o = await open('#/dessin', { viewport: { width: 320, height: 568 } }), page = o.page;
+  await page.evaluate(() => localStorage.setItem('ambiance:players', JSON.stringify(['Alice', 'Bob', 'Chloé'])));
+  await page.reload(); await page.locator('.ap-pied .btn').click(); await page.waitForSelector('.jn');
+  const lis = async (nom) => { const d = await page.evaluate(defauts, ['.jn', CORAIL]); check(!d.length, `Pictionary, un seul téléphone, ${nom} : tout se lit`, d); };
+  await lis('passe le téléphone');
+  await page.getByRole('button', { name: 'Voir mes mots' }).click(); await lis('les mots');
+  const mot = await page.locator('.pi-grands .btn').first().innerText();
+  await page.locator('.pi-grands .btn').first().click(); await W(300);
+  check(!(await page.locator('.jn').innerText()).includes(mot), 'le mot est caché pendant qu\'on dessine'); await lis('dessiner');
+  const b = await page.locator('canvas.board').boundingBox();
+  await page.mouse.move(b.x + 50, b.y + 50); await page.mouse.down(); await page.mouse.move(b.x + 150, b.y + 90, { steps: 4 }); await page.mouse.up();
+  await page.getByRole('button', { name: 'Trouvé !' }).click(); await page.locator('.modal .plist-sel button', { hasText: 'Bob' }).click(); await W(500);
+  check(/Bob et Alice gagnent 1 point/.test(await page.locator('.jn').innerText()) && await page.locator('.pi-image').count() === 1, 'le dessin, le mot et les points'); await lis('le résultat');
+  await page.getByRole('button', { name: /Suivant/ }).click(); await W(200);
+  check(/Bob/.test(await page.locator('.jn-passe h2').innerText()), 'au suivant');
+  check(!o.errors.length, 'aucune erreur', o.errors);
+  await o.browser.close();
+}
+
 /** Le Bon Mot : la bombe est au-dessus de celui qui joue et saute chez le suivant. */
 async function bombe() {
   const t = await mp('/js/online/bonmot.js', 'default', { len: 1, pos: 'start', time: 15 }, 4);
@@ -206,6 +313,7 @@ run(async () => {
   await tv.browser.close();
 
   await Promise.all([loup(), loupMeneur(), bombe(), loupLocal(), teles()]);
+  await Promise.all([pictionary(), telephone(), dessinsTele(), dessinLocal()]);
 
   console.log('Sur un seul téléphone');
   const o = await open('#/quiz', { viewport: { width: 320, height: 568 } }), page = o.page;

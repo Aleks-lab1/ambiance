@@ -135,11 +135,7 @@ body.tv-mode .screen > .conn-banner { position: fixed; top: 12px; left: 50%; tra
 /* Je dessine, tu devines */
 .tv-draw { display: grid; grid-template-columns: minmax(0, 1fr) minmax(10em, 15em); gap: 1em; min-height: 0; flex: 1; }
 .tv-draw .board-wrap { width: auto; height: 100%; max-height: 100%; max-width: 100%; margin: 0 auto; aspect-ratio: 4 / 3; align-self: center; }
-.tv-draw .overlay-card { font-size: 1.3em; }
-.tv-draw .chat { max-height: none; min-height: 0; font-size: 1.05em; }
-.tv-draw .chat .m { font-size: 1em; }
 .tv-word { text-align: center; font-size: 2.1em; font-weight: 900; letter-spacing: .02em; }
-.tv-word .word-mask { font-size: 1em; letter-spacing: .3em; }
 /* Punchlines, Dico bluff, Qui a écrit ça ? */
 .tv-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(14em, 1fr)); gap: .8em; }
 .tv-option { background: #fff; color: #1d1440; border-radius: 1em; padding: .8em 1em; font-size: 1.35em; font-weight: 800; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: .35em; animation: pop .45s ease backwards; }
@@ -427,6 +423,26 @@ body.tv-mode #toasts { top: auto; bottom: 24px; font-size: clamp(15px, 1.2vw, 26
 .tv .vil .sus-j:last-child::after { height: 4.6em; }
 .tv .vil .sus { grid-template-columns: repeat(var(--col-tv), minmax(0, 1fr)); }
 /* Undercover : la rangée de suspects en grand. */
+/* Pictionary à la télé : la feuille en grand, à droite celui qui dessine et les propositions qui montent. */
+.pi-tv-bar { gap: 1.2em; min-height: 5em; } .tv.neuf .pi-tv-bar .tv-word { flex: 1; font-weight: 700; font-size: 2.3em; line-height: 1.1; } .pi-tv-bar .pi-cases-mot i { width: min(1.2em, calc(50vw / var(--n))); }
+.tv.neuf .pi-tv { grid-template-columns: minmax(0, 1fr) minmax(12em, 17em); } .tv.neuf .tv-draw .board-wrap { border-radius: 1.4em; box-shadow: 0 .5em 0 rgba(38, 17, 79, .2); }
+.pi-tv-cote { display: flex; flex-direction: column; gap: .8em; min-height: 0; } .pi-tv-qui { flex: none; display: flex; align-items: flex-end; gap: .7em; font-size: 1.2em; line-height: 1.15; } .pi-tv-qui .pi-vedette { height: 26vh; } .pi-tv-qui > div { padding-bottom: .7em; min-width: 0; } .pi-tv-qui b { display: block; font-size: 1.6em; overflow-wrap: anywhere; }
+.pi-tv-cote .pi-bulles { flex: 1 1 0; min-height: 0; max-height: none; justify-content: flex-end; gap: .45em; padding: 0; overflow: hidden; background: none; }
+.tv .pi-bulles .m { font-size: 1.2em; padding: .35em .8em; border-radius: .3em 1.1em 1.1em 1.1em; } .tv .pi-bulles .m b { color: inherit; } .tv .pi-bulles .m .jn-tete { display: inline-block; width: 1.8em; height: 1.8em; margin: -.1em .4em -.1em -.4em; vertical-align: middle; }
+.tv .pi-bulles .m.sys { color: #26114f; font-style: normal; }
+.tv .pi-attente { align-items: center; flex-direction: column; justify-content: center; text-align: center; padding: 1em; } .tv .pi-attente h3 { font-size: 2.5em; } .tv .pi-attente p { font-size: 1.4em; line-height: 1.3; }
+.tv .pi-mot-la { bottom: 1.4em; padding: .7em 2em .9em; border-radius: 1.2em; } .tv .pi-mot-la small { font-size: 1.2em; } .tv .pi-mot-la .reveal-word { font-size: 3em; }
+/* Un jeu sans points (module.sansScore) : tout l'écran pour la partie. */
+.tv.sans-score .tv-main { grid-template-columns: minmax(0, 1fr); } .tv.sans-score .tv-main > .tv-side { display: none; }
+/* Téléphone dessiné à la télé : tout le monde debout pendant qu'on écrit ou dessine, puis la chaîne en grand. */
+.tv .tel-tv-play { justify-content: flex-start; align-items: stretch; gap: 1.2em; } .tel-tv-haut { display: flex; align-items: center; justify-content: space-between; gap: 1.5em; } .tel-tv-sub { font-size: 1.4em; }
+.tel-tv-haut .tv-say { text-align: left; }
+.tv .tel-tv-play .sus { flex: 1; min-height: 0; align-content: stretch; grid-template-columns: repeat(var(--col-tv), minmax(0, 1fr)); border-radius: 1.8em; } .tv .tel-tv-play .sus-j { --p: 34vh; justify-content: flex-end; padding: 1em .3em 1.4em; } .tv .tel-tv-play .sus:is([data-n="9"], [data-n="10"], [data-n="11"], [data-n="12"], [data-n="13"], [data-n="14"], [data-n="15"], [data-n="16"]) .sus-j { --p: 17vh; padding: .5em .3em .6em; }
+.tv .tel-tv-play .sus-nom { font-size: 1.3em; } .tv .tel-tv-play .sus-tampon { font-size: 1.5em; padding: .15em .5em; }
+.tel-tv-title { display: flex; align-items: center; justify-content: center; gap: .45em; text-align: center; font-size: 1.8em; font-weight: 700; }
+.tv .tel-text { border-radius: 1em; box-shadow: 0 .25em 0 rgba(38, 17, 79, .18); } .tv .tel-tete { background: #fff; } .tv .tel-tv-box .tel-who { font-size: 1.15em; } .tv .tel-tv-box .board-wrap { border-radius: 1.2em; box-shadow: 0 .45em 0 rgba(38, 17, 79, .2); } .tv .tel-tv-box.prev { opacity: 1; } .tv .tel-tv-arrow { opacity: 1; }
+.tel-tv-trail-item { display: inline-flex; align-items: center; gap: .35em; padding: .15em .8em .15em .2em; border-radius: 99px; background: #fff; } .tel-tv-trail-item .tel-tete { background: #f0ebfa !important; } .tel-tv-trail-q { width: 1.7em; height: 1.7em; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .55); }
+.tel-tv-recap { display: flex; flex-direction: column; align-items: center; gap: .5em; padding: .8em .9em; border-radius: 1.4em; background: #fff; } .tv .tel-tv-recap .tel-trail { flex-wrap: wrap; overflow: visible; } .tv .tel-tv-recaps { grid-template-columns: repeat(auto-fit, minmax(23em, 1fr)); font-size: .92em; } .tv .tel-tv-recap .tel-perso { height: 3.1em; width: 1.2em; } .tv .tel-tv-recap .tel-node { min-width: 2.6em; } .tv .tel-tv-recap .tel-node-role { display: none; } .tv .tel-tv-recap .tel-trail { gap: .25em; } .tv .tel-tv-recap .tel-trail-arr { padding-bottom: 1.1em; } .tv .tel-tv-end { justify-content: flex-start; } .tv .tel-tv-end p { font-size: 1.3em; } .tv .tel-recap-quote { font-size: 1em; }
 .tv-us-dit { display: grid; gap: .2em; } .tv.neuf .tv-us-dit .tv-say { font-size: 2.6em; } .tv.neuf .tv-us-dit .tv-status { font-size: 1.4em; color: inherit; }
 .tv .sus { grid-template-columns: repeat(var(--col-tv), minmax(0, 11em)); flex: none; border-radius: 1.6em; box-shadow: 0 .4em 0 rgba(38, 17, 79, .18); }
 .tv .sus .sus-j { --p: 34vh; padding: 3.4em .3em .7em; background-size: auto; }
@@ -784,3 +800,39 @@ html.lite .al-bord.n2 { animation: none; }
   .tv-end-corps .titre-tete { width: 2.1em; height: 2.1em; }
   .tv-end-corps .titres, .tv-end-corps .titres[data-n] { grid-template-columns: repeat(auto-fit, minmax(7.2em, 1fr)); width: min(100%, 42em); font-size: .85em; gap: .5em; }
 }
+
+/* Quiz Royal (js/online/royal.js) : l'arène, un jeton par joueur. Seulement transform et opacity : léger pour une vieille télé. */
+.qr-regle { margin-top: .4em; font-size: 1.35em; font-weight: 700; }
+.qr-arene { padding-bottom: 1em; display: flex; flex-wrap: wrap; justify-content: center; gap: .55em; }
+.qr-j { position: relative; display: grid; justify-items: center; gap: .15em; width: 6em; padding: .45em .3em .4em; border-radius: 1em; background: #fff; color: #26114f; border: .16em solid transparent; }
+.qr-j b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.05em; line-height: 1.2; }
+.qr-tete { position: relative; width: 2.7em; height: 2.7em; border-radius: 50%; overflow: hidden; background: #efe9fb; }
+.qr-tete .perso { display: block; width: 100%; height: 100%; }
+.qr-fantome { position: absolute; inset: 0; display: none; place-items: center; font-size: 1.8em; color: #6b5d99; }
+.qr-vies { font-size: .8em; line-height: 1; color: #e0283f; }
+.qr-vies:empty, .qr-mises:empty { display: none; }
+.qr-mises { position: absolute; top: -.45em; right: -.35em; padding: .15em .5em; border-radius: 99px; background: #26114f; color: #fff; font-size: .85em; font-weight: 800; }
+.qr-j.fait { background: #0b6b51; color: #fff; } .qr-j.fait .qr-vies { color: #fff; }
+.qr-j.touche { border-color: #b3261b; }
+.qr-j.mort { background: #ffffff80; transform: translateY(.35em) rotate(-3deg); animation: qr-tombe .6s ease-out; }
+.qr-j.mort .perso { display: none; }
+.qr-j.mort .qr-fantome { display: grid; }
+.qr-j.parti { opacity: .5; }
+.tv-stage > .qr-tv { gap: .7em; font-size: min(1em, 2.1vh); } /* tout suit la hauteur : tient aussi sur une télé en 960 × 540 */
+.qr-tv .tv-bar { min-height: 4.4em; } /* la place du chrono reste prise : rien ne bouge à la révélation */
+.tv.neuf .qr-tv .tv-card { padding: 1.5em 1.6em .9em; } .tv.neuf .qr-tv .tv-card .q { font-size: 2.3em; }
+.tv.neuf .qr-tv .tv-opt { font-size: 1.5em; }
+.qr-tv .tv-opt.good { transform: none; } /* agrandie, elle dépassait à droite */
+.tv.neuf .qr-tv .tv-opt .who { font-size: .8em; }
+.qr-tv .tv-say { min-height: 1.15em; align-self: center; }
+.qr-tv .tv-card:has(.qr-regle) { padding: 1.6em; }
+/* Plus de 8 joueurs : 2 rangées de 8, le prénom à côté de la tête. */
+.qr-arene[data-n="plein"] { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: .4em; }
+.qr-arene[data-n="plein"] .qr-j { width: auto; min-width: 0; grid-template-columns: auto minmax(0, 1fr); justify-items: start; align-items: center; gap: 0 .35em; padding: .15em .3em; border-radius: .7em; font-size: .85em; }
+.qr-arene[data-n="plein"] .qr-tete { grid-row: 1 / span 2; width: 2.2em; height: 2.2em; }
+.qr-arene[data-n="plein"] .qr-fantome { font-size: 1.5em; }
+.qr-arene[data-n="plein"] .qr-j.mort { transform: none; animation: none; }
+.qr-gagnant { display: flex; justify-content: center; font-size: 1.5em; }
+@keyframes qr-tombe { 0% { transform: translateY(-1.1em); } 55% { transform: translateY(.45em) rotate(-4deg); } 100% { transform: translateY(.35em) rotate(-3deg); } }
+@media (prefers-reduced-motion: reduce) { .qr-j.mort { animation: none; } }
+html.lite .qr-j.mort { animation: none; }

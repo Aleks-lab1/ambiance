@@ -12,7 +12,8 @@ import { sfx, buzz } from '../sfx.js';
 import { makeDeck } from '../store.js';
 import { themeGrid } from '../common.js';
 import { creerPerso } from '../perso.js';
-import { TV_PID, tvTimer, tvWho, tvSay, drawNew } from './kit.js';
+import { monde, modeDe, figures, suspects, barreTemps } from '../partie.js';
+import { TV_PID, tvTimer, tvSay, drawNew } from './kit.js';
 import { THEMES, ideasOf } from '../data/telephone.js';
 
 const GRACE_MS = 4000;
@@ -132,6 +133,7 @@ function startRound(room, s, api) {
   s.kind = kindOf(s.round);
   s.defi = s.kind === 'draw' ? pickDefi(s) : null;
   const sec = s.kind === 'draw' ? (s.defi && s.defi.id === 'eclair' ? ECLAIR_S : s.st.drawTime) : s.st.writeTime;
+  s.sec = sec;
   s.deadline = Date.now() + sec * 1000;
   s.done = {};
   for (const pid of s.order) sendInput(s, pid, api);
@@ -304,21 +306,22 @@ function applyDefi(board, defi) {
   if (defi.id === 'gros') { board.tool.w = 36; board.restrict({ minW: 30 }); }
 }
 
-/** Pastilles des joueurs (vert = a fini), gardées d'une mise à jour à l'autre. */
+/** Les joueurs (tête et prénom ; vert = a fini), gardés d'une mise à jour à l'autre. */
 function chipsView() {
+  const figs = figures({ tete: true });
   const el = h('div', { class: 'tel-chips' });
   const left = h('p', { class: 'tel-left muted small' });
   const chips = new Map();
   return {
     el, left,
-    chip: (pid) => chips.get(pid) || null,
-    set(v, nameOf) {
+    destroy: figs.destroy,
+    set(v, nameOf, room) {
       const done = new Set(v.doneList || []);
       for (const [pid, c] of chips) if (!v.players.includes(pid)) { c.remove(); chips.delete(pid); }
       for (const pid of v.players) {
         let c = chips.get(pid);
-        if (!c) { c = h('span', { class: 'tel-chip' }, h('i'), h('span', null, nameOf(pid))); chips.set(pid, c); el.append(c); }
-        if (c.classList.contains('done') !== done.has(pid)) { c.classList.toggle('done', done.has(pid)); if (done.has(pid)) { c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); } }
+        if (!c) { c = h('span', { class: 'tel-chip' }, figs.fig(player(room, pid) || { pid }), h('span', null, nameOf(pid))); chips.set(pid, c); el.append(c); }
+        if (c.classList.contains('done') !== done.has(pid)) { c.classList.toggle('done', done.has(pid)); if (done.has(pid)) { c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); figs.perso(pid).sauter(); } }
       }
       const rest = v.players.filter((p) => !done.has(p) && (v.online || v.players).includes(p));
       setText(left, rest.length === 0 ? 'Tout le monde a fini !' : rest.length <= 2 ? `Plus que ${rest.map(nameOf).join(' et ')}…` : `${rest.length} joueurs n'ont pas encore fini`);
@@ -367,8 +370,8 @@ function chainQuote(steps) {
   if (!texts.length) return null;
   const first = texts[0].text;
   const last = texts[texts.length - 1].text;
-  if (texts.length === 1) return h('div', { class: 'tel-recap-quote' }, `« ${first} »`);
-  return h('div', { class: 'tel-recap-quote' }, `« ${first} » → « ${last} »`);
+  if (texts.length === 1) return h('div', { class: 'tel-recap-quote' }, `«\u00a0${first}\u00a0»`);
+  return h('div', { class: 'tel-recap-quote' }, `«\u00a0${first}\u00a0» → «\u00a0${last}\u00a0»`);
 }
 
 export default {
@@ -377,6 +380,8 @@ export default {
   short: 'Écris, dessine, devine',
   emoji: '📞',
   minPlayers: 3,
+  sansScore: true, // pas de points : la télé n'affiche pas le classement
+  neuf: true, // style de l'accueil dans la partie, aussi à la télé (.tv.neuf)
   tvRelay: true, // seulement pour les réactions de la révélation (rien de privé ne passe par le relais)
   defaults: { drawTime: 80, writeTime: 40, defis: 'non', theme: 'all' },
 
@@ -458,7 +463,7 @@ export default {
     const online = s.order.filter((p) => player(room, p) && player(room, p).on);
     const inGame = s.order.includes(pid);
     const v = {
-      gid: s.gid, phase: s.phase, round: s.round, R: s.R, N: s.N, kind: s.kind, deadline: s.deadline, defi: s.phase === 'play' ? s.defi || null : null,
+      gid: s.gid, phase: s.phase, round: s.round, R: s.R, N: s.N, kind: s.kind, deadline: s.deadline, sec: s.sec || 0, defi: s.phase === 'play' ? s.defi || null : null,
       theme: themeId(s.st.theme),
       inGame, myDone: !!(s.done && s.done[pid]), players: s.order, online,
       done: s.done ? Object.keys(s.done).length : 0, total: online.length,
@@ -482,14 +487,14 @@ export default {
   mount(root, g) {
     const box = h('div', { class: 'col tel' });
     const fly = flyLayer();
-    root.append(box, fly.el);
+    const sol = monde('online', box);
+    root.append(sol, fly.el);
+    const temps = barreTemps(g);
     let v = null;
     const inputs = {};
     let builtKey = null;
     let board = null;
     let autoTimer = null;
-    let progress = null;
-    let timerEl = null;
     let submitFn = null;
     const sent = {};
     let lastTick = null;
@@ -514,22 +519,21 @@ export default {
     const endPersos = [];
 
     const iv = setInterval(() => {
-      if (!v || v.phase !== 'play' || !timerEl) return;
+      if (!v || v.phase !== 'play') return;
       const sec = Math.ceil(Math.max(0, v.deadline - g.now()) / 1000);
-      setText(timerEl, '⏱ ' + sec);
-      timerEl.classList.toggle('low', sec <= 10);
       if (sec <= 5 && sec > 0 && sec !== lastTick && submitFn) { lastTick = sec; sfx.tick(); }
     }, 250);
 
-    function head(label) {
-      timerEl = h('span', { class: 'pill timer-num', style: { fontSize: '15px' } });
-      progress = h('span', { class: 'pill' });
-      return h('div', { class: 'row' }, h('span', { class: 'pill' }, label), h('div', { class: 'grow' }), progress, timerEl);
+    // En haut : la manche et le temps qui se vide (la même barre d'une étape à l'autre).
+    const manche = h('span', { class: 'pill' });
+    temps.el.prepend(manche);
+    function head() {
+      setText(manche, `${v.round + 1}/${v.R}`);
+      temps.set(v.deadline, Math.max(v.deadline - g.now(), (v.sec || 0) * 1000));
+      return temps.el;
     }
-    function setProgress() {
-      if (progress) setText(progress, `✅ ${v.done}/${v.total}`);
-      if (chips) chips.set(v, g.nameOf);
-    }
+    function setProgress() { if (chips) chips.set(v, g.nameOf, roomRef); }
+    const oublie = () => { if (chips) { chips.destroy(); chips = null; } };
 
     function react(r) {
       const now = Date.now();
@@ -547,9 +551,8 @@ export default {
       clearTimeout(autoTimer);
       board = null;
       submitFn = null;
-      chips = null;
+      oublie();
       const kind = msg.kind;
-      const label = kind === 'write' ? '✍️ Écris' : kind === 'draw' ? '🎨 Dessine' : '🤔 Devine';
       // from : élément d'où part l'envoi (planche ou champ), pour le faire glisser vers l'écran d'attente.
       const doSend = (content, show, from) => {
         if (sent[key]) return;
@@ -578,11 +581,12 @@ export default {
             sfx.card(); buzz(8);
           },
         }, '🎲 Une idée');
-        box.replaceChildren(head(`Manche 1/${v.R}`),
-          h('div', { class: 'qcard anim', style: { '--g1': '#00b09b', '--g2': '#96c93d', minHeight: '0' } }, h('div', { class: 'kicker' }, '✍️ À toi d\'écrire'), h('div', { class: 'big', style: { fontSize: '22px' } }, 'Écris une phrase qu\'un autre joueur devra dessiner')),
-          input,
-          th ? h('p', { class: 'muted small tel-theme' }, 'Idées : ', th.emoji, ' ', th.name) : null,
-          h('div', { class: 'row' }, ideaBtn, h('button', { class: 'btn btn-primary grow', onclick: () => submitFn() }, 'Envoyer')));
+        box.replaceChildren(head(),
+          h('div', { class: 'jn-carte tel-feuille anim' },
+            h('h2', null, 'Écris une phrase'), h('p', null, 'Un autre joueur devra la dessiner.'),
+            input,
+            h('div', { class: 'tel-idees' }, ideaBtn, th ? h('span', { class: 'tel-theme' }, 'Idées : ', th.emoji, ' ', th.name) : null)),
+          h('div', { class: 'host-dock' }, h('button', { class: 'btn btn-primary', onclick: () => submitFn() }, 'Envoyer')));
         input.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitFn(); });
       } else if (kind === 'draw') {
         board = createBoard({ editable: true });
@@ -592,8 +596,8 @@ export default {
         submitFn = () => { const log = b.exportLog(); doSend(log, { kind: 'draw', log }, b.el); };
         const task = h('div', { class: 'tel-draw' });
         task.append(
-          h('div', { class: 'tel-draw-head' }, head(`${label} · ${msg.round + 1}/${v.R}`),
-            h('div', { class: 'tel-prompt' }, h('span', { class: 'muted small' }, msg.input && msg.input.missing ? 'Personne n\'a rien écrit, voici une idée :' : 'Quelqu\'un a écrit :'), h('b', null, `« ${what} »`)),
+          h('div', { class: 'tel-draw-head' }, head(),
+            h('div', { class: 'tel-prompt' }, h('span', null, msg.input && msg.input.missing ? 'Personne n\'a rien écrit, voici une idée :' : 'Quelqu\'un a écrit :'), h('b', null, `« ${what} »`)),
             defiBanner(msg.defi)),
           h('div', { class: 'board-area' }, board.el),
           createTools(board, { full: task }),
@@ -608,11 +612,12 @@ export default {
         if (msg.input && !emptyDraw(msg.input)) {
           const d = drawingEl(msg.input.content, true);
           pic = d.el;
-          if (d.board) replayBtn = h('button', { class: 'btn btn-ghost btn-sm', onclick: () => { replayInto(d.board, msg.input.content); } }, '🔁 Revoir le dessin');
-        } else pic = h('div', { class: 'panel center' }, '😶 Quelqu\'un n\'a rien dessiné… invente quelque chose !');
-        box.replaceChildren(head(`${label} · ${msg.round + 1}/${v.R}`),
-          h('p', { class: 'muted center' }, 'Qu\'est-ce que quelqu\'un a dessiné ?'), pic, replayBtn, input,
-          h('button', { class: 'btn btn-primary btn-block', onclick: () => submitFn() }, 'Envoyer'));
+          if (d.board) replayBtn = h('button', { class: 'btn btn-sm tel-revoir', onclick: () => { replayInto(d.board, msg.input.content); } }, '🔁 Revoir le dessin');
+        } else pic = h('div', { class: 'tel-vide' }, '😶 Quelqu\'un n\'a rien dessiné… invente quelque chose !');
+        box.replaceChildren(head(), h('div', { class: 'tel-devine' },
+          h('div', { class: 'tel-papier' }, pic, replayBtn),
+          h('div', { class: 'tel-reponse' }, h('h2', null, 'Qu\'est-ce que quelqu\'un a dessiné ?'), input,
+            h('button', { class: 'btn btn-primary btn-block', onclick: () => submitFn() }, 'Envoyer'))));
         input.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitFn(); });
       }
       // Envoi automatique juste avant la fin du temps.
@@ -627,19 +632,20 @@ export default {
       clearTimeout(autoTimer);
       submitFn = null;
       board = null;
+      oublie();
       chips = chipsView();
       let shown = null;
       if (mine && mine.kind === 'draw') {
         const d = drawingEl(mine.log, false);
         d.el.classList.add('tel-mine');
-        shown = h('div', { class: 'tel-mine-box' }, h('p', { class: 'muted small' }, v.defi && v.defi.id === 'aveugle' ? '🙈 Voilà ce que tu as dessiné à l\'aveugle :' : 'Ton dessin :'), d.el);
+        shown = h('div', { class: 'tel-mine-box' }, h('p', null, v.defi && v.defi.id === 'aveugle' ? '🙈 Voilà ce que tu as dessiné à l\'aveugle :' : 'Ton dessin :'), d.el);
       } else if (mine) shown = h('div', { class: 'tel-text small-text' }, `« ${mine.text} »`);
-      const hero = h('div', { class: 'hero-emo' }, '⏳');
+      const hero = h('div', { class: 'hero-emo tel-env', 'aria-hidden': 'true' }, h('i', { class: 'dos' }), h('i', { class: 'mot' }), h('i', { class: 'devant' }), h('i', { class: 'rabat' }));
       const next = v.round + 1 < v.R
-        ? h('p', { class: 'tel-next' }, '🤫 Envoyé au hasard à un autre joueur !')
-        : h('p', { class: 'tel-next' }, '🏁 Dernière manche : place à la révélation !');
-      box.replaceChildren(head(`Manche ${v.round + 1}/${v.R}`),
-        h('div', { class: 'big-center tel-wait' }, hero, h('h2', null, text), next, shown, chips.el, chips.left));
+        ? h('p', { class: 'tel-next' }, 'Envoyé au hasard à un autre joueur !')
+        : h('p', { class: 'tel-next' }, 'Dernière manche : place à la révélation !');
+      box.replaceChildren(head(),
+        h('div', { class: 'tel-wait' }, hero, h('h2', null, text), next, h('div', { class: 'jn-carte tel-attend' }, chips.left, chips.el), shown));
       setProgress();
       if (flight) { glide(flight.rect, hero); flight = null; }
     }
@@ -684,19 +690,21 @@ export default {
       if (it.kind === 'draw') return emptyDraw(it) ? `😶 ${name} n'a rien dessiné` : `🎨 ${name} a dessiné :`;
       return `${it.kind === 'write' ? '✍️' : '🤔'} ${name} ${it.kind === 'write' ? 'a écrit' : 'a cru voir'}${it.missing ? ' (au hasard)' : ''} :`;
     }
-    function stepEl(it, animate, bag = revPersos) {
+    // Une étape : la tête de son auteur, puis sa bulle ou sa feuille. À gauche puis à droite, comme une conversation.
+    function stepEl(it, animate, bag = revPersos, k = 0) {
+      const cls = 'tel-step' + (k % 2 ? ' droite' : '');
       const badge = headBadge(persoOf(roomRef, it.by));
       bag.push(badge.perso);
       if (animate) badge.perso.sauter();
       const label = h('div', { class: 'tel-who' }, badge.el, h('span', null, itemLabel(it)));
       if (it.kind === 'draw') {
-        if (emptyDraw(it)) return { el: h('div', { class: 'tel-step' }, label), finish() {} };
+        if (emptyDraw(it)) return { el: h('div', { class: cls }, label), finish() {} };
         const d = drawingEl(it.content, animate);
-        return { el: h('div', { class: 'tel-step' }, label, d.el), finish: () => d.player && d.player.finish() };
+        return { el: h('div', { class: cls }, label, d.el), finish: () => d.player && d.player.finish() };
       }
       const txt = h('div', { class: 'tel-text' });
       const tw = typeText(txt, `« ${it.content} »`, animate);
-      return { el: h('div', { class: 'tel-step' }, label, txt), finish: tw.finish };
+      return { el: h('div', { class: cls }, label, txt), finish: tw.finish };
     }
 
     function buildReveal() {
@@ -704,10 +712,10 @@ export default {
       const count = h('span', { class: 'pill' });
       const list = h('div', { class: 'tel-chain' });
       const next = h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => { for (const s of rev.steps) if (s) s.finish(); g.send({ type: 'step' }); } });
-      const status = h('p', { class: 'status-line' }, '👀 Le chef dévoile les étapes une par une…');
-      const save = h('button', { class: 'btn btn-soft btn-block hidden tel-save', onclick: () => doSave(rev.rc) }, '💾 Enregistrer la chaîne');
-      const foot = h('div', { class: 'col tel-foot' }, save, g.isHost ? next : status);
-      box.replaceChildren(h('div', { class: 'row' }, title, h('div', { class: 'grow' }), count), list, foot, reactBar());
+      const status = h('p', { class: 'status-line' }, 'Le chef dévoile les étapes une par une…');
+      const save = h('button', { class: 'btn btn-block hidden tel-save', onclick: () => doSave(rev.rc) }, '💾 Enregistrer la chaîne');
+      const foot = h('div', { class: 'tel-foot' }, reactBar(), save, g.isHost ? next : status);
+      box.replaceChildren(h('div', { class: 'row tel-chaine-tete' }, title, count), list, h('div', { class: 'grow' }), foot);
       rev = { gid: v.gid, title, count, list, next, save, rc: -1, steps: [] };
     }
 
@@ -731,7 +739,7 @@ export default {
         rev.list.classList.remove('tel-swap'); void rev.list.offsetWidth; rev.list.classList.add('tel-swap');
         const ownerBadge = headBadge(persoOf(roomRef, owner));
         revPersos.push(ownerBadge.perso);
-        rev.title.replaceChildren(ownerBadge.el, h('span', null, `📞 Chaîne de ${g.nameOf(owner)}`));
+        rev.title.replaceChildren(ownerBadge.el, h('span', null, `Chaîne de ${g.nameOf(owner)}`));
         setText(rev.count, `${rc + 1}/${v.N}`);
         sfx.card();
       }
@@ -741,7 +749,7 @@ export default {
         const it = k === rs ? item : store[rc][k];
         if (!it) continue;
         for (const s of rev.steps) if (s) s.finish();
-        const st = stepEl(it, k === rs, revPersos);
+        const st = stepEl(it, k === rs, revPersos, k);
         rev.steps[k] = st;
         store[rc][k] = it;
         rev.list.append(st.el);
@@ -782,7 +790,7 @@ export default {
               const open = bodyEl.classList.toggle('hidden');
               if (!open && !loaded) {
                 loaded = true;
-                for (const it of items) bodyEl.append(stepEl(it, false, endPersos).el);
+                items.forEach((it, k) => bodyEl.append(stepEl(it, false, endPersos, k).el));
               }
               setText(toggleBtn, open ? '👁️ Voir les étapes' : '🙈 Masquer');
             },
@@ -797,10 +805,10 @@ export default {
           bodyEl);
       });
       box.replaceChildren(
-        h('div', { class: 'big-center' }, h('div', { class: 'hero-emo' }, '🎉'), h('h2', null, 'Toutes les chaînes sont révélées !'), h('p', { class: 'muted' }, 'Alors, quelle chaîne a le plus dérapé ?')),
+        h('div', { class: 'center tel-fin' }, h('h2', null, 'Toutes les chaînes sont révélées !'), h('p', null, 'Alors, quelle chaîne a le plus dérapé ?')),
         cards.length ? h('div', { class: 'tel-recaps' }, cards) : null,
-        reactBar(),
-        g.hostBar());
+        h('div', { class: 'grow' }),
+        h('div', { class: 'tel-foot' }, reactBar(), g.hostBar()));
       builtKey = 'end';
     }
 
@@ -808,7 +816,7 @@ export default {
       if (!v) return;
       if (v.phase === 'play') {
         const key = v.gid + ':' + v.round;
-        if (!v.inGame) { if (builtKey !== 'spect') { box.replaceChildren(h('div', { class: 'big-center' }, h('div', { class: 'hero-emo' }, '👀'), h('h2', null, 'Partie en cours'), h('p', { class: 'muted' }, 'Tu pourras jouer à la prochaine partie !'))); builtKey = 'spect'; } return; }
+        if (!v.inGame) { if (builtKey !== 'spect') { oublie(); box.replaceChildren(h('div', { class: 'big-center' }, h('div', { class: 'hero-emo' }, '👀'), h('h2', null, 'Partie en cours'), h('p', null, 'Tu pourras jouer à la prochaine partie !'))); builtKey = 'spect'; } return; }
         if (sent[key] || v.myDone) { if (builtKey !== key + ':wait') { waiting('C\'est envoyé !'); builtKey = key + ':wait'; } else setProgress(); return; }
         if (builtKey === key) { setProgress(); return; }
         const msg = inputs[key];
@@ -820,6 +828,8 @@ export default {
       }
       clearTimeout(autoTimer);
       submitFn = null;
+      oublie();
+      temps.set(0);
       if (v.phase === 'reveal') renderReveal();
       else if (v.phase === 'end') renderEnd();
     }
@@ -828,6 +838,7 @@ export default {
       update(r, view) {
         roomRef = r;
         players = r.players;
+        sol.dataset.m = modeDe(r);
         if (v && view.gid !== v.gid) {
           builtKey = null; rev = null;
           destroyPersos(revPersos); destroyPersos(endPersos);
@@ -851,7 +862,7 @@ export default {
         }
       },
       destroy() {
-        clearInterval(iv); clearTimeout(autoTimer);
+        clearInterval(iv); clearTimeout(autoTimer); temps.stop(); oublie();
         destroyPersos(revPersos); destroyPersos(endPersos);
         fly.el.remove(); if (ghost) ghost.remove();
         document.documentElement.classList.remove('drawing-full');
@@ -863,23 +874,24 @@ export default {
   tvMount(root, g) {
     const say = tvSay();
     const timer = tvTimer(g);
-    const who = tvWho();
+    const mur = suspects(); // tout le monde debout ; un tampon « Fini ! » sur ceux qui ont envoyé
     const sub = h('div', { class: 'tel-tv-sub' });
     const defiBox = h('div', { class: 'tel-tv-defi' });
-    const play = h('div', { class: 'tv-fill tel-tv-play' }, sub, say.el, defiBox, timer.el, who.el);
+    const play = h('div', { class: 'tv-fill tel-tv-play' }, h('div', { class: 'tel-tv-haut' }, h('div', null, sub, say.el), timer.el), defiBox, mur.el);
     const title = h('div', { class: 'tel-tv-title' });
     const prevBox = h('div', { class: 'tel-tv-box prev' });
     const curBox = h('div', { class: 'tel-tv-box cur' });
     const trail = h('div', { class: 'tel-tv-trail' });
     const dots = h('div', { class: 'tel-tv-dots' });
-    const pair = h('div', { class: 'tel-tv-pair' }, prevBox, h('div', { class: 'tel-tv-arrow' }, '➡️'), curBox);
+    const pair = h('div', { class: 'tel-tv-pair' }, prevBox, h('div', { class: 'tel-tv-arrow', 'aria-hidden': 'true' }, icon('arrow-right')), curBox);
     const rev = h('div', { class: 'tv-fill tel-tv-rev hidden' }, title, pair, trail, dots);
     const endRecaps = h('div', { class: 'tel-tv-recaps' });
-    const end = h('div', { class: 'tv-fill tel-tv-end hidden' }, h('div', { class: 'hero-emo' }, '🎉'), h('h2', null, 'Toutes les chaînes sont révélées !'), h('p', null, 'Alors, quelle chaîne a le plus dérapé ?'), endRecaps);
+    const end = h('div', { class: 'tv-fill tel-tv-end hidden' }, h('h2', null, 'Toutes les chaînes sont révélées !'), h('p', null, 'Alors, quelle chaîne a le plus dérapé ?'), endRecaps);
     const fly = flyLayer('tv');
     root.append(play, rev, end, fly.el);
     let room = null;
     let shownDefi = null;
+    let vus = new Set();
     let chainKey = null;
     let stepKey = null;
     let items = [];
@@ -921,7 +933,10 @@ export default {
           const dk = v.defi ? v.defi.id + (v.defi.c || '') + v.round : null;
           if (dk !== shownDefi) { shownDefi = dk; defiBox.replaceChildren(...(v.defi ? [defiBanner(v.defi, true)] : [])); if (v.defi) sfx.boing(); }
           timer.set(v.deadline);
-          who.set(r, v.doneList || [], r.players.filter((p) => !(v.players || []).includes(p.pid)).map((p) => p.pid));
+          const finis = new Set(v.doneList || []);
+          mur.maj((v.players || []).map((pid) => player(r, pid)).filter(Boolean).map((p) => ({ p, tampon: finis.has(p.pid) ? 'Fini !' : '', bon: true })));
+          for (const pid of finis) if (!vus.has(pid)) { const f = mur.perso(pid); if (f) f.sauter(); }
+          vus = finis;
           return;
         }
         timer.set(0);
@@ -934,7 +949,7 @@ export default {
             const name = (r.players.find((p) => p.pid === owner) || {}).name || '?';
             const badge = headBadge(persoOf(r, owner));
             tvRevPersos.push(badge.perso);
-            title.replaceChildren(badge.el, h('span', null, `📞 Chaîne de ${name}`));
+            title.replaceChildren(badge.el, h('span', null, `Chaîne de ${name}`));
             sfx.card();
           }
           if (item) items[rs] = item;
@@ -982,6 +997,7 @@ export default {
       },
       destroy() {
         timer.stop();
+        mur.destroy();
         if (cur) cur.finish();
         destroyPersos(tvRevPersos);
         destroyPersos(tvStepPersos);

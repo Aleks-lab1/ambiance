@@ -50,7 +50,7 @@ run(async () => {
   const senderOf = (pid, r) => { const c = plan[r].indexOf(pid); return plan[r - 1][c]; };
 
   console.log('Manche 1 : écrire');
-  check(await t.at('A').locator('input.input').count() === 1 && /Manche 1\/3/.test(await t.txt('A')), 'chacun a un champ pour écrire sa phrase', await t.txt('A'));
+  check(await t.at('A').locator('input.input').count() === 1 && /1\/3 .*Écris une phrase/.test(await t.txt('A')), 'chacun a un champ pour écrire sa phrase', await t.txt('A'));
   const phrases = { A: 'Un chat qui fait du ski', B: 'Une girafe au cinéma', C: 'Un robot qui pleure' };
   check(await t.at('A').locator('.tel-theme').count() === 0, 'thème « Tout mélanger » : pas de ligne « Idées : … »');
   await t.at('A').locator('input.input').fill(phrases.A);

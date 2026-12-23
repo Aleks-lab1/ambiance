@@ -111,6 +111,7 @@ export function createTvUi(root, g) {
     stage.className = 'tv-stage tv-' + m;
     tv.classList.toggle('salon', m === 'lobby'); // le salon : couleurs de l'accueil, la pièce prend tout l'écran
     tv.classList.toggle('neuf', m === 'special' && !!(onlineGame(type) || {}).neuf); // jeu refait au style de l'accueil (module.neuf)
+    tv.classList.toggle('sans-score', m === 'special' && !!(onlineGame(type) || {}).sansScore);
     return true;
   }
 

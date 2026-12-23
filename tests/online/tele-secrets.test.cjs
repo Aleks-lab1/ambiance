@@ -58,6 +58,13 @@ run(async () => {
             if (JSON.stringify(G.tv(room, s)).includes('Phrase secrète')) out.bad.push('telephone : phrase envoyée à la télé');
             if (sent.some(([pid, m]) => !s.order.includes(pid) || (m.input && m.input.by === pid))) out.bad.push('telephone : message privé mal adressé');
           }
+          if (G.id === 'royal') {
+            G.action(room, s, 'pa', { type: 'next' }, api);
+            G.action(room, s, 'pb', { type: 'answer', v: 2 }, api);
+            check('réponse en cours');
+            const tv = G.tv(room, s);
+            if (tv.mine != null || tv.res || JSON.stringify(tv).includes('"ans"')) out.bad.push('royal : réponse envoyée à la télé');
+          }
           if (G.id === 'race-anag' || G.id === 'race-emoji') {
             G.action(room, s, 'pb', { type: 'answer', v: 'mauvaise réponse secrète' }, api);
             check('mauvaise réponse d\'un joueur');
@@ -127,7 +134,7 @@ run(async () => {
     }
     return out;
   });
-  check(res.special.length >= 53, `${res.special.length} jeux avec un écran télé spécial`, res.special);
+  check(res.special.length >= 55, `${res.special.length} jeux avec un écran télé spécial`, res.special);
   check(!res.generic.length, `les ${res.n - res.special.length} autres n'envoient à la télé que « partie finie ou non »`, res.generic);
   check(!res.bad.length, `aucun secret envoyé à la télé (${res.steps} situations vérifiées sur ${res.n} jeux)`, res.bad);
   check(!errors.length, 'aucune erreur JS', errors);
