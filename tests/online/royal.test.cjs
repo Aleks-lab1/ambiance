@@ -161,6 +161,21 @@ run(async () => {
   check(await tv.page.evaluate(() => window.__j.isConnected), 'télé : les jetons des joueurs sont gardés');
   await tv.act('A', { type: 'next' }); check(await tv.page.locator('.qr-j.mort').count() === 0, 'télé : manche 2, tout le monde se relève');
   await tv.act('A', { type: 'stop' }); await vue('fin', /Fin de la partie/);
+  // 8 joueurs (jetons les plus hauts), textes longs, 7 qui tombent : télé ordinaire et télé en 960 × 540.
+  for (const [w, hh] of [[1280, 720], [960, 540]]) {
+    const p = await tvSim({ width: w, height: hh });
+    await p.load('/js/online/royal.js', 'royalOnline', { vies: 1 }, 6);
+    await p.page.evaluate(() => {
+      const H = window.__tv;
+      for (const pid of ['y', 'z']) { H.room.players.push({ pid, name: 'Maximilien', score: 0, on: true, perso: { couleur: 'bleu' } }); H.G.onJoin(H.room, H.s, pid); }
+      H.act('A', { type: 'next' });
+      H.s.q = { pub: { q: 'Quel gouvernement a instauré les premiers congés payés en France, au mois de juin de l\'année 1936 ?', opts: ['Le gouvernement du Front populaire', 'Le Cartel des gauches de 1924', 'Le Conseil national de la Résistance', 'Le gouvernement de Vichy, en 1940'], theme: 'Histoire' }, ans: { i: 0, text: 'x' } }; H.push();
+      for (const x of Object.keys(H.s.vies)) H.act(x, { type: 'answer', v: x === 'A' ? 0 : 1 });
+    });
+    const tient = []; for (const ms of [150, 200, 600]) { await W(ms); tient.push(await p.fits()); }
+    check(tient.every(Boolean) && await p.page.locator('.qr-j.mort').count() === 7, `télé ${w} × ${hh} : 7 joueurs tombent sur des textes longs, rien ne dépasse`, tient);
+    await p.browser.close();
+  }
   // 16 joueurs, la question et les réponses les plus longues.
   await tv.load('/js/online/royal.js', 'royalOnline', { vies: 3 }, 6);
   await tv.page.evaluate(async () => {
