@@ -5,8 +5,9 @@ import { sfx, buzz } from '../sfx.js';
 import { activePids, isOn, timerPill, actBtn, patchChildren, textForm, usesWord, clueList, drawNew, TV_PID, tvTimer, tvSay, cote } from './kit.js';
 import { celebrate } from '../podium.js';
 import { matches } from '../race-core.js';
-import { silentInit, silentAction, silentTick, silentLeave, silentView, silentMount, silentTv, debateSeg } from './loupmuet.js';
+import { silentInit, silentAction, silentTick, silentLeave, silentView, silentMount, silentTv, habitant, debateSeg } from './loupmuet.js';
 import { ROLES } from '../games/loup.js';
+import { monde, modeDe, carteRole, village } from '../partie.js';
 import { ROUNDS as CH_ROUNDS } from '../games/chapeau.js';
 import CHAPEAU from '../data/chapeau.js';
 import MI from '../data/motsinterdits.js';
@@ -408,16 +409,25 @@ export const eqMime = makeTeamGame('mime');
 // LOUP-GAROU : l'hôte est le meneur, chacun reçoit son rôle en secret.
 // =====================================================================
 const NIGHT = [
-  '🌙 Tout le village s\'endort, fermez les yeux.',
-  '🔮 Voyante, réveille-toi et désigne un joueur : je te montre son rôle. Rendors-toi.',
-  '🩺 Docteur, réveille-toi et désigne le joueur que tu protèges cette nuit. Rendors-toi.',
-  '🐺 Loups-garous, réveillez-vous, mettez-vous d\'accord sur une victime. Rendormez-vous.',
-  '☀️ Le village se réveille… Annonce qui est mort cette nuit (touche son nom pour l\'éliminer).',
-  '🗳️ Débat, puis vote : le joueur éliminé est révélé. Touche son nom.',
+  'Tout le village s\'endort, fermez les yeux.',
+  'Voyante, réveille-toi et désigne un joueur : je te montre son rôle. Rendors-toi.',
+  'Docteur, réveille-toi et désigne le joueur que tu protèges cette nuit. Rendors-toi.',
+  'Loups-garous, réveillez-vous, mettez-vous d\'accord sur une victime. Rendormez-vous.',
+  'Le village se réveille… Annonce qui est mort cette nuit (touche son nom pour l\'éliminer).',
+  'Débat, puis vote : le joueur éliminé est révélé. Touche son nom.',
 ];
+
+const VICTOIRE = { village: 'Le village a gagné !', loups: 'Les loups-garous ont gagné !' };
+/** Qui a gagné, d'après une vue qui connaît les loups (meneur, ou fin) : 'village', 'loups' ou null. */
+function gagnant(v) {
+  if (!v.wolves) return null;
+  const loups = v.wolves.filter((p) => v.alive[p]).length, vivants = v.players.filter((p) => v.alive[p]).length;
+  return loups === 0 ? 'village' : loups >= vivants - loups ? 'loups' : null;
+}
 
 export const loupOnline = {
   id: 'loup', name: 'Loup-garou', short: 'Rôles secrets : démasquez les loups', emoji: '🐺', minPlayers: 5,
+  neuf: true, // style de l'accueil dans la partie, aussi à la télé (.tv.neuf)
   defaults: { wolves: 'auto', voyante: true, docteur: true, chasseur: true },
   settingsForm(st, set) {
     const chips = h('div', { class: 'chips' });
@@ -456,43 +466,23 @@ export const loupOnline = {
   // Écran télé : le script du meneur en grand (nuit sombre, jour lumineux) et le village (rôles des morts révélés).
   tv(room, s) { return this.view(room, s, TV_PID); },
   tvMount(root, g) {
-    const wrap = h('div', { class: 'tv-loup' });
-    const dayN = h('div', { class: 'day-n' });
-    const script = h('div', { class: 'script' });
-    const banner = h('div', { class: 'tv-win hidden' });
-    const village = h('div', { class: 'tv-village' });
-    wrap.append(dayN, script, banner, village);
-    root.append(wrap);
-    let lastStep = null;
-    const els = { wrap, dayN, script, banner, village, key: null }; // mode sans parler (silentTv de loupmuet.js)
+    const qui = h('div', { class: 'pill tv-meneur' });
+    const vil = village();
+    root.append(h('div', { class: 'tv-loup' }, qui, vil.el));
+    let lastStep = null, txt = null;
+    const els = { vil, key: null, meneur(t) { if (t !== txt) { txt = t; setText(qui, t); } } };
     return {
       update(r, v) {
-        if (v.silent) { silentTv(els, v, g); return; }
+        if (v.silent) { silentTv(els, r, v, g); return; } // mode sans parler (loupmuet.js)
         const day = v.step >= 4;
-        wrap.classList.toggle('day', day);
-        setText(dayN, `🎙️ Meneur : ${g.nameOf(r.host)} · ${day ? 'Jour' : 'Nuit'} ${v.day}`);
+        els.meneur(`Meneur : ${g.nameOf(r.host)} · ${day ? 'Jour' : 'Nuit'} ${v.day}`);
         const stepKey = v.gid + ':' + v.day + ':' + v.step + ':' + v.over;
-        if (stepKey !== lastStep) {
-          setText(script, v.over ? '🏁 La partie est finie\u00a0: voici tous les rôles\u00a0!' : NIGHT[v.step]);
-          script.style.animation = 'none'; void script.offsetWidth; script.style.animation = '';
-          if (lastStep) (day ? sfx.go : sfx.swoosh)();
-          lastStep = stepKey;
-        }
-        let win = null;
-        if (v.over && v.wolves) {
-          const aliveW = v.wolves.filter((p) => v.alive[p]).length;
-          const aliveAll = v.players.filter((p) => v.alive[p]).length;
-          win = aliveW === 0 ? '🎉 Le village a gagné !' : aliveW >= aliveAll - aliveW ? '🐺 Les loups-garous ont gagné !' : null;
-        }
-        banner.classList.toggle('hidden', !win);
-        setText(banner, win || '');
-        village.replaceChildren(...v.players.map((p) => {
-          const R = v.roles[p] ? ROLES[v.roles[p]] : null;
-          return h('div', { class: 'tv-villager' + (v.alive[p] ? '' : ' dead') },
-            h('span', { class: 'e' }, R ? R.emoji : (v.alive[p] ? '🙂' : '💀')), h('span', null, g.nameOf(p) + (v.alive[p] ? '' : ' ✝')), R ? h('span', { class: 'r' }, R.name) : null);
-        }));
+        if (stepKey !== lastStep) { if (lastStep) (day ? sfx.go : sfx.swoosh)(); lastStep = stepKey; }
+        const win = v.over ? gagnant(v) : null;
+        vil.maj({ nuit: v.over ? win === 'loups' : !day, titre: v.over ? VICTOIRE[win] || 'La partie est finie !' : NIGHT[v.step], sous: v.over ? 'Voici tous les rôles.' : '',
+          gens: v.players.map((p) => ({ ...habitant(r, v, p, v.over), dort: !day && !v.over })) });
       },
-      destroy() {},
+      destroy() { vil.destroy(); },
     };
   },
 
@@ -508,50 +498,57 @@ export const loupOnline = {
     };
   },
   mount(root, g) {
-    const main = h('div', { class: 'col' });
+    const main = h('div', { class: 'col grow' });
     root.append(main);
-    let shown = false, lastGid = null, mute = null, turned = false; // turned : la carte de rôle vient d'être touchée (elle se retourne)
+    let lastGid = null, mute = null, bar = null, cle = null;
+    // Meneur : le script et le village (rôles visibles, on touche pour éliminer). Joueur : sa carte de rôle et le village.
+    const role = carteRole({ surOuverture: () => sfx.card() });
+    const vil = village();
+    const no = h('b'), quand = h('span'), qui = h('span', { class: 'pill' });
+    const dit = h('div', { class: 'jn-carte jn-script' });
+    const note = h('p', { class: 'jn-note' }), dock = h('div', { class: 'host-dock' }), corps = h('div', { class: 'col grow' });
+    const el = monde('online', h('div', { class: 'row jn-no' }, h('span', null, quand, ' ', no), h('div', { class: 'grow' }), qui), corps);
     return {
       update(r, v) {
         // Mode sans parler : affichage à part (l'appli est le meneur).
         if (v.silent) { (mute ||= silentMount(main, g)).update(r, v); return; }
-        if (v.gid !== lastGid) { shown = false; lastGid = v.gid; sfx.go(); }
-        const aliveW = v.wolves ? v.wolves.filter((p) => v.alive[p]).length : null;
-        const aliveAll = v.players.filter((p) => v.alive[p]).length;
-        const winner = aliveW == null ? null : aliveW === 0 ? 'village' : aliveW >= aliveAll - aliveW ? 'loups' : null;
-        const list = h('div', { class: 'scoreboard' }, v.players.map((p) => {
-          const rr = v.roles[p] ? ROLES[v.roles[p]] : null;
-          return h('div', { class: 'score-row', style: { opacity: v.alive[p] ? 1 : 0.5 } },
-            h('span', null, rr ? rr.emoji : '❔'), h('span', { class: 'n' }, (p === g.me ? 'Toi' : g.nameOf(p)) + (v.alive[p] ? '' : ' ✝')),
-            h('span', { class: 'muted small' }, rr ? rr.name : ''),
-            v.host && !v.over ? h('button', { class: 'btn btn-sm ' + (v.alive[p] ? 'btn-bad' : 'btn-soft'), onclick: () => g.send({ type: 'kill', pid: p }) }, v.alive[p] ? '✝ Éliminer' : '↩️') : null);
-        }));
-        if (v.host) {
-          main.replaceChildren(
-            h('div', { class: 'panel col' }, h('h3', null, `🎙️ Tu es le meneur · Jour ${v.day}`), h('p', null, h('b', null, NIGHT[v.step])),
-              !v.over ? actBtn(g, 'Étape suivante du script →', 'step', 'btn-primary') : null),
-            winner ? h('div', { class: 'conn-banner' }, winner === 'village' ? '🎉 Plus aucun loup : le village a gagné !' : '🐺 Les loups sont aussi nombreux que les villageois : les loups ont gagné !') : null,
-            list,
-            !v.over ? actBtn(g, '🏁 Fin de partie : révéler tous les rôles', 'reveal') : g.hostBar());
-          return;
-        }
+        el.dataset.m = modeDe(r);
+        if (!el.isConnected) main.replaceChildren(el);
+        if (v.gid !== lastGid) { lastGid = v.gid; role.ferme(); bar = null; sfx.go(); }
+        const jour = v.step >= 4, win = gagnant(v);
+        quand.textContent = v.over ? 'Fin, jour' : jour ? 'Jour' : 'Nuit';
+        no.textContent = v.day;
+        const m = v.host ? 'Tu es le meneur' : `Meneur : ${g.nameOf(r.host)}`;
+        if (qui.textContent !== m) qui.textContent = m;
         const R = v.myRole ? ROLES[v.myRole] : null;
-        const roleCard = R ? h('button', {
-          class: 'role-card loup-secret' + (shown ? '' : ' hidden-role') + (turned ? ' reveal-in' : ''), style: shown ? { '--g1': R.colors[0], '--g2': R.colors[1], width: '100%' } : { width: '100%' }, // caché : couleur neutre (sinon elle trahit le rôle)
-          onclick: () => { shown = !shown; turned = true; sfx.card(); this.update(r, v); },
-        }, shown ? [h('div', { class: 'emo' }, R.emoji), h('h2', null, R.name), h('p', null, R.desc),
-          v.myRole === 'loup' && v.wolves.length > 1 ? h('p', null, h('b', null, `Tes complices : ${v.wolves.filter((p) => p !== g.me).map((p) => g.nameOf(p)).join(', ')}`)) : null,
-          h('p', { class: 'small' }, 'Touche pour cacher')] : [h('div', { class: 'emo' }, '🂠'), h('h2', null, 'Ton rôle secret'), h('p', null, 'Touche pour le voir… sans que les autres regardent !')]) : h('p', { class: 'center muted' }, 'Tu observes la partie.');
-        turned = false;
-        main.replaceChildren(
-          h('p', { class: 'center muted' }, `🎙️ Meneur : ${g.nameOf(r.host)} · Jour ${v.day}`),
-          v.alive[g.me] === false ? h('div', { class: 'conn-banner' }, '✝ Tu es mort… Ne dis plus rien, mais tu peux suivre la partie !') : null,
-          roleCard,
-          v.over ? h('div', { class: 'conn-banner' }, '🏁 Partie terminée : tous les rôles sont révélés !') : null,
-          list,
-          v.over ? g.hostBar() : null);
+        if (R) role.set({ role: R, plus: v.myRole === 'loup' && v.wolves.length > 1 ? `Tes complices : ${v.wolves.filter((p) => p !== g.me).map((p) => g.nameOf(p)).join(', ')}` : '' });
+        const gens = v.players.map((p) => {
+          const x = habitant(r, v, p, v.over);
+          x.dort = !jour && !v.over;
+          if (v.host) { x.fixe = false; x.dessous = v.over ? '' : ROLES[v.roles[p]].name; if (!v.over && v.roles[p] === 'loup') x.cls = 'loup'; }
+          return x;
+        });
+        vil.maj({
+          nuit: v.over ? win === 'loups' : !jour,
+          titre: v.over ? VICTOIRE[win] || 'Partie terminée' : v.host ? 'Le village' : jour ? 'Le village est réveillé' : 'Le village dort…',
+          sous: v.over ? 'Voici tous les rôles.' : v.host ? 'Touche quelqu\'un pour l\'éliminer, une tombe pour le ramener.' : jour ? 'Qui sont les loups-garous ?' : 'Ferme les yeux et écoute le meneur.', gens,
+        }, v.host && !v.over ? (p) => { g.send({ type: 'kill', pid: p }); sfx.pop(); } : null);
+        const mort = v.alive[g.me] === false;
+        setText(note, v.host ? (win === 'village' ? 'Plus aucun loup : le village a gagné !' : 'Les loups sont aussi nombreux que les villageois : ils ont gagné !')
+          : mort ? 'Tu es mort… Ne dis plus rien, mais tu peux suivre la partie !' : 'Tu observes la partie.');
+        const k = `${v.step}:${v.over}:${v.host}`;
+        if (k !== cle) {
+          cle = k;
+          dit.replaceChildren(h('small', null, 'À lire à voix haute'), h('b', null, NIGHT[v.step]));
+          dock.replaceChildren(h('button', { class: 'btn btn-primary', onclick: () => g.send({ type: 'step' }) }, 'Étape suivante →'),
+            h('button', { class: 'btn btn-ghost btn-sm', 'aria-label': 'Fin de partie : révéler tous les rôles', onclick: () => g.send({ type: 'reveal' }) }, 'Terminer'));
+        }
+        if (v.over) bar ||= g.hostBar(); else bar = null;
+        patchChildren(corps, v.host
+          ? [v.over ? null : dit, win && !v.over ? note : null, vil.el, v.over ? bar : dock]
+          : [R && !v.over ? role.el : null, !v.over && (mort || !R) ? note : null, vil.el, v.over ? bar : null]);
       },
-      destroy() { if (mute) mute.destroy(); },
+      destroy() { if (mute) mute.destroy(); vil.destroy(); },
     };
   },
 };

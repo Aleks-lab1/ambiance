@@ -150,18 +150,6 @@ body.tv-mode .screen > .conn-banner { position: fixed; top: 12px; left: 50%; tra
 .tv-option.real { outline: .2em solid var(--ok); }
 .tv-option.top { outline: .2em solid var(--warn); }
 .tv-author { text-align: center; font-size: 2.2em; font-weight: 900; animation: pop .5s ease; }
-/* Loup-garou : le script du meneur en grand, nuit / jour */
-.tv-loup { flex: 1; display: flex; flex-direction: column; gap: 1.2em; justify-content: center; border-radius: 1.5em; padding: 1.5em; transition: background 1.2s ease; background: linear-gradient(160deg, #18163d, #3b2a7a); }
-.tv-loup.day { background: linear-gradient(160deg, #ff9a3c, #ffd36b 60%, #8fd3ff); color: #2b1c00; }
-.tv-loup .script { font-size: 2.6em; font-weight: 900; text-align: center; text-wrap: balance; animation: pop .6s ease; }
-.tv-loup .day-n { text-align: center; font-size: 1.2em; font-weight: 800; opacity: .8; }
-.tv-village { display: flex; flex-wrap: wrap; gap: .7em; justify-content: center; }
-.tv-villager { display: flex; flex-direction: column; align-items: center; gap: .2em; min-width: 6.5em; padding: .6em .8em; border-radius: 1em; background: rgba(255, 255, 255, .14); font-weight: 900; font-size: 1.15em; }
-.tv-loup.day .tv-villager { background: rgba(255, 255, 255, .55); }
-.tv-villager .e { font-size: 1.8em; line-height: 1; }
-.tv-villager .r { font-size: .7em; font-weight: 800; opacity: .85; }
-.tv-villager.dead { opacity: .5; text-decoration: line-through; }
-.tv-win { text-align: center; font-size: 1.8em; font-weight: 900; background: rgba(0, 0, 0, .25); border-radius: 1em; padding: .4em .8em; align-self: center; }
 /* Écran étroit ou vertical (téléphone utilisé comme écran) : tout en colonne */
 @media (max-width: 820px), (orientation: portrait) {
   .tv { height: auto; min-height: 100dvh; overflow: visible; font-size: 15px; }
@@ -427,6 +415,17 @@ body.tv-mode #toasts { top: auto; bottom: 24px; font-size: clamp(15px, 1.2vw, 26
 .tv.neuf .tv-chip { background: rgba(255, 255, 255, .5); border-color: transparent; } .tv.neuf :is(.tv-chip.done, .tv-res.ok) { background: #0b6b51; color: #fff; } .tv.neuf .tv-res { background: #fff; }
 .tv.neuf .tv-answer { color: inherit; } .tv.neuf .tv-answer span { color: inherit; font-weight: 600; }
 .tv.neuf .podium .nm { text-shadow: none; }
+/* Loup-garou : tout l'écran est le village, la phrase dans le ciel. */
+.tv-loup { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .8em; }
+.tv-loup .tv-meneur { align-self: flex-start; font-size: 1.15em; padding: .25em .9em; }
+.tv .vil { flex: 1; min-height: 0; display: flex; flex-direction: column; border-radius: 1.8em; }
+.tv .vil-dit { flex: 1; align-content: center; gap: .4em; padding: 1em 10em 0 1.8em; } .tv .vil-dit h3 { font-size: 2.7em; } .tv .vil-dit p { font-size: 1.5em; line-height: 1.25; }
+.tv .vil-astre { top: 1.8em; right: 2em; width: 6.5em; height: 6.5em; box-shadow: 0 0 0 1em #ffc93340; } .tv .vil.nuit .vil-astre { box-shadow: inset -1.8em -.6em 0 0 #ffe9a8; }
+.tv .vil-etoile { width: .4em; height: .4em; margin-top: 1.5em; }
+.tv .vil .sus { border-radius: 0; box-shadow: none; } .tv .vil .sus .sus-j { --p: 26vh; padding: 1em .3em .5em; background-size: 100% 4.6em; background-image: linear-gradient(var(--sol), var(--sol)); }
+.tv .vil .sus:is([data-n="9"], [data-n="10"], [data-n="11"], [data-n="12"], [data-n="13"], [data-n="14"], [data-n="15"], [data-n="16"]) .sus-j { --p: 14vh; }
+.tv .vil .sus-j:last-child::after { height: 4.6em; }
+.tv .vil .sus { grid-template-columns: repeat(var(--col-tv), minmax(0, 1fr)); }
 /* Undercover : la rangée de suspects en grand. */
 .tv-us-dit { display: grid; gap: .2em; } .tv.neuf .tv-us-dit .tv-say { font-size: 2.6em; } .tv.neuf .tv-us-dit .tv-status { font-size: 1.4em; color: inherit; }
 .tv .sus { grid-template-columns: repeat(var(--col-tv), minmax(0, 11em)); flex: none; border-radius: 1.6em; box-shadow: 0 .4em 0 rgba(38, 17, 79, .18); }

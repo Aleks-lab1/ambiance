@@ -185,8 +185,8 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   bouton en vue ; ordinateur).
 
 ## Dans la partie : les jeux refaits au style de l'accueil (23 décembre 2026)
-- Étape 2, **jeu par jeu** (l'utilisateur choisit lesquels). Faits : **Quiz et Undercover** (sa réponse) ; les 5 autres jeux de rapidité ont suivi
-  (même code), et **Quiz Royal**. Les autres sont encore sur le fond du thème.
+- Étape 2, **jeu par jeu** (l'utilisateur choisit lesquels). Faits : **Quiz et Undercover**, puis **Loup-garou et Bon Mot** (ses réponses) ; les 5 autres jeux de
+  rapidité ont suivi le Quiz (même code), et **Quiz Royal**. Les autres sont encore sur le fond du thème.
 - **`js/partie.js`** : `monde(mode, ...enfants)` = `.jn[data-m]` (corail `ici`, menthe `online`, jaune `tv` ; `modeDe(room)`, à remettre dans `update`),
   `figures({ tete })` (un personnage gardé par joueur), `rangTetes()` (qui a répondu), `enveloppe()` (mot secret : **le mot n'est dans la page que pendant
   qu'elle est ouverte**), `suspects()` (rangée de personnages contre le mur : ordre de parole, vote, tampons), `deuxMots`.
@@ -197,6 +197,14 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   téléphone et à la télé** (`data-k`), bonne réponse verte, la mienne rouge si ratée, mon résultat en grand. Vue : `time` ajouté.
 - **Undercover** : enveloppe, puis rangée de suspects (4 par rangée au plus sur téléphone). **Il a maintenant un écran télé** (la rangée ; `TV_PID`, aucun secret
   avant la révélation, on voit qui a voté mais pas pour qui).
+- **Loup-garou** (`js/online/equipes.js` avec meneur, `loupmuet.js` sans parler, `js/games/loup.js` sur un téléphone) : `carteRole()` (le rôle n'est dans la
+  page que retournée ; elle se recache à chaque étape sans parler) et `village()` : la rangée de suspects la nuit (lune, tout le monde dort) ou le jour, morts =
+  tombes, rôles tamponnés à la fin. **On agit en touchant quelqu'un** : morsure, vision, protection, vote, tir ; le meneur touche pour éliminer, une tombe pour
+  ramener. `habitant()` = ce que tout le monde voit de quelqu'un. Télé : tout l'écran est le village. Local : couleurs `persoLocal(i)`.
+  **Piège** : un personnage retiré de la page s'arrête (restait endormi le jour) : `loup.js` garde le village en place (`ecran`, `patchChildren`).
+- **Bon Mot** : `rangBombe()` : les joueurs en rang, la **bombe au-dessus de celui qui joue, elle saute chez le suivant** (`.bm-vol`) ; le rang défile s'il y a trop
+  de monde. Télé : personnages debout, tailles des lettres selon la hauteur (`grand`). `g.ici` = sur un seul téléphone (corail).
+- `barreTemps(g)` : la barre du temps, `set(fin, durée)`.
 - Tests : `online/partie.test.cjs` ; `tests/lib/lisible.cjs` (`defauts` : contraste et débordement, partagé avec `avant-partie`).
 
 ## Salon en ligne : le chef lance, les autres votent
@@ -2050,8 +2058,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   sont à la bonne place (`.bm-c.hit`). Ne pas remettre les tuiles dans la ligne tapée. Un vrai `<input>` invisible couvre le
   cadre (`.bm-input`, 16 px : pas de zoom sur iPhone). Chaque lettre part à l'hôte (`typing`) et les autres la voient arriver
   (seules les nouvelles lettres s'animent). Entrée = valider ; mot refusé = −3 s (`reject`), le chef peut l'accepter.
-- **Bombe** à la place du chrono (`bombView` : mèche qui raccourcit, étincelle, tic-tac qui accélère, cadre qui tremble
-  sous 3 s), **BOUM** au temps écoulé, **cœur qui se brise** dans la barre des vies (`livesBar`, pastilles gardées),
+- **Bombe** à la place du chrono, au-dessus du joueur dont c'est le tour (`bombView` : mèche qui raccourcit, étincelle, tic-tac qui accélère, cadre qui tremble
+  sous 3 s), **BOUM** au temps écoulé, **cœur qui se brise** sous le joueur (`rangBombe`, gardés),
   **tampon** « Validé ! » (« 9 lettres ! » à partir de 8). Temps qui raccourcit (réglage `shrink`) : −1 s par tour de table,
   jamais sous la moitié, + bonus de difficulté. Écart entre deux joueurs : 1,6 s (1,2 s seul, 2,6 s en se passant le téléphone).
 - Fin : podium où **le dernier en vie gagne** (`rank` explicite, voir Podium), score = mots trouvés.

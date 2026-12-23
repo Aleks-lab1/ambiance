@@ -175,7 +175,7 @@ const GAMES = [
   }],
   ['/js/online/bonmot.js', 'default', { theme: 'animaux', pos: 'end', len: 1 }, 3, async (t, see) => {
     await W(7000);
-    await see('thème', /UN ANIMAL QUI FINIT PAR/, '.tv-bm-card .bm-letters .bm-t');
+    await see('thème', /Un animal qui finit par/i, '.tv-bm-card .bm-letters .bm-t');
   }],
   ['/js/online/oral.js', 'frontOnline', {}, 3, async (t, see) => {
     await t.act(await S(t, 'guesser'), { type: 'start' });

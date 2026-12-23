@@ -5,6 +5,7 @@ import { get, set, getPlayers } from '../store.js';
 import { playersPanel } from '../players.js';
 import { avantPartie, onlineBanner, rulesInfo } from '../common.js';
 import bonmotOnline, { curPid } from '../online/bonmot.js';
+import { persoLocal } from '../partie.js';
 import { loadDico } from '../bonmot-core.js';
 
 const mod = bonmotOnline;
@@ -37,22 +38,22 @@ export function start(ctx) {
   function play() {
     clear();
     const names = getPlayers().length ? getPlayers() : ['Toi'];
-    const room = { host: 'p0', players: names.map((n, i) => ({ pid: 'p' + i, name: n, score: 0, on: true })) };
+    const room = { host: 'p0', players: names.map((n, i) => ({ pid: 'p' + i, name: n, score: 0, on: true, perso: persoLocal(i) })) };
     const hot = names.length > 1;
     // Plus de temps entre deux joueurs : il faut se passer le téléphone.
     const st = { ...opts, gap: hot ? 2600 : 1300, record: get('bonmot-record', 0) };
     const s = mod.init(room, st, {});
-    const wrap = h('div', { class: 'col' });
+    const wrap = h('div', { class: 'col grow' });
     const quit = async () => { if (await confirmBox('Quitter la partie en cours ?', { ok: 'Quitter' })) setup(); };
     ctx.setGuard('Quitter la partie en cours ?');
     root.replaceChildren(topbar(ctx, { onBack: () => (s.phase === 'end' ? setup() : quit()) }), wrap);
     const g = {
       get me() { return curPid(s) || s.order[0]; },
-      isHost: true, hotseat: hot, now: () => Date.now(),
+      isHost: true, hotseat: hot, ici: true, now: () => Date.now(),
       nameOf: (pid) => (room.players.find((p) => p.pid === pid) || {}).name || '?',
       hostBar: () => h('div', { class: 'row' },
-        h('button', { class: 'btn btn-ghost grow', onclick: setup }, '⚙️ Réglages'),
-        h('button', { class: 'btn btn-primary grow', onclick: play }, '🔁 Rejouer')),
+        h('button', { class: 'btn btn-ghost grow', onclick: setup }, 'Réglages'),
+        h('button', { class: 'btn btn-primary grow', onclick: play }, 'Rejouer')),
       send: (a) => { if (mod.action(room, s, g.me, a)) push(); },
     };
     const view = mod.mount(wrap, g);
