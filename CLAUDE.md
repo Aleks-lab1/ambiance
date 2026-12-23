@@ -1942,8 +1942,23 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   - Changement de réseau (`navigator.connection`, `surChangementReseau`) = vérification immédiate, hôte et joueur (pas sur iPhone).
 - Côté hôte : joueur muet fermé après 25 s (avant 16), puis 20 s pour revenir (avant 12) avant « s'est déconnecté ». Page fermée par le joueur
   (`pagehide`) : la connexion est fermée tout de suite.
-- **Limite** : l'hôte fait tourner la partie ; s'il quitte l'appli, tout attend son retour. Pas essayé sur de vrais téléphones.
+- L'hôte quitte l'appli : voir « Relève de l'hôte ». Pas essayé sur de vrais téléphones.
 - Test : `relay/coupures.test.cjs` (veille, serveur coupé, liaison muette par le relais et en direct, vraie panne : `broker.panne(nom, oui)`).
+
+## Relève de l'hôte (23 décembre 2026, `room.js`, `relay.js`)
+- Demande de l'utilisateur : le jeu continue si l'hôte sort de l'appli, et un autre joueur au hasard prend sa place s'il la ferme. Un téléphone endort
+  une page en arrière-plan : dans les deux cas c'est donc **un autre téléphone qui fait tourner la partie** (délais : table `RELEVE`, PROVISOIRES).
+  **Pas dans un salon créé par la télé** (elle est l'hôte), ni quand l'hôte quitte par le menu (la partie est fermée pour tous, comme avant).
+- **Copie** : à chaque `saveNow`, `Host.copier` envoie salle + état (`pack`) à **2 joueurs tirés au hasard** (`remplacants` ; message `copie`, coupé par
+  `frag.js` aussi sur le relais ; direct d'abord pour un jeu en temps réel, copie lourde par le relais seulement quand l'hôte sort). La copie contient les
+  secrets de la partie : jamais affichée, mais un joueur bricoleur pourrait la lire. Un état de jeu doit donc rester des données + `restore` (règle de la reprise).
+- **Décision** (`Client.veiller`, chez le remplaçant, page visible) : plus de nouvelles depuis 8 s (hôte sorti), 6 s (page fermée) ou 25 s (sans prévenir),
+  puis `sonderHote` demande sur les relais si un hôte répond encore. Aucun relais joignable = c'est peut-être nous : rien. 2e remplaçant : 8 s de plus.
+- **Mandat** (`room.mandat`, +1 à chaque relève, `room.cle` = secret de signature) : annoncé sur le sujet MQTT `…/CODE/m` ; un hôte qui entend un mandat plus
+  grand se retire (`onDepose` → `destroy(false, true)` puis `joinRoom`) et revient **comme joueur** ; un joueur refuse un `welcome` de mandat plus petit.
+- Jeu en temps réel et hôte sur un autre onglet (page éveillée, jeu figé) : l'hôte passe la main lui-même (`prends`).
+- `prendreLaReleve` : le `Client` devient `Host` (`{ releve: true }`), le nouvel hôte est aussi le chef ; l'ancien a 20 s avant d'être compté parti.
+- Tests : `relay/releve.test.cjs` ; `window.__sansReleve = true` coupe la relève (`absence`, `reprise` : attente du retour de l'hôte).
 
 ## Compteur de visiteurs (tableau de bord cheff.ch)
 - Petit script à la fin d'`index.html` : un numéro tiré au hasard par appareil et par jour (`localStorage` `cheff:visiteur`),

@@ -34,6 +34,8 @@ async function waitText(page, re, timeout = 60000) {
 run(async () => {
   const { browser, phone, broker, errors } = await relayWorld();
   const host = await phone(), bob = await phone(), chloe = await phone();
+  // Ici, personne ne prend la relève de l'hôte (relay/releve.test.cjs) : on vérifie l'attente de son retour.
+  for (const p of [host, bob, chloe]) await p.addInitScript(() => { window.__sansReleve = true; });
   await host.goto(URL + '#/online'); await W(host, 600);
   await host.getByPlaceholder('Ton prénom').fill('Alice');
   await host.getByRole('button', { name: 'Créer le salon' }).click();
@@ -81,7 +83,7 @@ run(async () => {
   // ---- 2. L'hôte ferme l'appli ----
   const hctx = host.context();
   await host.close();
-  check(await waitText(bob, /Alice a quitté l'appli|Connexion à l'hôte perdue/, 25000), 'Bob est prévenu que l\'hôte est parti (et attend)');
+  check(await waitText(bob, /Alice a quitté l'appli|Connexion à l'hôte perdue/, 35000), 'Bob est prévenu que l\'hôte est parti (et attend)');
   check(!/Partie terminée/.test(await bob.locator('body').innerText()), 'la partie n\'est pas fermée chez Bob');
   await W(bob, 6000); // l'hôte reste absent un moment : son minuteur ne doit pas en pâtir
 
