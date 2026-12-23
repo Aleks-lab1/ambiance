@@ -1,6 +1,6 @@
 // Le Pendu : devinez le mot lettre par lettre avant que le dessin soit complet.
 import { h, topbar, seg, pick, toast, setText } from '../ui.js';
-import { onlineBanner, rulesInfo } from '../common.js';
+import { avantPartie, onlineBanner, rulesInfo } from '../common.js';
 import { get, set, sip, getPlayers } from '../store.js';
 import { playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
@@ -21,7 +21,7 @@ export function start(ctx) {
   function setup() {
     unbind();
     const btn = h('button', { class: 'btn btn-primary btn-big btn-block', disabled: true }, '⏳ Chargement des mots…');
-    root.replaceChildren(topbar(ctx),
+    avantPartie(ctx,
       onlineBanner(ctx, 'pendu', { text: 'Chacun propose ses lettres sur son téléphone, à tour de rôle. Les points sont comptés automatiquement.' }),
       rulesInfo(meta, 'Ou sur un seul téléphone'),
       h('label', { class: 'field' }, 'Le mot', seg([

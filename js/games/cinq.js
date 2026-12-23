@@ -1,6 +1,6 @@
 // 3 en 5 secondes.
 import { h, topbar } from '../ui.js';
-import { onlineBanner, rulesInfo } from '../common.js';
+import { avantPartie, onlineBanner, rulesInfo } from '../common.js';
 import { makeDeck, sip, getPlayers } from '../store.js';
 import { playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
@@ -12,8 +12,7 @@ export function start(ctx) {
 
   function setup() {
     clearInterval(iv);
-    root.replaceChildren(
-      topbar(ctx),
+    avantPartie(ctx,
       onlineBanner(ctx, 'cinq', { text: 'Le chrono s\'affiche sur tous les téléphones et les autres jugent sur le leur.' }),
       rulesInfo(meta),
       playersPanel(0),

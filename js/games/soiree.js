@@ -1,7 +1,7 @@
 // Versions « un seul téléphone » : Le Curseur, Dans l'ordre !, Chifoumi (contre le téléphone).
 import { h, topbar, pick, rand, setText } from '../ui.js';
 import { get, set, sip } from '../store.js';
-import { onlineBanner, rulesInfo } from '../common.js';
+import { avantPartie, onlineBanner, rulesInfo } from '../common.js';
 import { sfx, buzz } from '../sfx.js';
 import { scaleEl, scaleRange, cursorPoints, ordreQuestion, ORDRE_EDGES, CHI, beats, chiArena } from '../online/soiree.js';
 import { sortList } from '../sortable.js';
@@ -12,7 +12,7 @@ import CURSEUR from '../data/curseur.js';
 export const curseur = {
   start(ctx) {
     const { root, meta } = ctx;
-    const setup = () => root.replaceChildren(topbar(ctx),
+    const setup = () => avantPartie(ctx,
       onlineBanner(ctx, 'curseur', { text: 'Celui qui donne l\'indice voit la cible sur son téléphone, chacun place son propre curseur sur le sien.' }),
       rulesInfo(meta, 'Ou sur un seul téléphone'), h('div', { class: 'grow' }),
       h('button', { class: 'btn btn-primary btn-big btn-block', onclick: round }, '🎚️ Jouer'));
@@ -49,7 +49,7 @@ export const curseur = {
 export const ordre = {
   start(ctx) {
     const { root, meta } = ctx;
-    const setup = () => root.replaceChildren(topbar(ctx),
+    const setup = () => avantPartie(ctx,
       onlineBanner(ctx, 'ordre', { text: 'Chacun classe les événements sur son téléphone, le plus rapide sans faute gagne un bonus.' }),
       rulesInfo(meta, 'Ou sur un seul téléphone'), h('div', { class: 'grow' }),
       h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => question(0, 0) }, '📅 Jouer'));
@@ -88,7 +88,7 @@ export const ordre = {
 export const chifoumi = {
   start(ctx) {
     const { root, meta } = ctx;
-    const setup = () => root.replaceChildren(topbar(ctx),
+    const setup = () => avantPartie(ctx,
       onlineBanner(ctx, 'chifoumi', { text: 'Tout le monde joue en même temps, chacun contre tous : 1 point par joueur battu.' }),
       rulesInfo(meta, 'Ou contre le téléphone'),
       h('p', { class: 'center muted' }, `🏅 Record de victoires d'affilée : ${get('chi-record', 0)}`), h('div', { class: 'grow' }),

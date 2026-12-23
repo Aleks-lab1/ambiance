@@ -2,7 +2,7 @@
 import { h, topbar, seg, countdown, timerView, setText } from '../ui.js';
 import { get, set, getPlayers, sip } from '../store.js';
 import { playersPanel } from '../players.js';
-import { podium, onlineBanner, rulesInfo } from '../common.js';
+import { avantPartie, podium, onlineBanner, rulesInfo } from '../common.js';
 import { sfx, buzz } from '../sfx.js';
 
 export const COLORS = [
@@ -25,7 +25,7 @@ export function start(ctx) {
 
   function setup() {
     clear();
-    root.replaceChildren(topbar(ctx),
+    avantPartie(ctx,
       onlineBanner(ctx, 'couleurs', { text: 'Tout le monde joue la même manche en même temps, chacun sur son téléphone.' }),
       rulesInfo(meta),
       playersPanel(0),

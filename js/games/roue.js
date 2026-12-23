@@ -1,7 +1,7 @@
 // La roue des gages.
 import { h, topbar, pick } from '../ui.js';
 import { get, set, makeDeck, getPlayers, sip } from '../store.js';
-import { levelPicker, onlineBanner, spinTicks, rulesInfo } from '../common.js';
+import { avantPartie, levelPicker, onlineBanner, spinTicks, rulesInfo } from '../common.js';
 import { playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
 
@@ -58,8 +58,7 @@ export function start(ctx) {
   const dataP = import('../data/gages.js').then((m) => m.default);
 
   function setup() {
-    root.replaceChildren(
-      topbar(ctx),
+    avantPartie(ctx,
       onlineBanner(ctx, 'roue', { text: 'La roue tourne sur tous les téléphones en même temps, chacun son tour.' }),
       rulesInfo(meta, 'Ou sur un seul téléphone'),
       playersPanel(0),

@@ -1,6 +1,6 @@
 // Jeux avec un paquet de 52 cartes : Plus ou moins, Le Bus.
 import { h, topbar, shuffle, setText } from '../ui.js';
-import { onlineBanner, rulesInfo } from '../common.js';
+import { avantPartie, onlineBanner, rulesInfo } from '../common.js';
 import { get, set, getPlayers, sip, drinks } from '../store.js';
 import { playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
@@ -50,7 +50,7 @@ export const plusmoins = {
   start(ctx) {
     const { root, meta } = ctx;
     function setup() {
-      root.replaceChildren(topbar(ctx),
+      avantPartie(ctx,
         onlineBanner(ctx, 'plusmoins', { text: 'Le joueur dont c\'est le tour choisit sur son téléphone, les autres suivent la partie sur le leur.' }),
         rulesInfo(meta, 'Ou sur un seul téléphone'),
         playersPanel(0),
@@ -145,7 +145,7 @@ export const bus = {
   start(ctx) {
     const { root, meta } = ctx;
     function setup() {
-      root.replaceChildren(topbar(ctx),
+      avantPartie(ctx,
         onlineBanner(ctx, 'bus', { text: 'Chacun monte dans le bus à son tour et répond sur son téléphone, les autres regardent.' }),
         rulesInfo(meta, 'Ou sur un seul téléphone'),
         playersPanel(0),

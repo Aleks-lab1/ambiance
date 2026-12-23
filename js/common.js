@@ -1,9 +1,9 @@
 // Briques partagées par plusieurs jeux.
-import { h, modal, chip, toast, setText } from './ui.js';
+import { h, modal, chip, toast, setText, topbar } from './ui.js';
 import { settings, saveSettings } from './store.js';
-import { gameColors } from './themes.js';
 import { sfx } from './sfx.js';
 import { isSilent, SILENT_ADAPTED } from './silent.js';
+import { vitre, affiner, couleursCarte } from './carte-jeu.js';
 
 /** Demande la confirmation 18+ une seule fois. */
 export async function ensureAdult() {
@@ -154,7 +154,38 @@ export function spinTicks(el, n, { pointer = null, ms = 4500, onTick = null } = 
   return () => cancelAnimationFrame(raf);
 }
 
-/** Bandeau « Jouer en ligne » pour les jeux qui ont aussi une version multijoueur. */
+/**
+ * Écran d'avant-partie d'un jeu, commun à tous (suite de la carte de l'accueil) : en haut l'image du jeu sur ses couleurs,
+ * dessous une feuille blanche avec le nom, la description et les réglages (`enfants`), et le bouton pour jouer (le
+ * `.btn-primary.btn-big` des enfants) toujours visible en bas. Grand écran couché : image à gauche, réglages à droite.
+ * Rappelé pour se redessiner (réglage changé), il garde la même feuille. Styles : « Avant la partie » de css/jeux.css.
+ */
+export function avantPartie(ctx, ...enfants) {
+  const { root, meta } = ctx;
+  let ap = root.querySelector(':scope > .ap');
+  if (!ap) {
+    const barre = topbar(ctx);
+    // Le nom est écrit en grand sur la feuille, les règles sont derrière « Info ».
+    barre.querySelectorAll('.emo, h1, [aria-label="Règles"]').forEach((e) => e.remove());
+    const image = h('div', { class: 'nv-vit', 'aria-hidden': 'true' }, vitre(meta));
+    ap = h('div', { class: 'ap entre', style: couleursCarte(meta) }, h('div', { class: 'ap-tete' }, image, barre), h('div', { class: 'ap-feuille' }));
+    affiner(image, meta.id);
+    root.replaceChildren(ap);
+    window.scrollTo(0, 0);
+  }
+  const kids = enfants.flat(Infinity).filter(Boolean);
+  const jouer = kids.find((e) => e.matches && e.matches('.btn-primary.btn-big'));
+  // « Info » (rulesInfo) passe à côté du nom, les règles dessous ; à sa place reste son titre s'il annonce la suite (« Ou sur un seul téléphone »).
+  const regles = kids.find((e) => e.classList && e.classList.contains('rules-info'));
+  const titre = regles && regles.querySelector('.section-title');
+  const suite = titre && /^Ou /.test(titre.textContent) ? titre : null;
+  if (suite) suite.classList.add('ap-suite');
+  ap.lastElementChild.replaceChildren(
+    h('div', { class: 'ap-nom' }, h('h1', null, meta.name), regles && regles.querySelector('.rules-info-btn'), h('p', null, meta.desc), regles && regles.querySelector('.rules-info-panel')),
+    ...kids.filter((e) => e !== jouer && (e !== regles || suite)).map((e) => (e === regles ? suite : e)),
+    ...(jouer ? [h('div', { class: 'ap-pied' }, jouer)] : []));
+}
+
 /**
  * Règles repliées derrière un petit bouton « Info » (écran de réglages d'un jeu) : elles ne s'affichent que si on le touche.
  * `title` (facultatif) : titre de section posé à gauche du bouton ; `extra` : éléments ajoutés à la fin des règles.
@@ -174,17 +205,16 @@ export function rulesInfo(meta, title = '', ...extra) {
     h('div', { class: 'rules-info-head' }, title ? h('div', { class: 'section-title' }, title) : null, btn), panel);
 }
 
-export function onlineBanner(ctx, onlineId, { title = '🌐 En ligne (recommandé)', text = 'Chacun joue sur son propre téléphone, avec les points comptés automatiquement.', colors } = {}) {
+/** Bandeau « Jouer en ligne » (menthe, la couleur d'Online) pour les jeux qui ont aussi une version multijoueur. */
+export function onlineBanner(ctx, onlineId, { title = '🌐 En ligne (recommandé)', text = 'Chacun joue sur son propre téléphone, avec les points comptés automatiquement.' } = {}) {
   if (isSilent() && SILENT_ADAPTED.includes(onlineId)) {
     title = '🔕 En ligne, sans parler';
     text = 'Mode sans parler activé : en ligne, ce jeu se joue entièrement par écrit, chacun sur son téléphone.';
   }
-  const c = colors || (ctx.meta && ctx.meta.colors ? gameColors(ctx.meta.id, ctx.meta.colors) : null) || ['#2a7bff', '#ff4d8d'];
-  return h('div', { class: 'online-banner', style: { background: `linear-gradient(135deg, ${c[0]}, ${c[1]})` } },
-    h('div', { class: 'deco' }, '📱'),
+  return h('div', { class: 'online-banner' },
     h('h2', null, title),
     h('p', null, text),
     h('div', { class: 'row' },
       h('button', { class: 'btn grow', onclick: () => ctx.open('online', { create: true, game: onlineId }) }, 'Créer une partie'),
-      h('button', { class: 'btn btn-ghost grow', onclick: () => ctx.open('online', { joinPrompt: true }) }, 'Rejoindre')));
+      h('button', { class: 'btn btn-ghost', onclick: () => ctx.open('online', { joinPrompt: true }) }, 'Rejoindre')));
 }

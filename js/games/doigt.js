@@ -1,6 +1,6 @@
 // Qui commence ? Chacun pose un doigt, le hasard choisit.
-import { h, topbar, seg, shuffle } from '../ui.js';
-import { onlineBanner, rulesInfo } from '../common.js';
+import { h, seg, shuffle } from '../ui.js';
+import { avantPartie, onlineBanner, rulesInfo } from '../common.js';
 import { get, set } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
 
@@ -13,8 +13,7 @@ export function start(ctx) {
 
   function setup() {
     cleanupZone && cleanupZone();
-    root.replaceChildren(
-      topbar(ctx),
+    avantPartie(ctx,
       onlineBanner(ctx, 'doigt', { text: 'Chacun pose son doigt sur son propre téléphone : pratique quand on n\'est pas tous autour du même écran.' }),
       rulesInfo(meta, 'Ou sur un seul téléphone'),
       h('label', { class: 'field' }, 'Mode', seg([{ value: 'one', label: '1 gagnant' }, { value: 'teams', label: '2 équipes' }, { value: 'order', label: 'Ordre de jeu' }], opts.mode, (v) => { opts.mode = v; set('doigt', opts); })),

@@ -1,7 +1,7 @@
 // Action ou vérité.
 import { h, topbar, pick, toast } from '../ui.js';
 import { get, set, makeDeck, sip, getPlayers } from '../store.js';
-import { levelPicker, onlineBanner, rulesInfo } from '../common.js';
+import { avantPartie, levelPicker, onlineBanner, rulesInfo } from '../common.js';
 import { requirePlayers, playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
 
@@ -19,8 +19,7 @@ export function start(ctx) {
   const dataP = import('../data/action.js').then((m) => m.default);
 
   function setup() {
-    root.replaceChildren(
-      topbar(ctx),
+    avantPartie(ctx,
       onlineBanner(ctx, 'action', { text: 'Le joueur désigné choisit Action ou Vérité sur son téléphone, et la carte s\'affiche chez tout le monde.' }),
       rulesInfo(meta, 'Ou sur un seul téléphone'),
       playersPanel(2),

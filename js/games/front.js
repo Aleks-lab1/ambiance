@@ -1,6 +1,6 @@
 // Sur le front : téléphone sur le front, on incline pour valider ou passer.
 import { h, topbar, seg, shuffle, countdown, setText } from '../ui.js';
-import { onlineBanner, rulesInfo } from '../common.js';
+import { avantPartie, onlineBanner, rulesInfo } from '../common.js';
 import { get, set, makeDeck } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
 
@@ -15,8 +15,7 @@ export function start(ctx) {
     cleanupPlay && cleanupPlay();
     const cats = await dataP;
     if (!alive) return;
-    root.replaceChildren(
-      topbar(ctx),
+    avantPartie(ctx,
       onlineBanner(ctx, 'front', { text: 'Ton mot s\'affiche sur le téléphone des autres, pas sur le tien : plus besoin de le poser sur ton front !' }),
       rulesInfo(meta, 'Ou sur un seul téléphone'),
       h('label', { class: 'field' }, 'Durée', seg([45, 60, 90].map((v) => ({ value: v, label: v + ' s' })), opts.time, (v) => { opts.time = v; set('front', opts); })),

@@ -1,6 +1,6 @@
 // Ni oui ni non : tenir sans dire « oui » ni « non ».
 import { h, topbar, seg, countdown, timerView } from '../ui.js';
-import { onlineBanner, rulesInfo } from '../common.js';
+import { avantPartie, onlineBanner, rulesInfo } from '../common.js';
 import { get, set, makeDeck, getPlayers, sip } from '../store.js';
 import { playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
@@ -13,8 +13,7 @@ export function start(ctx) {
 
   function setup() {
     timer && timer.stop();
-    root.replaceChildren(
-      topbar(ctx),
+    avantPartie(ctx,
       onlineBanner(ctx, 'nioui', { text: 'Les questions arrivent sur le téléphone de celui qui interroge, et tous les autres ont un buzzer.' }),
       rulesInfo(meta, 'Ou sur un seul téléphone', h('p', null, 'Mots interdits : oui, non, ouais, nan, si, ok… et les hochements de tête !')),
       playersPanel(0),

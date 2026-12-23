@@ -1,6 +1,6 @@
 // Le Chapeau : 3 manches avec les mêmes cartes (décrire, un mot, mimer).
 import { h, topbar, seg, confirmBox, shuffle, toast } from '../ui.js';
-import { onlineBanner, rulesInfo } from '../common.js';
+import { avantPartie, onlineBanner, rulesInfo } from '../common.js';
 import { get, set, getCustom, setCustom } from '../store.js';
 import { teamsSetup, readyScreen, playTurn, reviewTurn, scoresScreen, finalScreen } from '../turn.js';
 
@@ -20,8 +20,7 @@ export function start(ctx) {
     ctx.setGuard(null);
     const ts = teamsSetup();
     const ta = h('textarea', { class: 'input', placeholder: 'Un nom par ligne (personnes de la soirée, célébrités…)', value: getCustom('chapeau') });
-    root.replaceChildren(
-      topbar(ctx),
+    avantPartie(ctx,
       onlineBanner(ctx, 'chapeau', { text: 'Les noms s\'affichent sur le téléphone de celui qui fait deviner, et l\'équipe adverse suit sur le sien.' }),
       rulesInfo(meta, 'Ou sur un seul téléphone'),
       h('div', { class: 'section-title' }, 'Équipes'), ts.el,

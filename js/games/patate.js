@@ -1,6 +1,6 @@
 // Patate chaude : on répond et on passe avant l'explosion.
 import { h, topbar, seg, rand } from '../ui.js';
-import { onlineBanner, rulesInfo } from '../common.js';
+import { avantPartie, onlineBanner, rulesInfo } from '../common.js';
 import { get, set, makeDeck, sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
 
@@ -15,8 +15,7 @@ export function start(ctx) {
 
   function setup() {
     clear();
-    root.replaceChildren(
-      topbar(ctx),
+    avantPartie(ctx,
       onlineBanner(ctx, 'patate', { text: 'La bombe passe de téléphone en téléphone : touche « Passer » avant qu\'elle explose !' }),
       rulesInfo(meta),
       h('label', { class: 'field' }, 'Type de thème', seg([

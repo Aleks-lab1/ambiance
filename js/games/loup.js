@@ -1,6 +1,6 @@
 // Loup-garou : distribution des rôles + assistant du meneur.
 import { h, topbar, shuffle, confirmBox, stepper, toggleRow, countdown, timerView, seg, setText } from '../ui.js';
-import { onlineBanner, rulesInfo } from '../common.js';
+import { avantPartie, onlineBanner, rulesInfo } from '../common.js';
 import { get, set } from '../store.js';
 import { requirePlayers, playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
@@ -32,8 +32,7 @@ export function start(ctx) {
       wolvesSlot.replaceChildren(h('div', { class: 'spread' }, h('b', null, '🐺 Loups-garous'), stepper(wolves, 1, 6, (v) => { wolves = v; })));
     };
     renderWolves();
-    root.replaceChildren(
-      topbar(ctx),
+    avantPartie(ctx,
       onlineBanner(ctx, 'loup', { text: 'Chacun reçoit son rôle secret sur son téléphone. L\'hôte est le meneur : il voit tout et suit le script.' }),
       rulesInfo(meta),
       playersPanel(5, () => { wolves = null; renderWolves(); }),

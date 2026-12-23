@@ -150,6 +150,23 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 - **Pièges** : ne pas placer les cartes avant qu'elles soient mesurées (`f.pas <= 1`) ; `.nv svg { display: block }` exclut les icônes
   `.ic` (elles sont dans le texte) ; vérifier à 320 × 568 et téléphone couché 750 × 342.
 
+## Avant la partie et fenêtres : la feuille blanche (23 décembre 2026)
+- Demande de l'utilisateur (« go pour la 1 ») : l'écran avant la partie et les fenêtres dans le style de l'accueil. Prochaine étape annoncée :
+  l'intérieur des jeux les plus joués, un par un (ils sont encore sur le fond du thème).
+- **`avantPartie(ctx, ...enfants)`** (`js/common.js`) : **tout écran de réglages d'un jeu passe par lui** (jamais `root.replaceChildren(topbar(ctx), …)`
+  avec les réglages). `.ap` > `.ap-tete` (image du jeu sur ses couleurs, retour, étoile) + `.ap-feuille` (nom, description, « Info » à côté
+  du nom, réglages) ; le `.btn-primary.btn-big` des enfants va dans `.ap-pied`, **toujours en vue en bas**. Rappelé (réglage changé), il garde
+  la même feuille. Écran couché : image à gauche, réglages à droite. Titre de `rulesInfo` : affiché (`.ap-suite`) seulement s'il commence par « Ou ».
+  Diep.io et Slither.io gardent leur menu.
+- **Couleurs = les trois feuilles** : corail = jouer ici, menthe = en ligne (`.online-banner`, `.btn-ligne`), jaune = TV Mode (`.online-banner.tele`),
+  encre = le choix pris. Couleurs fixes, sans thème (seule l'image suit `gameColors`).
+- **« Feuille blanche » de `style.css`** (`:is(.modal, .ap-feuille)`) : boutons, champs, `seg`, `chip`, `toggleRow`, listes, panneaux, et les variables
+  `--text`, `--muted`, `--card`… Un réglage de jeu ou une fenêtre **ne doit pas écrire de blanc transparent** (invisible) : prendre ces variables.
+- **Fenêtres** (`modal`) : boutons toujours en vue (`.modal-actions` collé en bas) ; plus de 2 boutons = l'un sous l'autre (`.pile`) ; une question
+  sans titre est écrite en grand. Messages (`toast`) : pastille encre.
+- Test : `local/avant-partie.test.cjs` (les 56 écrans et les réglages en ligne de tous les jeux à 320 × 568 : contraste ≥ 4,5, rien ne dépasse,
+  bouton en vue ; ordinateur).
+
 ## Salon en ligne : le chef lance, les autres votent
 - **Refait le 22 décembre 2026** (demande de l'utilisateur : « adapter au nouveau design », « mettre l'accent sur le salon avec les
   personnages ») : même monde que l'accueil (feuille menthe, ou **jaune** quand la télé a créé le salon : `.sal[data-m]` ; cartes blanches,
@@ -317,7 +334,7 @@ export const monJeuOnline = {
   qui affiche les règles seulement si on le touche (demande de l'utilisateur). Ne plus mettre de panneau `.panel.rules`
   ouvert sur l'écran de réglages d'un jeu (les panneaux pendant la partie, Petit bac ou Imposteur, restent).
   `local/jeux-locaux.test.cjs` vérifie que chacun des 58 écrans a un seul bouton « Info » et aucune règle affichée d'office.
-- Mettre `onlineBanner(ctx, 'idEnLigne')` (`js/common.js`) sur l'écran de réglages (bandeau « 🌐 En ligne (recommandé) »). Jeux de cartes
+- Écran de réglages : `avantPartie(ctx, onlineBanner(…), rulesInfo(…), réglages…, bouton)`. Mettre `onlineBanner(ctx, 'idEnLigne')` (`js/common.js`) sur l'écran de réglages (bandeau « 🌐 En ligne (recommandé) »). Jeux de cartes
   (`cardGame` dans `js/games/cartes.js`) : `online: 'idEnLigne'` (+ `onlineLabel` pour le texte du bouton). Ajouter une règle « <b>En ligne :</b> … ».
   S'il n'existe **qu'en ligne** : `load: () => import('./enligne.js').then((m) => m.launcher('idEnLigne'))`.
 - **Image de la case** : composition dans `scripts/images/scenes.mjs`, puis `node scripts/gen-images.mjs <id>`.
@@ -1897,8 +1914,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   (`max-height: 760px`) : écarts, cartes, podium et tableau du Yam's plus serrés. Scores en grille (`.scoreboard` :
   plusieurs par ligne). Téléphone (hors deux colonnes) : après la réponse, seules la bonne réponse et la sienne restent
   (`.quiz-opts.fini`), clavier du Mot mystère caché une fois le mot fini (`.mm-kb.done`).
-- **Réglages d'un jeu sur un seul téléphone** (écrans avec `onlineBanner`), grand écran couché : bandeau « En ligne » à
-  gauche (posé en `position: absolute`), réglages à droite, bouton « C'est parti » collé en bas s'il faut défiler.
+- **Réglages d'un jeu** : voir « Avant la partie et fenêtres ».
 - Vérifier un nouvel écran : `tests/local/ecrans.test.cjs` (fonction `seul` : une seule vue du simulateur, à la taille
   de l'écran, rangée comme dans le salon) ; pour mesurer tous les jeux, même idée sur les tests en ligne (vues empilées à
   1280 × 600, hauteur de chaque étape ; limite ≈ 536 px pour le jeu sous la barre du salon).

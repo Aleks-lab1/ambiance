@@ -1,7 +1,7 @@
 // Morpion et 4 en ligne : à deux sur le même téléphone, ou contre le téléphone.
 // Les plateaux animés (main qui lâche le jeton, traits au feutre) sont dans js/morpion-vue.js.
 import { h, topbar, seg, setText } from '../ui.js';
-import { onlineBanner, rulesInfo } from '../common.js';
+import { avantPartie, onlineBanner, rulesInfo } from '../common.js';
 import { get, set, getPlayers, sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
 import { c4View, tttView } from '../morpion-vue.js';
@@ -121,7 +121,7 @@ export function start(ctx) {
       opts.vs === 'ia' ? h('label', { class: 'field' }, 'Niveau du téléphone', seg([{ value: 'facile', label: '😌 Facile' }, { value: 'normal', label: '😤 Coriace' }], opts.level, (v) => { opts.level = v; save(); })) : null,
       opts.vs === 'deux' ? h('p', { class: 'muted small' }, `Joueurs : ${names().join(' contre ')} (les deux premiers de la liste des joueurs).`) : null);
     render();
-    root.replaceChildren(topbar(ctx),
+    avantPartie(ctx,
       onlineBanner(ctx, 'morpion', { text: 'Chacun joue sur son téléphone : le gagnant reste et affronte le suivant.' }),
       rulesInfo(meta),
       box, h('div', { class: 'grow' }),

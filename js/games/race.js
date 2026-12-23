@@ -2,7 +2,7 @@
 import { h, topbar, seg, setText } from '../ui.js';
 import { gameColors } from '../themes.js';
 import { get, set, getPlayers } from '../store.js';
-import { themeGrid, onlineBanner, podium, rulesInfo } from '../common.js';
+import { avantPartie, themeGrid, onlineBanner, podium, rulesInfo } from '../common.js';
 import { playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
 import { RACE_MODES, questionSource, isQcm, CALC_LEVELS, COUNT_LABEL, quizThemes, themeChoice, themesOf } from '../race-core.js';
@@ -34,8 +34,7 @@ function raceLocal(mode, load, onlineId) {
           themes = [h('div', { class: 'section-title' }, 'Choisis le thème'),
             themeGrid(quizThemes(data), themeChoice(opts.themes), (v) => { opts.themes = themesOf(v); save(); })];
         }
-        root.replaceChildren(
-          topbar(ctx),
+        avantPartie(ctx,
           onlineBanner(ctx, onlineId),
           rulesInfo(meta, 'Ou sur un seul téléphone'),
           themes,

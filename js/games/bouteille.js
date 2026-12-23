@@ -2,7 +2,7 @@
 import { h, topbar, seg, pick, setText } from '../ui.js';
 import { get, set, sip } from '../store.js';
 import { requirePlayers, playersPanel } from '../players.js';
-import { ensureAdult, onlineBanner, spinTicks, rulesInfo } from '../common.js';
+import { avantPartie, ensureAdult, onlineBanner, spinTicks, rulesInfo } from '../common.js';
 import { sfx, buzz } from '../sfx.js';
 
 // {a} = celui qui a fait tourner la bouteille, {b} = celui qu'elle désigne.
@@ -64,8 +64,7 @@ export function start(ctx) {
 
   function setup() {
     clear();
-    root.replaceChildren(
-      topbar(ctx),
+    avantPartie(ctx,
       onlineBanner(ctx, 'bouteille', { text: 'La bouteille tourne sur tous les téléphones en même temps, et c\'est la personne désignée qui la relance.' }),
       rulesInfo(meta, 'Ou sur un seul téléphone'),
       playersPanel(2),

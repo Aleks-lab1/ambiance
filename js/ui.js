@@ -137,7 +137,7 @@ export function modal({ title, content, actions = [{ label: 'OK', value: true, p
       h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true' },
         title && h('h2', null, title),
         content,
-        actions.length ? h('div', { class: 'modal-actions' },
+        actions.length ? h('div', { class: 'modal-actions' + (actions.length > 2 ? ' pile' : '') },
           actions.map((a) => h('button', { class: 'btn ' + (a.cls || (a.primary ? 'btn-primary' : 'btn-ghost')), onclick: () => close(typeof a.value === 'function' ? a.value() : a.value) }, a.label))) : null,
       ));
     document.body.append(overlay);

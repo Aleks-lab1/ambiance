@@ -1,7 +1,7 @@
 // Versions « un seul téléphone » : Bataille navale (contre le téléphone), Memory et Yam's (chacun son tour).
 import { h, topbar, seg, copyView } from '../ui.js';
 import { get, set, getPlayers, sip } from '../store.js';
-import { onlineBanner, rulesInfo } from '../common.js';
+import { avantPartie, onlineBanner, rulesInfo } from '../common.js';
 import { playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
 import { randomFleet, fire, aiShot } from '../plateau-core.js';
@@ -34,7 +34,7 @@ export const memory = {
   start(ctx) {
     const { root, meta } = ctx;
     const st = Object.assign({ pairs: 10 }, get('memory', {}));
-    const setup = () => root.replaceChildren(topbar(ctx),
+    const setup = () => avantPartie(ctx,
       onlineBanner(ctx, 'memory', { text: 'Chacun retourne les cartes depuis son téléphone, à tour de rôle.' }),
       rulesInfo(meta, 'Ou sur un seul téléphone'), playersPanel(0),
       h('label', { class: 'field' }, 'Nombre de paires', seg([8, 10, 12, 15].map((n) => ({ value: n, label: String(n) })), st.pairs, (v) => { st.pairs = v; set('memory', st); })),
@@ -47,7 +47,7 @@ export const memory = {
 export const yams = {
   start(ctx) {
     const { root, meta } = ctx;
-    const setup = () => root.replaceChildren(topbar(ctx),
+    const setup = () => avantPartie(ctx,
       onlineBanner(ctx, 'yams', { text: 'Chacun lance les dés sur son téléphone, la feuille de score est partagée.' }),
       rulesInfo(meta, 'Ou sur un seul téléphone'), playersPanel(0),
       h('p', { class: 'muted small' }, 'Avec une liste de joueurs, on se passe le téléphone à chaque tour.'),
@@ -62,7 +62,7 @@ export const bataille = {
     const { root, meta } = ctx;
     let timers = [];
     const clear = () => { timers.forEach(clearTimeout); timers = []; };
-    const setup = () => { clear(); root.replaceChildren(topbar(ctx),
+    const setup = () => { clear(); avantPartie(ctx,
       onlineBanner(ctx, 'bataille', { text: 'Chacun sa flotte sur son téléphone. Le gagnant reste et affronte le suivant !' }),
       rulesInfo(meta, 'Ou contre le téléphone'),
       h('p', { class: 'center muted' }, `🏅 Victoires contre le téléphone : ${get('bn-wins', 0)}`),

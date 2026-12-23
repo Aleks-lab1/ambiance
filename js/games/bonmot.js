@@ -3,7 +3,7 @@
 import { h, topbar, toggleRow, confirmBox, copyView } from '../ui.js';
 import { get, set, getPlayers } from '../store.js';
 import { playersPanel } from '../players.js';
-import { onlineBanner, rulesInfo } from '../common.js';
+import { avantPartie, onlineBanner, rulesInfo } from '../common.js';
 import bonmotOnline, { curPid } from '../online/bonmot.js';
 import { loadDico } from '../bonmot-core.js';
 
@@ -23,8 +23,7 @@ export function start(ctx) {
     ctx.setGuard(null);
     const startBtn = h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => play() }, '🔠 C\'est parti !');
     loadDico().catch(() => {}); // chargé pendant qu'on règle la partie
-    root.replaceChildren(
-      topbar(ctx),
+    avantPartie(ctx,
       onlineBanner(ctx, 'bonmot', { text: 'Chacun écrit sur son téléphone, à tour de rôle, et tout le monde voit le mot s\'écrire en direct.' }),
       rulesInfo(meta, 'Ou sur un seul téléphone'),
       playersPanel(0),

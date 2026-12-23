@@ -5,7 +5,7 @@
 import { h, topbar, confirmBox, copyView } from '../ui.js';
 import { get, set, getPlayers, getName, setName } from '../store.js';
 import { loadCss } from '../css.js';
-import { onlineBanner, rulesInfo } from '../common.js';
+import { avantPartie, onlineBanner, rulesInfo } from '../common.js';
 import { lirePerso } from '../perso.js';
 import { conqueteOnline } from '../online/conquete.js';
 
@@ -38,8 +38,7 @@ export function start(ctx) {
       if (nom) setName(nom);
       play(nom || 'Toi');
     };
-    root.replaceChildren(
-      topbar(ctx),
+    avantPartie(ctx,
       onlineBanner(ctx, 'conquete', { text: 'Chacun sur son téléphone, sur la même carte : un joueur crée la partie, les autres la rejoignent avec le code.' }),
       rulesInfo(meta, 'Comment on joue ?'),
       h('div', { class: 'panel col' },

@@ -1212,7 +1212,7 @@ canvas.confetti.out { opacity: 0; }
 .theme-tile.all { grid-column: 1 / -1; }
 .theme-tile.on { background: linear-gradient(135deg, var(--g1), var(--g2)); border-color: transparent; background-origin: border-box; color: #fff; }
 .theme-tile.on small { color: rgba(255, 255, 255, .85); }
-.modal .theme-grid { max-height: 62vh; overflow: auto; padding: 2px; }
+.theme-grid:has(> .theme-sw) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
 
 .clue-list { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -1388,8 +1388,7 @@ canvas.confetti.out { opacity: 0; }
 @media (max-width: 350px) { .sal .sal-outil { font-size: 13.5px; padding: 0 11px; } .sal .lb-go { padding: 0 14px; font-size: 17px; } .lobby-bar .lb-name b { font-size: 16px; } .lobby-bar > .nv-vit { width: 50px; } }
 @media (prefers-reduced-motion: reduce) { .sal .sal-enseigne, .pl-bulle { animation: none; } }
 /* « Inviter » : le QR code et le code en grand. */
-.modal:has(.sal-inviter) { background: #fff; color: #26114f; border: 0; border-radius: 30px; font-family: 'Fredoka', ui-rounded, system-ui, sans-serif; font-weight: 600; }
-.modal:has(.sal-inviter) .btn { min-height: 52px; border-radius: 20px; background: #f0ebfa; color: #26114f; font: inherit; font-weight: 700; } .modal .sal-inviter .btn { font-size: 20px; background: #2fd4b6; box-shadow: 0 5px 0 #159a82; }
+.modal .sal-inviter .btn { font-size: 20px; }
 .sal-inviter { gap: 14px; text-align: center; line-height: 1.3; }
 .qr.sal-qr-grand { display: block; width: min(64vw, 38vh, 280px); height: min(64vw, 38vh, 280px); }
 .sal-code-grand { padding: 6px 22px 8px; font-size: 58px; }
@@ -1808,7 +1807,7 @@ html.lite .pe-contenu.entre .pe-effet { animation: none; }
 /* Écran bas (ordinateur portable, petit téléphone) : moins d'espace perdu. */
 @media (max-height: 760px) {
   /* (pas les écrans « menu » : Local, Ton personnage et le radeau ont leur propre mise en page) */
-  body:not(.tv-mode) .screen.game-screen:not(.pe-ecran, .r3d-screen, .mnt-screen) { gap: 12px; padding-top: calc(var(--st) + 10px); padding-bottom: calc(var(--sb) + 14px); }
+  body:not(.tv-mode) .screen.game-screen:not(.pe-ecran, .r3d-screen, .mnt-screen, :has(> .ap)) { gap: 12px; padding-top: calc(var(--st) + 10px); padding-bottom: calc(var(--sb) + 14px); }
   body:not(.tv-mode) .game-screen .hero-emo { font-size: 56px; }
   body:not(.tv-mode) .game-screen .score-row { padding: 8px 12px; }
   body:not(.tv-mode) .game-screen .score-row .s { font-size: 18px; }
@@ -1846,16 +1845,53 @@ body:not(.tv-mode) .game-screen .scoreboard { display: grid; grid-template-colum
   body:not(.tv-mode) .game-screen .quiz-opts.fini { display: flex; flex-direction: column; }
   .quiz-opts.fini .quiz-opt:not(.good):not(.on) { display: none; }
 }
-/* Écran de réglages d'un jeu sur un seul téléphone (il a le bandeau « En ligne », onlineBanner de common.js), sur un écran
-   large couché : le bandeau « En ligne » à gauche, les réglages « sur un seul téléphone » à droite. Le bandeau est posé
-   à sa place (sans le flux de la page) : les autres éléments ne changent pas. */
-@media (min-width: 900px) and (orientation: landscape) {
-  .screen.game-screen:has(> .online-banner) { max-width: 1140px; position: relative; gap: 14px; padding-left: 432px; padding-right: 24px; }
-  .screen.game-screen:has(> .online-banner) > .topbar { margin-left: -408px; }
-  .screen.game-screen:has(> .online-banner) > .online-banner { position: absolute; left: 24px; width: 380px; margin-top: 58px; }
-  /* Réglages plus hauts que l'écran : le bouton pour commencer reste en vue, en bas. */
-  .screen.game-screen:has(> .online-banner) > .btn-primary.btn-big:last-child { position: sticky; bottom: calc(var(--sb) + 12px); z-index: 3; }
+/* ---------- Avant la partie (avantPartie, js/common.js) ----------
+   La carte de l'accueil, ouverte : l'image du jeu sur ses couleurs, puis la feuille blanche des réglages (voir « Feuille blanche »
+   de style.css). Corail = jouer ici (Local), menthe = En ligne, jaune = TV Mode, comme les trois feuilles de l'accueil. */
+.screen.game-screen:has(> .ap) { max-width: none; padding: 0; gap: 0; }
+.ap { flex: 1; display: flex; flex-direction: column; background: linear-gradient(150deg, var(--a), var(--b)) 0 0 / 100% 320px no-repeat #fff; }
+.ap-tete { position: relative; height: calc(184px + var(--st)); flex: none; }
+.ap-tete > .nv-vit { position: absolute; inset: calc(6px + var(--st)) 0 18px; background: none; }
+.ap-tete .topbar { position: relative; z-index: 1; justify-content: space-between; padding: calc(14px + var(--st)) max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); }
+.ap-tete .icon-btn { width: 46px; height: 46px; border-radius: 50%; background: #fff; color: #26114f; }
+.ap-feuille { --c: #ff7a61; --t: #d44f38; flex: 1; position: relative; border-radius: 34px 34px 0 0; padding: 26px 18px 0; display: flex; flex-direction: column; gap: 18px; }
+.ap-feuille > * { width: 100%; max-width: 620px; margin-inline: auto; }
+.ap-feuille > .grow { flex: 1 0 0; margin-top: -18px; }
+.ap-nom { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; }
+.ap-nom > :is(p, .panel) { grid-column: 1 / -1; }
+.ap-nom .rules-info-btn { align-self: start; margin-top: -3px; }
+.ap-feuille .rules-info-panel { margin-top: 8px; font-size: 16px; }
+.ap-feuille .section-title { margin-top: 0; margin-bottom: -8px; }
+.ap-feuille .section-title.ap-suite { margin-top: 4px; font-size: 20px; }
+.ap-nom h1 { font-weight: 700; font-size: 32px; line-height: 1.05; text-wrap: balance; }
+.ap-nom > p { font-size: 17px; line-height: 1.3; color: var(--muted); text-wrap: pretty; }
+/* « Jouer » reste sous le pouce, même quand les réglages défilent. */
+.ap-pied { position: sticky; bottom: 0; z-index: 4; padding: 14px 0 calc(var(--sb) + 14px); background: linear-gradient(#fff0, #fff 14px); }
+.ap-feuille .ap-pied .btn { min-height: 62px; border-radius: 24px; font-size: clamp(19px, 5.4vw, 22px); }
+.ap-feuille:not(:has(.ap-pied)) { padding-bottom: calc(var(--sb) + 26px); }
+.ap-feuille .btn-ligne { background: #2fd4b6; text-wrap: balance; }
+.online-banner { border-radius: 24px; padding: 16px; background: #c9f5ec; }
+.online-banner.tele { background: #ffeeb8; }
+.online-banner h2 { font-weight: 700; font-size: 20px; }
+.online-banner p { margin: 4px 0 14px; font-size: 15px; line-height: 1.3; text-wrap: pretty; }
+.online-banner .row { flex-wrap: wrap; }
+.ap-feuille .online-banner .btn { background: #2fd4b6; padding-inline: 14px; white-space: nowrap; }
+.ap-feuille .online-banner.tele .btn { background: #ffc933; }
+.ap-feuille .online-banner .btn { flex: 4 1 auto; }
+.ap-feuille .online-banner .btn.btn-ghost { flex-grow: 1; background: #fff; }
+@keyframes apMonte { from { transform: translateY(60px); } }
+@keyframes apPose { from { transform: scale(.86); } }
+.ap.entre > .ap-feuille { animation: apMonte .34s cubic-bezier(.2, .9, .3, 1.1); }
+.ap.entre .ap-tete > .nv-vit { animation: apPose .4s cubic-bezier(.2, .9, .3, 1.3); }
+@media (max-height: 640px) and (orientation: portrait) { .ap-tete { height: calc(160px + var(--st)); } }
+/* Écran couché (téléphone, ordinateur) : l'image à gauche, les réglages à droite. */
+@media (min-width: 640px) and (orientation: landscape) {
+  .ap { flex-direction: row; background: linear-gradient(150deg, var(--a), var(--b)) fixed; }
+  .ap-tete { flex: 0 0 38%; height: 100vh; height: 100dvh; position: sticky; top: 0; }
+  .ap-tete > .nv-vit { inset: 60px 0 24px; }
+  .ap-feuille { min-width: 0; border-radius: 40px 0 0 40px; padding: 36px max(28px, env(safe-area-inset-right, 0px)) 0 28px; }
 }
+@media (min-width: 640px) and (orientation: landscape) and (max-height: 480px) { .ap-feuille { padding-top: 22px; } .ap-tete { flex-basis: 32%; } .ap-feuille .ap-pied .btn { min-height: 52px; } }
 /* ---------- La conquête (js/online/conquete.js, js/conquete-art.js) ----------
    Carte d'hexagones sur un canvas (.cq-cv), personnages des joueurs posés par-dessus (.cq-p : position donnée par le
    script, --cq-t = taille d'un personnage, --cq-f = taille des prénoms). Téléphone : la carte derrière la manette

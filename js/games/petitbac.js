@@ -1,6 +1,6 @@
 // Petit bac : lettre + catégories + chrono.
 import { h, topbar, seg, shuffle, pick, countdown, timerView, toggleRow } from '../ui.js';
-import { onlineBanner, rulesInfo } from '../common.js';
+import { avantPartie, onlineBanner, rulesInfo } from '../common.js';
 import { get, set } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
 
@@ -18,8 +18,7 @@ export function start(ctx) {
 
   function setup() {
     timer && timer.stop(); clearInterval(anim);
-    root.replaceChildren(
-      topbar(ctx),
+    avantPartie(ctx,
       onlineBanner(ctx, 'petitbac', { text: 'Chacun écrit ses réponses sur son téléphone : les points sont comptés automatiquement.' }),
       rulesInfo(meta),
       h('label', { class: 'field' }, 'Nombre de catégories', seg([4, 5, 6, 8].map((v) => ({ value: v, label: String(v) })), opts.count, (v) => { opts.count = v; save(); })),

@@ -1,6 +1,6 @@
 // Pour ou contre : débats absurdes chronométrés.
 import { h, topbar, shuffle, countdown, timerView, seg } from '../ui.js';
-import { onlineBanner, rulesInfo } from '../common.js';
+import { avantPartie, onlineBanner, rulesInfo } from '../common.js';
 import { get, set, makeDeck, drinks } from '../store.js';
 import { requirePlayers, playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
@@ -13,8 +13,7 @@ export function start(ctx) {
 
   function setup() {
     timer && timer.stop();
-    root.replaceChildren(
-      topbar(ctx),
+    avantPartie(ctx,
       onlineBanner(ctx, 'debats', { text: 'Les deux orateurs sont tirés au sort, le chrono et le vote s\'affichent sur tous les téléphones.' }),
       rulesInfo(meta),
       playersPanel(2),

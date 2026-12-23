@@ -1,7 +1,7 @@
 // Moteur générique des jeux de cartes/questions + Tu préfères, Je n'ai jamais, C'est un 10 mais, Qui de nous.
 import { h, topbar, onSwipe, toast, setText } from '../ui.js';
 import { get, set, makeDeck, getCustom, setCustom, drinkPl, drinks, getPlayers, sip } from '../store.js';
-import { levelPicker, rulesInfo } from '../common.js';
+import { avantPartie, levelPicker, rulesInfo } from '../common.js';
 import { isSilent, SILENT_ADAPTED } from '../silent.js';
 import { LEVELS } from '../data/levels.js';
 import { playersPanel } from '../players.js';
@@ -50,8 +50,7 @@ export function cardGame(cfg) {
               },
             }, 'Enregistrer mes cartes')));
 
-        root.replaceChildren(
-          topbar(ctx),
+        avantPartie(ctx,
           rulesInfo(meta),
           h('div', { class: 'col' }, h('div', { class: 'section-title' }, 'Niveaux d\'intensité'), pickerSlot),
           cfg.perPlayer ? playersPanel(0) : null,
@@ -59,7 +58,7 @@ export function cardGame(cfg) {
           h('div', { class: 'grow' }),
           h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => loading.then(play) }, '▶ Jouer sur ce téléphone'),
           cfg.online ? h('button', {
-            class: 'btn btn-soft btn-block',
+            class: 'btn btn-ligne btn-block',
             onclick: () => ctx.open('online', { create: true, game: cfg.online, levels: [...selected].filter((l) => l !== 'perso') }),
           }, isSilent() && SILENT_ADAPTED.includes(cfg.online) ? '🔕 Jouer en ligne, sans parler (tout par écrit)' : cfg.onlineLabel || '🌐 Jouer en ligne — chacun vote sur son tél') : null,
         );

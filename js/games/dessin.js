@@ -5,7 +5,7 @@ import { get, set } from '../store.js';
 import { requirePlayers, playersPanel } from '../players.js';
 import { createBoard, createTools } from '../canvas.js';
 import { readyScreen } from '../turn.js';
-import { podium, rulesInfo } from '../common.js';
+import { avantPartie, podium, rulesInfo } from '../common.js';
 import { sfx, buzz } from '../sfx.js';
 
 export function start(ctx) {
@@ -19,8 +19,7 @@ export function start(ctx) {
   function setup() {
     ctx.setGuard(null);
     timer && timer.stop();
-    root.replaceChildren(
-      topbar(ctx),
+    avantPartie(ctx,
       h('div', { class: 'online-banner', style: { background: `linear-gradient(135deg, ${gameColors('dessin', ['#ff6b6b', '#f7a531']).join(', ')})` } },
         h('div', { class: 'deco' }, '📱'),
         h('h2', null, '🌐 En ligne (recommandé)'),

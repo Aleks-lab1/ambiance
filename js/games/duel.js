@@ -1,6 +1,6 @@
 // Duel de réflexes : deux joueurs face à face sur le même téléphone posé à plat.
-import { h, topbar, seg, rand } from '../ui.js';
-import { onlineBanner, rulesInfo } from '../common.js';
+import { h, seg, rand } from '../ui.js';
+import { avantPartie, onlineBanner, rulesInfo } from '../common.js';
 import { get, set, getPlayers, sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
 
@@ -15,8 +15,7 @@ export function start(ctx) {
     const pl = getPlayers();
     const n1 = h('input', { class: 'input', maxlength: '14', value: pl[0] || 'Joueur 1', 'aria-label': 'Joueur 1' });
     const n2 = h('input', { class: 'input', maxlength: '14', value: pl[1] || 'Joueur 2', 'aria-label': 'Joueur 2' });
-    root.replaceChildren(
-      topbar(ctx),
+    avantPartie(ctx,
       onlineBanner(ctx, 'reflexes', { text: 'Réflexes à plusieurs : chacun sur son téléphone, le plus rapide quand l\'écran passe au vert gagne.' }),
       rulesInfo(meta),
       h('div', { class: 'row' },
