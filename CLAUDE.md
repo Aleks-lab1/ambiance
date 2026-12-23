@@ -15,7 +15,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/*-core.js` | Logique sans interface, partagée entre jeu local et en ligne : `bonmot-core.js`, `plateau-core.js`, `race-core.js`, `foule-core.js` (Dans la foule : place, passants, poussées, fontaines), `radeaux-core.js` (La course des radeaux : parcours, obstacles, physique du radeau 2D, monde envoyé aux téléphones `paquetMonde` / `lecteurMonde`, **prédiction du joueur `predicteurRadeau`**), `conquete-core.js` (La conquête : carte en hexagones, traînées, boucles, robots, copie de la carte chez les téléphones `carteDistante`, règle de déplacement `deplacer`, **prédiction du joueur `predicteur`**) |
 | `js/foule-art.js` | Dans la foule : dessin animé des bonshommes (formes `SHAPE_D` / `EYE_D`), de la place et des fontaines (`createScene`, `drawGuy`, `drawAvatar`) ; aussi utilisé par La Grande Course (`tint`, `palette` d'une couleur) |
 | `js/conquete-art.js` | La conquête : dessin de la carte en hexagones sur un canvas et des personnages par-dessus (`creerCarte` : toute la carte à la télé, la carte autour de son personnage sur le téléphone, mini-carte) |
-| `js/radeaux-art.js` | La course des radeaux : dessin vu de dessus sur un canvas (`createPiste` : toutes les colonnes à la télé, son radeau seul en grand sur le téléphone ; couleurs des équipes `EQUIPES`, `dessinerHippo`, `temps2`) |
+| `js/radeaux-art.js`, `js/radeaux-cache.js` | La course des radeaux : dessin vu de dessus sur un canvas (`createPiste` : toutes les colonnes à la télé, son radeau seul en grand sur le téléphone ; couleurs des équipes `EQUIPES`, `dessinerHippo`, `temps2`) ; `radeaux-cache.js` : images gardées (carreaux du paysage, petits dessins) |
 | `js/icons.js`, `js/icons-emoji.js`, `js/icons-data.js` | **Icônes de l'interface à la place des emojis** (voir « Icônes, pas d'emojis ») ; `icons-emoji.js` et `icons-data.js` sont **générés** par `scripts/gen-icons.mjs` |
 | `js/podium.js` | **Podium de fin de partie** (spectacle, confettis, sons de fête) : voir « Podium et fête de fin de partie » |
 | `js/titres-core.js`, `js/online/titres.js` | **Résumé de fin avec titres** de Slither.io, La conquête et Diep.io : `attribuerTitres` (logique pure) et `cartesTitres` (cartes posées avec le podium) : voir « Résumé de fin avec titres » |
@@ -452,6 +452,19 @@ export const monJeuOnline = {
     recus, recalages, sauts, ignores, sansAccuse, ackVu, trajet`), ou coupe la prédiction (`window.__prediction = false`). Tests : `unit/prediction-radeaux.test.mjs`,
     `online/radeaux.test.cjs` (Bob prédit, accusé dans son flux et pas dans celui de Chloé, l'hôte ne prédit rien, obstacles en avance sur le lecteur,
     interrupteur, éclatement vu par Bob puis retour au départ), `relay/direct.test.cjs` (accusé par le vrai PeerJS pour Bob, par le relais chiffré pour Chloé).
+  - **Fluidité sur une vieille télé** (22 décembre 2026, « la course des radeaux saccade pas mal en TV mode sur une vieille télé ») : deux causes
+    lues dans le code. (1) **Rythme** : la physique avance par pas de 1/60 s et on dessinait l'état du dernier pas : à 50 images/s (ou dès que la
+    télé peine), une image sur cinq avançait du double. `draw` dessine maintenant à l'instant exact (`w.acc`, `avancer` : position + vitesse ×
+    le reste, sur une copie ; `temps` aussi pour les obstacles) ; vaut aussi pour le téléphone hôte. (2) **Dessin** : tout le paysage était refait trait
+    par trait à chaque image et pour chaque colonne. **Deux façons de dessiner, même image à l'œil** : `traits` (vectoriel, limité à ce qui se voit) et
+    `images` (`js/radeaux-cache.js` : `creerTuiles` = sol, décor et chenal en carreaux de 512 px partagés par les colonnes, 40 au plus, un seul préparé
+    d'avance par image ; `creerLutins` = radeau, hippos, obstacles). **Aucune n'est meilleure partout** : ici (dessin par le processeur) les images tournées
+    sont ≈ 3 fois plus LENTES que les traits ; elles sont faites pour une puce graphique (**pas mesurable dans le bac à sable**). La télé tranche donc
+    elle-même : `piste.calibrer(w, info)` au début du 3-2-1 (toile cachée, `getImageData` pour attendre la vraie fin du dessin), une fois par visite
+    (`METHODE`, lisible par `.rdx-cv.__piste.etat()` : `methode`, `essai` en ms). Téléphones : `traits`. Dans les deux cas, bandeaux et grand message
+    sont des images refaites seulement quand leur texte change. `html.lite` : plus de coins ronds autour de la course.
+    Mesuré ici en `traits`, 4 colonnes, 1080 lignes : ≈ 12,8 → 9,9 ms par image. **Pas vérifié sur une vraie télé.** Un nouveau dessin
+    qui ne bouge pas va dans `peindreSol` ; un nouvel obstacle doit marcher dans `dessinerObstacle` ET `poserObstacle`. Test : `online/radeaux-tele.test.cjs`.
   - `js/radeau/hippos.js` : `couleurJauge` et `teteHippo` (déplacés de `manettes.js` / `manette.js`, partagés avec la course).
 - **La conquête** (`js/online/conquete.js`, `js/conquete-core.js`, `js/conquete-art.js`, 14 décembre 2026 ; règles et choix :
   `docs/conquete/SPEC.md`) : notre jeu de territoire (même principe qu'un jeu connu, **ni son nom ni son look** : refusé de
