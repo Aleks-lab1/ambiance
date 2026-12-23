@@ -2,31 +2,24 @@
 import { h, uid, shuffle, seg, chip, toast, setText } from '../ui.js';
 import { sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
-import { activePids, isOn, timerPill, actBtn, patchChildren, textForm, usesWord, clueList, drawNew, TV_PID, tvTimer, tvSay, cote } from './kit.js';
+import { activePids, isOn, actBtn, patchChildren, textForm, usesWord, clueList, drawNew, TV_PID, tvTimer, tvSay, cote } from './kit.js';
 import { celebrate } from '../podium.js';
 import { matches } from '../race-core.js';
 import { silentInit, silentAction, silentTick, silentLeave, silentView, silentMount, silentTv, habitant, debateSeg } from './loupmuet.js';
 import { ROLES } from '../games/loup.js';
-import { monde, modeDe, carteRole, village } from '../partie.js';
+import { monde, modeDe, carteRole, village, barreTemps } from '../partie.js';
+import { COULEURS_EQUIPE, equipes, pioche, chapeau, coup, debout, listeMots, manches } from '../equipes-vue.js';
 import { ROUNDS as CH_ROUNDS } from '../games/chapeau.js';
 import CHAPEAU from '../data/chapeau.js';
 import MI from '../data/motsinterdits.js';
 import MIME from '../data/mime.js';
 
-const TEAMS = [{ name: 'Équipe rouge', emo: '🔴', c: '#ff4d6d' }, { name: 'Équipe bleue', emo: '🔵', c: '#2ec5ff' }];
+const TEAMS = [{ name: 'Équipe rouge', la: 'L\'équipe rouge' }, { name: 'Équipe bleue', la: 'L\'équipe bleue' }];
 
 const TYPES = {
-  mi: { key: 'motsinterdits', name: 'Taboo', emoji: '🚫', short: 'Par équipes, sans les mots interdits', verb: 'fait deviner', tu: 'fais deviner', buzz: true, items: () => MI, card: (it) => ({ w: it[0], forbid: it.slice(1), hint: 'Mots interdits' }), label: (it) => it[0] },
-  mime: { key: 'mime', name: 'Mime express', emoji: '🤸', short: 'Par équipes, mimer sans parler', verb: 'mime', tu: 'mimes', items: () => MIME, card: (it) => ({ w: it, top: '🤫 Mime' }), label: (it) => it },
+  mi: { key: 'motsinterdits', name: 'Taboo', emoji: '🚫', short: 'Par équipes, sans les mots interdits', verb: 'fait deviner', tu: 'fais deviner', buzz: true, items: () => MI, card: (it) => ({ w: it[0], forbid: it.slice(1) }), label: (it) => it[0] },
+  mime: { key: 'mime', name: 'Mime express', emoji: '🤸', short: 'Par équipes, mimer sans parler', verb: 'mime', tu: 'mimes', items: () => MIME, card: (it) => ({ w: it, tag: 'Mime' }), label: (it) => it },
 };
-
-function wordCard(c) {
-  return h('div', { class: 'word-card', style: { minHeight: '0' } },
-    c.top ? h('div', { class: 'hint' }, c.top) : null,
-    h('div', { class: 'w', style: c.w.length > 24 ? { fontSize: 'clamp(22px,6.5vw,32px)' } : null }, c.w),
-    c.sub ? h('div', { class: 'hint' }, c.sub) : null,
-    c.forbid ? [h('div', { class: 'hint', style: { color: '#c21d3b' } }, c.hint), h('div', { class: 'forbid' }, c.forbid.map((x) => h('span', null, x)))] : null);
-}
 
 function makeTeamGame(type) {
   const T = TYPES[type];
@@ -35,6 +28,8 @@ function makeTeamGame(type) {
   const SILENT_EXTRA = 30; // secondes en plus par tour pour écrire
   return {
     id: 'eq-' + type, name: T.name, short: T.short, emoji: T.emoji, minPlayers: 4,
+    sansScore: true, // les points sont ceux des équipes : pas de classement à la télé
+    neuf: true, // style de l'accueil dans la partie, aussi à la télé (.tv.neuf)
     defaults: { time: 60, turns: 2 },
     settingsForm(st, set) {
       return h('div', { class: 'col' },
@@ -107,158 +102,202 @@ function makeTeamGame(type) {
       return { gid: s.gid, phase: s.phase, teams: s.teams, team: s.team, score: s.score, giver, role, myTeam: s.teams[0].includes(pid) ? 0 : 1,
         deadline: s.deadline, word: showWord ? T.card(s.word) : null, found: s.results.filter((x) => x.r === 'ok').length,
         results: s.phase === 'recap' ? s.results : null, turn: s.turn, turns: s.st.turns * 2,
-        silent: silentOn(s), clues: silentOn(s) && s.phase === 'play' ? (s.clues || []).slice(-14) : null, lastFound: s.lastFound || null };
+        silent: silentOn(s), clues: silentOn(s) && s.phase === 'play' ? (s.clues || []).slice(-14) : null, lastFound: s.lastFound || null,
+        sec: s.st.time + (silentOn(s) ? SILENT_EXTRA : 0), last: dernier(s) };
     },
     // Écran télé : les deux équipes et leur score en grand, qui fait deviner, le chrono ; jamais le mot.
     tv(room, s) { return this.view(room, s, TV_PID); },
     tvMount(root, g) { return teamTv(root, g, { what: T.verb }); },
-    mount(root, g) {
-      const main = h('div', { class: 'col' });
-      const tp = timerPill(g);
-      root.append(main);
-      let lastKey = null, curV = null, lastFoundN = 0;
-      // Mode sans parler : champs gardés d'un affichage à l'autre.
-      const clueTf = textForm({
-        placeholder: 'Ton indice (sans les mots interdits)…', max: 80, button: 'Envoyer',
-        onSubmit: (t) => {
-          const bad = curV && curV.word && usesWord(t, [curV.word.w, ...(curV.word.forbid || [])]);
-          if (bad) { toast(`🚫 « ${bad} » est interdit (ou un mot de sa famille) !`); sfx.bad(); return false; }
-          g.send({ type: 'clue', t }); sfx.pop();
-          return true;
-        },
-      });
-      clueTf.form.classList.add('mi-clue');
-      const guessTf = textForm({ placeholder: 'Ta réponse…', max: 60, button: 'Deviner', onSubmit: (t) => { g.send({ type: 'guess', t }); } });
-      guessTf.form.classList.add('mi-guess');
-      const deux = cote();
-      const feed = (v) => (v.clues && v.clues.length
-        ? clueList(v.clues.map((c) => ({ pid: c.pid, t: c.k === 'guess' ? `${c.t} ?` : `💡 ${c.t}`, cls: c.k === 'guess' ? 'cur' : '' })), g)
-        : h('p', { class: 'muted small center' }, v.role === 'giver' ? 'Écris ton premier indice !' : 'Les indices vont s\'afficher ici…'));
-      return {
-        update(r, v) {
-          curV = v;
-          const key = `${v.gid}:${v.turn}:${v.phase}:${v.found}:${v.results ? v.results.length : 0}`;
-          const parts = [teamsBar(g, v)], droite = [];
-          tp.set(v.phase === 'play' ? v.deadline : 0);
-          const T0 = TEAMS[v.team];
-          if (v.phase === 'end') {
-            const w = v.score[0] === v.score[1] ? -1 : v.score[0] > v.score[1] ? 0 : 1;
-            parts.push(h('div', { class: 'center' }, h('div', { class: 'hero-emo' }, '🏆'), h('h2', null, w < 0 ? 'Égalité !' : `${TEAMS[w].emo} ${TEAMS[w].name} gagne !`)),
-              w >= 0 ? h('p', { class: 'center' }, `${v.myTeam === w ? 'Bravo ! 🎉' : `Ton équipe perd : ${sip(1)} chacun !`}`) : null, g.hostBar());
-            if (lastKey !== 'end') celebrate();
-            lastKey = 'end';
-            main.replaceChildren(...parts);
-            return;
-          }
-          parts.push(h('div', { class: 'row' }, h('span', { class: 'pill' }, `Tour ${v.turn + 1}/${v.turns}`), h('div', { class: 'grow' }), v.phase === 'play' ? h('span', { class: 'pill' }, `✅ ${v.found}`) : null, tp.el));
-          if (v.phase === 'ready') {
-            parts.push(h('div', { class: 'big-center', style: { padding: '8px 0' } },
-              h('h2', null, `${T0.emo} ${v.role === 'giver' ? 'C\'est à toi !' : `Au tour de ${g.nameOf(v.giver)}`}`),
-              h('p', { class: 'muted' }, v.role === 'giver' ? (v.silent ? 'Tu fais deviner par écrit. Le mot s\'affichera sur TON téléphone.' : `Tu ${T.tu} pour ton équipe. Le mot s'affichera sur TON téléphone.`) : v.role === 'mate' ? (v.silent ? `${g.nameOf(v.giver)} va écrire des indices : tape tes réponses !` : `${g.nameOf(v.giver)} ${T.verb} : devinez à voix haute !`) : `L'autre équipe joue. ${T.buzz ? 'Tu verras le mot pour surveiller les mots interdits !' : 'Tu verras le mot pour suivre.'}`)));
-            if (v.role === 'giver' || g.isHost) parts.push(actBtn(g, '▶ C\'est parti !', 'start', 'btn-primary btn-big'));
-          } else if (v.phase === 'play' && v.silent) {
-            // Un mot vient d'être trouvé : petit message pour tout le monde.
-            if (v.lastFound && v.lastFound.n !== lastFoundN && lastKey) {
-              const lf = v.lastFound;
-              toast(`✅ ${lf.pid === g.me ? 'Tu as' : g.nameOf(lf.pid) + ' a'} trouvé « ${lf.w} » !`, 1600);
-              if (v.role !== 'opp') { sfx.ok(); buzz(20); }
-            }
-            // Grand écran couché : le mot à gauche, les indices et la saisie à droite (téléphone : l'un sous l'autre).
-            if (v.role === 'giver') {
-              parts.push(wordCard(v.word));
-              droite.push(feed(v), clueTf.form, h('div', { class: 'answer-btns' },
-                h('button', { class: 'btn btn-soft', onclick: () => { g.send({ type: 'pass' }); sfx.swoosh(); } }, '⏭ Passer'),
-                h('button', { class: 'btn btn-ok', onclick: () => { g.send({ type: 'ok' }); sfx.ok(); buzz(20); } }, '✅ Ça compte')));
-            } else if (v.role === 'mate') {
-              parts.push(h('p', { class: 'center muted' }, `✍️ ${g.nameOf(v.giver)} écrit des indices : tape tes réponses !`));
-              droite.push(feed(v), guessTf.form);
-            } else {
-              parts.push(h('p', { class: 'center muted' }, `${T0.emo} ${g.nameOf(v.giver)} fait deviner… Surveillez !`), wordCard(v.word));
-              droite.push(feed(v),
-                h('button', { class: 'btn btn-bad btn-block', onclick: () => { g.send({ type: 'buzz' }); sfx.bad(); buzz([80, 40, 80]); } }, '🚫 Mot interdit !'));
-            }
-          } else if (v.phase === 'play') {
-            if (v.role === 'giver') {
-              parts.push(wordCard(v.word), h('div', { class: 'answer-btns' },
-                h('button', { class: 'btn btn-soft btn-big', onclick: () => { g.send({ type: 'pass' }); sfx.swoosh(); } }, '⏭ Passer'),
-                h('button', { class: 'btn btn-ok btn-big', onclick: () => { g.send({ type: 'ok' }); sfx.ok(); buzz(20); } }, '✅ Trouvé')));
-            } else if (v.role === 'mate') {
-              parts.push(h('div', { class: 'big-center' }, h('div', { class: 'hero-emo' }, '🗣️'), h('h2', null, 'Devinez !'), h('p', { class: 'muted' }, `${g.nameOf(v.giver)} ${T.verb}…`), h('div', { class: 'countdown-num', style: { fontSize: '72px' } }, String(v.found))));
-            } else {
-              parts.push(h('p', { class: 'center muted' }, `${T0.emo} ${g.nameOf(v.giver)} ${T.verb}… Surveillez !`), wordCard(v.word),
-                T.buzz ? h('button', { class: 'btn btn-bad btn-big btn-block', onclick: () => { g.send({ type: 'buzz' }); sfx.bad(); buzz([80, 40, 80]); } }, '🚫 Mot interdit !') : null);
-            }
-          } else if (v.phase === 'recap') {
-            parts.push(h('h2', { class: 'center' }, `⏰ Fin du tour : ${v.found} trouvé${v.found > 1 ? 's' : ''}`),
-              h('div', { class: 'result-list' }, v.results.map((x) => h('div', { class: 'result-item' + (x.r === 'ok' ? '' : ' pass') }, h('span', { class: 't' }, x.label), h('span', { class: 'r' }, x.r === 'ok' ? '✅' : x.r === 'buzz' ? '🚫' : x.r === 'time' ? '⏰' : '⏭')))));
-            if (v.role === 'giver' || g.isHost) parts.push(actBtn(g, 'Équipe suivante →', 'next', 'btn-primary btn-big'));
-          }
-          if (key !== lastKey) {
-            if (v.phase === 'play' && lastKey && !lastKey.includes(':play:')) { sfx.go(); if (v.role !== 'opp') buzz([40, 30, 80]); }
-            if (v.phase === 'recap') { sfx.end(); buzz(200); }
-          }
-          if (v.lastFound) lastFoundN = v.lastFound.n;
-          if (v.phase !== 'play') { clueTf.clear(); guessTf.clear(); }
-          lastKey = key;
-          patchChildren(main, [deux.el]);
-          deux.seul(!droite.length);
-          deux.patch(parts, droite);
-        },
-        destroy() { tp.stop(); },
-      };
-    },
+    mount(root, g) { return equipesMount(root, g, T); },
   };
 }
-function teamsBar(g, v) {
-  return h('div', { class: 'eq-teams' }, v.teams.map((t, i) => h('div', { class: 'eq-team' + (v.team === i && v.phase !== 'end' ? ' cur' : ''), style: { '--c': TEAMS[i].c } },
-    h('div', { class: 'eq-head' }, h('b', null, `${TEAMS[i].emo} ${TEAMS[i].name}`), h('span', { class: 'eq-score' }, String(v.score[i]))),
-    h('div', { class: 'eq-mem' }, t.map((p) => (p === g.me ? 'Toi' : g.nameOf(p))).join(', ')))));
-}
-/** Écran télé des jeux par équipes : scores en grand, l'équipe qui joue, le chrono et le compte des mots trouvés. */
-function teamTv(root, g, { what, manche = null }) {
-  const head = h('div', { class: 'tv-eq' });
-  const bar = h('div', { class: 'tv-bar' });
-  const say = tvSay();
-  const big = h('div', { class: 'tv-count' });
-  const list = h('div', { class: 'tv-results' });
-  const tm = tvTimer(g);
-  root.append(head, bar, h('div', { class: 'tv-fill' }, say.el, big, list));
-  let lastKey = null;
+/** Dernière carte jouée du tour : son sort et son numéro (jamais le mot). */
+const dernier = (s) => (s.phase === 'play' && s.results.length ? { n: s.results.length, r: s.results[s.results.length - 1].r } : null);
+const joueur = (r, pid) => r.players.find((p) => p.pid === pid);
+const gagnante = (v) => (v.score[0] === v.score[1] ? -1 : v.score[0] > v.score[1] ? 0 : 1);
+const trouves = (n) => `${n} trouvé${n > 1 ? 's' : ''}`;
+const finDuTour = (v) => (v.total && !v.left ? `Le chapeau est vide ! ${v.manche < 2 ? 'Fin de la manche.' : ''}`.trim() : `Fin du tour : ${trouves(v.found)}`);
+
+/** Téléphones de Taboo, Mime express et Time's Up! (v.total : cartes du chapeau). `T` : verb, tu, buzz. */
+function equipesMount(root, g, T) {
+  const jn = monde('online');
+  const eq = equipes(TEAMS);
+  const temps = barreTemps(g);
+  const compte = h('span', { class: 'pill' });
+  temps.el.prepend(compte);
+  const deux = cote();
+  const qui = debout();
+  const dit = coup();
+  let chap = null, pile = null;
+  let etape = null, garde = {}, curV = null, lastFoundN = 0;
+  // Un élément gardé tant que l'étape ne change pas.
+  const une = (nom, fn) => (garde[nom] ||= fn());
+  const dock = (...b) => h('div', { class: 'host-dock' }, ...b);
+  const nom = (p) => (p === g.me ? 'Toi' : g.nameOf(p));
+  // Mode sans parler : champs gardés d'un affichage à l'autre.
+  const clueTf = textForm({
+    placeholder: 'Ton indice…', max: 80, button: 'Envoyer',
+    onSubmit: (t) => {
+      const bad = curV && curV.word && usesWord(t, [curV.word.w, ...(curV.word.forbid || [])]);
+      if (bad) { toast(`🚫 « ${bad} » est interdit (ou un mot de sa famille) !`); sfx.bad(); return false; }
+      g.send({ type: 'clue', t }); sfx.pop();
+      return true;
+    },
+  });
+  clueTf.form.classList.add('mi-clue');
+  const guessTf = textForm({ placeholder: 'Ta réponse…', max: 60, button: 'Deviner', onSubmit: (t) => { g.send({ type: 'guess', t }); } });
+  guessTf.form.classList.add('mi-guess');
+  const fil = (v) => (v.clues && v.clues.length
+    ? clueList(v.clues.map((c) => ({ pid: c.pid, t: c.k === 'guess' ? `${c.t} ?` : c.t, cls: c.k === 'guess' ? 'essai' : '' })), g)
+    : h('p', { class: 'center' }, v.role === 'giver' ? 'Écris ton premier indice !' : 'Les indices vont s\'afficher ici.'));
+  const passer = () => { g.send({ type: 'pass' }); sfx.swoosh(); };
+  const compter = () => { g.send({ type: 'ok' }); sfx.ok(); buzz(20); };
+  const interdire = () => { g.send({ type: 'buzz' }); sfx.bad(); buzz([80, 40, 80]); };
+  root.append(jn);
+
+  function consigne(v, G) {
+    if (v.role === 'giver') return v.total ? 'Les noms s\'affichent sur ton téléphone. Fais-les deviner à ton équipe !' : v.silent ? 'Tu fais deviner par écrit. Le mot s\'affiche sur ton téléphone.' : `Tu ${T.tu} pour ton équipe. Le mot s'affiche sur ton téléphone.`;
+    if (v.role === 'mate') return v.silent ? `${G} va écrire des indices : tape tes réponses !` : `${G} ${T.verb} : devinez à voix haute !`;
+    return `L'autre équipe joue. ${T.buzz ? 'Tu verras le mot pour surveiller les mots interdits !' : v.total ? 'Tu verras les noms pour suivre.' : 'Tu verras le mot pour suivre.'}`;
+  }
+
   return {
     update(r, v) {
-      const ended = v.phase === 'end';
-      head.replaceChildren(...v.teams.map((t, i) => h('div', { class: 'tv-eqt' + (v.team === i && !ended ? ' cur' : ''), style: { '--c': TEAMS[i].c } },
-        h('b', null, `${TEAMS[i].emo} ${TEAMS[i].name}`), h('span', { class: 'sc' }, String(v.score[i])), h('span', { class: 'mem' }, t.map((p) => g.nameOf(p)).join(', ')))));
-      tm.set(v.phase === 'play' ? v.deadline : 0);
-      bar.replaceChildren(h('span', { class: 'pill' }, manche ? manche(v) : `Tour ${Math.min(v.turn + 1, v.turns)}/${v.turns}`), h('div', { class: 'grow' }), tm.el);
-      const key = `${v.gid}:${v.turn}:${v.phase}:${v.found}:${v.results ? v.results.length : 0}:${v.manche}:${v.clues ? v.clues.map((c) => c.t).join('|') : ''}`;
-      if (key === lastKey) return;
-      const T0 = TEAMS[v.team], G = g.nameOf(v.giver);
-      big.textContent = '';
-      list.replaceChildren();
-      if (ended) {
-        const w = v.score[0] === v.score[1] ? -1 : v.score[0] > v.score[1] ? 0 : 1;
-        say.set(w < 0 ? '🤝 Égalité !' : `🏆 ${TEAMS[w].emo} ${TEAMS[w].name} gagne !`);
-        setText(big, '🏆');
-        if (lastKey !== 'end') celebrate();
-        lastKey = 'end';
-        return;
+      curV = v;
+      const G = g.nameOf(v.giver), R = v.total ? CH_ROUNDS[v.manche] : null;
+      const k = [v.gid, v.turn, v.phase, v.manche, v.giver, v.role, g.isHost].join(':');
+      const neuve = k !== etape, avant = etape;
+      if (neuve) { etape = k; garde = {}; }
+      const joue = v.phase === 'play', fini = v.phase === 'end';
+      jn.dataset.m = modeDe(r);
+      eq.maj(r, { ...v, fini }, { nom, petit: joue });
+      temps.set(joue ? v.deadline : 0, v.sec * 1000);
+      setText(compte, `✓ ${v.found}`);
+      if (v.total && !chap) chap = chapeau();
+      if (chap) chap.set(joue ? v.left - 1 : v.left); // la carte en jeu est sortie du chapeau
+      pile ||= pioche({ chap });
+      const gauche = [eq.el], droite = [];
+      const chef = v.role === 'giver' || g.isHost;
+      if (fini) {
+        const w = gagnante(v);
+        qui.set((w < 0 ? v.teams.flat() : v.teams[w]).map((p) => joueur(r, p)), k);
+        gauche.push(une('fin', () => h('div', { class: 'jn-carte eq-fin' }, qui.el, h('h2', null, w < 0 ? 'Égalité !' : `${TEAMS[w].la} gagne !`),
+          w >= 0 ? h('p', null, v.myTeam === w ? 'Bravo !' : `Ton équipe perd : ${sip(1)} chacun !`) : null)), une('bar', () => g.hostBar()));
+        if (neuve) { celebrate(); setTimeout(() => qui.saute(), 350); }
+      } else if (v.phase === 'ready') {
+        qui.set([joueur(r, v.giver)], k);
+        if (R) gauche.push(une('manches', () => manches(CH_ROUNDS, v.manche)));
+        gauche.push(une('pret', () => h('div', { class: 'jn-carte eq-tour', style: { '--e': COULEURS_EQUIPE[v.team] } }, qui.el,
+          h('div', null, R ? null : h('p', null, `Tour ${v.turn + 1}/${v.turns}`), h('h2', null, v.role === 'giver' ? 'C\'est à toi !' : `Au tour de ${G}`), R ? h('p', null, v.role === 'giver' ? R.rule : `${G} ${R.suivre}`) : null))),
+          une('regle', () => h('p', { class: 'eq-regle' }, consigne(v, G))), une('air', () => h('div', { class: 'grow' })));
+        if (chef) gauche.push(une('dock', () => dock(actBtn(g, '▶ C\'est parti !', 'start', 'btn-primary'))));
+      } else if (joue) {
+        gauche.push(temps.el);
+        if (v.word) pile.set(v.word, `${k}:${v.last ? v.last.n : 0}`, v.last ? v.last.r : '');
+        if (v.role === 'mate') qui.set([joueur(r, v.giver)], k);
+        dit.dit(v.last);
+        if (v.silent) {
+          // Un mot vient d'être trouvé : petit message pour tout le monde.
+          if (v.lastFound && v.lastFound.n !== lastFoundN && avant) {
+            const lf = v.lastFound;
+            toast(`${lf.pid === g.me ? 'Tu as' : g.nameOf(lf.pid) + ' a'} trouvé « ${lf.w} » !`, 1600);
+            if (v.role !== 'opp') { sfx.ok(); buzz(20); }
+          }
+          // Grand écran couché : le mot à gauche, les indices et la saisie à droite (téléphone : l'un sous l'autre).
+          if (v.role === 'giver') {
+            gauche.push(pile.el);
+            droite.push(clueTf.form, fil(v), une('dock', () => dock(h('button', { class: 'btn', onclick: passer }, '⏭ Passer'), h('button', { class: 'btn eq-oui', onclick: compter }, '✓ Ça compte'))));
+          } else if (v.role === 'mate') {
+            gauche.push(une('devine', () => h('div', { class: 'jn-carte eq-tour', style: { '--e': COULEURS_EQUIPE[v.team] } }, qui.el, h('div', null, h('h2', null, 'Devinez !'), h('p', null, `${G} écrit des indices : tape tes réponses.`)))));
+            droite.push(guessTf.form, fil(v));
+          } else {
+            gauche.push(une('surveille', () => h('p', { class: 'eq-regle' }, `${G} fait deviner. Surveillez !`)), pile.el);
+            droite.push(fil(v), une('dock', () => dock(h('button', { class: 'btn eq-non', onclick: interdire }, '🚫 Mot interdit !'))));
+          }
+        } else if (v.role === 'giver') {
+          gauche.push(pile.el, une('dock', () => dock(h('button', { class: 'btn', onclick: passer }, '⏭ Passer'), h('button', { class: 'btn eq-oui', onclick: compter }, '✓ Trouvé'))));
+        } else if (v.role === 'mate') {
+          const nb = une('nb', () => h('b', { class: 'eq-nb' }));
+          if (nb.textContent !== String(v.found)) nb.textContent = String(v.found);
+          const nbt = une('nbt', () => h('span')); nbt.textContent = v.found > 1 ? 'trouvés' : 'trouvé';
+          gauche.push(une('devine', () => h('div', { class: 'jn-carte eq-devine', style: { '--e': COULEURS_EQUIPE[v.team] } },
+            h('h2', null, 'Devinez !'), h('p', null, `${G} ${R ? R.suivre : T.verb + '.'}`), h('div', { class: 'eq-scene' }, qui.el, h('div', { class: 'eq-compte' }, nb, nbt), dit.el), chap ? chap.el : null)));
+        } else {
+          gauche.push(une('surveille', () => h('p', { class: 'eq-regle' }, `${G} ${T.verb}. ${T.buzz ? 'Surveillez !' : 'Suivez avec la carte.'}`)), pile.el);
+          if (T.buzz) gauche.push(une('dock', () => dock(h('button', { class: 'btn eq-non eq-buzzer', onclick: interdire }, '🚫 Mot interdit !'))));
+        }
+      } else if (v.phase === 'recap') {
+        gauche.push(une('bilan', () => h('h2', { class: 'center' }, finDuTour(v))), une('liste', () => listeMots(v.results)), une('air', () => h('div', { class: 'grow' })));
+        if (chef) gauche.push(une('dock', () => dock(actBtn(g, !v.total || v.left ? 'Équipe suivante →' : v.manche < 2 ? `Manche ${v.manche + 2} →` : 'Voir le résultat', 'next', 'btn-primary'))));
       }
-      if (v.phase === 'ready') say.set(`${T0.emo} Au tour de ${G} ! ${G} ${what} pour l'${T0.name.toLowerCase()}`);
-      else if (v.phase === 'play') {
-        say.set(v.silent ? `✍️ ${T0.name}, devinez sur vos téléphones ! ${G} écrit des indices…` : `🗣️ ${T0.name}, devinez ! ${G} ${what}…`);
-        big.textContent = String(v.found);
-        // Mode sans parler : les indices écrits (et les essais) s'affichent, jamais le mot.
-        if (v.silent && v.clues) list.replaceChildren(...v.clues.slice(-8).map((c) => h('span', { class: 'tv-res' }, `${c.pid ? g.nameOf(c.pid) + ' : ' : ''}${c.t}`)));
-        if (lastKey && !lastKey.includes(':play:')) sfx.go();
-      } else {
-        say.set(`⏰ Fin du tour : ${v.found} trouvé${v.found > 1 ? 's' : ''}`);
-        list.replaceChildren(...v.results.map((x) => h('span', { class: 'tv-res' + (x.r === 'ok' ? ' ok' : '') }, `${x.r === 'ok' ? '✅' : x.r === 'buzz' ? '🚫' : x.r === 'time' ? '⏰' : '⏭'} ${x.label}`)));
-        sfx.end();
+      if (neuve && avant) {
+        if (joue) { sfx.go(); if (v.role !== 'opp') buzz([40, 30, 80]); }
+        if (v.phase === 'recap') { sfx.end(); buzz(200); }
       }
-      lastKey = key;
+      if (!joue) { dit.dit(null); pile.set(null, k); clueTf.clear(); guessTf.clear(); }
+      if (v.lastFound) lastFoundN = v.lastFound.n;
+      patchChildren(jn, [deux.el]);
+      deux.seul(!droite.length);
+      deux.el.classList.toggle('ecrit', !!v.silent && joue);
+      deux.patch(gauche, droite);
     },
-    destroy() { tm.stop(); },
+    destroy() { temps.stop(); eq.destroy(); qui.destroy(); },
+  };
+}
+
+/** Écran télé des jeux par équipes : une équipe de chaque côté, au milieu celui qui fait deviner et le compte des mots trouvés. */
+function teamTv(root, g, { what }) {
+  const eq = equipes(TEAMS, { noms: true });
+  const pill = h('span', { class: 'pill' });
+  const tm = tvTimer(g);
+  const say = tvSay();
+  const sous = h('div', { class: 'tv-status' });
+  const qui = debout(), dit = coup();
+  const nb = h('b'), nbt = h('span');
+  const compte = h('div', { class: 'eq-compte' }, nb, nbt);
+  const scene = h('div', { class: 'eq-scene' }, qui.el, compte, dit.el);
+  const list = h('div', { class: 'tv-results' });
+  const etapes = h('div');
+  const milieu = h('div', { class: 'eq-tv-milieu' }, h('div', { class: 'tv-bar' }, pill, h('div', { class: 'grow' }), tm.el), etapes, h('div', { class: 'tv-us-dit' }, say.el, sous), scene, list);
+  root.append(h('div', { class: 'eq-tv' }, eq.cases[0], milieu, eq.cases[1]));
+  let etape = null, chap = null, listeCle = null, mancheVue = null;
+  return {
+    update(r, v) {
+      const fini = v.phase === 'end', joue = v.phase === 'play', G = g.nameOf(v.giver), T0 = TEAMS[v.team];
+      const R = v.total && !fini ? CH_ROUNDS[v.manche] : null;
+      const k = [v.gid, v.turn, v.phase, v.manche, v.giver].join(':'), neuve = k !== etape, avant = etape;
+      etape = k;
+      eq.maj(r, { ...v, fini }, { nom: g.nameOf });
+      tm.set(joue ? v.deadline : 0);
+      setText(pill, v.total ? `Manche ${Math.min(v.manche + 1, 3)}/3` : `Tour ${Math.min(v.turn + 1, v.turns)}/${v.turns}`);
+      if (mancheVue !== v.manche + ':' + fini) { mancheVue = v.manche + ':' + fini; etapes.replaceChildren(...(R ? [manches(CH_ROUNDS, v.manche)] : [])); }
+      if (v.total && !chap) { chap = chapeau(); scene.append(chap.el); }
+      if (chap) { chap.set(joue ? v.left - 1 : v.left); chap.el.hidden = fini; }
+      nb.textContent = String(v.found); nbt.textContent = v.found > 1 ? 'trouvés' : 'trouvé';
+      compte.hidden = !joue;
+      dit.dit(v.last);
+      scene.hidden = v.phase === 'recap';
+      if (!scene.hidden) {
+        const w = gagnante(v);
+        qui.set((fini ? (w < 0 ? v.teams.flat() : v.teams[w]) : [v.giver]).map((p) => joueur(r, p)), fini ? k : [v.gid, v.turn, v.giver].join(':'));
+        if (fini) { say.set(w < 0 ? 'Égalité !' : `${TEAMS[w].la} gagne !`); setText(sous, ''); }
+      }
+      if (v.phase === 'ready') { say.set(`Au tour de ${G} !`); setText(sous, R ? `${G} ${R.suivre}` : `${G} ${what} pour ${T0.la.replace('L', 'l')}.`); }
+      else if (joue) { say.set(`${T0.name}, devinez !`); setText(sous, v.silent ? `${G} écrit des indices. Répondez sur vos téléphones.` : `${G} ${R ? R.suivre : what + '.'}`); }
+      else if (v.phase === 'recap') { say.set(finDuTour(v)); setText(sous, ''); }
+      // Mode sans parler : les indices écrits (et les essais) s'affichent, jamais le mot.
+      const lc = v.phase === 'recap' ? k + v.results.length : joue && v.silent && v.clues ? k + v.clues.map((c) => c.t).join('|') : '';
+      if (lc !== listeCle) {
+        listeCle = lc;
+        list.replaceChildren(...(v.phase === 'recap' ? [listeMots(v.results)] : lc ? v.clues.slice(-6).map((c) => h('span', { class: 'tv-res' }, `${c.pid ? g.nameOf(c.pid) + ' : ' : ''}${c.t}${c.k === 'guess' ? ' ?' : ''}`)) : []));
+      }
+      if (neuve) {
+        if (fini) { celebrate(); setTimeout(() => qui.saute(), 350); }
+        else if (avant && joue) sfx.go();
+        else if (avant && v.phase === 'recap') sfx.end();
+      }
+    },
+    destroy() { tm.stop(); eq.destroy(); qui.destroy(); },
   };
 }
 function giverOf(room, s) {
@@ -276,6 +315,7 @@ function drawWord(s, T) {
 // =====================================================================
 export const chapeauOnline = {
   id: 'chapeau', name: 'Time\'s Up!', short: 'Par équipes : décrire, un mot, puis mimer', emoji: '🎩', minPlayers: 4,
+  sansScore: true, neuf: true, // comme les autres jeux par équipes
   defaults: { time: 30, cards: 30 },
   settingsForm(st, set) {
     return h('div', { class: 'col' },
@@ -339,67 +379,12 @@ export const chapeauOnline = {
     const role = pid === giver ? 'giver' : s.teams[s.team].includes(pid) ? 'mate' : pid === TV_PID ? 'tv' : 'opp';
     return { gid: s.gid, phase: s.phase, teams: s.teams, team: s.team, score: s.score, giver, role, myTeam: s.teams[0].includes(pid) ? 0 : 1,
       deadline: s.deadline, manche: s.manche, left: s.left.length + (s.word ? 1 : 0), total: s.cards.length,
-      word: s.phase === 'play' && (role === 'giver' || role === 'opp') ? s.word : null, found: s.results.filter((x) => x.r === 'ok').length,
-      results: s.phase === 'recap' ? s.results : null, turn: s.turn };
+      word: s.phase === 'play' && (role === 'giver' || role === 'opp') ? (s.word ? { w: s.word, tag: CH_ROUNDS[s.manche].court } : null) : null, found: s.results.filter((x) => x.r === 'ok').length,
+      results: s.phase === 'recap' ? s.results : null, turn: s.turn, sec: s.st.time, last: dernier(s) };
   },
   tv(room, s) { return this.view(room, s, TV_PID); },
-  tvMount(root, g) {
-    return teamTv(root, g, { what: 'fait deviner', manche: (v) => { const R = CH_ROUNDS[v.manche]; return R ? `${R.emoji} Manche ${v.manche + 1}/3 · ${R.name.split(': ')[1] || R.name} · 🎩 ${v.left} carte${v.left > 1 ? 's' : ''}` : ''; } });
-  },
-  mount(root, g) {
-    const main = h('div', { class: 'col' });
-    const tp = timerPill(g);
-    root.append(main);
-    let lastKey = null;
-    return {
-      update(r, v) {
-        const key = `${v.gid}:${v.turn}:${v.phase}:${v.found}:${v.results ? v.results.length : 0}:${v.manche}`;
-        const parts = [teamsBar(g, v)];
-        tp.set(v.phase === 'play' ? v.deadline : 0);
-        if (v.phase === 'end') {
-          const w = v.score[0] === v.score[1] ? -1 : v.score[0] > v.score[1] ? 0 : 1;
-          parts.push(h('div', { class: 'center' }, h('div', { class: 'hero-emo' }, '🏆'), h('h2', null, w < 0 ? 'Égalité !' : `${TEAMS[w].emo} ${TEAMS[w].name} gagne !`)),
-            w >= 0 ? h('p', { class: 'center' }, v.myTeam === w ? 'Bravo ! 🎉' : `Ton équipe perd : ${sip(1)} chacun !`) : null, g.hostBar());
-          if (lastKey !== 'end') celebrate();
-          lastKey = 'end';
-          main.replaceChildren(...parts);
-          return;
-        }
-        const R = CH_ROUNDS[v.manche];
-        const T0 = TEAMS[v.team];
-        parts.push(h('div', { class: 'row' }, h('span', { class: 'pill' }, `${R.emoji} Manche ${v.manche + 1}/3`), h('span', { class: 'pill' }, `🎩 ${v.left}`), h('div', { class: 'grow' }),
-          v.phase === 'play' ? h('span', { class: 'pill' }, `✅ ${v.found}`) : null, tp.el));
-        if (v.phase === 'ready') {
-          parts.push(h('div', { class: 'big-center', style: { padding: '8px 0' } },
-            h('h2', null, `${T0.emo} ${v.role === 'giver' ? 'C\'est à toi !' : `Au tour de ${g.nameOf(v.giver)}`}`),
-            h('p', null, h('b', null, R.name), ' — ', R.rule),
-            h('p', { class: 'muted' }, v.role === 'giver' ? 'Les noms s\'afficheront sur TON téléphone. Fais-les deviner à ton équipe !' : v.role === 'mate' ? `${g.nameOf(v.giver)} fait deviner : devinez à voix haute !` : 'L\'autre équipe joue. Tu verras les noms pour suivre.')));
-          if (v.role === 'giver' || g.isHost) parts.push(actBtn(g, '▶ C\'est parti !', 'start', 'btn-primary btn-big'));
-        } else if (v.phase === 'play') {
-          if (v.role === 'giver') {
-            parts.push(wordCard({ top: `${R.emoji} ${R.name.split(': ')[1]}`, w: v.word, sub: `${v.left} dans le chapeau` }), h('div', { class: 'answer-btns' },
-              h('button', { class: 'btn btn-soft btn-big', onclick: () => { g.send({ type: 'pass' }); sfx.swoosh(); } }, '⏭ Passer'),
-              h('button', { class: 'btn btn-ok btn-big', onclick: () => { g.send({ type: 'ok' }); sfx.ok(); buzz(20); } }, '✅ Trouvé')));
-          } else if (v.role === 'mate') {
-            parts.push(h('div', { class: 'big-center' }, h('div', { class: 'hero-emo' }, R.emoji), h('h2', null, 'Devinez !'), h('p', { class: 'muted' }, `${g.nameOf(v.giver)} fait deviner… ${R.rule}`), h('div', { class: 'countdown-num', style: { fontSize: '72px' } }, String(v.found))));
-          } else {
-            parts.push(h('p', { class: 'center muted' }, `${T0.emo} ${g.nameOf(v.giver)} fait deviner… Surveillez !`), wordCard({ top: `${R.emoji} ${R.name.split(': ')[1]}`, w: v.word }));
-          }
-        } else if (v.phase === 'recap') {
-          parts.push(h('h2', { class: 'center' }, v.left ? `⏰ Fin du tour : ${v.found} trouvé${v.found > 1 ? 's' : ''}` : `🎩 Le chapeau est vide ! ${v.manche < 2 ? 'Fin de la manche.' : 'Fin de la partie.'}`),
-            h('div', { class: 'result-list' }, v.results.map((x) => h('div', { class: 'result-item' + (x.r === 'ok' ? '' : ' pass') }, h('span', { class: 't' }, x.label), h('span', { class: 'r' }, x.r === 'ok' ? '✅' : x.r === 'time' ? '⏰' : '⏭')))));
-          if (v.role === 'giver' || g.isHost) parts.push(actBtn(g, v.left ? 'Équipe suivante →' : v.manche < 2 ? `Manche ${v.manche + 2} →` : '🏆 Résultats', 'next', 'btn-primary btn-big'));
-        }
-        if (key !== lastKey) {
-          if (v.phase === 'play' && lastKey && !lastKey.includes(':play:')) { sfx.go(); if (v.role !== 'opp') buzz([40, 30, 80]); }
-          if (v.phase === 'recap') { sfx.end(); buzz(200); }
-        }
-        lastKey = key;
-        main.replaceChildren(...parts);
-      },
-      destroy() { tp.stop(); },
-    };
-  },
+  tvMount(root, g) { return teamTv(root, g, { what: 'fait deviner' }); },
+  mount(root, g) { return equipesMount(root, g, { verb: 'fait deviner', tu: 'fais deviner' }); },
 };
 
 export const eqMI = makeTeamGame('mi');

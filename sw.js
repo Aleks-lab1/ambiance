@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = 'a763bc38db';
+const VERSION = '3115a7d57b';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-83b758ecd4';
@@ -10,10 +10,10 @@ const GRAND_CACHE = 'ambiance-grand-8e7e892143';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
   "./": "b581b3b0684d3b12",
-  "./css/jeux.css": "f807d5cf3eb6cd72",
+  "./css/jeux.css": "8f926cade97e1ab1",
   "./css/radeau.css": "9ff8bdfc62d6ded8",
   "./css/style.css": "f0d177e59be29c52",
-  "./css/tele.css": "ea504c54ab953f3d",
+  "./css/tele.css": "b70e51d71db66e8d",
   "./fonts/OFL.txt": "9bbd4f5f107895d5",
   "./fonts/fredoka-600.woff2": "b62f2898de150f01",
   "./fonts/fredoka-700.woff2": "ee61b48acab42fcf",
@@ -79,6 +79,7 @@ const ASSETS = {
   "./js/diep-tanks.js": "a8f994143cc09d32",
   "./js/effets-apercu.js": "1c6018e375e0a5fd",
   "./js/effets.js": "653c3e29f1cb0554",
+  "./js/equipes-vue.js": "a7dc3ab4c0167142",
   "./js/favorites.js": "294e843fa87726ee",
   "./js/finder.js": "06d9b87f28a7d796",
   "./js/foule-art.js": "2df826a080c954dd",
@@ -87,7 +88,7 @@ const ASSETS = {
   "./js/games/bonmot.js": "b2b2514e640fea5a",
   "./js/games/bouteille.js": "00c6fc8571ddcfb2",
   "./js/games/cartes.js": "4ab9abfcbfac0f9a",
-  "./js/games/chapeau.js": "b8df45daa79785fb",
+  "./js/games/chapeau.js": "5e8bc1787611a97c",
   "./js/games/cinq.js": "cb1a4c7cc38ee0a3",
   "./js/games/conquete.js": "617799d939fa4ff4",
   "./js/games/couleurs.js": "649c2989fe0cff01",
@@ -116,7 +117,7 @@ const ASSETS = {
   "./js/games/sequence.js": "286533e3235b4f58",
   "./js/games/slither.js": "945ec076dae3e3b9",
   "./js/games/soiree.js": "28f2b156f4e2d184",
-  "./js/games/teamwords.js": "e999a5fa56aaa521",
+  "./js/games/teamwords.js": "65c17bcadabd9fc9",
   "./js/icons-data.js": "e2e974dd654e4d8a",
   "./js/icons-emoji.js": "551433b5a48baf15",
   "./js/icons.js": "cd5ec31949496b9d",
@@ -132,7 +133,7 @@ const ASSETS = {
   "./js/online/dessin.js": "9328496525ecb336",
   "./js/online/diep.js": "67f44d25cd058326",
   "./js/online/effets-annonce.js": "8b87c76f5edce208",
-  "./js/online/equipes.js": "2db8fb614d8274cf",
+  "./js/online/equipes.js": "c2c7554362e29393",
   "./js/online/foule.js": "55a2618ff633a7db",
   "./js/online/frag.js": "5d0f068ac6d293cd",
   "./js/online/fusee.js": "8afe6441136e4d97",
@@ -222,7 +223,7 @@ const ASSETS = {
   "./js/store.js": "7af365c3fb43a866",
   "./js/themes.js": "5e84c8eb8c07f2c5",
   "./js/titres-core.js": "d938308201c1151a",
-  "./js/turn.js": "e47446dc01167fb4",
+  "./js/turn.js": "52abc678ea57a0fc",
   "./js/ui.js": "be4fa17f1e18a72a",
   "./manifest.webmanifest": "25553811bc71b186",
   "./vendor/peerjs.min.js": "ad5d8870d1e38991",

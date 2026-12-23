@@ -1017,12 +1017,6 @@ canvas.confetti.out { opacity: 0; }
 .mm-other .dots i { width: 9px; height: 9px; border-radius: 2px; background: rgba(0, 0, 0, .35); }
 .mm-other .dots i.good { background: var(--ok); }
 .mm-other .dots i.near { background: #f0b429; }
-.eq-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.eq-team { background: var(--card); border: 2px solid transparent; border-radius: 14px; padding: 8px 10px; }
-.eq-team.cur { border-color: var(--c); box-shadow: 0 0 14px color-mix(in srgb, var(--c) 50%, transparent); }
-.eq-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 14px; }
-.eq-score { font-weight: 900; font-size: 22px; color: var(--c); }
-.eq-mem { font-size: 12px; color: var(--muted); }
 
 /* ---------- Jeux d'ambiance (lot 3) ---------- */
 .sort-wrap { display: flex; flex-direction: column; gap: 6px; }
@@ -2002,6 +1996,78 @@ body:has(.jn) #theme-fx { display: none; }
 @media (max-height: 480px) { .jn { gap: 9px; } .jn .host-dock { position: static; } .jn .qcard .big { font-size: 20px; } body:not(.tv-mode) .game-screen .jn .qcard { padding: 18px 16px 10px; margin-top: 8px; } body:not(.tv-mode) .game-screen .jn .quiz-opt { min-height: 44px; } .jn .quiz-opt b { width: 34px; height: 34px; } .jn-no b { font-size: 20px; } .env { --h: 150px; } }
 @media (min-width: 900px) and (orientation: landscape) { .jn .jeu-cote:has(.qcard):not(.seul) > .jeu-side { padding-top: 12px; } .jn .jeu-cote:not(.seul) > .jeu-side .scoreboard { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); } .jn .qcard .big { font-size: clamp(26px, 2.6vw, 36px); } }
 
+/* Jeux par équipes (Taboo, Mime express, Time's Up!) : les deux équipes, la carte qu'on pioche, le chapeau. js/equipes-vue.js */
+.eq { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 9px; }
+.eq-e { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; padding: 8px 12px 10px; border-radius: 20px; background: #ffffffb3; transition: background-color .3s, transform .3s; }
+.eq-e b { font-size: 16px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; } .eq-e .sc { font-size: 32px; font-weight: 700; line-height: 1; }
+.eq-e .mem { grid-column: 1 / -1; display: flex; } .eq-p { flex: 0 1 34px; min-width: 14px; } .eq-p .jn-tete { width: 34px; height: 34px; background: #fff; box-shadow: 0 0 0 2px #fff; } .eq-p.tour .jn-tete { box-shadow: 0 0 0 3px #26114f; } .eq-p.tour { z-index: 1; } .eq-p.parti { opacity: .5; }
+.eq-e.cur, .eq-e.gagne { background: var(--e); box-shadow: 0 5px 0 #26114f2e; }
+.eq-e.petit { padding: 5px 12px; border-radius: 14px; box-shadow: none; } .eq-e.petit .mem { display: none; } .eq-e.petit .sc { font-size: 24px; }
+.sc.monte { animation: eq-monte .4s cubic-bezier(.2, .9, .3, 1.6); }
+@keyframes eq-monte { 40% { transform: scale(1.5) rotate(-6deg); } }
+.eq-scores { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); } .eq-scores .eq-e { padding: 12px 18px; background: #fff; } .eq-scores .eq-e.gagne { background: var(--e); } .eq-scores .eq-e b { font-size: 21px; } .eq-scores .eq-e .sc { grid-row: span 2; font-size: 38px; } .eq-scores .eq-e small { font-size: 15px; }
+.eq-scores .eq-e { padding-left: 28px; box-shadow: inset 12px 0 0 var(--e); }
+.eq-manches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.eq-manches span { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 4px 6px; border-radius: 13px; background: #ffffff80; font-size: 15px; line-height: 1.05; text-align: center; } .eq-manches i { font-style: normal; font-size: 18px; } .eq-manches b { font-weight: 700; }
+.eq-manches .on { background: #26114f; color: #fff; }
+.eq-regle { text-align: center; font-size: 17px; }
+.eq-tour { display: flex; align-items: flex-end; gap: 16px; padding: 18px 18px 0 22px; background: var(--e); }
+.eq-tour > div { min-width: 0; align-self: center; padding-bottom: 18px; } .eq-tour h2 { font-size: 30px; line-height: 1.08; overflow-wrap: anywhere; } .eq-tour p { font-size: 17px; margin-top: 4px; }
+.eq-debout { flex: none; display: flex; justify-content: center; align-items: flex-end; min-width: 0; } .eq-debout .jn-perso { height: clamp(110px, 27vh, 210px); aspect-ratio: 74 / 218; } .eq-debout .perso { overflow: visible; }
+.eq-fin { display: grid; justify-items: center; gap: 6px; text-align: center; padding-top: 34px; } .eq-fin .eq-debout { gap: 12px; margin-bottom: 8px; max-width: 100%; } .eq-fin h2 { font-size: 27px; }
+.eq-fin .eq-debout:not([data-n="1"]):not([data-n="2"]):not([data-n="3"]):not([data-n="4"]) .jn-perso { height: 92px; flex: 0 1 auto; min-width: 0; }
+.jn .eq-oui { background: #0b6b51; color: #fff; box-shadow: 0 5px 0 #26114f59; } .jn .eq-non { background: #b3261b; color: #fff; box-shadow: 0 5px 0 #26114f59; }
+.jn .host-dock .eq-oui { flex: 1.5; }
+.jn .host-dock .eq-buzzer { min-height: 76px; border-radius: 40px; font-size: 24px; box-shadow: 0 9px 0 #7c140c; margin-bottom: 9px; transition: transform .08s, box-shadow .08s; } .jn .eq-buzzer:active { transform: translateY(8px); box-shadow: 0 1px 0 #7c140c; }
+.jn .host-dock .btn:first-child:nth-last-child(3) ~ .btn, .jn .host-dock .btn:first-child:nth-last-child(3) { padding-inline: 8px; }
+/* La carte : le mot en grand sur papier blanc, les mots interdits dessous sur rouge. */
+.pioche { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.pioche-lieu { position: relative; display: grid; width: min(100%, 420px); } .pioche-lieu > .carte-mot { grid-area: 1 / 1; }
+.pioche:not(.du-chapeau) .pioche-lieu::before, .pioche:not(.du-chapeau) .pioche-lieu::after { content: ''; position: absolute; inset: 4px 3px -7px; border-radius: 28px; background: #ffffff8c; transform: rotate(2.2deg); } .pioche:not(.du-chapeau) .pioche-lieu::after { transform: rotate(-1.6deg); }
+.carte-mot { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: clamp(180px, 34vh, 300px); padding: 24px 16px; border-radius: 28px; background: #fff; box-shadow: 0 7px 0 #26114f2e; text-align: center; animation: mot-la .34s cubic-bezier(.2, .9, .3, 1.25); }
+.mot-w { max-width: 100%; font-size: min(52px, calc(128vw / var(--l))); font-weight: 700; line-height: 1.05; text-wrap: balance; overflow-wrap: anywhere; }
+.mot-tag { position: absolute; top: -13px; padding: 5px 16px; border-radius: 99px; background: #26114f; color: #fff; font-size: 16px; line-height: 1.2; transform: rotate(-1.5deg); }
+.carte-mot.avec { justify-content: space-between; gap: 14px; padding: 22px 8px 8px; } .carte-mot.avec .mot-w { margin: auto; padding: 0 8px; }
+.mot-non { align-self: stretch; padding: 9px 12px 12px; border-radius: 21px; background: #b3261b; color: #fff; } .mot-non small { font-size: 15px; }
+.mot-non ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 1px 14px; margin: 2px 0 0; padding: 0; list-style: none; } .mot-non li { font-size: clamp(20px, 6vw, 25px); font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+@keyframes mot-la { from { transform: translate(-30%, 12%) rotate(-9deg) scale(.8); opacity: 0; } }
+.carte-mot.part { z-index: 2; pointer-events: none; animation: mot-ok .42s ease-in both; } .carte-mot.part-pass { z-index: 0; animation: mot-pass .4s ease both; } .carte-mot.part-buzz { animation: mot-buzz .8s ease-in both; }
+.carte-mot .sus-tampon { top: 24%; font-size: 36px; }
+@keyframes mot-ok { 25% { transform: translateY(6px) scale(.97); } to { transform: translate(55%, -80%) rotate(24deg) scale(.5); opacity: 0; } }
+@keyframes mot-pass { to { transform: translate(-60%, 6%) rotate(-12deg) scale(.8); opacity: 0; } }
+@keyframes mot-buzz { 15% { transform: translateX(-9px); } 30% { transform: translateX(8px); } 45%, 60% { transform: none; opacity: 1; } to { transform: translateY(70%) rotate(-14deg); opacity: 0; } }
+/* Taboo sans parler : la carte laisse sa place aux indices et au champ. */
+.ecrit .pioche { flex: none; } .ecrit .carte-mot { min-height: 0; } .ecrit .mot-w { font-size: min(40px, calc(110vw / var(--l))); }
+/* Le chapeau, retourné, posé devant la carte : elle en sort, elle y retourne quand on passe. */
+.chap { position: relative; z-index: 3; width: 168px; margin: -22px auto 0; color: #fff; transform-origin: 50% 100%; } .chap[hidden] { display: none; }
+.chap-bord { position: absolute; z-index: 1; left: 0; right: 0; top: 0; height: 26px; border-radius: 50%; background: #3d2374; box-shadow: inset 0 6px 0 #1a0a39, 0 4px 0 #1a0a39; }
+.chap-corps { display: flex; align-items: center; justify-content: center; gap: 7px; height: 92px; margin: 10px 24px 0; padding-top: 22px; border-radius: 6px 6px 16px 16px; background: linear-gradient(#ff7a61, #ff7a61) 0 18px / 100% 13px no-repeat #26114f; clip-path: polygon(0 0, 100% 0, 92% 100%, 8% 100%); }
+.chap-corps b { font-size: 30px; font-weight: 700; line-height: 1; } .chap-corps small { font-size: 16px; }
+.chap.remue { animation: chap .4s ease; }
+@keyframes chap { 30% { transform: scale(1.08, .88); } 65% { transform: scale(.96, 1.07) rotate(-2deg); } }
+.du-chapeau .carte-mot { animation-name: mot-chap; padding-bottom: 38px; } .du-chapeau .carte-mot.part { animation-name: mot-ok; } .du-chapeau .carte-mot.part-pass { animation-name: mot-rentre; }
+@keyframes mot-chap { from { transform: translateY(62%) scale(.2); opacity: 0; } }
+@keyframes mot-rentre { to { transform: translateY(62%) scale(.2); opacity: 0; } }
+/* L'équipe qui devine : celui qui parle, combien de trouvés, ce qui arrive à chaque carte. */
+.eq-devine { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 20px 18px 0; background: var(--e); text-align: center; overflow: hidden; } .eq-devine h2 { font-size: 34px; line-height: 1; } .eq-devine p { font-size: 17px; }
+.eq-scene { position: relative; flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 26px; } .eq-devine .chap { margin: 6px auto 16px; }
+.eq-compte { display: grid; justify-items: center; padding-bottom: 26px; line-height: 1; } .eq-compte b { font-size: 84px; font-weight: 700; } .eq-compte span { font-size: 19px; }
+.eq-coup { position: absolute; z-index: 4; inset: 0; display: grid; place-items: start center; pointer-events: none; } .eq-coup .sus-tampon { top: auto; font-size: 34px; animation: eq-coup 1.3s ease both; }
+@keyframes eq-coup { 0% { transform: rotate(8deg) scale(2.4); opacity: 0; } 18%, 75% { transform: rotate(-9deg); opacity: 1; } 100% { transform: rotate(-9deg) translateY(-14px); opacity: 0; } }
+.eq-liste { display: grid; gap: 6px; }
+.eq-mot { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 48px; padding: 6px 14px 6px 8px; border: 0; border-radius: 16px; background: #fff; color: #26114f; font: inherit; text-align: left; }
+.eq-mot i { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: #e2dbf3; font-style: normal; font-size: 18px; } .eq-mot b { flex: 1; min-width: 0; font-size: 18px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; } .eq-mot small { font-size: 15px; }
+.eq-mot[data-r=ok] i { background: #0b6b51; color: #fff; } .eq-mot[data-r=buzz] i { background: #b3261b; color: #fff; }
+.jn .clue-list { justify-content: flex-start; } .jn .clue-list .cl { background: #fff; } .jn .clue-list .cl.essai { opacity: 1; background: #ffffff80; } .jn .clue-list .cl.me { background: #26114f; }
+.en-pause .pioche-lieu { filter: blur(16px); } .en-pause .host-dock { opacity: .4; } .jn-temps .icon-btn { flex: none; background: #fff; color: inherit; }
+@media (max-width: 899px), (orientation: portrait) { .jn .mi-clue ~ .clue-list, .jn .mi-guess ~ .clue-list { max-height: 30vh; overflow: auto; } }
+@media (max-height: 620px) { .ecrit .mot-w { font-size: min(32px, calc(100vw / var(--l))); } .jn .ecrit .carte-mot.avec { padding-top: 10px; } .ecrit .mot-non li { font-size: 18px; } .eq-devine .chap { margin-block: 0 8px; } .carte-mot { min-height: 150px; padding-top: 20px; } .carte-mot.avec { padding-top: 16px; gap: 10px; } .mot-non li { font-size: 20px; } .chap-corps { height: 74px; } .eq-tour h2 { font-size: 26px; } .eq-debout .jn-perso { height: 104px; } .eq-devine h2 { font-size: 28px; } .eq-compte b { font-size: 60px; } }
+@media (max-height: 480px) { .carte-mot { min-height: 116px; } .mot-w { font-size: min(40px, calc(90vw / var(--l))); } .eq-debout .jn-perso { height: 92px; } .eq-manches span { min-height: 32px; } .eq-e:not(.petit) { padding-block: 5px; } .eq-devine { flex-direction: row; flex-wrap: wrap; justify-content: center; padding-top: 10px; column-gap: 18px; } .eq-devine p { flex: 1; text-align: left; } .eq-scene { flex: 1; } .eq-devine h2 { align-self: center; } .eq-devine .chap { margin: auto 0 10px; }
+  .jn .eq-regle { font-size: 15px; } .jn .eq-regle:has(+ .pioche) { display: none; } .jn .host-dock .eq-buzzer { min-height: 50px; font-size: 20px; }
+  .jn .jeu-cote.ecrit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 9px 16px; align-items: start; } .ecrit > :is(.jeu-main, .jeu-side) { display: flex; flex-direction: column; gap: 9px; min-width: 0; } .jn .ecrit .carte-mot.avec { flex-direction: column; padding: 12px 8px 8px; } .ecrit .mot-w { font-size: 30px; }
+  .pioche { flex-direction: row; gap: 14px; } .pioche-lieu { width: min(100%, 560px); } .carte-mot.avec { flex-direction: row; min-height: 104px; padding: 8px; } .carte-mot.avec .mot-w { flex: 1; } .mot-non { flex: 1; display: grid; align-content: center; } .du-chapeau .carte-mot { padding: 20px 16px 12px; } .pioche .chap { flex: none; margin: 0; } .jn .host-dock .btn:not(.eq-buzzer) { min-height: 48px; } .eq-liste { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 900px) and (orientation: landscape) { .mot-w { font-size: min(64px, calc(560px / var(--l))); } .pioche-lieu { width: min(100%, 520px); } .eq-liste { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); } }
+
 /* Pictionary : la feuille, le mot en cases, les propositions en bulles. Tailles en em (la télé grandit la police). */
 .pi, .jn .tel { gap: 12px; } .jn .tel { flex: 1; padding: 0; }
 .jn .board-wrap { border-radius: 20px; box-shadow: 0 7px 0 #26114f33; }
@@ -2033,7 +2099,7 @@ body:has(.jn) #theme-fx { display: none; }
 .jn .pi-bulles { flex: 1 1 110px; gap: 6px; min-height: 104px; max-height: 34vh; padding: 0; background: none; border-radius: 0; }
 .pi-bulles .m.sys { align-self: center; padding: 2px 8px; background: none; text-align: center; }
 .pi-bulles .m.found { background: #0b6b51; color: #fff; font-weight: 700; } .pi-bulles .m.close { background: #ffd95c; color: #26114f; font-weight: 700; }
-.jn .chat-form .input { min-height: 54px; } .jn .chat-form .btn { min-width: 60px; font-size: 22px; }
+.jn .chat-form .input { min-height: 54px; } .jn .chat-form .btn { min-width: 60px; font-size: 22px; } .jn :is(.mi-clue, .mi-guess) .btn { padding-inline: 14px; font-size: 17px; }
 /* Les crayons et les outils, sur papier blanc. */
 .jn .tool-btn, .jn .tool-chip { background: #fff; color: #26114f; } .jn .tool-btn.tool-hist { background: #ffffff8c; }
 .jn :is(.tool-btn, .tool-chip).on { background: #26114f; color: #fff; box-shadow: none; }
