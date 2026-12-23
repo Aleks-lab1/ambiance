@@ -135,3 +135,79 @@ export function suspects() {
 export const deuxMots = (civ, imp) => h('div', { class: 'jn-mots' },
   h('div', null, h('small', null, 'Mot des civils'), h('b', null, civ)),
   h('div', { class: 'imp' }, h('small', null, 'Mot de l\'imposteur'), h('b', null, imp)));
+
+/** Personnage d'un joueur quand on se passe un seul téléphone : une saucisse d'une couleur à lui (pas de réglages en Local). */
+const COULEURS_LOCAL = ['vert', 'rouge', 'ciel', 'jaune', 'violet', 'orange', 'rose', 'bleu'];
+export const persoLocal = (i) => ({ couleur: COULEURS_LOCAL[i % COULEURS_LOCAL.length] });
+
+/** Barre du temps qui se vide, secondes en gros à côté. { el, set(fin, durée en ms), stop() } */
+export function barreTemps(g) {
+  const i = h('i'), sec = h('span', { class: 'timer-num' });
+  const el = h('div', { class: 'jn-temps' }, h('span', { class: 'jn-jauge' }, i), sec);
+  let fin = 0, total = 1;
+  const peindre = () => {
+    const reste = fin ? Math.max(0, fin - g.now()) : 0;
+    i.style.transform = `scaleX(${Math.min(1, reste / total)})`;
+    const s = Math.ceil(reste / 1000), t = s >= 100 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : String(s);
+    if (sec.textContent !== t) sec.textContent = t;
+    el.classList.toggle('low', !!fin && s <= 10);
+  };
+  const iv = setInterval(peindre, 250);
+  return { el, set(f, ms) { fin = f || 0; total = ms || 1; el.hidden = !fin; peindre(); }, stop() { clearInterval(iv); } };
+}
+
+/**
+ * La carte de rôle : face cachée, on la touche, elle se retourne ; on la retouche, elle se recache. Le rôle n'est dans la page que
+ * pendant qu'elle est retournée. set({ role: { name, emoji, desc, colors }, plus }) ; `invite` : texte du dos.
+ */
+export function carteRole({ invite = 'Ton rôle secret', surOuverture = null } = {}) {
+  let quoi = {}, ouverte = false;
+  const el = h('button', { class: 'role', 'aria-expanded': 'false', onclick: () => basculer(!ouverte) });
+  function peindre() {
+    el.classList.toggle('ouverte', ouverte);
+    el.setAttribute('aria-expanded', String(ouverte));
+    const R = quoi.role;
+    el.replaceChildren(...(ouverte && R
+      ? [h('span', { class: 'role-rond', style: { background: R.colors[0] } }, R.emoji), h('span', { class: 'role-txt' }, h('b', null, R.name), h('span', null, R.desc), quoi.plus ? h('strong', null, quoi.plus) : null, h('small', null, 'Touche pour cacher'))]
+      : [h('span', { class: 'role-rond' }, '🔒'), h('span', { class: 'role-txt' }, h('b', null, invite), h('small', null, 'Touche, mais cache ton écran !'))]));
+  }
+  function basculer(oui) {
+    ouverte = oui;
+    peindre();
+    el.classList.remove('vire'); void el.offsetWidth; el.classList.add('vire');
+    if (surOuverture) surOuverture(oui);
+  }
+  peindre();
+  return {
+    el,
+    set(q) { const change = !quoi.role || quoi.role !== q.role || quoi.plus !== q.plus; quoi = q; if (change && ouverte) peindre(); },
+    ferme() { ouverte = false; peindre(); },
+  };
+}
+
+/**
+ * Le village du Loup-garou : la nuit (lune, étoiles, tout le monde dort debout) ou le jour (soleil), les morts sont des tombes.
+ * Même rangée que les suspects : on touche quelqu'un pour voter ou agir.
+ * maj({ nuit, titre, sous, gens: [{ p, dort, mort, dessous, tampon, bon, cls, fixe }] }, surTouche | null)
+ */
+export function village() {
+  const sus = suspects();
+  const titre = h('h3'), sous = h('p');
+  let dit = null;
+  const el = h('div', { class: 'vil' }, h('div', { class: 'vil-ciel', 'aria-hidden': 'true' }, h('i', { class: 'vil-astre' }), ...Array.from({ length: 9 }, () => h('i', { class: 'vil-etoile' }))),
+    h('div', { class: 'vil-dit', 'aria-live': 'polite' }, titre, sous), sus.el);
+  return {
+    el,
+    perso: sus.perso,
+    maj({ nuit, titre: t, sous: s = '', gens }, surTouche = null) {
+      el.classList.toggle('nuit', !!nuit);
+      if (dit !== t + '|' + s) {
+        if (titre.dataset.t !== t) { titre.dataset.t = t; setText(titre, t); titre.classList.remove('arrive'); void titre.offsetWidth; titre.classList.add('arrive'); }
+        setText(sous, s);
+        dit = t + '|' + s;
+      }
+      sus.maj(gens.map((x) => ({ ...x, p: x.dort ? { ...x.p, on: false } : x.p, cls: (x.cls || '') + (x.mort ? ' mort' : '') })), surTouche);
+    },
+    destroy: sus.destroy,
+  };
+}

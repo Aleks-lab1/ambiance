@@ -7,6 +7,7 @@ import { sip } from '../store.js';
 import { themeGrid } from '../common.js';
 import { podium } from '../podium.js';
 import { TV_PID, oups } from './kit.js';
+import { monde, modeDe, figures } from '../partie.js';
 import { loadDico, normWord, fits, minLength, LEVELS, levelOf, makeThemes } from '../bonmot-core.js';
 import THEMES from '../data/bonmot-themes.js';
 
@@ -34,6 +35,7 @@ const bonmot = {
   short: 'Lettres imposées, thèmes ou mots en chaîne, 3 vies',
   emoji: '🔠',
   minPlayers: 2,
+  neuf: true, // style de l'accueil dans la partie, aussi à la télé (.tv.neuf)
   defaults: { mode: 'lettres', len: 'prog', pos: 'mix', chain: 1, time: 15, lives: 3, shrink: true, theme: '' },
 
   settingsForm(st, set) {
@@ -488,27 +490,47 @@ const brokenHeart = () => h('span', { class: 'bm-heart broken' },
   h('span', { class: 'half l', html: `<svg viewBox="0 0 24 24"><path d="${HEART_D}"/></svg>` }),
   h('span', { class: 'half r', html: `<svg viewBox="0 0 24 24"><path d="${HEART_D}"/></svg>` }));
 
-/** Les vies de chaque joueur : chaque pastille reste la même d'une mise à jour à l'autre (un cœur qui se brise n'est pas coupé). */
-function livesBar(nameOf) {
-  const el = h('div', { class: 'bm-lives' });
+/**
+ * Les joueurs en rang, leurs cœurs dessous, et la bombe au-dessus de celui dont c'est le tour : elle saute de l'un à l'autre.
+ * Chacun reste le même d'une mise à jour à l'autre (un cœur qui se brise n'est pas coupé). Trop de monde : le rang défile et suit.
+ */
+function rangBombe(nameOf, bombe, { tv = false } = {}) {
+  const figs = figures({ tete: !tv });
+  const vol = h('div', { class: 'bm-vol' }, bombe);
+  const rail = h('div', { class: 'bm-rail' }, vol);
+  const el = h('div', { class: 'bm-lives' }, rail);
   const chips = new Map();
-  let gid = null;
+  let gid = null, chez = null;
+  function placer(saute) {
+    const c = chips.get(chez);
+    if (!c || !el.clientWidth) return;
+    const x = c.el.offsetLeft + c.el.offsetWidth / 2;
+    vol.classList.toggle('saute', saute);
+    vol.style.transform = `translateX(${x}px)`;
+    if (saute) { bombe.classList.remove('hop'); void bombe.offsetWidth; bombe.classList.add('hop'); }
+    el.scrollTo({ left: x - el.clientWidth / 2, behavior: saute ? 'smooth' : 'auto' });
+  }
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => placer(false)) : null;
+  if (ro) ro.observe(el);
   return {
     el,
+    perso: figs.perso,
     update(v, room) {
-      if (v.gid !== gid) { gid = v.gid; chips.clear(); el.replaceChildren(); }
+      if (v.gid !== gid) { gid = v.gid; for (const c of chips.values()) c.el.remove(); chips.clear(); chez = null; }
       for (const pid of v.order) {
+        const p = (room && room.players ? room.players.find((x) => x.pid === pid) : null) || { pid, name: nameOf(pid), on: false };
         let c = chips.get(pid);
+        const fig = figs.fig(p);
         if (!c) {
           c = { name: h('b'), hearts: h('span', { class: 'bm-hearts' }), n: null, max: null };
-          c.el = h('span', { class: 'bm-life' }, c.name, c.hearts);
+          c.el = h('div', { class: 'bm-life', 'data-pid': pid }, fig, c.name, c.hearts);
           chips.set(pid, c);
-          el.append(c.el);
+          rail.append(c.el);
         }
-        setText(c.name, nameOf(pid));
+        const nom = nameOf(pid);
+        if (c.name.textContent !== nom) c.name.textContent = nom;
         const l = v.lives[pid] ?? 0;
-        const p = room && room.players ? room.players.find((x) => x.pid === pid) : null;
-        c.el.className = 'bm-life' + (pid === v.cur ? ' cur' : '') + (l ? '' : ' dead') + (p && !p.on ? ' off' : '');
+        c.el.className = 'bm-life' + (pid === v.cur ? ' cur' : '') + (l ? '' : ' dead') + (p.on ? '' : ' off');
         if (c.n !== l || c.max !== v.max) {
           const lost = c.n != null && l < c.n && c.max === v.max ? c.n - l : 0;
           c.hearts.replaceChildren(...Array.from({ length: v.max }, (_, i) => (i < l ? heartSvg() : i < l + lost ? brokenHeart() : heartSvg(' empty'))));
@@ -516,7 +538,9 @@ function livesBar(nameOf) {
           c.max = v.max;
         }
       }
+      if (v.cur && v.cur !== chez) { const saute = !!chez && bombe.dataset.state !== 'boom'; chez = v.cur; placer(saute); }
     },
+    destroy() { if (ro) ro.disconnect(); figs.destroy(); },
   };
 }
 
@@ -537,12 +561,13 @@ function createUI(g, { tv = false } = {}) {
   const mine = () => !tv && !!v && v.cur === g.me;
   const nm = (pid) => (!tv && !g.hotseat && pid === g.me ? 'Toi' : g.nameOf(pid));
 
-  const lives = livesBar(nm);
-  const modeChip = h('span', { class: 'bm-mode' });
+  const modeChip = h('span', { class: 'jn-theme bm-mode' });
   const bomb = bombView();
+  const lives = rangBombe(nm, bomb.el, { tv });
   const kicker = h('div', { class: 'kicker bm-kicker' });
-  const prompt = promptLine(tv ? 130 : 46);
-  const word = wordLine(tv ? 96 : 34);
+  const grand = (px, part) => Math.round(Math.min(px, Math.max(40, innerHeight * part))); // télé : selon sa hauteur
+  const prompt = promptLine(tv ? grand(130, 0.082) : 46);
+  const word = wordLine(tv ? grand(96, 0.068) : 34);
   const sub = h('div', { class: 'sub bm-sub' });
   const next = h('div', { class: 'bm-next' });
   const fx = h('div', { class: 'bm-fx' });
@@ -552,18 +577,18 @@ function createUI(g, { tv = false } = {}) {
     oninput: onType, onkeydown: onKey, onfocus: () => { card.classList.add('focused'); toEnd(); }, onblur: () => card.classList.remove('focused'),
     onclick: toEnd,
   });
+  const score = tv ? null : h('span', { class: 'bm-score' });
   const card = h('div', { class: 'bm-card' + (tv ? ' tv-bm-card' : '') },
-    h('div', { class: 'bm-cardtop' }, modeChip, h('div', { class: 'grow' }), bomb.el), kicker,
+    modeChip, score, kicker,
     prompt.el, h('div', { class: 'bm-wordwrap' }, word.el, fx), sub, next, input);
   const msg = h('div', { class: 'bm-msg', 'aria-live': 'polite' });
   const okBtn = tv ? null : h('button', { class: 'btn btn-primary bm-ok', type: 'button', onmousedown: keep, onclick: submitWord }, 'Valider');
   const hostSlot = h('div', { class: 'bm-host' });
-  const score = tv ? null : h('span', { class: 'pill bm-score' });
-  const top = h('div', { class: 'bm-top' }, lives.el, score);
   const used = h('div', { class: 'bm-used' });
-  const game = h('div', { class: 'bm-game' }, top, card, h('div', { class: 'bm-under' }, msg, okBtn), hostSlot, used);
+  const game = h('div', { class: 'bm-game' }, lives.el, card, h('div', { class: 'bm-under' }, msg, okBtn), hostSlot, used);
   const endBox = h('div', { class: 'bm-end' });
-  const el = h('div', { class: 'bm-root' + (tv ? ' tv-bm' : '') }, game, endBox);
+  const root = h('div', { class: 'bm-root' + (tv ? ' tv-bm' : '') }, game, endBox);
+  const el = tv ? root : monde(g.ici ? 'ici' : 'online', root);
 
   // ----- Saisie dans le gros cadre (joueur dont c'est le tour) -----
   function toEnd() { if (input) { const n = input.value.length; try { input.setSelectionRange(n, n); } catch { /* rien */ } } }
@@ -615,6 +640,8 @@ function createUI(g, { tv = false } = {}) {
     const long = L.nlen >= LONG_WORD;
     fx.replaceChildren(h('div', { class: 'bm-stamp' + (long ? ' long' : '') }, long ? `${L.nlen} lettres !` : 'Validé !'));
     sfx.thud();
+    const joie = lives.perso(L.pid);
+    if (joie) joie.sauter();
     if (L.pid === g.me && !tv) { sfx.ok(); buzz(30); } else setTimeout(() => sfx.ok(), 90);
   }
   function boom(L) {
@@ -624,6 +651,8 @@ function createUI(g, { tv = false } = {}) {
     bomb.state('boom');
     card.classList.remove('shake', 'panic'); void card.offsetWidth; card.classList.add('shake');
     sfx.boom();
+    const rate = lives.perso(L.pid);
+    if (rate) rate.triste();
     if (!tv && (L.pid === g.me || g.hotseat)) buzz(L.dead ? [300, 100, 300, 100, 500] : [200, 80, 200]);
   }
 
@@ -758,14 +787,15 @@ function createUI(g, { tv = false } = {}) {
       room = r;
       v = view;
       if (v.phase === 'end') { renderEnd(); lastKey = null; return; }
+      if (!tv && el.dataset.m !== 'ici') el.dataset.m = modeDe(r);
       if (ended) { ended = false; game.hidden = false; endBox.replaceChildren(); lastFxId = null; card.dataset.lv = ''; }
       const key = `${v.gid}:${v.phase}:${v.cur}:${v.n}`;
-      lives.update(v, r);
-      if (score) { score.hidden = !!g.hotseat || v.solo === false && !v.order.includes(g.me); setText(score, `⭐ ${v.words[g.me] || 0}`); }
+      if (score) { score.hidden = !!g.hotseat || v.solo === false && !v.order.includes(g.me); setText(score, `${v.words[g.me] || 0} mot${(v.words[g.me] || 0) > 1 ? 's' : ''}`); }
       setText(modeChip, v.chainMode ? `🔗 ${v.chain.length} mot${v.chain.length > 1 ? 's' : ''}` : v.theme ? `${v.theme.emoji} ${v.theme.name}`
         : v.themed ? '🎯 Thème' : `🔤 ${v.len} lettre${v.len > 1 ? 's' : ''}`);
       if (key !== lastKey) enter();
       lastKey = key;
+      lives.update(v, r); // après enter() : la bombe qui vient d'exploser ne saute pas, elle reparaît chez le suivant
 
       if (v.phase === 'play') {
         // Le joueur voit ce qu'il tape tout de suite ; les autres (et la télé) le voient arriver lettre par lettre.
@@ -798,7 +828,7 @@ function createUI(g, { tv = false } = {}) {
         ? (v.chain.length ? [h('div', { class: 'bm-chain' }, v.chain.map((w, i) => [i ? h('span', { class: 'arr' }, '→') : null, h('span', { class: 'chip' }, w)]))] : [])
         : (v.played.length ? [h('p', { class: 'muted small' }, 'Déjà joués :'), h('div', { class: 'chips' }, v.played.slice(tv ? -12 : -24).reverse().map((x) => h('span', { class: 'chip' }, x.w)))] : [])));
     },
-    destroy() { alive = false; cancelAnimationFrame(raf); },
+    destroy() { alive = false; cancelAnimationFrame(raf); lives.destroy(); },
   };
 }
 

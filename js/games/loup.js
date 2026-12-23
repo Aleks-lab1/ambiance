@@ -1,9 +1,11 @@
 // Loup-garou : distribution des rôles + assistant du meneur.
 import { h, topbar, shuffle, confirmBox, stepper, toggleRow, countdown, timerView, seg, setText } from '../ui.js';
+import { monde, carteRole, village, persoLocal } from '../partie.js';
 import { avantPartie, onlineBanner, rulesInfo } from '../common.js';
 import { get, set } from '../store.js';
 import { requirePlayers, playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
+import { patchChildren } from '../online/kit.js';
 
 export const ROLES = {
   loup: { name: 'Loup-garou', emoji: '🐺', team: 'loups', colors: ['#7a0c2e', '#2b0a3d'], desc: 'Chaque nuit, avec les autres loups, tu choisis une victime. Le jour, fais-toi passer pour un innocent villageois.' },
@@ -19,11 +21,23 @@ export function start(ctx) {
   const opts = Object.assign({ voyante: true, docteur: true, chasseur: true, debate: 180 }, get('loup', {}));
   const save = () => set('loup', opts);
 
+  // Le village affiché (un seul à la fois) : ses personnages sont arrêtés quand on change d'écran.
+  // Il ne quitte jamais la page d'une étape à l'autre (un personnage retiré s'arrête) : `ecran` est gardé, on ne change que le reste.
+  let vil = null;
+  const ecran = monde('ici');
+  const finVillage = () => { if (vil) { vil.destroy(); vil = null; } };
+  function dessineVillage(game, o, surTouche = null) {
+    vil ||= village();
+    vil.maj({ ...o, gens: game.players.map((x) => ({ p: x.p, dort: o.nuit && !o.fin, mort: !x.alive && !o.fin, ...(o.par ? o.par(x) : {}) })) }, surTouche && ((pid) => surTouche(game.players.find((x) => x.p.pid === pid))));
+    return vil.el;
+  }
+
   function suggestWolves(n) { return Math.max(1, Math.round(n / 4.5)); }
 
   function setup() {
     ctx.setGuard(null);
     timer && timer.stop();
+    finVillage();
     let wolves = null;
     const wolvesSlot = h('div');
     const renderWolves = () => {
@@ -55,7 +69,7 @@ export function start(ctx) {
           const roles = [...Array(wolves).fill('loup'), ...specials];
           while (roles.length < pl.length) roles.push('villageois');
           shuffle(roles);
-          const game = { players: pl.map((name, i) => ({ name, role: roles[i], alive: true })), night: 0, lastProtected: null, log: [] };
+          const game = { players: pl.map((name, i) => ({ name, role: roles[i], alive: true, p: { pid: 'j' + i, name, on: true, perso: persoLocal(i) } })), night: 0, lastProtected: null, log: [] };
           distribute(game, 0);
         },
       }, '🎴 Distribuer les rôles'));
@@ -66,29 +80,21 @@ export function start(ctx) {
     ctx.setGuard('Quitter la partie en cours ?');
     const top = topbar(ctx, { onBack: async () => { if (await confirmBox('Quitter la partie en cours ?')) setup(); } });
     if (i >= game.players.length) {
-      root.replaceChildren(top, h('div', { class: 'big-center' },
-        h('div', { class: 'hero-emo' }, '🌕'),
+      root.replaceChildren(top, monde('ici', h('div', { class: 'jn-carte jn-debut' },
         h('h2', null, 'Tout le monde connaît son rôle !'),
-        h('p', { class: 'muted' }, 'Donnez le téléphone au meneur de jeu.'),
-        h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => night(game) }, '🌙 Je suis le meneur : commencer la nuit')));
+        h('p', null, 'Donnez le téléphone au meneur de jeu.')),
+      h('div', { class: 'grow' }),
+      h('div', { class: 'host-dock' }, h('button', { class: 'btn btn-primary btn-big', onclick: () => night(game) }, 'Je suis le meneur : commencer la nuit'))));
       return;
     }
     const p = game.players[i];
-    const R = ROLES[p.role];
-    const btn = h('button', { class: 'secret-btn', style: { width: '100%' } }, h('div', { class: 'emo' }, '🔒'), `Je suis ${p.name}`, h('span', { class: 'muted small' }, 'Touche pour découvrir ton rôle'));
-    btn.onclick = () => {
-      sfx.pop(); buzz(30);
-      const wolvesList = p.role === 'loup' ? game.players.filter((x) => x.role === 'loup' && x !== p).map((x) => x.name) : [];
-      btn.replaceWith(h('div', { class: 'col', style: { width: '100%' } },
-        h('div', { class: 'role-card reveal-in', style: { '--g1': R.colors[0], '--g2': R.colors[1] } },
-          h('div', { class: 'emo' }, R.emoji), h('h2', null, R.name), h('p', null, R.desc),
-          wolvesList.length ? h('p', null, h('b', null, 'Tes complices : '), wolvesList.join(', ')) : null),
-        h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => distribute(game, i + 1) }, 'Cacher et passer le téléphone')));
-    };
-    root.replaceChildren(top, h('div', { class: 'big-center' },
-      h('p', { class: 'muted' }, `Joueur ${i + 1}/${game.players.length} — passe le téléphone à`),
-      h('h2', { style: { fontSize: '38px' } }, p.name),
-      btn));
+    const complices = p.role === 'loup' ? game.players.filter((x) => x.role === 'loup' && x !== p).map((x) => x.name) : [];
+    const suite = h('button', { class: 'btn btn-primary btn-big invisible', onclick: () => distribute(game, i + 1) }, 'Cacher et passer le téléphone');
+    const carte = carteRole({ invite: `Je suis ${p.name}`, surOuverture: (oui) => { sfx.card(); if (oui) { buzz(30); suite.classList.remove('invisible'); } } });
+    carte.set({ role: ROLES[p.role], plus: complices.length ? `Tes complices : ${complices.join(', ')}` : '' });
+    root.replaceChildren(top, monde('ici',
+      h('div', { class: 'jn-passe' }, h('p', null, `${i + 1}/${game.players.length}, passe le téléphone à`), h('h2', null, p.name), carte.el),
+      h('div', { class: 'host-dock' }, suite)));
   }
 
   // ---------- Outils du meneur ----------
@@ -102,56 +108,53 @@ export function start(ctx) {
     return null;
   }
 
-  function stepScreen(game, { num, title, say, body, top }) {
-    const rolesVisible = { v: false };
-    const rolesBox = h('div', { class: 'hidden' }, h('div', { class: 'scoreboard' }, game.players.map((p) => h('div', { class: 'score-row', style: { opacity: p.alive ? 1 : 0.4 } }, h('span', null, ROLES[p.role].emoji), h('span', { class: 'n' }, p.name + (p.alive ? '' : ' ✝')), h('span', { class: 'muted small' }, ROLES[p.role].name)))));
-    const toggle = h('button', { class: 'btn btn-ghost btn-sm', onclick: () => { rolesVisible.v = !rolesVisible.v; rolesBox.classList.toggle('hidden', !rolesVisible.v); setText(toggle, rolesVisible.v ? '🙈 Cacher les rôles' : '👁 Voir les rôles (meneur)'); } }, '👁 Voir les rôles (meneur)');
-    root.replaceChildren(top,
-      h('div', { class: 'step-card' }, h('div', { class: 'step-num' }, num), h('h3', null, title), say ? h('p', { class: 'say' }, `« ${say} »`) : null),
-      body,
-      h('div', { class: 'grow' }),
-      toggle, rolesBox);
+  /** Une étape du meneur : la phrase à lire, le village (ou `corps`), les boutons en bas. */
+  function stepScreen(game, { num, say, nuit, top }, { titre, sous = '', touche = null, pas = null, corps = null, boutons = [] }) {
+    let vus = false;
+    const scene = () => dessineVillage(game, { nuit, titre, sous, par: (p) => ({ fixe: !!(pas && pas(p)), dessous: vus || !p.alive ? ROLES[p.role].name : '' }) }, touche);
+    const el = scene();
+    const voir = h('button', { class: 'btn btn-ghost btn-sm', onclick: () => { vus = !vus; scene(); setText(voir, vus ? 'Cacher les rôles' : 'Voir les rôles'); } }, 'Voir les rôles');
+    patchChildren(root, [top, ecran]);
+    patchChildren(ecran, [
+      say ? h('div', { class: 'jn-carte jn-script' }, h('small', null, num), h('b', null, say)) : null,
+      el, corps, h('div', { class: 'grow' }), h('div', { class: 'host-dock' }, voir, ...boutons)]);
   }
 
   function choose(game, step, list, o = {}) {
-    return new Promise((res) => {
-      const box = h('div', { class: 'plist-sel' }, list.map((p) => h('button', {
-        class: p.alive ? '' : 'dead', disabled: !p.alive || (o.disabled && o.disabled(p)),
-        onclick: () => res(p),
-      }, p.name)), o.allowNone ? h('button', { onclick: () => res(null) }, '🚫 ' + (o.noneLabel || 'Personne')) : null);
-      stepScreen(game, { ...step, body: box });
-    });
+    return new Promise((res) => stepScreen(game, step, {
+      titre: step.title, sous: 'Touche la personne désignée.', touche: (p) => { sfx.pop(); res(p); }, pas: (p) => !p.alive || !list.includes(p) || (o.disabled && o.disabled(p)),
+      boutons: o.allowNone ? [h('button', { class: 'btn', onclick: () => res(null) }, o.noneLabel || 'Personne')] : [],
+    }));
   }
 
   function next(game, step, label = 'Suivant →') {
-    return new Promise((res) => {
-      stepScreen(game, { ...step, body: h('button', { class: 'btn btn-primary btn-big btn-block', onclick: res }, label) });
-    });
+    return new Promise((res) => stepScreen(game, step, { titre: step.title, boutons: [h('button', { class: 'btn btn-primary', onclick: res }, label)] }));
   }
 
   async function night(game) {
     game.night++;
     const top = topbar(ctx, { title: `Nuit ${game.night}`, emoji: '🌙', onBack: async () => { if (await confirmBox('Quitter la partie en cours ?')) setup(); } });
     sfx.swoosh();
-    await next(game, { top, num: `Nuit ${game.night}`, title: '🌙 La nuit tombe', say: 'Le village s\'endort. Tout le monde ferme les yeux.' });
+    await next(game, { top, nuit: true, num: `Nuit ${game.night}`, title: 'La nuit tombe…', say: 'Le village s\'endort. Tout le monde ferme les yeux.' });
     let protectedP = null;
     if (hasRole(game, 'docteur')) {
-      protectedP = await choose(game, { top, num: 'Docteur', title: '🩺 Le docteur se réveille', say: 'Docteur, ouvre les yeux. Qui veux-tu protéger cette nuit ?' }, game.players, { disabled: (p) => p === game.lastProtected });
+      protectedP = await choose(game, { top, nuit: true, num: 'Docteur', title: 'Le docteur se réveille', say: 'Docteur, ouvre les yeux. Qui veux-tu protéger cette nuit ?' }, game.players, { disabled: (p) => p === game.lastProtected });
       game.lastProtected = protectedP;
-      await next(game, { top, num: 'Docteur', title: '🩺', say: 'Docteur, ferme les yeux.' });
+      await next(game, { top, nuit: true, num: 'Docteur', title: 'Le docteur se rendort', say: 'Docteur, ferme les yeux.' });
     }
-    const victim = await choose(game, { top, num: 'Loups-garous', title: '🐺 Les loups-garous se réveillent', say: 'Loups-garous, ouvrez les yeux et désignez ensemble votre victime.' }, game.players, { disabled: (p) => p.role === 'loup' });
-    await next(game, { top, num: 'Loups-garous', title: '🐺', say: 'Loups-garous, refermez les yeux.' });
+    const victim = await choose(game, { top, nuit: true, num: 'Loups-garous', title: 'Les loups se réveillent', say: 'Loups-garous, ouvrez les yeux et désignez ensemble votre victime.' }, game.players, { disabled: (p) => p.role === 'loup' });
+    await next(game, { top, nuit: true, num: 'Loups-garous', title: 'Les loups se rendorment', say: 'Loups-garous, refermez les yeux.' });
     if (hasRole(game, 'voyante')) {
-      const seen = await choose(game, { top, num: 'Voyante', title: '🔮 La voyante se réveille', say: 'Voyante, ouvre les yeux. Désigne le joueur dont tu veux connaître le rôle.' }, game.players, { disabled: (p) => p.role === 'voyante' });
+      const seen = await choose(game, { top, nuit: true, num: 'Voyante', title: 'La voyante se réveille', say: 'Voyante, ouvre les yeux. Désigne le joueur dont tu veux connaître le rôle.' }, game.players, { disabled: (p) => p.role === 'voyante' });
       // Écran à montrer discrètement à la voyante
       await new Promise((res) => {
         const R = ROLES[seen.role];
-        root.replaceChildren(top, h('div', { class: 'big-center' },
-          h('p', { class: 'muted' }, `Rôle de ${seen.name}`),
-          h('div', { class: 'role-card', style: { '--g1': R.colors[0], '--g2': R.colors[1], width: '100%' } }, h('div', { class: 'emo' }, R.emoji), h('h2', null, R.name)),
-          h('p', { class: 'say' }, '« Voyante, ferme les yeux. »'),
-          h('button', { class: 'btn btn-primary btn-big btn-block', onclick: res }, 'Suivant →')));
+        finVillage();
+        root.replaceChildren(top, monde('ici', h('div', { class: 'jn-carte jn-debut' },
+          h('p', null, `Montre l'écran à la voyante : ${seen.name} est`),
+          h('span', { class: 'role-rond grand', style: { background: R.colors[0] } }, R.emoji), h('h2', null, R.name)),
+        h('div', { class: 'jn-carte jn-script' }, h('small', null, 'Voyante'), h('b', null, 'Voyante, ferme les yeux.')),
+        h('div', { class: 'grow' }), h('div', { class: 'host-dock' }, h('button', { class: 'btn btn-primary btn-big', onclick: res }, 'Suivant →'))));
       });
     }
     // Matin
@@ -162,7 +165,7 @@ export function start(ctx) {
 
   async function killWithHunter(game, p, top, deaths) {
     if (p.role === 'chasseur') {
-      const shot = await choose(game, { top, num: 'Chasseur', title: '🏹 Le chasseur tire !', say: `${p.name} était chasseur. Avant de mourir, il désigne quelqu'un à emporter avec lui.` }, game.players, {});
+      const shot = await choose(game, { top, num: 'Chasseur', title: 'Le chasseur tire !', say: `${p.name} était chasseur. Avant de mourir, il désigne quelqu'un à emporter avec lui.` }, game.players, {});
       shot.alive = false;
       deaths.push(shot);
     }
@@ -172,7 +175,7 @@ export function start(ctx) {
     for (const d of deaths.slice()) await killWithHunter(game, d, top, deaths);
     sfx.end();
     await next(game, {
-      top, num: 'Le matin', title: '☀️ Le village se réveille',
+      top, num: 'Le matin', title: 'Le village se réveille',
       say: deaths.length ? `Cette nuit, ${deaths.map((d) => `${d.name} (${ROLES[d.role].name})`).join(' et ')} ${deaths.length > 1 ? 'ont' : 'a'} été tué${deaths.length > 1 ? 's' : ''} !` : 'Miracle : personne n\'est mort cette nuit !',
     });
     if (end(game)) return;
@@ -184,11 +187,14 @@ export function start(ctx) {
     if (!w) return false;
     ctx.setGuard(null);
     sfx.fanfare();
-    root.replaceChildren(topbar(ctx),
-      h('div', { class: 'role-card', style: w === 'loups' ? { '--g1': '#7a0c2e', '--g2': '#2b0a3d' } : { '--g1': '#2f7d32', '--g2': '#1b4d3e' } },
-        h('div', { class: 'emo' }, w === 'loups' ? '🐺' : '🎉'), h('h2', null, w === 'loups' ? 'Les loups-garous ont gagné !' : 'Le village a gagné !')),
-      h('div', { class: 'scoreboard' }, game.players.map((p) => h('div', { class: 'score-row', style: { opacity: p.alive ? 1 : 0.55 } }, h('span', null, ROLES[p.role].emoji), h('span', { class: 'n' }, p.name + (p.alive ? '' : ' ✝')), h('span', { class: 'muted small' }, ROLES[p.role].name)))),
-      h('button', { class: 'btn btn-primary btn-big btn-block', onclick: setup }, '🔁 Nouvelle partie'));
+    patchChildren(root, [topbar(ctx), ecran]);
+    patchChildren(ecran, [
+      dessineVillage(game, {
+        nuit: w === 'loups', fin: true, titre: w === 'loups' ? 'Les loups-garous ont gagné !' : 'Le village a gagné !', sous: 'Voici tous les rôles.',
+        par: (p) => ({ tampon: ROLES[p.role].name, bon: p.role !== 'loup', cls: (p.role === 'loup') === (w === 'loups') ? '' : 'autre' }),
+      }),
+      h('div', { class: 'grow' }),
+      h('div', { class: 'host-dock' }, h('button', { class: 'btn btn-primary btn-big', onclick: setup }, 'Nouvelle partie'))]);
     return true;
   }
 
@@ -202,28 +208,24 @@ export function start(ctx) {
         startBtn.replaceWith(tv.el);
         timer = countdown({ seconds: opts.debate, onTick: (l, s, ch) => { if (!root.isConnected) { timer.stop(); return; } tv.set(l, opts.debate * 1000); if (ch && s <= 5 && s > 0) sfx.tick(); }, onEnd: () => { sfx.bad(); buzz([200, 100, 200]); } });
       };
-      stepScreen(game, {
-        top, num: `Jour ${game.night}`, title: '🗣️ Débat',
-        say: 'Le village débat : qui sont les loups-garous ? Ensuite, on vote à main levée.',
-        body: h('div', { class: 'col' },
-          h('p', { class: 'muted small' }, `Encore en vie : ${alive(game).map((p) => p.name).join(', ')}`),
-          startBtn,
-          h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => { timer && timer.stop(); res(); } }, '🗳️ Passer au vote')),
+      stepScreen(game, { top, num: `Jour ${game.night}`, say: 'Le village débat : qui sont les loups-garous ? Ensuite, on vote à main levée.' }, {
+        titre: 'Qui sont les loups ?', sous: `${alive(game).length} encore en vie`, corps: startBtn,
+        boutons: [h('button', { class: 'btn btn-primary', onclick: () => { timer && timer.stop(); res(); } }, 'Passer au vote')],
       });
     });
-    const out = await choose(game, { top, num: 'Vote', title: '🗳️ Qui le village élimine-t-il ?', say: 'Le joueur qui a reçu le plus de votes est éliminé.' }, game.players, { allowNone: true, noneLabel: 'Égalité : personne n\'est éliminé' });
+    const out = await choose(game, { top, num: 'Vote', title: 'Qui est éliminé ?', say: 'Le joueur qui a reçu le plus de votes est éliminé.' }, game.players, { allowNone: true, noneLabel: 'Égalité : personne' });
     const deaths = [];
     if (out) {
       out.alive = false;
       deaths.push(out);
       await killWithHunter(game, out, top, deaths);
       sfx.end();
-      await next(game, { top, num: 'Verdict', title: '⚖️ Le village a tranché', say: deaths.map((d) => `${d.name} était… ${ROLES[d.role].emoji} ${ROLES[d.role].name} !`).join(' ') });
+      await next(game, { top, num: 'Verdict', title: 'Le village a tranché', say: deaths.map((d) => `${d.name} était… ${ROLES[d.role].name} !`).join(' ') });
     }
     if (end(game)) return;
     night(game);
   }
 
   setup();
-  return () => timer && timer.stop();
+  return () => { if (timer) timer.stop(); finVillage(); };
 }

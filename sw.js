@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = 'b1373ffe89';
+const VERSION = '69e05679ba';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-36f89d7025';
@@ -10,10 +10,10 @@ const GRAND_CACHE = 'ambiance-grand-3678383645';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
   "./": "504c3e63d3234798",
-  "./css/jeux.css": "a04e6260c7c12e9f",
+  "./css/jeux.css": "1fa581a938ab278b",
   "./css/radeau.css": "9ff8bdfc62d6ded8",
   "./css/style.css": "f0d177e59be29c52",
-  "./css/tele.css": "9792a39a3736e263",
+  "./css/tele.css": "745361c01c70a8bc",
   "./fonts/OFL.txt": "9bbd4f5f107895d5",
   "./fonts/fredoka-600.woff2": "b62f2898de150f01",
   "./fonts/fredoka-700.woff2": "ee61b48acab42fcf",
@@ -84,7 +84,7 @@ const ASSETS = {
   "./js/foule-art.js": "2df826a080c954dd",
   "./js/foule-core.js": "a0ac540331e7f168",
   "./js/games/action.js": "e9b92fe8839c001b",
-  "./js/games/bonmot.js": "1a619022a4e4a7b7",
+  "./js/games/bonmot.js": "b2b2514e640fea5a",
   "./js/games/bouteille.js": "00c6fc8571ddcfb2",
   "./js/games/cartes.js": "4ab9abfcbfac0f9a",
   "./js/games/chapeau.js": "b8df45daa79785fb",
@@ -100,7 +100,7 @@ const ASSETS = {
   "./js/games/front.js": "6441b7726e12a8d2",
   "./js/games/imposteur.js": "b2a8a02d1e3470d3",
   "./js/games/index.js": "f20060095769d069",
-  "./js/games/loup.js": "29367737d2cb75df",
+  "./js/games/loup.js": "17fe1b842bf3b23f",
   "./js/games/morpion.js": "5560ca3ec9898e03",
   "./js/games/motmystere.js": "9bba987147916d66",
   "./js/games/nioui.js": "c8784c9f8aaf93a0",
@@ -124,7 +124,7 @@ const ASSETS = {
   "./js/nappe.js": "d87397754d1c23c2",
   "./js/online/aide.js": "60640c9d67423973",
   "./js/online/alerte.js": "cac5db43e8b8099a",
-  "./js/online/bonmot.js": "5c9f9679e46be85c",
+  "./js/online/bonmot.js": "6770be4d26a427c2",
   "./js/online/cartes.js": "1636a2c7bbbc61d1",
   "./js/online/catalogue.js": "2bc2e459fec94d94",
   "./js/online/conquete.js": "d450dc9c9162918e",
@@ -132,7 +132,7 @@ const ASSETS = {
   "./js/online/dessin.js": "4c312c7c2cffed13",
   "./js/online/diep.js": "67f44d25cd058326",
   "./js/online/effets-annonce.js": "8b87c76f5edce208",
-  "./js/online/equipes.js": "adc470f3e69b5745",
+  "./js/online/equipes.js": "2db8fb614d8274cf",
   "./js/online/foule.js": "55a2618ff633a7db",
   "./js/online/frag.js": "5d0f068ac6d293cd",
   "./js/online/games.js": "96cebe3834e60b9d",
@@ -141,7 +141,7 @@ const ASSETS = {
   "./js/online/kit.js": "42858c99cf2235ce",
   "./js/online/leger.js": "91109fafb56cefc3",
   "./js/online/live.js": "2b3c5b611bd0b950",
-  "./js/online/loupmuet.js": "142572877c1e1597",
+  "./js/online/loupmuet.js": "3116873dfab2c272",
   "./js/online/manette.js": "34ec9b46ba88d406",
   "./js/online/menteur.js": "cf1284e47151cf07",
   "./js/online/mort.js": "83115950ba508f5e",
@@ -168,7 +168,7 @@ const ASSETS = {
   "./js/online/tv.js": "042994b116adbaf4",
   "./js/online/unisson.js": "d052c95a0ae9d30e",
   "./js/online/vote.js": "087e1a934c7a145c",
-  "./js/partie.js": "4debd4e0d1b6f137",
+  "./js/partie.js": "ee9ccfabc21e59b6",
   "./js/perso-choix.js": "b942176a544d741b",
   "./js/perso-data.js": "366c7e3b377aac23",
   "./js/perso-ecran.js": "92c2db6938115593",
