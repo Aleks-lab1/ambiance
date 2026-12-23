@@ -2,8 +2,8 @@
 // par-dessus, à leur place à chaque image).
 // - Télé (toute la carte) : la carte est gardée dans un canvas à part (cache) ; seules les cases changées (journal du
 //   monde : w.jr depuis la version déjà dessinée) y sont repeintes, puis le cache est recopié à chaque image.
-// - Téléphone (la carte autour de son personnage) : la caméra suit le personnage ; seules les cases visibles sont
-//   dessinées, à chaque image (quelques centaines).
+// - Téléphone, PC (la carte autour de son personnage) : la caméra suit le personnage ; la carte est peinte en carreaux
+//   (creerTuiles), seulement là où on regarde, à la finesse exacte de l'écran quelle que soit la taille de la carte.
 // Le monde dessiné a la forme du monde de l'hôte (js/conquete-core.js) : W, H, own, tr, jv, jb, jr, e (k, x, y, vivant,
 // mv, sens). Les couleurs, prénoms et personnages viennent de la vue (info.persos[k] = { nom, perso, couleur, bot }).
 //   const c = creerCarte(boite); c.draw(w, info, dt); c.reagir(k, 'joie'); c.destroy();
@@ -13,6 +13,7 @@ import { setText } from './ui.js';
 import { lireVariante } from './nappe.js';
 import { effetPorte } from './effets.js';
 import { ratioDessin } from './online/tele-qualite.js';
+import { creerTuiles } from './radeaux-cache.js';
 
 // Couleurs de la carte d'origine (claires). La variante dessinée (nuit, Noël, Halloween) vient de js/nappe.js.
 export const COULEURS = {
@@ -44,6 +45,17 @@ export function creerCarte(boite) {
   const ctx = cv.getContext('2d');
   let cache = null, cctx = null, cacheSc = 0, cacheW = null, vuJv = -1, vuPlein = -1, vuOwn = null, cacheCols = '';
   let largeur = 0, hauteur = 0, dpr = 1, besoinTaille = true, images = 0, lite = false, liteTaille = false, visible = false, cqT = '', cqF = '';
+  // Téléphone / PC : la carte autour du personnage, en carreaux peints à la VRAIE finesse de l'écran (jamais une petite image de
+  // toute la carte agrandie : plus il y avait de joueurs, plus la carte était grande et plus c'était flou).
+  let mondeT = null, fin = 0, finAvant = 0, stable = 0; // fin : pixels par unité des carreaux ; finAvant : ceux de l'écran à l'image d'avant
+  const tuiles = creerTuiles((g, x0, y0, x1, y1) => {
+    const w = mondeT;
+    g.fillStyle = C.dehors; g.fillRect(x0, y0, x1 - x0, y1 - y0);
+    g.fillStyle = C.joint; g.fillRect(0, 0, largeurMonde(w.W), hauteurMonde(w.H));
+    for (let r = Math.max(0, Math.floor((y0 - 2) / 1.5)); r < w.H && centreY(r) - 1 <= y1; r++) {
+      for (let c = Math.max(0, Math.floor(x0 / R3) - 1); c < w.W && centreX(c, r) - 1 <= x1; c++) peindre(g, w, r * w.W + c, centreX(c, r), centreY(r), 1, fin);
+    }
+  });
   const cam = { x: 0, y: 0, sc: 0, suit: -1, pret: false };
   const persos = new Map(); // k → { box, svg, perso, nom, cle, vivant, x, y, mv, sens, coul }
   const flashs = []; // cases prises à l'instant : elles s'éclairent { i, t }
@@ -63,8 +75,8 @@ export function creerCarte(boite) {
   }
   function vide(i, W) { const r = (i / W) | 0, c = i - r * W; return (c + 2 * r) % 3 === 0 ? C.vide2 : C.vide; }
 
-  /** Peint une case (centre x, y en px, rayon r en px). */
-  function peindre(g, w, i, x, y, r) {
+  /** Peint une case (centre x, y, rayon r ; px = ce rayon en pixels, si le canvas est à une autre échelle). */
+  function peindre(g, w, i, x, y, r, px = r) {
     const o = w.own[i], t = w.tr[i];
     const fond = o ? couleurDe(o - 1) : vide(i, w.W);
     g.fillStyle = t ? trace(fond, couleurDe(t - 1)) : fond;
@@ -72,7 +84,7 @@ export function creerCarte(boite) {
     if (o && !t) { g.fillStyle = 'rgba(255,255,255,.16)'; g.beginPath(); hexa(g, x - r * 0.08, y - r * 0.1, r * 0.55); g.fill(); }
     // Effets de territoire (lot 3.5) : un petit motif clair sur chaque case du joueur, dessiné dans le cache de la carte
     // (immobile, repeint seulement avec la case). Pas sur de toutes petites cases : on ne le verrait pas.
-    if (o && !t && r >= 4) {
+    if (o && !t && px >= 4) {
       const ef = effets[o - 1];
       if (ef === 'pois') { g.fillStyle = 'rgba(255,255,255,.42)'; g.beginPath(); g.arc(x, y, r * 0.2, 0, Math.PI * 2); g.fill(); }
       else if (ef === 'etoile') {
@@ -84,7 +96,7 @@ export function creerCarte(boite) {
         g.closePath(); g.fill();
       }
     }
-    if (t) { g.strokeStyle = couleurDe(t - 1); g.lineWidth = Math.max(1, r * 0.1); g.beginPath(); hexa(g, x, y, r * 0.74); g.stroke(); }
+    if (t) { g.strokeStyle = couleurDe(t - 1); g.lineWidth = Math.max(r / px, r * 0.1); g.beginPath(); hexa(g, x, y, r * 0.74); g.stroke(); }
   }
 
   function taille() {
@@ -109,18 +121,24 @@ export function creerCarte(boite) {
     cacheSc = sc; cacheW = w;
   }
   function repeindreCache(w, i) {
-    const r = (i / w.W) | 0, x = centreX(i - r * w.W, r) * cacheSc, y = centreY(r) * cacheSc;
+    const r = (i / w.W) | 0;
+    if (mondeT) {
+      const X = centreX(i - r * w.W, r), Y = centreY(r);
+      tuiles.retoucher(X - 1, Y - 1.02, X + 1, Y + 1.02, (g) => { g.fillStyle = C.joint; g.beginPath(); hexa(g, X, Y, 1.02); g.fill(); peindre(g, w, i, X, Y, 1, fin); });
+      return;
+    }
+    const x = centreX(i - r * w.W, r) * cacheSc, y = centreY(r) * cacheSc;
     cctx.fillStyle = C.joint; cctx.beginPath(); hexa(cctx, x, y, cacheSc * 1.02); cctx.fill();
     peindre(cctx, w, i, x, y, cacheSc);
   }
 
   /** Cases changées depuis la dernière image : cache repeint, cases prises qui s'éclairent. */
-  function changements(w, avecCache) {
+  function changements(w) {
     const N = w.W * w.H;
     const plein = w.plein || 0;
-    if (!vuOwn || vuOwn.length !== N || w !== cacheW && avecCache || plein !== vuPlein || w.jb > vuJv || vuJv > w.jv) {
+    if (!vuOwn || vuOwn.length !== N || w !== cacheW || plein !== vuPlein || w.jb > vuJv || vuJv > w.jv) {
       vuOwn = Uint8Array.from(w.own); vuJv = w.jv; vuPlein = plein;
-      if (avecCache) cacheSc = 0;
+      cacheSc = 0;
       return;
     }
     const vus = new Set();
@@ -129,7 +147,7 @@ export function creerCarte(boite) {
       const o = w.own[i];
       if (o && o !== vuOwn[i] && !w.tr[i] && !lite && flashs.length < 600) flashs.push({ i, t: 0 });
       vuOwn[i] = o;
-      if (avecCache && cacheSc) repeindreCache(w, i);
+      if (cacheSc) repeindreCache(w, i);
     }
     vuJv = w.jv;
   }
@@ -226,26 +244,30 @@ export function creerCarte(boite) {
     }
     const colsKey = couleurs.join(',') + '|' + effets.join(',');   // couleurs ET motifs de territoire : un changement refait le cache
     if (colsKey !== cacheCols) { cacheCols = colsKey; cacheSc = 0; }
-    changements(w, true);
+    if (!!suivre !== !!mondeT) cacheSc = 0;   // on passe de toute la carte à son personnage (ou l'inverse)
+    changements(w);
     const S = sc * dpr;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = C.dehors; ctx.fillRect(0, 0, cv.width, cv.height);
-    // Cache hors-écran sur télé ET sur téléphone : évite de redessiner ~800 hexagones par image (seules les cases
-    // modifiées dans w.jr sont repeintes dans le cache, puis la zone visible est copiée en un seul drawImage).
-    const cs = suivre ? Math.min(22, 3072 / Math.max(Wm, Hm)) : S;
-    if (!cacheSc || Math.abs(cacheSc - cs) > (suivre ? 0.5 : 0.01) || cacheW !== w) {
-      refaireCache(w, cs); vuOwn = Uint8Array.from(w.own); vuJv = w.jv; vuPlein = w.plein || 0;
-    }
+    // Carte gardée hors écran (seules les cases modifiées dans w.jr y sont repeintes) : toute la carte à la télé, des carreaux
+    // autour du personnage ailleurs. Toujours à la finesse de l'écran : rien n'est agrandi.
     if (!suivre) {
+      if (mondeT) { mondeT = null; tuiles.vider(); }
+      if (!cacheSc || Math.abs(cacheSc - S) > 0.01) refaireCache(w, S);
       ctx.drawImage(cache, Math.round(-ox * S), Math.round(-oy * S));
     } else {
-      const sx0 = Math.max(0, ox * cacheSc), sy0 = Math.max(0, oy * cacheSc);
-      const sx1 = Math.min(cache.width, (ox + largeur / sc) * cacheSc), sy1 = Math.min(cache.height, (oy + hauteur / sc) * cacheSc);
-      if (sx1 > sx0 && sy1 > sy0) {
-        const dx = (sx0 / cacheSc - ox) * S, dy = (sy0 / cacheSc - oy) * S;
-        const dw = ((sx1 - sx0) / cacheSc) * S, dh = ((sy1 - sy0) / cacheSc) * S;
-        ctx.drawImage(cache, sx0, sy0, sx1 - sx0, sy1 - sy0, dx, dy, dw, dh);
-      }
+      if (cache) { cache.width = cache.height = 1; cache = null; }
+      if (!cacheSc) { mondeT = w; cacheW = w; tuiles.refaire(); }
+      // Pendant que le champ de vision change, les carreaux servent encore un peu (6 % d'écart au plus) ; dès qu'il est
+      // stable, ils sont repeints à la finesse exacte.
+      stable = Math.abs(S - finAvant) < 1e-6 ? stable + 1 : 0; finAvant = S;
+      if (!fin || Math.abs(S / fin - 1) > 0.06 || (S !== fin && stable >= 4)) { fin = S; tuiles.echelle(S); }
+      cacheSc = fin;
+      tuiles.limite((Math.ceil(cv.width / 512) + 2) * (Math.ceil(cv.height / 512) + 2));
+      ctx.setTransform(S, 0, 0, S, Math.round(-ox * S), Math.round(-oy * S));
+      tuiles.poser(ctx, ox + largeur / sc / 2, oy + hauteur / sc / 2, 1, 0, largeur / sc / 2, hauteur / sc / 2, 2);
+      tuiles.fin();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
     }
     // Cases prises à l'instant : elles s'éclairent puis reprennent leur couleur.
     if (flashs.length) {
@@ -316,7 +338,7 @@ export function creerCarte(boite) {
     /** Réaction d'un personnage : 'joie' (il saute) ou 'triste' (il fait la tête). */
     reagir(k, quoi) { const o = persos.get(k); if (!o) return; if (quoi === 'joie') o.perso.sauter(); else if (quoi === 'triste') o.perso.triste(); },
     /** Pour les tests : ce qui est dessiné. */
-    etat: () => ({ images, sc: cam.sc, suit: cam.suit, cam: { x: cam.x, y: cam.y }, cache: !!cacheSc, version: vuJv, persos: persos.size,
+    etat: () => ({ images, sc: cam.sc, suit: cam.suit, cam: { x: cam.x, y: cam.y }, cache: !!cacheSc, finesse: { carte: cacheSc, ecran: cam.sc * dpr, tuiles: tuiles.etat() }, version: vuJv, persos: persos.size,
       vivants: [...persos.values()].filter((o) => o.vivant).length, flashs: flashs.length, largeur, hauteur,
       effets: effets.slice(), auras: [...persos.values()].filter((o) => o.box.dataset.effet === 'aura').length, carte: C.vide }),
     destroy() { for (const o of persos.values()) o.perso.destroy(); persos.clear(); calque.remove(); cv.remove(); },

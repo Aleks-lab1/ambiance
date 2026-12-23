@@ -352,6 +352,7 @@ export const conqueteOnline = {
       if (ts - miniAt > 300) { miniAt = ts; carte.mini(miniCv, w, info); vueBut = view.me >= 0 ? champVue(casesDe(w, view.me)) : VUE.min; }
       // Le champ de vision suit la taille de sa zone, en douceur (il rétrécit aussi après avoir perdu).
       info.vue += (vueBut - info.vue) * Math.min(1, dt * 1.6);
+      if (Math.abs(vueBut - info.vue) < 0.02) info.vue = vueBut;   // arrivé : la carte est alors repeinte à la finesse exacte de l'écran
       if (carteBox.isConnected) carte.draw(w, info, dt);
       if (ts - alerteAt > 220) {   // danger : un personnage près de ma traînée
         alerteAt = ts;

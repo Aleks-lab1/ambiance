@@ -543,6 +543,12 @@ export const monJeuOnline = {
     et 3 premiers en haut à droite, pastille (sa tête, sa part, son rang, le but) ; télé = toute la carte (cache redessiné
     seulement sur les cases changées) + classement à droite avec barres vers le but et chrono. Cases prises qui flashent,
     petits hexagones qui éclatent quand quelqu'un perd, le personnage saute de joie quand il prend ou coupe.
+  - **Netteté sur grand écran** (23 décembre 2026, « la qualité baisse beaucoup trop quand on est plusieurs », capture d'un PC) : la carte autour
+    du personnage était une image de TOUTE la carte, au plus 3 072 px et 22 px par unité, agrandie à l'écran (≈ 60 px par unité sur un PC) : floue,
+    et de plus en plus quand la carte grandit avec les joueurs. Maintenant des **carreaux** (`creerTuiles` de `js/radeaux-cache.js`, `retoucher` = repeindre
+    une case changée sur les carreaux faits) à la finesse exacte de l'écran, seulement là où on regarde ; pendant que le champ de vision change, au plus 6 %
+    d'écart, exact dès qu'il est stable (`etat().finesse`). Aussi ≈ 3 fois plus rapide (mesuré ici, sans puce graphique). **Ne jamais remettre un plafond de
+    taille à un cache qu'on agrandit ensuite.** La télé (toute la carte) garde son cache, déjà à la bonne taille. Test : `online/conquete-nettete.test.cjs`.
   - **En Local, seul contre des robots** (21 décembre 2026, demande de l'utilisateur « Dans Local, ajoute-le aussi » : avant, `onlineOnly: true`,
     donc absent de l'écran Local ; il était seulement dans les salons Online et TV Mode, sous « Arcade & .io ») : `js/games/conquete.js`
     (`start(ctx)`, même schéma que `js/games/slither.js`) fait tourner **le module en ligne** `conqueteOnline` tel quel avec une fausse salle
@@ -2163,7 +2169,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - **`vt()` de `rangees.js` (View Transitions)** : attrape aussi `ready` et `updateCallbackDone` ; une transition sautée (une autre
   démarre) rejetait `ready` et la console affichait « Transition was skipped » comme une erreur de la page (vue par les tests).
 - **La conquête : cache de la carte aussi sur téléphone** (a2c4287) : `creerCarte` garde un cache hors écran sur la télé ET sur
-  le téléphone (`etat().cache` vrai partout) ; seules les cases changées sont repeintes dans le cache.
+  le téléphone (`etat().cache` vrai partout ; en carreaux sur le téléphone et le PC, voir « Netteté sur grand écran ») ; seules les cases changées sont repeintes dans le cache.
 
 ## Tests (`tests/`, détails dans `tests/README.md`)
 - Installation : `cd tests && npm install` (mqtt-packet). Playwright/Chromium sont déjà là dans l'environnement cloud.

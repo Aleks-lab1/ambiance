@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '49212b5239';
+const VERSION = 'b9d06ac0eb';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-36f89d7025';
@@ -37,7 +37,7 @@ const ASSETS = {
   "./js/carte-jeu.js": "13ab381827807483",
   "./js/common.js": "12fc7f707d14ae72",
   "./js/config.js": "b249d883cd9941d3",
-  "./js/conquete-art.js": "931fd956737e73e7",
+  "./js/conquete-art.js": "5390e3f58d127d32",
   "./js/conquete-core.js": "65dc9c7fa6ed4f9b",
   "./js/css.js": "4a246cfe212ebe24",
   "./js/data/action.js": "d902c2ef673ac572",
@@ -127,7 +127,7 @@ const ASSETS = {
   "./js/online/bonmot.js": "5c9f9679e46be85c",
   "./js/online/cartes.js": "1636a2c7bbbc61d1",
   "./js/online/catalogue.js": "2bc2e459fec94d94",
-  "./js/online/conquete.js": "538fe3b8b34a4f7d",
+  "./js/online/conquete.js": "d450dc9c9162918e",
   "./js/online/course.js": "6278cc56299721b4",
   "./js/online/dessin.js": "4c312c7c2cffed13",
   "./js/online/diep.js": "67f44d25cd058326",
@@ -203,7 +203,7 @@ const ASSETS = {
   "./js/radeau/transport.js": "878ec3322a1b9f65",
   "./js/radeau/ui.js": "f4a8407368080620",
   "./js/radeaux-art.js": "8f3ffa49cbcf7074",
-  "./js/radeaux-cache.js": "7ea9bae919d15de7",
+  "./js/radeaux-cache.js": "a382d7fd24999293",
   "./js/radeaux-core.js": "1566f5238ff6c8cf",
   "./js/rangees.js": "0f8fb393175bbbb9",
   "./js/secousse.js": "47fb8bf7a214b127",

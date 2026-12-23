@@ -1,4 +1,4 @@
-// La course des radeaux : images gardées en mémoire, pour ne pas redessiner trait par trait ce qui ne change pas (vieilles télés).
+// La course des radeaux et La conquête (`creerTuiles`) : images gardées en mémoire, pour ne pas redessiner trait par trait ce qui ne change pas (vieilles télés).
 // `creerTuiles` : le paysage découpé en carreaux, peints une seule fois et partagés par toutes les colonnes.
 // `creerLutins` : petits dessins (radeau, hippo, obstacle…), peints une fois puis posés, tournés et déplacés.
 // Les deux travaillent en mètres : `u` = pixels de l'image par mètre (la finesse de l'écran) ; quand il change, tout est repeint.
@@ -10,11 +10,23 @@ export function creerTuiles(peindre, { max = 40 } = {}) {
   const tuiles = new Map(), libres = [];
   let u = 0, T = 1, tour = 0, peintes = 0;
 
+  /** Tous les carreaux seront repeints (leurs images resservent). */
+  function refaire() {
+    for (const t of tuiles.values()) libres.push(t.cv);
+    tuiles.clear();
+  }
   function echelle(v) {
     if (Math.abs(v - u) < 1e-6) return;
     u = v; T = COTE / u;
-    for (const t of tuiles.values()) libres.push(t.cv);
-    tuiles.clear();
+    refaire();
+  }
+  /** Un détail a changé dans ce rectangle (mètres) : `dessin(g)` le repeint sur les carreaux déjà faits qui le touchent. */
+  function retoucher(x0, z0, x1, z1, dessin) {
+    const m = BORD / u;
+    for (let ix = Math.floor((x0 - m) / T); ix * T <= x1 + m; ix++) for (let iz = Math.floor((z0 - m) / T); iz * T <= z1 + m; iz++) {
+      const t = tuiles.get(ix * 4096 + iz);
+      if (t) dessin(t.cv.getContext('2d'));
+    }
   }
   function creer(ix, iz, cle) {
     const cv = libres.pop() || document.createElement('canvas');
@@ -65,7 +77,7 @@ export function creerTuiles(peindre, { max = 40 } = {}) {
   }
   /** Rend la mémoire (les carreaux seront repeints si on s'en ressert). */
   function vider() { tuiles.clear(); libres.length = 0; }
-  return { echelle, poser, fin, vider, etat: () => ({ tuiles: tuiles.size, peintes }) };
+  return { echelle, refaire, retoucher, poser, fin, vider, limite(n) { max = n; }, etat: () => ({ tuiles: tuiles.size, peintes }) };
 }
 
 /** `lutin(cle, x0, y0, x1, y1, peindre)` : l'image du dessin compris dans ce cadre (mètres), à poser avec `poserLutin`. */
