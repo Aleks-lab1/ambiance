@@ -2558,3 +2558,12 @@ html.lite .titre-carte { animation: none; }
 .bots-jeu.fait { background: #e3f7ea; border-color: #9fd9b4; }
 .bots-fiche .btn { background: #efe9fb; color: #26114f; }
 .bots-rang .seg button { white-space: nowrap; }
+
+/* Quiz Royal (js/online/royal.js) : sur le téléphone (le reste = « Dans la partie », comme le Quiz). */
+.jn .qr-carte { padding-top: 22px; }
+.jn .qr-carte .hero-emo { font-size: 60px; color: #c98a00; }
+.qr-vies { color: #c5281c; }
+.jn .qr-choix { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 9px; margin-top: 12px; }
+.jn .qr-choix .btn { min-width: 0; justify-content: flex-start; gap: 8px; padding: 6px 10px 6px 6px; background: #f0ebfa; text-align: left; line-height: 1.1; }
+.qr-choix .btn > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.qr-choix .jn-tete { background: #fff; }

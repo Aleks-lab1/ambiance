@@ -218,6 +218,20 @@ export const GAMES = [
     load: () => import('./race.js').then((m) => m.quiz),
   },
   {
+    id: 'royal', name: 'Quiz Royal', emoji: '👑', colors: ['#5e35d6', '#e0407f'],
+    desc: 'Le quiz à élimination : une erreur et tu tombes. Le dernier debout gagne… et les fantômes misent sur lui !',
+    tags: ['rapide'], players: '2-16', rules: [
+      'Tout le monde répond à la même question sur son téléphone. Une mauvaise réponse, ou pas de réponse : tu <b>tombes</b> et tu deviens un fantôme. Si personne ne trouve, tout le monde est sauvé !',
+      '<b>Les fantômes misent :</b> choisis un survivant. S\'il gagne la manche, tu marques de 1 à 4 points : plus tu mises tôt, plus ça rapporte. S\'il tombe, tu peux miser sur un autre.',
+      '<b>Points :</b> 1 par bonne réponse, 5 pour le dernier debout (3 chacun si plusieurs joueurs résistent à 15 questions). À la manche suivante, tout le monde revient en jeu.',
+      '<b>Au choix :</b> 1, 3 ou 5 manches, 1 à 3 vies, le temps par question et le thème (les mêmes que Le Quiz, ou « Tout mélanger »).',
+      'La vitesse ne compte pas : une connexion lente ne fait perdre aucun point.',
+      '<b>Sur une télé</b> (TV Mode) : la question en grand, et tous les joueurs, debout ou fantômes.',
+    ],
+    onlineOnly: true, // n'existe qu'en ligne : pas dans « Local » (en ligne sans télé, ou en TV Mode)
+    load: () => import('./enligne.js').then((m) => m.launcher('royal', { tv: 'aussi' })),
+  },
+  {
     id: 'telephone', name: 'Gartic Phone', emoji: '📞', colors: ['#00b09b', '#96c93d'],
     desc: 'Écris, dessine, devine… et regarde le message se déformer.',
     tags: [], players: '3-12', rules: [

@@ -22,7 +22,7 @@ const motQui = (lettres, pos, deja) => (dico ? au(dico.examples(lettres, pos, de
 // Après la réponse, le chef (seulement un bot en mode télé) passe à la suite au bout d'un moment.
 function suite(x, a = { type: 'next' }, apres = 7000) {
   if (!x.chef) return null;
-  const cle = JSON.stringify([x.v.phase, x.v.round, x.v.i, x.v.n, x.v.turn]);
+  const cle = JSON.stringify([x.v.phase, x.v.round, x.v.i, x.v.n, x.v.turn, x.v.manche]);
   if (x.mem.suite !== cle) { x.mem.suite = cle; x.mem.suiteAt = x.t + apres; }
   return x.t >= x.mem.suiteAt ? a : null;
 }
@@ -102,6 +102,17 @@ export const CERVEAUX = {
   etsi: cartes, cap: cartes, action: cartes,
   loup: equipes.loup,
 
+  royal(x) { // Quiz Royal : répond juste 3 fois sur 4 ; fantôme, il mise sur un survivant
+    const v = x.v;
+    if (v.phase === 'intro' || v.phase === 'fin') return suite(x);
+    if (!v.q) return null;
+    if (v.vies[x.moi] > 0) {
+      if (v.phase === 'reveal') return suite(x);
+      return v.mine == null ? { type: 'answer', v: chance(0.7) ? x.etat.q.ans.i : hasard(v.q.opts.length) } : null;
+    }
+    if (!v.paris[x.moi] && !(v.res && v.res.fini) && chance(0.5)) return { type: 'pari', sur: au(Object.keys(v.vies).filter((p) => v.vies[p] > 0)) };
+    return v.phase === 'reveal' ? suite(x) : null;
+  },
   debats(x) {
     const v = x.v;
     if (v.phase === 'result') return suite(x);
