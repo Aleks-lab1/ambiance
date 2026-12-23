@@ -15,16 +15,18 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/*-core.js` | Logique sans interface, partagée entre jeu local et en ligne : `bonmot-core.js`, `plateau-core.js`, `race-core.js`, `foule-core.js` (Dans la foule : place, passants, poussées, fontaines), `radeaux-core.js` (La course des radeaux : parcours, obstacles, physique du radeau 2D, monde envoyé aux téléphones `paquetMonde` / `lecteurMonde`, **prédiction du joueur `predicteurRadeau`**), `conquete-core.js` (La conquête : carte en hexagones, traînées, boucles, robots, copie de la carte chez les téléphones `carteDistante`, règle de déplacement `deplacer`, **prédiction du joueur `predicteur`**) |
 | `js/foule-art.js` | Dans la foule : dessin animé des bonshommes (formes `SHAPE_D` / `EYE_D`), de la place et des fontaines (`createScene`, `drawGuy`, `drawAvatar`) ; aussi utilisé par La Grande Course (`tint`, `palette` d'une couleur) |
 | `js/conquete-art.js` | La conquête : dessin de la carte en hexagones sur un canvas et des personnages par-dessus (`creerCarte` : toute la carte à la télé, la carte autour de son personnage sur le téléphone, mini-carte) |
-| `js/radeaux-art.js` | La course des radeaux : dessin vu de dessus sur un canvas (`createPiste` : toutes les colonnes à la télé, son radeau seul en grand sur le téléphone ; couleurs des équipes `EQUIPES`, `dessinerHippo`, `temps2`) |
+| `js/radeaux-art.js`, `js/radeaux-cache.js` | La course des radeaux : dessin vu de dessus sur un canvas (`createPiste` : toutes les colonnes à la télé, son radeau seul en grand sur le téléphone ; couleurs des équipes `EQUIPES`, `dessinerHippo`, `temps2`) ; `radeaux-cache.js` : images gardées (carreaux du paysage, petits dessins) |
 | `js/icons.js`, `js/icons-emoji.js`, `js/icons-data.js` | **Icônes de l'interface à la place des emojis** (voir « Icônes, pas d'emojis ») ; `icons-emoji.js` et `icons-data.js` sont **générés** par `scripts/gen-icons.mjs` |
 | `js/podium.js` | **Podium de fin de partie** (spectacle, confettis, sons de fête) : voir « Podium et fête de fin de partie » |
 | `js/titres-core.js`, `js/online/titres.js` | **Résumé de fin avec titres** de Slither.io, La conquête et Diep.io : `attribuerTitres` (logique pure) et `cartesTitres` (cartes posées avec le podium) : voir « Résumé de fin avec titres » |
 | `js/online/leger.js` | **Mode allégé automatique** des jeux .io (lot 3.3) : `surveillerImages()` passe le site en `html.lite` quand une partie tombe sous 30 images/s ; `creerMesure` (logique pure) : voir « Mode allégé des jeux .io » |
+| `js/online/tele-qualite.js` | **Netteté et fluidité de l'écran télé** des jeux en temps réel : réglage automatique, `ratioDessin(lite)` (résolution de tous leurs dessins), `rattraper` (vitesse du jeu), diagnostic : voir « Netteté et fluidité de la télé » |
 | `js/effets.js`, `js/effets-apercu.js`, `js/online/effets-annonce.js` | **Effets cosmétiques** de Slither.io et La conquête (lot 3.5) : `effets.js` (liste, seuils de déblocage, nettoyage, sans DOM), `effets-apercu.js` (petits dessins de l'onglet « Effets » de « Ton personnage »), `effets-annonce.js` (toast « Nouvel effet débloqué ») : voir « Effets cosmétiques » |
 | `js/nappe.js` | **Nappe de nuit / de Noël / d'Halloween** de Slither.io et La conquête (lot 3.6) : `VARIANTES`, `choisirVariante`, `lireVariante` : voir « Nappe de saison et de nuit » |
 | `js/online/ping.js` | **Ping discret** (lot 3.6) : `creerMesurePing`, `niveauPing`, `texteMs`, `pingPlusLent` (logique pure) : voir « Ping discret » |
 | `js/stats-io.js`, `js/stats-ecran.js` | **Statistiques locales des jeux .io** (lot 2.6) : `stats-io.js` (totaux gardés dans le téléphone, sans DOM) et `stats-ecran.js` (fenêtre « Mes statistiques » des Réglages, chargée à la demande) : voir « Équilibrage par les chiffres » |
 | `js/perso.js`, `js/perso-data.js`, `js/perso-pieces.js`, `js/perso-choix.js`, `js/perso-ecran.js`, `js/perso-place.js`, `js/balade.js` | **Personnage des joueurs** (en construction) : dessin animé, réglages gardés, pièces (cheveux, yeux, tête, barbe, bouche, oreilles, cou, habits), écran « Ton personnage » (`#/perso`), **le salon = une pièce où se promènent les personnages** (`creerPlace` ; où est chacun : `js/balade.js`, sans DOM), réactions pendant les parties : voir « Personnage des joueurs » ; `perso-data.js` est **généré** par `scripts/gen-perso.py`, `perso-pieces.js` (images des pièces, chargé à la demande) et `perso-choix.js` (liste des pièces) par `scripts/gen-pieces.py` |
+| `js/bots/` | **Page cachée `#/bots`** (ambiance.cheff.ch/#/bots) : un vrai salon rempli de bots pour essayer les jeux seul, chargée à la demande : voir « Essayer avec des bots » |
 | `js/sortable.js`, `js/morpion-vue.js` | Composants animés partagés local + en ligne : liste à classer en glissant (`sortList`), plateaux du Morpion et du 4 en ligne (`tttView`, `c4View`) |
 | `js/games/` | Jeux sur un seul téléphone + **catalogue `js/games/index.js`** (les 58 jeux) |
 | `js/online/` | Jeu en ligne : `room.js` (salon, hôte, connexions), `catalogue.js` (catalogue des jeux chargé en fond), `save.js` (partie enregistrée chez l'hôte, place du joueur), `tv.js` (écran télé), `relay.js` (relais MQTT chiffré), `frag.js` (**gros messages coupés en morceaux sur la liaison directe** : voir « Gros messages en direct »), `turn.js` (**identifiants TURN demandés en fond** à un Worker Cloudflare, branché le 21 décembre 2026 : voir « Serveur TURN »), `games.js` (**catalogue en ligne**), `kit.js` (outils communs), un fichier par famille de jeux (`soiree.js`, `plateau.js`, `tour.js`, `mots.js`, `live.js`, `equipes.js`, `vote.js`, `cartes.js` (Et si, Cap, Action ou vérité), `paquet.js` (Roi, Plus ou moins, Bus), `hasard.js` (Bouteille, Roue, Qui commence, Outils), `oral.js` (Sur le front, Ni oui ni non), `foule.js` (Dans la foule, TV Mode seulement), `radeaux.js` (La course des radeaux, TV Mode et Online), `conquete.js` (La conquête, TV Mode et Online), `manette.js` (**manette plein écran façon jeu mobile** de La course des radeaux et de La conquête, voir « Manette plein écran »), `profil.js` (écran « Ton personnage » ouvert par-dessus le salon : voir « Personnage des joueurs »), `course.js` (La Grande Course, TV Mode seulement), `loupmuet.js` (Loup-garou sans parler)…) |
@@ -269,6 +271,18 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   `replaceChildren` sans déplacer le champ : le texte tapé et le clavier restent ouverts quand l'écran se met à jour), `usesWord`
   (mot ou mot de la même famille présent ? un mot de 2 lettres, comme « Or » : seulement le mot exact), `clueList` (bulles « Prénom : texte »).
 
+## Essayer avec des bots (`js/bots/`, page `#/bots`)
+- Demande de l'utilisateur (22 décembre 2026) : tester chaque jeu avec des bots, et choisir leur réseau (Wi-Fi ou 4G). Aucun lien dans les menus.
+- `page.js` : réglages (je joue / cet écran est la télé, nombre, réseau), puis un salon normal ; `brancherSalon(fn)` de `room.js` donne l'hôte.
+  Bouton 🤖 pendant le salon : réseau de chaque bot, ajouter / retirer, lancer n'importe quel jeu (coché une fois essayé). Ce salon n'est pas
+  enregistré (`hote.sansSauvegarde`) : un rechargement le ferme.
+- `bot.js` : un bot = un joueur sans écran (`hello`, `ping`, `act`) branché sur `Host.attach` ; `reseau.js` : **réseau simulé** (`RESEAUX` :
+  Wi-Fi 8-30 ms, 4G 45-100 ms, 4G faible 150-260 ms traitée comme le relais, avec accrocs ; chiffres à nous, pas des mesures) ; il ne
+  ralentit pas l'écran de la personne.
+- `cerveaux.js` : ce que fait un bot dans chaque jeu, d'après sa vue (`CERVEAUX`, `COMMANDES` pour les jeux en temps réel) ; pour les réponses
+  il regarde l'état de l'hôte et « sait » une partie du temps. **Un nouveau jeu en ligne : lui ajouter son cerveau** (sinon les bots ne font rien).
+- Tests : `unit/bots-reseau.test.mjs`, `online/bots.test.cjs` (≈ 6 min : tous les jeux, puis tous à la télé avec seulement des bots).
+
 ## Icônes, pas d'emojis (`js/icons.js`)
 - Le code garde ses emojis dans les textes (« 🎯 Au tour de Bob », `emoji: '🎲'` des jeux, niveaux, thèmes…), mais **à l'affichage
   ils deviennent des icônes SVG** (Phosphor Icons « fill », MIT ; quelques silhouettes game-icons.net, noms `gi:…`) de la taille et
@@ -455,6 +469,19 @@ export const monJeuOnline = {
     recus, recalages, sauts, ignores, sansAccuse, ackVu, trajet`), ou coupe la prédiction (`window.__prediction = false`). Tests : `unit/prediction-radeaux.test.mjs`,
     `online/radeaux.test.cjs` (Bob prédit, accusé dans son flux et pas dans celui de Chloé, l'hôte ne prédit rien, obstacles en avance sur le lecteur,
     interrupteur, éclatement vu par Bob puis retour au départ), `relay/direct.test.cjs` (accusé par le vrai PeerJS pour Bob, par le relais chiffré pour Chloé).
+  - **Fluidité sur une vieille télé** (22 décembre 2026, « la course des radeaux saccade pas mal en TV mode sur une vieille télé ») : deux causes
+    lues dans le code. (1) **Rythme** : la physique avance par pas de 1/60 s et on dessinait l'état du dernier pas : à 50 images/s (ou dès que la
+    télé peine), une image sur cinq avançait du double. `draw` dessine maintenant à l'instant exact (`w.acc`, `avancer` : position + vitesse ×
+    le reste, sur une copie ; `temps` aussi pour les obstacles) ; vaut aussi pour le téléphone hôte. (2) **Dessin** : tout le paysage était refait trait
+    par trait à chaque image et pour chaque colonne. **Deux façons de dessiner, même image à l'œil** : `traits` (vectoriel, limité à ce qui se voit) et
+    `images` (`js/radeaux-cache.js` : `creerTuiles` = sol, décor et chenal en carreaux de 512 px partagés par les colonnes, 40 au plus, un seul préparé
+    d'avance par image ; `creerLutins` = radeau, hippos, obstacles). **Aucune n'est meilleure partout** : ici (dessin par le processeur) les images tournées
+    sont ≈ 3 fois plus LENTES que les traits ; elles sont faites pour une puce graphique (**pas mesurable dans le bac à sable**). La télé tranche donc
+    elle-même : `piste.calibrer(w, info)` au début du 3-2-1 (toile cachée, `getImageData` pour attendre la vraie fin du dessin), une fois par visite
+    (`METHODE`, lisible par `.rdx-cv.__piste.etat()` : `methode`, `essai` en ms). Téléphones : `traits`. Dans les deux cas, bandeaux et grand message
+    sont des images refaites seulement quand leur texte change. `html.lite` : plus de coins ronds autour de la course.
+    Mesuré ici en `traits`, 4 colonnes, 1080 lignes : ≈ 12,8 → 9,9 ms par image. **Pas vérifié sur une vraie télé.** Un nouveau dessin
+    qui ne bouge pas va dans `peindreSol` ; un nouvel obstacle doit marcher dans `dessinerObstacle` ET `poserObstacle`. Test : `online/radeaux-tele.test.cjs`.
   - `js/radeau/hippos.js` : `couleurJauge` et `teteHippo` (déplacés de `manettes.js` / `manette.js`, partagés avec la course).
 - **La conquête** (`js/online/conquete.js`, `js/conquete-core.js`, `js/conquete-art.js`, 14 décembre 2026 ; règles et choix :
   `docs/conquete/SPEC.md`) : notre jeu de territoire (même principe qu'un jeu connu, **ni son nom ni son look** : refusé de
@@ -1096,6 +1123,22 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   hôte lent (changerait le jeu). **À confirmer sur un vrai vieux téléphone** (je ne peux pas le mesurer). Tests : `unit/leger.test.mjs` (mesure, faux DOM,
   `premierDuClassement`), `online/leger.test.cjs` (les 3 jeux à dpr 2 : 2× → 1× → 2× en pleine partie sans canvas vide ni erreur, porte d'essai dans le menu de
   Diep.io, jamais tout seul sans la porte).
+- **Netteté et fluidité de la télé** (22 décembre 2026, demande de l'utilisateur : « garantir aucun lag sur le mode tv et que l'image soit au moins
+  nette » ; zéro lag n'est **pas** garantissable : puissance de la télé, Wi-Fi, traitement d'image) : `js/online/tele-qualite.js`. Causes lues dans le
+  code : toute télé reconnue est en `html.lite`, donc dessinée à 1× (540 lignes si elle annonce 960 × 540 à 2×) ; et la télé fait tourner la partie,
+  avec un pas plafonné à 0,05 s : sous 20 images/s, **le jeu lui-même ralentissait**. **Réglage** (`reglerTele`, démarré par `createTvUi` juste avant
+  `tvMount` pour tout jeu qui a `frame`, arrêté par `setMode` ; rien à faire dans un nouveau jeu) : crans `CRANS` = tout → sans effets (`html.lite` posé
+  puis retiré) → 1080 → 900 → 720 lignes, jamais moins, jamais plus fin que `devicePixelRatio` ; télé reconnue = part de 1080 sans effets et n'y monte
+  pas plus haut. `creerRegulateur` (logique pure) : 2 s sous 42 images/s = un cran de moins, 8 s à 48 ou plus = un cran de mieux ; remontée ratée =
+  ce cran n'est plus essayé ; si descendre n'apporte pas 15 % d'images, retour à l'image nette et on n'y touche plus (`fige` : télé bloquée à 30 images/s).
+  Cran gardé d'une partie à l'autre (la visite). Seuils `SEUILS` **PROVISOIRES**. **Un dessin de jeu prend sa résolution par `ratioDessin(lite)`** et la compare
+  à chaque image (`!== dpr` → `resize`) ; hors télé, elle rend la règle d'avant. Les écrans télé n'appellent plus `surveillerImages` (téléphones : inchangé).
+  **Vitesse** : `rattraper(ecoule, avancer)` dans `Host.startFrames` (tous les hôtes, téléphones aussi) : le jeu avance du vrai temps, par tranches de
+  0,05 s, 0,25 s au plus par image, arrêt après 40 ms de calcul ; un trou de plus d'1 s = pause. **Diagnostic** : bouton 📊 de la barre de la télé ou
+  touche **D**, pendant ces jeux seulement (`.tv-diag` : verdict, images/s, résolution, écran annoncé, liaison et ping de chaque téléphone par
+  `liaisons()` de `room.js`). Rien ne se règle sous `navigator.webdriver`, sauf `window.__teleEssai`. **Non vérifié sur une vraie télé.** Une télé qui annonce
+  960 × 540 à **1×** reste floue : le navigateur ne donne pas plus de pixels (le diagnostic le montre). Tests : `unit/tele-qualite.test.mjs`,
+  `online/tele-qualite.test.cjs` (`tvSim({ dpr })`).
 - **Ping discret** (21 décembre 2026, plan jeux .io lot 3.6 ; décision de l'utilisateur : **petit texte toujours visible**, « 45 ms » vert / orange / rouge,
   l'hôte voit aussi son joueur le plus lent) : **aucun message de plus** sur le réseau. `Client` (`room.js`) envoie déjà un `ping` toutes les 4 s (et
   dans `check()`) : il devient `{ t: 'ping', i: n, r: dernierMs }` ; l'hôte répond `{ t: 'pong', i }` et range le `r` (nombre borné) du joueur
@@ -1953,7 +1996,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - `js/bonmot-core.js` : `makeDico()` → `{ size, has, playable, withPrefix, candidates, draw, countFor, examples, chainLetters, randomStart }`, `loadDico()`.
   Les mots sont comparés sans accents ni majuscules (`normWord`). Lettres « au début » (`start`), « à la fin » (`end` : pas de
   fins trop faciles, `END_SKIP` : s, x, z, nt, ai, ée… ; exemples sans formes conjuguées, `INFLECTED`), « n'importe où » (`in`).
-  `composeWord(lettres, tapé, pos)` (mot écrit dans le cadre), `LEVELS` + `levelOf(nombre, thème)` (difficulté du tirage,
+  `LEVELS` + `levelOf(nombre, thème)` (difficulté du tirage,
   d'après le nombre de mots possibles : **rien d'affiché**, l'utilisateur ne voulait pas d'étiquette ; les tirages durs
   donnent seulement +2 s ou +4 s), `minLength`.
 - **Thèmes** (`js/data/bonmot-themes.js`, 11 thèmes : `{ id, name, emoji, un, words, fem? }`) : `makeThemes(liste)` →
@@ -1964,11 +2007,13 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 ## Le Bon Mot (`js/online/bonmot.js` : un seul module pour l'en ligne, la télé et le téléphone partagé)
 - **Le jeu sur un seul téléphone** (`js/games/bonmot.js`) fait tourner ce module en local (joueur dont c'est le tour = `g.me`,
   `g.hotseat`), comme `hotseat` de `plateau.js` ; seul = contre la bombe (fin à la dernière vie, record de chaîne gardé).
-- **On écrit dans le grand cadre** : les lettres imposées sont des **tuiles en bois** (`.bm-t`), le joueur tape à la suite
-  (au début), devant (à la fin) ou tout le mot (n'importe où : les lettres deviennent des tuiles dès qu'elles y sont, et
-  restent rappelées en petites tuiles dans `.bm-kicker`). Un vrai `<input>` invisible couvre le cadre (`.bm-input`, 16 px :
-  pas de zoom sur iPhone). Chaque lettre part à l'hôte (`typing`) et les autres la voient arriver (`wordLine`, persistant :
-  seules les nouvelles lettres s'animent). Entrée = valider ; mot refusé = −3 s (`reject`), le chef peut l'accepter.
+- **Deux zones dans le grand cadre** (22 décembre 2026, demande de l'utilisateur : « que ce qu'on écrit soit dans une autre
+  zone que là où les lettres sont présentées ») : en haut les lettres imposées en **tuiles en bois** (`promptLine`,
+  `.bm-letters`, personne n'y écrit), en dessous un **champ blanc** (`wordLine`, `.bm-word`) où le joueur tape **le mot en
+  entier** (plus de « suite du mot » : l'hôte prend le texte tel quel). Les lettres imposées s'allument dans le mot quand elles
+  sont à la bonne place (`.bm-c.hit`). Ne pas remettre les tuiles dans la ligne tapée. Un vrai `<input>` invisible couvre le
+  cadre (`.bm-input`, 16 px : pas de zoom sur iPhone). Chaque lettre part à l'hôte (`typing`) et les autres la voient arriver
+  (seules les nouvelles lettres s'animent). Entrée = valider ; mot refusé = −3 s (`reject`), le chef peut l'accepter.
 - **Bombe** à la place du chrono (`bombView` : mèche qui raccourcit, étincelle, tic-tac qui accélère, cadre qui tremble
   sous 3 s), **BOUM** au temps écoulé, **cœur qui se brise** dans la barre des vies (`livesBar`, pastilles gardées),
   **tampon** « Validé ! » (« 9 lettres ! » à partir de 8). Temps qui raccourcit (réglage `shrink`) : −1 s par tour de table,
@@ -2304,7 +2349,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - `tests/unit/leger.test.mjs` + `tests/online/leger.test.cjs` : mode allégé automatique et dessins allégés des jeux .io (lot 3.3, voir « Mode allégé des jeux .io »).
 - `tests/unit/ping.test.mjs`, `tests/unit/nappe.test.mjs`, `tests/unit/effets.test.mjs` : ping (médiane, bornes, niveaux), nappe (dates limites, fête avant nuit, thèmes sombres, contrastes des 25 couleurs sur les 4 variantes), effets cosmétiques et leurs aperçus (lot 3.5 / 3.6, voir « Ping discret », « Nappe de saison et de nuit », « Effets cosmétiques »).
 - `tests/unit/titres.test.mjs` : `attribuerTitres` (un titre par personne, seuil, égalités, moins de 2 participants, robots admis, `dureeTxt`) ; les compteurs et `titresFin` sont testés dans `unit/slither`, `unit/conquete` et `unit/diep`, l'affichage des cartes dans `online/slither`, `online/conquete` et `online/diep` (lot 2.4).
-- `tests/online/bonmot.test.cjs` : Le Bon Mot en ligne (saisie dans le cadre vue en direct, au début / à la fin / n'importe où /
+- `tests/online/bonmot.test.cjs` : Le Bon Mot en ligne (saisie dans le champ vue en direct, au début / à la fin / n'importe où /
   mélangé, mot refusé −3 s, tampon, BOUM, cœur brisé, temps qui raccourcit, thèmes, chaîne, seul, podium).
 - `tests/demo/` : pages de test avec faux joueurs (hors tests automatiques, voir `tests/demo/README.md`).
 - `tests/lib/tv-sim.cjs` : **écran télé simulé** (1280 × 720, joueurs avec un personnage comme `mp.cjs`, Farid orange) branché sur la logique de l'hôte (`load(module, export, réglages, n)`,

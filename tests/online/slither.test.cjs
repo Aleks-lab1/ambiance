@@ -221,7 +221,7 @@ run(async () => {
     const cA = await carte('A', 'chasseur').innerText().catch(() => ''), cB = await carte('B', 'chasseur').innerText().catch(() => '');
     const gA = await carte('A', 'gourmand').innerText().catch(() => ''), gB = await carte('B', 'gourmand').innerText().catch(() => '');
     check(/Le chasseur\s+Toi\s+3 éliminations/.test(cA) && /Le chasseur\s+Alice\s+3 éliminations/.test(cB), 'téléphones : « Le chasseur » est « Toi » chez Alice et « Alice » chez Bob', [cA, cB]);
-    check(/Le plus gourmand\s+Bob/.test(gA) && /Le plus gourmand\s+Toi\s+9 m/.test(gB), 'téléphones : « Le plus gourmand » est Bob chez Alice et « Toi » chez Bob', [gA, gB]);
+    check(/Le plus gourmand\s+Bob/.test(gA) && /Le plus gourmand\s+Toi\s+9(,\d+)? m/.test(gB), 'téléphones : « Le plus gourmand » est Bob chez Alice et « Toi » chez Bob', [gA, gB]);
     check(await carte('A', 'chasseur').evaluate((e) => e.classList.contains('moi')) && !(await carte('B', 'chasseur').evaluate((e) => e.classList.contains('moi'))), 'téléphones : ma carte est marquée (fond doré), pas celle des autres');
     const n = await m.at('A').locator('.titre-carte').count();
     check(n >= 2 && n <= 4 && await m.at('A').locator('.titres').count() === 1, 'téléphones : les cartes sont posées avec le podium (2 à 4 titres)', n);

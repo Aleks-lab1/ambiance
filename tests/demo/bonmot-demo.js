@@ -136,13 +136,10 @@ async function botPick(pid, key) {
   act(pid, { type: 'pick', c });
 }
 
-// Ce que le faux joueur tape pour écrire `word` (sans les lettres déjà posées en tuiles).
-function toType(word, letters, pos) {
+// Ce que le faux joueur tape pour écrire `word` : le mot en entier, dans le champ.
+function toType(word) {
   const low = word.toLowerCase();
-  const w = normWord(low).length === low.length ? low : normWord(low);
-  if (pos === 'start') return w.slice(letters.length);
-  if (pos === 'end') return w.slice(0, w.length - letters.length);
-  return w;
+  return normWord(low).length === low.length ? low : normWord(low);
 }
 
 async function botPlay(pid, key) {
@@ -176,11 +173,11 @@ async function botPlay(pid, key) {
     // Fausse piste de temps en temps : 2 ou 3 lettres, puis il efface.
     if (Math.random() < k.slip) {
       const other = pool[pool.length - 1];
-      if (!(await typeOut(toType(other, letters, pos).slice(0, 2 + Math.floor(Math.random() * 2))))) return;
+      if (!(await typeOut(toType(other).slice(0, 2 + Math.floor(Math.random() * 2))))) return;
       await sleep(rnd([300, 700]));
       if (!(await erase())) return;
     }
-    const target = toType(pool[0], letters, pos);
+    const target = toType(pool[0]);
     if (!(await typeOut(target))) return;
     await sleep(rnd([200, 550]));
     if (ok()) act(pid, { type: 'word', v: typed });

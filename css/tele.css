@@ -14,6 +14,13 @@ body.tv-mode .screen > .conn-banner { position: fixed; top: 12px; left: 50%; tra
 .tv-qr { width: 4.2em; height: 4.2em; }
 .tv-qr svg, .tv-bigqr svg { width: 100%; height: 100%; display: block; }
 .tv-fs { width: 2.2em; height: 2.2em; font-size: 1em; }
+/* Diagnostic de l'image (bouton de la barre ou touche D) : netteté, images par seconde, liaison des téléphones. */
+.tv-fs[hidden], .tv-diag [hidden] { display: none; }
+.tv-fs[aria-pressed="true"] { outline: .15em solid currentColor; }
+.tv-diag { position: fixed; left: 1.5em; bottom: 1.2em; z-index: 30; padding: .7em 1em; border-radius: .8em; background: rgba(20, 14, 40, .86); color: #fff; font-size: .95em; font-weight: 700; line-height: 1.45; pointer-events: none; white-space: pre-line; }
+/* Les personnages d'un jeu (z-index selon leur place) restent dans la scène, sous le diagnostic. */
+.tv-stage { isolation: isolate; }
+.tv-diag-mot { font-size: 1.15em; }
 .tv-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(11em, 17em); gap: 1.3em; min-height: 0; }
 .tv-stage { min-height: 0; display: flex; flex-direction: column; gap: 1em; }
 .tv-side { background: var(--card); border: 1px solid var(--line); border-radius: 1.2em; padding: .9em; overflow: auto; display: flex; flex-direction: column; gap: .6em; box-shadow: var(--shadow); }
@@ -619,6 +626,7 @@ html.manette-on, html.manette-on body { overflow: hidden; overscroll-behavior: n
 .tv-main:has(.rdx-tv-root) .tv-side { display: none; }
 .rdx-tv-root { display: flex; flex-direction: column; min-height: 0; }
 .rdx-tv { position: relative; flex: 1; min-height: 0; border-radius: 1.2em; overflow: hidden; background: #f88a3f; box-shadow: var(--shadow); }
+html.lite .rdx-tv { border-radius: 0; } /* vieille télé : couper des coins ronds à chaque image coûte un écran entier de plus */
 .rdx-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .rdx-tv .foule-hud { top: auto; bottom: 1.6em; justify-content: center; }
 .rdx-tv .fh-time { margin-left: 0; }

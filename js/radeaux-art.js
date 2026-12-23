@@ -9,6 +9,8 @@
 import { CONFIG as C3D } from './radeau/config.js';
 import { couleurJauge } from './radeau/hippos.js';
 import { course, formes, etatObstacle, TAILLES, REGLAGES, avancee } from './radeaux-core.js';
+import { ratioDessin } from './online/tele-qualite.js';
+import { creerTuiles, creerLutins, poserLutin } from './radeaux-cache.js';
 
 const K = C3D.couleurs;
 const HIPPOS = C3D.personnages.hippos;
@@ -91,7 +93,21 @@ function rondinPiques(ctx, ax, ay, bx, by, r, p, couleur, bout) {
 
 /** Hippo vu de dessus, dans son repère : +y = vers le centre du radeau (tête), en mètres. rouge = jauge 0…1. */
 function hippoDessus(ctx, hp, rouge, pas, t) {
-  const fesses = couleurJauge(C3D, hp, rouge);
+  hippoDessous(ctx, hp, rouge, pas);
+  hippoCorps(ctx, hp, cligne(t));
+}
+const cligne = (t) => (t % 4.3) < 0.12;
+const CACHE_JAUGE = new Map();
+/** Couleur des fesses, gardée par 1/64 de jauge (la calculer à chaque image coûte cher). */
+function couleurFesses(hp, rouge) {
+  const q = Math.round(rouge * 64), cle = hp.corps + q;
+  let c = CACHE_JAUGE.get(cle);
+  if (!c) CACHE_JAUGE.set(cle, c = couleurJauge(C3D, hp, q / 64));
+  return c;
+}
+/** Ce qui change tout le temps : ombre, pieds qui glissent, fesses qui rougissent. */
+function hippoDessous(ctx, hp, rouge, pas) {
+  const fesses = couleurFesses(hp, rouge);
   const corps = hp.corps;
   const bal = Math.sin(pas * TOUR) * 0.05;
   // Ombre
@@ -103,6 +119,10 @@ function hippoDessus(ctx, hp, rouge, pas, t) {
   // Fesses (dehors) : la jauge, comme les fesses qui rougissent du radeau 3D.
   ctx.beginPath(); ctx.ellipse(-0.17, -0.32, 0.22, 0.2, 0, 0, TOUR); ctx.ellipse(0.17, -0.32, 0.22, 0.2, 0, 0, TOUR);
   ctx.fillStyle = fesses; ctx.fill();
+}
+/** Ce qui ne change pas : corps, bras, tête (yeux ouverts ou fermés). */
+function hippoCorps(ctx, hp, ferme) {
+  const corps = hp.corps;
   // Corps (dos), en poire
   ctx.beginPath(); ctx.ellipse(0, -0.04, 0.38, 0.4, 0, 0, TOUR); ctx.fillStyle = corps; ctx.fill();
   ctx.strokeStyle = tinte(corps, -0.3); ctx.lineWidth = 0.035; ctx.stroke();
@@ -119,10 +139,9 @@ function hippoDessus(ctx, hp, rouge, pas, t) {
   // Oreilles et yeux
   rond(ctx, -0.2, 0.2, 0.07, tinte(corps, -0.15));
   rond(ctx, 0.2, 0.2, 0.07, tinte(corps, -0.15));
-  const cligne = (t % 4.3) < 0.12;
   for (const s of [-1, 1]) {
     rond(ctx, s * 0.1, 0.36, 0.065, K.yeux.blanc);
-    if (!cligne) rond(ctx, s * 0.1, 0.38, 0.035, K.yeux.pupille);
+    if (!ferme) rond(ctx, s * 0.1, 0.38, 0.035, K.yeux.pupille);
   }
 }
 
@@ -167,7 +186,30 @@ function radeauDessus(ctx, couleurEquipe) {
 }
 
 // ---------------------------------------------------------------------------------------------------
-// Obstacles (vus de dessus), dessinés à l'instant t.
+// Obstacles (vus de dessus), dessinés à l'instant t (barrière, rondin et plaque : BRAS).
+
+/** Morceaux droits, dessinés de (0, 0) à (L, 0). */
+const BRAS = {
+  barriere(g, L) { const T = TAILLES.barriere, O = K.obstacles; rondinPiques(g, 0, 0, L, 0, T.rayon, T.piques, O.croixBras, O.croixCorde); rond(g, 0, 0, 0.32, O.moyeu); },
+  rondin(g, L) { const T = TAILLES.rondin, O = K.obstacles; rondinPiques(g, 0, 0, L, 0, T.rayon, T.piques, O.rondin, O.embout); },
+  plaque(g, L) {
+    const T = TAILLES.plaque, O = K.obstacles;
+    piquesSegment(g, 0, 0, L, 0, T.epaisseur * 0.4, T.clou, 0.38);
+    trait(g, 0, 0, L, 0, T.epaisseur + 0.16, O.plaque, 'butt');
+    trait(g, 0, 0, L, 0, 0.06, tinte(O.plaque, 0.25), 'butt');
+  },
+};
+/** Pose un morceau droit de a à b : `dessiner(longueur)` le dessine de (0, 0) à (longueur, 0). */
+function bras(ctx, o, t, dessiner) {
+  formes(o, t, (type, ax, az, bx, bz) => {
+    if (type !== 's') return;
+    ctx.save();
+    ctx.translate(ax, az); ctx.rotate(Math.atan2(bz - az, bx - ax));
+    dessiner(Math.hypot(bx - ax, bz - az));
+    ctx.restore();
+  });
+  if (o.type === 'plaque') { const T = TAILLES.plaque; rond(ctx, o.x, o.z, T.poteau, K.obstacles.plaquePoteau); rond(ctx, o.x, o.z, T.poteau * 0.6, K.obstacles.plaqueHaut); }
+}
 
 function dessinerObstacle(ctx, o, t) {
   const O = K.obstacles;
@@ -208,31 +250,6 @@ function dessinerObstacle(ctx, o, t) {
       rond(ctx, o.x, o.z, 0.25, O.anneau); // l'axe, au milieu (rien ne touche là)
       break;
     }
-    case 'plaque': {
-      const T = TAILLES.plaque;
-      formes(o, t, (type, ax, az, bx, bz) => {
-        if (type !== 's') return;
-        piquesSegment(ctx, ax, az, bx, bz, T.epaisseur * 0.4, T.clou, 0.38);
-        trait(ctx, ax, az, bx, bz, T.epaisseur + 0.16, O.plaque, 'butt');
-        trait(ctx, ax, az, bx, bz, 0.06, tinte(O.plaque, 0.25), 'butt');
-      });
-      rond(ctx, o.x, o.z, T.poteau, O.plaquePoteau);
-      rond(ctx, o.x, o.z, T.poteau * 0.6, O.plaqueHaut);
-      break;
-    }
-    case 'barriere': {
-      const T = TAILLES.barriere;
-      formes(o, t, (type, ax, az, bx, bz) => {
-        rondinPiques(ctx, ax, az, bx, bz, T.rayon, T.piques, O.croixBras, O.croixCorde);
-        rond(ctx, ax, az, 0.32, O.moyeu);
-      });
-      break;
-    }
-    case 'rondin': {
-      const T = TAILLES.rondin;
-      formes(o, t, (type, ax, az, bx, bz) => rondinPiques(ctx, ax, az, bx, bz, T.rayon, T.piques, O.rondin, O.embout));
-      break;
-    }
     case 'ilot': {
       ctx.beginPath();
       const n = o.forme.length;
@@ -249,15 +266,51 @@ function dessinerObstacle(ctx, o, t) {
       ctx.restore();
       break;
     }
-    default: break;
+    default: if (BRAS[o.type]) bras(ctx, o, t, (lg) => BRAS[o.type](ctx, lg));
+  }
+}
+
+// Obstacles posés à partir d'images gardées (creerLutins). Ceux qui ne bougent pas : une image chacun, telle quelle dans le monde.
+// Ceux qui bougent : l'image d'un morceau (croix, demi-anneau, rondin, planche), tournée et déplacée à l'instant t.
+const FIXES = { bouee: 1, rouleaux: 1, ilot: 1 };
+const REPERE = { x: 0, z: 0, tx: 0, tz: 1, nx: 1, nz: 0, phase: 0, sens: 1, vitesse: 0 };
+function cadreFixe(o) {
+  const c = [1e9, 1e9, -1e9, -1e9], m = o.type === 'ilot' ? 0.4 : 0.6;
+  const voir = (x, z, r) => { c[0] = Math.min(c[0], x - r); c[1] = Math.min(c[1], z - r); c[2] = Math.max(c[2], x + r); c[3] = Math.max(c[3], z + r); };
+  if (o.type === 'ilot') voir(o.x, o.z, Math.max(o.long, o.large) / 2 * 1.08);
+  else formes(o, 0, (type, ax, az, bx, bz, r) => { voir(ax, az, r + m); if (type === 's') voir(bx, bz, r + m); });
+  return c;
+}
+function poserObstacle(ctx, L, o, t) {
+  if (FIXES[o.type]) {
+    if (!o.cadre) o.cadre = cadreFixe(o);
+    poserLutin(ctx, L.lutin('o' + o.i, o.cadre[0], o.cadre[1], o.cadre[2], o.cadre[3], (g) => dessinerObstacle(g, o, 0)));
+  } else if (o.type === 'croix' || o.type === 'anneau') {
+    const T = TAILLES[o.type], r = (T.bras || T.rayon) + T.piques + 0.8;
+    ctx.save();
+    ctx.transform(o.nx, o.nz, o.tx, o.tz, o.x, o.z);
+    ctx.rotate(-etatObstacle(o, t).angle);
+    poserLutin(ctx, L.lutin(o.type, -r, -r, r, r, (g) => dessinerObstacle(g, { ...REPERE, type: o.type }, 0)));
+    ctx.restore();
+  } else if (BRAS[o.type]) {
+    const r = 1.1;
+    bras(ctx, o, t, (lg) => poserLutin(ctx, L.lutin(o.type + lg.toFixed(2), -r, -r, lg + r, r, (g) => BRAS[o.type](g, lg))));
   }
 }
 
 // ---------------------------------------------------------------------------------------------------
 // La scène : une colonne par ligne de course.
 
+const METHODE = { choix: '', ms: null }; // façon de dessiner trouvée par `calibrer`, gardée pour la visite
+
+// La police arrive parfois après le premier dessin : les textes gardés en image sont alors refaits.
+const POLICE = { n: 0 };
+if (typeof document !== 'undefined' && document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { POLICE.n++; });
+
 /**
- * createPiste(canvas, { haut }) → { resize(), draw(monde, info, dt), etat() }.
+ * createPiste(canvas, { haut, opaque }) → { resize(), draw(monde, info, dt), etat(), calibrer(monde, info), methode(m) }.
+ * Le paysage et tout ce qui ne change pas de forme sont des images gardées (radeaux-cache.js) : à chaque image, on les pose.
+ * opaque : la toile n'a pas de transparence (télé : le navigateur n'a rien à mélanger dessous).
  * haut : place laissée en haut de l'écran (px, boutons de la manette du téléphone) au-dessus des bandeaux.
  * info = { equipes: [{ titre, couleur (index d'EQUIPES), joueurs: [{ nom, hippo }] }], places: [rang par ligne],
  *          lite: mode allégé (moins de particules), voir: [lignes à montrer] (toutes sinon), compact: une seule
@@ -265,18 +318,19 @@ function dessinerObstacle(ctx, o, t) {
  *          cy: hauteur du radeau à l'écran (0 = en haut, 1 = en bas ; 0,64) }.
  * Une ligne reçue « en bref » (l.bref : un radeau qu'on ne regarde pas) n'est pas dessinée, seulement sur la barre.
  */
-export function createPiste(cv, { haut = 0 } = {}) {
-  const ctx = cv.getContext('2d');
+export function createPiste(cv, { haut = 0, opaque = false } = {}) {
+  const options = opaque ? { alpha: false } : undefined;
+  let ctx = cv.getContext('2d', options);
   const c = course();
   bords();
   let W = 0, H = 0, dpr = 1, temps = 0;
-  const lanes = []; // effets par ligne : caméra, nuages, sillage, morceaux
+  let lanes = []; // effets par ligne : caméra, nuages, sillage, morceaux
   const P = {};
 
   function resize() {
     const r = cv.getBoundingClientRect();
     if (!r.width || !r.height) return;
-    dpr = Math.min(document.documentElement.classList.contains('lite') ? 1 : 2, window.devicePixelRatio || 1);
+    dpr = ratioDessin(document.documentElement.classList.contains('lite'));
     W = r.width; H = r.height;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   }
@@ -310,51 +364,117 @@ export function createPiste(cv, { haut = 0 } = {}) {
     return cam;
   }
 
-  function eau(cam, s0, s1, w) {
-    const B = BORDS, i0 = Math.max(0, Math.floor(s0 / B.pas)), i1 = Math.min(B.n - 1, Math.ceil(s1 / B.pas));
+  /** Le chenal entre les points i0 et i1 du chemin, étape par étape (0 : bord orange, 1 : eau, 2 : bambou). */
+  function chenal(g, i0, i1, etape) {
+    const B = BORDS;
+    const ligne = (G) => { g.beginPath(); g.moveTo(G[i0 * 2], G[i0 * 2 + 1]); for (let i = i0 + 1; i <= i1; i++) g.lineTo(G[i * 2], G[i * 2 + 1]); };
     const poly = (G, D, fill) => {
-      ctx.beginPath();
-      ctx.moveTo(G[i0 * 2], G[i0 * 2 + 1]);
-      for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(G[i * 2], G[i * 2 + 1]);
-      for (let i = i1; i >= i0; i--) ctx.lineTo(D[i * 2], D[i * 2 + 1]);
-      ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
+      ligne(G);
+      for (let i = i1; i >= i0; i--) g.lineTo(D[i * 2], D[i * 2 + 1]);
+      g.closePath(); g.fillStyle = fill; g.fill();
     };
-    // Bord du chenal : bande orange basse, puis l'eau (plus claire près des bords).
-    ctx.lineJoin = 'round';
-    for (const [G, col, lw] of [[B.g, tinte(K.decor.sol, -0.18), 1.1], [B.d, tinte(K.decor.sol, -0.18), 1.1]]) {
-      ctx.beginPath(); ctx.moveTo(G[i0 * 2], G[i0 * 2 + 1]);
-      for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(G[i * 2], G[i * 2 + 1]);
-      ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.stroke();
+    if (etape === 0) for (const G of [B.g, B.d]) { ligne(G); g.lineWidth = 1.1; g.strokeStyle = tinte(K.decor.sol, -0.18); g.stroke(); }
+    else if (etape === 1) { poly(B.g, B.d, K.eau.bord); poly(B.gi, B.di, K.eau.eau); } // plus claire près des bords
+    else for (const G of [B.g, B.d]) {
+      ligne(G); g.lineWidth = 0.22; g.strokeStyle = K.decor.bambou; g.stroke();
+      g.fillStyle = K.decor.bambouNoeud;
+      for (let i = Math.ceil(i0 / 3) * 3; i <= i1; i += 3) { g.beginPath(); g.arc(G[i * 2], G[i * 2 + 1], 0.15, 0, TOUR); g.fill(); }
     }
-    poly(B.g, B.d, K.eau.bord);
-    poly(B.gi, B.di, K.eau.eau);
-    // Bambou le long des berges (trait vert avec des nœuds).
-    for (const G of [B.g, B.d]) {
-      ctx.beginPath(); ctx.moveTo(G[i0 * 2], G[i0 * 2 + 1]);
-      for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(G[i * 2], G[i * 2 + 1]);
-      ctx.lineWidth = 0.22; ctx.strokeStyle = K.decor.bambou; ctx.stroke();
-      ctx.fillStyle = K.decor.bambouNoeud;
-      for (let i = i0 - (i0 % 3); i <= i1; i += 3) { if (i < i0) continue; ctx.beginPath(); ctx.arc(G[i * 2], G[i * 2 + 1], 0.15, 0, TOUR); ctx.fill(); }
+  }
+  /**
+   * Tout ce qui ne bouge jamais dans un rectangle du monde : sol, décor, chenal, lignes de départ et d'arrivée. Rectangle : centre
+   * (cx, cz), axes (ax, az) et (−az, ax), demi-tailles hx et hz : un carreau, ou directement ce que voit une colonne.
+   */
+  function peindreSol(g, cx, cz, ax, az, hx, hz) {
+    const dans = (x, z, m) => { const dx = x - cx, dz = z - cz; return Math.abs(dx * ax + dz * az) < hx + m && Math.abs(dz * ax - dx * az) < hz + m; };
+    const rx = Math.abs(ax) * hx + Math.abs(az) * hz, rz = Math.abs(az) * hx + Math.abs(ax) * hz;
+    g.fillStyle = K.decor.sol; g.fillRect(cx - rx, cz - rz, rx * 2, rz * 2);
+    for (const d of c.decor) if (dans(d.x, d.z, (d.type === 'plateau' ? 2.6 : 1.5) * d.taille)) decor(g, d);
+    // Morceaux du chemin qui passent par là (le chenal serpente : il peut y en avoir plusieurs).
+    const B = BORDS, suites = [];
+    const touche = (i) => {
+      const gx = B.g[i * 2], gz = B.g[i * 2 + 1], dx = B.d[i * 2], dz = B.d[i * 2 + 1];
+      return dans((gx + dx) / 2, (gz + dz) / 2, Math.hypot(gx - dx, gz - dz) / 2 + 1);
+    };
+    for (let i = 0; i < B.n; i++) {
+      if (!touche(i)) continue;
+      let k = i; while (k + 1 < B.n && touche(k + 1)) k++;
+      suites.push([Math.max(0, i - 2), Math.min(B.n - 1, k + 2)]); i = k;
     }
-    // Courant des toboggans : traînées blanches qui défilent.
-    ctx.strokeStyle = 'rgba(255,255,255,.42)'; ctx.lineWidth = 0.12; ctx.lineCap = 'round';
-    ctx.beginPath();
-    const pasT = 2.6;
+    g.lineJoin = 'round'; g.lineCap = 'butt';
+    for (let e = 0; e < 3; e++) for (const [a, b] of suites) chenal(g, a, b, e);
+    for (const [s, sorte] of LIGNES) { const p = c.chemin.a(s, 0, P); if (dans(p.x, p.z, p.largeur / 2 + 2)) ligneTravers(g, s, sorte); }
+  }
+  const LIGNES = [[c.depart - 2.6, 'depart'], [c.arrivee, 'arrivee']];
+  const tuiles = creerTuiles((g, x0, z0, x1, z1) => peindreSol(g, (x0 + x1) / 2, (z0 + z1) / 2, 1, 0, (x1 - x0) / 2, (z1 - z0) / 2)), images = creerLutins();
+
+  /** Courant des toboggans : traînées blanches qui défilent. */
+  function courant(cam, s0, s1) {
+    const enTraits = methode !== 'images';
+    if (enTraits) { ctx.strokeStyle = 'rgba(255,255,255,.42)'; ctx.lineWidth = 0.12; ctx.lineCap = 'round'; ctx.beginPath(); }
+    const tr = enTraits ? null : images.lutin('trainee', -0.06, -0.61, 0.06, 0.61, (g) => trait(g, 0, -0.55, 0, 0.55, 0.12, 'rgba(255,255,255,.42)'));
+    const u = cam.k * dpr, ca = Math.cos(cam.a) * u, sa = Math.sin(cam.a) * u, pasT = 2.6;
     for (let s = Math.floor(s0 / pasT) * pasT; s < s1; s += pasT) {
       const p = c.chemin.a(Math.max(0, Math.min(c.longueur, s)), 0, P);
       if (p.courant <= 0.01) continue;
-      const decal = (temps * REGLAGES.eau.courant * p.courant) % pasT;
+      const decal = (temps * REGLAGES.eau.courant * p.courant) % pasT, dc = p.dc, lg = p.largeur;
       for (let k = -1; k <= 1; k++) {
         const jit = Math.sin(s * 12.9 + k * 4.1) * 0.6;
-        const ss = s + decal + jit, q = c.chemin.a(Math.max(0, Math.min(c.longueur, ss)), p.dc + k * p.largeur * 0.27, P);
-        ctx.moveTo(q.x - q.tx * 0.55, q.z - q.tz * 0.55); ctx.lineTo(q.x + q.tx * 0.55, q.z + q.tz * 0.55);
+        const q = c.chemin.a(Math.max(0, Math.min(c.longueur, s + decal + jit)), dc + k * lg * 0.27, P);
+        if (enTraits) { ctx.moveTo(q.x - q.tx * 0.55, q.z - q.tz * 0.55); ctx.lineTo(q.x + q.tx * 0.55, q.z + q.tz * 0.55); continue; }
+        // Repère de la traînée (son axe = le sens du chenal) dans celui de l'écran : même calcul que versEcran.
+        const X = -(q.x - cam.x), Z = -(q.z - cam.z), nx = -q.tz, nz = q.tx;
+        ctx.setTransform(nx * ca - nz * sa, nx * sa + nz * ca, q.tx * ca - q.tz * sa, q.tx * sa + q.tz * ca, cam.cx * dpr + X * ca - Z * sa, cam.cy * dpr + X * sa + Z * ca);
+        poserLutin(ctx, tr);
       }
     }
-    ctx.stroke();
+    if (enTraits) ctx.stroke(); else repere(cam);
+  }
+  // La course se dessine de deux façons, à l'œil pareilles : 'traits' (tout redessiner) ou 'images' (poser des dessins gardés).
+  // Laquelle est la plus rapide dépend de l'appareil : les images gagnent quand c'est la puce graphique qui dessine, les traits
+  // quand c'est le processeur. La télé essaie les deux avant la course (calibrer) ; ailleurs, les traits.
+  let methode = METHODE.choix || 'traits';
+  function sol(cam, colW) {
+    // Le rectangle du monde vu par la colonne : son centre n'est pas le radeau (dessiné sous le milieu), et il tourne avec elle.
+    const ca = Math.cos(cam.a), sa = Math.sin(cam.a), dy = (cam.cy - H / 2) / cam.k, hx = colW / 2 / cam.k, hz = H / 2 / cam.k;
+    const cx = cam.x + dy * sa, cz = cam.z + dy * ca;
+    if (methode === 'images') tuiles.poser(ctx, cx, cz, ca, -sa, hx, hz, 3); else peindreSol(ctx, cx, cz, ca, -sa, hx, hz);
+  }
+  /** Essaie les deux façons sur une toile cachée de la même taille, radeaux répartis sur le parcours, et garde la plus rapide (une fois par visite). */
+  function calibrer(w, info) {
+    if (METHODE.choix) { methode = METHODE.choix; return; }
+    if (!W || ratioDessin(info.lite) !== dpr) resize();
+    if (!W) return;
+    const n = w.lanes.length, ms = {}, vrai = ctx, effetsVrais = lanes;
+    const faux = { t: 1, acc: 0, goAt: 0, ev: [], evn: 0, lanes: w.lanes.map((l, i) => {
+      const s = c.depart + 25 + ((c.arrivee - c.depart - 40) * i) / Math.max(1, n), p = c.chemin.a(s);
+      return { ...l, x: p.x, z: p.z, a: p.cap, s, idx: p.i, vx: 0, vz: 0, boom: null, retombe: -10, fin: null };
+    }) };
+    for (const quoi of ['traits', 'images']) {
+      const t = document.createElement('canvas');
+      t.width = cv.width; t.height = cv.height;
+      ctx = t.getContext('2d', options); lanes = []; methode = quoi;
+      const attendre = () => ctx.getImageData(0, 0, 1, 1); // oblige à finir le dessin : la vraie durée, puce graphique comprise
+      try {
+        draw(faux, info, 0.016); attendre();
+        const t0 = performance.now();
+        for (let k = 0; k < 3; k++) draw(faux, info, 0.016);
+        attendre();
+        ms[quoi] = Math.round((performance.now() - t0) / 0.3) / 10;
+      } finally { ctx = vrai; lanes = effetsVrais; t.width = 1; t.height = 1; }
+    }
+    METHODE.ms = ms;
+    methode = METHODE.choix = ms.images < ms.traits ? 'images' : 'traits';
+    if (methode === 'traits') tuiles.vider();
+  }
+  /** Repère du monde (mètres), vu par la caméra. */
+  function repere(cam) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.translate(cam.cx, cam.cy); ctx.rotate(cam.a); ctx.scale(-cam.k, -cam.k); ctx.translate(-cam.x, -cam.z);
   }
 
   /** Ligne en travers du chenal en s (départ, points, arrivée). */
-  function ligneTravers(s, sorte, passe) {
+  function ligneTravers(ctx, s, sorte, passe) {
     const p = c.chemin.a(s, 0, P), L = p.largeur / 2, dc = p.dc;
     const ax = p.x + p.nx * (dc + L), az = p.z + p.nz * (dc + L), bx = p.x + p.nx * (dc - L), bz = p.z + p.nz * (dc - L);
     if (sorte === 'arrivee') {
@@ -395,30 +515,27 @@ export function createPiste(cv, { haut = 0 } = {}) {
     rond(ctx, bx - ex, bz - ez, 0.36, sorte === 'point' ? K.parcours.poteauPoint : K.parcours.bambou, K.parcours.cadre, 0.08);
   }
 
-  function decor(cam, rayon) {
-    for (const d of c.decor) {
-      if (Math.abs(d.x - cam.x) > rayon || Math.abs(d.z - cam.z) > rayon) continue;
-      const t = d.taille;
-      if (d.type === 'arbre') {
-        rond(ctx, d.x + 0.25 * t, d.z - 0.25 * t, 1.1 * t, 'rgba(0,0,0,.14)');
-        rond(ctx, d.x, d.z, 1.05 * t, K.decor.feuillage[0]);
-        rond(ctx, d.x - 0.25 * t, d.z + 0.25 * t, 0.62 * t, K.decor.feuillage[1]);
-      } else if (d.type === 'rocher') {
-        rond(ctx, d.x + 0.15, d.z - 0.15, 0.7 * t, 'rgba(0,0,0,.15)');
-        rond(ctx, d.x, d.z, 0.65 * t, K.decor.rocher);
-        rond(ctx, d.x - 0.15 * t, d.z + 0.15 * t, 0.3 * t, tinte(K.decor.rocher, 0.25));
-      } else if (d.type === 'buisson') {
-        for (let k = 0; k < 3; k++) rond(ctx, d.x + Math.cos(d.a + k * 2.1) * 0.35 * t, d.z + Math.sin(d.a + k * 2.1) * 0.35 * t, 0.42 * t, K.decor.herbe);
-      } else {
-        // Plateau rouge saumon en couches (vu de dessus : marches de plus en plus petites).
-        const f = K.decor.falaises;
-        for (let k = 0; k < 3; k++) {
-          ctx.save(); ctx.translate(d.x, d.z); ctx.rotate(d.a);
-          ctx.fillStyle = k === 2 ? K.decor.falaiseDessus : f[k];
-          const s = (1.9 - k * 0.45) * t;
-          ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-s, -s * 0.8, s * 2, s * 1.6, 0.3 * t) : ctx.rect(-s, -s * 0.8, s * 2, s * 1.6); ctx.fill();
-          ctx.restore();
-        }
+  function decor(ctx, d) {
+    const t = d.taille;
+    if (d.type === 'arbre') {
+      rond(ctx, d.x + 0.25 * t, d.z - 0.25 * t, 1.1 * t, 'rgba(0,0,0,.14)');
+      rond(ctx, d.x, d.z, 1.05 * t, K.decor.feuillage[0]);
+      rond(ctx, d.x - 0.25 * t, d.z + 0.25 * t, 0.62 * t, K.decor.feuillage[1]);
+    } else if (d.type === 'rocher') {
+      rond(ctx, d.x + 0.15, d.z - 0.15, 0.7 * t, 'rgba(0,0,0,.15)');
+      rond(ctx, d.x, d.z, 0.65 * t, K.decor.rocher);
+      rond(ctx, d.x - 0.15 * t, d.z + 0.15 * t, 0.3 * t, tinte(K.decor.rocher, 0.25));
+    } else if (d.type === 'buisson') {
+      for (let k = 0; k < 3; k++) rond(ctx, d.x + Math.cos(d.a + k * 2.1) * 0.35 * t, d.z + Math.sin(d.a + k * 2.1) * 0.35 * t, 0.42 * t, K.decor.herbe);
+    } else {
+      // Plateau rouge saumon en couches (vu de dessus : marches de plus en plus petites).
+      const f = K.decor.falaises;
+      for (let k = 0; k < 3; k++) {
+        ctx.save(); ctx.translate(d.x, d.z); ctx.rotate(d.a);
+        ctx.fillStyle = k === 2 ? K.decor.falaiseDessus : f[k];
+        const s = (1.9 - k * 0.45) * t;
+        ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-s, -s * 0.8, s * 2, s * 1.6, 0.3 * t) : ctx.rect(-s, -s * 0.8, s * 2, s * 1.6); ctx.fill();
+        ctx.restore();
       }
     }
   }
@@ -485,8 +602,15 @@ export function createPiste(cv, { haut = 0 } = {}) {
     ctx.globalAlpha = 1;
   }
 
-  function dessinerRadeau(e, l, w, eq) {
-    const t = w.t;
+  function poserHippo(hp, rouge, pas, t) {
+    const f = cligne(t);
+    hippoDessous(ctx, hp, rouge, pas);
+    if (methode !== 'images') hippoCorps(ctx, hp, f);
+    else poserLutin(ctx, images.lutin(hp.corps + (f ? '-' : 'o'), -0.5, -0.5, 0.5, 0.7, (g) => hippoCorps(g, hp, f)));
+  }
+
+  function dessinerRadeau(e, l, eq) {
+    const t = temps;
     // Retombée au dernier point : le radeau descend du ciel (plus grand, puis à sa taille) et éclabousse.
     const depuis = t - l.retombe;
     if (l.retombe !== e.retombeVu) { e.retombeVu = l.retombe; e.attendPlouf = true; }
@@ -499,7 +623,8 @@ export function createPiste(cv, { haut = 0 } = {}) {
     ctx.translate(l.x, l.z);
     ctx.rotate(-l.a);
     ctx.scale(echelle, echelle);
-    radeauDessus(ctx, EQUIPES[eq.couleur]);
+    if (methode !== 'images') radeauDessus(ctx, EQUIPES[eq.couleur]);
+    else poserLutin(ctx, images.lutin('radeau' + eq.couleur, -1.8, -1.8, 1.8, 1.8, (g) => radeauDessus(g, EQUIPES[eq.couleur])));
     l.joueurs.forEach((j, i) => {
       const hp = HIPPOS[j.hippo % HIPPOS.length];
       const r = REGLAGES.hippo.bord;
@@ -508,14 +633,14 @@ export function createPiste(cv, { haut = 0 } = {}) {
       ctx.rotate(Math.PI - j.angle);
       // Pas chassés : une phase qui avance quand il glisse.
       e.pas[i] = (e.pas[i] || 0) + (j.glisse ? Math.abs(j.glisse) * 0.05 : 0);
-      hippoDessus(ctx, hp, j.rouge, e.pas[i], t + i * 1.3);
+      poserHippo(hp, j.rouge, e.pas[i], t + i * 1.3);
       ctx.restore();
     });
     ctx.restore();
   }
 
-  function dessinerEclatement(e, l, w, eq) {
-    const b = l.boom, f = w.t - b.t;
+  function dessinerEclatement(e, l, eq) {
+    const b = l.boom, f = temps - b.t;
     if (e.boomVu !== b.t) { e.boomVu = b.t; e.plouf.clear(); eclabousser(e, b.x, b.z, 26, 1.6); }
     // Morceaux du tube, du boudin et du plancher qui partent dans tous les sens, freinés par l'eau.
     const n = 16, fr = (1 - Math.exp(-f * 2.4)) / 2.4;
@@ -542,7 +667,7 @@ export function createPiste(cv, { haut = 0 } = {}) {
       ctx.save(); ctx.translate(x, z); ctx.rotate(-(a + f * 5 * (1 - Math.min(1, f / 1.1))));
       const s = 1 + haut * 0.7;
       ctx.scale(s, s);
-      hippoDessus(ctx, HIPPOS[j.hippo % HIPPOS.length], j.rouge, 0, w.t);
+      poserHippo(HIPPOS[j.hippo % HIPPOS.length], j.rouge, 0, temps);
       ctx.restore();
     });
   }
@@ -583,115 +708,156 @@ export function createPiste(cv, { haut = 0 } = {}) {
       ctx.restore();
       return;
     }
-    const coul = EQUIPES[eq.couleur], pad = Math.max(6, colW * 0.03), hh = Math.max(42, Math.min(H * 0.13, 92));
-    ctx.save();
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    // Bandeau de l'équipe en haut de la colonne.
-    const x = x0 + pad, y = pad + haut, ww = colW - pad * 2;
-    ctx.fillStyle = 'rgba(255,255,255,.92)';
-    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, ww, hh, 12) : ctx.rect(x, y, ww, hh); ctx.fill();
-    ctx.fillStyle = coul.fond;
-    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, ww, hh * 0.5, [12, 12, 0, 0]) : ctx.rect(x, y, ww, hh * 0.5); ctx.fill();
-    const fs = Math.max(12, Math.min(hh * 0.3, colW * 0.075));
-    ctx.font = `700 ${fs}px Fredoka, system-ui, sans-serif`;
-    ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-    ctx.fillStyle = '#fff';
-    const droite = l.fin != null ? `${place}${place === 1 ? 'er' : 'e'}` : `Point ${l.cp}/${c.points.length}`;
-    const dw = ctx.measureText(droite).width;
-    ctx.fillText(raccourcir(eq.titre, ww - dw - pad * 3), x + pad, y + hh * 0.26);
-    ctx.textAlign = 'right'; ctx.fillText(droite, x + ww - pad, y + hh * 0.26);
-    // Joueurs (pastille de la couleur de leur hippo) et morts.
-    const fs2 = Math.max(10, fs * 0.72);
-    ctx.font = `600 ${fs2}px Fredoka, system-ui, sans-serif`;
-    ctx.textAlign = 'left';
-    let cx = x + pad;
-    const morts = l.morts ? `${l.morts} ${l.morts > 1 ? 'éclatés' : 'éclaté'}` : '';
-    const place2 = morts ? ctx.measureText(morts).width + pad : 0;
-    for (const jj of eq.joueurs) {
-      const hp = HIPPOS[jj.hippo % HIPPOS.length];
-      const r = fs2 * 0.38;
-      if (cx + r * 2 > x + ww - place2 - pad) break;
-      ctx.fillStyle = hp.corps; ctx.beginPath(); ctx.arc(cx + r, y + hh * 0.75, r, 0, TOUR); ctx.fill();
-      cx += r * 2 + 3;
-      ctx.fillStyle = '#2a2433';
-      const nm = raccourcir(jj.nom, Math.max(24, (ww - place2) / eq.joueurs.length - r * 2 - 10));
-      ctx.fillText(nm, cx, y + hh * 0.75);
-      cx += ctx.measureText(nm).width + 8;
-    }
-    if (morts) { ctx.textAlign = 'right'; ctx.fillStyle = '#9a3b3b'; ctx.fillText(morts, x + ww - pad, y + hh * 0.75); }
-    // Barre d'avancée en bas de la colonne : toutes les équipes, la sienne en gros.
-    barre(i, l, w, info, x + pad, x + ww - pad, H - pad - 10);
-    // Grand message au milieu de la colonne : éclaté, arrivé.
+    const pad = Math.max(6, colW * 0.03), hh = Math.max(42, Math.min(H * 0.13, 92)), ww = colW - pad * 2;
+    const e = lanes[i];
+    // Bandeau et grand message : des images refaites seulement quand leur texte (ou la police, la taille) change.
+    const place2 = l.fin != null ? place : 0;
+    const cle = `${W}|${H}|${dpr}|${POLICE.n}|${colW}|${eq.titre}|${eq.couleur}|${l.cp}|${l.fin}|${place2}|${l.morts}|${nomsDe(eq)}`;
+    if (e.bandeauCle !== cle) { e.bandeauCle = cle; e.bandeau = toile(e.bandeau, ww, hh, (g) => bandeau(g, l, eq, place, colW, pad, ww, hh)); }
     let gros = '', petit = '';
     if (l.boom) { gros = 'Éclaté !'; petit = l.cp ? `Retour au point ${l.cp}` : 'Retour au départ'; }
     else if (l.fin != null) { gros = place === 1 ? '1er !' : `${place}e`; petit = temps2(l.fin); }
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.drawImage(e.bandeau, net(x0 + pad), net(pad + haut), e.bandeau.width / dpr, e.bandeau.height / dpr);
+    // Barre d'avancée en bas de la colonne : toutes les équipes, la sienne en gros.
+    barre(i, l, w, info, x0 + pad * 2, x0 + pad + ww - pad, H - pad - 10);
+    // Grand message au milieu de la colonne : éclaté, arrivé.
     if (gros) {
-      const gs = Math.max(20, Math.min(colW * 0.16, H * 0.09));
-      ctx.font = `700 ${gs}px Fredoka, system-ui, sans-serif`; ctx.textAlign = 'center';
-      ctx.lineWidth = gs * 0.16; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(30,20,40,.85)';
-      ctx.strokeText(gros, x0 + colW / 2, H * 0.36); ctx.fillStyle = l.boom ? '#ffd2c8' : '#ffffff'; ctx.fillText(gros, x0 + colW / 2, H * 0.36);
-      ctx.font = `600 ${gs * 0.45}px Fredoka, system-ui, sans-serif`;
-      ctx.lineWidth = gs * 0.09; ctx.strokeText(petit, x0 + colW / 2, H * 0.36 + gs * 0.7); ctx.fillStyle = '#fff'; ctx.fillText(petit, x0 + colW / 2, H * 0.36 + gs * 0.7);
+      const gs = Math.max(20, Math.min(colW * 0.16, H * 0.09)), mh = gs * 2.2, cleG = gros + petit + '|' + cle;
+      if (e.grosCle !== cleG) { e.grosCle = cleG; e.gros = toile(e.gros, colW, mh, (g) => grandMessage(g, gros, petit, colW / 2, gs, l.boom ? '#ffd2c8' : '#ffffff')); }
+      ctx.drawImage(e.gros, net(x0), net(H * 0.36 - gs * 0.75), e.gros.width / dpr, e.gros.height / dpr);
     }
     ctx.restore();
   }
-  function raccourcir(t, max) {
-    if (ctx.measureText(t).width <= max) return t;
+  const net = (v) => Math.round(v * dpr) / dpr; // pile sur un pixel : texte net
+  const nomsDe = (eq) => { let t = ''; for (const j of eq.joueurs) t += j.nom + j.hippo + ','; return t; };
+  /** Petite image (tailles en px CSS) peinte à la finesse de l'écran ; la même toile resert. */
+  function toile(cv, w, h, peindre) {
+    const t = cv || document.createElement('canvas');
+    t.width = Math.ceil(w * dpr); t.height = Math.ceil(h * dpr);
+    const g = t.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    peindre(g);
+    return t;
+  }
+  function grandMessage(g, gros, petit, cx, gs, couleur) {
+    const y = gs * 0.75;
+    g.textBaseline = 'middle'; g.textAlign = 'center'; g.lineJoin = 'round'; g.strokeStyle = 'rgba(30,20,40,.85)';
+    g.font = `700 ${gs}px Fredoka, system-ui, sans-serif`; g.lineWidth = gs * 0.16;
+    g.strokeText(gros, cx, y); g.fillStyle = couleur; g.fillText(gros, cx, y);
+    g.font = `600 ${gs * 0.45}px Fredoka, system-ui, sans-serif`; g.lineWidth = gs * 0.09;
+    g.strokeText(petit, cx, y + gs * 0.7); g.fillStyle = '#fff'; g.fillText(petit, cx, y + gs * 0.7);
+  }
+  /** Bandeau de l'équipe : nom, point de passage (ou place), joueurs, éclatés. */
+  function bandeau(g, l, eq, place, colW, pad, ww, hh) {
+    const coul = EQUIPES[eq.couleur];
+    g.fillStyle = 'rgba(255,255,255,.92)';
+    g.beginPath(); g.roundRect ? g.roundRect(0, 0, ww, hh, 12) : g.rect(0, 0, ww, hh); g.fill();
+    g.fillStyle = coul.fond;
+    g.beginPath(); g.roundRect ? g.roundRect(0, 0, ww, hh * 0.5, [12, 12, 0, 0]) : g.rect(0, 0, ww, hh * 0.5); g.fill();
+    const fs = Math.max(12, Math.min(hh * 0.3, colW * 0.075));
+    g.font = `700 ${fs}px Fredoka, system-ui, sans-serif`;
+    g.textBaseline = 'middle'; g.textAlign = 'left';
+    g.fillStyle = '#fff';
+    const droite = l.fin != null ? `${place}${place === 1 ? 'er' : 'e'}` : `Point ${l.cp}/${c.points.length}`;
+    const dw = g.measureText(droite).width;
+    g.fillText(raccourcir(g, eq.titre, ww - dw - pad * 3), pad, hh * 0.26);
+    g.textAlign = 'right'; g.fillText(droite, ww - pad, hh * 0.26);
+    // Joueurs (pastille de la couleur de leur hippo) et morts.
+    const fs2 = Math.max(10, fs * 0.72);
+    g.font = `600 ${fs2}px Fredoka, system-ui, sans-serif`;
+    g.textAlign = 'left';
+    let cx = pad;
+    const morts = l.morts ? `${l.morts} ${l.morts > 1 ? 'éclatés' : 'éclaté'}` : '';
+    const reste = morts ? g.measureText(morts).width + pad : 0;
+    for (const jj of eq.joueurs) {
+      const hp = HIPPOS[jj.hippo % HIPPOS.length];
+      const r = fs2 * 0.38;
+      if (cx + r * 2 > ww - reste - pad) break;
+      g.fillStyle = hp.corps; g.beginPath(); g.arc(cx + r, hh * 0.75, r, 0, TOUR); g.fill();
+      cx += r * 2 + 3;
+      g.fillStyle = '#2a2433';
+      const nm = raccourcir(g, jj.nom, Math.max(24, (ww - reste) / eq.joueurs.length - r * 2 - 10));
+      g.fillText(nm, cx, hh * 0.75);
+      cx += g.measureText(nm).width + 8;
+    }
+    if (morts) { g.textAlign = 'right'; g.fillStyle = '#9a3b3b'; g.fillText(morts, ww - pad, hh * 0.75); }
+  }
+  function raccourcir(g, t, max) {
+    if (g.measureText(t).width <= max) return t;
     let s = t;
-    while (s.length > 1 && ctx.measureText(s + '…').width > max) s = s.slice(0, -1);
+    while (s.length > 1 && g.measureText(s + '…').width > max) s = s.slice(0, -1);
     return s + '…';
   }
 
-  const COLS = [];
+  const COLS = [], PAS = 1 / 60;
+  /** La ligne telle qu'elle sera `avance` secondes après le dernier pas (copie réutilisée, la partie n'est pas touchée). */
+  function avancer(e, l, avance) {
+    if (!avance || l.boom) return l;
+    const v = Object.assign(e.ligne || (e.ligne = {}), l);
+    v.x += l.vx * avance; v.z += l.vz * avance; v.a += l.w * avance;
+    return v;
+  }
   function draw(w, info, dt) {
-    if (!W) resize();
+    if (!W || ratioDessin(info.lite) !== dpr) resize();
     if (!W || !w || !w.lanes) return;
-    temps = w.t;
+    // La course avance par pas de 1/60 s, l'écran rarement au même rythme (50 images/s, télé qui peine…) : on dessine à l'instant
+    // exact, un peu après le dernier pas. Sans ça, une image avance d'un pas et la suivante de deux : ça saccade.
+    const avance = Math.min(PAS, w.acc || 0);
+    temps = w.t + avance;
     // Les lignes montrées (celles reçues en bref ne le sont pas), une colonne chacune.
     COLS.length = 0;
     if (info.voir) { for (const k of info.voir) if (w.lanes[k] && !w.lanes[k].bref) COLS.push(k); }
     else for (let k = 0; k < w.lanes.length; k++) if (!w.lanes[k].bref) COLS.push(k);
     const n = Math.max(1, COLS.length), colW = W / n;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = K.decor.sol; ctx.fillRect(0, 0, W, H);
     const lite = !!info.lite;
-    COLS.forEach((i, col) => {
-      const l = w.lanes[i];
-      const e = effets(i), eq = info.equipes[i] || { titre: '', couleur: i, joueurs: [] };
+    if (!COLS.length) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = K.decor.sol; ctx.fillRect(0, 0, cv.width, cv.height); }
+    for (let col = 0; col < COLS.length; col++) {
+      const i = COLS[col];
+      const e = effets(i), l = avancer(e, w.lanes[i], avance), eq = info.equipes[i] || (e.vide = e.vide || { titre: '', couleur: i, joueurs: [] });
       const x0 = col * colW;
+      e.vu = l;
       const cam = suivre(e, l, w, dt, x0, colW, info);
+      if (col === 0) { tuiles.echelle(cam.k * dpr); images.echelle(cam.k * dpr); }
       majEffets(e, l, w, dt, lite);
       ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.beginPath(); ctx.rect(x0, 0, colW, H); ctx.clip();
-      ctx.translate(cam.cx, cam.cy); ctx.rotate(cam.a); ctx.scale(-cam.k, -cam.k); ctx.translate(-cam.x, -cam.z);
+      repere(cam);
+      sol(cam, colW);
       const vue = Math.hypot(colW, H) / cam.k;
       const sCam = c.chemin.localiser(cam.x, cam.z, l.idx, 30, ECR).s;
       const s0 = sCam - vue * 0.75, s1 = sCam + vue * 0.75;
-      decor(cam, vue * 0.7);
-      eau(cam, Math.max(0, s0), Math.min(c.longueur, s1), w);
-      ligneTravers(c.depart - 2.6, 'depart');
-      c.points.forEach((s, k) => { if (s > s0 - 5 && s < s1 + 5) ligneTravers(s, 'point', l.cp > k); });
-      if (c.arrivee > s0 - 5) ligneTravers(c.arrivee, 'arrivee');
+      courant(cam, Math.max(0, s0), Math.min(c.longueur, s1));
+      for (let k = 0; k < c.points.length; k++) {
+        const s = c.points[k], passe = l.cp > k;
+        if (s < s0 - 5 || s > s1 + 5) continue;
+        const p = c.chemin.a(s, 0, P), r = p.largeur / 2 + 1.6;
+        if (methode !== 'images') ligneTravers(ctx, s, 'point', passe);
+        else poserLutin(ctx, images.lutin('point' + k + passe, p.x - r, p.z - r, p.x + r, p.z + r, (g) => ligneTravers(g, s, 'point', passe)));
+      }
       for (const s of e.sillage) {
         const f = s.age / 1.2;
         ctx.globalAlpha = (1 - f) * 0.3;
         rond(ctx, s.x, s.z, 1.65 + f * 0.9, null, K.eau.ecume, 0.1);
       }
       ctx.globalAlpha = 1;
-      for (const o of c.obstacles) if (o.smax > s0 && o.smin < s1) dessinerObstacle(ctx, o, w.t);
+      for (const o of c.obstacles) if (o.smax > s0 && o.smin < s1) { if (methode === 'images') poserObstacle(ctx, images, o, temps); else dessinerObstacle(ctx, o, temps); }
       dessinerNuages(e);
-      if (l.boom) dessinerEclatement(e, l, w, eq); else dessinerRadeau(e, l, w, eq);
+      if (l.boom) dessinerEclatement(e, l, eq); else dessinerRadeau(e, l, eq);
       dessinerGouttes(e);
       ctx.restore();
       entete(i, l, w, eq, x0, colW, info.places ? info.places[i] : 0, info);
-    });
+    }
+    tuiles.fin();
     // Séparations entre les colonnes.
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = 'rgba(40,24,30,.55)';
     for (let i = 1; i < n; i++) ctx.fillRect(Math.round(i * colW) - 2, 0, 4, H);
   }
 
-  return { resize, draw, etat: () => ({ W, H, cols: COLS.slice(), lanes: lanes.map((e) => ({ nuages: e.nuages.length, cam: e.cam && { x: e.cam.x, z: e.cam.z, a: e.cam.a, k: e.cam.k } })) }), choc: (i, x, z) => eclabousser(effets(i), x, z, 6, 0.6) };
+  return { resize, draw, calibrer, methode: (m) => { methode = m; }, etat: () => ({ W, H, temps, cols: COLS.slice(), methode, essai: METHODE.ms, cache: { ...tuiles.etat(), images: images.nombre() }, lanes: lanes.map((e) => ({ vu: e.vu && { x: e.vu.x, z: e.vu.z, a: e.vu.a }, nuages: e.nuages.length, cam: e.cam && { x: e.cam.x, z: e.cam.z, a: e.cam.a, k: e.cam.k } })) }), choc: (i, x, z) => eclabousser(effets(i), x, z, 6, 0.6) };
 }
 
 /** Temps lisible : 1:42 (ou 42,3 s sous une minute). */

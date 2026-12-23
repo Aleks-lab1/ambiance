@@ -522,7 +522,6 @@ export const conqueteOnline = {
     if (ro) ro.observe(carteBox);
     let v = null, raf = 0, last = 0, lastSay = 0, sayT = null, fini = false, gidVu = null, evVu = 0, lastSec = null, deadline = 0, listeCle = '', chronoTxt = '', titresUi = null;
     const info = { persos: [], suivre: -1, lite: false };
-    const lent = surveillerImages();
     const lignes = new Map();
 
     const shout = (text, keep = false) => {
@@ -572,7 +571,6 @@ export const conqueteOnline = {
       }
       const w = v.world || distante.monde(performance.now() / 1000);
       if (!w || !w.own) return;
-      lent.image();
       info.lite = document.documentElement.classList.contains('lite');
       if (carteBox.isConnected) carte.draw(w, info, dt);
       if (v.world && v.phase === 'jeu') {
@@ -630,7 +628,7 @@ export const conqueteOnline = {
         if (msg.t === 'cq-g') distante.recevoir(msg);
         else if (msg.t === 'cq-w' && msg.m) { if (msg.g) distante.recevoir(msg.g); distante.positions(msg.m, performance.now() / 1000); }
       },
-      destroy() { cancelAnimationFrame(raf); clearTimeout(sayT); if (ro) ro.disconnect(); if (titresUi) titresUi.destroy(); carte.destroy(); lent.destroy(); },
+      destroy() { cancelAnimationFrame(raf); clearTimeout(sayT); if (ro) ro.disconnect(); if (titresUi) titresUi.destroy(); carte.destroy(); },
     };
   },
 };

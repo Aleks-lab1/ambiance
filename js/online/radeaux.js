@@ -626,7 +626,9 @@ export const radeauxOnline = {
     const finEl = h('div', { class: 'tv-end hidden' });
     const main = h('div', { class: 'tv-fill rdx-tv-root' }, equipesEl, course2, finEl);
     root.append(main);
-    const piste = createPiste(cv);
+    const piste = createPiste(cv, { opaque: true });
+    cv.__piste = piste; // tests
+    let calibre = false;
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => piste.resize()) : null;
     if (ro) ro.observe(cv);
     let v = null, last = 0, raf = 0, lastSec = null, lastSay = 0, sayT = null, sons = null, evVu = 0, fini = false, monde = null, tLeft = '', lLeft = '';
@@ -695,6 +697,7 @@ export const radeauxOnline = {
       const w = lecteur.actif(now) ? lecteur.monde(now) : v.world;
       if (!w) return;
       info.lite = document.documentElement.classList.contains('lite');
+      if (!calibre) { calibre = true; piste.calibrer(w, info); } // pendant le 3, 2, 1 : la façon de dessiner la plus rapide sur cette télé
       piste.draw(w, info, dt);
       hud(w);
       sonsImage(w);

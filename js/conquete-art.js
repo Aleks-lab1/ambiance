@@ -12,6 +12,7 @@ import { creerPerso, clePerso } from './perso.js';
 import { setText } from './ui.js';
 import { lireVariante } from './nappe.js';
 import { effetPorte } from './effets.js';
+import { ratioDessin } from './online/tele-qualite.js';
 
 // Couleurs de la carte d'origine (claires). La variante dessinée (nuit, Noël, Halloween) vient de js/nappe.js.
 export const COULEURS = {
@@ -88,7 +89,7 @@ export function creerCarte(boite) {
 
   function taille() {
     const r = cv.getBoundingClientRect();
-    dpr = lite ? 1 : Math.min(2, window.devicePixelRatio || 1);   // mode allégé : pixels normaux (4 fois moins à peindre)
+    dpr = ratioDessin(lite);   // mode allégé : pixels normaux (4 fois moins à peindre) ; télé : réglage automatique
     liteTaille = lite;
     visible = r.width >= 1 && r.height >= 1;
     largeur = Math.max(1, Math.round(r.width)); hauteur = Math.max(1, Math.round(r.height));
@@ -201,7 +202,7 @@ export function creerCarte(boite) {
     if (carteC !== C) { C = carteC; cacheSc = 0; boite.style.background = C.dehors; }   // autre nappe (minuit passé, autre thème) : cache de la carte refait
     couleurs = info.persos.map((p) => (p ? couleurHex(p.couleur) : '#888888'));
     effets = info.persos.map((p) => (p && !p.bot ? effetPorte(p.perso, 'conquete') : ''));
-    if (lite !== liteTaille) besoinTaille = true;   // le mode allégé change la résolution : canvas et cache de la carte refaits
+    if (lite !== liteTaille || ratioDessin(lite) !== dpr) besoinTaille = true;   // le mode allégé change la résolution : canvas et cache de la carte refaits
     if (besoinTaille || !largeur || !visible) taille();   // la taille n'est lue qu'au premier dessin, quand elle change (ResizeObserver) ou tant que la boîte est cachée
     if (!visible) return;                     // boîte cachée ou sans taille : rien à dessiner (et aucune lecture à chaque image)
     const Wm = largeurMonde(w.W), Hm = hauteurMonde(w.H);

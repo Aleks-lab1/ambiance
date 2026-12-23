@@ -60,12 +60,6 @@ export function minLength(letters, theme = false) {
   return Math.max(theme ? 2 : 3, letters.length + 1);
 }
 
-/** Mot écrit par le joueur à la suite (ou devant) des lettres imposées : le mot entier. */
-export function composeWord(letters, typed, pos) {
-  const t = String(typed || '');
-  return pos === 'start' ? letters + t : pos === 'end' ? t + letters : t;
-}
-
 // Exemples faciles pour les lettres rares, peu présentes dans les mots courants.
 const RARE = {
   k: ['kiwi', 'koala', 'karaté', 'kayak', 'kilo', 'ketchup'],

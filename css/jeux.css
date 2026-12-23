@@ -713,7 +713,7 @@ canvas.confetti.out { opacity: 0; }
 @keyframes heartL { 0%, 18% { transform: scale(1.5); } 30% { transform: scale(1.5) translateX(-2px) rotate(-8deg); } 100% { transform: translate(-9px, 22px) rotate(-55deg); opacity: 0; } }
 @keyframes heartR { 0%, 18% { transform: scale(1.5); } 30% { transform: scale(1.5) translateX(2px) rotate(8deg); } 100% { transform: translate(9px, 22px) rotate(55deg); opacity: 0; } }
 
-/* Le gros cadre : on écrit directement dedans. */
+/* Le gros cadre : les lettres imposées en haut, le champ du mot en dessous. */
 .bm-card {
   position: relative; container-type: inline-size; min-height: 200px; border-radius: 24px; padding: 12px 14px 16px;
   background: linear-gradient(160deg, var(--g1), var(--g2)); box-shadow: var(--shadow);
@@ -730,19 +730,27 @@ canvas.confetti.out { opacity: 0; }
 .bm-sub { font-size: 13px; font-weight: 600; opacity: .9; display: flex; flex-direction: column; gap: 6px; align-items: center; }
 .bm-sub:empty { display: none; }
 
-/* La ligne du mot : tuiles en bois + lettres tapées + curseur. */
+/* Zone 1 : les lettres imposées, en tuiles de bois. */
+.bm-letters { display: flex; justify-content: center; gap: .08em; line-height: 1; padding: .1em 0 .18em; font-family: 'Fredoka', var(--font, ui-rounded, system-ui, sans-serif); font-weight: 700; }
+.bm-letters:empty { display: none; }
+/* Zone 2 : le champ où le mot s'écrit. */
 .bm-word {
-  width: 100%; min-height: 1.6em; font-size: 44px; display: flex; align-items: center; justify-content: center; gap: .08em;
-  font-family: 'Fredoka', var(--font, ui-rounded, system-ui, sans-serif); font-weight: 700; line-height: 1; padding: .12em 0 .2em;
+  width: 100%; min-height: 1.6em; font-size: 34px; display: flex; align-items: center; justify-content: center;
+  font-family: 'Fredoka', var(--font, ui-rounded, system-ui, sans-serif); font-weight: 700; line-height: 1; padding: .1em 10px;
+  background: #fff; color: #2b2148; border-radius: 14px; border: 3px solid transparent; box-shadow: inset 0 3px 8px rgba(20, 0, 60, .18);
 }
-.bm-word:empty { min-height: 0; padding: 0; }
-.bm-word.nope { animation: shake .2s linear 2; }
-.bm-typed { display: inline-flex; align-items: center; }
-.bm-c { display: inline-block; text-shadow: 0 .05em 0 rgba(20, 0, 60, .28); }
+.bm-word:empty { display: none; }
+.bm-card.typing .bm-word { border-color: #ffd23f; }
+.bm-card[data-phase="pick"] .bm-word:empty { display: none; }
+.bm-word.nope { animation: shake .2s linear 2; border-color: #ff4d6d; }
+.bm-c { display: inline-block; }
+.bm-c.hit { color: #c2571a; text-decoration: underline; text-decoration-thickness: .1em; text-underline-offset: .14em; }
 .bm-c.sp { width: .3em; }
 .bm-c.pop { animation: bmPop .22s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes bmPop { 0% { transform: translateY(.25em) scale(.4); opacity: 0; } 100% { transform: none; opacity: 1; } }
-.bm-caret { display: inline-block; width: .07em; height: .95em; margin: 0 .03em; border-radius: .04em; background: #fff; animation: bmBlink 1s steps(1) infinite; }
+.bm-ph { font-size: max(14px, .5em); color: #8a80ab; margin-left: .3em; }
+.bm-caret { display: inline-block; width: .07em; height: .95em; margin: 0 .03em; border-radius: .04em; background: #7a4bd6; animation: bmBlink 1s steps(1) infinite; }
+.bm-card:not(.typing):not(.tv-bm-card) .bm-caret { visibility: hidden; }
 .bm-caret[hidden] { display: none; }
 @keyframes bmBlink { 50% { opacity: 0; } }
 .bm-t {
@@ -754,10 +762,7 @@ canvas.confetti.out { opacity: 0; }
 }
 .bm-t.drop { animation: bmDrop .42s cubic-bezier(.3, 1.5, .55, 1) backwards; }
 @keyframes bmDrop { 0% { transform: translateY(-1.1em) rotate(-8deg); opacity: 0; } 60% { transform: translateY(.06em) rotate(2deg); opacity: 1; } 100% { transform: none; } }
-.bm-t.ghost { opacity: .5; transform: scale(.82); }
-.bm-t.flip { animation: bmFlip .35s ease; }
-@keyframes bmFlip { 0% { transform: rotateY(90deg) scale(.8); } 100% { transform: none; } }
-.bm-word.done .bm-c, .bm-word.done .bm-t { animation: none; }
+.bm-word.done .bm-c { animation: none; }
 .bm-word.burnt { filter: grayscale(.85) brightness(.75); opacity: .7; }
 .bm-mini { display: inline-flex; vertical-align: middle; gap: 2px; font-size: 20px; letter-spacing: 0; text-transform: none; font-family: 'Fredoka', var(--font, ui-rounded, system-ui, sans-serif); font-weight: 700; }
 .bm-input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; border: 0; padding: 0; background: transparent; color: transparent; caret-color: transparent; pointer-events: none; z-index: 3; }
@@ -2290,3 +2295,17 @@ html.lite .dp-stats, html.lite .dp-score-bar i, html.lite .dp-xp i, html.lite .d
 @media (prefers-reduced-motion: reduce) { .titre-carte { animation: none; } }
 html.lite .titre-carte { animation: none; }
 @media (max-width: 340px) { .titres { grid-template-columns: minmax(0, 1fr); } }
+
+/* Page de test avec des bots (#/bots, js/bots/) : bouton 🤖 sur le bord gauche et panneau. */
+.bots-bouton { position: fixed; left: 0; top: 22%; z-index: 45; padding: 10px 10px 10px 8px; border: 0; border-radius: 0 16px 16px 0; background: #26114f; color: #fff; font: inherit; font-weight: 700; box-shadow: var(--shadow); cursor: pointer; }
+.bots-fiche { position: fixed; inset: 0 auto 0 0; z-index: 46; width: min(430px, 100%); overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: calc(14px + env(safe-area-inset-top)) 14px calc(20px + env(safe-area-inset-bottom)); background: #fff; color: #26114f; box-shadow: 8px 0 30px rgba(0, 0, 0, .3); font-size: 15px; }
+.bots-fiche[hidden] { display: none; }
+.bots-fiche h2, .bots-fiche h3 { margin: 0; }
+.bots-fiche > * { flex: none; }
+.bots-rang { align-items: center; gap: 8px; }
+.bots-rang .seg { flex: none; }
+.bots-jeux { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.bots-jeu { display: flex; justify-content: space-between; gap: 6px; text-align: left; padding: 10px; border: 2px solid #e4dcf5; border-radius: 12px; background: #fff; color: inherit; font: inherit; cursor: pointer; }
+.bots-jeu.fait { background: #e3f7ea; border-color: #9fd9b4; }
+.bots-fiche .btn { background: #efe9fb; color: #26114f; }
+.bots-rang .seg button { white-space: nowrap; }
