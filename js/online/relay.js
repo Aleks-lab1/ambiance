@@ -120,19 +120,19 @@ export class Mqtt {
         if (!this.ready) { fail(new Error('ws fermé')); return; }
         this.drop();
       };
-      // Le serveur répond à chaque « ping » (toutes les 20 s). Plus rien reçu depuis 50 s : la connexion est
+      // Le serveur répond à chaque « ping » (toutes les 10 s). Plus rien reçu depuis 25 s : la connexion est
       // morte sans prévenir (Wi-Fi coupé, téléphone qui sort de veille…), on la ferme pour en rouvrir une.
-      // Après une mise en veille (minuteur très en retard), on vérifie tout de suite au lieu d'attendre 50 s.
+      // Après une mise en veille (minuteur très en retard), on vérifie tout de suite au lieu d'attendre 25 s.
       this.lastIn = Date.now();
       let lastKa = Date.now();
       this.ka = setInterval(() => {
         const now = Date.now();
-        const slept = now - lastKa > 30000;
+        const slept = now - lastKa > 20000;
         lastKa = now;
         if (slept) { this.probe(); return; }
-        if (this.ready && now - this.lastIn > 50000) { this.drop(); return; }
+        if (this.ready && now - this.lastIn > 25000) { this.drop(); return; }
         try { if (ws.readyState === 1) ws.send(new Uint8Array([0xc0, 0])); } catch { /* */ }
-      }, 20000);
+      }, 10000);
     });
   }
 
@@ -233,7 +233,7 @@ let reveil = 0;     // retour dans l'appli ou du réseau : une connexion n'est s
 let ecoute = false;
 let prepare = null; // { code, conn, at } : demande faite dès que le code est tapé
 
-/** Connexion encore bonne ? Le serveur répond toutes les 20 s à notre « ping » : sans nouvelles, elle est peut-être morte. */
+/** Connexion encore bonne ? Le serveur répond toutes les 10 s à notre « ping » : sans nouvelles, elle est peut-être morte. */
 function utilisable(mq) {
   return !!mq && mq.ready && !mq.closed && !!mq.ws && mq.ws.readyState === 1 && mq.lastIn >= reveil && Date.now() - mq.lastIn < 25000;
 }

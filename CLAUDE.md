@@ -1651,7 +1651,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - Un ordinateur ou une télé affiche la partie en grand, les téléphones servent de manettes. Deux façons :
   - **TV Mode** (`#/tv` → « ▶ Lancer la télé ») : **la télé fait tourner la partie** (`new Host(…, { tvHost: true })`, `this.self = null` :
     elle n'est pas un joueur, `room.players` est vide au départ, `room.tvHost`). Les téléphones scannent le QR code (`#/join/CODE`).
-    **Le premier arrivé est le chef** (`room.host`, `ensureLeader`) ; s'il se déconnecte, ou n'est plus connecté depuis 15 s
+    **Le premier arrivé est le chef** (`room.host`, `ensureLeader`) ; s'il se déconnecte, ou n'est plus connecté depuis 20 s
     (`leaderGone`, par ex. après le rechargement de la télé), le suivant prend la relève (« 👑 Chloé est le chef »). La télé affiche
     `viewForTv()` en local (`deliver`), les traits de dessin seulement si `tvRelay`. Reprise : la sauvegarde garde `tvHost`.
   - **Afficher un salon déjà créé** (TV Mode → code, ou `#/tv/CODE`) : un téléphone a créé le salon (Online), la télé s'y branche.
@@ -1739,7 +1739,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   se recrée dans un crochet **`restore(room, s, api)`** du module (exemples : `race.js`, `bonmot.js`, Mot mystère, Pendu).
   Le dictionnaire peut être encore en chargement juste après la reprise : protéger chaque `dico.…` (`if (!dico)`).
   `online/reprise-jeux.test.cjs` recharge chacun des 58 jeux et compare la vue de chaque joueur.
-- Côté joueur : attente de l'hôte jusqu'à `CONFIG.hostWait` (5 min) ; après 2 échecs en direct, il passe au relais (un hôte
+- Côté joueur : attente de l'hôte jusqu'à `CONFIG.hostWait` (15 min) ; après 2 échecs en direct, il passe au relais (un hôte
   qui reprend n'a parfois que le relais). L'hôte prévient en partant (`{ t: 'away', gone }` → « Alice a quitté l'appli un instant… »).
 - Place du joueur (`seat` : code + pid) : il revient avec le même identifiant (bandeau « Revenir dans la partie »). L'hôte rend
   aussi sa place à un nouveau venu qui porte **le même prénom qu'un joueur déconnecté** (autre navigateur) : `welcome` contient
@@ -1789,7 +1789,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - **Relais solide** : `RelayHub` ne renonce jamais à un serveur (essais espacés jusqu'à 20 s, tout de suite au retour du réseau :
   `wake()`). Quand un serveur revient, **les connexions qui passaient par lui reprennent telles quelles** (`c.server`, `c.mq`
   remis), et l'hôte leur renvoie l'écran (`onBack` → `Host.resend`). Message d'une connexion inconnue (hôte rechargé) → réponse
-  `{ t: 'x' }` : le joueur se reconnecte aussitôt. `Mqtt` : plus rien reçu depuis 50 s, ou pas de réponse à `probe()` en 6 s
+  `{ t: 'x' }` : le joueur se reconnecte aussitôt. `Mqtt` : plus rien reçu depuis 25 s, ou pas de réponse à `probe()` en 6 s
   après une veille → connexion fermée (`drop`) et rouverte.
 
 ## Lag des jeux en temps réel (La conquête, La course des radeaux), mesuré le 17 décembre 2026
@@ -1921,14 +1921,29 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
     chacun a un nouveau délai (`_seen`, 45 s de grâce), **les minuteurs du jeu sont décalés de la durée de l'absence**
     (`shiftTimes`, comme une pause), les liaisons sont vérifiées (`recheck`) et l'écran renvoyé à tous.
   - **Départ différé** : une connexion qui tombe ne compte le joueur comme parti (« 📴 … s'est déconnecté », `onLeave`) qu'au
-    bout de 12 s (45 s après un réveil) sans retour : `laterGone` / `markGone`. Un joueur qui quitte exprès envoie `{ t: 'leave' }`
+    bout de 20 s (`PATIENCE.retour` ; 45 s après un réveil) sans retour : `laterGone` / `markGone`. Un joueur qui quitte exprès envoie `{ t: 'leave' }`
     (compté parti tout de suite). Même prénom qu'un joueur sans connexion = c'est lui (pas de « Bob 2 »).
   - Côté joueur : pendant que l'hôte a prévenu de son absence (`hostAway`), on **garde la connexion** (75 s de silence au plus)
-    au lieu d'en rouvrir ; au retour dans l'appli ou du réseau, `check()` envoie un ping (et `probe()` du relais) : pas de réponse
-    en 5 s → reconnexion.
+    au lieu d'en rouvrir ; au retour dans l'appli ou du réseau, `check()` envoie un ping (et `probe()` du relais) : voir « Coupures réparées sans rien afficher ».
   - Page de l'hôte rechargée dans le même onglet (Safari le fait au retour) : **reprise automatique** sans « Reprendre »
     (`sessionStorage` `ambiance:hosting` = code, sauvegarde de moins de 30 min).
 - Test : `relay/absence.test.cjs` (page de l'hôte bloquée 25 s + connexions au relais coupées par `broker.kill`).
+
+## Coupures réparées sans rien afficher (23 décembre 2026, `js/online/room.js`)
+- Demande de l'utilisateur : « on peut perdre la connexion à l'hôte trop facilement ». Délais dans la table **`PATIENCE`** (PROVISOIRES).
+  Causes trouvées et corrigées côté joueur (`Client`) :
+  - **Fausse coupure à chaque déverrouillage** : après 15 s de veille du téléphone du joueur, son minuteur voyait « 15 s de silence » et jetait une
+    connexion qui marchait. Maintenant un minuteur en retard de plus de 9 s = **cette page dormait** → `reveil()` : on vérifie (`check`), on ne coupe pas.
+  - **Liaison muette** (Wi-Fi → 4G : rien ne se ferme) : rien n'était tenté avant 15 s. Maintenant, sans réponse depuis 7 s (2 s dans `check`),
+    `secourir()` ouvre une **liaison de secours par le relais À CÔTÉ** ; la première qui répond sert ; perdue pour de bon à 20 s.
+    Une connexion sait quand elle a parlé (`conn._in`, `saine()`) ; `adopt` compare les numéros de `hello` (`_hn`), comme l'hôte.
+  - Nouvel essai **tout de suite** (avant : 1 s) ; `lost()` garde une liaison de secours déjà en route ; bandeau « Connexion perdue » seulement si
+    la coupure dure **3 s** ; ce qui est touché pendant ce temps est gardé (`file`, 6 s au plus) et part au retour (avant : perdu).
+  - Changement de réseau (`navigator.connection`, `surChangementReseau`) = vérification immédiate, hôte et joueur (pas sur iPhone).
+- Côté hôte : joueur muet fermé après 25 s (avant 16), puis 20 s pour revenir (avant 12) avant « s'est déconnecté ». Page fermée par le joueur
+  (`pagehide`) : la connexion est fermée tout de suite.
+- **Limite** : l'hôte fait tourner la partie ; s'il quitte l'appli, tout attend son retour. Pas essayé sur de vrais téléphones.
+- Test : `relay/coupures.test.cjs` (veille, serveur coupé, liaison muette par le relais et en direct, vraie panne : `broker.panne(nom, oui)`).
 
 ## Compteur de visiteurs (tableau de bord cheff.ch)
 - Petit script à la fin d'`index.html` : un numéro tiré au hasard par appareil et par jour (`localStorage` `cheff:visiteur`),

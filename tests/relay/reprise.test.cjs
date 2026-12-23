@@ -135,8 +135,8 @@ run(async () => {
   // ---- 5. Bob revient depuis un autre navigateur, même prénom ----
   await bob.close();
   await W(host2, 300);
-  // Le départ de Bob est vu au plus tard au bout de 16 s (pas de message de départ quand la page est fermée).
-  for (let i = 0; i < 50; i++) { st = await hostState(host2); if (st.players.find((p) => p.name === 'Bob' && !p.on)) break; await W(host2, 500); }
+  // Le départ de Bob est vu au plus tard au bout de ~50 s (pas de message de départ quand la page est fermée).
+  for (let i = 0; i < 120; i++) { st = await hostState(host2); if (st.players.find((p) => p.name === 'Bob' && !p.on)) break; await W(host2, 500); }
   const bob2 = await phone();
   await bob2.goto(URL + '#/join/' + code);
   await bob2.locator('.modal').getByPlaceholder('Ton prénom').fill('Bob');

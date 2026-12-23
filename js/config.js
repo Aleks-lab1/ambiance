@@ -25,7 +25,7 @@ export const CONFIG = {
   ],
   relayPrefix: 'ambiance-soiree-v1',
   directTimeout: 15000,    // ms laissées à la connexion directe, essayée en même temps que le relais (elle le remplace si elle s'ouvre)
-  hostWait: 5 * 60 * 1000, // ms pendant lesquelles un joueur attend l'hôte disparu (téléphone verrouillé, partie reprise…)
+  hostWait: 15 * 60 * 1000, // ms pendant lesquelles un joueur attend l'hôte disparu (téléphone verrouillé, partie reprise…)
   rejoinGrace: 45000,      // ms laissées aux joueurs pour revenir quand l'hôte reprend une partie enregistrée
   // Adresse du petit Worker de Cloudflare qui fabrique des identifiants TURN à durée courte (voir docs/turn/LISEZMOI.md).
   // Branché le 21 décembre 2026. Vide = pas de TURN : rien ne change, aucune requête. Avec TURN, les téléphones en 4G / 5G
