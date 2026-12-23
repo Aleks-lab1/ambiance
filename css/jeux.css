@@ -163,13 +163,6 @@ html.drawing-full, html.drawing-full body { overflow: hidden; }
   .draw-full .tel-defi span:not(.tel-defi-k) { display: none; }
   .draw-full .tel-send { min-height: 44px; padding-block: 8px; }
 }
-.word-banner { text-align: center; font-weight: 900; font-size: 22px; letter-spacing: .02em; }
-.word-mask { letter-spacing: .28em; font-family: ui-monospace, monospace; font-size: 22px; font-weight: 900; }
-.overlay-card {
-  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
-  background: rgba(18, 13, 38, .9); color: #fff; padding: 16px; text-align: center; z-index: 2; backdrop-filter: blur(3px);
-}
-.overlay-card h3 { font-size: 22px; }
 .choices { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 320px; }
 .chat { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; min-height: 120px; max-height: 34vh; padding: 8px; background: rgba(0, 0, 0, .2); border-radius: 14px; }
 .chat .m { font-size: 14px; line-height: 1.3; word-break: break-word; }
@@ -180,13 +173,6 @@ html.drawing-full, html.drawing-full body { overflow: hidden; }
 .chat .m.priv { opacity: .75; }
 .chat-form { display: flex; gap: 8px; }
 .chat-form .input { min-height: 46px; padding: 10px 12px; }
-.mini-scores { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
-.mini-scores::-webkit-scrollbar { display: none; }
-.mini-score { flex: none; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; font-size: 13px; font-weight: 700; display: flex; gap: 6px; align-items: center; }
-.mini-score.me { border-color: var(--accent2); }
-.mini-score.ok { background: rgba(34, 211, 154, .2); border-color: var(--ok); }
-.mini-score.off { opacity: .45; }
-.mini-score .sc { color: var(--warn); }
 
 /* ---------- En ligne ---------- */
 .room-code { font-size: 44px; font-weight: 900; letter-spacing: .2em; text-align: center; font-family: ui-monospace, monospace; }
@@ -524,51 +510,31 @@ canvas.confetti.out { opacity: 0; }
 .tel-img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #fff; border-radius: 16px; box-shadow: var(--shadow); display: block; }
 .tel-board { border-radius: 16px; }
 .tel-step { display: flex; flex-direction: column; gap: 8px; animation: cardin .45s cubic-bezier(.2, .9, .3, 1.2); }
-.tel-step p, .tel-who { margin: 0; font-weight: 700; color: var(--muted); }
-.tel-who { display: flex; align-items: center; gap: 8px; }
-.tel-tete { flex: none; width: 30px; height: 30px; border-radius: 50%; overflow: hidden; background: rgba(255, 255, 255, .88); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .6); display: inline-block; vertical-align: middle; }
 .tel-tete .perso { display: block; width: 100%; height: 100%; }
 .tel-chain-title { display: inline-flex; align-items: center; gap: 8px; }
 .tel-chain-title .tel-tete { width: 24px; height: 24px; }
-.tel-text { background: #fff; color: #1d1440; border-radius: 16px; padding: 14px; font-weight: 800; font-size: 20px; text-align: center; box-shadow: var(--shadow); min-height: 1.4em; }
-.tel-text.small-text { font-size: 17px; padding: 10px 14px; }
 .tel-draw:not(.draw-full) { display: flex; flex-direction: column; gap: 10px; }
 .tel-draw-head { display: flex; flex-direction: column; gap: 8px; }
-.tel-prompt { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; background: rgba(255, 255, 255, .12); border-radius: 16px; padding: 8px 12px; }
-.tel-prompt b { font-size: 19px; line-height: 1.2; }
 .tel-defi { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; padding: 10px 14px; border-radius: 16px;
-  background: linear-gradient(135deg, #ffd23f, #ff7a1a); color: #3b1d00; box-shadow: var(--shadow); animation: pop .5s ease; }
-.tel-defi-k { grid-row: span 2; font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: .08em; background: #3b1d00; color: #ffd23f; border-radius: 8px; padding: 4px 7px; }
+  background: #ff8a73; color: #26114f; animation: pop .5s ease; }
+.tel-defi-k { grid-row: span 2; font-size: 15px; font-weight: 700; background: #26114f; color: #fff; border-radius: 9px; padding: 4px 10px; }
 .tel-defi b { font-size: 17px; }
-.tel-defi span:not(.tel-defi-k) { grid-column: 2; font-size: 13px; font-weight: 700; }
+.tel-defi span:not(.tel-defi-k) { grid-column: 2; font-size: 15px; font-weight: 600; line-height: 1.2; }
 .tel-defi-c { grid-row: 1 / span 2; grid-column: 3; width: 30px; height: 30px; border-radius: 50%; border: 3px solid #fff; }
-.tel-wait { gap: 12px; }
-.tel-wait .hero-emo { font-size: 56px; animation: pulse 1.2s ease infinite alternate; }
 .tel-wait .hero-emo.got { animation: telgot .6s ease; }
-.tel-next { margin: 0; font-weight: 800; }
 .tel-mine-box { width: min(100%, 300px); display: flex; flex-direction: column; gap: 4px; }
-.tel-mine-box p { margin: 0; }
-.tel-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-.tel-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; background: rgba(255, 255, 255, .1); border: 2px solid var(--line); font-weight: 800; font-size: 14px; transition: background .3s, color .3s; }
-.tel-chip i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, .45); }
-.tel-chip.done { background: var(--ok); color: #053b2a; border-color: transparent; }
-.tel-chip.done i { background: #053b2a; }
 .tel-chip.pop { animation: pop .4s ease; }
 /* Ce qu'on vient d'envoyer glisse vers l'attente (glide de telephone.js). */
 .tel-ghost { position: fixed; z-index: 75; pointer-events: none; transform-origin: center; border-radius: 14px; background: #fff;
   box-shadow: 0 10px 30px rgba(30, 20, 60, .28); overflow: hidden; display: grid; place-items: center; will-change: transform, opacity; }
 .tel-ghost canvas { width: 100%; height: 100%; display: block; }
 .tel-ghost-text { padding: 6px 12px; font-weight: 800; font-size: 17px; line-height: 1.2; color: #1d1440; text-align: center; overflow: hidden; }
-.tel-chip.got { animation: telgot .6s ease; }
 @keyframes telgot { 0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(0, 176, 155, .6); } 35% { transform: scale(1.25); } 100% { transform: scale(1); box-shadow: 0 0 0 14px rgba(0, 176, 155, 0); } }
 .tel-flash { animation: telflash .5s ease; }
 @keyframes telflash { 0% { transform: scale(.97); box-shadow: 0 0 0 0 rgba(0, 176, 155, .55); } 100% { transform: scale(1); box-shadow: 0 0 0 10px rgba(0, 176, 155, 0); } }
-.tel-theme { margin: -4px 0 0; }
-.tel-left { margin: 0; }
 .tel-chain { display: flex; flex-direction: column; gap: 14px; }
 .tel-chain.tel-swap { animation: telswap .45s ease; }
 @keyframes telswap { from { transform: translateX(40px); opacity: 0; } }
-.tel-foot { position: sticky; bottom: 62px; z-index: 3; gap: 8px; }
 .tel-reacts { position: sticky; bottom: 0; z-index: 3; display: flex; justify-content: space-between; gap: 6px; padding: 6px; margin-top: 4px;
   border-radius: 999px; background: rgba(255, 255, 255, .92); box-shadow: var(--shadow); }
 .tel-react { flex: 1; height: 44px; border: 0; border-radius: 999px; background: transparent; font-size: 26px; display: grid; place-items: center; transition: transform .12s; }
@@ -576,7 +542,6 @@ canvas.confetti.out { opacity: 0; }
 .tel-saves { gap: 6px; }
 .tel-save-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .tel-recaps { display: flex; flex-direction: column; gap: 12px; }
-.tel-recap { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 18px; background: rgba(255, 255, 255, .1); border: 1px solid var(--line); }
 .tel-recap-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .tel-recap-head b { font-size: 16px; }
 .tel-trail { display: flex; align-items: flex-end; gap: 6px; overflow-x: auto; padding: 4px 2px; }
@@ -586,7 +551,6 @@ canvas.confetti.out { opacity: 0; }
 .tel-node-name { font-size: 12px; font-weight: 800; line-height: 1.1; text-align: center; max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tel-node-role { font-size: 12px; line-height: 1; opacity: .85; }
 .tel-trail-arr { align-self: center; opacity: .65; font-weight: 900; padding-bottom: 14px; }
-.tel-recap-quote { font-size: 14px; font-weight: 700; text-align: center; background: rgba(255, 255, 255, .12); border-radius: 12px; padding: 7px 10px; }
 .tel-recap-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 .tel-recap-body { display: flex; flex-direction: column; gap: 12px; padding-top: 6px; border-top: 1px solid var(--line); }
 /* Réactions qui s'envolent (téléphones et télé). */
@@ -605,14 +569,11 @@ canvas.confetti.out { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .tel-r { animation: telfade .9s ease forwards; } @keyframes telfade { to { opacity: 0; } } }
 /* Écran télé */
-.tel-tv-sub { text-align: center; font-weight: 800; color: var(--muted); font-size: 1.1em; }
-.tel-tv-play { align-items: center; }
 .tel-tv-defi:empty { display: none; }
 .tel-defi.big { font-size: 1.25em; padding: .5em 1em; border-radius: .7em; }
 .tel-defi.big b { font-size: 1.2em; }
 .tel-defi.big span:not(.tel-defi-k) { font-size: .8em; }
 .tel-tv-rev { justify-content: flex-start !important; gap: .6em !important; }
-.tel-tv-title { display: flex; align-items: center; justify-content: center; gap: .45em; text-align: center; font-size: 1.6em; font-weight: 900; }
 .tel-tv-title .tel-tete { width: 1.45em; height: 1.45em; }
 .tel-tv-pair { flex: 1 1 0px; min-height: 0; display: grid; grid-template-columns: minmax(0, .8fr) auto minmax(0, 1.25fr); align-items: center; gap: 1em; }
 .tel-tv-box { min-height: 0; display: flex; flex-direction: column; gap: .4em; container-type: inline-size; }
@@ -629,17 +590,14 @@ canvas.confetti.out { opacity: 0; }
 .tel-tv-box.in { animation: cardin .5s cubic-bezier(.2, .9, .3, 1.2); }
 .tel-tv-arrow { font-size: 2.2em; opacity: .8; }
 .tel-tv-trail { display: flex; align-items: center; justify-content: center; gap: .45em; flex-wrap: wrap; font-size: .95em; font-weight: 800; }
-.tel-tv-trail-item { display: inline-flex; align-items: center; gap: .3em; padding: .2em .55em; border-radius: 999px; background: rgba(255, 255, 255, .14); }
 .tel-tv-trail-item .tel-tete { width: 1.4em; height: 1.4em; }
-.tel-tv-trail-q { width: 1.5em; height: 1.5em; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .12); opacity: .65; }
 .tel-tv-dots { display: flex; justify-content: center; gap: .5em; }
-.tel-tv-dots i { width: .7em; height: .7em; border-radius: 50%; background: rgba(255, 255, 255, .25); }
-.tel-tv-dots i.seen { background: rgba(255, 255, 255, .7); }
-.tel-tv-dots i.now { background: #fff; transform: scale(1.35); }
+.tel-tv-dots i { width: .7em; height: .7em; border-radius: 50%; background: rgba(38, 17, 79, .22); }
+.tel-tv-dots i.seen { background: rgba(38, 17, 79, .6); }
+.tel-tv-dots i.now { background: #26114f; transform: scale(1.35); }
 .tel-tv-end { align-items: center; text-align: center; gap: .8em !important; overflow-y: auto; }
 .tel-tv-end h2 { font-size: 2em; margin: 0; }
 .tel-tv-recaps { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: .8em; align-items: start; }
-.tel-tv-recap { display: flex; flex-direction: column; align-items: center; gap: .5em; padding: .75em .9em; border-radius: 1em; background: rgba(255, 255, 255, .12); }
 .tel-tv-recap .tel-trail { justify-content: center; max-width: 100%; }
 .tel-tv-recap .tel-perso { width: 1.7em; height: 4.1em; }
 .tel-tv-recap .tel-node { min-width: 3.2em; }
@@ -1772,10 +1730,10 @@ html.lite .pe-contenu.entre .pe-effet { animation: none; }
   .jeu-cote.centre:not(.seul) { align-items: center; }
   /* Je dessine : la planche à gauche, aussi grande que la hauteur le permet. */
   .jeu-cote:not(.seul) .board-wrap { width: min(100%, calc((var(--vh) - 200px) * 4 / 3)); margin: 0 auto; }
-  .jeu-cote:not(.seul) .chat { max-height: max(120px, calc(var(--vh) - 300px)); }
-  .jeu-cote:not(.seul) .jeu-side:has(> div:not(.hidden) > .tools) .chat { min-height: 70px; max-height: 110px; } /* celui qui dessine */
+  .jn .jeu-cote:not(.seul) .pi-bulles { flex: none; max-height: max(110px, calc(var(--vh) - 340px)); }
+  .jn .jeu-cote:not(.seul) .jeu-side:has(> div:not(.hidden) > .tools) .pi-bulles { min-height: 60px; max-height: 84px; } /* celui qui dessine */
   /* Téléphone dessiné : la planche à gauche, la phrase, les outils et « Envoyer » à droite (comme en plein écran). */
-  body:not(.tv-mode) .screen.game-screen:has(.tel-draw:not(.draw-full)) { max-width: 1180px; padding-left: 24px; padding-right: 24px; }
+  body:not(.tv-mode) .screen.game-screen:has(.tel-draw:not(.draw-full), .tel-devine) { max-width: 1180px; padding-left: 24px; padding-right: 24px; }
   .tel-draw:not(.draw-full) { display: grid; grid-template-columns: minmax(0, 1fr) clamp(290px, 36%, 420px); grid-template-rows: auto auto 1fr; align-items: start; column-gap: 20px; }
   .tel-draw:not(.draw-full) > .board-area { grid-column: 1; grid-row: 1 / -1; }
   .tel-draw:not(.draw-full) > :not(.board-area) { grid-column: 2; }
@@ -2043,6 +2001,103 @@ body:has(.jn) #theme-fx { display: none; }
 /* Téléphone couché : tout se resserre, les boutons du chef suivent la page au lieu de cacher les réponses. */
 @media (max-height: 480px) { .jn { gap: 9px; } .jn .host-dock { position: static; } .jn .qcard .big { font-size: 20px; } body:not(.tv-mode) .game-screen .jn .qcard { padding: 18px 16px 10px; margin-top: 8px; } body:not(.tv-mode) .game-screen .jn .quiz-opt { min-height: 44px; } .jn .quiz-opt b { width: 34px; height: 34px; } .jn-no b { font-size: 20px; } .env { --h: 150px; } }
 @media (min-width: 900px) and (orientation: landscape) { .jn .jeu-cote:has(.qcard):not(.seul) > .jeu-side { padding-top: 12px; } .jn .jeu-cote:not(.seul) > .jeu-side .scoreboard { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); } .jn .qcard .big { font-size: clamp(26px, 2.6vw, 36px); } }
+
+/* Pictionary : la feuille, le mot en cases, les propositions en bulles. Tailles en em (la télé grandit la police). */
+.pi, .jn .tel { gap: 12px; } .jn .tel { flex: 1; padding: 0; }
+.jn .board-wrap { border-radius: 20px; box-shadow: 0 7px 0 #26114f33; }
+.jn-temps > :is(.pill, .jn-tete) { flex: none; }
+.word-banner { display: flex; justify-content: center; align-items: center; min-height: 42px; text-align: center; font-size: 25px; font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
+.word-banner.ok span { padding: 5px 16px; border-radius: 14px; background: #0b6b51; color: #fff; }
+.word-mask { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 1.1em; }
+.pi-cases-mot { display: flex; gap: .2em; }
+.pi-cases-mot i { display: grid; place-items: center; width: min(1.25em, calc((100vw - 40px) / var(--n) - .2em)); height: 1.45em; border-radius: .28em; background: #ffffff8c; box-shadow: inset 0 -.13em 0 #26114f; font-style: normal; font-weight: 700; line-height: 1; }
+.pi-cases-mot i.la { background: #fff; animation: pop .4s ease; } .pi-cases-mot i.signe { width: .6em; background: none; box-shadow: none; }
+.pi-attente { position: absolute; inset: 0; z-index: 2; display: flex; align-items: flex-end; justify-content: center; gap: 1em; padding: 14px 16px 0; background: #fff; color: #26114f; }
+.pi-attente[hidden], .pi-mot-la[hidden] { display: none; }
+.pi-attente h3 { font-size: 22px; font-weight: 700; line-height: 1.12; text-wrap: balance; overflow-wrap: anywhere; }
+.pi-attente .pi-vedette { flex: none; height: 78%; } .pi-vedette .jn-perso { display: block; height: 100%; aspect-ratio: 74 / 218; } .pi-vedette .perso { overflow: visible; }
+.pi-choix { flex: 1; min-width: 0; align-self: center; display: grid; gap: 10px; padding-bottom: 14px; } .jn .pi-choix .choices { gap: 9px; max-width: none; }
+.jn .choices .btn { background: #ffc933; box-shadow: 0 4px 0 #b98300; font-size: 19px; overflow-wrap: anywhere; } .jn .choices .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #b98300; }
+.jn .choices.pi-grands { margin-top: 18px; gap: 14px; } .jn .pi-grands .btn { min-height: 72px; background: #fff; box-shadow: 0 6px 0 #26114f33; font-size: 24px; }
+.pi-mot-la { position: absolute; z-index: 2; left: 50%; bottom: 12px; max-width: 94%; display: grid; padding: 7px 22px 9px; border-radius: 16px; background: #26114f; color: #fff; text-align: center; line-height: 1.1; transform: translateX(-50%) rotate(-2deg); animation: pi-mot .45s cubic-bezier(.3, 1.5, .5, 1); }
+.pi-mot-la small { font-size: 15px; } .pi-mot-la .reveal-word { padding: 0; background: none; color: inherit; font-size: 30px; font-weight: 700; line-height: 1.1; }
+@keyframes pi-mot { from { transform: translateX(-50%) rotate(6deg) scale(1.8); opacity: 0; } }
+.pi-rang { display: flex; gap: 6px; padding: 8px 2px 4px; overflow-x: auto; scrollbar-width: none; } .pi-rang::-webkit-scrollbar { display: none; }
+.pi-j { position: relative; flex: 1 0 62px; max-width: 96px; display: grid; justify-items: center; gap: 2px; padding: 6px 4px; border-radius: 16px; background: #ffffff80; line-height: 1.15; transition: transform .35s cubic-bezier(.2, .9, .3, 1.6), background .2s; }
+.pi-j b { max-width: 100%; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pi-j small { font-size: 15px; font-weight: 700; }
+.pi-j.me { box-shadow: inset 0 0 0 3px #26114f; } .pi-j.dessine { background: #fff; } .pi-j.off .jn-tete { opacity: .45; }
+.pi-j.ok { background: #0b6b51; color: #fff; transform: translateY(-4px); } .pi-j.gain small { animation: pop .5s ease; }
+.pi-marque { position: absolute; top: 2px; right: 4px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: #26114f; color: #fff; font-size: 13px; font-style: normal; } .pi-marque:empty { display: none; }
+.pi-j.ok .pi-marque { background: #fff; color: #0b6b51; }
+.pi-bulles .m { align-self: flex-start; max-width: 100%; padding: 6px 12px; border-radius: 4px 15px 15px 15px; background: #fff; color: #26114f; animation: cardin .25s ease; }
+.jn .pi-bulles { flex: 1 1 110px; gap: 6px; min-height: 104px; max-height: 34vh; padding: 0; background: none; border-radius: 0; }
+.pi-bulles .m.sys { align-self: center; padding: 2px 8px; background: none; text-align: center; }
+.pi-bulles .m.found { background: #0b6b51; color: #fff; font-weight: 700; } .pi-bulles .m.close { background: #ffd95c; color: #26114f; font-weight: 700; }
+.jn .chat-form .input { min-height: 54px; } .jn .chat-form .btn { min-width: 60px; font-size: 22px; }
+/* Les crayons et les outils, sur papier blanc. */
+.jn .tool-btn, .jn .tool-chip { background: #fff; color: #26114f; } .jn .tool-btn.tool-hist { background: #ffffff8c; }
+.jn :is(.tool-btn, .tool-chip).on { background: #26114f; color: #fff; box-shadow: none; }
+.jn .tool-btn .tl { font-size: 11px; font-weight: 600; opacity: 1; } .jn .tool-chip { font-weight: 600; font-size: 14px; }
+.jn .tool-slider { font-size: 14px; font-weight: 600; color: #26114f; } .jn .tool-slider input { accent-color: #26114f; } .jn .tool-say { font-size: 15px; font-weight: 600; color: #26114f; }
+.jn .tool-current { box-shadow: 0 3px 0 #26114f33; } .jn .swatch.on { border-color: #fff; box-shadow: 0 0 0 3px #26114f; } .jn .tool-hint { background: #b3261b; font-weight: 700; }
+.jn .draw-full { background: var(--c); }
+/* Pictionary sur un seul téléphone. */
+.pi-passe .jn-perso { height: min(30vh, 230px); aspect-ratio: 74 / 218; } .pi-passe .perso { overflow: visible; }
+.pi-voir { user-select: none; -webkit-user-select: none; touch-action: none; }
+.pi-bilan { display: grid; justify-items: center; gap: 4px; text-align: center; } .pi-bilan .reveal-word { padding: 0; background: none; color: inherit; font-size: 34px; font-weight: 700; line-height: 1.1; } .pi-image { width: min(100%, 300px, 36vh); margin-top: 6px; border-radius: 12px; border: 2px solid #ded4f3; }
+.pi-points { display: flex; align-items: flex-end; justify-content: center; gap: 14px; font-size: 19px; } .pi-points p { align-self: center; } .pi-gagnants { flex: none; display: flex; gap: 6px; } .pi-gagnants .jn-perso { height: 104px; aspect-ratio: 74 / 218; } .pi-gagnants .perso { overflow: visible; }
+
+/* Téléphone dessiné : une feuille pour écrire, une enveloppe qui part, la chaîne racontée comme une conversation. */
+.tel-feuille { display: grid; gap: 10px; padding: 20px 18px; } .tel-feuille h2 { font-size: 28px; line-height: 1.1; } .jn .tel-feuille .input { background: #f0ebfa; min-height: 60px; margin-top: 6px; }
+.tel-idees { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; } .jn .tel-idees .btn { background: #ffc933; } .tel-theme { font-size: 15px; }
+.tel-prompt { display: grid; gap: 1px; padding: 9px 16px 11px; border-radius: 18px; background: #26114f; color: #fff; text-align: center; font-size: 15px; } .tel-prompt b { font-size: 21px; line-height: 1.15; text-wrap: balance; overflow-wrap: anywhere; }
+.tel-devine { display: flex; flex-direction: column; gap: 14px; } .tel-papier { position: relative; } .tel-reponse { display: grid; gap: 10px; } .tel-reponse h2 { font-size: 22px; line-height: 1.12; text-align: center; text-wrap: balance; }
+.tel-papier { display: grid; gap: 14px; justify-items: center; } .jn .tel-revoir { background: #ffffff8c; }
+.tel-vide { padding: 34px 20px; border-radius: 20px; background: #fff; box-shadow: 0 7px 0 #26114f33; text-align: center; font-size: 19px; text-wrap: balance; }
+.jn .tel-send { margin-bottom: 5px; }
+.tel-skip { align-self: center; }
+.tel-wait { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; } .tel-wait h2 { font-size: 28px; } .tel-next { font-size: 18px; }
+.tel-wait .tel-env { position: relative; width: 150px; height: 96px; margin: 34px 0 6px; font-size: 0; }
+.tel-env i { position: absolute; left: 0; right: 0; bottom: 0; }
+.tel-env .dos { height: 100%; border-radius: 14px; background: #4a2f86; box-shadow: 0 5px 0 #26114f40; }
+.tel-env .mot { left: 9%; right: 9%; bottom: 16px; height: 86%; border-radius: 8px; background: #fff; transition: transform .4s .1s cubic-bezier(.4, 0, .4, 1); transform: translateY(-26px); }
+.tel-env .devant { height: 100%; border-radius: 14px; background: #7a59c9; clip-path: polygon(0 14%, 50% 60%, 100% 14%, 100% 100%, 0 100%); }
+.tel-env .rabat { bottom: auto; top: 0; height: 64%; border-radius: 14px 14px 0 0; background: #8d6ddb; clip-path: polygon(0 0, 100% 0, 100% 16%, 50% 100%, 0 16%); transform-origin: 50% 0; transform: scaleY(0); transition: transform .3s .42s ease; }
+.tel-env.got .mot { transform: none; } .tel-env.got .rabat { transform: none; } .tel-env.got { animation: tel-env .5s .7s ease; }
+@keyframes tel-env { 40% { transform: translateY(-9px) rotate(-3deg); } }
+.tel-attend { padding: 14px; width: 100%; display: grid; gap: 10px; } .tel-left { font-size: 17px; font-weight: 700; }
+.tel-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; }
+.tel-chip { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; padding: 4px 13px 4px 4px; border-radius: 99px; background: #f0ebfa; font-size: 16px; font-weight: 700; transition: background .3s, color .3s; } .tel-chip > :last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tel-chip .jn-tete { width: 34px; height: 34px; background: #fff; } .tel-chip.done { background: #0b6b51; color: #fff; }
+.jn .tel-mine-box { gap: 8px; }
+.tel-text { padding: 13px 18px; border-radius: 22px; background: #fff; color: #26114f; box-shadow: 0 5px 0 #26114f2e; font-size: 21px; font-weight: 700; line-height: 1.2; min-height: 1.4em; text-align: center; text-wrap: balance; overflow-wrap: anywhere; } .tel-text.small-text { font-size: 18px; }
+.tel-chaine-tete { justify-content: space-between; } .tel-chain-title { min-width: 0; max-width: 100%; } .tel-chain-title > :last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tel-tete { flex: none; display: inline-block; width: 42px; height: 42px; border-radius: 50%; overflow: hidden; background: #fff; vertical-align: middle; } .tel-chain-title .tel-tete { background: #f0ebfa; }
+.tel-who { display: flex; align-items: center; gap: 9px; font-size: 16px; font-weight: 600; line-height: 1.2; }
+.jn .tel-chain, .tel-recap-body { gap: 18px; }
+.tel-step { width: 90%; scroll-margin: 70px 0 250px; } .tel-step.droite { align-self: flex-end; } .tel-step.droite .tel-who { flex-direction: row-reverse; text-align: right; }
+.tel-step .tel-text { justify-self: start; align-self: flex-start; max-width: 100%; margin-left: 18px; border-top-left-radius: 5px; } .tel-step.droite .tel-text { align-self: flex-end; margin: 0 18px 0 0; border-radius: 22px 5px 22px 22px; }
+.tel-step .board-wrap { transform: rotate(-1deg); } .tel-step.droite .board-wrap { transform: rotate(1deg); }
+.tel-foot { position: sticky; bottom: 0; z-index: 3; display: grid; gap: 9px; margin-bottom: calc(-1 * var(--sb) - 14px); padding: 12px 0 calc(var(--sb) + 14px); background: linear-gradient(transparent, var(--c) 12px); } .tel-foot .btn-block { width: 100%; }
+.jn .tel-reacts { position: static; margin: 0; background: #fff; box-shadow: none; }
+.tel-fin { display: grid; gap: 4px; } .tel-fin h2 { font-size: 27px; line-height: 1.12; text-wrap: balance; }
+.tel-recap { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 24px; background: #fff; box-shadow: 0 6px 0 #26114f2e; } .tel-recap .tel-tete { background: #f0ebfa; } .jn .tel-recap .btn { background: #f0ebfa; }
+.tel-recap-quote { padding: 9px 13px; border-radius: 14px; background: #f0ebfa; font-size: 16px; line-height: 1.25; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+.tel-recap-body { padding: 14px; margin: 0 -14px -14px; border: 0; border-radius: 0 0 24px 24px; background: var(--c2); } .tel-recap-body.hidden { display: none; } .tel-recap-body .tel-tete { background: #fff; }
+.jn .tel-node-name { font-size: 14px; } .jn .tel-trail-arr { opacity: 1; }
+@media (max-height: 480px) { .word-banner { min-height: 34px; font-size: 21px; } .tel-foot { position: static; } .tel-wait .tel-env { width: 100px; height: 64px; margin-top: 24px; } }
+.jn .tool-colors { grid-template-columns: repeat(10, minmax(0, 38px)); }
+@container (min-width: 480px) { .jn .tool-colors { grid-template-columns: repeat(14, minmax(0, 36px)); } .jn .tool-current { grid-row: span 2; } }
+@media (min-width: 900px) and (max-height: 760px) { .jn .tel-draw:not(.draw-full) { row-gap: 7px; } .jn .tel-draw .tel-prompt { padding: 6px 12px 8px; } .jn .tel-draw .tel-prompt b { font-size: 18px; } .jn .tel-draw .tel-defi { padding: 6px 12px; } .jn .tel-draw .tools { gap: 6px; } .jn .tel-draw .tool-colors { grid-template-columns: repeat(10, minmax(0, 32px)); } }
+/* Téléphone couché : la feuille à gauche, le reste à côté. */
+@media (max-width: 899px) and (orientation: landscape) {
+  .jn :is(.pi .jeu-cote, .tel-draw:not(.draw-full)) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 9px 16px; align-items: start; }
+  .jn .pi :is(.jeu-main, .jeu-side) { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+  .jn .tel-draw:not(.draw-full) { grid-template-rows: auto auto 1fr; } .jn .tel-draw:not(.draw-full) > .board-area { grid-column: 1; grid-row: 1 / -1; } .jn .tel-draw:not(.draw-full) > :not(.board-area) { grid-column: 2; }
+  .jn :is(.pi, .tel-draw:not(.draw-full)) .board-wrap { width: min(100%, max(240px, calc((var(--vh) - 150px) * 4 / 3))); margin: 0 auto; }
+  .jn .pi .pi-attente { padding-top: 8px; gap: 10px; } .jn .pi .choices .btn { min-height: 40px; font-size: 16px; } .jn .pi-attente h3 { font-size: 18px; } .jn .pi .pi-choix { gap: 6px; padding-bottom: 8px; } .jn .pi .pi-choix .choices { gap: 7px; }
+}
+@media (max-width: 899px) and (orientation: landscape), (min-width: 900px) and (orientation: landscape) { .jn .pi-j { flex-basis: 56px; } .tel-devine { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: center; gap: 24px; } .tel-devine .board-wrap { width: min(100%, max(220px, calc((var(--vh) - 200px) * 4 / 3))); margin: 0 auto; } }
 
 /* ---------- Avant la partie (avantPartie, js/common.js) ----------
    La carte de l'accueil, ouverte : l'image du jeu sur ses couleurs, puis la feuille blanche des réglages (voir « Feuille blanche »

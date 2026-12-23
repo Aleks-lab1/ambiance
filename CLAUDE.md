@@ -170,7 +170,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   bouton en vue ; ordinateur).
 
 ## Dans la partie : les jeux refaits au style de l'accueil (23 décembre 2026)
-- Étape 2, **jeu par jeu** (l'utilisateur choisit lesquels). Faits : **Quiz et Undercover**, puis **Loup-garou et Bon Mot** (ses réponses) ; les 5 autres jeux de
+- Étape 2, **jeu par jeu** (l'utilisateur choisit lesquels). Faits : **Quiz et Undercover**, puis **Loup-garou et Bon Mot**, puis **Pictionary et Téléphone dessiné** (ses réponses) ; les 5 autres jeux de
   rapidité ont suivi le Quiz (même code). Les autres sont encore sur le fond du thème.
 - **`js/partie.js`** : `monde(mode, ...enfants)` = `.jn[data-m]` (corail `ici`, menthe `online`, jaune `tv` ; `modeDe(room)`, à remettre dans `update`),
   `figures({ tete })` (un personnage gardé par joueur), `rangTetes()` (qui a répondu), `enveloppe()` (mot secret : **le mot n'est dans la page que pendant
@@ -189,6 +189,13 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   **Piège** : un personnage retiré de la page s'arrête (restait endormi le jour) : `loup.js` garde le village en place (`ecran`, `patchChildren`).
 - **Bon Mot** : `rangBombe()` : les joueurs en rang, la **bombe au-dessus de celui qui joue, elle saute chez le suivant** (`.bm-vol`) ; le rang défile s'il y a trop
   de monde. Télé : personnages debout, tailles des lettres selon la hauteur (`grand`). `g.ici` = sur un seul téléphone (corail).
+- **Pictionary** (`js/online/dessin.js`, `js/games/dessin.js`) : mot en cases (`cases`), la réponse **juste sous la feuille** (clavier ouvert : les deux restent
+  en vue), joueurs en petites têtes (`rangJoueurs` : crayon, vert = trouvé, gain à la fin du tour ; l'ordre ne change qu'entre deux tours), propositions en
+  bulles gardées (`bulles`). Fin du tour : le mot est collé sur la feuille, **le dessin reste visible** (plus de voile sombre). Un personnage retiré de la page
+  s'arrête : `vedette()` en refait un à chaque tour.
+- **Téléphone dessiné** : l'envoi glisse dans une **enveloppe** (`.tel-env`, `.got` = refermée), la chaîne se lit **comme une conversation** (`.tel-step.droite` une
+  fois sur deux). Télé : tout le monde debout, tampon « Fini ! » (`suspects`) ; **`sansScore: true`** (module sans points) = pas de classement à la télé
+  (`.tv.sans-score`).
 - `barreTemps(g)` : la barre du temps, `set(fin, durée)`.
 - Tests : `online/partie.test.cjs` ; `tests/lib/lisible.cjs` (`defauts` : contraste et débordement, partagé avec `avant-partie`).
 
@@ -2061,9 +2068,9 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   chacun pour sa manche part en **message privé** (`api.sendTo` → `onMessage` : `{ t: 'tel', gid, round, kind, defi, input }`),
   jamais dans la vue. Les dessins sont des **journaux de traits** (`canvas.js`, vérifiés par `validLog`, au plus 40 000 nombres),
   plus des images : chez celui qui devine, à la révélation et à la télé, ils **se retracent** (`replayInto`).
-- Attente : pastilles des joueurs (vertes quand ils ont fini), « Plus que Bob… », « Part chez … », son dessin rappelé.
-  À l'envoi, la phrase ou le dessin **glisse en arc jusqu'à la pastille du joueur qui le reçoit** (`glide`, copie posée dans
-  `document.body`, classe `.tel-ghost`, Web Animations ; la pastille sursaute à l'arrivée, `.got`) ; rien en animations
+- Attente : têtes des joueurs (vertes quand ils ont fini), « Plus que Bob… », son dessin rappelé, **jamais chez qui il part**.
+  À l'envoi, la phrase ou le dessin **glisse en arc dans une enveloppe** (`glide`, copie posée dans
+  `document.body`, classe `.tel-ghost`, Web Animations ; l'enveloppe se referme à l'arrivée, `.got`) ; rien en animations
   réduites. Pas d'écran d'attente (dernier à envoyer chez l'hôte) = pas de glissade.
 - **Idées par thèmes** (`js/data/telephone.js` : `THEMES` = 8 thèmes d'environ 40 phrases, `ideasOf(thème)`, export par
   défaut = toutes) : réglage `theme` (`'all'` = tout mélanger), choisi par le chef au lancement (`choose` : fenêtre

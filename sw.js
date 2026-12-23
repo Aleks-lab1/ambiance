@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '69e05679ba';
+const VERSION = 'fcd892a46c';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-36f89d7025';
@@ -10,10 +10,10 @@ const GRAND_CACHE = 'ambiance-grand-3678383645';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
   "./": "504c3e63d3234798",
-  "./css/jeux.css": "1fa581a938ab278b",
+  "./css/jeux.css": "46a3721f1fc6ff31",
   "./css/radeau.css": "9ff8bdfc62d6ded8",
   "./css/style.css": "f0d177e59be29c52",
-  "./css/tele.css": "745361c01c70a8bc",
+  "./css/tele.css": "d20d64bf4fe9a651",
   "./fonts/OFL.txt": "9bbd4f5f107895d5",
   "./fonts/fredoka-600.woff2": "b62f2898de150f01",
   "./fonts/fredoka-700.woff2": "ee61b48acab42fcf",
@@ -92,7 +92,7 @@ const ASSETS = {
   "./js/games/conquete.js": "617799d939fa4ff4",
   "./js/games/couleurs.js": "649c2989fe0cff01",
   "./js/games/debats.js": "cece518d7fe17a97",
-  "./js/games/dessin.js": "e91ee0d7c8178df4",
+  "./js/games/dessin.js": "145b04611e6a04ef",
   "./js/games/diep.js": "4032e34171d22675",
   "./js/games/doigt.js": "53aa20717d2a5b71",
   "./js/games/duel.js": "02a31ed7a56613ad",
@@ -129,7 +129,7 @@ const ASSETS = {
   "./js/online/catalogue.js": "2bc2e459fec94d94",
   "./js/online/conquete.js": "d450dc9c9162918e",
   "./js/online/course.js": "6278cc56299721b4",
-  "./js/online/dessin.js": "4c312c7c2cffed13",
+  "./js/online/dessin.js": "9328496525ecb336",
   "./js/online/diep.js": "67f44d25cd058326",
   "./js/online/effets-annonce.js": "8b87c76f5edce208",
   "./js/online/equipes.js": "2db8fb614d8274cf",
@@ -161,11 +161,11 @@ const ASSETS = {
   "./js/online/soiree.js": "4b158b97ef6495e2",
   "./js/online/souris.js": "96e9ad5a53abbe3c",
   "./js/online/tele-qualite.js": "5f66d650f813856c",
-  "./js/online/telephone.js": "e6b65841117932de",
+  "./js/online/telephone.js": "85d4fe5143ec9980",
   "./js/online/titres.js": "2087975fe8894d33",
   "./js/online/tour.js": "813821d4775c0b99",
   "./js/online/turn.js": "494050c75afdd455",
-  "./js/online/tv.js": "042994b116adbaf4",
+  "./js/online/tv.js": "ca41bda397d948b9",
   "./js/online/unisson.js": "d052c95a0ae9d30e",
   "./js/online/vote.js": "087e1a934c7a145c",
   "./js/partie.js": "ee9ccfabc21e59b6",

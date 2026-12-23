@@ -197,7 +197,7 @@ const GAMES = [
   // Téléphone dessiné : la manche en cours (défi en grand), puis la révélation étape par étape (dessin retracé),
   // les réactions qui s'envolent, la fin. Partie complète sur les téléphones dans online/telephone.test.cjs.
   ['/js/online/telephone.js', 'default', { defis: 'toujours' }, 3, async (t, see) => {
-    await see('écrire', /Manche 1 \/ 3.*Chacun écrit une phrase/, '.tel-tv-play .tv-who');
+    await see('écrire', /Manche 1 \/ 3.*Chacun écrit une phrase/, '.tel-tv-play .sus-j');
     const order = await S(t, 'order');
     for (const p of order) await t.act(p, { type: 'submit', round: 0, content: 'Un chat qui fait du ski' });
     await see('dessin + défi', /Tout le monde dessine.*Défi/i, '.tel-tv-defi .tel-defi.big');
