@@ -10,6 +10,7 @@ const quitter = async (p) => { await p.getByRole('button', { name: 'Retour' }).f
 run(async () => {
   const { browser, phone, errors } = await relayWorld();
   const chef = await phone(), bob = await phone(), dan = await phone();
+  await chef.addInitScript(() => { window.__sansReleve = true; }); // ici le salon se ferme quand le chef quitte (sinon : relay/releve-quitter)
   await chef.goto(URL + '#/online');
   await chef.getByPlaceholder('Ton prénom').fill('Alice');
   await chef.getByRole('button', { name: 'Créer le salon' }).click();
