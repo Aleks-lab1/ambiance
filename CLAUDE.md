@@ -1783,13 +1783,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   de classe (sinon la partie reprend au salon). Ce qui vit hors de l'état (dictionnaire, pioche `questionSource` dans une WeakMap)
   se recrée dans un crochet **`restore(room, s, api)`** du module (exemples : `race.js`, `bonmot.js`, Mot mystère, Pendu).
   Le dictionnaire peut être encore en chargement juste après la reprise : protéger chaque `dico.…` (`if (!dico)`).
-<<<<<<< HEAD
-  `online/reprise-jeux.test.cjs` recharge chacun des 58 jeux et compare la vue de chaque joueur.
-- Côté joueur : attente de l'hôte jusqu'à `CONFIG.hostWait` (15 min) ; après 2 échecs en direct, il passe au relais (un hôte
-=======
   `online/reprise-jeux.test.cjs` recharge chacun des 59 jeux et compare la vue de chaque joueur.
-- Côté joueur : attente de l'hôte jusqu'à `CONFIG.hostWait` (5 min) ; après 2 échecs en direct, il passe au relais (un hôte
->>>>>>> origin/main
+- Côté joueur : attente de l'hôte jusqu'à `CONFIG.hostWait` (15 min) ; après 2 échecs en direct, il passe au relais (un hôte
   qui reprend n'a parfois que le relais). L'hôte prévient en partant (`{ t: 'away', gone }` → « Alice a quitté l'appli un instant… »).
 - Place du joueur (`seat` : code + pid) : il revient avec le même identifiant (bandeau « Revenir dans la partie »). L'hôte rend
   aussi sa place à un nouveau venu qui porte **le même prénom qu'un joueur déconnecté** (autre navigateur) : `welcome` contient
