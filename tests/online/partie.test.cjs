@@ -269,6 +269,70 @@ async function equipesLocal(id) {
 }
 
 /** Le Bon Mot : la bombe est au-dessus de celui qui joue et saute chez le suivant. */
+/** Jeux de vote : on touche son camp, une note ou quelqu'un ; au résultat, chacun est dans son camp. */
+const VOTES = { voteTP: [0, 1, 0, 0, 1], voteOp: [1, 0, 0, 1, 1], voteJamais: [0, 0, 1, 1, 0], voteDix: [8, 4, 6, 8, 8], voteQui: ['B', 'C', 'B', 'B', 'C'] };
+async function votes(ex) {
+  const t = await mp('/js/online/vote.js', ex, {}, 5), A = t.at('A'), v = VOTES[ex], duel = !['voteDix', 'voteQui'].includes(ex);
+  await seul(t); await lisible(t, `${ex}, le vote`);
+  const cible = duel ? '.camp[data-c="' + v[0] + '"]' : ex === 'voteDix' ? '.vt-n:nth-child(9)' : '.sus-j[data-pid="B"]';
+  check(await enVue(t, '#v-A ' + cible), `${ex} : le bouton se touche`);
+  await t.page.evaluate((c) => { document.querySelector('#v-A ' + c).dataset.garde = '1'; }, cible);
+  await A.locator(cible).click(); await W(700);
+  check((await S(t)).votes.A === v[0] && await A.locator(cible).getAttribute('aria-pressed') === 'true', `${ex} : mon vote part et se voit`);
+  if (duel) check(await A.locator(`${cible} .camp-j[data-pid="A"]`).count() === 1, `${ex} : mon personnage va dans mon camp`);
+  await act(t, 'B', { type: 'vote', v: v[1] }); await W(200);
+  check(await A.locator(cible + '[data-garde]').count() === 1 && /2\/5 ont voté/.test(await t.txt('A')) && !(await A.locator('.camp-j[data-pid="B"]').count()), `${ex} : le vote d'un autre ne refait rien et reste secret`);
+  await lisible(t, `${ex}, après mon vote`);
+  for (const [i, p] of ['C', 'D', 'E'].entries()) await act(t, p, { type: 'vote', v: v[i + 2] });
+  await W(1300); await lisible(t, `${ex}, le résultat`);
+  if (duel) {
+    const ok = await A.locator('.camp').evaluateAll((l, vv) => l.every((c, i) => [...c.querySelectorAll('.camp-j')].map((e) => e.dataset.pid).join('') === 'ABCDE'.split('').filter((p, k) => vv[k] === i).join('')), v);
+    check(ok && await A.locator('.camp-j [data-dort]').count() >= 0 && await A.locator('.camp .sus-tampon:not(:empty)').count() === 1, `${ex} : chacun est dans son camp, un seul camp tamponné`);
+  } else if (ex === 'voteDix') check(await A.locator('.regle-gens > span:nth-child(9) .regle-j').count() === 3 && /6,8/.test(await A.locator('.vt-moy').innerText()), 'dix : chacun sur sa note, la moyenne');
+  else check(/3 voix/.test(await A.locator('.sus-j.sorti[data-pid="B"]').innerText()) && /désigné par Bob, Emma/.test(await A.locator('.vt-par').innerText()), 'qui : les voix et qui a désigné qui');
+  check(await enVue(t, '#v-A .host-dock .btn-primary') && !(await A.locator('.jn-rang').isVisible()), `${ex} : « Question suivante » en vue`);
+  await A.locator('.host-dock .btn-primary').click(); await W(500);
+  check((await S(t)).n === 2 && !(await A.locator('.camp-j, .regle, .sus-j.sorti, .vt-dit').count()) && !(await A.locator('.on, .vise').count()) && await A.locator('.jn-rang').isVisible(), `${ex} : question suivante, tout repart à zéro`);
+  await sansErreur(t, ex);
+}
+
+async function votesTele() {
+  const tv = await tvSim();
+  const cadre = () => tv.page.evaluate(() => { const z = document.querySelector('.vt-tv').getBoundingClientRect(); return [...document.querySelectorAll('.camp-j, .camp-t, .regle-j, .vt-scene .sus-nom, .vt-dit, .vt-moy')].every((e) => { const r = e.getBoundingClientRect(), p = (e.closest('.camp, .regle, .sus') || document.querySelector('.vt-tv')).getBoundingClientRect(); return r.top >= p.top - 2 && r.bottom <= p.bottom + 2 && r.bottom <= z.bottom + 2 && r.right <= innerWidth; }); });
+  for (const n of [4, 6]) for (const ex of Object.keys(VOTES)) {
+    await tv.load('/js/online/vote.js', ex, {}, n); await W(300);
+    await tv.act('A', { type: 'vote', v: VOTES[ex][0] }); await W(900);
+    check(await tv.fits() && await cadre() && !(await tv.page.locator('.camp-j, .regle-j, .sus-j.vise').count()) && !(await tv.page.locator('.tv-main > .tv-side').isVisible()), `${ex}, télé, ${n} joueurs : on ne voit pas qui vote quoi`);
+    for (const p of 'BCDEF'.slice(0, n - 1)) await tv.act(p, { type: 'vote', v: VOTES[ex][0] });
+    await W(1500);
+    check(await tv.fits() && await cadre(), `${ex}, télé, ${n} joueurs : même tous du même côté, tout tient`);
+  }
+  // Les textes les plus longs.
+  for (const [ex, q] of [['voteTP', ['Faire un très long voyage avec un bandeau sur les yeux sans savoir qui est assis à côté de toi (personne de la pièce comprise)', 'Regarder les autres partir sans avoir le droit de bouger']], ['voteDix', 'est littéralement un pigeon… mais un pigeon voyageur qui t\'apporte des croissants chaque matin'], ['voteQui', 'coucher avec un(e) inconnu(e) rencontré(e) le soir même']]) {
+    await tv.load('/js/online/vote.js', ex, {}, 6); await tv.get((it) => { window.__tv.s.q = { ...window.__tv.s.q, it }; window.__tv.s.n++; }, q);
+    for (const [i, p] of [...'ABCDEF'].entries()) await tv.act(p, { type: 'vote', v: VOTES[ex][i % 5] });
+    await W(1500); check(await tv.fits() && await cadre(), `${ex}, télé : le texte le plus long tient`);
+  }
+  check(!tv.errors.length && !(await tv.state()).log.length, 'votes à la télé : aucune erreur', [tv.errors, (await tv.state()).log]);
+  await tv.browser.close();
+}
+
+async function cartesLocal() {
+  const o = await open('#/tupreferes', { viewport: { width: 320, height: 568 } }), page = o.page;
+  await page.evaluate(() => localStorage.setItem('ambiance:players', JSON.stringify(['Alice', 'Bob'])));
+  for (const id of ['tupreferes', 'jamais', 'dix', 'qui', 'opinions', 'etsi', 'cap', 'unisson', 'deuxverites']) {
+    await page.goto('http://app.test/#/' + id); await page.reload(); await page.locator('.ap-pied .btn').first().click(); await W(600);
+    const d = await page.evaluate(defauts, ['.jn', CORAIL]); check(!d.length, `${id}, un seul téléphone : tout se lit`, d);
+    const chevauche = () => page.evaluate(() => { const l = [...document.querySelectorAll('.card-stack .qcard:last-child > *')].map((e) => e.getBoundingClientRect()); return l.some((a, i) => l.some((b, j) => j > i && a.bottom > b.top + 3 && b.bottom > a.top + 3)); });
+    check(!(await chevauche()), `${id} : rien ne se chevauche sur la carte`);
+    const c1 = await page.locator('.card-stack .qcard').innerText();
+    await page.locator('.card-stack .qcard').click({ position: { x: 20, y: 200 } }); await W(600);
+    check(await page.locator('.card-stack .qcard').count() === 1 && await page.locator('.card-stack .qcard').innerText() !== c1 && !(await chevauche()), `${id} : on touche la carte, la suivante arrive`);
+  }
+  check(!o.errors.length, 'cartes : aucune erreur', o.errors);
+  await o.browser.close();
+}
+
 async function bombe() {
   const t = await mp('/js/online/bonmot.js', 'default', { len: 1, pos: 'start', time: 15 }, 4);
   await seul(t);
@@ -407,6 +471,8 @@ run(async () => {
   await Promise.all([equipes('chapeauOnline', 'Time\'s Up'), equipesLocal('chapeau')]);
   await equipes('eqMI', 'Taboo sans parler', { silent: true });
   await equipes('eqMime', 'Mime');
+  await Promise.all([votes('voteTP'), votes('voteDix'), votesTele(), cartesLocal()]);
+  await Promise.all([votes('voteOp'), votes('voteJamais'), votes('voteQui')]);
 
   console.log('Sur un seul téléphone');
   const o = await open('#/quiz', { viewport: { width: 320, height: 568 } }), page = o.page;

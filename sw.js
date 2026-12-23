@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '614c26a399';
+const VERSION = '95762cc697';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-417cf209da';
@@ -10,10 +10,10 @@ const GRAND_CACHE = 'ambiance-grand-d159d52e58';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
   "./": "0e17fcf959366a42",
-  "./css/jeux.css": "10b62abe9512ce98",
+  "./css/jeux.css": "ff9177780f227446",
   "./css/radeau.css": "9ff8bdfc62d6ded8",
   "./css/style.css": "f0d177e59be29c52",
-  "./css/tele.css": "d34caeefe3865182",
+  "./css/tele.css": "93f90f47600b2cc4",
   "./fonts/OFL.txt": "9bbd4f5f107895d5",
   "./fonts/fredoka-600.woff2": "b62f2898de150f01",
   "./fonts/fredoka-700.woff2": "ee61b48acab42fcf",
@@ -87,7 +87,7 @@ const ASSETS = {
   "./js/games/action.js": "e9b92fe8839c001b",
   "./js/games/bonmot.js": "b2b2514e640fea5a",
   "./js/games/bouteille.js": "00c6fc8571ddcfb2",
-  "./js/games/cartes.js": "4ab9abfcbfac0f9a",
+  "./js/games/cartes.js": "61988bdc114aa58c",
   "./js/games/chapeau.js": "5e8bc1787611a97c",
   "./js/games/cinq.js": "cb1a4c7cc38ee0a3",
   "./js/games/conquete.js": "617799d939fa4ff4",
@@ -169,7 +169,7 @@ const ASSETS = {
   "./js/online/turn.js": "494050c75afdd455",
   "./js/online/tv.js": "ca41bda397d948b9",
   "./js/online/unisson.js": "d052c95a0ae9d30e",
-  "./js/online/vote.js": "087e1a934c7a145c",
+  "./js/online/vote.js": "8553bc81ca500a09",
   "./js/partie.js": "ee9ccfabc21e59b6",
   "./js/perso-choix.js": "b942176a544d741b",
   "./js/perso-data.js": "366c7e3b377aac23",
@@ -224,6 +224,7 @@ const ASSETS = {
   "./js/titres-core.js": "d938308201c1151a",
   "./js/turn.js": "52abc678ea57a0fc",
   "./js/ui.js": "be4fa17f1e18a72a",
+  "./js/vote-vue.js": "4c5210b33a933c8f",
   "./manifest.webmanifest": "b7f9dd4cee47a6a5",
   "./vendor/peerjs.min.js": "ad5d8870d1e38991",
   "./vendor/qrcode.js": "18ae399f81182bc9"

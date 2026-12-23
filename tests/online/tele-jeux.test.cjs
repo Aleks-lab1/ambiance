@@ -11,7 +11,7 @@ const S = (t, k) => t.get((key) => window.__tv.s[key], k); // valeur de l'état 
 // [module, export, réglages, joueurs, scénario(t, see)] ; see(étape, regex attendue) vérifie l'écran.
 const GAMES = [
   ['/js/online/vote.js', 'voteTP', {}, 4, async (t, see) => {
-    await see('vote', /Tu préfères/i, '.tv-side');
+    await see('vote', /Tu préfères/i, '.camp');
     for (const [p, v] of [['A', 0], ['B', 1], ['C', 0], ['D', 0]]) await t.act(p, { type: 'vote', v });
     await see('résultats', /75 %/);
   }],
@@ -21,12 +21,12 @@ const GAMES = [
   }],
   ['/js/online/vote.js', 'voteQui', {}, 4, async (t, see) => {
     for (const [p, v] of [['A', 'B'], ['B', 'C'], ['C', 'B'], ['D', 'B']]) await t.act(p, { type: 'vote', v });
-    await see('désigné', /Bob/, '.tv-barrow.win');
+    await see('désigné', /Bob boit 3/, '.sus-j.sorti[data-pid="B"]');
   }],
   ['/js/online/vote.js', 'voteOp', {}, 3, async (t, see) => { await see('vote', /D'accord/); }],
   ['/js/online/vote.js', 'voteJamais', {}, 3, async (t, see) => {
     for (const [p, v] of [['A', 0], ['B', 1], ['C', 0]]) await t.act(p, { type: 'vote', v });
-    await see('résultats', /Alice, Chloé/);
+    await see('résultats', /2 coupables/, '.camp[data-c="0"] .camp-j[data-pid="C"]');
   }],
   ['/js/online/cartes.js', 'actionOnline', {}, 3, async (t, see) => {
     await see('choix', /Au tour de .*Action.*Vérité/);

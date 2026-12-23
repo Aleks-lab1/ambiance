@@ -18,6 +18,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/radeaux-art.js`, `js/radeaux-cache.js` | La course des radeaux : dessin vu de dessus sur un canvas (`createPiste` : toutes les colonnes à la télé, son radeau seul en grand sur le téléphone ; couleurs des équipes `EQUIPES`, `dessinerHippo`, `temps2`) ; `radeaux-cache.js` : images gardées (carreaux du paysage, petits dessins) |
 | `js/icons.js`, `js/icons-emoji.js`, `js/icons-data.js` | **Icônes de l'interface à la place des emojis** (voir « Icônes, pas d'emojis ») ; `icons-emoji.js` et `icons-data.js` sont **générés** par `scripts/gen-icons.mjs` |
 | `js/partie.js`, `js/race-vue.js` | **Intérieur des parties au style de l'accueil** : voir « Dans la partie » |
+| `js/vote-vue.js` | Jeux de vote : camps, règle de 0 à 10, note ronde : voir « Dans la partie » |
 | `js/equipes-vue.js`, `js/turn.js` | Jeux par équipes (Taboo, Mime express, Time's Up!) : morceaux partagés, et tours sur un seul téléphone : voir « Dans la partie » |
 | `js/podium.js` | **Podium de fin de partie** (spectacle, confettis, sons de fête) : voir « Podium et fête de fin de partie » |
 | `js/titres-core.js`, `js/online/titres.js` | **Résumé de fin avec titres** de Slither.io, La conquête et Diep.io : `attribuerTitres` (logique pure) et `cartesTitres` (cartes posées avec le podium) : voir « Résumé de fin avec titres » |
@@ -186,7 +187,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   bouton en vue ; ordinateur).
 
 ## Dans la partie : les jeux refaits au style de l'accueil (23 décembre 2026)
-- Étape 2, **jeu par jeu** (l'utilisateur choisit lesquels). Faits : **Quiz et Undercover**, puis **Loup-garou et Bon Mot**, puis **Pictionary et Téléphone dessiné**, puis **Time's Up! et Taboo** (ses réponses ; Mime express a suivi, même code) ; les 5 autres jeux de
+- Étape 2, **jeu par jeu** (l'utilisateur choisit lesquels). Faits : **Quiz et Undercover**, puis **Loup-garou et Bon Mot**, puis **Pictionary et Téléphone dessiné**, puis **Time's Up! et Taboo** (ses réponses ; Mime express a suivi, même code), puis **les 5 jeux de vote** (Tu préfères, Je n'ai jamais, C'est un 10 mais…, Qui de nous…, Opinions impopulaires) ; les 5 autres jeux de
   rapidité ont suivi le Quiz (même code), et **Quiz Royal**. Les autres sont encore sur le fond du thème.
 - **`js/partie.js`** : `monde(mode, ...enfants)` = `.jn[data-m]` (corail `ici`, menthe `online`, jaune `tv` ; `modeDe(room)`, à remettre dans `update`),
   `figures({ tete })` (un personnage gardé par joueur), `rangTetes()` (qui a répondu), `enveloppe()` (mot secret : **le mot n'est dans la page que pendant
@@ -218,6 +219,11 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   dedans), `coup()` (tampon « Trouvé ! » chez ceux qui ne voient pas la carte), `debout()` (personnages refaits à chaque étape), `manches()`. Vue : `sec`, `last`
   (`{ n, r }` : sort de la dernière carte, **jamais le mot**). L'adversaire de Taboo a un gros bouton rouge. Télé : une équipe de chaque côté, `sansScore`.
   Règle dite à celui qui fait deviner = `rule`, aux autres = `suivre` (`ROUNDS` de `js/games/chapeau.js`).
+- **Jeux de vote** (`js/vote-vue.js` : morceaux partagés ; `js/online/vote.js` ; cartes sur un seul téléphone `js/games/cartes.js`) : `camps()` (deux camps de couleur :
+  on touche le sien, son personnage y va ; au résultat tout le monde tombe dans son camp, tampon « 1 gorgée » sur celui qui boit), `regle()` (C'est un 10 mais : les
+  têtes posées sur leur note de 0 à 10, flèche = moyenne), `suspects()` (Qui de nous), `bilan` (résultat calculé une fois pour le téléphone et la télé). Télé : jamais qui
+  vote quoi avant le résultat ; `sansScore`. Les camps sont refaits à chaque question (`cle`), jamais entre deux. **`cardGame` sert aussi à Et si, Cap, Unisson et
+  Deux vérités sur un seul téléphone** : ils ont donc déjà la carte blanche là, mais pas encore en ligne. Phrases sans accord au masculin / féminin sur un prénom.
 - `barreTemps(g)` : la barre du temps, `set(fin, durée)`.
 - **Piège** : avant de créer une classe CSS au nom courant (`.pile`, `.mot`…), vérifier qu'elle n'existe pas déjà ailleurs (`git grep`) : elles servaient aux fenêtres et à l'enveloppe.
 - Tests : `online/partie.test.cjs` ; `tests/lib/lisible.cjs` (`defauts` : contraste et débordement, partagé avec `avant-partie`).

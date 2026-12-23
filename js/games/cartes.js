@@ -6,10 +6,11 @@ import { isSilent, SILENT_ADAPTED } from '../silent.js';
 import { LEVELS } from '../data/levels.js';
 import { playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
+import { monde, figures, persoLocal } from '../partie.js';
+import { niveau, noteRonde } from '../vote-vue.js';
 
 export { LEVELS };
 
-const HOTPP_STYLE = { '--g1': '#b0123f', '--g2': '#1c0614' };
 const PERSO = { id: 'perso', name: 'Mes cartes', emoji: '✍️', desc: 'Tes cartes personnalisées.' };
 
 export function cardGame(cfg) {
@@ -80,7 +81,7 @@ export function cardGame(cfg) {
         const hist = [];
         let idx = -1;
         const stack = h('div', { class: 'card-stack' });
-        const hint = h('p', { class: 'tap-hint' }, '👆 Touche la carte pour passer à la suivante');
+        const hint = h('p', { class: 'tap-hint' }, '👆 Touche la carte pour la suite');
         const prevBtn = h('button', { class: 'btn btn-ghost btn-sm', 'aria-label': 'Carte précédente', disabled: true, onclick: () => prev() }, '↩️ Précédente');
         const area = h('div', { class: 'play-area' }, stack, h('div', { class: 'card-foot' }, prevBtn, hint));
         let current = null;
@@ -91,12 +92,10 @@ export function cardGame(cfg) {
           const kicker = typeof cfg.kicker === 'function' ? cfg.kicker(it) : cfg.kicker;
           const card = h('div', {
             class: 'qcard in-' + dir, role: 'button', tabindex: '0', 'aria-label': 'Carte suivante',
-            style: level.extreme ? HOTPP_STYLE : (cfg.cardStyle ? cfg.cardStyle(level, it) : null),
           },
-            h('span', { class: 'badge lvl' }, `${level.emoji} ${level.name}`),
-            h('span', { class: 'count' }, `#${idx + 1}`),
-            entry.player ? h('div', { class: 'who' }, `🎯 ${entry.player}`) : null,
-            kicker ? h('div', { class: 'kicker' }, kicker) : null,
+            kicker ? h('div', { class: 'jn-theme' }, kicker) : null,
+            niveau(level, idx + 1),
+            entry.player ? h('div', { class: 'who' }, figures({ tete: true }).fig({ pid: 'j', perso: persoLocal(players.indexOf(entry.player)) }), h('span', null, `À toi, ${entry.player} !`)) : null,
             cfg.render(it, { level }),
             cfg.footer ? h('div', { class: 'foot' }, cfg.footer(it, { level })) : null,
           );
@@ -130,7 +129,7 @@ export function cardGame(cfg) {
             onBack: setup,
             right: h('button', { class: 'icon-btn', 'aria-label': 'Niveaux', onclick: setup }, '🎚️'),
           }),
-          area);
+          monde('ici', area));
         next();
       }
 
@@ -153,7 +152,7 @@ export const tupreferes = cardGame({
     const parts = s.split(/\s*\/\s*|\s+ou\s+/i).filter(Boolean);
     return parts.length >= 2 ? [parts[0], parts.slice(1).join(' / ')] : null;
   },
-  render: (it) => h('div', { class: 'tp' }, h('div', { class: 'tp-opt' }, it[0]), h('div', { class: 'tp-or' }, 'OU'), h('div', { class: 'tp-opt' }, it[1])),
+  render: (it) => h('div', { class: 'tp' }, h('div', { class: 'tp-opt', style: { '--l': it[0].length } }, it[0]), h('div', { class: 'tp-or' }, 'ou'), h('div', { class: 'tp-opt', style: { '--l': it[1].length } }, it[1])),
   footer: () => `Votez tous en même temps ! La minorité ${drinks(1)}.`,
 });
 
@@ -177,8 +176,7 @@ export const dix = cardGame({
   online: 'vote-dix',
   // Une carte est soit un texte (« C'est un 10 mais… » + défaut),
   // soit { n, t } (« C'est un 4 mais… » + qualité qui peut faire remonter la note).
-  kicker: (it) => `C'est un ${typeof it === 'object' ? it.n : 10} mais…`,
-  cardStyle: (level, it) => (typeof it === 'object' ? { '--g1': '#11998e', '--g2': '#2ec5ff' } : null),
+  kicker: (it) => [h('span', null, 'C\'est un'), noteRonde(typeof it === 'object' ? it.n : 10), h('span', null, 'mais…')],
   customHelp: 'Une carte par ligne. « C\'est un 10 mais ronfle » pour un défaut, ou « C\'est un 3 mais a un jet privé » pour une qualité qui fait remonter la note.',
   customHint: 'ronfle comme un tracteur\nC\'est un 3 mais a un jet privé',
   parseCustom: (s) => {
@@ -196,15 +194,15 @@ export const qui = cardGame({
   levels: LEVELS.qui,
   data: () => import('../data/qui.js'),
   online: 'vote-qui',
-  kicker: 'Qui de nous est le plus susceptible de…',
+  kicker: 'Qui de nous…',
   customHelp: 'Une carte par ligne. Exemple : finir en prison',
   customHint: 'finir en prison',
   parseCustom: (s) => s.replace(/^qui (de nous )?(est le plus susceptible de|pourrait)\s*/i, ''),
   render: (it) => {
-    const big = h('div', { class: 'big' }, it);
+    const big = h('div', { class: 'big' }, h('small', null, 'est le plus susceptible de'), it);
     const out = h('div', { class: 'foot' });
     const btn = h('button', {
-      class: 'btn btn-soft', style: { alignSelf: 'center', background: 'rgba(0,0,0,.25)' },
+      class: 'btn btn-primary',
       onclick: () => {
         btn.disabled = true;
         let n = 3;
@@ -291,7 +289,7 @@ export const unisson = cardGame({
     const big = h('div', { class: 'big' }, it);
     const out = h('div', { class: 'foot' });
     const btn = h('button', {
-      class: 'btn btn-soft', style: { alignSelf: 'center', background: 'rgba(0,0,0,.25)' },
+      class: 'btn btn-primary',
       onclick: () => {
         btn.disabled = true;
         let n = 3;
