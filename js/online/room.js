@@ -2,7 +2,7 @@
 // Architecture : l'hôte garde l'état complet du jeu. Les clients envoient des
 // actions ; l'hôte les applique puis diffuse à chacun SA vue de l'état
 // (filtrée : par ex. le mot à dessiner n'est envoyé qu'au dessinateur).
-import { h, toast, modal, confirmBox, uid, chip, setText, copyView } from '../ui.js';
+import { h, toast, modal, confirmBox, uid, chip, setText, copyView, shuffle } from '../ui.js';
 import { getName, setName, get, set } from '../store.js';
 import { CONFIG } from '../config.js';
 import { cat, loadGames, onlineGame, localIdOf } from './catalogue.js';
@@ -13,8 +13,8 @@ import {
 import { vitre, couleursCarte } from '../carte-jeu.js';
 import { IC } from '../accueil-scenes.js';
 import { playersRange, matchSearch } from '../finder.js';
-import { RelayHub, relayConnect, relayCool } from './relay.js';
-import { envoyerDirect, assembleur } from './frag.js';
+import { RelayHub, relayConnect, relayCool, sonderHote } from './relay.js';
+import { envoyerDirect, assembleur, decouper } from './frag.js';
 import { serveursIce, turnWarm, cheminReel } from './turn.js';
 import { creerMesurePing, mesureValable, pingPlusLent, niveauPing, texteMs } from './ping.js';
 import { pack, unpack, shiftTimes, saveHost, loadHost, clearHost, saveSeat, loadSeat, clearSeat, resumeText, setHosting, hebergeEncore } from './save.js';
@@ -88,6 +88,16 @@ function drawQr(el, url) {
   }).catch(() => el.remove());
 }
 
+/** Appelle fn quand le téléphone change de réseau (Wi-Fi ↔ 4G ; navigateurs qui le disent). Renvoie de quoi arrêter. */
+function surChangementReseau(fn) {
+  const c = typeof navigator !== 'undefined' && navigator.connection;
+  if (!c || !c.addEventListener) return () => {};
+  let type = c.type;
+  const h = () => { if (c.type !== type) { type = c.type; if (type !== 'none') fn(); } }; // « change » arrive aussi quand le débit bouge
+  c.addEventListener('change', h);
+  return () => c.removeEventListener('change', h);
+}
+
 function openPeer(Peer, id) {
   return new Promise((resolve, reject) => {
     const peer = id ? new Peer(id, peerOptions()) : new Peer(peerOptions());
@@ -143,11 +153,31 @@ function errText(e) {
 let surSalon = null;
 export function brancherSalon(fn) { surSalon = fn; }
 
+// Patience avec une connexion muette (23 décembre 2026 : « on peut la perdre trop facilement »).
+const PATIENCE = {
+  doute: 7000,      // joueur : l'hôte ne répond plus au « ping » depuis ce temps → une liaison de secours s'ouvre à côté, sans rien couper
+  muet: 20000,      // joueur : toujours rien → liaison comptée comme perdue
+  hote: 25000,      // hôte : joueur muet depuis ce temps → sa connexion est fermée (il peut revenir)
+  retour: 20000,    // hôte : temps laissé pour revenir avant « … s'est déconnecté »
+  bandeau: 3000,    // joueur : une coupure réparée plus vite que ça ne s'affiche pas
+  attente: 6000,    // joueur : ce qu'il touche pendant une coupure part au retour de la liaison, si elle revient dans ce délai
+};
+
+// Relève de l'hôte (23 décembre 2026) : l'hôte envoie en continu une copie de la partie à 2 joueurs tirés au hasard ; s'il
+// disparaît, le premier fait tourner la partie à sa place (même code, mêmes scores). Pas dans un salon créé par la télé.
+const RELEVE = {
+  ferme: 6000,      // l'hôte a fermé (ou rechargé) la page
+  sorti: 8000,      // il a quitté l'appli un moment et ne répond plus
+  muet: 25000,      // plus de nouvelles sans prévenir (batterie, appli tuée, plus de réseau)
+  suivant: 8000,    // en plus, pour le 2e remplaçant (si le 1er n'est plus là non plus)
+  gros: 150000,     // copie plus longue que ça : pas envoyée en continu par le relais public, seulement quand l'hôte sort
+};
+
 class Host {
   // saved : partie enregistrée dans le téléphone (save.js) à reprendre, ou rien pour une nouvelle partie.
   // tvHost : cet appareil est la télé du TV Mode. Il fait tourner la partie mais n'est pas un joueur : le chef
   // (room.host, qui choisit les jeux et a les boutons « hôte » des jeux) est le premier téléphone arrivé.
-  constructor(peer, code, me, deliver, saved, { tvHost = false } = {}) {
+  constructor(peer, code, me, deliver, saved, { tvHost = false, releve = false, onDepose = null } = {}) {
     this.peer = null;
     this.code = code;
     this.me = me;
@@ -164,22 +194,27 @@ class Host {
     this.gs = null;
     this.leaving = new Map(); // pid -> minuteur : joueur dont la connexion vient de tomber, pas encore compté comme parti
     this.wokeUntil = 0;
-    if (saved) this.restore(saved);
+    this.remplacants = []; // pid des joueurs qui ont une copie de la partie
+    if (saved) this.restore(saved, releve);
+    if (!this.room.mandat) { this.room.mandat = 1; this.room.cle = uid() + uid() + uid(); }
     this.iv = setInterval(() => this.tick(), 250);
     this.hb = setInterval(() => this.heartbeat(), 4000);
     if (peer) this.attachPeer(peer);
     // Les joueurs dont la connexion directe échoue arrivent par le relais.
-    this.hub = new RelayHub(code, (conn) => this.attach(conn), (back) => this.resend(back));
+    this.hub = new RelayHub(code, (conn) => this.attach(conn), (back) => this.resend(back),
+      this.tvHost ? null : { n: this.room.mandat, cle: this.room.cle, onDepose: (n) => { if (!this.dead && onDepose) onDepose(n); } });
     // La partie est enregistrée dans le téléphone : si l'appli est fermée (téléphone verrouillé, appli
     // tuée, page rechargée…), l'hôte la reprend au même point. Enregistrement immédiat quand on quitte l'écran.
     // Les joueurs sont prévenus tout de suite (« Alice a quitté l'appli un instant… »).
     this.onHide = () => {
       if (this.dead) return;
-      if (document.visibilityState === 'hidden') { this.saveNow(); this.away(false); } else { this.recheck(); this.broadcast(); }
+      this.cacheA = document.visibilityState === 'hidden' ? Date.now() : 0;
+      if (this.cacheA) { this.saveNow(true); this.away(false); } else { this.recheck(); this.broadcast(); }
     };
     this.onOnline = () => { if (!this.dead) this.recheck(); };
     window.addEventListener('online', this.onOnline);
-    this.onPageHide = () => { if (this.dead) return; this.saveNow(); this.away(true); };
+    this.finReseau = surChangementReseau(this.onOnline); // Wi-Fi → 4G : souvent sans événement « online »
+    this.onPageHide = () => { if (this.dead) return; this.saveNow(true); this.away(true); };
     document.addEventListener('visibilitychange', this.onHide);
     window.addEventListener('pagehide', this.onPageHide);
     this.saveNow();
@@ -209,8 +244,10 @@ class Host {
   }
 
   /** Reprend une partie enregistrée : joueurs, scores, jeu en cours (minuteurs décalés de la durée de la coupure). */
-  restore(saved) {
+  restore(saved, releve) {
     const r = unpack(saved.room);
+    const ancien = r.host;
+    if (releve) r.mandat = (r.mandat || 1) + 1;
     r.code = this.code;
     if (this.self) r.host = this.self; // en TV Mode, le chef reste celui d'avant
     r.votes = r.votes || {};
@@ -218,6 +255,7 @@ class Host {
     this.room = r;
     // Les joueurs qui étaient là ont un moment pour revenir avant d'être comptés comme partis.
     this.graceUntil = Date.now() + (CONFIG.rejoinGrace || 45000);
+    if (releve && ancien !== this.self) this.laterGone(ancien, saved.quitte ? 500 : PATIENCE.retour); // l'ancien hôte : comme tout joueur qui sort
     const mod = r.game && onlineGame(r.game.type);
     this.resumedGame = false;
     if (mod && saved.game && saved.game.gs) {
@@ -233,7 +271,7 @@ class Host {
   }
 
   /** gone : la page se ferme (rechargement, appli tuée) ; sinon l'appli passe juste en arrière-plan. */
-  away(gone) { for (const c of [...this.conns.values(), ...this.tvs.values()]) this.safeSend(c, { t: 'away', gone }); }
+  away(gone) { for (const c of [...this.conns.values(), ...this.tvs.values()]) { if (gone && c.partir) c.partir(); else this.safeSend(c, { t: 'away', gone }); } }
 
   scheduleSave() {
     if (this.saveT || this.dead) return;
@@ -243,7 +281,52 @@ class Host {
     this.saveT = setTimeout(() => { this.saveT = null; this.saveNow(); }, delai);
   }
 
-  saveNow() {
+  /**
+   * Copie de la partie chez 2 joueurs au hasard (gardés tant qu'ils sont là). `vite` : l'hôte est en train de sortir.
+   * Jeux en temps réel (copie lourde) : les joueurs en direct d'abord.
+   */
+  copier(d, vite) {
+    if (this.tvHost || this.dead || window.__sansReleve) return;
+    const now = Date.now();
+    const la = (pid) => { const c = this.conns.get(pid); return !!(c && c._suc && !c._cache && c.open && now - c._seen < 10000); };
+    const avant = this.remplacants.join();
+    this.remplacants = this.remplacants.filter(la);
+    if (this.remplacants.length < 2) {
+      const lourd = this.mod && this.mod.frame;
+      const autres = shuffle([...this.conns.keys()].filter((pid) => la(pid) && !this.remplacants.includes(pid)));
+      if (lourd) autres.sort((a, b) => (this.conns.get(a).relay ? 1 : 0) - (this.conns.get(b).relay ? 1 : 0));
+      this.remplacants.push(...autres.slice(0, 2 - this.remplacants.length));
+    }
+    if (!this.remplacants.length) return;
+    const j = JSON.stringify(d);
+    if (j === this.copieJ && avant === this.remplacants.join() && !vite) return; // rien n'a changé
+    this.copieJ = j;
+    this.remplacants.forEach((pid, rang) => {
+      const c = this.conns.get(pid);
+      if (c.relay && j.length > RELEVE.gros && !vite) return;
+      const m = { t: 'copie', rang, at: now, relais: this.hub.mqs.length > 0, ...d };
+      for (const p of decouper(m) || [m]) this.safeSend(c, p); // en morceaux aussi par le relais
+    });
+  }
+
+  /** Un joueur connecté peut-il prendre la suite tout de suite ? */
+  get relayable() { return this.remplacants.some((pid) => this.conns.get(pid)?.open) || [...this.conns.values()].some((c) => c._suc && !c._cache && c.open); }
+
+  /** L'hôte quitte exprès : il passe la main avec une copie toute fraîche. false = personne pour la prendre. */
+  transmettre() {
+    if (this.dead || this.sansSauvegarde) return false;
+    this.saveNow(true); // choisit aussi un remplaçant s'il n'y en a pas encore
+    const pid = this.remplacants.find((x) => this.conns.get(x)?.open);
+    if (!pid) return false;
+    this.sendTo(pid, { t: 'prends', quitte: true });
+    // Les autres (et le remplaçant, si sa page est cachée) : comme une page fermée, le 2e remplaçant prend le relais au besoin.
+    // Chiffré, donc après la copie (partir() la doublerait).
+    for (const c of [...this.conns.values(), ...this.tvs.values()]) this.safeSend(c, { t: 'away', gone: true });
+    this.destroy(false, true);
+    return true;
+  }
+
+  saveNow(vite = false) {
     if (this.dead || this.sansSauvegarde) return;
     clearTimeout(this.saveT); this.saveT = null;
     let game = null;
@@ -253,7 +336,9 @@ class Host {
       game = { gs, label: `${this.mod.emoji} ${this.mod.name}` };
     }
     this.lastSave = Date.now();
-    saveHost({ code: this.code, room: pack(this.room), game, n: this.room.players.length });
+    const d = { code: this.code, room: pack(this.room), game, n: this.room.players.length };
+    saveHost(d);
+    if (this.hub) this.copier(d, vite);
   }
 
   get api() {
@@ -380,6 +465,7 @@ class Host {
       // mesure (r) : l'hôte garde celle de chacun pour afficher le plus lent (aucun message de plus).
       this.safeSend(conn, Number.isFinite(m.i) ? { t: 'pong', i: m.i } : { t: 'pong' });
       this.noterPing(conn, m.r);
+      conn._cache = !!m.c;
       return;
     }
     if (m.t === 'hello') {
@@ -393,6 +479,7 @@ class Host {
         return;
       }
       conn._n = typeof m.n === 'number' ? m.n : undefined;
+      conn._suc = !!m.suc && !m.tv; // sait prendre la relève de l'hôte
       if (m.tv) { this.addTv(conn, pid); return; }
       let p = this.room.players.find((x) => x.pid === pid);
       if (!p) {
@@ -428,7 +515,7 @@ class Host {
       conn._pid = pid;
       this.conns.set(pid, conn);
       this.ensureLeader();
-      this.safeSend(conn, { t: 'welcome', pid, name: p.name });
+      this.safeSend(conn, { t: 'welcome', pid, name: p.name, mandat: this.room.mandat });
       this.broadcast();
       if (this.room.game && this.mod.onSync) this.mod.onSync(this.room, this.gs, pid, this.api);
       return;
@@ -444,7 +531,7 @@ class Host {
     conn._pid = pid;
     conn._tv = true;
     this.tvs.set(pid, conn);
-    this.safeSend(conn, { t: 'welcome', pid, tv: true });
+    this.safeSend(conn, { t: 'welcome', pid, tv: true, mandat: this.room.mandat });
     // Le dessin en cours (seulement pour les jeux qui le montrent à la télé).
     if (this.room.game && this.mod && this.mod.tvRelay && this.mod.onSync) { try { this.mod.onSync(this.room, this.gs, pid, this.api); } catch (e) { console.error(e); } }
     this.broadcast();
@@ -463,7 +550,7 @@ class Host {
     // Une connexion qui tombe revient souvent toute seule en quelques secondes (téléphone verrouillé un instant,
     // Wi-Fi qui change, hôte qui sort de veille) : le joueur n'est compté comme parti que s'il ne revient pas.
     if (conn._left) this.markGone(pid);
-    else if (!this.leaving.has(pid)) this.laterGone(pid, Math.max(12000, this.wokeUntil - Date.now()));
+    else if (!this.leaving.has(pid)) this.laterGone(pid, Math.max(PATIENCE.retour, this.wokeUntil - Date.now()));
   }
 
   laterGone(pid, wait) {
@@ -541,7 +628,7 @@ class Host {
     // et ceux qui reviennent ne pourraient plus se connecter qu'en relais.
     if (this.peer && (this.peer.disconnected || this.peer.destroyed)) this.recheck();
     for (const conn of [...this.conns.values(), ...this.tvs.values()]) {
-      if (now - conn._seen > 16000) { try { conn.close(); } catch { /* */ } this.onClose(conn); }
+      if (now - conn._seen > PATIENCE.hote) { try { conn.close(); } catch { /* */ } this.onClose(conn); }
     }
     // Après une reprise : ceux qui ne sont pas revenus à temps sont comptés comme partis.
     if (this.graceUntil && now > this.graceUntil) {
@@ -555,12 +642,12 @@ class Host {
       }
       if (changed) { this.ensureLeader(); this.broadcast(); }
     }
-    // TV Mode : un chef qui n'est plus connecté depuis 15 s (par ex. il n'est pas revenu après le rechargement
+    // TV Mode : un chef qui n'est plus connecté depuis 20 s (par ex. il n'est pas revenu après le rechargement
     // de la télé) passe la main à un joueur connecté.
     if (this.tvHost && this.room.host) {
       if (this.conns.has(this.room.host)) this.leaderGone = 0;
       else if (!this.leaderGone) this.leaderGone = now;
-      else if (now - this.leaderGone > 15000) {
+      else if (now - this.leaderGone > PATIENCE.retour) {
         const next = this.room.players.find((x) => x.on && this.conns.has(x.pid));
         if (next) {
           this.room.host = next.pid; this.leaderGone = 0;
@@ -713,10 +800,18 @@ class Host {
     this.room.game = { type, settings: s };
     this.gs = mod.init(this.room, s, this.api);
     this.broadcast();
+    this.saveNow(); // copie de la nouvelle partie chez les remplaçants
   }
 
   tick() {
     this.napCheck();
+    // Jeu en temps réel et page cachée mais pas endormie (ordinateur, autre onglet) : le jeu est figé (plus d'images), alors
+    // que nos réponses font croire que tout va bien. On passe la main soi-même.
+    if (this.cacheA && this.remplacants.length && this.mod && this.mod.frame && Date.now() - this.cacheA > RELEVE.sorti) {
+      this.cacheA = Date.now(); // redit dans 8 s si besoin
+      this.saveNow(true);
+      this.sendTo(this.remplacants[0], { t: 'prends' });
+    }
     if (this.room.game && this.mod && this.mod.tick) {
       try { if (this.mod.tick(this.room, this.gs, this.api)) this.broadcast(); } catch (e) { console.error(e); }
     }
@@ -746,7 +841,7 @@ class Host {
   viewFor(pid) {
     const r = this.room;
     return {
-      code: r.code, host: r.host, pick: r.pick, tvs: this.tvs.size, tvHost: !!r.tvHost, votes: r.votes || {}, silent: !!r.silent,
+      code: r.code, host: r.host, pick: r.pick, tvs: this.tvs.size, tvHost: !!r.tvHost, suite: this.remplacants.length > 0, votes: r.votes || {}, silent: !!r.silent,
       balade: r.game ? {} : r.balade || {}, sauts: r.sauts || {},
       players: r.players.map((p) => ({ pid: p.pid, name: p.name, score: p.score, on: p.on, perso: p.perso, oups: p.oups || 0 })),
       game: r.game ? { type: r.game.type, settings: r.game.settings, v: this.mod.view(r, this.gs, pid) } : null,
@@ -764,7 +859,7 @@ class Host {
       try { v = this.mod.tv ? this.mod.tv(r, this.gs) : { ended: !!this.gs && (this.gs.phase === 'end' || this.gs.over === true) }; } catch (e) { console.error(e); v = {}; }
     }
     return {
-      tv: true, code: r.code, host: r.host, pick: r.pick, tvs: this.tvs.size, tvHost: !!r.tvHost, votes: r.votes || {}, silent: !!r.silent,
+      tv: true, code: r.code, host: r.host, pick: r.pick, tvs: this.tvs.size, tvHost: !!r.tvHost, suite: this.remplacants.length > 0, votes: r.votes || {}, silent: !!r.silent,
       balade: r.game ? {} : r.balade || {}, sauts: r.sauts || {},
       players: r.players.map((p) => ({ pid: p.pid, name: p.name, score: p.score, on: p.on, perso: p.perso, oups: p.oups || 0 })),
       game: r.game ? { type: r.game.type, special: !!(this.mod && this.mod.tv), v } : null,
@@ -786,8 +881,9 @@ class Host {
 
   broadcast() {
     const now = Date.now();
-    for (const [pid, c] of this.conns) this.safeSend(c, { t: 'state', now, room: this.viewFor(pid) });
-    if (this.tvs.size) { const tv = this.viewForTv(); for (const c of this.tvs.values()) this.safeSend(c, { t: 'state', now, room: tv }); }
+    const plus = this.cacheA ? { cache: 1 } : {}; // page cachée : elle peut s'endormir d'un instant à l'autre
+    for (const [pid, c] of this.conns) this.safeSend(c, { t: 'state', now, ...plus, room: this.viewFor(pid) });
+    if (this.tvs.size) { const tv = this.viewForTv(); for (const c of this.tvs.values()) this.safeSend(c, { t: 'state', now, ...plus, room: tv }); }
     // Écran de cet appareil : la vue de son joueur, ou celle de la télé (TV Mode). Copiée comme si elle passait par le
     // réseau (copyView) : sinon elle partage les tableaux de l'état, et un écran qui compare avec la vue d'avant
     // (« un essai de plus ? ») ne voit rien changer chez l'hôte. Sauf les jeux en temps réel (frame) : leur télé lit
@@ -818,7 +914,8 @@ class Host {
   send(a) { if (this.self) this.handle(this.self, a); }
 
   // keep = garder la partie enregistrée (fermeture involontaire) ; sinon l'hôte a quitté : plus rien à reprendre.
-  destroy(keep) {
+  // cede = un autre joueur est devenu l'hôte : la partie continue sans nous, personne n'est prévenu d'une fin.
+  destroy(keep, cede = false) {
     if (keep) this.saveNow(); else if (!this.sansSauvegarde) clearHost();
     this.dead = true;
     clearInterval(this.iv);
@@ -829,8 +926,9 @@ class Host {
     document.removeEventListener('visibilitychange', this.onHide);
     window.removeEventListener('pagehide', this.onPageHide);
     window.removeEventListener('online', this.onOnline);
+    this.finReseau();
     for (const t of this.leaving.values()) clearTimeout(t);
-    for (const c of [...this.conns.values(), ...this.tvs.values()]) this.safeSend(c, { t: 'bye', reason: 'L\'hôte a fermé la partie.' });
+    for (const c of [...this.conns.values(), ...this.tvs.values()]) { if (cede) setTimeout(() => { try { c.close(); } catch { /* */ } }, 350); else this.safeSend(c, { t: 'bye', reason: 'L\'hôte a fermé la partie.' }); }
     this.hub.destroy();
     setTimeout(() => { try { this.peer && this.peer.destroy(); } catch { /* */ } }, 400);
   }
@@ -845,7 +943,14 @@ class Client {
   // 1 à 2 s : on joue tout de suite avec lui. Si la connexion directe s'ouvre ensuite (même Wi-Fi…), on passe
   // dessus sans rien couper (plus rapide). Avant : 4 s d'attente du serveur PeerJS + 8 s d'essai direct, puis
   // seulement le relais (jusqu'à 12 s et plus en 4G).
-  constructor(peer, code, me, deliver, onStatus) {
+  // mandat : numéro du dernier hôte connu (un hôte plus ancien qui se réveille est refusé) ; onReleve(copie) : à moi d'être l'hôte.
+  constructor(peer, code, me, deliver, onStatus, { mandat = 0, onReleve = null } = {}) {
+    this.mandat = mandat;
+    this.onReleve = onReleve;
+    this.copie = null;           // copie de la partie, si l'hôte m'a choisi comme remplaçant
+    this.nouvelles = Date.now(); // dernières nouvelles de l'hôte en service
+    this.depart = '';            // il a prévenu : 'sorti' (appli quittée) ou 'ferme' (page fermée)
+    this.suite = false;          // quelqu'un peut-il prendre sa relève ?
     this.peer = null;
     this.code = code;
     this.me = me;
@@ -860,15 +965,31 @@ class Client {
     this.welcomed = false;
     this.lastErr = null;
     this.pingN = 0; this.pingAt = new Map(); this.mesure = creerMesurePing(); // aller-retour jusqu'à l'hôte (ping.js)
+    this.file = []; // actions touchées pendant une coupure, envoyées au retour de la liaison
+    let vu = Date.now();
+    this.garde = setInterval(() => {
+      if (Date.now() - vu > 4000) this.nouvelles = Date.now(); // cette page dormait : le silence ne prouve rien
+      vu = Date.now();
+      this.veiller();
+    }, 1000);
     if (peer) this.setPeer(peer);
+    let dernier = Date.now();
     this.ping = setInterval(() => {
       if (this.dead) return;
+      // Ce minuteur est très en retard : c'est CETTE page qui dormait (écran verrouillé, autre appli). Le silence ne
+      // prouve rien : on vérifie la liaison au lieu de la croire perdue (avant : reconnexion à chaque déverrouillage).
+      const trou = Date.now() - dernier;
+      dernier = Date.now();
+      if (trou > 9000) { this.reveil(); return; }
       if (this.conn && this.conn.open) this.envoyerPing(this.conn);
       const quiet = Date.now() - this.lastMsg;
       // L'hôte a prévenu qu'il quittait l'appli un instant : sa page dort, elle ne répond plus. On garde la
       // connexion ouverte (elle repart souvent telle quelle à son retour) au lieu d'en ouvrir de nouvelles.
       const waitHost = this.hostAway && this.conn && this.conn.open && quiet < 75000;
-      if (this.welcomed && quiet > 15000 && !this.rt && !waitHost) this.lost();
+      if (this.welcomed && quiet > PATIENCE.muet && !this.rt && !waitHost) { this.lost(true); return; }
+      if (this.welcomed && this.conn && this.conn.open && !this.hostAway && Date.now() - this.conn._in > PATIENCE.doute) this.secourir();
+      // L'hôte est sorti et un remplaçant prend la relève : on frappe à la porte, c'est lui qui répondra.
+      if (this.hostAway && this.suite && Date.now() - this.nouvelles > RELEVE.sorti) this.secourir(true);
       // Liaison au serveur de connexion directe perdue : on la rétablit (utile pour passer en direct).
       if (this.peer && this.peer.disconnected && !this.peer.destroyed) { try { this.peer.reconnect(); } catch { /* */ } }
       // Resté sur le relais (ex. serveur PeerJS lent au départ) : on retente le direct toutes les 30 s sans rien couper.
@@ -879,11 +1000,16 @@ class Client {
     }, 4000);
     // Retour dans l'appli (téléphone déverrouillé) ou retour du réseau : on vérifie tout de suite la connexion.
     this.onVis = () => {
-      if (document.visibilityState !== 'visible' || !this.welcomed) return;
+      if (!this.welcomed) return;
+      if (document.visibilityState !== 'visible') { if (this.conn && this.conn.open) this.envoyerPing(this.conn); return; }
       if (this.lostAt) this.lostAt = Date.now();
-      this.check();
+      this.reveil();
     };
     this.onOnline = () => { if (this.welcomed) this.check(); };
+    this.finReseau = surChangementReseau(this.onOnline);
+    // Page fermée : l'hôte voit la connexion se fermer tout de suite, au lieu d'attendre qu'elle soit muette.
+    this.onPageHide = () => { if (this.conn && this.conn.open) { try { this.conn.close(); } catch { /* */ } } };
+    window.addEventListener('pagehide', this.onPageHide);
     document.addEventListener('visibilitychange', this.onVis);
     window.addEventListener('online', this.onOnline);
   }
@@ -912,7 +1038,8 @@ class Client {
     this.pingAt.set(i, performance.now());
     if (this.pingAt.size > 8) this.pingAt.delete(this.pingAt.keys().next().value);
     const r = this.mesure.ms();
-    try { conn.send(r ? { t: 'ping', i, r } : { t: 'ping', i }); } catch { /* */ }
+    const c = document.visibilityState === 'hidden' ? { c: 1 } : {}; // appli pas à l'écran : pas un bon remplaçant de l'hôte
+    try { conn.send(r ? { t: 'ping', i, r, ...c } : { t: 'ping', i, ...c }); } catch { /* */ }
   }
 
   /** Le « pong » d'un ping numéroté est revenu : aller-retour jusqu'à l'hôte (liaison en service seulement). */
@@ -927,7 +1054,43 @@ class Client {
   /** Aller-retour jusqu'à l'hôte, en ms (médiane des dernières mesures) ; 0 tant qu'on n'a pas de mesure. */
   get ms() { return this.mesure.ms(); }
 
-  /** Connexion encore vivante ? Un « ping » doit avoir une réponse en quelques secondes, sinon on se reconnecte. */
+  /** Cette page sort de veille : le silence d'avant ne compte pas, on vérifie. */
+  reveil() {
+    if (!this.welcomed) return;
+    this.lastMsg = this.nouvelles = Date.now();
+    if (this.conn) this.conn._in = Date.now();
+    this.check();
+  }
+
+  /** Je suis un remplaçant : l'hôte a-t-il disparu ? On demande d'abord sur les relais si un hôte répond encore. */
+  async veiller() {
+    const c = this.copie;
+    if (!c || this.dead || this.sonde || !this.onReleve || document.visibilityState !== 'visible' || window.__sansReleve) return;
+    const delai = (this.depart === 'ferme' ? RELEVE.ferme : this.depart === 'sorti' ? RELEVE.sorti : c.relais ? RELEVE.muet : Infinity) + c.rang * RELEVE.suivant;
+    const muet = () => !this.dead && this.copie === c && Date.now() - this.nouvelles >= delai;
+    if (!muet()) return;
+    this.sonde = true;
+    const r = await sonderHote(this.code, c.room.cle);
+    this.sonde = false;
+    if (!muet()) return;
+    if (r === 'libre') this.onReleve(c);
+    else this.nouvelles = Date.now() - delai + 5000; // on redemande dans 5 s
+  }
+
+  /** La liaison en service a-t-elle donné des nouvelles récemment ? */
+  saine() { return !!(this.conn && this.conn.open && Date.now() - this.conn._in < PATIENCE.doute); }
+
+  /**
+   * Liaison douteuse : une liaison de secours par le relais (tous les serveurs) s'ouvre À CÔTÉ, sans couper la première.
+   * La première des deux qui répond sert : une panne se répare le plus souvent sans que rien ne s'affiche.
+   */
+  secourir(absent = false) {
+    if (this.dead || this.rt || (this.hostAway && !absent)) return;
+    for (const c of this.tries) if (c._kind === 'relay') return; // déjà en cours
+    this.wire(relayConnect(this.code), 'relay', 30000);
+  }
+
+  /** Connexion encore vivante ? Un « ping » sans réponse en 2 s ouvre une liaison de secours ; toujours rien en 10 s : perdue. */
   check() {
     if (this.dead || this.rt) return;
     const conn = this.conn;
@@ -937,11 +1100,14 @@ class Client {
     this.envoyerPing(conn);
     if (conn.probe) conn.probe();
     clearTimeout(this.checkT);
+    const muette = () => !this.dead && this.conn === conn && conn._in <= sent && !this.hostAway;
     this.checkT = setTimeout(() => {
-      if (this.dead || this.conn !== conn || this.lastMsg >= sent || this.hostAway) return;
-      conn._stale = true; try { conn.close(); } catch { /* */ }
-      this.lost();
-    }, 5000);
+      if (!muette()) return;
+      if (Date.now() - sent > 6000) { this.check(); return; } // la page s'est rendormie entre-temps
+      conn._in = 0; // plus « saine » : la liaison de secours a le droit de la remplacer
+      this.secourir();
+      this.checkT = setTimeout(() => { if (muette()) this.lost(true); }, 8000);
+    }, 2000);
   }
 
   connect() {
@@ -1003,32 +1169,44 @@ class Client {
       clearTimeout(conn._t);
       if (this.dead || conn._stale) { try { conn.close(); } catch { /* */ } return; }
       // Le relais s'ouvre alors qu'une connexion directe se présente déjà (ou est en service) : inutile.
-      if (kind === 'relay' && (this.conn && !this.conn.relay && this.conn.open || [...this.tries].some((c) => c._kind === 'direct' && c._hello))) { this.giveUp(conn); return; }
+      if (kind === 'relay' && (this.saine() || [...this.tries].some((c) => c._kind === 'direct' && c._hello))) { this.giveUp(conn); return; }
       // Une connexion directe s'ouvre : les essais de relais pas encore présentés à l'hôte sont abandonnés.
       if (kind === 'direct') for (const c of [...this.tries]) if (c._kind === 'relay' && !c._hello) { this.tries.delete(c); c._stale = true; try { c.close(); } catch { /* */ } }
       conn._hello = true;
       // n : l'hôte garde toujours la connexion du « hello » le plus récent (le relais est plus lent que le direct).
       this.helloN = Math.max(this.helloN + 1, Date.now());
-      conn.send({ t: 'hello', pid: this.me.pid, name: this.me.name, n: this.helloN, ...(this.me.tv ? { tv: true } : { perso: this.me.perso }) });
+      conn._hn = this.helloN;
+      conn.send({ t: 'hello', pid: this.me.pid, name: this.me.name, n: this.helloN, ...(this.me.tv ? { tv: true } : { perso: this.me.perso, suc: 1 }) });
       // L'hôte répond tout de suite au « hello ». Sans réponse (hôte parti entre-temps, demande faite d'avance devenue
       // vieille), on n'attend pas indéfiniment sur « Connexion à la partie… ».
-      if (!this.welcomed) {
-        clearTimeout(conn._t);
-        conn._t = setTimeout(() => { if (conn !== this.conn) this.giveUp(conn, { type: kind === 'relay' ? 'relay' : 'webrtc' }); }, conn.prepare ? 6000 : 12000);
-      }
+      clearTimeout(conn._t);
+      conn._t = setTimeout(() => { if (conn !== this.conn) this.giveUp(conn, { type: kind === 'relay' ? 'relay' : 'webrtc' }); }, conn.prepare ? 6000 : 12000);
     });
     conn.on('data', (m) => {
       if (conn._stale || this.dead) return;
-      this.lastMsg = Date.now();
+      this.lastMsg = conn._in = Date.now();
       if (!m || typeof m !== 'object') return;
       if (m.t === 'frag') { m = (conn._asm || (conn._asm = assembleur())).ajouter(m); if (!m) return; } // gros message coupé (frag.js)
-      if (m.t === 'welcome') this.adopt(conn);
+      if (m.t === 'welcome') {
+        // Ancien hôte qui se réveille sans savoir qu'un autre a pris la relève : on ne retourne pas chez lui.
+        const n = Number.isInteger(m.mandat) ? m.mandat : 1;
+        if (n < this.mandat) { this.giveUp(conn, { type: 'relay' }); return; }
+        if (n > this.mandat) { this.mandat = n; this.copie = null; }
+        this.adopt(conn);
+      }
       if (conn !== this.conn) return; // pas (encore) la connexion en service
       this.hostAway = m.t === 'away';
+      this.nouvelles = Date.now();
+      if (m.t === 'away') this.depart = m.gone ? 'ferme' : 'sorti';
+      else if (m.t === 'welcome' || (m.t === 'state' && !m.cache)) this.depart = ''; // un dernier écran envoyé en sortant ne compte pas
+      if (m.t === 'state') this.suite = !!(m.room && m.room.suite);
+      if (m.t === 'copie') { if (m.room && m.room.cle && typeof m.at === 'number') this.copie = m; return; }
+      if (m.t === 'prends') { if (this.copie && this.onReleve && document.visibilityState === 'visible' && !window.__sansReleve) this.onReleve(m.quitte ? { ...this.copie, quitte: true } : this.copie); return; }
       if (m.t === 'pong') this.mesurerPong(m);
       if (m.t === 'welcome') {
         this.welcomed = true; this.attempts = 0; this.lostAt = 0;
         this.onStatus('online');
+        this.viderFile();
         this.envoyerPing(conn); // première mesure tout de suite (sinon on attendrait le prochain ping, 4 s)
         if (this.firstResolve) { this.firstResolve(m); this.firstResolve = null; this.firstReject = null; }
       }
@@ -1055,8 +1233,8 @@ class Client {
   /** L'hôte a accueilli cette connexion : elle passe en service (la précédente, s'il y en a une, est refermée). */
   adopt(conn) {
     if (conn === this.conn) return;
-    // Un relais accueilli alors qu'on est déjà en direct (ne devrait pas arriver) : on le laisse.
-    if (conn.relay && this.conn && !this.conn.relay && this.conn.open) { this.giveUp(conn); return; }
+    // L'hôte garde la connexion du « hello » le plus récent : un accueil plus ancien, arrivé en retard, ne compte plus.
+    if (this.conn && this.conn.open && conn._hn < this.conn._hn) { this.giveUp(conn); return; }
     this.tries.delete(conn);
     clearTimeout(conn._t);
     const old = this.conn;
@@ -1118,14 +1296,20 @@ class Client {
     if (this.firstReject) { this.firstReject(e); this.firstReject = null; this.destroy(); }
   }
 
-  lost() {
+  /** Liaison perdue. Une liaison de secours déjà en route continue (sauf `tout` : elle n'a rien donné, on repart de zéro). */
+  lost(tout = false) {
     if (this.dead) return;
     if (!this.lostAt) this.lostAt = Date.now();
     this.onStatus('reconnecting');
+    if (!tout && [...this.tries].some((c) => c._kind === 'relay')) {
+      this.closeFast();
+      if (this.conn) { this.conn._stale = true; try { this.conn.close(); } catch { /* */ } this.conn = null; }
+      return; // elle répond (adopt), ou échoue (giveUp → settle → nouvel essai)
+    }
     this.retryLater();
   }
 
-  // On attend l'hôte jusqu'à CONFIG.hostWait (5 min) : son téléphone peut être verrouillé, ou il reprend la partie.
+  // Premier essai tout de suite, puis de plus en plus espacés. On attend l'hôte jusqu'à CONFIG.hostWait (15 min) : son téléphone peut être verrouillé, ou il reprend la partie.
   retryLater() {
     if (this.dead || !this.welcomed || this.rt) return;
     this.attempts++;
@@ -1140,27 +1324,44 @@ class Client {
       if (this.dead) return;
       try { if (this.peer && this.peer.disconnected && !this.peer.destroyed) this.peer.reconnect(); } catch { /* */ }
       this.open();
-    }, Math.min(1000 * this.attempts, 5000));
+    }, this.attempts === 1 ? 100 : Math.min(1000 * (this.attempts - 1), 5000));
   }
 
   send(a) {
     if (this.conn && this.conn.open) { try { envoyerDirect(this.conn, { t: 'act', a }); return true; } catch { /* */ } }
+    // Coupure en cours de réparation : l'action part au retour de la liaison (la même touchée deux fois ne compte qu'une fois).
+    if (this.welcomed && !this.hostAway && Date.now() - (this.lostAt || Date.now()) < PATIENCE.attente) {
+      const j = JSON.stringify(a);
+      if (this.file.length < 20 && !(this.file.length && this.file[this.file.length - 1].j === j)) this.file.push({ a, j, t: Date.now() });
+      return true;
+    }
     toast('Connexion en cours… réessaie dans un instant');
     return false;
   }
 
-  destroy() {
+  /** La liaison est revenue : ce qui a été touché pendant la coupure part, sauf ce qui est trop vieux. */
+  viderFile() {
+    const f = this.file;
+    this.file = [];
+    for (const x of f) if (Date.now() - x.t < PATIENCE.attente) this.send(x.a);
+  }
+
+  // releve : on devient l'hôte (on ne « part » pas).
+  destroy(releve = false) {
     this.dead = true;
     clearInterval(this.ping);
+    clearInterval(this.garde);
     clearTimeout(this.rt);
     clearTimeout(this.checkT);
     document.removeEventListener('visibilitychange', this.onVis);
     window.removeEventListener('online', this.onOnline);
+    window.removeEventListener('pagehide', this.onPageHide);
+    this.finReseau();
     for (const c of this.tries) { clearTimeout(c._t); try { c.close(); } catch { /* */ } }
     this.tries.clear();
     this.closeFast();
     // On part exprès : l'hôte le sait tout de suite (sinon il attendrait notre retour quelques secondes).
-    try { if (this.conn && this.conn.open) this.conn.send({ t: 'leave' }); } catch { /* */ }
+    try { if (!releve && this.conn && this.conn.open) this.conn.send({ t: 'leave' }); } catch { /* */ }
     try { this.conn && this.conn.close(); } catch { /* */ }
     setTimeout(() => { try { this.peer && this.peer.destroy(); } catch { /* */ } }, 200);
   }
@@ -1192,6 +1393,7 @@ export function start(ctx) {
   let viewType = null;
   let lobby = null;      // éléments du salon
   let status = 'online';
+  let bandeauT = 0, coupeA = 0; // coupure en cours : depuis quand, et minuteur avant de l'afficher
   let hostAway = false; // l'hôte a prévenu qu'il quittait l'appli
   const pendingDraw = [];
   const pendingMsgs = [];
@@ -1254,13 +1456,13 @@ export function start(ctx) {
         else if (r.error.type !== 'unavailable-id') { console.warn('PeerJS indisponible, relais seul', r.error && r.error.type); break; }
       }
       isHost = true;
-      net = new Host(peer, code, me, hostDeliver, null, { tvHost });
+      net = new Host(peer, code, me, hostDeliver, null, { tvHost, onDepose });
       if (surSalon) { const brancher = surSalon; surSalon = null; brancher(net); }
       relayCool();
       if (late) lateAttach(net, late, Peer);
       else if (!peer) net.retryPeer(Peer);
       setHosting(code);
-      ctx.setGuard(tvHost ? 'Fermer la télé ? La partie sera fermée pour tout le monde.' : 'Quitter la partie ? Elle sera fermée pour tout le monde.');
+      ctx.setGuard(tvHost ? 'Fermer la télé ? La partie sera fermée pour tout le monde.' : questionQuitter);
       net.broadcast();
       if (opts.game) {
         lobbyPick = opts.game;
@@ -1297,18 +1499,52 @@ export function start(ctx) {
       }
     } catch (e) { console.warn('PeerJS indisponible, relais seul', e && e.type); }
     isHost = true;
-    net = new Host(peer, code, me, hostDeliver, saved);
+    net = new Host(peer, code, me, hostDeliver, saved, { onDepose });
     relayCool();
     setHosting(code);
     if (late) lateAttach(net, late, Peer);
     else if (!peer && Peer) net.retryPeer(Peer);
-    ctx.setGuard(tvHostMode ? 'Fermer la télé ? La partie sera fermée pour tout le monde.' : 'Quitter la partie ? Elle sera fermée pour tout le monde.');
+    ctx.setGuard(tvHostMode ? 'Fermer la télé ? La partie sera fermée pour tout le monde.' : questionQuitter);
     lobbyPick = net.room.pick;
     net.broadcast();
     toast(net.resumedGame ? '🔁 Partie reprise ! Les joueurs reviennent automatiquement.' : '🔁 Partie reprise au salon : les joueurs reviennent automatiquement.', 3500);
   }
 
-  async function joinRoom(code) {
+  // L'hôte a disparu et j'ai la copie de sa partie : mon téléphone la fait tourner à sa place (même code).
+  function prendreLaReleve(client, copie) {
+    if (net !== client || client.dead) return;
+    const { code } = client;
+    client.destroy(true);
+    clearSeat();
+    fermerProfil(false);
+    destroyView(); lobby = null; fermerFiche(true);
+    onStatus('online');
+    held = null; clearTimeout(heldT);
+    const ancien = (copie.room.players || []).find((p) => p.pid === copie.room.host);
+    isHost = true;
+    net = new Host(null, code, me, hostDeliver, copie, { releve: true, onDepose });
+    const hote = net;
+    getPeer().then((Peer) => { if (net === hote) hote.retryPeer(Peer); }, () => { /* relais seul */ });
+    setHosting(code);
+    ctx.setGuard(questionQuitter);
+    lobbyPick = net.room.pick;
+    net.broadcast();
+    toast(`👑 ${ancien ? ancien.name : 'L\'hôte'} est parti : c'est toi l'hôte maintenant. Garde l'appli ouverte !`, 5000);
+  }
+
+  // Je reviens, mais un autre joueur est devenu l'hôte entre-temps : je rejoins la partie comme joueur.
+  function onDepose(n) {
+    if (!isHost || !net || closed) return;
+    const { code } = net;
+    net.destroy(false, true);
+    net = null;
+    setHosting(null);
+    destroyView(); lobby = null; fermerFiche(true);
+    toast('👋 La partie a continué sans toi : un autre joueur est devenu l\'hôte.', 4000);
+    joinRoom(code, n);
+  }
+
+  async function joinRoom(code, mandat = 0) {
     busy(`Connexion à la partie ${code}…`);
     // Déjà venu dans cette partie avec ce téléphone : même identifiant, l'hôte nous rend notre place.
     const seat = !tvMode && loadSeat(code);
@@ -1323,7 +1559,8 @@ export function start(ctx) {
       isHost = false;
       // Connexion tout de suite par le relais ; le serveur PeerJS (connexion directe) est contacté en même temps,
       // sans l'attendre : si la connexion directe s'ouvre ensuite, le téléphone passe dessus tout seul.
-      client = net = new Client(null, code, me, (m) => { if (ready) onMessage(m); else early.push(m); }, onStatus);
+      client = net = new Client(null, code, me, (m) => { if (ready) onMessage(m); else early.push(m); }, onStatus,
+        { mandat, onReleve: tvMode ? null : (copie) => prendreLaReleve(client, copie) });
       getPeer().then((Peer) => openPeer(Peer, null)).then(
         (p) => { if (net === client && !client.dead) client.setPeer(p); else { try { p.destroy(); } catch { /* */ } } },
         (e) => console.warn('PeerJS indisponible, relais seul', e && e.type));
@@ -1346,10 +1583,17 @@ export function start(ctx) {
     status = s;
     if (s === 'away') hostAway = true; else if (s !== 'reconnecting') hostAway = false;
     const banner = root.querySelector('.conn-banner.live');
+    if (s !== 'reconnecting') { clearTimeout(bandeauT); bandeauT = 0; coupeA = 0; }
+    else if (!coupeA) coupeA = Date.now();
+    if (s === 'reconnecting' && !hostAway && !banner && Date.now() - coupeA < PATIENCE.bandeau) {
+      // Coupure courte (la plupart sont réparées en 1 ou 2 s) : rien ne s'affiche tant qu'elle ne dure pas.
+      if (!bandeauT) bandeauT = setTimeout(() => { bandeauT = 0; if (net && status === 'reconnecting') onStatus('reconnecting'); }, PATIENCE.bandeau + 50);
+      return;
+    }
     if (s === 'reconnecting' || s === 'away') {
       const hostName = room && room.players.find((p) => p.pid === room.host)?.name;
       const text = hostAway
-        ? `⏸️ ${hostName || 'L\'hôte'} a quitté l'appli un instant… La partie reprendra à son retour.`
+        ? `⏸️ ${hostName || 'L\'hôte'} a quitté l'appli un instant… ${room && room.suite ? 'La partie reprend dans quelques secondes.' : 'La partie reprendra à son retour.'}`
         : '📶 Connexion à l\'hôte perdue… on réessaie. La partie reprendra toute seule.';
       if (banner) setText(banner, text);
       else if (room && (tvMode || tvHostMode)) root.prepend(h('div', { class: 'conn-banner live' }, text));
@@ -1582,6 +1826,10 @@ export function start(ctx) {
   }
 
   function render(r) {
+    if (room && room.host && r.host !== room.host && r.host !== me.pid && !r.tvHost) { // un autre joueur a pris la relève
+      const n = r.players.find((p) => p.pid === r.host);
+      if (n) toast(`👑 ${n.name} est l'hôte maintenant : la partie continue`, 3500);
+    }
     if (tvMode || tvHostMode) {
       room = r;
       if (!tvUi || !root.querySelector('.tv')) {
@@ -2197,9 +2445,14 @@ export function start(ctx) {
     }
   }
 
+  /** Ce que l'hôte lit avant de quitter. */
+  function questionQuitter() {
+    return net && isHost && net.relayable ? 'Quitter la partie ? Elle continuera sans toi : un autre joueur deviendra l\'hôte.' : 'Quitter la partie ?';
+  }
+
   async function leave() {
     if (net) {
-      const ok = await confirmBox(isHost ? `${tvHostMode ? 'Fermer la télé' : 'Quitter'} ? La partie sera fermée pour tout le monde.` : tvMode ? 'Quitter l\'écran télé ?' : 'Quitter la partie ?', { ok: 'Quitter', cancel: 'Rester' });
+      const ok = await confirmBox(isHost ? (tvHostMode ? 'Fermer la télé ? La partie sera fermée pour tout le monde.' : questionQuitter()) : tvMode ? 'Quitter l\'écran télé ?' : 'Quitter la partie ?', { ok: 'Quitter', cancel: 'Rester' });
       if (!ok) return;
     }
     ctx.exit();
@@ -2236,7 +2489,7 @@ export function start(ctx) {
     // On quitte l'écran de la partie (bouton retour confirmé) : rien à reprendre.
     if (net && !isHost) clearSeat();
     if (net && isHost) setHosting(null);
-    if (net) { net.destroy(); net = null; }
+    if (net) { if (!isHost || !net.transmettre()) net.destroy(); net = null; }
   };
 }
 

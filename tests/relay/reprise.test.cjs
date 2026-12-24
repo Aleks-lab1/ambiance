@@ -34,6 +34,8 @@ async function waitText(page, re, timeout = 60000) {
 run(async () => {
   const { browser, phone, broker, errors } = await relayWorld();
   const host = await phone(), bob = await phone(), chloe = await phone();
+  // Ici, personne ne prend la relève de l'hôte (relay/releve.test.cjs) : on vérifie l'attente de son retour.
+  for (const p of [host, bob, chloe]) await p.addInitScript(() => { window.__sansReleve = true; });
   await host.goto(URL + '#/online'); await W(host, 600);
   await host.getByPlaceholder('Ton prénom').fill('Alice');
   await host.getByRole('button', { name: 'Créer le salon' }).click();
@@ -81,12 +83,13 @@ run(async () => {
   // ---- 2. L'hôte ferme l'appli ----
   const hctx = host.context();
   await host.close();
-  check(await waitText(bob, /Alice a quitté l'appli|Connexion à l'hôte perdue/, 25000), 'Bob est prévenu que l\'hôte est parti (et attend)');
+  check(await waitText(bob, /Alice a quitté l'appli|Connexion à l'hôte perdue/, 35000), 'Bob est prévenu que l\'hôte est parti (et attend)');
   check(!/Partie terminée/.test(await bob.locator('body').innerText()), 'la partie n\'est pas fermée chez Bob');
   await W(bob, 6000); // l'hôte reste absent un moment : son minuteur ne doit pas en pâtir
 
   // ---- 3. Il rouvre l'appli : bandeau « Reprendre » ----
   const host2 = await hctx.newPage();
+  await host2.addInitScript(() => { window.__sansReleve = true; });
   host2.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   await host2.goto(URL); await W(host2, 800);
   const banner = await host2.locator('.resume-card').innerText().catch(() => '');
@@ -135,8 +138,8 @@ run(async () => {
   // ---- 5. Bob revient depuis un autre navigateur, même prénom ----
   await bob.close();
   await W(host2, 300);
-  // Le départ de Bob est vu au plus tard au bout de 16 s (pas de message de départ quand la page est fermée).
-  for (let i = 0; i < 50; i++) { st = await hostState(host2); if (st.players.find((p) => p.name === 'Bob' && !p.on)) break; await W(host2, 500); }
+  // Le départ de Bob est vu au plus tard au bout de ~50 s (pas de message de départ quand la page est fermée).
+  for (let i = 0; i < 120; i++) { st = await hostState(host2); if (st.players.find((p) => p.name === 'Bob' && !p.on)) break; await W(host2, 500); }
   const bob2 = await phone();
   await bob2.goto(URL + '#/join/' + code);
   await bob2.locator('.modal').getByPlaceholder('Ton prénom').fill('Bob');

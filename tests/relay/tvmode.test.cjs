@@ -102,9 +102,9 @@ run(async () => {
 
   // ---- Le chef s'en va : Chloé prend la relève ----
   await bob.close();
-  // Départ vu par la télé au bout de ~16 s (page fermée sans prévenir), puis le chef passe au suivant.
+  // Départ vu par la télé au bout de ~50 s au plus (page fermée sans prévenir), puis le chef passe au suivant.
   const chef = () => tv2.evaluate(() => { const s = JSON.parse(localStorage.getItem('ambiance:host-save')); return s.room.players.find((p) => p.pid === s.room.host)?.name; });
-  check(await until(chloe, async () => (await chef()) === 'Chloé' && await chloe.getByRole('button', { name: /Révéler maintenant|Question suivante|Voir le classement/ }).count() > 0, 45000), 'Bob parti : Chloé devient le chef 👑 (et a les boutons de l\'hôte)', await chef());
+  check(await until(chloe, async () => (await chef()) === 'Chloé' && await chloe.getByRole('button', { name: /Révéler maintenant|Question suivante|Voir le classement/ }).count() > 0, 75000), 'Bob parti : Chloé devient le chef 👑 (et a les boutons de l\'hôte)', await chef());
 
   // ---- Dans la foule (jeu réservé au TV Mode, en temps réel) : la chef le lance, les téléphones deviennent des manettes ----
   await chloe.getByRole('button', { name: 'Menu de la partie' }).click(); await W(chloe, 300);

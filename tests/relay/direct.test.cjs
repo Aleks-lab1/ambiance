@@ -148,6 +148,7 @@ run(async () => {
   check(await alice.evaluate(() => { const b = document.querySelector('.topbar'); return [...b.children].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 1) && b.scrollWidth <= b.clientWidth + 1 && document.documentElement.scrollWidth <= window.innerWidth + 1; }), 'salon à 320 px : la barre ne déborde pas (mention comprise)');
   await alice.setViewportSize({ width: 390, height: 844 }); await W(alice, 300);
   const ouvrirMenu = async (p) => { await p.getByRole('button', { name: 'Menu de la partie' }).click(); await p.locator('.co-detail').waitFor({ timeout: 5000 }); const t = await p.locator('.co-detail').innerText(); await p.getByRole('button', { name: 'Fermer' }).click(); return t; };
+  await W(alice, 4500); // chaque joueur rapporte sa mesure avec son « ping » suivant (toutes les 4 s)
   const mA = await ouvrirMenu(alice), mB = await ouvrirMenu(bob3), mC = await ouvrirMenu(chloe3);
   check(/Bob : direct/.test(mA) && /Chloé : relais/.test(mA), 'menu de l\'hôte : « Bob : direct · Chloé : relais »', mA);
   check(/Bob : direct · \d+ ms/.test(mA) && /Chloé : relais · \d+ ms/.test(mA), 'menu de l\'hôte : le temps de réponse de chaque joueur', mA);

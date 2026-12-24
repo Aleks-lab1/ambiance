@@ -12,8 +12,10 @@ function makeBroker({ down } = {}) {
   const subs = new Map(); // sujet -> Set(ws)
   const stats = { published: 0, hits: {}, payloads: [] }; // payloads : ce qu'un curieux verrait passer
   const open = new Set(); // connexions ouvertes (pour kill)
+  const enPanne = new Set(); // téléphones sans réseau (panne)
   function handle(ws) {
     const url = ws.url();
+    if (enPanne.has(ws._qui)) { ws.close(); return; }
     stats.hits[url] = (stats.hits[url] || 0) + 1;
     if (down && url.includes(down)) { ws.close(); return; } // simule un serveur en panne
     const parser = mqtt.parser({ protocolVersion: 4 });
@@ -51,7 +53,13 @@ function makeBroker({ down } = {}) {
     for (const ws of open) if (ws._qui === nom) { ws._muet = true; n++; }
     return n;
   }
-  return { handle, stats, kill, muet };
+  /** Téléphone sans réseau (oui) : ses connexions sont coupées et les nouvelles refusées, jusqu'à panne(nom, false). */
+  function panne(nom, oui) {
+    if (!oui) { enPanne.delete(nom); return; }
+    enPanne.add(nom);
+    for (const ws of [...open]) if (ws._qui === nom) { ws._closed = true; open.delete(ws); try { ws.close(); } catch { /* */ } }
+  }
+  return { handle, stats, kill, muet, panne };
 }
 
 /**

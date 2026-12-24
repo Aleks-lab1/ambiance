@@ -36,6 +36,8 @@ const setVis = (p, v) => p.evaluate((v) => { Object.defineProperty(document, 'vi
 run(async () => {
   const { browser, phone, broker, errors } = await relayWorld();
   const host = await phone(), bob = await phone(), chloe = await phone();
+  // Ici, personne ne prend la relève de l'hôte (relay/releve.test.cjs) : on vérifie l'attente de son retour.
+  for (const p of [host, bob, chloe]) await p.addInitScript(() => { window.__sansReleve = true; });
   for (const p of [host, bob, chloe]) await watchToasts(p);
   await host.goto(URL + '#/online'); await W(host, 600);
   await host.getByPlaceholder('Ton prénom').fill('Alice');

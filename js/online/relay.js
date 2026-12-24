@@ -120,19 +120,19 @@ export class Mqtt {
         if (!this.ready) { fail(new Error('ws fermé')); return; }
         this.drop();
       };
-      // Le serveur répond à chaque « ping » (toutes les 20 s). Plus rien reçu depuis 50 s : la connexion est
+      // Le serveur répond à chaque « ping » (toutes les 10 s). Plus rien reçu depuis 25 s : la connexion est
       // morte sans prévenir (Wi-Fi coupé, téléphone qui sort de veille…), on la ferme pour en rouvrir une.
-      // Après une mise en veille (minuteur très en retard), on vérifie tout de suite au lieu d'attendre 50 s.
+      // Après une mise en veille (minuteur très en retard), on vérifie tout de suite au lieu d'attendre 25 s.
       this.lastIn = Date.now();
       let lastKa = Date.now();
       this.ka = setInterval(() => {
         const now = Date.now();
-        const slept = now - lastKa > 30000;
+        const slept = now - lastKa > 20000;
         lastKa = now;
         if (slept) { this.probe(); return; }
-        if (this.ready && now - this.lastIn > 50000) { this.drop(); return; }
+        if (this.ready && now - this.lastIn > 25000) { this.drop(); return; }
         try { if (ws.readyState === 1) ws.send(new Uint8Array([0xc0, 0])); } catch { /* */ }
-      }, 20000);
+      }, 10000);
     });
   }
 
@@ -233,7 +233,7 @@ let reveil = 0;     // retour dans l'appli ou du réseau : une connexion n'est s
 let ecoute = false;
 let prepare = null; // { code, conn, at } : demande faite dès que le code est tapé
 
-/** Connexion encore bonne ? Le serveur répond toutes les 20 s à notre « ping » : sans nouvelles, elle est peut-être morte. */
+/** Connexion encore bonne ? Le serveur répond toutes les 10 s à notre « ping » : sans nouvelles, elle est peut-être morte. */
 function utilisable(mq) {
   return !!mq && mq.ready && !mq.closed && !!mq.ws && mq.ws.readyState === 1 && mq.lastIn >= reveil && Date.now() - mq.lastIn < 25000;
 }
@@ -327,6 +327,46 @@ function valable(p) {
   return !c.open || utilisable(c.mq);
 }
 
+// ---------------- Qui est l'hôte ? (relève de l'hôte, voir room.js) ----------------
+// Chaque hôte a un numéro de mandat (n) : 1 pour celui qui a créé le salon, +1 à chaque relève. Sur le sujet « …/CODE/m »,
+// il s'annonce quand il se branche ou sort de veille ; un hôte qui entend un mandat plus grand que le sien se retire.
+// Signature : un secret que seuls l'hôte et ses remplaçants connaissent (sinon un curieux pourrait faire partir l'hôte).
+async function signer(cle, n, id) {
+  if (!subtle) return '';
+  return b64(new Uint8Array(await subtle.digest('SHA-256', enc.encode(`${cle}|${n}|${id}`))));
+}
+
+/**
+ * Un hôte répond-il encore pour ce salon ? Demandé sur tous les serveurs relais.
+ * → 'occupe' (oui), 'libre' (personne ne répond) ou 'horsligne' (aucun serveur joignable : c'est peut-être nous le problème).
+ */
+export async function sonderHote(code, cle) {
+  const sujet = base(code) + '/m';
+  const pris = [];
+  let occupe = false, fini = false;
+  await new Promise((ok) => {
+    const total = setTimeout(ok, 7000);
+    let reste = brokers().length;
+    if (!reste) ok();
+    for (const url of brokers()) {
+      prendre(url, 5000).p.then((mq) => {
+        if (fini) { rendre(mq); return; }
+        pris.push(mq);
+        mq.subscribe(sujet, async (txt) => {
+          let m; try { m = JSON.parse(txt); } catch { return; }
+          if (m && m.t === 'h' && m.s === await signer(cle, m.n, m.id)) { occupe = true; clearTimeout(total); ok(); }
+        });
+        const demander = () => { if (!fini) mq.publish(sujet, JSON.stringify({ t: 'q' })); };
+        demander(); setTimeout(demander, 1000);
+        if (pris.length === 1) setTimeout(ok, 3000);
+      }, () => { if (--reste === 0) ok(); });
+    }
+  });
+  fini = true;
+  for (const mq of pris) { mq.unsubscribe(sujet); rendre(mq); }
+  return occupe ? 'occupe' : pris.length ? 'libre' : 'horsligne';
+}
+
 // ---------------- Connexion « façon PeerJS » ----------------
 class RelayConn {
   constructor(mq, topicOut, head = {}) {
@@ -363,6 +403,8 @@ class RelayConn {
     if (this.cipher && this.cipher.pending >= 2) return true;
     return this.mq.ws.bufferedAmount > 8192;
   }
+  /** La page se ferme : dit tout de suite, sans chiffrer (chiffrer prend un instant que la page n'a plus). Rien de secret. */
+  partir() { if (this.open && this.mq) this.mq.publish(this.topicOut, JSON.stringify({ ...this.head, t: 'p' })); }
   /** Vérifie que le serveur relais répond encore (retour de veille). */
   probe() { if (this.mq) this.mq.probe(); }
   closeLocal() { if (this.closedOnce) return; this.closedOnce = true; this.open = false; this.emit('close'); }
@@ -371,7 +413,10 @@ class RelayConn {
 // Côté hôte : écoute les joueurs qui passent par le relais, sur tous les serveurs joignables.
 export class RelayHub {
   // onBack(conns) : des connexions reprennent après le retour d'un serveur (l'hôte leur renvoie l'écran à jour).
-  constructor(code, onConnection, onBack) {
+  // mandat : { n, cle, onDepose } : ce que cet hôte annonce ; onDepose() quand un autre a pris la relève.
+  constructor(code, onConnection, onBack, mandat = null) {
+    this.mandat = mandat;
+    this.id = rid() + rid();
     this.code = code;
     this.onConnection = onConnection;
     this.onBack = onBack;
@@ -400,6 +445,7 @@ export class RelayHub {
       const back = [];
       for (const c of this.conns.values()) if (!c.mq && c.server === server) { c.mq = mq; back.push(c); }
       mq.subscribe(base(this.code) + '/h', (txt) => this.onMsg(mq, txt));
+      if (this.mandat) { mq.subscribe(base(this.code) + '/m', (txt) => this.onMandat(mq, txt)); this.annoncer(mq); }
       if (back.length && this.onBack) { try { this.onBack(back); } catch (e) { console.error(e); } }
       mq.onclose = () => {
         this.mqs = this.mqs.filter((x) => x !== mq);
@@ -418,9 +464,25 @@ export class RelayHub {
   /** Retour du réseau ou de veille : on rebranche tout de suite les serveurs perdus, sans attendre le prochain essai. */
   wake() {
     if (this.dead) return;
-    for (const mq of this.mqs) mq.probe();
+    for (const mq of this.mqs) { mq.probe(); if (this.mandat) this.annoncer(mq); }
     const have = new Set(this.mqs.map((mq) => mq.server));
     for (const server of brokers()) if (!have.has(server) && !this.joining.has(server)) this.join(server, 0);
+  }
+
+  async annoncer(mq) {
+    const { n, cle } = this.mandat;
+    const s = await signer(cle, n, this.id);
+    if (!this.dead) mq.publish(base(this.code) + '/m', JSON.stringify({ t: 'h', n, id: this.id, s }));
+  }
+
+  async onMandat(mq, txt) {
+    let m; try { m = JSON.parse(txt); } catch { return; }
+    if (this.dead || !m) return;
+    if (m.t === 'q') { this.annoncer(mq); return; }
+    if (m.t !== 'h' || !Number.isInteger(m.n) || m.id === this.id) return;
+    const { n, cle, onDepose } = this.mandat;
+    if (m.n < n || (m.n === n && String(m.id) < this.id)) { this.annoncer(mq); return; } // un ancien hôte est revenu : qu'il le sache
+    if (m.s === await signer(cle, m.n, m.id) && !this.dead) onDepose(m.n);
   }
 
   onMsg(mq, txt) {
@@ -545,7 +607,9 @@ function ouvrir(code) {
               return;
             }
             if (!conn.open || conn.mq !== mq) return;
-            if (m.t === 'x') conn.closeLocal(); else conn.receive(m);
+            if (m.t === 'x') conn.closeLocal();
+            else if (m.t === 'p') conn.emit('data', { t: 'away', gone: true }); // l'hôte ferme sa page
+            else conn.receive(m);
           });
         } catch { clearTimeout(t); resolve(false); return; }
         // On frappe à la porte tout de suite (le serveur traite l'abonnement avant, les paquets d'une connexion

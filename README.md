@@ -1,6 +1,6 @@
 # 🎉 Ambiance — jeux de soirée (PWA)
 
-Une application web installable (PWA) avec **59 jeux de soirée** en français, **tous jouables en ligne, chacun sur son téléphone** (ou sur un seul téléphone qu'on se passe).
+Une application web installable (PWA) avec **60 jeux de soirée** en français, **tous jouables en ligne, chacun sur son téléphone** (ou sur un seul téléphone qu'on se passe).
 Aucun framework, aucune étape de build : ce sont des fichiers statiques à héberger n'importe où.
 
 ## L'accueil : 3 modes
@@ -33,6 +33,7 @@ Dans les jeux où un seul joueur agit à la fois (Et si…, La Bouteille, Le Roi
 | 🎨 | **Pictionary** | Un joueur dessine, les autres tapent leurs réponses ; points selon la vitesse, indices progressifs. Aussi jouable sur un seul écran. |
 | 🕵️ | **Undercover** | Tout le monde a le même mot sauf l'imposteur ; vote pour le démasquer. Aussi en se passant le téléphone. |
 | 👑 | **Quiz Royal** | Le quiz à élimination, pour les grands groupes : une erreur et tu tombes, les fantômes misent sur un survivant, le dernier debout gagne la manche. 1 à 5 manches, 1 à 3 vies, thème au choix. En ligne ou avec une télé ; la vitesse ne compte pas, donc une connexion lente ne pénalise personne. |
+| 🚀 | **La Fusée** | Tout le monde est à bord et la fusée monte : saute pour garder tes points, ou reste pour en avoir plus… mais elle peut exploser à chaque étage. Le dernier à bord a un bonus, ceux qui ont sauté parient sur l'explosion. 3, 5 ou 8 vols. En ligne ou avec une télé ; la vitesse ne compte pas. |
 | 🧠 | **Le Quiz** | Plus de 1 800 questions (QCM), environ 200 dans chacun des 9 thèmes : avant de lancer, on choisit son thème ou « Tout mélanger ». Le plus rapide marque le plus. Mode ∞ sans limite. Aussi sur un seul téléphone. |
 | 📞 | **Gartic Phone** | Écrire → dessiner → deviner → dessiner… puis révélation des chaînes : les dessins se retracent trait par trait, réactions qui s'envolent, chaîne à enregistrer en image. Outils de dessin complets et défis (éclair, une couleur, un seul trait, à l'aveugle, miroir, gros pinceau). Bouton « Une idée » : plus de 300 phrases rangées en 8 thèmes, choisi par le chef au lancement. |
 | 🎲 | **Perudo** | Dés secrets sur chaque téléphone, enchères et bluff. |
@@ -81,7 +82,7 @@ Pour jouer à distance (sans appel) ou en silence. Il s'active d'un geste avec l
   - **Mots interdits** : indices écrits, mots interdits bloqués, réponses vérifiées automatiquement.
   - **Et si… ?** : chacun écrit, puis vote anonyme.
   - **Loup-garou** : l'appli est le meneur, messages et votes sur le téléphone.
-- Les **42 autres** se jouent déjà sans parler (47 jeux en tout, dont 39 dans « Local »).
+- Les **43 autres** se jouent déjà sans parler (48 jeux en tout, dont 39 dans « Local »).
 
 ### 🃏 Questions et cartes (on touche la carte pour passer à la suivante)
 
@@ -178,7 +179,8 @@ Le script liste tous les fichiers et calcule un numéro de version. Les utilisat
 - Connexion **pair-à-pair** (WebRTC) via [PeerJS](https://peerjs.com). Le serveur public gratuit `0.peerjs.com` sert seulement à mettre les téléphones en relation, puis les données passent directement entre eux.
 - L'**hôte** (celui qui crée la partie) fait tourner le jeu : il garde l'état complet et envoie à chaque joueur uniquement ce qu'il a le droit de voir (le mot à dessiner n'est envoyé qu'au dessinateur, chaque joueur ne reçoit que son mot à Undercover…).
 - Code à 4 lettres + QR code + lien de partage. Reconnexion automatique si un joueur perd le réseau ou recharge la page (le dessin en cours est restauré).
-- **Partie coupée, partie reprise** (`js/online/save.js`) : le téléphone de l'hôte enregistre la partie en continu (joueurs, scores, jeu en cours). S'il ferme l'appli, si son téléphone se verrouille ou si la page se recharge, l'accueil propose « 🔁 Reprendre la partie » : même code, mêmes scores, le jeu repart au même point (les minuteurs sont mis en pause). Les autres sont prévenus (« Alice a quitté l'appli un instant… »), patientent jusqu'à 5 minutes et reviennent tout seuls.
+- **Partie coupée, partie reprise** (`js/online/save.js`) : le téléphone de l'hôte enregistre la partie en continu (joueurs, scores, jeu en cours). S'il ferme l'appli, si son téléphone se verrouille ou si la page se recharge, l'accueil propose « 🔁 Reprendre la partie » : même code, mêmes scores, le jeu repart au même point (les minuteurs sont mis en pause). Les autres sont prévenus (« Alice a quitté l'appli un instant… »), patientent jusqu'à 15 minutes et reviennent tout seuls.
+- **L'hôte sort de l'appli, la ferme ou quitte : la partie continue.** Un autre joueur, tiré au hasard, a une copie de la partie et la fait tourner à sa place après quelques secondes (sauf dans un salon créé par la télé). L'ancien hôte revient comme joueur, avec ses points.
 - **Un joueur qui revient retrouve sa place et ses points** : bandeau « 🔌 Revenir dans la partie » sur l'accueil, et l'hôte reconnaît aussi un joueur parti qui revient avec le même prénom depuis un autre navigateur.
 - 📺 **Mode télé** (`js/online/tv.js`) : accueil → **TV Mode** → « ▶ Lancer la télé » (la télé crée le salon, les téléphones scannent le QR code, le premier arrivé est le chef 👑), ou « Afficher un salon déjà créé » (code, ou `#/tv/CODE`). La partie s'affiche en grand pour tout le monde (code et QR pour rejoindre, classement en direct, podium) et les téléphones servent de manettes. **54 jeux sur 58 ont un vrai écran télé**, pensé pour le grand écran : le Quiz et les jeux de rapidité (question et 4 grandes réponses), Je dessine (le dessin en direct, mot caché), les votes (barres qui s'allongent), les cartes à tour de rôle (Action ou vérité, Cap…), la Bouteille et la Roue qui tournent en grand, Le Roi, Plus ou moins et Le Bus (cartes qui se retournent), Memory, Yam's, Bataille navale, Morpion et 4 en ligne, le Pendu, le Petit bac, les jeux par équipes (scores, chrono), Le Bon Mot (saisie en direct), Loup-garou, Undercover (la rangée de suspects), le Téléphone dessiné (la révélation en grand, dessins retracés)… Dans la foule et La Grande Course n'existent qu'en TV Mode : la télé fait tourner la partie en temps réel et chaque téléphone devient une manette. La course des radeaux et La conquête se jouent en TV Mode de la même façon, ou en ligne sans télé (chaque téléphone dessine la partie). Les autres (Réflexes, Couleurs pièges, Menteur, Qui suis-je) gardent l'écran commun, car tout s'y joue sur les téléphones ou en secret. La télé ne reçoit jamais de secret (mot, rôle, réponse pas encore révélée).
 - Ça marche en Wi-Fi comme en 4G/5G, même à distance (relais automatique, voir ci-dessous).

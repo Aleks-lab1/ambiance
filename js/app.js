@@ -206,7 +206,7 @@ window.addEventListener('popstate', async (e) => {
   if (current && current.guard && !bypassGuard) {
     const { state, url, guard } = current;
     history.pushState(state, '', url);
-    const ok = await confirmBox(guard, { ok: 'Quitter', cancel: 'Rester' });
+    const ok = await confirmBox(typeof guard === 'function' ? guard() : guard, { ok: 'Quitter', cancel: 'Rester' });
     if (ok) { bypassGuard = true; history.back(); }
     return;
   }

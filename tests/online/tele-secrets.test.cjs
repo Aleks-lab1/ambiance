@@ -65,6 +65,13 @@ run(async () => {
             const tv = G.tv(room, s);
             if (tv.mine != null || tv.res || JSON.stringify(tv).includes('"ans"')) out.bad.push('royal : réponse envoyée à la télé');
           }
+          if (G.id === 'fusee') { // l'étage de l'explosion et les choix restent chez l'hôte
+            G.action(room, s, 'pa', { type: 'next' }, api);
+            G.action(room, s, 'pb', { type: 'choix', v: 'saute', e: 1 }, api);
+            check('choix en cours');
+            const tv = JSON.stringify(G.tv(room, s));
+            if (/rupture|"saute"/.test(tv) || /rupture|"saute"/.test(JSON.stringify(G.view(room, s, 'pc')))) out.bad.push('fusee : secret envoyé');
+          }
           if (G.id === 'race-anag' || G.id === 'race-emoji') {
             G.action(room, s, 'pb', { type: 'answer', v: 'mauvaise réponse secrète' }, api);
             check('mauvaise réponse d\'un joueur');
@@ -134,7 +141,7 @@ run(async () => {
     }
     return out;
   });
-  check(res.special.length >= 55, `${res.special.length} jeux avec un écran télé spécial`, res.special);
+  check(res.special.length >= 56, `${res.special.length} jeux avec un écran télé spécial`, res.special);
   check(!res.generic.length, `les ${res.n - res.special.length} autres n'envoient à la télé que « partie finie ou non »`, res.generic);
   check(!res.bad.length, `aucun secret envoyé à la télé (${res.steps} situations vérifiées sur ${res.n} jeux)`, res.bad);
   check(!errors.length, 'aucune erreur JS', errors);

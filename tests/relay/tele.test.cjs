@@ -131,11 +131,16 @@ run(async () => {
   check(/Un mot chacun/.test(tvText) && await tv.locator('.sus-j').count() === 3, 'Undercover : tout le monde contre le mur, dans l\'ordre de parole', tvText);
   check(secrets.length > 0 && !secrets.some((w) => tvText.includes(w)), 'Undercover : aucun mot secret à la télé', secrets);
 
-  // ---- L'hôte ferme la partie : la télé est prévenue ----
+  // ---- L'hôte quitte : un autre joueur prend la main, la télé le suit ----
+  const hote = () => tv.locator('.toast', { hasText: /est l'hôte maintenant/ }).count();
   await host.locator('.icon-btn[aria-label="Menu de la partie"]').click(); await W(host, 250);
   await host.locator('.modal .btn', { hasText: 'Quitter' }).click(); await W(host, 250);
-  await host.locator('.modal .btn', { hasText: 'Quitter' }).click();
-  await tv.waitForFunction(() => /L'hôte a fermé la partie/.test(document.body.innerText), null, { timeout: 8000 }).then(() => check(true, 'la télé est prévenue quand l\'hôte ferme la partie'), () => check(false, 'la télé est prévenue quand l\'hôte ferme la partie'));
+  await host.locator('.modal .btn', { hasText: 'Quitter' }).last().click();
+  let nouveau = false;
+  for (let i = 0; i < 40 && !nouveau; i++) { await W(tv, 250); nouveau = await hote() > 0; }
+  check(nouveau, 'l\'hôte quitte : la télé affiche le nouvel hôte');
+  await W(tv, 1500);
+  check(!(await tv.locator('.conn-banner.live').count()) && await tv.locator('.sus-j, .tv-stage').count() > 0 && !/Partie terminée/.test(await txt(tv)), 'la télé continue de montrer la partie');
   const real = errors.filter((e) => !/PeerJS|ERR_FAILED|peer/.test(e));
   check(!real.length, 'aucune erreur JS', real);
   await browser.close();

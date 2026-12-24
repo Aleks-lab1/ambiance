@@ -14,7 +14,7 @@ import { sfx } from './sfx.js';
 // seulement si…, `max` : pas au-delà de ce nombre de joueurs (écran Local).
 export const RANGEES = [
   { id: 'arcade', titre: '🕹️ Arcade & .io', jeux: ['slither', 'diep', 'conquete', 'radeaux', 'foule', 'course'] },
-  { id: 'soiree', titre: '🚀 Pour lancer la soirée', jeux: ['qui', 'tupreferes', 'jamais', 'dix', 'unisson', 'cinq', 'opinions', 'quiz', 'royal', 'bouteille'] },
+  { id: 'soiree', titre: '🚀 Pour lancer la soirée', jeux: ['qui', 'tupreferes', 'jamais', 'dix', 'unisson', 'cinq', 'opinions', 'quiz', 'royal', 'fusee', 'bouteille'] },
   { id: 'rire', titre: '😂 Pour rire', jeux: ['diep', 'slither', 'dessin', 'mime', 'front', 'patate', 'nioui', 'debats', 'chapeau', 'dix', 'cinq'] },
   { id: 'bluff', titre: '🕵️ Bluff et soupçons', jeux: ['imposteur', 'loup', 'deuxverites'] },
   { id: 'tete', titre: '🧠 Pour réfléchir', jeux: ['quiz', 'royal', 'ordre', 'estimations', 'curseur', 'anagrammes', 'motmystere', 'bonmot', 'vraifaux', 'emojis', 'petitbac', 'calcul', 'pendu'] },
@@ -35,7 +35,7 @@ export const NOMS_ENVIES = {
 export const ENVIES = ['rire', 'bluff', 'tete', 'equipes', 'deux', 'arcade', 'vite', 'soiree', 'connaitre', 'boire', 'defis', 'classiques', 'outils'];
 // Durée d'une partie, en minutes (60 = toute la soirée, 0 = outil : pas de durée affichée).
 export const DUREE = {
-  dessin: 20, imposteur: 15, curseur: 20, ordre: 10, chifoumi: 3, bataille: 15, memory: 10, yams: 25, quiz: 15, royal: 10, emojis: 10,
+  dessin: 20, imposteur: 15, curseur: 20, ordre: 10, chifoumi: 3, bataille: 15, memory: 10, yams: 25, quiz: 15, royal: 10, fusee: 10, emojis: 10,
   anagrammes: 10, estimations: 10, vraifaux: 10, calcul: 5, unisson: 15, tupreferes: 15, jamais: 20, dix: 15,
   qui: 15, opinions: 15, etsi: 20, deuxverites: 20, action: 30, cap: 20, bouteille: 15,
   debats: 15, motsinterdits: 20, mime: 15, chapeau: 30, front: 15, patate: 10, cinq: 10,

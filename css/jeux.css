@@ -2741,3 +2741,54 @@ html.lite .titre-carte { animation: none; }
 .jn .qr-choix .btn { min-width: 0; justify-content: flex-start; gap: 8px; padding: 6px 10px 6px 6px; background: #f0ebfa; text-align: left; line-height: 1.1; }
 .qr-choix .btn > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .qr-choix .jn-tete { background: #fff; }
+
+/* La Fusée (js/online/fusee.js) : le ciel (aussi à la télé), puis le choix et les paris sur le téléphone. Tout bouge par `transform`. */
+.fu-ciel { --e: 0; --pas: 46%; position: relative; overflow: hidden; height: clamp(170px, 32vh, 320px); border-radius: 22px; border: 3px solid #26114f; background: linear-gradient(#4fb6f5, #bfe9ff); color: #26114f; }
+.fu-nuit { position: absolute; inset: 0; background: linear-gradient(#1c1250, #5a3aa8); opacity: calc((var(--e) - 2) / 4); transition: opacity 1.4s linear; }
+.fu-decor { position: absolute; inset: 0; transform: translateY(calc(var(--e) * var(--pas))); transition: transform 1.5s cubic-bezier(.45, .05, .3, 1); }
+.fu-ciel.sec .fu-decor, .fu-ciel.sec .fu-nuit { transition: none; }
+.fu-decor > * { position: absolute; bottom: calc(25% + var(--i, 0) * var(--pas)); }
+.fu-decor .fu-sol { left: 0; right: 0; bottom: 0; height: 17%; background: #3fc07a; border-top: 3px solid #26114f; }
+.fu-decor .fu-lune { left: 0; width: 100%; height: 60%; bottom: auto; top: calc(82% - 8 * var(--pas)); overflow: hidden; }
+.fu-lune::before { content: ''; position: absolute; left: -35%; top: 0; width: 170%; aspect-ratio: 1; border-radius: 50%; border: 3px solid #26114f; background: radial-gradient(circle at 34% 9%, #d9b84a 0 4%, transparent 4.3%), radial-gradient(circle at 60% 6%, #d9b84a 0 3%, transparent 3.3%), #ffe58a; }
+.fu-nuage { width: 34%; aspect-ratio: 2.7; border-radius: 99px; background: #fff; }
+.fu-nuage::before { content: ''; position: absolute; left: 24%; bottom: 30%; width: 44%; aspect-ratio: 1; border-radius: 50%; background: #fff; }
+.fu-etoile { width: 9px; height: 9px; background: #ffe58a; transform: rotate(45deg); border-radius: 2px; }
+.fu-decor .fu-etage { bottom: calc(31% + var(--i) * var(--pas)); left: 4%; padding: 3px 11px; border-radius: 99px; background: #fff; border: 2px solid #26114f; font-weight: 700; line-height: 1.2; }
+.fu-fusee { position: absolute; left: 50%; bottom: 15%; height: 56%; aspect-ratio: 2 / 3; transform: translateX(-50%); transition: transform .8s ease-in; }
+.fu-fusee svg, .fu-boum svg, .fu-toile svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.fu-flamme { transform-origin: 50px 110px; transform: scaleY(0); }
+.fu-ciel:is([data-p='choix'], [data-p='saut'], [data-b='vide']) .fu-flamme { transform: none; animation: fu-flamme .28s ease-in-out infinite alternate; }
+.fu-ciel[data-p='saut'] .fu-fusee { animation: fu-tremble .16s linear infinite; }
+.fu-ciel[data-b='vide'] .fu-fusee { transform: translate(-50%, -190%); }
+.fu-ciel[data-b='boum'] .fu-fusee { visibility: hidden; transition: none; }
+.fu-boum { position: absolute; left: 50%; top: 50%; height: 96%; aspect-ratio: 1; transform: translate(-50%, -50%); display: none; }
+.fu-boum > div { height: 100%; }
+.fu-boum b { position: absolute; inset: 0; display: grid; place-items: center; font: 700 clamp(26px, 8vh, 40px)/1 Fredoka, sans-serif; color: #26114f; transform: rotate(-7deg); }
+.fu-ciel[data-b='boum'] .fu-boum { display: block; animation: fu-boum .5s cubic-bezier(.2, 1.5, .4, 1) both; }
+.fu-gens { position: absolute; inset: 0; }
+.fu-gens > * { position: absolute; width: 34px; }
+.fu-gens .jn-tete { display: block; width: 100%; height: auto; aspect-ratio: 1; background: #fff; border: 2px solid #26114f; border-radius: 50%; overflow: hidden; }
+.fu-toile { display: block; width: 130%; margin: 0 -15% -4px; aspect-ratio: 1; }
+.fu-para { animation: fu-saute 3s ease-out both; }
+.fu-ejecte { animation: fu-ejecte .7s cubic-bezier(.1, .8, .3, 1) both; }
+.fu-pose { animation: titre-entre .5s .9s ease-out both; }
+@keyframes fu-flamme { from { transform: scaleY(.8); } to { transform: scaleY(1.1); } }
+@keyframes fu-tremble { 0%, 100% { transform: translateX(-52.5%); } 50% { transform: translateX(-47.5%) rotate(.8deg); } }
+@keyframes fu-boum { from { transform: translate(-50%, -50%) scale(.1); } to { transform: translate(-50%, -50%); } }
+@keyframes fu-saute { from { transform: translateY(-20px) scale(.3); opacity: 0; } 18% { transform: translateY(-14px); opacity: 1; } to { transform: translateY(34px); } }
+@keyframes fu-ejecte { from { transform: scale(.2); opacity: 0; } to { transform: rotate(320deg); } }
+.jn .fu-choix { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fu-btn { display: grid; justify-items: center; align-content: center; gap: 2px; min-width: 0; min-height: 88px; padding: 8px 4px; border: 3px solid #26114f; border-radius: 20px; background: #ffd23f; color: #26114f; font-family: inherit; box-shadow: 0 5px 0 #26114f; }
+.fu-btn b { font: 700 25px/1.1 Fredoka, sans-serif; } .fu-btn span { font-size: 15px; font-weight: 700; }
+.fu-btn.saute { background: #0b6b51; color: #fff; }
+.fu-btn.on, .fu-btn:active { transform: translateY(4px); box-shadow: 0 1px 0 #26114f; }
+.fu-btn.on { outline: 4px solid #fff; outline-offset: -8px; } .fu-btn.reste.on { outline-color: #26114f; }
+.fu-btn.dim { background: #fff; color: #26114f; box-shadow: none; }
+.fu-temps { min-height: 30px; }
+.jn .fu-danger { margin: 16px 0 0; text-align: center; font-weight: 600; }
+.jn .fu-paris { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.jn .fu-paris .btn { min-width: 0; padding: 10px 2px; background: #f0ebfa; white-space: nowrap; font-size: 15px; }
+@media (min-width: 900px) and (orientation: landscape) { .jn .fu-ciel { height: clamp(300px, 62vh, 560px); } .fu-btn { min-height: 120px; } }
+@media (prefers-reduced-motion: reduce) { .fu-ciel *, .fu-ciel .fu-fusee, .fu-ciel .fu-boum { transition: none !important; animation: none !important; } }
+html.lite .fu-ciel .fu-flamme { animation: none; }
