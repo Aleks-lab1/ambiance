@@ -76,12 +76,12 @@ run(async () => {
   await t.at('C').locator('form.chat-form .input').fill(ans.C); await t.at('C').locator('form.chat-form button').click(); await W(150);
   s = await S(t);
   check(s.phase === 'vote', 'tout le monde a répondu : on vote');
-  check((await t.txt('C')).includes(ans.A) && !(await t.at('C').locator('.answers-list').innerText()).includes('Alice'), 'les réponses sont anonymes pendant le vote');
+  check((await t.txt('C')).includes(ans.A) && !(await t.at('C').locator('.df-reps').innerText()).includes('Alice'), 'les réponses sont anonymes pendant le vote');
   const idxOf = (txt) => s.list.indexOf(Object.keys(ans).find((p) => ans[p] === txt));
   await t.at('A').getByRole('button', { name: ans.B }).click(); await t.at('C').getByRole('button', { name: ans.B }).click(); await t.at('B').getByRole('button', { name: ans.A }).click(); await W(150);
   s = await S(t);
   check(s.phase === 'answers' && await score(t, 'B') === 2 && await score(t, 'A') === 1, 'votes comptés : +1 par vote reçu', [s.phase, s.tally]);
-  check((await t.txt('A')).includes('Bob · 2 votes'), 'les noms apparaissent avec les votes');
+  check(/Bob\s+2 votes/.test(await t.at('A').locator('.df-rep.gagne').innerText()), 'les noms apparaissent avec les votes');
   check(idxOf(ans.B) >= 0, 'liste cohérente');
   await shot(t.page, 'silent-etsi');
   const who0 = s.who;

@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '95762cc697';
+const VERSION = '3ddfb1f838';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-417cf209da';
@@ -10,10 +10,10 @@ const GRAND_CACHE = 'ambiance-grand-d159d52e58';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
   "./": "0e17fcf959366a42",
-  "./css/jeux.css": "ff9177780f227446",
+  "./css/jeux.css": "a13282758ed52e07",
   "./css/radeau.css": "9ff8bdfc62d6ded8",
   "./css/style.css": "f0d177e59be29c52",
-  "./css/tele.css": "93f90f47600b2cc4",
+  "./css/tele.css": "33051ac77be3947c",
   "./fonts/OFL.txt": "9bbd4f5f107895d5",
   "./fonts/fredoka-600.woff2": "b62f2898de150f01",
   "./fonts/fredoka-700.woff2": "ee61b48acab42fcf",
@@ -74,6 +74,7 @@ const ASSETS = {
   "./js/data/tupreferes.js": "085276de87814e2c",
   "./js/data/unisson.js": "1decb35f59f015c5",
   "./js/data/vraifaux.js": "ed4f9d581e3464fb",
+  "./js/defi-vue.js": "6a21c9c7ec743f88",
   "./js/diep-art.js": "d820bfa7aa0fe6c7",
   "./js/diep-core.js": "a38dfbe3f2ac16e5",
   "./js/diep-tanks.js": "a8f994143cc09d32",
@@ -84,7 +85,7 @@ const ASSETS = {
   "./js/finder.js": "06d9b87f28a7d796",
   "./js/foule-art.js": "2df826a080c954dd",
   "./js/foule-core.js": "a0ac540331e7f168",
-  "./js/games/action.js": "e9b92fe8839c001b",
+  "./js/games/action.js": "4f63667cf8d6723c",
   "./js/games/bonmot.js": "b2b2514e640fea5a",
   "./js/games/bouteille.js": "00c6fc8571ddcfb2",
   "./js/games/cartes.js": "61988bdc114aa58c",
@@ -126,7 +127,7 @@ const ASSETS = {
   "./js/online/aide.js": "60640c9d67423973",
   "./js/online/alerte.js": "cac5db43e8b8099a",
   "./js/online/bonmot.js": "6770be4d26a427c2",
-  "./js/online/cartes.js": "1636a2c7bbbc61d1",
+  "./js/online/cartes.js": "3ba4f68194eff637",
   "./js/online/catalogue.js": "fe96bf1121238b54",
   "./js/online/conquete.js": "d450dc9c9162918e",
   "./js/online/course.js": "6278cc56299721b4",

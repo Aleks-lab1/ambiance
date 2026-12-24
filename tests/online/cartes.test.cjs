@@ -11,7 +11,7 @@ run(async () => {
   console.log('Et si… ?');
   let t = await mp('/js/online/cartes.js', 'etsiOnline');
   let s = await S(t);
-  for (const x of P) check((await t.txt(x)).includes(s.card.t), `la carte s'affiche chez ${x}`);
+  for (const x of P) check((await t.txt(x)).replace(/\u00a0/g, ' ').includes(s.card.t), `la carte s'affiche chez ${x}`);
   const other = P.find((x) => x !== s.who && x !== 'A');
   check(!(await t.at(other).getByRole('button', { name: /Joueur suivant/ }).count()), 'un spectateur n\'a pas le bouton « Joueur suivant »');
   await t.at(s.who).getByRole('button', { name: /Joueur suivant/ }).click(); await W(150);
@@ -39,9 +39,9 @@ run(async () => {
   await t.at(s.who).getByRole('button', { name: /Vérité/ }).click(); await W(150);
   s = await S(t);
   check(s.phase === 'card' && s.kind === 'verite' && !/\{joueur\}/.test(s.card.t), 'carte Vérité tirée (prénoms remplacés)', s.card);
-  for (const x of P) check((await t.txt(x)).includes(s.card.t), `la carte s'affiche chez ${x}`);
+  for (const x of P) check((await t.txt(x)).replace(/\u00a0/g, ' ').includes(s.card.t), `la carte s'affiche chez ${x}`);
   await t.at(s.who).getByRole('button', { name: /Je refuse/ }).click(); await W(150);
-  check((await t.state()).phase === 'result' && /refuse/.test(await t.txt('C')), 'refus affiché chez tout le monde');
+  check((await t.state()).phase === 'result' && /refus/i.test(await t.txt('C')), 'refus affiché chez tout le monde');
   await shot(t.page, 'mp-action');
   await clean(t, 'Action ou vérité'); await t.browser.close();
 

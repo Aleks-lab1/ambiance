@@ -16,14 +16,14 @@ run(async () => {
   check(!txt.includes(ans.A) && /2\/3 réponses écrites/.test(txt), 'réponses cachées tant que tout le monde n\'a pas écrit', txt.slice(0, 200));
   await t.act('C', { type: 'write', t: ans.C }); await W(200);
   txt = await t.txt();
-  check(txt.includes(ans.A) && txt.includes(ans.C) && !/Alice|Bob ·|Chloé ·/.test(txt.replace(/Au tour de \S+/, '')), 'pendant le vote : les réponses, sans les noms', txt.slice(0, 300));
+  check(txt.includes(ans.A) && txt.includes(ans.C) && !/Alice|Bob|Chloé/.test(await t.page.locator('.df-tv').innerText()), 'pendant le vote : les réponses, sans les noms', txt.slice(0, 300));
   await W(700); check(await t.fits(), 'tout tient dans l\'écran (vote)');
   await t.shot('silent-etsi-vote');
   let s = await st();
   const idx = (p) => s.list.indexOf(p);
   await t.act('A', { type: 'vote', i: idx('B') }); await t.act('C', { type: 'vote', i: idx('B') }); await t.act('B', { type: 'vote', i: idx('A') }); await W(200);
   txt = await t.txt();
-  check(/Bob · 2 votes/.test(txt) && /Alice · 1 vote/.test(txt), 'résultats : les noms et les votes', txt.slice(0, 300));
+  check(/Bob\s+2 votes/.test(txt) && /Alice\s+1 vote/.test(txt), 'résultats : les noms et les votes', txt.slice(0, 300));
   await W(700); check(await t.fits(), 'tout tient dans l\'écran (résultats)');
   await t.shot('silent-etsi-res');
   await noLog('Et si');

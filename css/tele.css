@@ -211,10 +211,6 @@ body.tv-mode #toasts { top: auto; bottom: 24px; font-size: clamp(15px, 1.2vw, 26
 /* Cartes à tour de rôle (cartes.js) */
 .tv-bigcard { padding: 1.8em 2.2em; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: .3em; min-height: 11em; }
 .tv-bigcard .q { font-size: 2.6em; }
-.tv-aov { margin: 0; }
-.tv-aov .tv-side { background: linear-gradient(135deg, var(--g1), var(--g2)); border: 0; min-height: 8em; text-align: center; color: #fff; box-shadow: var(--shadow); animation: pulse 1s ease-in-out infinite alternate; }
-.tv-aov .tv-side:last-child { animation-delay: .5s; }
-.tv-aov .tv-side .t { font-size: 2.8em; }
 /* Hasard (hasard.js) : bouteille, roue, qui commence, boîte à outils */
 .tv-stage .bt-ring.tv-ring, .tv-stage .wheel-wrap.tv-wheel { width: min(100%, 30em, 64vh); margin: 0 auto; }
 .tv-stage .tv-ring .bt-name { font-size: 1.15em; padding: .3em .85em; }
@@ -438,6 +434,24 @@ body.tv-mode #toasts { top: auto; bottom: 24px; font-size: clamp(15px, 1.2vw, 26
 .tv .regle-moy { height: 1.3em; } .tv .regle-moy i { top: .1em; margin-left: -.8em; border-width: 0 .8em 1em; }
 .tv .vt-moy { font-size: 1.5em; } .tv .vt-moy b { font-size: 2.4em; } .tv .vt-moy small { font-size: .95em; margin: 0; }
 .tv .vt-scene > .sus { flex: 1; min-height: 0; grid-auto-rows: minmax(0, 1fr); grid-template-columns: repeat(var(--col-tv), minmax(0, 1fr)); } .tv .vt-scene .sus .sus-j { --p: 20vh; justify-content: flex-end; padding: 1em .3em .5em; } .tv .vt-scene .sus:is([data-n="9"], [data-n="10"], [data-n="11"], [data-n="12"], [data-n="13"], [data-n="14"], [data-n="15"], [data-n="16"]) .sus-j { --p: 7.5vh; padding: .3em; } .tv .vt-scene .sus-dessous { min-height: 1.3em; }
+
+/* Et si, Cap, Action ou vérité à la télé : la scène à gauche, la carte en grand à droite. Sans parler : la carte, puis les réponses. */
+.df-tv { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 24em) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 2em; }
+.tv .df-scene { display: flex; flex-direction: column; justify-content: center; gap: .6em; min-width: 0; text-align: center; } .tv .df-scene[hidden] { display: none; }
+.tv .df-lumiere { --p: 42vh; width: 17em; height: calc(var(--p) + 1em); } .tv .df-lumiere::before { height: 4.6em; } .tv .df-place { margin-bottom: 1.6em; }
+.tv .df-lumiere .sus-tampon { font-size: 2.2em; border-width: .14em; padding: .1em .5em; }
+.tv .df-dit h2 { margin: 0; font-size: 2.9em; font-weight: 700; line-height: 1.05; overflow-wrap: anywhere; } .tv .df-dit p { margin: .3em 0 0; font-size: 1.55em; font-weight: 600; line-height: 1.2; }
+.tv .df-coin { justify-content: center; margin: .3em 0 0; font-size: 1.35em; } .tv .df-suiv { padding: .25em .9em .25em .8em; gap: .5em; } .tv .df-suiv small { font-size: .95em; } .tv .df-suiv .jn-tete { width: 1.9em; height: 1.9em; }
+.tv .df-slot { max-height: none; min-height: 0; justify-content: center; }
+.tv .df-carte { flex: 0 1 auto; min-height: 62%; margin: 0; padding: 3em 2.4em 1.6em; border-radius: 2em; background: #fff; color: #26114f; box-shadow: 0 .5em 0 rgba(38, 17, 79, .18); justify-content: center; overflow: visible; }
+.tv .df-carte .big { flex: 1; display: grid; align-content: center; font-size: 3em; font-weight: 700; line-height: 1.15; } .tv .df-carte .vt-niv { font-size: 1.35em; } .tv .df-carte .jn-theme { font-size: 1.9em; padding: .2em 1em; top: -.85em; }
+.tv .df-duo { flex: 0 1 auto; min-height: 66%; gap: 1.6em; padding: 0 1em; } .tv .df-choix { border-width: .35em; border-radius: 2em; gap: .6em; } .tv .df-choix b { font-size: 3.4em; } .tv .df-choix small { font-size: 1.5em; } .tv .df-ic { width: 1.8em; height: 1.8em; font-size: 5em; }
+.tv .df-ou { width: 2.6em; height: 2.6em; margin: -1.3em; font-size: 1.8em; border-width: .2em; }
+.df-tv:not(.ecrit) .df-bas { display: none; }
+.df-tv.ecrit { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 1.4em; } .df-tv.ecrit .df-bas { display: flex; flex-direction: column; justify-content: center; gap: 1em; min-height: 0; }
+.df-tv.ecrit:not([data-phase=card]) { grid-template-rows: auto minmax(0, 1fr); } .df-tv.ecrit:not([data-phase=card]) .df-carte { min-height: 0; margin-top: 1.4em; padding: 1.8em 2em 1em; } .df-tv.ecrit:not([data-phase=card]) .df-carte .big { font-size: 2em; } .df-tv.ecrit:not([data-phase=card]) .vt-niv { display: none; }
+.tv .df-reps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8em 1em; font-size: calc(var(--f) * 1em); } .tv .df-reps[data-n="1"] { grid-template-columns: minmax(0, 1fr); } .tv .df-reps:not([data-n="1"]):not([data-n="2"]):not([data-n="3"]):not([data-n="4"]):not([data-n="5"]):not([data-n="6"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tv .df-rep { gap: .2em; align-content: center; padding: .6em .9em .7em; border-radius: 1.1em 1.1em 1.1em .35em; font-size: 1.4em; } .tv .df-qui { font-size: .9em; gap: .5em; } .tv .df-qui .jn-tete { width: 1.8em; height: 1.8em; } .df-bas .tv-status { margin: 0; }
 
 /* Jeux par équipes à la télé : une équipe de chaque côté, la partie au milieu. */
 .eq-tv { flex: 1; min-height: 0; display: grid; grid-template-columns: 15em minmax(0, 1fr) 15em; gap: 1.4em; }
@@ -730,16 +744,6 @@ html.lite .rdx-tv { border-radius: 0; } /* vieille télé : couper des coins ron
 
 
 /* Mode sans parler sur la télé : réponses écrites (Et si, Confidences), phrase de l'Histoire folle */
-.tv-answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13em, 100%), 1fr)); gap: .6em; align-self: stretch; min-width: 0; }
-.tv-answers:empty { display: none; }
-.tv-ans { background: rgba(255, 255, 255, .12); border-radius: 1em; padding: .6em .9em; font-size: 1.05em; font-weight: 700; line-height: 1.25;
-  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; min-width: 0; }
-.tv-ans b { display: block; font-size: .8em; color: var(--muted); }
-.tv-ans.win { background: var(--ok); color: #053b2a; }
-.tv-ans.win b { color: #053b2a; }
-.tv-stage > .tv-fill.small { flex: 0 0 auto; }
-.tv-fill.small .tv-bigcard { min-height: 0; padding: .7em 1.2em; }
-.tv-fill.small .tv-bigcard .q { font-size: 1.5em; }
 .tv-line { background: rgba(255, 255, 255, .12); border-radius: 1em; padding: .7em 1em; font-size: 1.3em; font-weight: 700; text-align: center; text-wrap: balance; }
 
 /* ---------- La conquête à la télé : toute la carte à gauche, classement à droite (le classement de côté de la télé

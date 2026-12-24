@@ -1190,11 +1190,6 @@ canvas.confetti.out { opacity: 0; }
 .story .sline { background: var(--card); border-radius: 12px; padding: 10px 12px; line-height: 1.4; }
 .story .sline .who { display: block; font-size: 12px; color: var(--muted); font-weight: 700; margin-bottom: 2px; }
 .story .sline mark { background: rgba(255, 201, 60, .35); color: inherit; border-radius: 4px; padding: 0 3px; }
-.answers-list { display: flex; flex-direction: column; gap: 8px; }
-.answers-list .ans { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; text-align: left; width: 100%; color: var(--text); font-size: 15px; line-height: 1.35; }
-.answers-list .ans .who { display: block; font-size: 12px; color: var(--muted); font-weight: 700; margin-bottom: 2px; }
-.answers-list button.ans.on { border-color: var(--ok); box-shadow: 0 0 0 2px var(--ok) inset; }
-.answers-list .ans.win { border-color: var(--warn); background: linear-gradient(90deg, rgba(255, 176, 32, .2), var(--card)); }
 .qsj-yn .btn:last-child { grid-column: 1 / -1; }
 
 /* ---------- Jeux d'une envie : rangée qui défile de côté (js/rangees.js, salon en ligne) ---------- */
@@ -2064,6 +2059,51 @@ body:not(.tv-mode) .game-screen .jn .vt-carte[data-mode=dix] { padding-top: 36px
 .jn .tp-or { z-index: 1; align-self: center; display: grid; place-items: center; width: 46px; height: 46px; margin: -16px 0; border: 4px solid #fff; border-radius: 50%; background: #26114f; color: #fff; font-size: 16px; opacity: 1; }
 .jn .card-stack .btn { flex: none; min-height: 52px; }
 
+/* Un joueur à la fois (js/defi-vue.js : Et si, Cap, Action ou vérité) : lui sur la scène, la carte, ses boutons. */
+.df, .df-g, .df-d { display: contents; }
+.df-scene { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr; gap: 2px 14px; align-items: center; } .df-scene[hidden], .jn .host-dock[hidden] { display: none; }
+.df-lumiere { --p: 132px; grid-row: 1 / -1; position: relative; display: grid; justify-items: center; align-items: end; width: 112px; height: calc(var(--p) + 12px); }
+.df-lumiere::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 34px; border-radius: 50%; background: #ffffffa6; transition: background-color .3s; }
+.df-scene[data-etat=ok] .df-lumiere::before { background: #ffe07a; } .jn[data-m=tv] .df-scene[data-etat=ok] .df-lumiere::before, .tv[data-m=tv] .df-scene[data-etat=ok] .df-lumiere::before { background: #fff; }
+.df-place { position: relative; margin-bottom: 14px; } .df-place .jn-perso { display: block; height: var(--p); aspect-ratio: 74 / 218; animation: df-entre .6s cubic-bezier(.2, .9, .3, 1.3) backwards; } .df-place .perso { overflow: visible; }
+@keyframes df-entre { from { opacity: 0; transform: translateX(90px) rotate(9deg); } 55% { transform: translate(18px, -16px) rotate(-3deg); } }
+.df-lumiere .sus-tampon { top: 38%; font-size: 19px; white-space: nowrap; }
+.df-dit { grid-column: 2; grid-row: 2; min-width: 0; } .jn .df-dit h2 { font-size: clamp(23px, 7vw, 30px); line-height: 1.08; overflow-wrap: anywhere; text-wrap: balance; } .df-dit p { font-size: 17px; margin-top: 4px; }
+.df-coin { grid-column: 2; grid-row: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 8px; font-size: 15px; }
+.df-suiv { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 3px 12px 3px 10px; border-radius: 99px; background: #ffffff8c; } .df-suiv:empty, .df-plus:empty { display: none; }
+.df-suiv small { font-size: 14px; } .df-suiv b { min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .df-suiv .jn-tete { width: 26px; height: 26px; background: #fff; } .df-plus { font-weight: 700; }
+.df-slot { flex: 1 0 auto; display: flex; flex-direction: column; max-height: 460px; }
+body:not(.tv-mode) .game-screen .jn .df-carte { flex: 1; justify-content: center; gap: 14px; padding: 34px 20px 20px; } .df-carte .vt-niv { align-self: stretch; }
+.jn .df-carte .big { flex: 1; display: grid; align-content: center; font-size: clamp(22px, calc(36px - var(--l) * .12px), 32px); }
+.df-carte[data-k=action] .jn-theme { background: #ffb09f; color: #26114f; } .df-carte[data-k=verite] .jn-theme { background: #a3d8ff; color: #26114f; } .df-carte[data-k] .jn-theme { font-size: 19px; font-weight: 700; top: -17px; }
+.df-carte[data-extreme] .jn-theme { background: #b0123f; color: #fff; }
+.qcard.anim.df-carte.tourne { animation: df-tourne .5s cubic-bezier(.2, .8, .3, 1.15); } @keyframes df-tourne { from { transform: perspective(900px) rotateY(88deg) scale(.92); } }
+.df-duo { position: relative; flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-height: 200px; }
+.df-choix { --e: #ffb09f; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 18px 10px; border: 5px solid #fff; border-radius: 28px; background: var(--e); color: #26114f; font: inherit; text-align: center; box-shadow: 0 7px 0 #26114f33; transform: rotate(-1.5deg); transition: transform .12s, box-shadow .12s; }
+.df-choix[data-k=verite] { --e: #a3d8ff; transform: rotate(1.5deg); } button.df-choix { cursor: pointer; } button.df-choix:active { transform: translateY(5px); box-shadow: 0 2px 0 #26114f33; }
+.df-choix b { font-size: clamp(25px, 8vw, 36px); font-weight: 700; line-height: 1.1; } .df-choix small { font-size: 16px; font-weight: 600; line-height: 1.2; text-wrap: balance; }
+.df-ic { display: grid; place-items: center; width: 82px; height: 82px; border-radius: 50%; background: #fff; font-size: 44px; line-height: 1; }
+.df-ou { position: absolute; z-index: 2; left: 50%; top: 50%; display: grid; place-items: center; width: 46px; height: 46px; margin: -23px; border: 4px solid #fff; border-radius: 50%; background: #26114f; color: #fff; font-style: normal; font-weight: 700; font-size: 18px; line-height: 1; pointer-events: none; }
+.df-suite { display: flex; flex-direction: column; gap: 10px; } .df-suite:empty { display: none; } .df-suite > .btn { align-self: center; min-height: 48px; }
+.jn .df-invite { text-align: center; font-size: 17px; font-weight: 700; } .df-mienne { padding: 8px 14px; border-radius: 16px; background: #ffffff8c; text-align: center; overflow-wrap: anywhere; } .df-mienne:empty { display: none; }
+.jn .df .chat-form { flex-direction: column; } .jn .df .chat-form .input { min-height: 76px; border-radius: 20px; } .jn .df .chat-form .btn { font-size: 18px; min-height: 50px; }
+.df.ecrit .df-slot { flex: none; } .jn .df .btn-ok { background: #0b6b51; color: #fff; box-shadow: 0 5px 0 #26114f59; } .jn .df .btn-bad { background: #fff; color: #b3261b; box-shadow: 0 5px 0 #26114f33; }
+.jn .df.ecrit[data-phase=card] .host-dock { position: static; } /* « Autre carte » ne cache pas le champ */
+.df-reps { display: grid; gap: 9px; }
+.df-rep { display: grid; gap: 5px; padding: 11px 15px 13px; border: 0; border-radius: 20px 20px 20px 6px; background: #fff; color: #26114f; font: inherit; font-size: 18px; line-height: 1.25; text-align: left; overflow-wrap: anywhere; box-shadow: 0 5px 0 #26114f2e; animation: jn-bon .4s calc(var(--k) * 70ms) backwards; transition: transform .1s, box-shadow .1s; }
+button.df-rep { min-height: 54px; cursor: pointer; } .df-rep:is(:active, .on):not(div) { transform: translateY(4px); box-shadow: 0 1px 0 #26114f33; } .df-rep.on { background: #26114f; color: #fff; }
+.df-rep.mienne { background: #ffffff8c; box-shadow: none; } .df-rep small { font-size: 14px; } .df-rep.gagne { background: #ffe07a; }
+.df-qui { display: flex; align-items: center; gap: 8px; font-size: 16px; } .df-qui .jn-tete { width: 30px; height: 30px; } .df-rep.gagne .jn-tete { background: #fff; } .df-qui b { flex: 1; min-width: 0; font-weight: 700; } .df-qui em { font-style: normal; font-weight: 700; }
+@media (max-width: 599px) and (max-height: 700px) { .df-lumiere { --p: 104px; width: 92px; } .df-coin { margin-top: 5px; } .df-dit p { font-size: 16px; } .df-ic { width: 66px; height: 66px; font-size: 36px; } .df-duo { min-height: 180px; } .jn:has(.df) { gap: 11px; } body:not(.tv-mode) .game-screen .jn .df-carte { padding: 24px 16px 12px; gap: 8px; } .jn .df-carte .big { font-size: clamp(20px, calc(30px - var(--l) * .1px), 27px); } .jn .df .chat-form .input { min-height: 60px; } }
+@media (min-width: 600px) and (orientation: landscape) {
+  body:not(.tv-mode) .screen.game-screen:has(.df) { max-width: 1080px; }
+  .df { flex: 1; display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.4fr); gap: 24px; } .df.ecrit { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .df-g, .df-d { display: flex; flex-direction: column; justify-content: center; gap: 14px; min-width: 0; } .df.ecrit > * { justify-content: flex-start; padding-top: 14px; }
+  .df-scene { display: flex; flex-direction: column; text-align: center; } .df-lumiere { --p: clamp(110px, 36vh, 290px); width: 170px; } .df-coin { justify-content: center; }
+  .df-reps:not([data-n="1"]):not([data-n="2"]):not([data-n="3"]):not([data-n="4"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .df-slot { max-height: 380px; } .jn .df .host-dock { position: static; margin-bottom: 0; padding-bottom: 0; background: none; }
+}
+@media (max-height: 480px) { .df-suite > .status-line { display: none; } .df-suite > .btn { min-height: 40px; } .df-lumiere { --p: 96px; } .jn .df-dit h2 { font-size: 22px; } .df-ic { width: 52px; height: 52px; font-size: 28px; } .df-duo { min-height: 150px; } .df-choix { padding: 8px; } .jn .df-carte .big { font-size: 20px; } .df-scene { gap: 0; } .df-g, .df-d { gap: 9px; } }
 /* Jeux par équipes (Taboo, Mime express, Time's Up!) : les deux équipes, la carte qu'on pioche, le chapeau. js/equipes-vue.js */
 .eq { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 9px; }
 .eq-e { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; padding: 8px 12px 10px; border-radius: 20px; background: #ffffffb3; transition: background-color .3s, transform .3s; }

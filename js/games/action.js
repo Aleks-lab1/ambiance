@@ -1,9 +1,11 @@
 // Action ou vérité.
-import { h, topbar, pick, toast } from '../ui.js';
+import { h, topbar, pick } from '../ui.js';
 import { get, set, makeDeck, sip, getPlayers } from '../store.js';
 import { avantPartie, levelPicker, onlineBanner, rulesInfo } from '../common.js';
 import { requirePlayers, playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
+import { monde, persoLocal } from '../partie.js';
+import { scene, carteDefi, choixSorte } from '../defi-vue.js';
 
 export const LEVELS = [
   { id: 'soft', name: 'Tranquille', emoji: '😇', desc: 'Gentil, pour tous.' },
@@ -32,41 +34,50 @@ export function start(ctx) {
   function play(players, data) {
     const build = (kind) => [...selected].flatMap((l) => (data[kind][l] || []).map((t) => ({ l, t })));
     const decks = { action: makeDeck('action:a:' + [...selected].sort(), build('action')), verite: makeDeck('action:v:' + [...selected].sort(), build('verite')) };
-    let turn = Math.floor(Math.random() * players.length);
-    const top = topbar(ctx, { onBack: setup });
+    let turn = Math.floor(Math.random() * players.length), n = 0, occupe = false;
+    fini();
+    const sc = scene(), slot = h('div', { class: 'df-slot' }), suite = h('div', { class: 'df-suite' }), dock = h('div', { class: 'host-dock' });
+    const jr = (k) => { const i = k % players.length; return { pid: 'j' + i, name: players[i], perso: persoLocal(i) }; };
+    ranger = () => { clearTimeout(attente); sc.destroy(); };
+    root.replaceChildren(topbar(ctx, { onBack: () => { fini(); setup(); } }), monde('ici', h('div', { class: 'df', 'data-mode': 'action' }, h('div', { class: 'df-g' }, sc.el), h('div', { class: 'df-d' }, slot, suite, dock))));
+    const surScene = (plus) => sc.maj({ p: jr(turn), cle: turn, suiv: { p: jr(turn + 1), nom: jr(turn + 1).name }, titre: `À toi, ${jr(turn).name} !`, ...plus });
 
     function choose() {
-      const p = players[turn % players.length];
-      root.replaceChildren(top, h('div', { class: 'big-center' },
-        h('p', { class: 'muted' }, 'À toi de jouer'),
-        h('h2', { style: { fontSize: '40px' } }, p),
-        h('div', { class: 'col', style: { width: '100%' } },
-          h('button', { class: 'btn btn-primary btn-big', style: { '--g1': '#ff512f', '--g2': '#dd2476' }, onclick: () => card('action') }, '🎯 Action'),
-          h('button', { class: 'btn btn-primary btn-big', style: { '--g1': '#2ec5ff', '--g2': '#7c5cff' }, onclick: () => card('verite') }, '💬 Vérité'),
-          h('button', { class: 'btn btn-soft', onclick: () => card(Math.random() < 0.5 ? 'action' : 'verite') }, '🎲 Laisser le hasard choisir'))));
+      occupe = false;
+      surScene({ sous: 'Action ou vérité ?' });
+      slot.replaceChildren(choixSorte(card));
+      suite.replaceChildren(h('button', { class: 'btn btn-ghost', onclick: () => card(Math.random() < 0.5 ? 'action' : 'verite') }, '🎲 Laisser le hasard choisir'));
+      dock.replaceChildren(); dock.hidden = true;
     }
 
     function card(kind) {
-      const p = players[turn % players.length];
-      const e = decks[kind].next();
+      const e = decks[kind].next(), p = jr(turn).name;
       const others = players.filter((x) => x !== p);
-      const text = e.t.replace(/\{joueur\}/g, () => (others.length ? pick(others) : 'quelqu\'un'));
-      const lvl = LEVELS.find((l) => l.id === e.l);
+      const texte = e.t.replace(/\{joueur\}/g, () => (others.length ? pick(others) : 'quelqu\'un'));
       sfx.swoosh();
-      root.replaceChildren(top,
-        h('div', { class: 'qcard anim', style: lvl.extreme ? { '--g1': '#b0123f', '--g2': '#1c0614' } : kind === 'action' ? { '--g1': '#ff512f', '--g2': '#dd2476' } : { '--g1': '#2ec5ff', '--g2': '#7c5cff' } },
-          h('span', { class: 'badge lvl' }, `${lvl.emoji} ${lvl.name}`),
-          h('div', { class: 'who' }, p),
-          h('div', { class: 'kicker' }, kind === 'action' ? '🎯 Action' : '💬 Vérité'),
-          h('div', { class: 'big' }, text)),
-        h('div', { class: 'answer-btns' },
-          h('button', { class: 'btn btn-bad btn-big', onclick: () => { sfx.bad(); buzz(60); toast(`🙅 ${p} refuse : ${sip(2)} !`, 3000); next(); } }, '🙅 Je refuse'),
-          h('button', { class: 'btn btn-ok btn-big', onclick: () => { sfx.ok(); next(); } }, kind === 'action' ? '✅ Fait !' : '✅ Répondu')));
+      surScene({ sous: `Refuser = ${sip(2)}` });
+      slot.replaceChildren(carteDefi({ texte, sorte: kind, lvl: LEVELS.find((l) => l.id === e.l), n: ++n }));
+      suite.replaceChildren();
+      dock.hidden = false;
+      dock.replaceChildren(h('button', { class: 'btn btn-bad btn-big', onclick: () => fait(false, kind) }, 'Je refuse'),
+        h('button', { class: 'btn btn-ok btn-big', onclick: () => fait(true, kind) }, kind === 'action' ? 'Fait !' : 'Répondu'));
     }
 
-    function next() { turn++; choose(); }
+    // Le tampon et sa réaction, un court instant, puis au suivant tout seul.
+    function fait(ok, kind) {
+      if (occupe) return;
+      occupe = true;
+      const p = jr(turn).name;
+      if (ok) sfx.ok(); else { sfx.bad(); buzz(60); }
+      surScene(ok ? { etat: 'ok', tampon: 'Bravo !', titre: `${p} ${kind === 'action' ? 'l\'a fait' : 'a répondu'} !`, sous: 'Bien joué' } : { etat: 'non', tampon: 'Refusé', titre: `${p} refuse`, sous: `Gage : ${sip(2)}` });
+      dock.hidden = true;
+      attente = setTimeout(() => { turn++; choose(); }, ok ? 1500 : 2200);
+    }
     choose();
   }
 
+  let ranger = null, attente = 0;
+  function fini() { if (ranger) { ranger(); ranger = null; } }
   setup();
+  return fini;
 }

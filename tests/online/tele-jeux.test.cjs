@@ -29,17 +29,17 @@ const GAMES = [
     await see('résultats', /2 coupables/, '.camp[data-c="0"] .camp-j[data-pid="C"]');
   }],
   ['/js/online/cartes.js', 'actionOnline', {}, 3, async (t, see) => {
-    await see('choix', /Au tour de .*Action.*Vérité/);
+    await see('choix', /Au tour d.*Action.*Vérité/);
     const w = await S(t, 'who');
     await t.act(w, { type: 'choose', kind: 'verite' });
-    await see('carte', /Vérité/i, '.tv-bigcard');
+    await see('carte', /Vérité/i, '.df-carte');
     await t.act(w, { type: 'done', ok: true });
     await see('fait', /\+1 point/);
   }],
-  ['/js/online/cartes.js', 'etsiOnline', {}, 3, async (t, see) => { await see('carte', /Et si/i, '.tv-bigcard'); }],
+  ['/js/online/cartes.js', 'etsiOnline', {}, 3, async (t, see) => { await see('carte', /Et si/i, '.df-carte'); }],
   ['/js/online/cartes.js', 'capOnline', {}, 3, async (t, see) => {
     await t.act(await S(t, 'who'), { type: 'done', ok: false });
-    await see('refus', /refuse et prend/);
+    await see('refus', /n'est pas cap.*Gage/);
   }],
   ['/js/online/hasard.js', 'bouteilleOnline', {}, 5, async (t, see) => {
     await see('anneau', /va faire tourner la bouteille/, '.tv-ring .bt-bottle');

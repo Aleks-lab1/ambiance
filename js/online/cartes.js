@@ -1,36 +1,25 @@
 // Jeux de cartes en ligne, un joueur désigné à la fois : Et si… ?, Cap ou pas cap ?, Action ou vérité.
 // La carte s'affiche sur tous les téléphones. Le joueur désigné (ou l'hôte) agit, les autres regardent.
-import { h, uid, shuffle, pick } from '../ui.js';
-import { gameColors } from '../themes.js';
+import { h, uid, shuffle, pick, setText } from '../ui.js';
 import { levelPicker } from '../common.js';
 import { sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
 import { LEVELS } from '../data/levels.js';
 import { LEVELS as ACTION_LEVELS } from '../games/action.js';
-import { activePids, addScore, nextOn, playerOf, actBtn, isOn, patchChildren, textForm, drawNew, TV_PID, tvTurn, tvSay, cote } from './kit.js';
+import { activePids, addScore, nextOn, playerOf, isOn, textForm, drawNew, TV_PID, tvWho } from './kit.js';
+import { monde, modeDe, rangTetes } from '../partie.js';
+import { scene, carteDefi, choixSorte, reponses } from '../defi-vue.js';
 import ETSI from '../data/etsi.js';
 import CAP from '../data/cap.js';
 import ACTION from '../data/action.js';
 
-const HOTPP = ['#b0123f', '#1c0614'];
-const KIND = {
-  action: { label: '🎯 Action', colors: ['#ff512f', '#dd2476'] },
-  verite: { label: '💬 Vérité', colors: ['#2ec5ff', '#7c5cff'] },
-};
+const points = (n) => `${n} point${n > 1 ? 's' : ''}`;
 
 const MODES = {
-  etsi: {
-    name: 'Et si… ?', emoji: '🌀', short: 'Une situation folle : qu\'est-ce que tu ferais ?', data: ETSI, levels: LEVELS.etsi, colors: ['#4568dc', '#b06ab3'], kicker: 'Et si…',
-    foot: (me, n) => (me ? 'À toi de répondre en premier ! Puis chacun donne sa réponse : la plus folle gagne.' : `${n} répond en premier, puis chacun son tour. La réponse la plus folle gagne !`),
-    // Mode sans parler : tout le monde écrit, puis on vote (anonymement) pour la réponse la plus folle.
-    silentFoot: () => 'Chacun écrit ce qu\'il ferait. Ensuite, votez pour la réponse la plus folle !', vote: true,
-  },
-  cap: {
-    name: 'Cap ou pas cap ?', emoji: '💪', short: 'Un défi : cap ou pas cap ?', data: CAP, levels: LEVELS.cap, colors: ['#f12711', '#f5af19'], kicker: '🎯 Cap ou pas cap ?', challenge: true,
-  },
-  action: {
-    name: 'Action ou vérité', emoji: '🎯', short: 'Choisis : action ou vérité ?', levels: ACTION_LEVELS, colors: ['#e94057', '#8a2387'], challenge: true, choose: true, defaults: ['soft', 'fun'],
-  },
+  // vote : en mode sans parler, tout le monde écrit, puis on vote (anonymement) pour la réponse la plus folle.
+  etsi: { name: 'Et si… ?', emoji: '🌀', short: 'Une situation folle : qu\'est-ce que tu ferais ?', data: ETSI, levels: LEVELS.etsi, titre: 'Et si…', vote: true },
+  cap: { name: 'Cap ou pas cap ?', emoji: '💪', short: 'Un défi : cap ou pas cap ?', data: CAP, levels: LEVELS.cap, titre: 'Cap ou pas cap ?', challenge: true },
+  action: { name: 'Action ou vérité', emoji: '🎯', short: 'Choisis : action ou vérité ?', levels: ACTION_LEVELS, challenge: true, choose: true, defaults: ['soft', 'fun'] },
 };
 
 function levelsForm(levels, st, set) {
@@ -94,8 +83,34 @@ function makeCardGame(id) {
     s.phase = 'card';
   }
 
+  const carte = (v) => carteDefi({ texte: v.card.t, titre: M.titre, sorte: v.kind, lvl: M.levels.find((l) => l.id === v.card.l) || M.levels[0], n: v.n });
+  const ecrites = (v) => `${v.answered.length}/${v.nOn} réponse${v.answered.length > 1 ? 's' : ''}`;
+
+  /** Ce que montre la scène : celui dont c'est le tour, ce qu'on attend de lui ou ce qu'il a fait, et le suivant. */
+  function surScene(room, v, me, nom, moi = null) {
+    const N = nom(v.who), p = playerOf(room, v.who), sp = v.suiv !== v.who && room.players.find((x) => x.pid === v.suiv);
+    const mien = M.challenge && room.players.find((x) => x.pid === moi);
+    const base = { p: p.pid ? p : { ...p, pid: v.who }, cle: `${v.gid}:${v.who}`, plus: mien ? `🏆 ${points(mien.score)}` : '', suiv: sp ? { p: sp, nom: sp.pid === moi ? 'Toi' : nom(sp.pid) } : null };
+    if (v.phase === 'result') {
+      const quoi = !M.choose ? 'l\'a fait' : v.kind === 'verite' ? 'a répondu' : 'l\'a fait';
+      return v.done ? { ...base, etat: 'ok', tampon: M.choose ? 'Bravo !' : 'Cap !', titre: me ? 'Bien joué !' : `${N} ${quoi} !`, sous: '+1 point' }
+        : { ...base, etat: 'non', tampon: M.choose ? 'Refusé' : 'Pas cap', titre: me ? 'Tant pis !' : M.choose ? `${N} refuse` : `${N} n'est pas cap`, sous: `${me ? 'Tu prends' : 'Gage :'} ${sip(2)}` };
+    }
+    const sous = v.phase === 'choose' ? 'Action ou vérité ?'
+      : M.challenge ? `${M.choose ? 'Refuser' : 'Pas cap'} = ${sip(2)}` : me ? 'Réponds en premier, puis chacun son tour. La plus folle gagne !' : 'Sa réponse d\'abord, puis chacun son tour. La plus folle gagne !';
+    return { ...base, titre: me ? 'À toi !' : `Au tour ${/^[aeiouyhàâäéèêëîïôöûüœ]/i.test(N) ? 'd\'' : 'de '}${N}`, sous };
+  }
+
+  /** Les réponses écrites : sans les noms pendant le vote, puis de la plus votée à la moins votée. */
+  function liste(room, v, nom, moi = null) {
+    const best = Math.max(...v.list.map((x) => x.votes || 0));
+    const l = v.list.map((x, i) => ({ t: x.t, i, mien: x.pid === moi && moi != null, votes: x.votes, gagne: !!x.votes && x.votes === best,
+      p: v.phase === 'answers' ? room.players.find((q) => q.pid === x.pid) || { pid: x.pid, on: false } : null, nom: v.phase === 'answers' ? nom(x.pid) : '' }));
+    return v.phase === 'answers' ? l.sort((a, b) => (b.votes || 0) - (a.votes || 0)) : l;
+  }
+
   return {
-    id, name: M.name, short: M.short, emoji: M.emoji, minPlayers: 2,
+    id, name: M.name, short: M.short, emoji: M.emoji, minPlayers: 2, neuf: true, // style de l'accueil dans la partie, aussi à la télé (.tv.neuf)
     defaults: { levels: M.defaults || [M.levels[0].id] },
     settingsForm: (st, set) => levelsForm(M.levels, st, set),
     init(room, st) {
@@ -151,189 +166,150 @@ function makeCardGame(id) {
       if (pid === s.who && s.phase !== 'result') turn(room, s);
     },
     view(room, s, pid) {
-      const v = { gid: s.gid, n: s.n, phase: s.phase, who: s.who, card: s.card, kind: s.kind, done: s.done };
+      const v = { gid: s.gid, n: s.n, phase: s.phase, who: s.who, suiv: nextOn(room, s.order, s.who), card: s.card, kind: s.kind, done: s.done };
       if (!silentOn(s)) return v;
       const anon = M.vote && s.phase === 'vote';
       return { ...v, silent: true, vote: !!M.vote, answered: Object.keys(s.ans), myAns: s.ans[pid] || null, nOn: activePids(room).length,
         list: s.list ? s.list.map((p, i) => ({ t: s.ans[p], pid: anon ? (p === pid ? pid : null) : p, votes: s.tally ? s.tally[i] : null })) : null,
         myVote: s.votes[pid] ?? null, nVotes: Object.keys(s.votes).length, nVoters: s.phase === 'vote' ? voters(room, s).length : 0 };
     },
-    // Écran télé : à qui le tour, la carte en grand (tout le monde la lit), puis « fait » ou « refusé ».
+    // Écran télé : celui dont c'est le tour sur la scène, la carte en grand à côté (tout le monde la lit), puis « fait » ou
+    // « refusé ». Sans parler : la carte, qui a écrit, puis les réponses (sans les noms pendant le vote).
     tv(room, s) { return this.view(room, s, TV_PID); },
     tvMount(root, g) {
-      const colors = gameColors(id, M.colors);
-      const bar = h('div', { class: 'tv-bar' });
-      const turn = h('div');
-      const cardSlot = h('div', { class: 'tv-fill' });
-      const say = tvSay();
-      const answers = h('div', { class: 'tv-answers' }); // mode sans parler : les réponses écrites, une fois dévoilées
-      root.append(bar, turn, cardSlot, answers, say.el);
-      let cardKey = null, turnKey = null, lastPhase = null, ansKey = null;
+      const sc = scene(), slot = h('div', { class: 'df-slot' }), bas = h('div', { class: 'df-bas' }), dessus = h('div', { class: 'df-tv' }, sc.el, slot, bas);
+      const who = tvWho(), status = h('p', { class: 'tv-status' });
+      root.append(dessus);
+      let carteCle = null, lastKey = null, reps = null;
+      const oublie = () => { if (reps) { reps.destroy(); reps = null; } };
       return {
         update(r, v) {
-          const N = g.nameOf(v.who);
-          bar.replaceChildren(h('span', { class: 'pill' }, `${M.emoji} ${M.name}`), h('div', { class: 'grow' }), h('span', { class: 'pill' }, `🃏 Carte n°${v.n}`));
-          const tk = v.gid + ':' + v.who + ':' + v.phase;
-          if (tk !== turnKey) {
-            turnKey = tk;
-            turn.replaceChildren(tvTurn('🎯', `Au tour de ${N}`, v.phase === 'choose' ? 'Action ou vérité ? Choix sur son téléphone…'
-              : M.challenge ? (v.phase === 'result' ? '' : M.choose ? `Refus = ${sip(2)}` : `Cap ou pas cap ? Refus = ${sip(2)}`) : (v.silent && M.silentFoot ? M.silentFoot(false, N) : M.foot ? M.foot(false, N) : ''), playerOf(r, v.who)));
-          }
-          const ck = `${v.gid}:${v.n}:${v.phase === 'choose' ? 'c' : v.card ? v.card.t : ''}`;
-          if (ck !== cardKey) {
-            cardKey = ck;
-            if (v.phase === 'choose') {
-              cardSlot.replaceChildren(h('div', { class: 'tv-vs tv-aov' },
-                h('div', { class: 'tv-side', style: { '--g1': KIND.action.colors[0], '--g2': KIND.action.colors[1] } }, h('div', { class: 't' }, KIND.action.label)),
-                h('div', { class: 'or' }, 'OU'),
-                h('div', { class: 'tv-side', style: { '--g1': KIND.verite.colors[0], '--g2': KIND.verite.colors[1] } }, h('div', { class: 't' }, KIND.verite.label))));
-              sfx.go();
-            } else if (v.card) {
-              const lvl = M.levels.find((l) => l.id === v.card.l) || {};
-              const c = lvl.extreme ? HOTPP : v.kind ? KIND[v.kind].colors : colors;
-              cardSlot.replaceChildren(h('div', { class: 'tv-card tv-bigcard', style: { '--g1': c[0], '--g2': c[1] } },
-                lvl.name ? h('div', { class: 'lvl-b' }, `${lvl.emoji} ${lvl.name}`) : null,
-                h('div', { class: 'kicker' }, v.kind ? KIND[v.kind].label : M.kicker),
-                h('div', { class: 'q' }, v.card.t)));
-              sfx.swoosh();
-            }
+          const tele = root.closest('.tv');
+          if (tele && id === 'etsi') tele.classList.toggle('sans-score', !v.silent); // Et si à voix haute : pas de points
+          dessus.classList.toggle('ecrit', !!v.silent);
+          const key = `${v.gid}:${v.n}:${v.phase}`, fresh = key !== lastKey;
+          const ck = `${v.gid}:${v.n}:${v.card ? v.card.t : 'choix'}`;
+          if (ck !== carteCle) {
+            carteCle = ck;
+            slot.replaceChildren(v.card ? carte(v) : choixSorte());
+            if (v.card) sfx.swoosh(); else sfx.go();
           }
           if (v.silent) {
-            // Sans parler : compteur des réponses, puis les réponses (anonymes pendant le vote d'Et si…).
-            const ak = `${v.gid}:${v.n}:${v.phase}:${v.list ? v.list.map((x) => x.votes).join(',') : ''}`;
-            if (ak !== ansKey) {
-              ansKey = ak;
-              cardSlot.classList.toggle('small', !!v.list);
-              answers.replaceChildren(...(v.list || []).map((x) => h('div', { class: 'tv-ans' + (x.votes && x.votes === Math.max(...v.list.map((y) => y.votes || 0)) ? ' win' : '') },
-                x.pid ? h('b', null, g.nameOf(x.pid) + (x.votes != null ? ` · ${x.votes} vote${x.votes > 1 ? 's' : ''}` : '')) : null, x.t)));
+            sc.el.hidden = true;
+            if (fresh) {
+              oublie();
+              if (v.list) reps = reponses(liste(r, v, g.nameOf));
+              dessus.dataset.phase = v.phase;
+              bas.replaceChildren(...(v.phase === 'card' ? [who.el, status] : [reps.el, status]));
+              if (v.phase !== 'card') sfx.end();
             }
-            say.set(v.phase === 'card' ? `✍️ ${v.answered.length}/${v.nOn} réponse${v.answered.length > 1 ? 's' : ''} écrite${v.answered.length > 1 ? 's' : ''}…`
-              : v.phase === 'vote' ? `🗳️ Votez pour la réponse la plus folle ! ${v.nVotes}/${v.nVoters}` : '');
-            lastPhase = v.phase;
-            return;
+            if (v.phase === 'card') who.set(r, v.answered);
+            setText(status, v.phase === 'card' ? `${ecrites(v)} écrite${v.answered.length > 1 ? 's' : ''}` : v.phase === 'vote' ? `Votez pour la réponse la plus folle : ${v.nVotes}/${v.nVoters}` : '');
+            status.hidden = v.phase === 'answers';
+          } else {
+            sc.maj(surScene(r, v, false, g.nameOf));
+            if (v.phase === 'result' && fresh) (v.done ? sfx.ok() : sfx.bad());
           }
-          if (v.phase === 'result') say.set(v.done ? `💪 ${N} l'a fait : +1 point !` : `🙅 ${N} refuse et prend ${sip(2)} !`);
-          else say.set(v.phase === 'card' && M.challenge ? `👀 ${N} ${M.choose ? 'relève le défi' : 'est cap'} ?` : '');
-          if (v.phase === 'result' && lastPhase !== 'result') (v.done ? sfx.ok() : sfx.bad());
-          lastPhase = v.phase;
+          lastKey = key;
         },
-        destroy() {},
+        destroy() { sc.destroy(); oublie(); },
       };
     },
     mount(root, g) {
-      const colors = gameColors(id, M.colors);
-      const main = h('div', { class: 'col' });
-      root.append(main);
-      let lastKey = null;
+      const sc = scene(), slot = h('div', { class: 'df-slot' }), suite = h('div', { class: 'df-suite' }), dock = h('div', { class: 'host-dock' });
+      const df = h('div', { class: 'df', 'data-mode': id }, h('div', { class: 'df-g' }), h('div', { class: 'df-d' }));
+      const jn = monde('online', df);
+      root.append(jn);
       // Mode sans parler : champ de réponse gardé d'un affichage à l'autre.
       const tf = textForm({ placeholder: 'Ta réponse…', max: 200, area: true, button: 'Envoyer', onSubmit: (t) => { g.send({ type: 'write', t }); sfx.pop(); buzz(15); } });
-      const who = (pid) => (pid === g.me && !g.hotseat ? 'Toi' : g.nameOf(pid));
-      const deux = cote();
+      const rangs = rangTetes(), status = h('p', { class: 'status-line' }), mienne = h('p', { class: 'df-mienne' });
+      rangs.el.append(status);
+      let lastKey = null, carteCle = null, suiteCle = null, dockCle = null, ecrit = null, reps = null;
+      const oublie = () => { if (reps) { reps.destroy(); reps = null; } };
+      const bouton = (texte, a, cls) => h('button', { class: 'btn ' + cls, onclick: () => { g.send(a); if (a.type === 'other') sfx.swoosh(); if (a.type === 'choose') sfx.pop(); } }, texte);
+      const autre = () => bouton('🔄 Autre carte', { type: 'other' }, 'btn-ghost');
+      const suivant = () => bouton('Joueur suivant →', { type: 'next' }, 'btn-primary btn-big');
 
-      function silentParts(v, me, N, can, fresh) {
-        const out = [];
-        if (v.phase === 'card') {
-          out.push(cardEl(v, me, N, fresh));
-          if (v.myAns) out.push(h('p', { class: 'small center' }, '✅ Ta réponse : ', h('b', null, `« ${v.myAns} »`)));
-          tf.setPlaceholder(v.myAns ? 'Modifier ma réponse…' : (M.vote ? 'Qu\'est-ce que tu ferais ?' : 'Ta réponse…'));
-          tf.setButton(v.myAns ? 'Modifier' : 'Envoyer');
-          out.push(tf.form,
-            h('p', { class: 'status-line' }, `✍️ ${v.answered.length}/${v.nOn} réponse${v.answered.length > 1 ? 's' : ''}` + (v.answered.length ? ' · ' + v.answered.map(who).join(', ') : '')));
-          if (can && v.answered.length) out.push(h('button', { class: 'btn btn-soft btn-block', onclick: () => g.send({ type: 'reveal' }) }, '👀 Voir les réponses maintenant'));
-          if (can) out.push(h('button', { class: 'btn btn-ghost btn-sm', onclick: () => { g.send({ type: 'other' }); sfx.swoosh(); } }, '🔄 Autre carte'));
-        } else if (v.phase === 'vote') {
-          out.push(cardEl(v, me, N, false),
-            h('h3', { class: 'center' }, '🗳️ Vote pour la réponse la plus folle'),
-            h('div', { class: 'answers-list' }, v.list.map((x, i) => (x.pid === g.me
-              ? h('div', { class: 'ans', style: { opacity: '.6' } }, h('span', { class: 'who' }, 'Ta réponse'), x.t)
-              : h('button', { class: 'ans' + (v.myVote === i ? ' on' : ''), onclick: () => { g.send({ type: 'vote', i }); sfx.pop(); buzz(15); } }, x.t)))),
-            h('p', { class: 'status-line' }, `${v.nVotes}/${v.nVoters} votes`),
-            can ? h('button', { class: 'btn btn-soft btn-block', onclick: () => g.send({ type: 'results' }) }, '🏁 Voir les résultats') : null);
-        } else if (v.phase === 'answers') {
-          const best = v.vote && v.list.some((x) => x.votes) ? Math.max(...v.list.map((x) => x.votes || 0)) : -1;
-          out.push(cardEl(v, me, N, false),
-            h('h3', { class: 'center' }, v.vote ? (best > 0 ? '🏆 Les résultats' : '📜 Les réponses') : '💬 Les réponses'),
-            h('div', { class: 'answers-list' }, v.list.map((x) => h('div', { class: 'ans' + (x.votes && x.votes === best ? ' win' : '') },
-              h('span', { class: 'who' }, who(x.pid) + (v.vote && x.votes != null ? ` · ${x.votes} vote${x.votes > 1 ? 's' : ''}${x.votes && x.votes === best ? ' 🏆' : ''}` : '')), x.t))),
-            can ? actBtn(g, 'Joueur suivant →', 'next', 'btn-primary btn-big') : h('p', { class: 'status-line' }, `⏳ ${N} passe au joueur suivant…`));
+      /** Les boutons de celui qui agit (le joueur désigné, ou le chef à sa place), collés en bas. */
+      function boutons(v, me, can) {
+        if (!can || v.phase === 'choose') return [];
+        if (v.silent) {
+          return v.phase === 'card' ? [v.answered.length ? bouton('👀 Voir les réponses', { type: 'reveal' }, '') : null, autre()]
+            : v.phase === 'vote' ? [bouton('Voir les résultats', { type: 'results' }, '')] : [suivant()];
         }
-        return out;
+        if (v.phase === 'result' || !M.challenge) return [suivant(), v.phase === 'result' ? null : autre()];
+        return [bouton(M.choose ? (me ? 'Je refuse' : 'Refusé') : 'Pas cap', { type: 'done', ok: false }, 'btn-bad btn-big'),
+          bouton(M.choose ? (v.kind === 'verite' ? 'Répondu' : 'Fait !') : 'Cap !', { type: 'done', ok: true }, 'btn-ok btn-big')];
       }
 
-      function cardEl(v, me, N, fresh) {
-        const lvl = M.levels.find((l) => l.id === v.card.l) || {};
-        const c = lvl.extreme ? HOTPP : v.kind ? KIND[v.kind].colors : colors;
-        return h('div', { class: 'qcard' + (fresh ? ' anim' : ''), style: { '--g1': c[0], '--g2': c[1], minHeight: '0', padding: '22px 18px' } },
-          lvl.name ? h('span', { class: 'badge lvl' }, `${lvl.emoji} ${lvl.name}`) : null,
-          h('div', { class: 'who', style: { marginTop: lvl.name ? '22px' : '0' } }, me ? '🎯 À toi !' : `🎯 ${N}`),
-          h('div', { class: 'kicker' }, v.kind ? KIND[v.kind].label : M.kicker),
-          h('div', { class: 'big' }, v.card.t),
-          v.silent && M.silentFoot ? h('div', { class: 'foot' }, M.silentFoot(me, N)) : M.foot ? h('div', { class: 'foot' }, M.foot(me, N)) : M.challenge && v.phase === 'card' ? h('div', { class: 'foot' }, `Refus ? ${sip(2)} !`) : null);
+      /** Sous la carte, à voix haute. */
+      function dessous(v, me, N, can) {
+        if (v.phase === 'choose') return can ? [h('button', { class: 'btn btn-ghost', onclick: () => { g.send({ type: 'choose', kind: 'hasard' }); sfx.pop(); } }, '🎲 Laisser le hasard choisir'), me ? null : h('p', { class: 'status-line' }, `${N} choisit. Tu peux aussi toucher à sa place.`)] : [];
+        if (v.phase === 'card') return can ? [M.challenge ? autre() : null, me ? null : h('p', { class: 'status-line' }, 'Tu peux aussi toucher à sa place.')] : [];
+        return can ? [] : [h('p', { class: 'status-line' }, `${N} passe au joueur suivant…`)];
       }
 
       return {
         update(r, v) {
-          const key = `${v.gid}:${v.n}:${v.phase}`;
-          const fresh = key !== lastKey;
-          const me = v.who === g.me;
-          const N = g.nameOf(v.who);
-          const can = me || g.isHost;
-          const mine = r.players.find((p) => p.pid === g.me);
-          const parts = [h('div', { class: 'row' },
-            h('span', { class: 'pill' }, `${M.emoji} ${me ? 'À toi' : N}`), h('div', { class: 'grow' }),
-            M.challenge || (v.silent && v.vote) ? h('span', { class: 'pill' }, `🏆 ${mine ? mine.score : 0}`) : null)];
-
-          if (v.silent) {
-            if (fresh && v.phase === 'card') tf.clear();
-            parts.push(...silentParts(v, me, N, can, fresh));
-          } else if (v.phase === 'choose') {
-            parts.push(h('div', { class: 'big-center', style: { padding: '8px 0' } },
-              h('div', { class: 'hero-emo' }, '🤔'),
-              h('h2', null, me ? 'À toi de jouer !' : `Au tour de ${N}`),
-              h('p', { class: 'muted' }, me ? 'Action ou vérité ?' : can ? `${N} choisit sur son téléphone (tu peux aussi choisir pour lui ou elle).` : `${N} choisit : action ou vérité ?`)));
-            if (can) {
-              parts.push(h('div', { class: 'col' },
-                h('button', { class: 'btn btn-primary btn-big', style: { '--g1': KIND.action.colors[0], '--g2': KIND.action.colors[1] }, onclick: () => { g.send({ type: 'choose', kind: 'action' }); sfx.pop(); } }, '🎯 Action'),
-                h('button', { class: 'btn btn-primary btn-big', style: { '--g1': KIND.verite.colors[0], '--g2': KIND.verite.colors[1] }, onclick: () => { g.send({ type: 'choose', kind: 'verite' }); sfx.pop(); } }, '💬 Vérité'),
-                h('button', { class: 'btn btn-soft', onclick: () => { g.send({ type: 'choose', kind: 'hasard' }); sfx.pop(); } }, '🎲 Laisser le hasard choisir')));
-            }
-          } else if (v.phase === 'card') {
-            parts.push(cardEl(v, me, N, fresh));
-            if (M.challenge) {
-              if (can) {
-                parts.push(h('div', { class: 'answer-btns' },
-                  h('button', { class: 'btn btn-bad btn-big', onclick: () => g.send({ type: 'done', ok: false }) }, M.choose ? (me ? '🙅 Je refuse' : '🙅 Refusé') : '🙅 Pas cap'),
-                  h('button', { class: 'btn btn-ok btn-big', onclick: () => g.send({ type: 'done', ok: true }) }, M.choose ? (v.kind === 'verite' ? '✅ Répondu' : '✅ Fait !') : '💪 Cap !')),
-                h('button', { class: 'btn btn-ghost btn-sm', onclick: () => { g.send({ type: 'other' }); sfx.swoosh(); } }, '🔄 Autre carte'));
-              } else parts.push(h('p', { class: 'status-line' }, M.choose ? `👀 ${N} relève le défi ?` : `👀 ${N} est cap ou pas cap ?`));
-            } else if (can) {
-              parts.push(actBtn(g, 'Joueur suivant →', 'next', 'btn-primary btn-big'),
-                h('button', { class: 'btn btn-ghost btn-sm', onclick: () => { g.send({ type: 'other' }); sfx.swoosh(); } }, '🔄 Autre carte'));
-            } else parts.push(h('p', { class: 'status-line' }, `Quand tout le monde a répondu, ${N} passe à la suite.`));
-          } else if (v.phase === 'result') {
-            parts.push(cardEl(v, me, N, false),
-              h('div', { class: 'panel center' }, h('h3', null, v.done
-                ? (me ? '💪 Bien joué, +1 point !' : `💪 ${N} l'a fait : +1 point !`)
-                : (me ? `🙅 Tu refuses : tu prends ${sip(2)} !` : `🙅 ${N} refuse et prend ${sip(2)} !`))));
-            if (can) parts.push(actBtn(g, 'Joueur suivant →', 'next', 'btn-primary btn-big'));
-            else parts.push(h('p', { class: 'status-line' }, `⏳ ${N} passe au joueur suivant…`));
+          jn.dataset.m = modeDe(r);
+          df.dataset.phase = v.phase;
+          const key = `${v.gid}:${v.n}:${v.phase}`, fresh = key !== lastKey;
+          const me = v.who === g.me, N = g.nameOf(v.who), can = me || g.isHost;
+          const nom = (pid) => (pid === g.me && !g.hotseat ? 'Toi' : g.nameOf(pid));
+          if (ecrit !== !!v.silent) { // sans parler : la carte à gauche, le reste à droite ; sinon la scène à gauche
+            ecrit = !!v.silent;
+            df.classList.toggle('ecrit', ecrit);
+            df.firstChild.replaceChildren(ecrit ? slot : sc.el);
+            df.lastChild.replaceChildren(...(ecrit ? [suite, dock] : [slot, suite, dock]));
           }
-
+          const ck = `${v.gid}:${v.n}:${v.card ? v.card.t : 'choix' + can}`;
+          if (ck !== carteCle) {
+            carteCle = ck;
+            slot.replaceChildren(v.card ? carte(v) : choixSorte(can ? (kind) => { g.send({ type: 'choose', kind }); sfx.pop(); buzz(15); } : null));
+          }
+          if (v.silent) {
+            if (fresh) {
+              oublie();
+              if (v.phase === 'card') { tf.clear(); suite.replaceChildren(h('p', { class: 'df-invite' }, 'La réponse la plus folle gagne'), mienne, tf.form, rangs.el); }
+              else {
+                reps = reponses(liste(r, v, nom, g.me), v.phase === 'vote' ? (i) => { g.send({ type: 'vote', i }); sfx.pop(); buzz(15); } : null);
+                suite.replaceChildren(h('p', { class: 'df-invite' }, v.phase === 'vote' ? 'Touche la réponse la plus folle' : 'Les réponses'), reps.el, status);
+              }
+            }
+            if (v.phase === 'card') {
+              if (status.parentNode !== rangs.el) rangs.el.append(status);
+              rangs.set(r, v.answered);
+              setText(status, `${ecrites(v)}`);
+              setText(mienne, v.myAns ? `« ${v.myAns} »` : '');
+              tf.setPlaceholder(v.myAns ? 'Modifier ma réponse…' : 'Qu\'est-ce que tu ferais ?');
+              tf.setButton(v.myAns ? 'Modifier' : 'Envoyer');
+            } else {
+              if (v.phase === 'vote') reps.choisi(v.myVote);
+              const moi = r.players.find((p) => p.pid === g.me);
+              setText(status, v.phase === 'vote' ? `${v.nVotes}/${v.nVoters} ont voté` : `${moi ? `Tu as ${points(moi.score)}. ` : ''}${can ? '' : `${N} passe à la suite…`}`);
+            }
+          } else {
+            sc.maj(surScene(r, v, me, g.nameOf, g.me));
+            const sk = key + can;
+            if (sk !== suiteCle) { suiteCle = sk; suite.replaceChildren(...dessous(v, me, N, can).filter(Boolean)); }
+          }
+          const dk = `${key}:${me}:${can}:${v.silent && v.answered.length > 0}`;
+          if (dk !== dockCle) {
+            dockCle = dk;
+            const l = boutons(v, me, can).filter(Boolean);
+            dock.replaceChildren(...l);
+            dock.hidden = !l.length;
+          }
           if (fresh) {
             if (v.phase === 'card') { sfx.swoosh(); if (me) buzz([40, 30, 60]); }
             if (v.phase === 'choose' && me) { sfx.go(); buzz([40, 30, 60]); }
             if (v.phase === 'result') (v.done ? sfx.ok() : sfx.bad());
+            if (v.phase === 'vote') sfx.go();
+            if (v.phase === 'answers') sfx.end();
           }
-          if (fresh && v.silent && v.phase === 'vote') sfx.go();
-          if (fresh && v.silent && v.phase === 'answers') sfx.end();
           lastKey = key;
-          // Grand écran couché : la carte à gauche, les réponses et les boutons à droite (téléphone : l'un sous l'autre).
-          const aCarte = parts[1] && parts[1].classList && parts[1].classList.contains('qcard');
-          patchChildren(main, [deux.el]);
-          deux.seul(!aCarte || parts.length < 3);
-          deux.patch(aCarte ? parts.slice(0, 2) : parts, aCarte ? parts.slice(2) : []);
         },
-        destroy() {},
+        destroy() { sc.destroy(); rangs.destroy(); oublie(); },
       };
     },
   };

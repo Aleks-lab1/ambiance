@@ -19,6 +19,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/icons.js`, `js/icons-emoji.js`, `js/icons-data.js` | **Icônes de l'interface à la place des emojis** (voir « Icônes, pas d'emojis ») ; `icons-emoji.js` et `icons-data.js` sont **générés** par `scripts/gen-icons.mjs` |
 | `js/partie.js`, `js/race-vue.js` | **Intérieur des parties au style de l'accueil** : voir « Dans la partie » |
 | `js/vote-vue.js` | Jeux de vote : camps, règle de 0 à 10, note ronde : voir « Dans la partie » |
+| `js/defi-vue.js` | Et si, Cap, Action ou vérité : la scène, la carte, les deux cartes à choisir, les réponses écrites : voir « Dans la partie » |
 | `js/equipes-vue.js`, `js/turn.js` | Jeux par équipes (Taboo, Mime express, Time's Up!) : morceaux partagés, et tours sur un seul téléphone : voir « Dans la partie » |
 | `js/podium.js` | **Podium de fin de partie** (spectacle, confettis, sons de fête) : voir « Podium et fête de fin de partie » |
 | `js/titres-core.js`, `js/online/titres.js` | **Résumé de fin avec titres** de Slither.io, La conquête et Diep.io : `attribuerTitres` (logique pure) et `cartesTitres` (cartes posées avec le podium) : voir « Résumé de fin avec titres » |
@@ -187,7 +188,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   bouton en vue ; ordinateur).
 
 ## Dans la partie : les jeux refaits au style de l'accueil (23 décembre 2026)
-- Étape 2, **jeu par jeu** (l'utilisateur choisit lesquels). Faits : **Quiz et Undercover**, puis **Loup-garou et Bon Mot**, puis **Pictionary et Téléphone dessiné**, puis **Time's Up! et Taboo** (ses réponses ; Mime express a suivi, même code), puis **les 5 jeux de vote** (Tu préfères, Je n'ai jamais, C'est un 10 mais…, Qui de nous…, Opinions impopulaires) ; les 5 autres jeux de
+- Étape 2, **jeu par jeu** (l'utilisateur choisit lesquels). Faits : **Quiz et Undercover**, puis **Loup-garou et Bon Mot**, puis **Pictionary et Téléphone dessiné**, puis **Time's Up! et Taboo** (ses réponses ; Mime express a suivi, même code), puis **les 5 jeux de vote** (Tu préfères, Je n'ai jamais, C'est un 10 mais…, Qui de nous…, Opinions impopulaires), puis **Et si, Cap ou pas cap et Action ou vérité** ; les 5 autres jeux de
   rapidité ont suivi le Quiz (même code), et **Quiz Royal**. Les autres sont encore sur le fond du thème.
 - **`js/partie.js`** : `monde(mode, ...enfants)` = `.jn[data-m]` (corail `ici`, menthe `online`, jaune `tv` ; `modeDe(room)`, à remettre dans `update`),
   `figures({ tete })` (un personnage gardé par joueur), `rangTetes()` (qui a répondu), `enveloppe()` (mot secret : **le mot n'est dans la page que pendant
@@ -223,9 +224,15 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   on touche le sien, son personnage y va ; au résultat tout le monde tombe dans son camp, tampon « 1 gorgée » sur celui qui boit), `regle()` (C'est un 10 mais : les
   têtes posées sur leur note de 0 à 10, flèche = moyenne), `suspects()` (Qui de nous), `bilan` (résultat calculé une fois pour le téléphone et la télé). Télé : jamais qui
   vote quoi avant le résultat ; `sansScore`. Les camps sont refaits à chaque question (`cle`), jamais entre deux. **`cardGame` sert aussi à Et si, Cap, Unisson et
-  Deux vérités sur un seul téléphone** : ils ont donc déjà la carte blanche là, mais pas encore en ligne. Phrases sans accord au masculin / féminin sur un prénom.
+  Deux vérités sur un seul téléphone** (Unisson et Deux vérités : pas encore refaits en ligne). Phrases sans accord au masculin / féminin sur un prénom.
 - `barreTemps(g)` : la barre du temps, `set(fin, durée)`.
 - **Piège** : avant de créer une classe CSS au nom courant (`.pile`, `.mot`…), vérifier qu'elle n'existe pas déjà ailleurs (`git grep`) : elles servaient aux fenêtres et à l'enveloppe.
+- **Et si, Cap, Action ou vérité** (`js/defi-vue.js` : morceaux partagés ; `js/online/cartes.js` ; Action ou vérité sur un seul téléphone `js/games/action.js`) :
+  `scene()` = celui dont c'est le tour debout dans la lumière, et la tête du suivant (« Ensuite », vue : `suiv`) ; au résultat, tampon, il saute ou fait la tête.
+  `choixSorte()` = les deux cartes Action / Vérité à toucher (les spectateurs les voient sans pouvoir toucher), `carteDefi()` = la carte, qui se retourne. `.df` : téléphone
+  debout l'un sous l'autre, écran couché = scène à gauche. Et si « sans parler » (`.df.ecrit`) : pas de scène, `reponses()` (sans les noms pendant le vote, puis la plus
+  votée en premier ; `--f` rétrécit le texte à la télé). Télé : Et si à voix haute n'a pas de points, le classement y est caché (`sans-score` posé par `tvMount`).
+  `carteDefi` met des espaces insécables devant « ? » et « ! » : un test qui compare le texte de la carte doit les remplacer. Test : `online/defis.test.cjs`.
 - Tests : `online/partie.test.cjs` ; `tests/lib/lisible.cjs` (`defauts` : contraste et débordement, partagé avec `avant-partie`).
 
 ## Salon en ligne : le chef lance, les autres votent
@@ -323,7 +330,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   Mots interdits (`eq-mi` : indices filtrés par `usesWord`, réponses vérifiées par `matches`), Et si (`cartes.js` : réponses
   écrites, vote anonyme), Loup-garou (`loupmuet.js` : l'appli est le meneur,
   le chef joue aussi, nuit/jour/chasseur automatiques, messages écrits). Écrans télé : Mots interdits (indices écrits), Et si
-  (réponses une fois dévoilées, `.tv-answers`), Loup-garou (`silentTv`).
+  (réponses une fois dévoilées, `reponses()` de `js/defi-vue.js`), Loup-garou (`silentTv`).
 - Sans `silent`, ces jeux restent **exactement** comme avant. Un jeu ajouté qui oblige à parler : l'ajouter à `SILENT_HIDDEN(_ONLINE)`
   ou lui faire une version écrite (et l'ajouter à `SILENT_ADAPTED`), sans oublier les nombres dans `README.md` et les tests.
 - Outils (`kit.js`) : `textForm` (champ + bouton à créer **une fois** par écran), `patchChildren(parent, parts)` (remplace
@@ -2008,8 +2015,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   `seul(true)` = une colonne (fin de partie, étape sans « à côté »). `patch` = `patchChildren` des deux colonnes : un
   champ de saisie doit **rester dans la même colonne** d'un `update` à l'autre (sinon il est déplacé : focus perdu).
   Fait : jeux de rapidité (`race.js` : question à gauche, révélation à droite, `revealSlot`), Bouteille, Roue,
-  Yam's, Bataille navale, Mot mystère, Je dessine, Dans sa tête, Dans l'ordre, Et si / Cap / Action ou
-  vérité (la carte à gauche : `cartes.js` coupe après `.qcard`), Loup-garou écrit (`loupmuet.js` : vote, visions,
+  Yam's, Bataille navale, Mot mystère, Je dessine, Dans sa tête, Dans l'ordre, Loup-garou écrit (`loupmuet.js` : vote, visions,
   joueurs à droite), Mots
   interdits écrit (le mot à gauche, indices et saisie à droite), Undercover (`imposteur.js`, `cut` selon l'étape), Deux
   vérités, Qui suis-je, Le Roi. Téléphone dessiné : `.tel-draw` en grille (planche à gauche). Morpion et 4 en ligne :
