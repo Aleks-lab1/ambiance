@@ -1,13 +1,13 @@
 # 🎉 Ambiance — jeux de soirée (PWA)
 
-Une application web installable (PWA) avec **60 jeux de soirée** en français, **tous jouables en ligne, chacun sur son téléphone** (ou sur un seul téléphone qu'on se passe).
+Une application web installable (PWA) avec **62 jeux de soirée** en français, **tous jouables en ligne, chacun sur son téléphone** (ou sur un seul téléphone qu'on se passe).
 Aucun framework, aucune étape de build : ce sont des fichiers statiques à héberger n'importe où.
 
 ## L'accueil : 3 modes
 
 | | Mode | Pour quoi |
 |---|---|---|
-| 📱 | **Local** | Un seul téléphone qu'on se passe : 51 jeux (quiz, Sur le front, À vue de nez, jeux de cartes, Diep.io, Slither.io & Paper.io solo…), en cartes à faire glisser, avec envies, recherche, nombre de joueurs, 🎲 au hasard, favoris et joués récemment. |
+| 📱 | **Local** | Un seul téléphone qu'on se passe : 53 jeux (UNO, quiz, Sur le front, À vue de nez, jeux de cartes, Diep.io, Slither.io & Paper.io solo…), en cartes à faire glisser, avec envies, recherche, nombre de joueurs, 🎲 au hasard, favoris et joués récemment. |
 | 🌐 | **Online** | Chacun sur son téléphone : **Créer le salon** ou **Rejoindre le salon** (code ou QR code). Celui qui a créé le salon lance les jeux, les autres **votent** pour ceux qu'ils veulent. |
 | 📺 | **TV Mode** | Sur un ordinateur ou une télé : **▶ Lancer la télé**, chacun scanne le QR code avec son téléphone. Le premier arrivé est le **chef 👑** (il lance les jeux, les autres votent), la télé affiche tout en grand. |
 
@@ -30,6 +30,7 @@ Dans les jeux où un seul joueur agit à la fois (Et si…, La Bouteille, Le Roi
 
 | | Jeu | Principe |
 |---|---|---|
+| 🃏 | **UNO** | Les vraies cartes UNO (0-9, Passer, Inversion, +2, Joker, +4) : cumul +2/+4 optionnel, pioche 1 carte ou jusqu'à jouer, boutons UNO ! et Contre-UNO !, 1 manche ou 100/200/500 points. **En ligne**, **TV Mode** (table géante à la télé, mains secrètes sur les téléphones) et **Local** (contre 1 à 3 robots ou en se passant le téléphone). |
 | 🎨 | **Pictionary** | Un joueur dessine, les autres tapent leurs réponses ; points selon la vitesse, indices progressifs. Aussi jouable sur un seul écran. |
 | 🕵️ | **Undercover** | Tout le monde a le même mot sauf l'imposteur ; vote pour le démasquer. Aussi en se passant le téléphone. |
 | 👑 | **Quiz Royal** | Le quiz à élimination, pour les grands groupes : une erreur et tu tombes, les fantômes misent sur un survivant, le dernier debout gagne la manche. 1 à 5 manches, 1 à 3 vies, thème au choix. En ligne ou avec une télé ; la vitesse ne compte pas, donc une connexion lente ne pénalise personne. |
@@ -82,7 +83,7 @@ Pour jouer à distance (sans appel) ou en silence. Il s'active d'un geste avec l
   - **Mots interdits** : indices écrits, mots interdits bloqués, réponses vérifiées automatiquement.
   - **Et si… ?** : chacun écrit, puis vote anonyme.
   - **Loup-garou** : l'appli est le meneur, messages et votes sur le téléphone.
-- Les **43 autres** se jouent déjà sans parler (48 jeux en tout, dont 39 dans « Local »).
+- Les **45 autres** se jouent déjà sans parler (50 jeux en tout, dont 41 dans « Local »).
 
 ### 🃏 Questions et cartes (on touche la carte pour passer à la suivante)
 

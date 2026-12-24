@@ -1,28 +1,119 @@
 // Jeux de cartes à jouer en ligne, chacun son tour : Le Roi, Plus ou moins, Le Bus.
 // Le joueur dont c'est le tour joue sur son téléphone (l'hôte peut jouer à sa place), les autres regardent.
 import { h, uid, shuffle, seg } from '../ui.js';
-import { settings, sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
-import { activePids, addScore, oups, nextOn, playerOf, endScreen, TV_PID, tvTurn, tvSplit, tvSay, tvStage, cote } from './kit.js';
+import { activePids, addScore, oups, nextOn, playerOf, endScreen, TV_PID, tvStage } from './kit.js';
 import { rule, RANKS as ROI_RANKS, SUITS as ROI_SUITS } from '../games/roi.js';
-import { cardEl, newDeck, STEPS, stepOk, flip3, revealCard } from '../games/paquet.js';
+import { newDeck, STEPS, stepOk } from '../games/paquet.js';
+import { monde, modeDe } from '../partie.js';
+import { scene } from '../defi-vue.js';
+import { de, tableRoi, tablePM, tableBus, sceneRoi, scenePM, sceneBus, questionBus, boutonsPM, boutonsBus } from '../cartes-vue.js';
 
 const tourSeg = (st, set, label = 'Tours par joueur') => h('label', { class: 'field' }, label, seg([1, 2, 3].map((n) => ({ value: n, label: String(n) })), st.rounds, (v) => set({ rounds: v })));
 const drawFrom = (s) => { if (!s.deck.length) s.deck = newDeck(); return s.deck.pop(); };
-const head = (g, v, extra) => h('div', { class: 'row' }, h('span', { class: 'pill' }, `🎯 ${v.who === g.me ? 'À toi' : g.nameOf(v.who)}`), h('div', { class: 'grow' }), extra || null,
-  v.total ? h('span', { class: 'pill' }, `Tour ${Math.min(v.turn, v.total)}/${v.total}`) : null);
+const points = (n) => `${n} point${n > 1 ? 's' : ''}`;
+const TIRAGE = 420; // la carte finit de se retourner : le verdict tombe seulement après
+
+/** Ce que la scène doit savoir de celui qui joue (`pid`) et du suivant, vu par `moi` (null : la télé). */
+function qui(room, v, pid, nom, moi = null) {
+  const p = playerOf(room, pid), s = v.suiv && v.suiv !== pid && room.players.find((x) => x.pid === v.suiv), me = pid === moi, N = nom(pid);
+  return { p: p.pid ? p : { ...p, pid }, cle: `${v.gid}:${v.turn || ''}:${pid}`, moi: me, autre: !me, nom: N, appel: me ? 'À toi !' : `Au tour ${de(N)}`, suiv: s ? { p: s, nom: s.pid === moi ? 'Toi' : nom(s.pid) } : null };
+}
+
+/**
+ * Le même déroulé pour les trois jeux, au téléphone et à la télé : la table bouge tout de suite, puis (la carte retournée) la scène, les
+ * phrases et les boutons. J = { table(), scene, tire(v) : une carte vient d'être tirée ?, majTable(table, room, v, sur), info(v, …),
+ * boutons(v, …), son(v, me, avant), fin: titre du podium, sousFin }.
+ */
+function derouler(J, g, tele, poser) {
+  let cle = null, attente = 0, suite = null, bruit = null; // bruit : { avant } tant que le son de l'étape n'est pas joué
+  const reste = () => { clearTimeout(attente); attente = 0; const f = suite; suite = null; if (f) f(); };
+  return {
+    maj(r, v) {
+      const k = `${v.gid}:${v.n}:${v.phase}:${v.turn || ''}`, fresh = k !== cle, tire = fresh && cle !== null && J.tire(v), avant = cle;
+      cle = k;
+      const me = !tele && v.who === g.me;
+      if (fresh) bruit = { avant };
+      suite = () => { poser(r, v, k, me); const b = bruit; bruit = null; if (b) J.son(v, me, b.avant, tele); };
+      if (tire) { sfx.card(); clearTimeout(attente); attente = setTimeout(reste, TIRAGE); } else if (!attente) reste();
+      return tire;
+    },
+    oublie() { clearTimeout(attente); attente = 0; suite = bruit = cle = null; },
+  };
+}
+
+function monter(J, root, g) {
+  const sc = scene(), table = J.table(), info = h('div', { class: 'df-suite' }), dock = h('div', { class: 'host-dock' });
+  const df = h('div', { class: 'df ct-df', 'data-jeu': J.id }, h('div', { class: 'df-g' }, sc.el), h('div', { class: 'df-d' }, table.el, info, dock)), jn = monde('online', df);
+  root.append(jn);
+  let vuCle = null, finie = false;
+  const envoyer = (a) => { g.send(a); sfx.pop(); };
+  const D = derouler(J, g, false, (r, v, k, me) => {
+    const can = me || g.isHost, moi = r.players.find((p) => p.pid === g.me);
+    sc.maj({ ...J.scene(v, qui(r, v, J.star ? J.star(v) : v.who, g.nameOf, g.me)), plus: J.fin && moi ? `🏆 ${points(moi.score)}` : '' });
+    dock.inert = !!J.bloque && v.phase === 'show'; // raté : on regarde, l'hôte repart tout seul
+    const c = `${k}:${can}`;
+    if (c === vuCle) return;
+    vuCle = c;
+    info.replaceChildren(...J.info(v, g).filter(Boolean), ...(can && !me && !J.fini?.(v) ? [h('p', { class: 'status-line' }, 'Tu peux aussi toucher à sa place.')] : []));
+    const l = J.fini?.(v) ? [g.hostBar()] : can ? J.boutons(v, envoyer, me, g.nameOf(v.who)).filter(Boolean) : [];
+    dock.replaceChildren(...l);
+    dock.classList.toggle('quatre', l.length > 2);
+    dock.hidden = !l.length;
+  });
+  return {
+    update(r, v) {
+      jn.dataset.m = modeDe(r);
+      if (J.fin && v.phase === 'end') { finie = true; D.oublie(); jn.replaceChildren(...endScreen(r, g, J.fin, h('p', { class: 'center' }, J.sousFin))); return; }
+      if (finie) { finie = false; vuCle = null; jn.replaceChildren(df); }
+      const can = v.who === g.me || g.isHost;
+      if (D.maj(r, v) && J.bloque) dock.inert = true;
+      J.majTable(table, r, v, g, can ? envoyer : null);
+    },
+    destroy() { D.oublie(); sc.destroy(); table.destroy(); },
+  };
+}
+
+function monterTele(J, root, g) {
+  const sc = scene(), table = J.table(), info = h('div', { class: 'ct-info' });
+  const st = tvStage(root, h('div', { class: 'df-tv ct-tv', 'data-jeu': J.id }, sc.el, h('div', { class: 'ct-d' }, table.el, info)));
+  let vuCle = null;
+  const D = derouler(J, g, true, (r, v, k) => {
+    sc.maj(J.scene(v, qui(r, v, J.star ? J.star(v) : v.who, g.nameOf)));
+    if (k !== vuCle) { vuCle = k; info.replaceChildren(...J.info(v, g).filter(Boolean)); }
+  });
+  return {
+    update(r, v) {
+      if (st.end(r, !!J.fin && v.phase === 'end')) { D.oublie(); vuCle = null; return; }
+      D.maj(r, v);
+      J.majTable(table, r, v, g, null);
+    },
+    destroy() { D.oublie(); sc.destroy(); table.destroy(); },
+  };
+}
 
 // =====================================================================
 // LE ROI
 // =====================================================================
-function roiCard(c) {
-  const x = rule(c.r);
-  return h('div', { class: 'playing-card' + (c.red ? ' red' : '') },
-    h('div', { class: 'corner tl' }, c.r, h('br'), c.s), h('div', { class: 'mid' }, x.emoji), h('div', { class: 'corner br' }, c.r, h('br'), c.s));
-}
+const ROI = {
+  id: 'roi', table: tableRoi, scene: sceneRoi, tire: (v) => !!v.card, fini: (v) => v.phase === 'end',
+  star: (v) => (v.phase === 'end' ? v.by : v.who), // à la fin : celui qui a tiré le 4e Roi
+  majTable(t, r, v, g, sur) {
+    const p = v.card && playerOf(r, v.by);
+    t.maj({ ...v, de: v.card ? { p: p.pid ? p : { ...p, pid: v.by }, texte: v.by === g.me ? 'Ta carte' : `Carte ${de(g.nameOf(v.by))}` } : null }, sur && v.phase === 'draw' ? () => sur({ type: 'draw' }) : null);
+  },
+  info: () => [],
+  boutons: (v, sur, me, N) => [h('button', { class: 'btn btn-primary btn-big', onclick: () => sur({ type: 'draw' }) }, me ? 'Piocher une carte' : `Piocher pour ${N}`)],
+  son(v, me, avant, tele) {
+    if (v.phase === 'end') { if (avant || !tele) { sfx.boom(); buzz(tele ? 0 : [200, 100, 200]); } return; }
+    if (v.card && avant && v.card.r === 'R') { sfx.fanfare(); if (!tele) buzz(60); }
+    if (me) buzz([30, 30, 30]);
+  },
+};
 
 export const roiOnline = {
   id: 'roi', name: 'Le Roi', short: 'Chacun pioche : une carte, une règle', emoji: '👑', minPlayers: 2,
+  neuf: true, sansScore: true, // style de l'accueil dans la partie, aussi à la télé (.tv.neuf) ; pas de points
   defaults: {},
   settingsForm() {
     return h('div', { class: 'col' },
@@ -47,90 +138,28 @@ export const roiOnline = {
   },
   onJoin(room, s, pid) { if (!s.order.includes(pid)) s.order.push(pid); },
   onLeave(room, s, pid) { if (pid === s.who) s.who = nextOn(room, s.order, s.who); },
-  view(room, s) { return { gid: s.gid, n: s.n, phase: s.phase, who: s.who, card: s.card, by: s.by, kings: s.kings, left: s.deck.length }; },
-  // Écran télé : la carte piochée se retourne en grand, sa règle à côté, les rois déjà sortis.
+  view(room, s) { return { gid: s.gid, n: s.n, phase: s.phase, who: s.who, suiv: nextOn(room, s.order, s.who), card: s.card, by: s.by, kings: s.kings, left: s.deck.length }; },
   tv(room, s) { return this.view(room, s, TV_PID); },
-  tvMount(root, g) {
-    const bar = h('div', { class: 'tv-bar' });
-    const cardSlot = h('div', { class: 'tv-col', style: { alignItems: 'center' } });
-    const info = h('div', { class: 'tv-col' });
-    root.append(bar, tvSplit(cardSlot, info));
-    let lastN = -1;
-    return {
-      update(r, v) {
-        const fresh = v.n !== lastN;
-        lastN = v.n;
-        bar.replaceChildren(h('span', { class: 'pill' }, `🃏 ${v.left} cartes`), h('div', { class: 'grow' }),
-          h('div', { class: 'tv-kings' }, [0, 1, 2, 3].map((i) => h('span', { class: i < v.kings ? 'on' : '' }, '👑'))));
-        if (!fresh) return;
-        const x = v.card ? rule(v.card.r) : null;
-        cardSlot.replaceChildren(v.card ? flip3(roiCard(v.card), h('div', { class: 'playing-card back' })) : h('div', { class: 'playing-card back' }),
-          v.card ? h('p', { class: 'tv-status' }, `Carte de ${g.nameOf(v.by)}`) : h('p', { class: 'tv-status' }, 'Le paquet est mélangé…'));
-        if (v.phase === 'end') {
-          info.replaceChildren(h('div', { class: 'tv-big-emo' }, '👑'), h('div', { class: 'tv-say' }, v.kings >= 4 ? 'LE 4e ROI !' : 'Plus de cartes !'),
-            v.kings >= 4 ? h('p', { class: 'tv-status' }, settings.drink ? `${g.nameOf(v.by)} doit boire le verre du milieu ! 🍹` : `${g.nameOf(v.by)} doit réaliser le gage du Roi au complet !`) : null);
-          sfx.boom();
-          return;
-        }
-        info.replaceChildren(
-          x ? h('div', { class: 'tv-card anim-late' }, h('div', { class: 'kicker' }, `${v.card.r} · ${x.emoji}`), h('div', { class: 'q' }, x.t), h('div', { class: 'foot' }, x.d)) : null,
-          tvTurn('🎯', `Au tour de ${g.nameOf(v.who)}`, 'de piocher une carte', playerOf(r, v.who)));
-        if (v.card) { sfx.swoosh(); if (v.card.r === 'R') sfx.fanfare(); }
-      },
-      destroy() {},
-    };
-  },
-  mount(root, g) {
-    const main = h('div', { class: 'col' });
-    root.append(main);
-    let lastN = -1;
-    return {
-      update(r, v) {
-        const fresh = v.n !== lastN;
-        lastN = v.n;
-        const byMe = v.by === g.me;
-        const byName = g.nameOf(v.by);
-        if (v.phase === 'end') {
-          main.replaceChildren(h('div', { class: 'big-center' },
-            h('div', { class: 'hero-emo' }, '👑'), h('h2', null, v.kings >= 4 ? 'LE 4e ROI !' : 'Plus de cartes !'),
-            v.card ? roiCard(v.card) : null,
-            v.kings >= 4 ? h('p', null, settings.drink
-              ? (byMe ? 'Tu dois boire le verre du milieu ! 🍹' : `${byName} doit boire le verre du milieu ! 🍹`)
-              : (byMe ? 'Tu dois réaliser le gage du Roi au complet !' : `${byName} doit réaliser le gage du Roi au complet !`)) : null),
-          g.hostBar());
-          if (fresh) { sfx.boom(); buzz(byMe ? [300, 100, 300, 100, 500] : [200, 100, 200]); }
-          return;
-        }
-        const me = v.who === g.me;
-        const x = v.card ? rule(v.card.r) : null;
-        // Grand écran couché : la carte à gauche, sa règle et le bouton à droite (téléphone : l'un sous l'autre).
-        main.replaceChildren(cote([
-          h('div', { class: 'spread' }, h('span', { class: 'pill' }, `🃏 ${v.left} cartes`),
-            h('div', { class: 'row', style: { gap: '6px', fontSize: '22px' } }, [0, 1, 2, 3].map((i) => h('span', { style: { opacity: i < v.kings ? 1 : 0.25 } }, '👑')))),
-          v.card ? h('p', { class: 'center' }, byMe ? 'Ta carte' : ['Carte de ', h('b', null, byName)]) : h('p', { class: 'center muted' }, 'Le paquet est mélangé…'),
-          v.card ? (fresh ? flip3(roiCard(v.card), h('div', { class: 'playing-card back' })) : roiCard(v.card)) : h('div', { class: 'playing-card back' }),
-        ], [
-          x ? h('div', { class: 'panel center col' + (fresh ? ' anim-late' : '') }, h('h3', null, `${x.emoji} ${x.t}`), h('p', null, x.d)) : null,
-          me || g.isHost
-            ? h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => g.send({ type: 'draw' }) }, me ? '🃏 À toi : piocher une carte' : `🃏 Piocher pour ${g.nameOf(v.who)}`)
-            : h('p', { class: 'status-line' }, `⏳ Au tour de ${g.nameOf(v.who)} de piocher`),
-        ], { centre: true }).el);
-        if (fresh && v.card) {
-          sfx.swoosh();
-          if (v.card.r === 'R') { sfx.fanfare(); buzz(60); }
-        }
-        if (fresh && me) buzz([30, 30, 30]);
-      },
-      destroy() {},
-    };
-  },
+  tvMount: (root, g) => monterTele(ROI, root, g),
+  mount: (root, g) => monter(ROI, root, g),
 };
 
 // =====================================================================
 // PLUS OU MOINS
 // =====================================================================
+const PM = {
+  id: 'plusmoins', table: tablePM, scene: scenePM, tire: (v) => !!v.last, bloque: true, fin: 'Fin de la partie !', sousFin: 'Tes points sont tes séries encaissées.',
+  majTable: (t, r, v) => t.maj(v),
+  info: (v, g) => [v.banked && !v.last ? h('p', { class: 'ct-banque' }, `${v.banked.who === g.me ? 'Tu as encaissé' : g.nameOf(v.banked.who) + ' a encaissé'} ${points(v.banked.pts)} !`) : null,
+    h('p', { class: 'ct-tour' }, `Tour ${Math.min(v.turn, v.total)} sur ${v.total}`)],
+  boutons: (v, sur) => [...boutonsPM((up) => sur({ type: 'guess', up })), v.streak >= 3 ? h('button', { class: 'btn ct-large', onclick: () => sur({ type: 'bank' }) }, `Encaisser ${v.streak} points et passer la main`) : null],
+  son(v, me, avant, tele) {
+    if (v.last) { if (v.last.ok) { sfx.ok(); if (!tele) buzz(20); } else { sfx.bad(); if (me) buzz([150, 60, 150]); } } else if (v.phase === 'guess' && me && !v.streak) { sfx.go(); buzz([30, 30, 30]); }
+  },
+};
+
 export const plusmoinsOnline = {
-  id: 'plusmoins', name: 'Plus ou moins', short: 'La carte suivante : plus haute ou plus basse ?', emoji: '🃏', minPlayers: 1,
+  id: 'plusmoins', name: 'Plus ou moins', short: 'La carte suivante : plus haute ou plus basse ?', emoji: '🃏', minPlayers: 1, neuf: true,
   defaults: { rounds: 2 },
   settingsForm(st, set) {
     return h('div', { class: 'col' },
@@ -177,78 +206,10 @@ export const plusmoinsOnline = {
   },
   onJoin(room, s, pid) { if (!s.order.includes(pid)) s.order.push(pid); },
   onLeave(room, s, pid) { if (pid === s.who && s.phase === 'guess') pmEndTurn(room, s); },
-  view(room, s) { return { gid: s.gid, n: s.n, phase: s.phase, who: s.who, cur: s.cur, last: s.last, streak: s.streak, trail: s.trail, turn: s.turn, total: s.total, banked: s.banked }; },
-  // Écran télé : les deux cartes en grand, la série en cours, la carte suivante qui se retourne.
+  view(room, s) { return { gid: s.gid, n: s.n, phase: s.phase, who: s.who, suiv: s.turn < s.total ? nextOn(room, s.order, s.who) : null, cur: s.cur, last: s.last, streak: s.streak, trail: s.trail, turn: s.turn, total: s.total, banked: s.banked }; },
   tv(room, s) { return this.view(room, s, TV_PID); },
-  tvMount(root, g) {
-    const bar = h('div', { class: 'tv-bar' });
-    const turn = h('div');
-    const table = h('div', { class: 'pc-table tv-table' });
-    const trail = h('div', { class: 'pc-trail tv-trail' });
-    const say = tvSay();
-    const st = tvStage(root, bar, turn, h('div', { class: 'tv-fill' }, table, trail, say.el));
-    let lastKey = null, whoKey = null;
-    return {
-      update(r, v) {
-        if (st.end(r, v.phase === 'end')) { lastKey = whoKey = null; return; }
-        const key = `${v.gid}:${v.n}:${v.phase}:${v.turn}`;
-        if (key === lastKey) return;
-        const N = g.nameOf(v.who);
-        bar.replaceChildren(h('span', { class: 'pill' }, `🃏 Tour ${Math.min(v.turn, v.total)}/${v.total}`), h('div', { class: 'grow' }), v.streak ? h('span', { class: 'pill' }, `🔥 Série : ${v.streak}`) : null);
-        if (whoKey !== v.who + ':' + v.turn) { whoKey = v.who + ':' + v.turn; turn.replaceChildren(tvTurn('🎯', `${N} joue`, 'Plus haute ou plus basse ?', playerOf(r, v.who))); }
-        const L = v.last;
-        table.replaceChildren(cardEl(v.cur, 'tvc'), L ? revealCard(L.next, 'tvc ' + (L.ok ? 'good' : 'bad')) : cardEl(null, 'tvc'));
-        trail.replaceChildren(...v.trail.map((c) => cardEl(c, 'tvc-mini')));
-        if (L && !L.ok) say.set(`❌ ${L.next.v === v.cur.v ? 'Égalité, c\'est perdu !' : 'Raté !'} ${N} prend ${sip(v.streak + 1)}.`);
-        else if (L) say.set(L.up ? '⬆️ Plus… ✅ Bien vu !' : '⬇️ Moins… ✅ Bien vu !');
-        else if (v.banked) say.set(`💰 ${g.nameOf(v.banked.who)} a encaissé ${v.banked.pts} points !`);
-        else say.set(v.streak ? `🔥 ${v.streak} d'affilée ! En cas d'erreur : ${sip(v.streak + 1)}` : '⬆️ Plus ou moins ? ⬇️');
-        if (L) { sfx.card(); setTimeout(() => (L.ok ? sfx.ok() : sfx.bad()), 420); }
-        lastKey = key;
-      },
-      destroy() {},
-    };
-  },
-  mount(root, g) {
-    const main = h('div', { class: 'col' });
-    root.append(main);
-    let lastKey = null;
-    return {
-      update(r, v) {
-        if (v.phase === 'end') { main.replaceChildren(...endScreen(r, g, 'Fin de la partie !', h('p', { class: 'center muted' }, 'Points = séries encaissées.'))); lastKey = 'end'; return; }
-        const key = `${v.gid}:${v.n}:${v.phase}:${v.turn}`;
-        const me = v.who === g.me;
-        const N = g.nameOf(v.who);
-        const can = me || g.isHost;
-        const L = v.last;
-        let sub;
-        if (L && !L.ok) sub = `❌ ${L.next.v === v.cur.v ? 'Égalité, c\'est perdu !' : 'Raté !'} ${me ? 'Tu prends' : N + ' prend'} ${sip(v.streak + 1)}.`;
-        else if (L && L.ok) sub = '✅ Bien vu !';
-        else if (v.banked && v.phase === 'guess') sub = `💰 ${v.banked.who === g.me ? 'Tu as encaissé' : g.nameOf(v.banked.who) + ' a encaissé'} ${v.banked.pts} points !`;
-        else sub = v.streak ? `🔥 ${v.streak} d'affilée — en cas d'erreur : ${sip(v.streak + 1)}` : 'La prochaine carte sera-t-elle plus haute ou plus basse ?';
-        const parts = [head(g, v),
-          h('h2', { class: 'center' }, me ? 'À toi : plus ou moins ?' : `${N} joue`),
-          h('p', { class: 'center muted' }, sub),
-          h('div', { class: 'pc-table' }, cardEl(v.cur, 'big'), L ? (key !== lastKey ? revealCard(L.next, 'big ' + (L.ok ? 'good' : 'bad')) : cardEl(L.next, 'big ' + (L.ok ? 'good' : 'bad'))) : cardEl(null, 'big')),
-          h('div', { class: 'pc-trail' }, v.trail.map((c) => cardEl(c, 'mini')))];
-        if (v.phase === 'guess') {
-          if (can) {
-            parts.push(h('div', { class: 'answer-btns' },
-              h('button', { class: 'btn btn-bad btn-big', onclick: () => { g.send({ type: 'guess', up: false }); sfx.pop(); } }, '⬇️ Moins'),
-              h('button', { class: 'btn btn-ok btn-big', onclick: () => { g.send({ type: 'guess', up: true }); sfx.pop(); } }, '⬆️ Plus')));
-            if (v.streak >= 3) parts.push(h('button', { class: 'btn btn-soft btn-block', onclick: () => g.send({ type: 'bank' }) }, `✋ Encaisser ${v.streak} points et passer la main`));
-          } else parts.push(h('p', { class: 'status-line' }, `👀 ${N} choisit : plus ou moins ?`));
-        }
-        if (key !== lastKey) {
-          if (L) { sfx.card(); setTimeout(() => { L.ok ? (sfx.ok(), buzz(20)) : (sfx.bad(), me && buzz([150, 60, 150])); }, 420); }
-          else if (v.phase === 'guess' && me && v.streak === 0) { sfx.go(); buzz([30, 30, 30]); }
-        }
-        lastKey = key;
-        main.replaceChildren(...parts);
-      },
-      destroy() {},
-    };
-  },
+  tvMount: (root, g) => monterTele(PM, root, g),
+  mount: (root, g) => monter(PM, root, g),
 };
 function pmEndTurn(room, s) {
   s.streak = 0;
@@ -263,8 +224,19 @@ function pmEndTurn(room, s) {
 // =====================================================================
 // LE BUS
 // =====================================================================
+const BUS = {
+  id: 'bus', table: tableBus, scene: sceneBus, tire: (v) => !!v.last, bloque: true, fin: 'Tout le monde est descendu !', sousFin: '4 points pour une descente du premier coup, puis 3, 2, 1.',
+  majTable(t, r, v) { const p = playerOf(r, v.who); t.maj({ ...v, p: p.pid ? p : { ...p, pid: v.who } }); },
+  info: (v) => [h('h3', { class: 'ct-q' }, questionBus(v)), h('p', { class: 'ct-tour' }, `Passage ${Math.min(v.turn, v.total)} sur ${v.total}`)],
+  boutons: (v, sur) => (v.phase === 'won' ? [h('button', { class: 'btn btn-primary btn-big', onclick: () => sur({ type: 'next' }) }, 'Joueur suivant →')] : boutonsBus(v.phase === 'show' ? v.last.step : v.step, (choice) => sur({ type: 'answer', choice }))),
+  son(v, me, avant, tele) {
+    if (!v.last || !avant) return;
+    if (v.phase === 'won') { sfx.fanfare(); if (!tele) buzz([40, 30, 40, 30, 120]); } else if (v.phase === 'show') { sfx.bad(); if (me) buzz([150, 60, 150]); } else { sfx.ok(); if (!tele) buzz(20); }
+  },
+};
+
 export const busOnline = {
-  id: 'bus', name: 'Le Bus', short: '4 cartes à deviner pour descendre du bus', emoji: '🚌', minPlayers: 1,
+  id: 'bus', name: 'Le Bus', short: '4 cartes à deviner pour descendre du bus', emoji: '🚌', minPlayers: 1, neuf: true,
   defaults: { rounds: 1 },
   settingsForm(st, set) {
     return h('div', { class: 'col' },
@@ -312,82 +284,9 @@ export const busOnline = {
     busReset(s);
     s.tries = 1;
   },
-  view(room, s) { return { gid: s.gid, n: s.n, phase: s.phase, who: s.who, step: s.step, cards: s.cards, tries: s.tries, last: s.last, pts: s.pts, turn: s.turn, total: s.total }; },
-  // Écran télé : les 4 cartes du bus en grand, l'étape en cours et la question posée.
+  view(room, s) { return { gid: s.gid, n: s.n, phase: s.phase, who: s.who, suiv: s.turn < s.total ? nextOn(room, s.order, s.who) : null, step: s.step, cards: s.cards, tries: s.tries, last: s.last, pts: s.pts, turn: s.turn, total: s.total }; },
   tv(room, s) { return this.view(room, s, TV_PID); },
-  tvMount(root, g) {
-    const bar = h('div', { class: 'tv-bar' });
-    const turn = h('div');
-    const steps = h('div', { class: 'bus-steps tv-steps' });
-    const table = h('div', { class: 'pc-table four tv-table' });
-    const say = tvSay();
-    const st = tvStage(root, bar, turn, h('div', { class: 'tv-fill' }, steps, table, say.el));
-    let lastKey = null, whoKey = null;
-    return {
-      update(r, v) {
-        if (st.end(r, v.phase === 'end')) { lastKey = whoKey = null; return; }
-        const key = `${v.gid}:${v.n}:${v.phase}`;
-        if (key === lastKey) return;
-        const N = g.nameOf(v.who);
-        const shownStep = v.phase === 'show' ? v.last.step : v.step;
-        const fresh = v.last && lastKey ? v.last.step : -1;
-        bar.replaceChildren(h('span', { class: 'pill' }, `🚌 Passage ${Math.min(v.turn, v.total)}/${v.total}`), h('div', { class: 'grow' }), h('span', { class: 'pill' }, `Essai n°${v.tries}`));
-        if (whoKey !== v.who + ':' + v.turn) { whoKey = v.who + ':' + v.turn; turn.replaceChildren(tvTurn('🚌', `${N} est dans le bus`, '4 cartes d\'affilée pour descendre', playerOf(r, v.who))); }
-        steps.replaceChildren(...STEPS.map((x, i) => h('span', { class: 'bus-step' + (i < v.step || v.phase === 'won' ? ' done' : i === v.step ? ' cur' : '') }, String(i + 1))));
-        table.replaceChildren(...[0, 1, 2, 3].map((i) => (v.cards[i] ? (i === fresh ? revealCard(v.cards[i], 'tvc') : cardEl(v.cards[i], 'tvc')) : cardEl(null, 'tvc' + (i === v.step && v.phase === 'play' ? ' next' : '')))));
-        if (v.phase === 'show') say.set(`❌ Raté ! ${N} prend ${sip(v.last.step + 1)} et repart de zéro…`);
-        else if (v.phase === 'won') say.set(`🎉 ${N} descend du bus en ${v.tries} essai${v.tries > 1 ? 's' : ''} ! +${v.pts} point${v.pts > 1 ? 's' : ''}`);
-        else say.set(`Étape ${shownStep + 1} : ${STEPS[shownStep].q}`);
-        if (v.last && lastKey) {
-          sfx.card();
-          const ph = v.phase, ok = v.last.ok;
-          setTimeout(() => { if (ph === 'won') sfx.fanfare(); else if (ph === 'show') sfx.bad(); else if (ok) sfx.ok(); }, 420);
-        }
-        lastKey = key;
-      },
-      destroy() {},
-    };
-  },
-  mount(root, g) {
-    const main = h('div', { class: 'col' });
-    root.append(main);
-    let lastKey = null;
-    return {
-      update(r, v) {
-        if (v.phase === 'end') { main.replaceChildren(...endScreen(r, g, 'Tout le monde est descendu !', h('p', { class: 'center muted' }, '4 points pour une descente du premier coup, puis 3, 2, 1.'))); lastKey = 'end'; return; }
-        const key = `${v.gid}:${v.n}:${v.phase}`;
-        const me = v.who === g.me;
-        const N = g.nameOf(v.who);
-        const can = me || g.isHost;
-        const shownStep = v.phase === 'show' ? v.last.step : v.step;
-        const fresh = key !== lastKey && v.last ? v.last.step : -1; // carte qui vient d'être tirée : elle se retourne
-        let sub = `Étape ${shownStep + 1}/4 : ${STEPS[shownStep].q}${v.tries > 1 ? ` · essai n°${v.tries}` : ''}`;
-        if (v.phase === 'show') sub = `❌ Raté ! ${me ? 'Tu prends' : N + ' prend'} ${sip(v.last.step + 1)} et on repart de zéro…`;
-        if (v.phase === 'won') sub = `🎉 ${me ? 'Tu descends' : N + ' descend'} du bus en ${v.tries} essai${v.tries > 1 ? 's' : ''} ! +${v.pts} point${v.pts > 1 ? 's' : ''}, et ${sip(4)} à distribuer.`;
-        const parts = [head(g, v),
-          h('h2', { class: 'center' }, me ? 'Tu es dans le bus 🚌' : `${N} est dans le bus 🚌`),
-          h('div', { class: 'bus-steps' }, STEPS.map((x, i) => h('span', { class: 'bus-step' + (i < v.step || v.phase === 'won' ? ' done' : i === v.step ? ' cur' : '') }, String(i + 1)))),
-          h('div', { class: 'pc-table four' }, [0, 1, 2, 3].map((i) => (v.cards[i] ? (i === fresh ? revealCard(v.cards[i], 'mid-size') : cardEl(v.cards[i], 'mid-size')) : cardEl(null, 'mid-size' + (i === v.step && v.phase === 'play' ? ' next' : ''))))),
-          h('p', { class: 'center muted' }, sub)];
-        if (v.phase === 'play') {
-          if (can) {
-            parts.push(h('div', { class: 'answer-btns' + (v.step === 3 ? ' four-opts' : '') },
-              STEPS[v.step].opts.map((o) => h('button', { class: 'btn btn-big ' + (o.id === 'rouge' || o.id === '♥' || o.id === '♦' ? 'btn-bad' : 'btn-soft'), onclick: () => { g.send({ type: 'answer', choice: o.id }); sfx.pop(); } }, o.label))));
-          } else parts.push(h('p', { class: 'status-line' }, `👀 ${N} réfléchit…`));
-        }
-        if (v.phase === 'won') {
-          parts.push(can ? h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => g.send({ type: 'next' }) }, 'Joueur suivant →') : h('p', { class: 'status-line' }, `⏳ ${N} passe au joueur suivant…`));
-        }
-        if (key !== lastKey && v.last && v.n) {
-          sfx.card();
-          const ph = v.phase, ok = v.last.ok;
-          setTimeout(() => { if (ph === 'won') { sfx.fanfare(); buzz([40, 30, 40, 30, 120]); } else if (ph === 'show') { sfx.bad(); if (me) buzz([150, 60, 150]); } else if (ok) { sfx.ok(); buzz(20); } }, 420);
-        }
-        lastKey = key;
-        main.replaceChildren(...parts);
-      },
-      destroy() {},
-    };
-  },
+  tvMount: (root, g) => monterTele(BUS, root, g),
+  mount: (root, g) => monter(BUS, root, g),
 };
 function busReset(s) { s.step = 0; s.cards = []; s.last = null; s.phase = 'play'; s.n++; }

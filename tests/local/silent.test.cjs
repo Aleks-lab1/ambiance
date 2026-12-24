@@ -15,7 +15,7 @@ run(async () => {
   check(box && gear && Math.abs(box.y - gear.y) < 4 && box.x < gear.x, 'le bouton est juste à gauche de la roue', { box, gear });
   await btn.click(); await W(500);
   check(await page.locator('.home-head .silent-btn.on').count() === 1 && await page.locator('.silent-bar').count() === 1, 'le bouton active le mode d\'un geste, le bandeau apparaît');
-  check(/48 jeux/.test(await page.locator('.silent-bar').innerText()), 'accueil : bandeau « Mode sans parler » (48 jeux en tout)');
+  check(/50 jeux/.test(await page.locator('.silent-bar').innerText()), 'accueil : bandeau « Mode sans parler » (50 jeux en tout)');
   await shot(page, 'silent-btn-on');
   await page.locator('.home-head .silent-btn').click(); await W(500);
   check(!(await page.locator('.silent-bar').count()) && await page.locator('.home-head .silent-btn').getAttribute('aria-pressed') === 'false', 'un 2e appui coupe le mode');

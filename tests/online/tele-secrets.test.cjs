@@ -72,6 +72,11 @@ run(async () => {
             const tv = JSON.stringify(G.tv(room, s));
             if (/rupture|"saute"/.test(tv) || /rupture|"saute"/.test(JSON.stringify(G.view(room, s, 'pc')))) out.bad.push('fusee : secret envoyé');
           }
+          if (G.id === 'uno') { // les mains de chaque joueur restent privées, la télé reçoit hand: []
+            check('partie UNO en cours');
+            const tv = G.tv(room, s);
+            if ((tv.hand && tv.hand.length) || tv.hands) out.bad.push('uno : cartes d\'une main envoyées à la télé');
+          }
           if (G.id === 'race-anag' || G.id === 'race-emoji') {
             G.action(room, s, 'pb', { type: 'answer', v: 'mauvaise réponse secrète' }, api);
             check('mauvaise réponse d\'un joueur');

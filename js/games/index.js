@@ -13,6 +13,20 @@ export const FILTERS = [
 
 export const GAMES = [
   {
+    id: 'uno', name: 'UNO', emoji: '🃏', colors: ['#d72600', '#f6b818'],
+    desc: 'Les vraies cartes UNO ! Débarrasse-toi de ta main avant les autres et n\'oublie pas de crier UNO !',
+    tags: ['cartes', 'rapide'], players: '1-10',
+    rules: [
+      '<b>En ligne et TV Mode :</b> chacun reçoit 7 cartes secrètes sur son téléphone. En TV Mode, la table, les cartes posées et le nombre de cartes de chacun s\'affichent en grand sur la télé sans jamais révéler les mains !',
+      '<b>En Local :</b> joue seul contre 1 à 3 robots intelligents, ou passe-toi le téléphone entre amis (un écran cache les cartes entre chaque tour).',
+      '<b>Règles officielles :</b> pose une carte de la <b>même couleur</b> ou de la <b>même valeur</b> (chiffre ou symbole) que celle au sommet de la défausse, ou joue un <b>Joker</b> / <b>+4</b> pour choisir la couleur.',
+      '<b>Cartes spéciales :</b> <b>Passer</b> fait sauter le tour suivant, <b>Inversion</b> change le sens de jeu (à 2 joueurs, tu rejoues tout de suite !), <b>+2</b> et <b>+4</b> font piocher. Si le <b>cumul</b> est activé, réponds par un +2/+4 pour faire grossir la pile !',
+      '<b>UNO & Contre-UNO :</b> quand il ne te reste plus que 2 cartes, appuie sur <b>UNO !</b> avant de jouer (ou vite juste après). Si tu oublies, un adversaire peut crier <b>Contre-UNO !</b> pour te faire piocher 2 cartes.',
+      '<b>Points :</b> en partie en 100, 200 ou 500 points, le gagnant d\'une manche marque la valeur des cartes restantes chez les autres (chiffres = valeur, spéciales = 20 pts, Joker/+4 = 50 pts).',
+    ],
+    load: () => import('./uno.js'),
+  },
+  {
     id: 'dessin', name: 'Pictionary', emoji: '🎨', colors: ['#ff6b6b', '#f7a531'],
     desc: 'Un joueur dessine, les autres devinent. En ligne ou sur un seul écran.',
     tags: ['equipes'], players: '2-16',

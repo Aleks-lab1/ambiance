@@ -600,6 +600,76 @@ function draw({ items, W, H }) {
         x.fillStyle = '#fff'; x.strokeStyle = INK; x.lineWidth = S * 0.022;
         x.beginPath(); x.arc(S * 0.125, S * 0.21, S * 0.092, 0, Math.PI * 2); x.fill(); x.stroke();
         x.fillStyle = gold; star(x, S * 0.125, S * 0.21, S * 0.058, S * 0.027, 5);
+    unofan: { // UNO : éventail de 3 vraies cartes UNO (Bleu +2, Vert 7, et dos noir/ovale rouge UNO devant)
+      shape: (x, S) => {
+        const w = S * 0.48, h = S * 0.72, r = S * 0.06;
+        for (const [dx, dy, ang] of [[-0.26, 0.04, -0.34], [0.26, 0.04, 0.34], [0, -0.04, 0]]) {
+          x.save(); x.translate(dx * S, dy * S); x.rotate(ang);
+          rr(x, -w / 2, -h / 2, w, h, r); x.fill();
+          x.restore();
+        }
+      },
+      detail: (x, S) => {
+        const w = S * 0.48, h = S * 0.72, r = S * 0.06, pad = S * 0.032;
+        const carte = (dx, dy, ang, bg, drawInside) => {
+          x.save();
+          x.translate(dx * S, dy * S);
+          x.rotate(ang);
+          x.shadowColor = 'rgba(20, 8, 45, .32)'; x.shadowBlur = S * 0.04; x.shadowOffsetY = S * 0.02;
+          rr(x, -w / 2, -h / 2, w, h, r); x.fillStyle = '#ffffff'; x.fill();
+          x.shadowColor = 'transparent';
+          x.strokeStyle = '#18181d'; x.lineWidth = S * 0.014; x.stroke();
+          rr(x, -w / 2 + pad, -h / 2 + pad, w - pad * 2, h - pad * 2, r * 0.65);
+          x.fillStyle = bg; x.fill();
+          drawInside();
+          x.restore();
+        };
+        const ovale = (col) => {
+          x.save(); x.rotate(Math.PI / 6);
+          x.beginPath(); x.ellipse(0, 0, w * 0.35, h * 0.37, 0, 0, Math.PI * 2);
+          x.fillStyle = col; x.fill(); x.restore();
+        };
+        // Carte gauche : +2 Bleu
+        carte(-0.26, 0.04, -0.34, '#0956BF', () => {
+          ovale('#ffffff');
+          for (const [mx, my] of [[-0.08, 0.04], [0.02, -0.05]]) {
+            x.save(); x.translate(mx * S, my * S); x.transform(1, 0, -0.2, 1, 0, 0);
+            rr(x, -S * 0.05, -S * 0.08, S * 0.13, S * 0.19, S * 0.02);
+            x.fillStyle = '#ffffff'; x.fill(); x.strokeStyle = '#18181d'; x.lineWidth = S * 0.012; x.stroke();
+            rr(x, -S * 0.034, -S * 0.062, S * 0.098, S * 0.154, S * 0.012);
+            x.fillStyle = '#0956BF'; x.fill();
+            x.restore();
+          }
+          x.fillStyle = '#ffffff'; x.strokeStyle = '#18181d'; x.lineWidth = S * 0.016;
+          x.font = `700 ${S * 0.1}px Fredoka`; x.textAlign = 'left'; x.textBaseline = 'top';
+          x.strokeText('+2', -w / 2 + pad * 1.4, -h / 2 + pad * 1.3);
+          x.fillText('+2', -w / 2 + pad * 1.4, -h / 2 + pad * 1.3);
+        });
+        // Carte droite : 7 Vert
+        carte(0.26, 0.04, 0.34, '#379711', () => {
+          ovale('#ffffff');
+          x.save(); x.transform(1, 0, -0.16, 1, 0, 0);
+          x.font = `700 ${S * 0.34}px Fredoka`; x.textAlign = 'center'; x.textBaseline = 'middle';
+          x.fillStyle = '#18181d'; x.fillText('7', S * 0.02, S * 0.028);
+          x.strokeStyle = '#18181d'; x.lineWidth = S * 0.026; x.strokeText('7', 0, S * 0.01);
+          x.fillStyle = '#379711'; x.fillText('7', 0, S * 0.01);
+          x.restore();
+          x.fillStyle = '#ffffff'; x.strokeStyle = '#18181d'; x.lineWidth = S * 0.016;
+          x.font = `700 ${S * 0.11}px Fredoka`; x.textAlign = 'left'; x.textBaseline = 'top';
+          x.strokeText('7', -w / 2 + pad * 1.5, -h / 2 + pad * 1.2);
+          x.fillText('7', -w / 2 + pad * 1.5, -h / 2 + pad * 1.2);
+        });
+        // Carte centrale devant : dos UNO iconique (noir, ovale rouge, logo UNO doré 3D)
+        carte(0, -0.04, 0, '#18181D', () => {
+          ovale('#D72600');
+          x.save(); x.rotate(-0.36); x.transform(1, 0, -0.15, 1, 0, 0);
+          x.font = `700 ${S * 0.165}px Fredoka`; x.textAlign = 'center'; x.textBaseline = 'middle';
+          x.fillStyle = '#18181d'; x.strokeStyle = '#18181d'; x.lineWidth = S * 0.04; x.lineJoin = 'round';
+          x.strokeText('UNO', S * 0.016, S * 0.022);
+          x.strokeStyle = '#18181d'; x.lineWidth = S * 0.022; x.strokeText('UNO', 0, 0);
+          x.fillStyle = '#F8D616'; x.fillText('UNO', 0, 0);
+          x.restore();
+        });
       },
     },
   };

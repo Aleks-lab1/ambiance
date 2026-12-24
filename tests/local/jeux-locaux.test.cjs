@@ -93,7 +93,7 @@ run(async () => {
 
   await go('plusmoins'); await big().click(); await W(300);
   await page.getByRole('button', { name: /Plus/ }).click(); await W(100);
-  check(await page.locator('.pc-table .flip3 .f3-back').count() === 1 && await page.locator('.pc-table .flip3 .f3-front').count() === 1, 'Plus ou moins : la carte tirée se retourne (dos puis face)');
+  check(await page.locator('.ct-pm .flip3 .f3-back').count() === 1 && await page.locator('.ct-pm .flip3 .f3-front').count() === 1, 'Plus ou moins : la carte tirée se retourne (dos puis face)');
 
   await go('bataille'); await big().click(); await W(200); await page.getByRole('button', { name: /Remélanger/ }).click(); await page.getByRole('button', { name: /attaque/ }).click(); await W(200);
   const free = page.locator('.bn-grid').first().locator('.bn-cell:not([disabled])');

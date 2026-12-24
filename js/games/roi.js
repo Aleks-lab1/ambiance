@@ -1,9 +1,10 @@
 // Le Roi : jeu de cartes de soirée, une règle par valeur.
-import { h, topbar, shuffle } from '../ui.js';
+import { h, shuffle } from '../ui.js';
 import { avantPartie, onlineBanner, rulesInfo } from '../common.js';
 import { settings, getPlayers, sip } from '../store.js';
 import { playersPanel } from '../players.js';
-import { flip3 } from './paquet.js';
+import { ecranLocal, joueurLocal } from './paquet.js';
+import { tableRoi, sceneRoi, de } from '../cartes-vue.js';
 import { sfx, buzz } from '../sfx.js';
 
 export const SUITS = [['♠', false], ['♥', true], ['♦', true], ['♣', false]];
@@ -43,57 +44,39 @@ export function start(ctx) {
       h('button', { class: 'btn btn-primary btn-big btn-block', onclick: play }, '🃏 Mélanger et jouer'));
   }
 
+  let E = null, minuteur = 0;
+  const fini = () => { clearTimeout(minuteur); if (E) { E.destroy(); E = null; } };
+
   function play() {
+    fini();
     const deck = shuffle(RANKS.flatMap((r) => SUITS.map(([s, red]) => ({ r, s, red }))));
-    const players = getPlayers();
+    const players = getPlayers(), table = tableRoi();
+    const v = { n: 0, card: null, kings: 0, phase: 'draw' };
     let turn = 0;
-    let kings = 0;
-    const top = topbar(ctx, { onBack: setup });
-    const back = () => h('div', { class: 'playing-card back' });
-
-    function show(card) {
-      const x = card ? rule(card.r) : null;
-      const p = players.length ? players[turn % players.length] : null;
-      const kingsLine = h('div', { class: 'row', style: { justifyContent: 'center', gap: '6px', fontSize: '22px' } },
-        [0, 1, 2, 3].map((i) => h('span', { style: { opacity: i < kings ? 1 : 0.25 } }, '👑')));
-      root.replaceChildren(top,
-        h('div', { class: 'spread' }, h('span', { class: 'pill' }, `🃏 ${deck.length} cartes`), kingsLine),
-        p ? h('p', { class: 'center' }, card ? 'Carte de ' : 'À ', h('b', null, card ? players[(turn - 1 + players.length) % players.length] : p), card ? '' : ' de piocher !') : null,
-        card
-          ? flip3(h('div', { class: 'playing-card' + (card.red ? ' red' : '') },
-            h('div', { class: 'corner tl' }, card.r, h('br'), card.s),
-            h('div', { class: 'mid' }, x.emoji),
-            h('div', { class: 'corner br' }, card.r, h('br'), card.s)), back())
-          : back(),
-        card ? h('div', { class: 'panel center col anim-late' }, h('h3', null, `${x.emoji} ${x.t}`), h('p', null, x.d)) : null,
-        h('div', { class: 'grow' }),
-        deck.length && kings < 4
-          ? h('button', { class: 'btn btn-primary btn-big btn-block', onclick: draw }, card && p ? `Au tour de ${p} → piocher` : 'Piocher une carte')
-          : h('button', { class: 'btn btn-primary btn-big btn-block', onclick: play }, '🔁 Nouveau paquet'));
+    const e = E = ecranLocal(ctx, 'roi', table, () => { fini(); setup(); });
+    const q = (k) => joueurLocal(players, k, 'Pioche !');
+    function dire() {
+      const fin = v.phase === 'end', j = q(fin ? turn - 1 : turn);
+      e.sc.maj(sceneRoi(v, j));
+      e.boutons([h('button', { class: 'btn btn-primary btn-big', onclick: fin ? play : draw }, fin ? 'Nouvelle partie' : 'Piocher une carte')]);
     }
-
+    const montrer = () => table.maj({ ...v, left: deck.length, de: v.card && players.length ? { p: q(turn - 1).p, texte: `Carte ${de(q(turn - 1).nom)}` } : null }, v.phase === 'draw' ? draw : null);
     function draw() {
-      const card = deck.pop();
-      turn++;
+      v.card = deck.pop();
+      v.n++; turn++;
+      if (v.card.r === 'R') v.kings++;
+      if (v.kings >= 4 || !deck.length) v.phase = 'end';
+      montrer();
       sfx.card();
-      if (card.r === 'R') {
-        kings++;
-        buzz(kings === 4 ? [300, 100, 300, 100, 500] : 60);
-        if (kings === 4) {
-          sfx.boom();
-          const who = players.length ? players[(turn - 1) % players.length] : 'Celui qui a pioché';
-          root.replaceChildren(top, h('div', { class: 'big-center' },
-            h('div', { class: 'hero-emo' }, '👑'), h('h2', null, 'LE 4e ROI !'),
-            h('p', null, settings.drink ? `${who} doit boire le verre du milieu ! 🍹` : `${who} doit réaliser le gage du Roi au complet !`),
-            h('button', { class: 'btn btn-primary btn-big btn-block', onclick: play }, '🔁 Nouvelle partie')));
-          return;
-        }
-        sfx.fanfare();
-      }
-      show(card);
+      clearTimeout(minuteur);
+      minuteur = setTimeout(() => {
+        dire();
+        if (v.phase === 'end') { sfx.boom(); buzz([300, 100, 300, 100, 500]); } else if (v.card.r === 'R') { sfx.fanfare(); buzz(60); }
+      }, 420);
     }
-    show(null);
+    montrer(); dire();
   }
 
   setup();
+  return fini;
 }

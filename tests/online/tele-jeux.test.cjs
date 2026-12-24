@@ -67,17 +67,17 @@ const GAMES = [
   }],
   ['/js/online/paquet.js', 'roiOnline', {}, 3, async (t, see) => {
     await t.act(await S(t, 'who'), { type: 'draw' });
-    await see('carte', /Carte de/, '.flip3 .playing-card');
+    await see('carte', /Carte d/, '.ct-roi .flip3 .pc');
   }],
   ['/js/online/paquet.js', 'plusmoinsOnline', {}, 2, async (t, see) => {
-    await see('cartes', /joue/, '.pc.tvc');
+    await see('cartes', /plus haute ou plus basse/, '.ct-pm .pc.back');
     await t.act(await S(t, 'who'), { type: 'guess', up: true });
     await see('carte suivante', /Bien vu|Raté|Égalité/, '.flip3');
   }],
   ['/js/online/paquet.js', 'busOnline', {}, 2, async (t, see) => {
-    await see('bus', /Rouge ou noir/, '.tv-steps .bus-step');
+    await see('bus', /Rouge ou noir/, '.ct-bus .ct-fen.ici');
     await t.act(await S(t, 'who'), { type: 'answer', choice: 'rouge' });
-    await see('1re carte', /Étape 2|Raté/);
+    await see('1re carte', /Plus ou moins que|Raté/);
   }],
   ['/js/online/plateau.js', 'memoryOnline', { pairs: 8 }, 2, async (t, see) => {
     const cur = await S(t, 'cur');
@@ -237,6 +237,13 @@ const GAMES = [
     await see('annonce', /Tout le monde à bord/, '.fu-fusee');
     await t.act('A', { type: 'next' });
     await see('choix', /Étage 1\/8/, '.qr-j');
+  }],
+  // UNO : partie complète dans online/uno.test.cjs.
+  ['/js/online/uno.js', 'unoOnline', {}, 4, async (t, see) => {
+    await see('table', /Manche 1/, '.uno-tv-defausse .uno-svg');
+    const cur = await S(t, 'cur');
+    await t.act(cur, { type: 'draw' });
+    await see('pioche', /pioche/, '.uno-tv-j');
   }],
   // La course des radeaux (TV Mode ou en ligne, temps réel) : équipes, puis la course ; partie complète dans online/radeaux.test.cjs.
   ['/js/online/radeaux.js', 'radeauxOnline', {}, 3, async (t, see) => {
