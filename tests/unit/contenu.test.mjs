@@ -44,5 +44,6 @@ const patate = await D('patate'); levels('patate', patate);
 const bmThemes = await D('bonmot-themes');
 check(bmThemes.length >= 10 && bmThemes.every((t) => str(t.id) && str(t.name) && str(t.emoji) && str(t.un)) && !dups(bmThemes.map((t) => t.id)).length, `Bon Mot : ${bmThemes.length} thèmes`);
 for (const t of bmThemes) paquet(`Bon Mot (${t.id})`, t.words, (w) => str(w) && w.length <= 30, (w) => norm(w).replace(/[^a-z]/g, ''));
+paquet('majorite', await D('majorite'), (x) => Array.isArray(x) && x.length === 4 && str(x[0]) && str(x[1]) && norm(x[0]) !== norm(x[1]) && Number.isInteger(x[2]) && x[2] >= 1 && x[2] <= 99 && x[2] !== 50 && str(x[3]), (x) => [norm(x[0]), norm(x[1])].sort().join('|'));
 console.log(`  (${total} éléments au total)`);
 done();

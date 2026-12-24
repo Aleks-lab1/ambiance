@@ -31,8 +31,8 @@ const ball = (t, x, y, s, o = {}) => ({ k: 'ball', t, x, y, s, r: 0, ...o });
 const word = (t, x, y, s, r = 0, o = {}) => ({ k: 'word', t, x, y, s, r, ...o });
 const shape = (k) => (x, y, s, r = 0, o = {}) => ({ k, x, y, s, r, ...o });
 const blob = (x, y, s, o = {}) => ({ k: 'blob', x, y, s, r: 0, ...o });
-const [wheel, gallows, arrow, arcs, slider, ranking, timeline, postit, memtiles, buzzer, stamp, scorecard, ttt, token, sheet, bubble, blanks, wgrid, burst, simon, ripples, ban, hexmap, sausage, dieptank, fusee] =
-  ['wheel', 'gallows', 'arrow', 'arcs', 'slider', 'ranking', 'timeline', 'postit', 'memtiles', 'buzzer', 'stamp', 'scorecard', 'ttt', 'token', 'sheet', 'bubble', 'blanks', 'wgrid', 'burst', 'simon', 'ripples', 'ban', 'hexmap', 'sausage', 'dieptank', 'fusee'].map(shape);
+const [wheel, gallows, arrow, arcs, slider, ranking, timeline, postit, memtiles, buzzer, stamp, scorecard, ttt, token, sheet, bubble, blanks, wgrid, burst, simon, ripples, ban, hexmap, sausage, dieptank, fusee, pollbar] =
+  ['wheel', 'gallows', 'arrow', 'arcs', 'slider', 'ranking', 'timeline', 'postit', 'memtiles', 'buzzer', 'stamp', 'scorecard', 'ttt', 'token', 'sheet', 'bubble', 'blanks', 'wgrid', 'burst', 'simon', 'ripples', 'ban', 'hexmap', 'sausage', 'dieptank', 'fusee', 'pollbar'].map(shape);
 
 // Couleurs.
 const Y = '#ffd23f', O = '#ff9f1c', R = '#ff4d5e', P = '#ff6fa5', V = '#8a5cf6', B = '#3a86ff', C = '#4cc9f0', G = '#2ec27e',
@@ -95,6 +95,8 @@ export const SCENES = {
   // « Un fruit jaune » : trois bananes, toutes pareilles.
   unisson: [i('banana', 132, 76, 70, -14, { c: Y }), i('banana', 196, 88, 70, -14, { c: Y }), i('banana', 260, 100, 70, -14, { c: Y })],
   tupreferes: [i('hamburger', 110, 66, 58, -10, { c: O }), M('direction-signs', BR, 0), i('pizza-slice', 272, 146, 52, 14, { c: Y })],
+  // Deux choix et la barre de pourcentage bicolore qui bascule vers la majorité.
+  majorite: [pollbar(200, 96, 178, -5, { c: W, edge: 0.03 })],
   // Une main levée et un cocktail.
   jamais: [i('martini', 116, 64, 60, -12, { c: C }), i('hand', 204, 96, 116, 8, { c: V })],
   // La pancarte du juge et un cœur brisé.

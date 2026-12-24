@@ -554,6 +554,54 @@ function draw({ items, W, H }) {
         for (const [a0, a1, r] of [[-2.6, -1.7, 0.46], [0.5, 1.4, 0.46], [-2.4, -1.95, 0.56], [0.7, 1.15, 0.56]]) { x.beginPath(); x.arc(0, 0, S * r, a0, a1); x.stroke(); }
       },
     },
+    pollbar: { // La majorité : deux cartes de choix au-dessus d'une barre bicolore qui bascule vers la majorité
+      shape: (x, S) => {
+        // Deux petites cartes en haut + grande barre bicolore en bas
+        x.save(); x.translate(-S * 0.24, -S * 0.16); x.rotate(-0.08);
+        rr(x, -S * 0.21, -S * 0.15, S * 0.42, S * 0.3, S * 0.08); x.fill(); x.restore();
+        x.save(); x.translate(S * 0.24, -S * 0.15); x.rotate(0.08);
+        rr(x, -S * 0.21, -S * 0.15, S * 0.42, S * 0.3, S * 0.08); x.fill(); x.restore();
+        rr(x, -S * 0.48, S * 0.08, S * 0.96, S * 0.26, S * 0.13); x.fill();
+        x.beginPath(); x.arc(S * 0.125, S * 0.21, S * 0.115, 0, Math.PI * 2); x.fill();
+      },
+      detail: (x, S) => {
+        const pink = '#ff4d79', blue = '#2ec5ff', gold = '#ffd23f';
+        // Carte gauche (rose, majoritaire)
+        x.save(); x.translate(-S * 0.24, -S * 0.16); x.rotate(-0.08);
+        const gA = x.createLinearGradient(0, -S * 0.15, 0, S * 0.15);
+        gA.addColorStop(0, shade(pink, 0.28)); gA.addColorStop(1, pink);
+        x.fillStyle = gA; rr(x, -S * 0.2, -S * 0.14, S * 0.4, S * 0.28, S * 0.07); x.fill();
+        x.fillStyle = '#fff'; text(x, 'A', S * 0.17, S * 0.01);
+        x.fillStyle = gold; star(x, S * 0.13, -S * 0.08, S * 0.055, S * 0.025, 5);
+        x.restore();
+        // Carte droite (cyan, minoritaire)
+        x.save(); x.translate(S * 0.24, -S * 0.15); x.rotate(0.08);
+        const gB = x.createLinearGradient(0, -S * 0.15, 0, S * 0.15);
+        gB.addColorStop(0, shade(blue, 0.28)); gB.addColorStop(1, blue);
+        x.fillStyle = gB; rr(x, -S * 0.2, -S * 0.14, S * 0.4, S * 0.28, S * 0.07); x.fill();
+        x.fillStyle = '#fff'; text(x, 'B', S * 0.17, S * 0.01);
+        x.restore();
+        // Grande barre bicolore 64 % / 36 %
+        x.save();
+        rr(x, -S * 0.46, S * 0.1, S * 0.92, S * 0.22, S * 0.11); x.clip();
+        const split = -S * 0.46 + S * 0.92 * 0.635;
+        const g1 = x.createLinearGradient(0, S * 0.1, 0, S * 0.32);
+        g1.addColorStop(0, shade(pink, 0.25)); g1.addColorStop(1, pink);
+        x.fillStyle = g1; x.fillRect(-S * 0.46, S * 0.1, split + S * 0.46, S * 0.22);
+        const g2 = x.createLinearGradient(0, S * 0.1, 0, S * 0.32);
+        g2.addColorStop(0, shade(blue, 0.25)); g2.addColorStop(1, blue);
+        x.fillStyle = g2; x.fillRect(split, S * 0.1, S * 0.46 - split, S * 0.22);
+        x.restore();
+        // Pourcentages lisibles dans la barre, bien dégagés du curseur
+        x.fillStyle = '#fff';
+        x.save(); x.translate(-S * 0.19, S * 0.214); text(x, '64%', S * 0.12, 0); x.restore();
+        x.save(); x.translate(S * 0.325, S * 0.214); text(x, '36%', S * 0.1, 0); x.restore();
+        // Curseur blanc avec contour au point de bascule
+        x.fillStyle = '#fff'; x.strokeStyle = INK; x.lineWidth = S * 0.022;
+        x.beginPath(); x.arc(S * 0.125, S * 0.21, S * 0.092, 0, Math.PI * 2); x.fill(); x.stroke();
+        x.fillStyle = gold; star(x, S * 0.125, S * 0.21, S * 0.058, S * 0.027, 5);
+      },
+    },
   };
   // Bonhomme de Dans la foule : pose (stand, walk, push, down), humeur des yeux, côté (f), couleur (pal).
   const guyPose = (it) => {
