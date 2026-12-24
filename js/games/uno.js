@@ -14,7 +14,7 @@ const NOMS_BOTS = ['Léo', 'Mia', 'Noé', 'Zoé', 'Milo', 'Inès'];
 export function start(ctx) {
   const { root, meta } = ctx;
   const st = Object.assign(
-    { mode: 'bots', bots: 3, level: 'malin', goal: 1, cumul: true, pioche: 'une' },
+    { mode: 'bots', bots: 3, level: 'malin', goal: 1, cumul: true, pioche: 'une', memeChiffre: false },
     get('uno', {}),
   );
   const save = () => set('uno', st);
@@ -66,7 +66,7 @@ export function start(ctx) {
     }
 
     const room = { host: players[0].pid, players };
-    const s = unoOnline.init(room, { goal: st.goal, cumul: st.cumul, pioche: st.pioche }, {});
+    const s = unoOnline.init(room, { goal: st.goal, cumul: st.cumul, pioche: st.pioche, memeChiffre: !!st.memeChiffre }, {});
     const wrap = h('div', { class: 'col' });
     const quit = async () => { if (await confirmBox('Quitter la partie en cours ?', { ok: 'Quitter' })) setup(); };
     ctx.setGuard('Quitter la partie en cours ?');
@@ -124,6 +124,7 @@ export function start(ctx) {
           nextCount: (s.hands[nextPid] || []).length,
           level: st.level,
           unoCalled: !!s.unoCall[courant.pid],
+          memeChiffre: !!s.st.memeChiffre,
         });
         if (unoOnline.action(room, s, courant.pid, coup)) push();
       }, attente);

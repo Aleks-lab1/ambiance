@@ -7,7 +7,7 @@ import { secouer } from '../secousse.js';
 import { sfx, buzz } from '../sfx.js';
 import {
   COULEURS, NOM_COULEUR, HEX_COULEUR, creerPaquet, pointsManche, trierMain,
-  nomCarte, peutJouer, piocherCartes,
+  nomCarte, peutJouer, piocherCartes, estChiffre, peutEnchainer, peutCrierUno,
 } from '../uno-core.js';
 import { svgCarteUno, svgDosUno, miniEventailDos } from '../uno-art.js';
 
@@ -126,6 +126,10 @@ function phraseAction(v, g, tv = false) {
   if (l.kind === 'play' && l.card) {
     const c = l.card;
     const lib = nomCarte(c, c.c === 'w' ? l.color : null);
+    if (l.count > 1) {
+      const col = NOM_COULEUR[c.c] || '';
+      return moi ? `Tu enchaînes ${l.count}× ${c.v} (${col}) !` : `${nom} enchaîne ${l.count}× ${c.v} (${col}) !`;
+    }
     if (c.v === 'rev') return moi ? `Tu inverses le sens (${lib}) !` : `${nom} inverse le sens !`;
     if (c.v === 'skip') return moi ? `Tu fais passer ${vic} !` : `${nom} fait passer ${vic} !`;
     if ((c.v === '+2' || c.v === '+4') && l.draw > 0 && l.victim) {
@@ -160,7 +164,7 @@ export const unoOnline = {
   minPlayers: 2,
   tele: true,
   neuf: true,
-  defaults: { goal: 1, cumul: true, pioche: 'une' },
+  defaults: { goal: 1, cumul: true, pioche: 'une', memeChiffre: false },
 
   settingsForm: (st, set) => h('div', { class: 'col' },
     h('label', { class: 'field' }, 'Objectif de la partie', seg([
@@ -173,6 +177,10 @@ export const unoOnline = {
       { value: true, label: 'Oui' },
       { value: false, label: 'Non' },
     ], st.cumul, (v) => set({ cumul: v }))),
+    h('label', { class: 'field' }, 'Enchaîner même chiffre', seg([
+      { value: false, label: 'Non' },
+      { value: true, label: 'Oui' },
+    ], !!st.memeChiffre, (v) => set({ memeChiffre: v }))),
     h('label', { class: 'field' }, 'Quand on pioche', seg([
       { value: 'une', label: '1 carte' },
       { value: 'tout', label: 'Jusqu\'à jouer' },
@@ -181,7 +189,7 @@ export const unoOnline = {
   init(room, st) {
     const s = {
       gid: uid(),
-      st: Object.assign({ goal: 1, cumul: true, pioche: 'une' }, st),
+      st: Object.assign({ goal: 1, cumul: true, pioche: 'une', memeChiffre: false }, st),
       round: 0,
       seq: 0,
     };
@@ -204,11 +212,11 @@ export const unoOnline = {
     }
     if (s.phase !== 'play') return false;
 
-    // Crier UNO ! (quand on a 2 cartes avant de jouer, ou 1 carte si on était encore vulnérable)
+    // Crier UNO ! (2 cartes restantes, 1 carte vulnérable, ou enchaînement laissant 1 carte)
     if (a.type === 'uno') {
       const hand = s.hands[pid];
-      if (!hand || (hand.length !== 2 && hand.length !== 1)) return false;
-      if (hand.length === 2 && pid !== s.cur) return false;
+      if (!hand) return false;
+      if (hand.length !== 1 && !(pid === s.cur && peutCrierUno(hand, !!s.st.memeChiffre))) return false;
       if (s.unoCall[pid]) return false;
       s.unoCall[pid] = true;
       if (s.unoVulnerable === pid) s.unoVulnerable = null;
@@ -312,12 +320,23 @@ export const unoOnline = {
       return true;
     }
 
-    // Poser une carte
+    // Poser une carte (ou plusieurs cartes du même chiffre si `memeChiffre` est activé)
     if (a.type === 'play') {
-      const idx = hand.findIndex((c) => c.id === a.id);
-      if (idx < 0) return false;
-      const card = hand[idx];
-      if (!peutJouer(card, top, s.color, s.pendingDraw, s.st.cumul, s.drawnId)) return false;
+      const ids = Array.isArray(a.ids) ? a.ids : (a.id != null ? [a.id] : []);
+      if (!ids.length || new Set(ids).size !== ids.length) return false;
+      const cards = ids.map((id) => hand.find((c) => c.id === id));
+      if (cards.some((c) => !c)) return false;
+
+      if (cards.length >= 2) {
+        if (!s.st.memeChiffre || s.drawnId || s.pendingDraw > 0) return false;
+        const val = cards[0].v;
+        if (!cards.every((c) => estChiffre(c) && c.v === val)) return false;
+        if (!peutJouer(cards[0], top, s.color, s.pendingDraw, s.st.cumul, s.drawnId)) return false;
+      } else if (!peutJouer(cards[0], top, s.color, s.pendingDraw, s.st.cumul, s.drawnId)) {
+        return false;
+      }
+
+      const card = cards[cards.length - 1];
       let nextColor = card.c;
       if (card.c === 'w') {
         if (!COULEURS.includes(a.color)) return false;
@@ -327,19 +346,21 @@ export const unoOnline = {
       // Fenêtre de Contre-UNO précédente fermée dès que quelqu'un d'autre joue
       if (s.unoVulnerable && s.unoVulnerable !== pid) s.unoVulnerable = null;
 
-      hand.splice(idx, 1);
-      s.discard.push(card);
+      const playedSet = new Set(ids);
+      s.hands[pid] = hand.filter((c) => !playedSet.has(c.id));
+      const newHand = s.hands[pid];
+      s.discard.push(...cards);
       s.color = nextColor;
       s.drawnId = 0;
 
       // Vérifier victoire de manche
-      if (hand.length === 0) {
+      if (newHand.length === 0) {
         terminerManche(room, s, pid);
         return true;
       }
 
       // Vérifier statut UNO (1 carte restante)
-      if (hand.length === 1) {
+      if (newHand.length === 1) {
         if (!s.unoCall[pid]) s.unoVulnerable = pid;
       } else {
         s.unoCall[pid] = false;
@@ -382,7 +403,7 @@ export const unoOnline = {
 
       s.cur = avancer(room, s.order, pid, s.dir, pas);
       s.seq++;
-      s.last = { seq: s.seq, kind: 'play', by: pid, card, color: s.color, draw: drawEffect, victim };
+      s.last = { seq: s.seq, kind: 'play', by: pid, card, color: s.color, draw: drawEffect, victim, count: cards.length };
       return true;
     }
 
@@ -428,6 +449,7 @@ export const unoOnline = {
       round: s.round,
       goal: s.st.goal,
       cumul: s.st.cumul,
+      memeChiffre: !!s.st.memeChiffre,
       pioche: s.st.pioche,
       order: s.order,
       cur: s.cur,
@@ -484,9 +506,34 @@ export const unoOnline = {
     let lastSeq = -1;
     let pendingWildId = null; // id de la carte Joker / +4 en attente de couleur
     let hotseatReadyFor = null; // pid dont la main est découverte en mode téléphone partagé
+    let selectedIds = []; // ids des cartes du même chiffre sélectionnées dans l'ordre de pose
+    let lastTurnKey = '';
     const advMap = new Map();
 
+    function nettoyerSelection(v, monTour) {
+      const turnKey = `${v.gid}:${v.round}:${v.cur}`;
+      const hand = v.hand || [];
+      if (turnKey !== lastTurnKey) {
+        lastTurnKey = turnKey;
+        selectedIds = [];
+        return;
+      }
+      if (!monTour || !v.memeChiffre || v.drawnId || v.pendingDraw > 0) {
+        selectedIds = [];
+        return;
+      }
+      if (!selectedIds.length) return;
+      const inHand = new Set(hand.map((c) => c.id));
+      selectedIds = selectedIds.filter((id) => inHand.has(id));
+      if (!selectedIds.length) return;
+      const first = hand.find((c) => c.id === selectedIds[0]);
+      if (!first || !estChiffre(first) || !peutJouer(first, v.top, v.color, v.pendingDraw, v.cumul, v.drawnId)) {
+        selectedIds = [];
+      }
+    }
+
     function ouvrirChoixCouleur(cardId) {
+      selectedIds = [];
       pendingWildId = cardId;
       choixCouleur.classList.remove('hidden');
       choixCouleur.replaceChildren(
@@ -510,6 +557,13 @@ export const unoOnline = {
       pendingWildId = null;
       choixCouleur.classList.add('hidden');
       choixCouleur.replaceChildren();
+    }
+
+    function rafraichirSelection() {
+      if (!lastV) return;
+      const monTour = lastV.phase === 'play' && lastV.cur === g.me;
+      peindreMain(lastV, monTour);
+      peindreActions(lastV, monTour);
     }
 
     function peindreAdversaires(room, v) {
@@ -559,28 +613,74 @@ export const unoOnline = {
       const moi = g.me;
       const hand = v.hand || [];
       const anyPlayable = monTour && hand.some((c) => peutJouer(c, v.top, v.color, v.pendingDraw, v.cumul, v.drawnId));
+      const canChainNow = monTour && v.memeChiffre && !v.drawnId && v.pendingDraw === 0;
+      const hasChainablePlay = canChainNow && hand.some((c) => peutJouer(c, v.top, v.color, v.pendingDraw, v.cumul, v.drawnId) && peutEnchainer(hand, c, true));
+      const selFirst = selectedIds.length ? hand.find((c) => c.id === selectedIds[0]) : null;
+      const selDigit = selFirst ? selFirst.v : null;
+
       const hintTxt = !monTour
         ? `Au tour de ${g.nameOf(v.cur)}…`
-        : v.pendingDraw > 0
-          ? (anyPlayable ? `Cumule un +2/+4 ou pioche ${v.pendingDraw} cartes` : `Pioche ${v.pendingDraw} cartes`)
-          : v.drawnId
-            ? 'Tu peux jouer la carte piochée ou passer'
-            : anyPlayable
-              ? 'Touche une carte pour la jouer'
-              : 'Aucune carte jouable : touche la pioche';
+        : selDigit != null
+          ? `Enchaînement de ${selDigit} : ajoute d'autres ${selDigit} ou valide`
+          : v.pendingDraw > 0
+            ? (anyPlayable ? `Cumule un +2/+4 ou pioche ${v.pendingDraw} cartes` : `Pioche ${v.pendingDraw} cartes`)
+            : v.drawnId
+              ? 'Tu peux jouer la carte piochée ou passer'
+              : hasChainablePlay
+                ? 'Touche un chiffre en double pour enchaîner'
+                : anyPlayable
+                  ? 'Touche une carte pour la jouer'
+                  : 'Aucune carte jouable : touche la pioche';
 
       const cards = hand.map((card, i) => {
         const ok = monTour && peutJouer(card, v.top, v.color, v.pendingDraw, v.cumul, v.drawnId);
+        const selIdx = selectedIds.indexOf(card.id);
+        const isSel = selIdx >= 0;
+        const isSameDigit = canChainNow && selDigit != null && estChiffre(card) && card.v === selDigit;
+        const clickable = ok || isSameDigit;
         const isDrawn = v.drawnId === card.id;
+
+        const cls = 'uno-carte'
+          + (isSel ? ' sel' : isSameDigit ? ' similaire' : ok ? ' jouable' : ' fixe')
+          + (isDrawn ? ' fraiche' : '');
+
         return h('button', {
-          class: 'uno-carte' + (ok ? ' jouable' : ' fixe') + (isDrawn ? ' fraiche' : ''),
+          class: cls,
           'data-id': String(card.id),
-          'aria-label': nomCarte(card),
-          disabled: !ok,
+          'aria-label': nomCarte(card) + (isSel ? ` (sélectionnée ${selIdx + 1})` : ''),
+          'aria-pressed': selDigit != null ? String(isSel) : undefined,
+          disabled: !clickable,
           style: { '--i': i },
-          html: svgCarteUno(card),
           onclick: () => {
-            if (!ok) return;
+            if (!clickable) return;
+
+            // Enchaînement déjà commencé : clic sur une carte sélectionnée -> retirer ;
+            // clic sur une autre carte du même chiffre -> ajouter à la suite.
+            if (selDigit != null) {
+              if (isSel) {
+                selectedIds.splice(selIdx, 1);
+                sfx.pop(); buzz(10);
+                rafraichirSelection();
+                return;
+              }
+              if (isSameDigit) {
+                selectedIds.push(card.id);
+                sfx.pop(); buzz(12);
+                rafraichirSelection();
+                return;
+              }
+            }
+
+            // Première sélection d'un chiffre présent plusieurs fois dans la main (option `memeChiffre`).
+            if (ok && canChainNow && peutEnchainer(hand, card, true)) {
+              selectedIds = [card.id];
+              sfx.pop(); buzz(12);
+              rafraichirSelection();
+              return;
+            }
+
+            // Sinon, jeu immédiat en un seul geste.
+            selectedIds = [];
             if (card.c === 'w') {
               ouvrirChoixCouleur(card.id);
               sfx.pop();
@@ -590,7 +690,9 @@ export const unoOnline = {
               g.send({ type: 'play', id: card.id });
             }
           },
-        });
+        },
+        h('span', { class: 'uno-carte-svg', html: svgCarteUno(card) }),
+        isSel ? h('span', { class: 'uno-sel-badge', 'aria-hidden': 'true' }, String(selIdx + 1)) : null);
       });
 
       const chev = hand.length > 7 ? Math.min(28, (hand.length - 6) * 4) : 0;
@@ -615,6 +717,7 @@ export const unoOnline = {
         'aria-label': v.pendingDraw > 0 ? `Piocher ${v.pendingDraw} cartes` : 'Piocher une carte',
         onclick: () => {
           if (!canDraw) return;
+          selectedIds = [];
           fermerChoixCouleur();
           sfx.card(); buzz(20);
           g.send({ type: 'draw' });
@@ -649,8 +752,51 @@ export const unoOnline = {
       const hand = v.hand || [];
       const btns = [];
 
-      // Bouton UNO ! (2 cartes à son tour, ou 1 carte encore vulnérable)
-      const peutUno = (hand.length === 2 && monTour && !v.unoSafe[moi]) || (hand.length === 1 && v.unoVulnerable === moi);
+      // Barre de validation de l'enchaînement même chiffre
+      if (monTour && selectedIds.length > 0) {
+        const selCards = selectedIds.map((id) => hand.find((c) => c.id === id)).filter(Boolean);
+        if (selCards.length) {
+          const digit = selCards[0].v;
+          const lastCard = selCards[selCards.length - 1];
+          const toutesMeme = hand.filter((c) => estChiffre(c) && c.v === digit);
+          const colNom = NOM_COULEUR[lastCard.c] || '';
+          const libPoser = selCards.length > 1
+            ? `Poser ${selCards.length}× ${digit} (${colNom})`
+            : `Poser ${digit} ${colNom}`;
+          btns.push(h('button', {
+            class: 'uno-btn-poser',
+            onclick: () => {
+              const ids = selCards.map((c) => c.id);
+              selectedIds = [];
+              fermerChoixCouleur();
+              sfx.card(); buzz(ids.length > 1 ? [20, 25, 20] : 15);
+              g.send(ids.length > 1 ? { type: 'play', ids } : { type: 'play', id: ids[0] });
+            },
+          }, libPoser));
+          if (toutesMeme.length > selCards.length) {
+            btns.push(h('button', {
+              class: 'btn btn-soft uno-btn-tout',
+              onclick: () => {
+                const deja = new Set(selectedIds);
+                for (const c of toutesMeme) if (!deja.has(c.id)) selectedIds.push(c.id);
+                sfx.pop(); buzz(12);
+                rafraichirSelection();
+              },
+            }, `Tout (${toutesMeme.length})`));
+          }
+          btns.push(h('button', {
+            class: 'btn btn-ghost btn-sm',
+            onclick: () => { selectedIds = []; rafraichirSelection(); },
+          }, 'Annuler'));
+        }
+      }
+
+      // Bouton UNO ! (2 cartes à son tour, 1 carte encore vulnérable, ou enchaînement laissant 1 carte)
+      const peutUno = (hand.length === 1 && v.unoVulnerable === moi)
+        || (monTour && !v.unoSafe[moi] && (
+          peutCrierUno(hand, !!v.memeChiffre)
+          || (selectedIds.length > 0 && hand.length - selectedIds.length === 1)
+        ));
       if (peutUno) {
         btns.push(h('button', {
           class: 'uno-btn-uno',
@@ -705,6 +851,8 @@ export const unoOnline = {
       const fini = v.phase === 'end';
       const recap = v.phase === 'round';
       const jeu = v.phase === 'play';
+      const monTour = jeu && v.cur === g.me;
+      nettoyerSelection(v, monTour);
 
       if (pendingWildId && (!jeu || v.cur !== g.me || !(v.hand || []).some((c) => c.id === pendingWildId))) {
         fermerChoixCouleur();
@@ -730,7 +878,6 @@ export const unoOnline = {
       setText(scorePill, '🏆 ' + (moi ? moi.score : 0));
 
       peindreAdversaires(room, v);
-      const monTour = jeu && v.cur === g.me;
       peindreTable(v, monTour);
 
       const txt = phraseAction(v, g, false);
@@ -768,7 +915,8 @@ export const unoOnline = {
           else if (k === 'contre') { sfx.boom(); secouer(tableWrap, 0.7); buzz([60, 40, 60]); }
           else if (k === 'round') { sfx.fanfare(); buzz([40, 30, 80]); }
           else if (k === 'play' && c) {
-            if (c.v === '+4') { sfx.boom(); secouer(tableWrap, 0.8); buzz([70, 30, 70]); }
+            if (v.last.count > 1) { sfx.ok(); sfx.card(); buzz([20, 25, 20]); }
+            else if (c.v === '+4') { sfx.boom(); secouer(tableWrap, 0.8); buzz([70, 30, 70]); }
             else if (c.v === '+2') { sfx.bad(); secouer(tableWrap, 0.45); buzz(40); }
             else if (c.v === 'rev') { sfx.swoosh(); }
             else if (c.v === 'skip') { sfx.boing(); }
@@ -895,7 +1043,8 @@ export const unoOnline = {
           if (l.kind === 'uno') spTxt = 'UNO !';
           else if (l.kind === 'contre') spTxt = 'CONTRE-UNO ! +2';
           else if (l.kind === 'play' && l.card) {
-            if (l.card.v === '+4') spTxt = v.pendingDraw > 0 ? `+${v.pendingDraw} !` : '+4 !';
+            if (l.count > 1) spTxt = `${l.count}× ${l.card.v} !`;
+            else if (l.card.v === '+4') spTxt = v.pendingDraw > 0 ? `+${v.pendingDraw} !` : '+4 !';
             else if (l.card.v === '+2') spTxt = v.pendingDraw > 0 ? `+${v.pendingDraw} !` : '+2 !';
             else if (l.card.v === 'rev') spTxt = 'INVERSION !';
             else if (l.card.v === 'skip') spTxt = 'PASSÉ !';
@@ -919,7 +1068,8 @@ export const unoOnline = {
             else if (l.kind === 'contre') { sfx.boom(); secouer(table, 0.7); }
             else if (l.kind === 'round') sfx.fanfare();
             else if (l.kind === 'play' && l.card) {
-              if (l.card.v === '+4') { sfx.boom(); secouer(table, 0.8); }
+              if (l.count > 1) { sfx.ok(); sfx.card(); secouer(table, 0.35); }
+              else if (l.card.v === '+4') { sfx.boom(); secouer(table, 0.8); }
               else if (l.card.v === '+2') { sfx.bad(); secouer(table, 0.45); }
               else if (l.card.v === 'rev') sfx.swoosh();
               else if (l.card.v === 'skip') sfx.boing();

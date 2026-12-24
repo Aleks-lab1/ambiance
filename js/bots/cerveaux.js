@@ -140,6 +140,7 @@ export const CERVEAUX = {
       nextCount: (v.counts && v.counts[nextPid]) || 7,
       level: 'malin',
       unoCalled: !!(v.unoSafe && v.unoSafe[x.moi]),
+      memeChiffre: !!v.memeChiffre,
     });
   },
   debats(x) {

@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import {
   COULEURS, creerPaquet, pointsCarte, pointsManche, trierMain,
   nomCarte, peutJouer, piocherCartes, meilleureCouleur, choisirCoupBot,
+  estChiffre, peutEnchainer, peutCrierUno,
 } from '../../js/uno-core.js';
 const { check, done } = createRequire(import.meta.url)('../lib/check.cjs');
 
@@ -84,5 +85,40 @@ const coupPioche = choisirCoupBot({
   top: topR5, color: 'r', pendingDraw: 0, cumul: true, drawnId: 0, level: 'malin', unoCalled: false,
 });
 check(coupPioche.type === 'draw', 'bot pioche quand aucune carte n\'est jouable');
+
+// 6. Enchaînement même chiffre (option `memeChiffre`)
+check(estChiffre({ c: 'r', v: '0' }) && estChiffre({ c: 'b', v: '9' }) && !estChiffre({ c: 'r', v: '+2' }) && !estChiffre({ c: 'w', v: 'wild' }),
+  'estChiffre reconnaît uniquement les chiffres 0 à 9');
+const mainPair = [{ id: 1, c: 'r', v: '7' }, { id: 2, c: 'b', v: '7' }, { id: 3, c: 'g', v: '3' }];
+check(!peutEnchainer(mainPair, mainPair[0], false) && peutEnchainer(mainPair, mainPair[0], true),
+  'peutEnchainer respecte l\'option memeChiffre');
+check(!peutEnchainer(mainPair, mainPair[2], true),
+  'peutEnchainer refuse un chiffre unique');
+check(!peutEnchainer([{ id: 1, c: 'r', v: 'skip' }, { id: 2, c: 'b', v: 'skip' }], { id: 1, c: 'r', v: 'skip' }, true),
+  'peutEnchainer refuse les cartes spéciales');
+check(!peutCrierUno(mainPair, false) && peutCrierUno(mainPair, true),
+  'peutCrierUno autorise UNO avant un enchaînement qui laisse 1 carte');
+check(!peutCrierUno([{ id: 1, c: 'r', v: '7' }, { id: 2, c: 'b', v: '7' }, { id: 3, c: 'g', v: '3' }, { id: 4, c: 'y', v: '4' }], true),
+  'peutCrierUno refuse UNO si l\'enchaînement laisse plus d\'1 carte');
+
+const botChainUno = choisirCoupBot({
+  hand: [{ id: 1, c: 'r', v: '5' }, { id: 2, c: 'g', v: '5' }, { id: 3, c: 'g', v: '9' }],
+  top: topR5, color: 'r', pendingDraw: 0, cumul: true, drawnId: 0, level: 'malin', unoCalled: false, memeChiffre: true,
+}, () => 0.5);
+check(botChainUno.type === 'uno', 'bot crie UNO avant d\'enchaîner un double qui lui laisse 1 carte', botChainUno);
+
+const botChain = choisirCoupBot({
+  hand: [{ id: 1, c: 'r', v: '5' }, { id: 2, c: 'g', v: '5' }, { id: 3, c: 'g', v: '9' }],
+  top: topR5, color: 'r', pendingDraw: 0, cumul: true, drawnId: 0, level: 'malin', unoCalled: true, memeChiffre: true,
+}, () => 0.5);
+check(botChain.type === 'play' && Array.isArray(botChain.ids) && botChain.ids.join(',') === '1,2',
+  'bot enchaîne les cartes du même chiffre en terminant par la couleur majoritaire restante', botChain);
+
+const botChainTri = choisirCoupBot({
+  hand: [{ id: 1, c: 'r', v: '5' }, { id: 2, c: 'b', v: '5' }, { id: 3, c: 'g', v: '5' }, { id: 4, c: 'b', v: '2' }, { id: 5, c: 'b', v: '8' }],
+  top: topR5, color: 'r', pendingDraw: 0, cumul: true, drawnId: 0, level: 'malin', unoCalled: false, memeChiffre: true,
+}, () => 0.5);
+check(botChainTri.type === 'play' && botChainTri.ids.length === 3 && botChainTri.ids[2] === 2,
+  'bot enchaîne un triple 5 en terminant sur Bleu (couleur restante majoritaire)', botChainTri);
 
 done();

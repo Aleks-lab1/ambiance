@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = 'f77dc64f98';
+const VERSION = 'b3c7fb9e0c';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-f2cc29c597';
@@ -10,7 +10,7 @@ const GRAND_CACHE = 'ambiance-grand-87ecccb784';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
   "./": "24d50210977277dd",
-  "./css/jeux.css": "a05accdcf95667be",
+  "./css/jeux.css": "4f7fdb99c1df32b6",
   "./css/radeau.css": "9ff8bdfc62d6ded8",
   "./css/style.css": "f0d177e59be29c52",
   "./css/tele.css": "ff5fd0e1501538d6",
@@ -29,7 +29,7 @@ const ASSETS = {
   "./js/balade.js": "73f3f89cc11bcf6b",
   "./js/bonmot-core.js": "8dbe6fde7f17f047",
   "./js/bots/bot.js": "e17ecd62b1aea813",
-  "./js/bots/cerveaux.js": "f5935cf831fedde8",
+  "./js/bots/cerveaux.js": "92874cefa5df6df8",
   "./js/bots/page.js": "dcbfa3eabd977f4b",
   "./js/bots/reseau.js": "38f8d0f577f8cd66",
   "./js/cadres.js": "21864cf9b4599689",
@@ -103,7 +103,7 @@ const ASSETS = {
   "./js/games/enligne.js": "1fa065abf1b80e42",
   "./js/games/front.js": "6441b7726e12a8d2",
   "./js/games/imposteur.js": "b2a8a02d1e3470d3",
-  "./js/games/index.js": "1d9a26b585bed3ed",
+  "./js/games/index.js": "4e634506fef8df65",
   "./js/games/loup.js": "17fe1b842bf3b23f",
   "./js/games/majorite.js": "725e4435a97aad27",
   "./js/games/morpion.js": "5560ca3ec9898e03",
@@ -122,7 +122,7 @@ const ASSETS = {
   "./js/games/slither.js": "945ec076dae3e3b9",
   "./js/games/soiree.js": "28f2b156f4e2d184",
   "./js/games/teamwords.js": "65c17bcadabd9fc9",
-  "./js/games/uno.js": "8c0d6e736ed36278",
+  "./js/games/uno.js": "376fb89fc1598da1",
   "./js/icons-data.js": "e2e974dd654e4d8a",
   "./js/icons-emoji.js": "551433b5a48baf15",
   "./js/icons.js": "cd5ec31949496b9d",
@@ -177,7 +177,7 @@ const ASSETS = {
   "./js/online/turn.js": "494050c75afdd455",
   "./js/online/tv.js": "ca41bda397d948b9",
   "./js/online/unisson.js": "d052c95a0ae9d30e",
-  "./js/online/uno.js": "8b12c308b382c786",
+  "./js/online/uno.js": "88f2716826d7dc65",
   "./js/online/vote.js": "8553bc81ca500a09",
   "./js/partie.js": "4510d66f09eb21f9",
   "./js/perso-choix.js": "b942176a544d741b",
@@ -234,7 +234,7 @@ const ASSETS = {
   "./js/turn.js": "52abc678ea57a0fc",
   "./js/ui.js": "be4fa17f1e18a72a",
   "./js/uno-art.js": "9d16bf77e4ed5e2b",
-  "./js/uno-core.js": "ad32f40d43f15283",
+  "./js/uno-core.js": "9d50477cc1ec8a1a",
   "./js/vote-vue.js": "4c5210b33a933c8f",
   "./manifest.webmanifest": "ef92cd5a6ab18e7e",
   "./vendor/peerjs.min.js": "ad5d8870d1e38991",

@@ -128,27 +128,102 @@ run(async () => {
   await t.browser.close();
   await t320.browser.close();
 
-  // 2. Mode télé (1280 × 720) : table géante, zéro secret, tout tient dans l'écran
+  // Vérifier que lorsque l'option est désactivée, la pose multiple est refusée
+  const tOff = await mp('/js/online/uno.js', 'unoOnline', { goal: 1, cumul: true, pioche: 'une', memeChiffre: false }, 2);
+  await tOff.page.evaluate(() => {
+    const H = window.__h, s = H.s;
+    s.cur = 'A'; s.color = 'r'; s.discard = [{ id: 900, c: 'r', v: '7' }];
+    s.hands = { A: [{ id: 1, c: 'r', v: '7' }, { id: 2, c: 'b', v: '7' }, { id: 3, c: 'g', v: '2' }], B: [{ id: 10, c: 'y', v: '4' }] };
+    H.push();
+  });
+  const refused = await tOff.page.evaluate(() => window.__h.G.action(window.__h.room, window.__h.s, 'A', { type: 'play', ids: [1, 2] }, window.__h.api));
+  check(refused === false, 'option désactivée : enchaîner 2 cartes du même chiffre est refusé');
+  await tOff.browser.close();
+
+  // Enchaînement même chiffre activé : sélection multi-cartes, badge d'ordre, UNO avant double, couleur = dernière carte
+  const tc = await mp('/js/online/uno.js', 'unoOnline', { goal: 1, cumul: true, pioche: 'une', memeChiffre: true }, 3);
+  await tc.page.evaluate(() => {
+    const H = window.__h, s = H.s;
+    s.cur = 'A'; s.dir = 1; s.color = 'r'; s.pendingDraw = 0; s.drawnId = 0; s.unoCall = {}; s.unoVulnerable = null;
+    s.discard = [{ id: 900, c: 'r', v: '3' }];
+    s.hands = {
+      A: [{ id: 1, c: 'r', v: '7' }, { id: 2, c: 'b', v: '7' }, { id: 3, c: 'g', v: '4' }],
+      B: [{ id: 10, c: 'y', v: '9' }, { id: 11, c: 'g', v: '9' }, { id: 12, c: 'r', v: '1' }, { id: 13, c: 'b', v: '2' }],
+      C: [{ id: 20, c: 'b', v: '5' }, { id: 21, c: 'y', v: '2' }],
+    };
+    H.push();
+  });
+  await W(200);
+  await tc.at('A').locator('.uno-carte[data-id="1"]').click(); // 7 Rouge (1)
+  await W(150);
+  check(await tc.at('A').locator('.uno-carte.sel .uno-sel-badge').innerText() === '1'
+    && await tc.at('A').locator('.uno-carte.similaire[data-id="2"]').count() === 1,
+  'enchaînement : la 1re carte est sélectionnée (badge 1) et l\'autre 7 est mis en avant');
+  await tc.at('A').locator('.uno-carte[data-id="2"]').click(); // 7 Bleu (2)
+  await W(150);
+  await shot(tc.page, 'uno-chain-select');
+  check(await tc.at('A').locator('.uno-btn-poser').innerText() === 'Poser 2× 7 (Bleu)'
+    && await tc.at('A').locator('.uno-btn-uno').count() === 1,
+  'enchaînement : bouton « Poser 2× 7 (Bleu) » et bouton UNO ! disponibles');
+  await tc.at('A').locator('.uno-btn-uno').click();
+  await W(150);
+  await tc.at('A').locator('.uno-btn-poser').click();
+  await W(200);
+  const afterChain = await tc.get(() => ({
+    nA: window.__h.s.hands.A.length,
+    color: window.__h.s.color,
+    top: window.__h.s.discard[window.__h.s.discard.length - 1],
+    vuln: window.__h.s.unoVulnerable,
+    count: window.__h.s.last.count,
+    cur: window.__h.s.cur,
+  }));
+  check(afterChain.nA === 1 && afterChain.color === 'b' && afterChain.top.id === 2 && afterChain.vuln === null && afterChain.count === 2 && afterChain.cur === 'B',
+    'enchaînement : 2× 7 posés d\'un coup, couleur finale Bleu, Alice protégée par UNO !', afterChain);
+  // Vérifier que les erreurs d'enchaînement (chiffres différents ou +2) sont refusées
+  const badChain = await tc.page.evaluate(() => {
+    const H = window.__h, s = H.s;
+    return H.G.action(H.room, s, 'B', { type: 'play', ids: [10, 12] }, H.api);
+  });
+  check(badChain === false, 'enchaînement de chiffres différents refusé par l\'hôte');
+  check(!tc.errors.length, 'enchaînement en ligne : aucune erreur JS', tc.errors);
+  await tc.browser.close();
+
+  // 2. Mode télé (1280 × 720) : table géante, zéro secret, tout tient dans l'écran + splash d'enchaînement
   const tv = await tvSim();
-  await tv.load('/js/online/uno.js', 'unoOnline', { goal: 1, cumul: true, pioche: 'une' }, 5);
+  await tv.load('/js/online/uno.js', 'unoOnline', { goal: 1, cumul: true, pioche: 'une', memeChiffre: true }, 5);
   await W(300);
+  await tv.page.evaluate(() => {
+    const s = window.__tv.s;
+    s.cur = 'A'; s.color = 'r'; s.discard = [{ id: 900, c: 'r', v: '3' }];
+    s.hands.A = [{ id: 1, c: 'r', v: '7' }, { id: 2, c: 'g', v: '7' }, { id: 3, c: 'y', v: '2' }];
+    window.__tv.G.action(window.__tv.room, s, 'A', { type: 'play', ids: [1, 2] }, window.__tv.api);
+    window.__tv.push();
+  });
+  await W(250);
   await shot(tv.page, 'uno-tv');
   const tvHtml = await tv.page.locator('.uno-tv').innerHTML();
   check(await tv.page.locator('.uno-tv-defausse .uno-svg').count() >= 1 && await tv.page.locator('.uno-tv-j').count() === 5,
     'télé : défausse UNO en SVG et 5 joueurs affichés');
+  check(await tv.page.locator('.uno-tv-splash').innerText() === '2× 7 !' && /enchaîne 2× 7/.test(await tv.txt()),
+    'télé : affiche le splash « 2× 7 ! » lors d\'un enchaînement même chiffre');
   check(!tvHtml.includes('uno-carte jouable') && (await tv.get(() => window.__tv.G.tv(window.__tv.room, window.__tv.s).hand.length)) === 0,
     'télé : aucune main de joueur envoyée ni affichée');
   check(await tv.fits(), 'télé 1280 × 720 : rien ne dépasse de l\'écran');
   check(!tv.errors.length, 'télé : aucune erreur JS', tv.errors);
   await tv.browser.close();
 
-  // 3. Mode Local : contre des robots + mode se passer le téléphone (rideau de confidentialité)
+  // 3. Mode Local : réglage « Enchaîner même chiffre » + contre des robots + mode se passer le téléphone (rideau de confidentialité)
   const loc = await open('#/uno');
   await W(450);
-  check(/UNO/.test(await loc.page.locator('.screen').innerText()), 'Local : écran de réglages UNO affiché');
+  check(/UNO/.test(await loc.page.locator('.screen').innerText()) && /Enchaîner même chiffre/.test(await loc.page.locator('.screen').innerText()),
+    'Local : écran de réglages UNO avec l\'option « Enchaîner même chiffre »');
+  await loc.page.getByRole('radiogroup').filter({ hasText: 'Oui' }).last().getByRole('radio', { name: 'Oui', exact: true }).click();
+  await W(150);
   await loc.page.locator('.btn-big').last().click();
   await W(400);
   await shot(loc.page, 'uno-local-bots');
+  check(await loc.page.evaluate(() => JSON.parse(localStorage.getItem('ambiance:uno')).memeChiffre) === true,
+    'Local : l\'option « Enchaîner même chiffre » est mémorisée');
   check(await loc.page.locator('.uno-carte svg').count() === 7 && await loc.page.locator('.uno-adv').count() === 3,
     'Local robots : 7 cartes en main et 3 robots autour de la table');
   // Quitter la partie contre les robots et basculer en mode « Se passer le téléphone »

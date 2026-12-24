@@ -99,6 +99,27 @@ export function peutJouer(card, top, activeColor, pendingDraw = 0, cumul = true,
   return false;
 }
 
+/** Vrai si la carte est un chiffre simple (0 à 9, pas une carte spéciale ni un Joker). */
+export const estChiffre = (card) => !!(card && card.c !== 'w' && /^\d$/.test(card.v));
+
+/** Vrai si l'option `memeChiffre` permet d'enchaîner `card` avec au moins une autre carte du même chiffre. */
+export function peutEnchainer(hand, card, memeChiffre = false) {
+  if (!memeChiffre || !estChiffre(card)) return false;
+  let n = 0;
+  for (const c of hand) if (estChiffre(c) && c.v === card.v && ++n >= 2) return true;
+  return false;
+}
+
+/** Vrai si le joueur peut crier UNO avant de jouer (2 cartes restantes, ou enchaînement laissant 1 carte). */
+export function peutCrierUno(hand, memeChiffre = false) {
+  if (!hand) return false;
+  if (hand.length === 2) return true;
+  if (!memeChiffre || hand.length < 3) return false;
+  const parChiffre = {};
+  for (const c of hand) if (estChiffre(c)) parChiffre[c.v] = (parChiffre[c.v] || 0) + 1;
+  return Object.values(parChiffre).some((k) => k >= 2 && hand.length - k <= 1);
+}
+
 /** Pioche `n` cartes depuis `deck` en recyclant `discard` (sauf le sommet) si nécessaire. */
 export function piocherCartes(deck, discard, n, rng = Math.random) {
   const prises = [];
@@ -130,19 +151,18 @@ export function meilleureCouleur(hand, rng = Math.random) {
 
 /**
  * Choisit le prochain coup d'un bot UNO :
- * - `{ type: 'uno' }` si besoin de crier UNO avant de poser son avant-dernière carte
- * - `{ type: 'play', id, color? }` si une carte jouable existe
+ * - `{ type: 'uno' }` si besoin de crier UNO avant de poser son avant-dernière carte (ou son enchaînement)
+ * - `{ type: 'play', id, color? }` ou `{ type: 'play', ids }` si enchaînement même chiffre
  * - `{ type: 'pass' }` si le bot a pioché et décide de passer (en pratique il joue si possible)
  * - `{ type: 'draw' }` sinon
  */
-export function choisirCoupBot({ hand, top, color, pendingDraw, cumul, drawnId, nextCount = 7, level = 'malin', unoCalled = false }, rng = Math.random) {
+export function choisirCoupBot({ hand, top, color, pendingDraw, cumul, drawnId, nextCount = 7, level = 'malin', unoCalled = false, memeChiffre = false }, rng = Math.random) {
   const jouables = hand.filter((c) => peutJouer(c, top, color, pendingDraw, cumul, drawnId));
   if (!jouables.length) return drawnId ? { type: 'pass' } : { type: 'draw' };
 
-  // Avant de jouer l'avant-dernière carte, crier UNO (en mode « cool », oublie 25 % du temps ; en « malin », 8 %).
-  if (hand.length === 2 && !unoCalled) {
-    const oubli = level === 'cool' ? 0.25 : 0.08;
-    if (rng() >= oubli) return { type: 'uno' };
+  const compteChiffre = {};
+  if (memeChiffre && !drawnId && !pendingDraw) {
+    for (const c of hand) if (estChiffre(c)) compteChiffre[c.v] = (compteChiffre[c.v] || 0) + 1;
   }
 
   let choix;
@@ -151,7 +171,7 @@ export function choisirCoupBot({ hand, top, color, pendingDraw, cumul, drawnId, 
   } else {
     // Stratégie maligne :
     // 1. Si le joueur suivant a <= 2 cartes, privilégier +4, +2, Passer, Inversion.
-    // 2. Sinon, garder les Wild/+4 en réserve et jouer la carte colorée de plus haute valeur (ou de la couleur majoritaire).
+    // 2. Sinon, garder les Wild/+4 en réserve, valoriser les enchaînements de chiffres et la couleur majoritaire.
     const menace = nextCount <= 2;
     const compteCol = { r: 0, y: 0, g: 0, b: 0 };
     for (const c of hand) if (c.c !== 'w') compteCol[c.c]++;
@@ -161,11 +181,38 @@ export function choisirCoupBot({ hand, top, color, pendingDraw, cumul, drawnId, 
         sc = menace && c.v === '+4' ? 95 : (hand.length <= 2 ? 60 : -15);
       } else {
         sc += compteCol[c.c] * 3;
+        if (estChiffre(c) && compteChiffre[c.v] >= 2) sc += (compteChiffre[c.v] - 1) * 18;
         if (menace && (c.v === '+2' || c.v === 'skip' || c.v === 'rev')) sc += 50;
       }
       return sc + rng() * 2;
     };
     choix = jouables.slice().sort((a, b) => score(b) - score(a))[0];
+  }
+
+  // Enchaînement de plusieurs cartes du même chiffre si l'option est active.
+  const chaine = memeChiffre && !drawnId && !pendingDraw && estChiffre(choix)
+    ? hand.filter((c) => estChiffre(c) && c.v === choix.v)
+    : [choix];
+
+  // Avant de jouer pour tomber à 1 carte, crier UNO (en mode « cool », oublie 25 % du temps ; en « malin », 8 %).
+  if (hand.length - chaine.length === 1 && !unoCalled) {
+    const oubli = level === 'cool' ? 0.25 : 0.08;
+    if (rng() >= oubli) return { type: 'uno' };
+  }
+
+  if (chaine.length >= 2) {
+    const idsChaine = new Set(chaine.map((c) => c.id));
+    const reste = hand.filter((c) => !idsChaine.has(c.id));
+    // Placer en dernier la carte dont la couleur est la plus présente dans le reste de la main
+    // (tout en gardant une carte jouable en premier sur la défausse).
+    const colRestante = meilleureCouleur(reste, rng);
+    let premier = choix;
+    const prefFin = chaine.find((c) => c.c === colRestante);
+    const autreJouable = chaine.find((c) => c.id !== (prefFin && prefFin.id) && peutJouer(c, top, color, pendingDraw, cumul, drawnId));
+    if (prefFin && autreJouable) premier = autreJouable;
+    const autres = chaine.filter((c) => c.id !== premier.id);
+    autres.sort((a, b) => (a.c === colRestante ? 1 : 0) - (b.c === colRestante ? 1 : 0));
+    return { type: 'play', ids: [premier.id, ...autres.map((c) => c.id)] };
   }
 
   if (choix.c === 'w') {
