@@ -1,9 +1,12 @@
 // Jeux avec un paquet de 52 cartes : Plus ou moins, Le Bus.
-import { h, topbar, shuffle, setText } from '../ui.js';
+import { h, topbar, shuffle } from '../ui.js';
 import { avantPartie, onlineBanner, rulesInfo } from '../common.js';
-import { get, set, getPlayers, sip, drinks } from '../store.js';
+import { get, set, getPlayers } from '../store.js';
 import { playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
+import { monde, persoLocal } from '../partie.js';
+import { scene } from '../defi-vue.js';
+import { tablePM, tableBus, scenePM, sceneBus, questionBus, boutonsPM, boutonsBus } from '../cartes-vue.js';
 
 export const SUITS = [
   { s: '♥', n: 'Cœur', red: true }, { s: '♦', n: 'Carreau', red: true },
@@ -21,11 +24,11 @@ function makeDealer() {
   return { draw() { if (!deck.length) deck = newDeck(); return deck.pop(); }, get left() { return deck.length; } };
 }
 
-/** Une carte à jouer dessinée en CSS. */
+/** Une carte à jouer dessinée en CSS (`m` : dessin du milieu à la place de la couleur, Le Roi). */
 export function cardEl(c, cls = '') {
   if (!c) return h('div', { class: 'pc back ' + cls, 'aria-label': 'Carte retournée' });
   return h('div', { class: 'pc ' + (c.red ? 'red ' : '') + cls, 'aria-label': `${c.r} de ${c.n}` },
-    h('span', { class: 'tl' }, c.r, h('br'), c.s), h('span', { class: 'mid' }, c.s), h('span', { class: 'br' }, c.r, h('br'), c.s));
+    h('span', { class: 'tl' }, c.r, h('br'), c.s), h('span', { class: 'mid' }, c.m || c.s), h('span', { class: 'br' }, c.r, h('br'), c.s));
 }
 
 /**
@@ -40,8 +43,17 @@ export function flip3(front, back) {
 /** Nouvelle carte tirée : elle arrive face cachée et se retourne. */
 export const revealCard = (c, cls = '') => flip3(cardEl(c, cls), cardEl(null, cls.replace(/\b(good|bad|next)\b/g, '')));
 
-const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-const who = (players, turn) => (players.length ? players[turn % players.length] : null);
+/** Celui qui joue, sur un seul téléphone (sans prénoms : une seule personne, pas de suivant). */
+export function joueurLocal(players, turn, appel) {
+  const n = players.length, j = (k) => ({ pid: 'j' + (k % n), name: players[k % n], perso: persoLocal(k % n) });
+  return { p: n ? j(turn) : { pid: 'j0', name: '', perso: persoLocal(0) }, cle: turn, nom: n ? players[turn % n] : '', appel: n ? `À toi, ${players[turn % n]} !` : appel, suiv: n > 1 ? { p: j(turn + 1), nom: players[(turn + 1) % n] } : null };
+}
+/** L'écran d'une partie sur un seul téléphone : la scène, la table, une phrase, les boutons. */
+export function ecranLocal(ctx, jeu, table, onBack) {
+  const sc = scene(), info = h('div', { class: 'df-suite' }), dock = h('div', { class: 'host-dock' });
+  ctx.root.replaceChildren(topbar(ctx, { onBack }), monde('ici', h('div', { class: 'df ct-df', 'data-jeu': jeu }, h('div', { class: 'df-g' }, sc.el), h('div', { class: 'df-d' }, table.el, info, dock))));
+  return { sc, info, dock, boutons(l) { dock.replaceChildren(...l); dock.classList.toggle('quatre', l.length > 2); dock.inert = false; }, destroy() { sc.destroy(); table.destroy(); } };
+}
 
 // =====================================================================
 // PLUS OU MOINS
@@ -58,65 +70,43 @@ export const plusmoins = {
         h('div', { class: 'grow' }),
         h('button', { class: 'btn btn-primary btn-big btn-block', onclick: play }, '🃏 Distribuer'));
     }
+    let minuteur = 0, E = null;
+    const fini = () => { clearTimeout(minuteur); if (E) { E.destroy(); E = null; } };
     function play() {
-      const dealer = makeDealer();
-      const players = getPlayers();
+      fini();
+      const dealer = makeDealer(), players = getPlayers(), table = tablePM();
+      const v = { cur: dealer.draw(), last: null, streak: 0, trail: [] };
       let turn = 0;
-      let cur = dealer.draw();
-      let streak = 0;
-      let busy = false;
-      const status = h('h2', { class: 'center' });
-      const sub = h('p', { class: 'center muted' });
-      const table = h('div', { class: 'pc-table' });
-      const trail = h('div', { class: 'pc-trail' });
-      const btnPlus = h('button', { class: 'btn btn-ok btn-big' }, '⬆️ Plus');
-      const btnMoins = h('button', { class: 'btn btn-bad btn-big' }, '⬇️ Moins');
-      const passBtn = h('button', { class: 'btn btn-soft btn-block hidden' }, '');
-      root.replaceChildren(topbar(ctx, { onBack: setup }), status, sub, table, trail, h('div', { class: 'grow' }), h('div', { class: 'answer-btns' }, btnMoins, btnPlus), passBtn);
-
-      function render(next = null, ok = null) {
-        const p = who(players, turn);
-        status.textContent = p ? `Au tour de ${p}` : 'Plus ou moins ?';
-        setText(sub, streak ? `🔥 ${streak} d'affilée — si tu rates, tu prends ${sip(streak + 1)}` : 'La prochaine carte sera-t-elle plus haute ou plus basse ?');
-        table.replaceChildren(cardEl(cur, 'big'), next ? revealCard(next, 'big ' + (ok ? 'good' : 'bad')) : cardEl(null, 'big'));
-        passBtn.classList.toggle('hidden', !(players.length > 1 && streak >= 3 && !next));
-        setText(passBtn, `✋ Passer la main à ${who(players, turn + 1)} (série de ${streak} gagnée !)`);
+      const e = E = ecranLocal(ctx, 'plusmoins', table, () => { fini(); setup(); });
+      const dire = () => e.sc.maj(scenePM(v, { ...joueurLocal(players, turn, 'Plus ou moins ?'), plus: `🏅 Record : ${get('pm-record', 0)}` }));
+      const passer = () => { v.streak = 0; v.trail = []; turn++; };
+      function render() {
+        table.maj(v); dire();
+        e.boutons([...boutonsPM(guess), ...(players.length > 1 && v.streak >= 3 ? [h('button', { class: 'btn ct-large', onclick: () => { passer(); sfx.pop(); render(); } }, `Passer la main à ${players[(turn + 1) % players.length]}`)] : [])]);
       }
       function guess(up) {
-        if (busy) return;
-        busy = true;
+        if (v.last) return;
         const next = dealer.draw();
         // Égalité = perdu (sinon ce serait trop facile !).
-        const ok = up ? next.v > cur.v : next.v < cur.v;
-        render(next, ok);
+        v.last = { next, ok: up ? next.v > v.cur.v : next.v < v.cur.v };
+        table.maj(v); e.dock.inert = true;
         sfx.card();
         // Le verdict tombe quand la carte a fini de se retourner.
-        setTimeout(() => {
-          if (!root.isConnected) return;
-          if (ok) {
-            sfx.ok(); buzz(20);
-            trail.append(cardEl(cur, 'mini pop-in'));
-          } else {
-            sfx.bad(); buzz([150, 60, 150]);
-            const p = who(players, turn);
-            setText(sub, `❌ ${next.v === cur.v ? 'Égalité, c\'est perdu !' : 'Raté !'} ${p ? p + ' ' + drinks(streak + 1) : cap(sip(streak + 1))} !`);
-          }
+        minuteur = setTimeout(() => {
+          const ok = v.last.ok;
+          if (ok) { v.streak++; if (v.streak > get('pm-record', 0)) set('pm-record', v.streak); sfx.ok(); buzz(20); } else { sfx.bad(); buzz([150, 60, 150]); }
+          table.maj(v); dire();
+          minuteur = setTimeout(() => {
+            if (ok) v.trail.push(v.cur); else passer();
+            v.cur = next; v.last = null;
+            render();
+          }, ok ? 780 : 1980);
         }, 420);
-        if (ok) { streak++; if (streak > get('pm-record', 0)) set('pm-record', streak); }
-        setTimeout(() => {
-          if (!root.isConnected) return;
-          if (!ok) { streak = 0; turn++; trail.replaceChildren(); }
-          cur = next;
-          busy = false;
-          render();
-        }, ok ? 1200 : 2400);
       }
-      btnPlus.onclick = () => guess(true);
-      btnMoins.onclick = () => guess(false);
-      passBtn.onclick = () => { streak = 0; turn++; trail.replaceChildren(); sfx.pop(); render(); };
       render();
     }
     setup();
+    return fini;
   },
 };
 
@@ -152,59 +142,42 @@ export const bus = {
         h('div', { class: 'grow' }),
         h('button', { class: 'btn btn-primary btn-big btn-block', onclick: play }, '🚌 Monter dans le bus'));
     }
+    let minuteur = 0, E = null;
+    const fini = () => { clearTimeout(minuteur); if (E) { E.destroy(); E = null; } };
     function play() {
-      const dealer = makeDealer();
-      const players = getPlayers();
+      fini();
+      const dealer = makeDealer(), players = getPlayers(), table = tableBus();
+      const v = { cards: [], step: 0, tries: 1, phase: 'play', last: null };
       let turn = 0;
-      let step = 0;
-      let cards = [];
-      let tries = 1;
-      let busy = false;
-      const status = h('h2', { class: 'center' });
-      const sub = h('p', { class: 'center muted' });
-      const prog = h('div', { class: 'bus-steps' });
-      const table = h('div', { class: 'pc-table four' });
-      const btns = h('div', { class: 'col' });
-      root.replaceChildren(topbar(ctx, { onBack: setup }), status, prog, table, sub, h('div', { class: 'grow' }), btns);
-
-      function render(fresh = -1) {
-        const p = who(players, turn);
-        setText(status, p ? `${p} est dans le bus 🚌` : 'Dans le bus 🚌');
-        prog.replaceChildren(STEPS.map((s, i) => h('span', { class: 'bus-step' + (i < step ? ' done' : i === step ? ' cur' : '') }, String(i + 1))));
-        table.replaceChildren(...[0, 1, 2, 3].map((i) => (cards[i] ? (i === fresh ? revealCard(cards[i], 'mid-size') : cardEl(cards[i], 'mid-size')) : cardEl(null, 'mid-size' + (i === step ? ' next' : '')))));
-        sub.textContent = `Étape ${step + 1}/4 : ${STEPS[step].q}${tries > 1 ? ` · essai n°${tries}` : ''}`;
-        btns.replaceChildren(h('div', { class: 'answer-btns' + (step === 3 ? ' four-opts' : '') },
-          STEPS[step].opts.map((o) => h('button', { class: 'btn btn-big ' + (o.id === 'rouge' || o.id === '♥' || o.id === '♦' ? 'btn-bad' : 'btn-soft'), onclick: () => answer(o.id) }, o.label))));
+      const e = E = ecranLocal(ctx, 'bus', table, () => { fini(); setup(); });
+      const q = () => joueurLocal(players, turn, 'Dans le bus');
+      const montrer = () => table.maj({ ...v, p: q().p });
+      function render() {
+        montrer();
+        e.sc.maj(sceneBus(v, q()));
+        e.info.replaceChildren(h('h3', { class: 'ct-q' }, questionBus(v)));
+        e.boutons(v.phase === 'won' ? [h('button', { class: 'btn btn-primary btn-big', onclick: () => { turn++; Object.assign(v, { cards: [], step: 0, tries: 1, phase: 'play', last: null }); render(); } }, players.length > 1 ? `Au tour de ${players[(turn + 1) % players.length]} →` : 'Remonter dans le bus')]
+          : boutonsBus(v.phase === 'show' ? v.last.step : v.step, answer));
       }
       function answer(choice) {
-        if (busy) return;
-        busy = true;
-        const c = dealer.draw();
-        cards[step] = c;
-        const ok = stepOk(step, cards, c)(choice);
-        render(step);
-        btns.replaceChildren();
+        const c = dealer.draw(), step = v.step;
+        v.cards[step] = c;
+        const ok = stepOk(step, v.cards, c)(choice);
+        v.last = { ok, step };
+        if (!ok) v.phase = 'show'; else if (step === 3) v.phase = 'won'; else v.step++;
+        montrer(); e.dock.inert = true;
         sfx.card();
-        setTimeout(() => { if (root.isConnected) { if (ok) { sfx.ok(); buzz(20); } else { sfx.bad(); buzz([150, 60, 150]); } } }, 420);
-        if (ok) {
-          if (step === 3) {
-            setTimeout(() => { sfx.fanfare(); buzz([40, 30, 40, 30, 120]); }, 600);
-            const p = who(players, turn);
-            setText(sub, `🎉 ${p ? p + ' descend' : 'Tu descends'} du bus en ${tries} essai${tries > 1 ? 's' : ''} ! ${players.length ? 'Il ou elle distribue ' + sip(4) + '.' : ''}`);
-            btns.replaceChildren(h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => { turn++; step = 0; cards = []; tries = 1; busy = false; render(); } },
-              players.length > 1 ? `Au tour de ${who(players, turn + 1)} →` : '🚌 Remonter dans le bus'));
-            return;
+        minuteur = setTimeout(() => {
+          render();
+          if (v.phase === 'won') { sfx.fanfare(); buzz([40, 30, 40, 30, 120]); } else if (ok) { sfx.ok(); buzz(20); } else {
+            sfx.bad(); buzz([150, 60, 150]); e.dock.inert = true;
+            minuteur = setTimeout(() => { Object.assign(v, { cards: [], step: 0, phase: 'play', last: null }); v.tries++; render(); }, 2180);
           }
-          step++;
-          setTimeout(() => { if (root.isConnected) { busy = false; render(); } }, 1000);
-        } else {
-          const p = who(players, turn);
-          setText(sub, `❌ Raté ! ${p ? p + ' ' + drinks(step + 1) : cap(sip(step + 1))} et on repart de zéro…`);
-          setTimeout(() => { if (!root.isConnected) return; step = 0; cards = []; tries++; busy = false; render(); }, 2600);
-        }
+        }, 420);
       }
       render();
     }
     setup();
+    return fini;
   },
 };

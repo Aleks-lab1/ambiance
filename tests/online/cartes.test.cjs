@@ -51,9 +51,10 @@ run(async () => {
   await t.at(s.who).getByRole('button', { name: /piocher/i }).click(); await W(150);
   const s1 = await S(t);
   check(s1.n === 1 && s1.who !== s.who && s1.by === s.who, 'la carte est piochée, le tour passe');
-  check(/Carte de|Ta carte/.test(await t.txt('B')) && /Carte de|Ta carte/.test(await t.txt('C')), 'tout le monde voit la carte et sa règle');
+  check(/Carte d|Ta carte/.test(await t.txt('B')) && /Carte d|Ta carte/.test(await t.txt('C')), 'tout le monde voit la carte et sa règle');
   for (let i = 0; i < 60 && (await t.state()).phase !== 'end'; i++) { await t.at('A').locator('.btn-big').first().click(); await W(40); }
-  check((await t.state()).phase === 'end' && /4e ROI/.test(await t.txt('B')), 'le 4e Roi termine la partie');
+  await W(600);
+  check((await t.state()).phase === 'end' && /4e Roi !/.test(await t.txt('B')), 'le 4e Roi termine la partie');
   await clean(t, 'Le Roi'); await t.browser.close();
 
   console.log('Plus ou moins');
@@ -61,7 +62,7 @@ run(async () => {
   s = await S(t);
   await t.at(s.who).getByRole('button', { name: /Plus/ }).click(); await W(2700);
   check((await t.state()).phase === 'guess', 'après la carte, on rejoue (série ou joueur suivant)');
-  await t.get(() => { const h = window.__h; h.s.streak = 3; h.push(); });
+  await t.get(() => { const h = window.__h; h.s.streak = 3; h.s.n++; h.push(); });
   const cur = (await S(t)).who;
   await t.at(cur).getByRole('button', { name: /Encaisser 3 points/ }).click(); await W(150);
   check((await t.get(() => window.__h.room.players)).find((p) => p.pid === cur).score === 3 && (await S(t)).who !== cur, 'série encaissée : +3 et main passée');
@@ -84,7 +85,7 @@ run(async () => {
   await t.at(s.who).getByRole('button', { name: /Joueur suivant/ }).click(); await W(150);
   await push({ r: '5', v: 5, s: '♥', n: 'Cœur', red: true });
   const nx = (await S(t)).who;
-  await t.at(nx).getByRole('button', { name: /Noir/ }).click(); await W(200);
+  await t.at(nx).getByRole('button', { name: /Noir/ }).click(); await W(700);
   check((await t.state()).phase === 'show' && /Raté/.test(await t.txt('A')), 'erreur : pénalité affichée');
   await W(2700);
   check((await S(t)).tries === 2 && (await S(t)).step === 0, 'retour au début, 2e essai');

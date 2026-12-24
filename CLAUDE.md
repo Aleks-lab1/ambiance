@@ -20,6 +20,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/partie.js`, `js/race-vue.js` | **Intérieur des parties au style de l'accueil** : voir « Dans la partie » |
 | `js/vote-vue.js` | Jeux de vote : camps, règle de 0 à 10, note ronde : voir « Dans la partie » |
 | `js/defi-vue.js` | Et si, Cap, Action ou vérité : la scène, la carte, les deux cartes à choisir, les réponses écrites : voir « Dans la partie » |
+| `js/cartes-vue.js` | Le Roi, Plus ou moins, Le Bus : les tables de jeu, les phrases, les boutons : voir « Dans la partie » |
 | `js/equipes-vue.js`, `js/turn.js` | Jeux par équipes (Taboo, Mime express, Time's Up!) : morceaux partagés, et tours sur un seul téléphone : voir « Dans la partie » |
 | `js/podium.js` | **Podium de fin de partie** (spectacle, confettis, sons de fête) : voir « Podium et fête de fin de partie » |
 | `js/titres-core.js`, `js/online/titres.js` | **Résumé de fin avec titres** de Slither.io, La conquête et Diep.io : `attribuerTitres` (logique pure) et `cartesTitres` (cartes posées avec le podium) : voir « Résumé de fin avec titres » |
@@ -202,7 +203,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   bouton en vue ; ordinateur).
 
 ## Dans la partie : les jeux refaits au style de l'accueil (23 décembre 2026)
-- Étape 2, **jeu par jeu** (l'utilisateur choisit lesquels). Faits : **Quiz et Undercover**, puis **Loup-garou et Bon Mot**, puis **Pictionary et Téléphone dessiné**, puis **Time's Up! et Taboo** (ses réponses ; Mime express a suivi, même code), puis **les 5 jeux de vote** (Tu préfères, Je n'ai jamais, C'est un 10 mais…, Qui de nous…, Opinions impopulaires), puis **Et si, Cap ou pas cap et Action ou vérité** ; les 5 autres jeux de
+- Étape 2, **jeu par jeu** (l'utilisateur choisit lesquels). Faits : **Quiz et Undercover**, puis **Loup-garou et Bon Mot**, puis **Pictionary et Téléphone dessiné**, puis **Time's Up! et Taboo** (ses réponses ; Mime express a suivi, même code), puis **les 5 jeux de vote** (Tu préfères, Je n'ai jamais, C'est un 10 mais…, Qui de nous…, Opinions impopulaires), puis **Et si, Cap ou pas cap et Action ou vérité**, puis **Le Roi, Le Bus et Plus ou moins** ; les 5 autres jeux de
   rapidité ont suivi le Quiz (même code), et **Quiz Royal**. Les autres sont encore sur le fond du thème.
 - **`js/partie.js`** : `monde(mode, ...enfants)` = `.jn[data-m]` (corail `ici`, menthe `online`, jaune `tv` ; `modeDe(room)`, à remettre dans `update`),
   `figures({ tete })` (un personnage gardé par joueur), `rangTetes()` (qui a répondu), `enveloppe()` (mot secret : **le mot n'est dans la page que pendant
@@ -247,6 +248,11 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   debout l'un sous l'autre, écran couché = scène à gauche. Et si « sans parler » (`.df.ecrit`) : pas de scène, `reponses()` (sans les noms pendant le vote, puis la plus
   votée en premier ; `--f` rétrécit le texte à la télé). Télé : Et si à voix haute n'a pas de points, le classement y est caché (`sans-score` posé par `tvMount`).
   `carteDefi` met des espaces insécables devant « ? » et « ! » : un test qui compare le texte de la carte doit les remplacer. Test : `online/defis.test.cjs`.
+- **Le Roi, Plus ou moins, Le Bus** (`js/cartes-vue.js` ; `js/online/paquet.js` : `monter` et `monterTele`, le même déroulé pour les trois, réglé par `ROI`, `PM`, `BUS` ;
+  un seul téléphone `js/games/paquet.js` (`ecranLocal`, `joueurLocal`) et `js/games/roi.js`) : la `scene()` de `defi-vue.js`, puis une table gardée : `tableRoi` (paquet à toucher,
+  carte, **verre du milieu** qui se remplit d'une couche par Roi ; sans alcool : les 4 couronnes seules), `tablePM` (file des cartes gagnées), `tableBus` (une carte par
+  fenêtre, la tête avance dans l'allée). **La carte se retourne d'abord, le verdict tombe `TIRAGE` = 420 ms après** (`derouler` ; boutons `inert` pendant ce temps). Les cartes (`.pc`) sont tout en `em`,
+  leur taille vient de `--h` (hauteur). Test : `online/paquet.test.cjs`.
 - Tests : `online/partie.test.cjs` ; `tests/lib/lisible.cjs` (`defauts` : contraste et débordement, partagé avec `avant-partie`).
 
 ## Salon en ligne : le chef lance, les autres votent

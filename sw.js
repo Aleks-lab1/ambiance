@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '0b6ace9210';
+const VERSION = '1c50d7dac1';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-83b758ecd4';
@@ -10,10 +10,10 @@ const GRAND_CACHE = 'ambiance-grand-8e7e892143';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
   "./": "b581b3b0684d3b12",
-  "./css/jeux.css": "ea4ef973bde83e4b",
+  "./css/jeux.css": "2b8a015b26cca52e",
   "./css/radeau.css": "9ff8bdfc62d6ded8",
   "./css/style.css": "f0d177e59be29c52",
-  "./css/tele.css": "f5c9c8741eb03807",
+  "./css/tele.css": "10779d9dafaa3585",
   "./fonts/OFL.txt": "9bbd4f5f107895d5",
   "./fonts/fredoka-600.woff2": "b62f2898de150f01",
   "./fonts/fredoka-700.woff2": "ee61b48acab42fcf",
@@ -35,6 +35,7 @@ const ASSETS = {
   "./js/cadres.js": "81625a1feb3eae2c",
   "./js/canvas.js": "1f2250f9b192dca1",
   "./js/carte-jeu.js": "13ab381827807483",
+  "./js/cartes-vue.js": "fd0b53356f6c2f6a",
   "./js/common.js": "12fc7f707d14ae72",
   "./js/config.js": "35fe3f2baa2b1200",
   "./js/conquete-art.js": "5390e3f58d127d32",
@@ -107,13 +108,13 @@ const ASSETS = {
   "./js/games/motmystere.js": "9bba987147916d66",
   "./js/games/nioui.js": "c8784c9f8aaf93a0",
   "./js/games/outils.js": "cf111cb6337cd3bc",
-  "./js/games/paquet.js": "f97edc8ad9a01a13",
+  "./js/games/paquet.js": "78867b3d06659172",
   "./js/games/patate.js": "220526e8ff7441c2",
   "./js/games/pendu.js": "038dbfc7ab840998",
   "./js/games/petitbac.js": "20e63ebd820a821e",
   "./js/games/plateau.js": "9add1404f1d705c9",
   "./js/games/race.js": "4ac741fc01b44e53",
-  "./js/games/roi.js": "1e3b9ecc3bbcaafb",
+  "./js/games/roi.js": "8102d8c94f008bc2",
   "./js/games/roue.js": "cfc7abd43dd36d39",
   "./js/games/sequence.js": "286533e3235b4f58",
   "./js/games/slither.js": "945ec076dae3e3b9",
@@ -150,7 +151,7 @@ const ASSETS = {
   "./js/online/mort.js": "83115950ba508f5e",
   "./js/online/mots.js": "c57950f1c9fa74a5",
   "./js/online/oral.js": "9179d05b24e812e7",
-  "./js/online/paquet.js": "ea8bbd5adf46b3cc",
+  "./js/online/paquet.js": "65682c07da8e880c",
   "./js/online/ping.js": "91f64614419e2b0c",
   "./js/online/plateau.js": "76eb8d64cfee8721",
   "./js/online/profil.js": "73da650f53514d46",
