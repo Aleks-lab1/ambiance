@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '4ea8816f69';
+const VERSION = 'c8d5a7001e';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-f71c49216c';
@@ -9,11 +9,11 @@ const LIB_CACHE = 'ambiance-3d-6f15fc42f9';
 const GRAND_CACHE = 'ambiance-grand-0af4a211dc';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
-  "./": "b581b3b0684d3b12",
+  "./": "910460115fd8f9bc",
   "./css/jeux.css": "537f04d11a0f27d9",
   "./css/radeau.css": "9ff8bdfc62d6ded8",
   "./css/style.css": "f0d177e59be29c52",
-  "./css/tele.css": "b5250433016266ab",
+  "./css/tele.css": "e1b16b86c03f74f9",
   "./fonts/OFL.txt": "9bbd4f5f107895d5",
   "./fonts/fredoka-600.woff2": "b62f2898de150f01",
   "./fonts/fredoka-700.woff2": "ee61b48acab42fcf",
@@ -22,7 +22,7 @@ const ASSETS = {
   "./icons/icon-512.png": "b13b40e086258d9f",
   "./icons/icon-maskable-512.png": "087a4a21649112ad",
   "./icons/icon.svg": "cc8e85ccc698f341",
-  "./index.html": "b581b3b0684d3b12",
+  "./index.html": "910460115fd8f9bc",
   "./js/accueil-scenes.js": "5781156f75cdecd9",
   "./js/accueil.js": "eac3da7c3f5cb3d1",
   "./js/app.js": "bb8b4e3ce6fc847c",
@@ -232,7 +232,7 @@ const ASSETS = {
   "./js/turn.js": "52abc678ea57a0fc",
   "./js/ui.js": "be4fa17f1e18a72a",
   "./js/vote-vue.js": "4c5210b33a933c8f",
-  "./manifest.webmanifest": "25553811bc71b186",
+  "./manifest.webmanifest": "38a9ed2b50c0fc49",
   "./vendor/peerjs.min.js": "ad5d8870d1e38991",
   "./vendor/qrcode.js": "18ae399f81182bc9"
 };
