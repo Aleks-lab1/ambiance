@@ -1,0 +1,82 @@
+// La majorité : dilemmes « Tu préfères » issus uniquement de vrais sondages publiés.
+// Format : [optionA, optionB, pctA, source]
+// pctA (1..99, jamais 50) = part de l'option A sur les deux choix exprimés (hors « Ne sait pas / Aucun »).
+// L'option B vaut toujours 100 - pctA.
+export default [
+  // ---- Vie, choix & valeurs ----
+  ['Être pauvre mais aimé(e)', 'Être riche mais seul(e)', 75, 'YouGov UK (2024, 7 120 pers.)'],
+  ['Un travail que tu adores mais mal payé', 'Un travail que tu détestes mais très bien payé', 66, 'YouGov US (2023, 33 735 pers.)'],
+  ['Toucher 100 % de ton salaire en travaillant', 'Toucher 80 % de ton salaire sans travailler', 26, 'YouGov UK (2020, 2 755 pers.)'],
+  ['50 000 € garantis tout de suite', 'Jouer à pile ou face pour 1 million €', 78, 'YouGov UK (2026, 4 500 pers.)'],
+  ['Gagner 1 million en travaillant dur', 'Recevoir 1 million en cadeau', 42, 'YouGov UK (2018, 3 851 pers.)'],
+  ['Avoir plus d\'argent', 'Avoir plus de temps libre', 64, 'Étude Hershfield et al. (4 415 pers.)'],
+  ['Être intelligent(e) mais triste', 'Être bête mais heureux(se)', 49, 'YouGov US (2022, 10 412 pers.)'],
+  ['Un petit succès de ton vivant puis être oublié(e)', 'La gloire éternelle mais seulement après ta mort', 68, 'YouGov UK (2023)'],
+  ['Être vu(e) comme quelqu\'un de bien', 'Être vraiment quelqu\'un de bien', 7, 'YouGov UK (2018, 5 371 pers.)'],
+  ['Être vu(e) comme un(e) gagnant(e)', 'Être vu(e) comme quelqu\'un de gentil', 20, 'YouGov US (2020, 9 291 pers.)'],
+  ['Perdre à ta façon', 'Gagner à la façon de quelqu\'un d\'autre', 57, 'YouGov UK (2020, 3 460 pers.)'],
+  ['Gagner de façon controversée', 'Ne pas gagner du tout', 48, 'YouGov US (2021, 6 191 pers.)'],
+  ['Être un gros poisson dans une petite mare', 'Être un petit poisson dans un grand océan', 38, 'YouGov UK (2017, 4 218 pers.)'],
+  ['Vivre éternellement en bonne santé', 'Avoir une vie normale et mortelle', 49, 'YouGov UK (2021)'],
+  ['Te marier sans jamais avoir d\'enfants', 'Avoir des enfants sans jamais te marier', 67, 'YouGov UK (2019, 2 714 pers.)'],
+  ['Une demande en mariage en public', 'Une demande en mariage en privé', 7, 'YouGov UK (2024)'],
+  ['Élever des enfants en ville', 'Élever des enfants à la campagne', 13, 'YouGov UK (2018)'],
+  ['Aller à l\'université à 18 ans', 'Prendre une autre voie professionnelle', 40, 'YouGov UK (2025)'],
+  ['Voir le verre à moitié plein (optimiste)', 'Voir le verre à moitié vide (pessimiste)', 67, 'YouGov UK (2019)'],
+  ['Être plutôt introverti(e)', 'Être plutôt extraverti(e)', 64, 'YouGov US (2023)'],
+
+  // ---- Dilemmes insolites & super-pouvoirs ----
+  ['Être coincé(e) en forêt avec un inconnu', 'Être coincé(e) en forêt avec un ours', 69, 'YouGov UK (2024)'],
+  ['Avoir un jet privé', 'Avoir un superyacht', 47, 'YouGov UK (2025, 5 519 pers.)'],
+  ['Voyager dans le passé', 'Voyager dans le futur', 62, 'YouGov US (2021, 5 181 pers.)'],
+  ['Pouvoir devenir invisible', 'Pouvoir voler', 56, 'YouGov UK (2025)'],
+  ['Pouvoir voyager dans le temps', 'Pouvoir te téléporter', 66, 'Marist Poll US (2018)'],
+  ['Aller à un concert de Taylor Swift', 'Assister aux Jeux olympiques', 25, 'YouGov UK (2024, 4 193 pers.)'],
+  ['Faire confiance à un conducteur humain', 'Faire confiance à une voiture autonome', 85, 'YouGov US (2022)'],
+  ['Entendre la bonne nouvelle en premier', 'Entendre la mauvaise nouvelle en premier', 34, 'YouGov US (2019, 2 089 pers.)'],
+  ['Qu\'on t\'organise une fête surprise', 'Surtout pas de fête surprise', 58, 'YouGov US (2021)'],
+  ['Fêter la Saint-Valentin', 'Ne pas fêter la Saint-Valentin', 39, 'YouGov France (2025, 1 032 pers.)'],
+
+  // ---- Table, goûts & cuisine ----
+  ['De l\'ananas sur la pizza', 'Surtout pas d\'ananas sur la pizza', 60, 'YouGov UK (2024, 2 845 pers.)'],
+  ['Ranger le ketchup au frigo', 'Ranger le ketchup dans le placard', 53, 'YouGov UK'],
+  ['Le chocolat au lait', 'Le chocolat noir', 59, 'YouGov US (2021, 5 182 pers.)'],
+  ['Du caramel au beurre salé', 'Du caramel doux (non salé)', 62, 'YouGov UK (2025, 4 793 pers.)'],
+  ['Des cookies croustillants', 'Des cookies moelleux et fondants', 34, 'YouGov UK (2023, 3 910 pers.)'],
+  ['Du popcorn sucré au cinéma', 'Du popcorn salé au cinéma', 75, 'YouGov UK'],
+  ['Boire du thé', 'Boire du café', 56, 'YouGov UK (2019, 1 981 pers.)'],
+  ['Boire du vin rouge', 'Boire du vin blanc', 58, 'YouGov US (2024)'],
+  ['Prendre au resto un plat que tu connais déjà', 'Tester un plat que tu n\'as jamais goûté', 69, 'YouGov UK (2020, 2 034 pers.)'],
+  ['Manger dans une grande chaîne de fast-food', 'Manger dans un resto rapide indépendant', 51, 'YouGov UK (2025)'],
+  ['Cuisiner peu souvent en grande quantité', 'Cuisiner plus souvent en petite quantité', 49, 'YouGov US (2023, 8 561 pers.)'],
+
+  // ---- Quotidien, habitudes & maison ----
+  ['Sortir le vendredi soir', 'Rester chez toi le vendredi soir', 12, 'YouGov UK (2026, 4 760 pers.)'],
+  ['Sortir quand c\'est calme (sans foule)', 'Sortir quand il y a de la foule', 83, 'YouGov US (2023)'],
+  ['Avoir ton lundi de congé (semaine de 4 jours)', 'Avoir ton vendredi de congé (semaine de 4 jours)', 35, 'YouGov UK (2022, 987 actifs)'],
+  ['Travailler surtout en télétravail', 'Travailler surtout au bureau', 70, 'YouGov US (2026)'],
+  ['Être du matin (lève-tôt)', 'Être du soir (couche-tard)', 42, 'YouGov US (2022)'],
+  ['Dormir dans le silence total', 'Dormir avec un fond sonore (télé, bruit blanc…)', 52, 'YouGov US (2018)'],
+  ['Prendre une douche', 'Prendre un bain', 81, 'YouGov US (2017, 5 617 pers.)'],
+  ['Une baignoire dans ta salle de bain', 'Une grande douche à l\'italienne sans baignoire', 52, 'YouGov UK'],
+  ['Te laver au savon solide', 'Te laver au gel douche', 24, 'YouGov UK (2019)'],
+  ['Le papier toilette déroulé par-dessus', 'Le papier toilette déroulé par-dessous', 81, 'YouGov US (2022, 27 810 pers.)'],
+  ['Décorer chez toi en tons neutres', 'Décorer chez toi en couleurs vives', 81, 'YouGov UK'],
+  ['Un temps très chaud', 'Un temps très froid', 67, 'YouGov UK'],
+  ['Les chiens', 'Les chats', 68, 'YouGov UK (2023, 5 587 pers.)'],
+  ['Regarder un lever de soleil', 'Regarder un coucher de soleil', 36, 'YouGov US (2023, 8 931 pers.)'],
+
+  // ---- Loisirs, voyages & culture ----
+  ['Regarder toute une série d\'un coup', 'Regarder un épisode par semaine', 67, 'YouGov US (2019)'],
+  ['Une fin heureuse dans un film ou un livre', 'Une fin triste', 94, 'YouGov UK (2024, 3 257 pers.)'],
+  ['Regarder un film avec sous-titres', 'Regarder un film sans sous-titres', 42, 'YouGov US (2023, 1 000 pers.)'],
+  ['Lire un livre papier', 'Lire sur liseuse ou écran', 77, 'CBS News / YouGov US (2026, 2 023 pers.)'],
+  ['Lire les actualités en texte', 'Regarder les actualités en vidéo', 74, 'YouGov US (2017)'],
+  ['Écrire au stylo', 'Écrire au crayon à papier', 80, 'YouGov US (2018, 18 148 pers.)'],
+  ['Lire l\'heure sur une horloge numérique', 'Lire l\'heure sur une horloge à aiguilles', 71, 'YouGov US (2018, 6 835 pers.)'],
+  ['Recevoir un message (SMS)', 'Recevoir un appel téléphonique', 64, 'YouGov UK (2020)'],
+  ['Un siège côté hublot en avion', 'Un siège côté couloir en avion', 60, 'YouGov UK (2025)'],
+  ['Voyager à l\'étranger en train', 'Voyager à l\'étranger en avion', 24, 'YouGov UK (2018)'],
+  ['Offrir un cadeau', 'Recevoir un cadeau', 83, 'YouGov UK (2019, 5 121 pers.)'],
+  ['Demander à la personne quel cadeau elle veut', 'Deviner toi-même quel cadeau lui offrir', 60, 'YouGov UK (2026)'],
+];

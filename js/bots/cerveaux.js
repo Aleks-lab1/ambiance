@@ -97,7 +97,7 @@ const equipes = { // Loup-garou
 
 export const CERVEAUX = {
   'race-quiz': course, 'race-emoji': course, 'race-anag': course, 'race-estim': course, 'race-vf': course, 'race-calc': course,
-  'vote-tp': vote('bin'), 'vote-dix': vote('dix'), 'vote-qui': vote('qui'), 'vote-op': vote('bin'), 'vote-jamais': vote('bin'),
+  'vote-tp': vote('bin'), majorite: vote('bin'), 'vote-dix': vote('dix'), 'vote-qui': vote('qui'), 'vote-op': vote('bin'), 'vote-jamais': vote('bin'),
   'eq-mi': equipe, 'eq-mime': equipe, chapeau: equipe,
   etsi: cartes, cap: cartes, action: cartes,
   loup: equipes.loup,

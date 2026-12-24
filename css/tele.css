@@ -887,3 +887,25 @@ html.lite .qr-j.mort { animation: none; }
 .fu-tv .qr-j.sol:not(.mort) { background: #ffffff80; }
 .fu-tv .qr-mises { background: #0b6b51; } .fu-tv .qr-mises:empty { display: none; }
 .fu-tv .qr-arene[data-n="plein"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+/* La majorité à la télé (js/online/majorite.js) */
+.mj-tv { --mj-a: #ff4d79; --mj-b: #2ec5ff; flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 1.1em; padding: .4em 1.2em; }
+.mj-tv .mj-pill { font-size: 1.25em; padding: .3em .95em; }
+.mj-tv .mj-title { font-size: 3.4em; }
+.mj-tv .mj-sub { font-size: 1.45em; }
+.mj-tv .mj-choices.grand { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5em; flex: 1; min-height: 0; max-height: 22em; }
+.mj-tv .mj-opt { min-height: 0; padding: 1.4em 1.6em; border-width: .35em; border-radius: 2em; box-shadow: 0 .45em 0 rgba(38, 17, 79, .24); }
+.mj-tv .mj-opt-txt { font-size: clamp(1.5em, calc(2.7em - var(--l, 25) * .014em), 2.5em); }
+.mj-tv .mj-opt-pct { font-size: 2.3em; }
+.mj-tv .mj-opt-tag { font-size: 1em; padding: .2em .75em; }
+.mj-tv .mj-ou { width: 2.7em; height: 2.7em; margin: -1.35em; font-size: 1.4em; border-width: .2em; left: 50%; }
+.mj-tv .mj-voter { font-size: 1.05em; padding: .15em .6em .15em .2em; }
+.mj-tv .mj-voter .jn-tete { width: 1.7em; height: 1.7em; }
+.mj-bar-wrap.grand .mj-bar { height: 4.4em; border-width: .32em; box-shadow: 0 .4em 0 rgba(38, 17, 79, .24); }
+.mj-bar-wrap.grand .mj-pin { width: 2.9em; height: 2.9em; font-size: 1.45em; border-width: .2em; }
+.mj-bar-wrap.grand .mj-num { font-size: 1.75em; padding: .15em .65em; }
+.mj-bar-wrap.grand .mj-src { font-size: 1.2em; }
+.mj-tv-bas { min-height: 4.8em; display: grid; align-content: center; justify-items: center; gap: .5em; }
+.mj-tv-bas .mj-verdict { padding: .6em 2em .7em; border-radius: 1.4em; }
+.mj-tv-bas .mj-verdict b { font-size: 1.85em; }
+

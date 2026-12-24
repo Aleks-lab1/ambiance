@@ -344,6 +344,17 @@ export const GAMES = [
     load: () => import('./cartes.js').then((m) => m.tupreferes),
   },
   {
+    id: 'majorite', name: 'La majorité', emoji: '📊', colors: ['#4f3cc9', '#9b4dff'],
+    desc: 'Tu préfères… avec les vrais pourcentages ! Devine la majorité ou donne ton propre avis.',
+    tags: ['cartes'], players: '1+', badges: ['Vrais sondages'],
+    rules: [
+      'Un grand <b>« Tu préfères »</b> avec deux choix colorés et une barre à 50 / 50 dessous. Dès que tu réponds, la barre glisse vers le <b>vrai pourcentage</b> issu de sondages publiés (YouGov, Marist…).',
+      '<b>Deux modes au choix au lancement :</b> <b>Deviner la majorité</b> (trouve le choix majoritaire pour marquer des points) ou <b>Ton propre avis</b> (réponds selon tes goûts et vois si tu penses comme la majorité).',
+      '<b>En ligne et TV Mode :</b> tout le monde vote en secret sur son téléphone avant que la barre ne révèle le résultat et les camps de chacun.',
+    ],
+    load: () => import('./majorite.js'),
+  },
+  {
     id: 'jamais', name: "Je n'ai jamais", emoji: '🙊', colors: ['#ff4d8d', '#ff9a5a'],
     desc: 'Ceux qui l\'ont déjà fait se dénoncent. 5 niveaux, jusqu\'au Hot++.',
     tags: ['cartes', 'hot'], players: '3+', badges: ['5 niveaux'],

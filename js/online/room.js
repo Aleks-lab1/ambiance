@@ -1466,7 +1466,12 @@ export function start(ctx) {
       net.broadcast();
       if (opts.game) {
         lobbyPick = opts.game;
-        lobbySettings[opts.game] = { ...(onlineGame(opts.game)?.defaults || {}), ...(opts.levels ? { levels: opts.levels } : {}) };
+        lobbySettings[opts.game] = {
+          ...(onlineGame(opts.game)?.defaults || {}),
+          ...(opts.levels ? { levels: opts.levels } : {}),
+          ...(opts.mode ? { mode: opts.mode } : {}),
+          ...(opts.count != null ? { count: opts.count } : {}),
+        };
         net.send({ type: 'lobby:pick', game: opts.game });
       }
     } catch (e) {
