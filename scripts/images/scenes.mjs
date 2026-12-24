@@ -31,8 +31,8 @@ const ball = (t, x, y, s, o = {}) => ({ k: 'ball', t, x, y, s, r: 0, ...o });
 const word = (t, x, y, s, r = 0, o = {}) => ({ k: 'word', t, x, y, s, r, ...o });
 const shape = (k) => (x, y, s, r = 0, o = {}) => ({ k, x, y, s, r, ...o });
 const blob = (x, y, s, o = {}) => ({ k: 'blob', x, y, s, r: 0, ...o });
-const [wheel, gallows, arrow, arcs, slider, ranking, timeline, postit, memtiles, buzzer, stamp, scorecard, ttt, token, sheet, bubble, blanks, wgrid, burst, simon, ripples, ban, hexmap, sausage, dieptank, fusee, pollbar] =
-  ['wheel', 'gallows', 'arrow', 'arcs', 'slider', 'ranking', 'timeline', 'postit', 'memtiles', 'buzzer', 'stamp', 'scorecard', 'ttt', 'token', 'sheet', 'bubble', 'blanks', 'wgrid', 'burst', 'simon', 'ripples', 'ban', 'hexmap', 'sausage', 'dieptank', 'fusee', 'pollbar'].map(shape);
+const [wheel, gallows, arrow, arcs, slider, ranking, timeline, postit, memtiles, buzzer, stamp, scorecard, ttt, token, sheet, bubble, blanks, wgrid, burst, simon, ripples, ban, hexmap, sausage, dieptank, fusee, pollbar, unofan] =
+  ['wheel', 'gallows', 'arrow', 'arcs', 'slider', 'ranking', 'timeline', 'postit', 'memtiles', 'buzzer', 'stamp', 'scorecard', 'ttt', 'token', 'sheet', 'bubble', 'blanks', 'wgrid', 'burst', 'simon', 'ripples', 'ban', 'hexmap', 'sausage', 'dieptank', 'fusee', 'pollbar', 'unofan'].map(shape);
 
 // Couleurs.
 const Y = '#ffd23f', O = '#ff9f1c', R = '#ff4d5e', P = '#ff6fa5', V = '#8a5cf6', B = '#3a86ff', C = '#4cc9f0', G = '#2ec27e',
@@ -43,6 +43,8 @@ const L = (n, c, r = -12, o = {}) => i(n, 110, 66, 58, r, { c, ...o });
 const Rt = (n, c, r = 12, o = {}) => i(n, 272, 146, 52, r, { c, ...o });
 
 export const SCENES = {
+  // Éventail des vraies cartes UNO (+2 bleu, 7 vert et dos UNO iconique devant).
+  uno: [unofan(200, 96, 152, -4, { c: W, edge: 0.032 })],
   // Le char Triplet de Diep.io qui tire vers un pentagone bleu, un triangle rouge et un carré jaune.
   diep: [dieptank(198, 96, 174, 0, { c: C, edge: 0.032 })],
   // Le personnage saucisse enroulé comme un serpent avec ses grands yeux, ses petits pieds et ses condiments.

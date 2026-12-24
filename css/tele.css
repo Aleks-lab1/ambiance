@@ -897,3 +897,46 @@ html.lite .qr-j.mort { animation: none; }
 .mj-tv-bas .mj-verdict { padding: .6em 2em .7em; border-radius: 1.4em; }
 .mj-tv-bas .mj-verdict b { font-size: 1.85em; }
 
+/* UNO à la télé (js/online/uno.js) : table centrale avec vraies cartes, éventails de dos pour chaque joueur, zéro secret. */
+.tv-stage > .uno-tv { gap: .75em; font-size: min(1em, 2.1vh); }
+.uno-tv .tv-bar { align-items: center; gap: .6em; }
+.uno-tv .uno-sens, .uno-tv .uno-col-pill { font-size: 1.15em; padding: .28em .75em; border-width: .14em; }
+
+.uno-tv-table { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; border-radius: 1.8em; border: .2em solid #26114f; box-shadow: 0 .35em 0 #26114f; background: #fff; overflow: hidden; padding: .8em 1.2em; }
+.uno-tv-table[data-c="r"] { background: radial-gradient(circle at 50% 50%, #ffd2ca 0%, #fff4f2 75%); }
+.uno-tv-table[data-c="y"] { background: radial-gradient(circle at 50% 50%, #ffef99 0%, #fffbe6 75%); }
+.uno-tv-table[data-c="g"] { background: radial-gradient(circle at 50% 50%, #c6f0c6 0%, #f1fbf1 75%); }
+.uno-tv-table[data-c="b"] { background: radial-gradient(circle at 50% 50%, #c6ddff 0%, #f1f6ff 75%); }
+.uno-tv-table.inv .uno-anneau { transform: scaleX(-1); }
+.uno-tv-table .uno-anneau { font-size: 4em; padding: 0 .6em; opacity: .18; }
+
+.uno-tv-piles { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 3.4em; }
+.uno-tv-pioche { position: relative; display: flex; flex-direction: column; align-items: center; }
+.uno-tv-pioche .uno-carte-visuel, .uno-tv-pioche .uno-pile-epaisseur { width: 9.2em; }
+.uno-tv-pioche .uno-pile-epaisseur { top: .35em; left: .35em; border-radius: .9em; }
+.uno-tv-deck-n { margin-top: .35em; padding: .15em .65em; border-radius: 99px; background: #26114f; color: #fff; font-size: 1em; font-weight: 800; }
+.uno-tv-defausse { position: relative; width: 9.6em; aspect-ratio: 2 / 3; }
+.uno-tv-table .uno-malus { font-size: 1.8em; top: -.4em; right: -.5em; padding: .15em .45em; }
+
+.uno-tv-splash { position: absolute; right: 1.2em; bottom: .7em; z-index: 2; padding: .22em .7em; border-radius: .7em; background: #c82000; color: #fff; border: .16em solid #26114f; box-shadow: 0 .2em 0 #26114f; font: 800 1.8em/1 Fredoka, sans-serif; transform: rotate(-4deg); display: none; }
+.uno-tv-splash.on { display: block; animation: uno-pose .28s cubic-bezier(.2, 1.3, .4, 1) both; }
+
+.uno-tv .tv-say { min-height: 1.35em; align-self: center; text-align: center; }
+
+.uno-tv-joueurs { display: flex; flex-wrap: wrap; justify-content: center; gap: .6em; padding-bottom: .3em; }
+.uno-tv-j { position: relative; display: grid; justify-items: center; gap: .18em; width: 8.2em; padding: .45em .4em .4em; border-radius: 1em; background: #fff; color: #26114f; border: .16em solid #26114f; }
+.uno-tv-j.cur { background: #ffe45e; box-shadow: 0 .25em 0 #26114f; transform: translateY(-.2em); }
+.uno-tv-j.parti { opacity: .5; }
+.uno-tv-j .qr-tete { width: 2.5em; height: 2.5em; }
+.uno-tv-j .qr-tete .jn-tete { display: block; width: 100%; height: 100%; }
+.uno-tv-nom { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1em; line-height: 1.15; }
+.uno-tv-dos { position: relative; height: 2.3em; width: 5.5em; display: flex; align-items: center; justify-content: center; }
+.uno-mini-dos { position: absolute; width: 1.55em; aspect-ratio: 2 / 3; transform: translateX(var(--x, 0px)) rotate(var(--r, 0deg)); filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .25)); }
+.uno-tv-nb { position: absolute; top: -.4em; right: -.35em; min-width: 1.7em; text-align: center; padding: .12em .4em; border-radius: 99px; background: #26114f; color: #fff; font-size: .95em; font-weight: 800; }
+.uno-tv-j.uno .uno-tv-nb { background: #c82000; }
+.uno-tv-tag { position: absolute; top: -.55em; left: -.35em; padding: .14em .5em; border-radius: 99px; background: #c82000; color: #fff; border: .12em solid #fff; font: 800 .8em/1.1 Fredoka, sans-serif; }
+.uno-tv-tag:empty { display: none; }
+.uno-tv-j.vuln .uno-tv-tag { background: #26114f; color: #f8d616; }
+
+.uno-tv-joueurs[data-n="plein"] .uno-tv-j { width: 6.4em; padding: .3em; font-size: .85em; }
+.uno-tv-joueurs[data-n="plein"] .uno-tv-dos { height: 1.7em; }

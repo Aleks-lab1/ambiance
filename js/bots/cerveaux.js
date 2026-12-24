@@ -4,6 +4,7 @@
 import { STEPS } from '../games/paquet.js';
 import { YAMS_CATS } from '../plateau-core.js';
 import { loadDico } from '../bonmot-core.js';
+import { choisirCoupBot } from '../uno-core.js';
 
 let dico = null;
 loadDico().then((d) => { dico = d; }).catch(() => {});
@@ -119,6 +120,27 @@ export const CERVEAUX = {
     if (v.phase !== 'choix') return null;
     if (v.bord.includes(x.moi)) return v.mine ? null : { type: 'choix', v: chance(0.08 + v.etage * 0.07) ? 'saute' : 'reste', e: v.etage };
     return !v.pari && chance(0.3) ? { type: 'pari', etage: v.etage + hasard(9 - v.etage) } : null;
+  },
+  uno(x) { // UNO : joue avec la vraie IA UNO, crie UNO et attrape les oublis
+    const v = x.v;
+    if (v.phase === 'round') return suite(x, { type: 'next' }, 3500);
+    if (v.phase !== 'play') return null;
+    if (v.unoVulnerable && v.unoVulnerable !== x.moi && chance(0.4)) return { type: 'contre' };
+    if (v.unoVulnerable === x.moi) return { type: 'uno' };
+    if (v.cur !== x.moi) return null;
+    const idx = v.order.indexOf(x.moi);
+    const nextPid = v.order[(idx + v.dir + v.order.length) % v.order.length];
+    return choisirCoupBot({
+      hand: v.hand || [],
+      top: v.top,
+      color: v.color,
+      pendingDraw: v.pendingDraw,
+      cumul: v.cumul,
+      drawnId: v.drawnId,
+      nextCount: (v.counts && v.counts[nextPid]) || 7,
+      level: 'malin',
+      unoCalled: !!(v.unoSafe && v.unoSafe[x.moi]),
+    });
   },
   debats(x) {
     const v = x.v;

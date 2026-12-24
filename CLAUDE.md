@@ -1,7 +1,7 @@
 # Ambiance : mémo pour Claude
 
 ## Le projet
-**Ambiance** est une appli web installable (PWA) de jeux de soirée en français : 61 jeux, **tous jouables en
+**Ambiance** est une appli web installable (PWA) de jeux de soirée en français : 62 jeux, **tous jouables en
 ligne** (chacun sur son téléphone) et aussi sur un seul téléphone. Elle est écrite en JavaScript simple (modules ES), **sans compilation ni dépendance
 npm**. Il suffit d'ouvrir `index.html`. Elle est publiée sur **GitHub Pages depuis la branche `gh-pages`**, à l'adresse **https://ambiance.cheff.ch** (fichier `CNAME` à la racine,
 DNS chez Infomaniak : enregistrement CNAME `ambiance` → `aleks-lab1.github.io`). Ne pas supprimer `CNAME`.
@@ -126,6 +126,14 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 - `ciel()` : le même dessin au téléphone et à la télé ; la fusée reste au milieu, le décor (`.fu-decor`) descend de `--pas` par étage (`--e`), seulement `transform`
   et `opacity`. **Piège** : une marge en % se calcule sur la largeur, placer les éléments du décor par `bottom` / `top`.
 - `remplir`, `pluriel`, `liste` sont maintenant dans `js/partie.js` (partagés avec Quiz Royal). Image : `fusee` de `gen-images.mjs`. Test : `online/fusee.test.cjs`.
+
+## UNO (`js/uno-core.js`, `js/uno-art.js`, `js/online/uno.js`, `js/games/uno.js`, 24 décembre 2026)
+- Demande de l'utilisateur : ajouter le jeu UNO « avec les vrais designs », en **Local, Online et TV Mode**.
+- **Vraies cartes UNO en SVG** (`js/uno-art.js`) : chiffres 0-9 (avec soulignement sur 6 et 9, ombre portée noire 3D et ovale blanc incliné), Passer (`⊘`), Inversion (flèches opposées), `+2` (2 mini-cartes), Joker (ovale 4 quadrants), Super Joker `+4` (4 mini-cartes en éventail), et dos officiel noir / ovale rouge / logo `UNO` doré.
+- **Logique pure** (`js/uno-core.js`, sans DOM) : paquet officiel de 108 cartes (216 au-delà de 7 joueurs), cumul `+2`/`+4` optionnel, pioche 1 carte ou jusqu'à jouer, règle 2 joueurs (Inversion = Passer), boutons **UNO !** et **Contre-UNO !** (+2 de pénalité en cas d'oubli), points officiels UNO (1 manche ou 100 / 200 / 500 pts), IA `choisirCoupBot` (Cool / Malin).
+- **Online & TV Mode** (`js/online/uno.js`, `tele: true`, `neuf: true`) : mains triées et secrètes sur chaque téléphone, sélecteur des 4 couleurs sur Joker/+4, zéro secret à la télé (`tv()` = `view(room, s, TV_PID)` avec `hand: []`, table géante avec éventails de dos pour chaque joueur).
+- **Local** (`js/games/uno.js`) : contre 1 à 3 robots (Cool / Malin) ou en se passant le téléphone (rideau de confidentialité qui retire les cartes du DOM entre deux tours).
+- **Image** : `unofan` de `gen-images.mjs`. **Bot** : `uno` dans `js/bots/cerveaux.js`. **Tests** : `unit/uno-core.test.mjs`, `online/uno.test.cjs`, `online/tele-secrets.test.cjs`, `online/tele-jeux.test.cjs`.
 
 ## Contenu des jeux (`js/data/`)
 - Les ajouts de novembre 2026 sont marqués `// Lot 2` dans chaque fichier. `unit/contenu.test.mjs` vérifie le format de tout le contenu et

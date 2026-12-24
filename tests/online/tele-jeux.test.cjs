@@ -238,6 +238,13 @@ const GAMES = [
     await t.act('A', { type: 'next' });
     await see('choix', /Étage 1\/8/, '.qr-j');
   }],
+  // UNO : partie complète dans online/uno.test.cjs.
+  ['/js/online/uno.js', 'unoOnline', {}, 4, async (t, see) => {
+    await see('table', /Manche 1/, '.uno-tv-defausse .uno-svg');
+    const cur = await S(t, 'cur');
+    await t.act(cur, { type: 'draw' });
+    await see('pioche', /pioche/, '.uno-tv-j');
+  }],
   // La course des radeaux (TV Mode ou en ligne, temps réel) : équipes, puis la course ; partie complète dans online/radeaux.test.cjs.
   ['/js/online/radeaux.js', 'radeauxOnline', {}, 3, async (t, see) => {
     await see('équipes', /Le chef forme les équipes/, '.rdx-tv-team');

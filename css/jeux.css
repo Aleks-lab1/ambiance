@@ -2885,3 +2885,123 @@ html.lite .fu-ciel .fu-flamme { animation: none; }
   .mj-verdict { animation: none !important; }
 }
 
+/* UNO (js/online/uno.js, js/games/uno.js, js/uno-art.js) : vraies cartes UNO, table de jeu, main en éventail et sélecteur de couleur. */
+.uno-jeu { position: relative; gap: 10px; }
+.uno-jeu .slot-inline { display: inline-flex; align-items: center; }
+.uno-sens { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 99px; background: #fff; color: #26114f; border: 2px solid #26114f; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.uno-sens.inv { background: #26114f; color: #f8d616; }
+
+/* Adversaires autour de la table */
+.uno-advs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 2px 0; }
+.uno-adv { position: relative; flex: 0 1 auto; max-width: 100%; display: flex; align-items: center; gap: 6px; padding: 4px 8px 4px 5px; border-radius: 14px; background: #fff; color: #26114f; border: 2px solid #26114f; transition: transform .18s ease, box-shadow .18s ease; }
+.uno-adv.cur { background: #ffe45e; box-shadow: 0 3px 0 #26114f; transform: translateY(-2px); }
+.uno-adv.parti { opacity: .55; }
+.uno-adv-tete { flex: none; width: 28px; height: 28px; border-radius: 50%; background: #efe9fb; border: 2px solid #26114f; overflow: hidden; display: block; }
+.uno-adv-tete .jn-tete, .uno-adv-tete .perso { display: block; width: 100%; height: 100%; }
+.uno-adv-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.1; }
+.uno-adv-nom { font-size: 12px; max-width: 68px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.uno-adv-nb { font-size: 11px; font-weight: 700; color: #46306e; }
+.uno-adv-badge { padding: 2px 6px; border-radius: 99px; background: #c82000; color: #fff; font: 800 10px/1.2 Fredoka, sans-serif; letter-spacing: .02em; }
+.uno-adv-badge:empty { display: none; }
+.uno-adv.vuln .uno-adv-badge { background: #26114f; color: #f8d616; animation: uno-pouls .6s ease-in-out infinite alternate; }
+
+/* Table centrale : pioche + défausse + aura couleur active */
+.uno-table { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px 10px 10px; border-radius: 24px; border: 3px solid #26114f; box-shadow: 0 5px 0 #26114f; overflow: hidden; background: #ffffff; transition: background-color .25s ease; }
+.uno-table[data-c="r"] { background: radial-gradient(circle at 50% 45%, #ffd9d2 0%, #fff4f2 72%); }
+.uno-table[data-c="y"] { background: radial-gradient(circle at 50% 45%, #fff0a6 0%, #fffbe6 72%); }
+.uno-table[data-c="g"] { background: radial-gradient(circle at 50% 45%, #ccf2cc 0%, #f1fbf1 72%); }
+.uno-table[data-c="b"] { background: radial-gradient(circle at 50% 45%, #cce0ff 0%, #f1f6ff 72%); }
+.uno-table.mon-tour { outline: 3px solid #26114f; outline-offset: 2px; }
+
+.uno-anneau { position: absolute; inset: 8px; pointer-events: none; display: flex; justify-content: space-between; align-items: center; padding: 0 6px; opacity: .22; color: #26114f; font-size: 26px; font-weight: 800; }
+.uno-table.inv .uno-anneau { transform: scaleX(-1); }
+
+.uno-piles { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: clamp(16px, 6vw, 38px); }
+.uno-pile-wrap { position: relative; display: flex; flex-direction: column; align-items: center; }
+
+.uno-svg { display: block; width: 100%; height: 100%; }
+.uno-carte-visuel { display: block; width: clamp(68px, 21vw, 98px); aspect-ratio: 2 / 3; filter: drop-shadow(0 5px 8px rgba(38, 17, 79, .22)); }
+
+/* Pioche interactive */
+.uno-pioche { position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 0; border: 0; background: none; color: #26114f; font-family: inherit; cursor: pointer; }
+.uno-pioche:disabled { cursor: default; opacity: .88; }
+.uno-pioche.pret .uno-carte-visuel { transform: translateY(-2px); transition: transform .15s ease; }
+.uno-pioche.pret:hover .uno-carte-visuel, .uno-pioche.pret:active .uno-carte-visuel { transform: translateY(-5px) scale(1.03); }
+.uno-pile-epaisseur { position: absolute; top: 4px; left: 4px; width: clamp(68px, 21vw, 98px); aspect-ratio: 2 / 3; border-radius: 10px; background: #26114f; opacity: .3; }
+.uno-pile-etiquette { padding: 3px 10px; border-radius: 99px; background: #26114f; color: #fff; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.uno-pioche.pret .uno-pile-etiquette { background: #c82000; color: #fff; }
+.uno-pioche.danger .uno-pile-etiquette { background: #c82000; color: #fff; animation: uno-pouls .55s ease-in-out infinite alternate; }
+.uno-malus { position: absolute; top: -10px; right: -10px; z-index: 3; padding: 4px 10px; border-radius: 99px; background: #c82000; color: #fff; border: 2.5px solid #fff; box-shadow: 0 3px 0 #26114f; font: 800 18px/1 Fredoka, sans-serif; }
+
+/* Défausse empilée */
+.uno-defausse { position: relative; width: clamp(72px, 22vw, 102px); aspect-ratio: 2 / 3; }
+.uno-def-carte { position: absolute; inset: 0; transform: rotate(var(--rot, 0deg)); filter: drop-shadow(0 5px 8px rgba(38, 17, 79, .24)); }
+.uno-def-carte.dessus { animation: uno-pose .24s cubic-bezier(.2, 1.3, .4, 1) both; }
+
+/* Pastille couleur active */
+.uno-centre-info { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; }
+.uno-col-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 99px; border: 2px solid #26114f; font-size: 13px; font-weight: 800; letter-spacing: .01em; }
+.uno-col-pill .uno-dot { width: 10px; height: 10px; border-radius: 50%; background: currentColor; border: 1.5px solid rgba(0, 0, 0, .2); }
+.uno-col-pill.c-r { background: #c82000; color: #fff; }
+.uno-col-pill.c-y { background: #f2c900; color: #26114f; }
+.uno-col-pill.c-g { background: #247d12; color: #fff; }
+.uno-col-pill.c-b { background: #0956bf; color: #fff; }
+
+/* Bandeau d'état */
+.uno-msg { padding: 7px 12px; border-radius: 15px; background: #fff; color: #26114f; border: 2.5px solid #26114f; text-align: center; font-weight: 700; font-size: 13.5px; line-height: 1.25; }
+.uno-msg.alerte { background: #ffe45e; }
+
+/* Actions UNO ! / Contre-UNO ! / Passer */
+.uno-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.uno-btn-uno { padding: 10px 26px; border-radius: 99px; border: 3px solid #26114f; background: #c82000; color: #fff; font: 800 20px/1 Fredoka, sans-serif; letter-spacing: .04em; box-shadow: 0 4px 0 #26114f; outline: 3px solid #f8d616; outline-offset: -6px; cursor: pointer; animation: uno-pouls .6s ease-in-out infinite alternate; }
+.uno-btn-uno:active { transform: translateY(3px); box-shadow: 0 1px 0 #26114f; }
+.uno-btn-contre { padding: 10px 18px; border-radius: 99px; border: 3px solid #26114f; background: #26114f; color: #f8d616; font: 800 15px/1.1 Fredoka, sans-serif; box-shadow: 0 4px 0 rgba(38, 17, 79, .35); cursor: pointer; }
+
+/* Main du joueur (cartes toujours toutes visibles sans défilement horizontal) */
+.uno-main-wrap { display: flex; flex-direction: column; gap: 6px; padding: 10px 8px 10px; border-radius: 22px; background: #fff; border: 2.5px solid #26114f; min-width: 0; }
+.uno-main-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; flex-wrap: wrap; color: #26114f; }
+.uno-main-qui { font-weight: 800; font-size: 13.5px; }
+.uno-main-aide { font-size: 12px; font-weight: 600; color: #46306e; }
+.uno-main { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 10px 5px; padding: 10px 2px 4px; }
+.uno-carte { position: relative; flex: 0 0 auto; width: clamp(54px, 17vw, 84px); aspect-ratio: 2 / 3; padding: 0; border: 0; background: none; cursor: pointer; transition: transform .16s cubic-bezier(.2, 1.2, .4, 1), opacity .16s ease, filter .16s ease; }
+.uno-carte.jouable { transform: translateY(-6px); z-index: 2; filter: drop-shadow(0 5px 6px rgba(38, 17, 79, .26)); }
+.uno-carte.jouable:hover, .uno-carte.jouable:focus-visible { transform: translateY(-12px) scale(1.06); z-index: 6; outline: 3px solid #26114f; border-radius: 10px; }
+.uno-carte.fraiche { transform: translateY(-10px) scale(1.04); z-index: 5; }
+.uno-carte.fixe { opacity: .55; cursor: default; transform: translateY(2px); }
+.uno-pied { align-items: center; }
+.uno-pied:empty { display: none; }
+
+/* Sélecteur des 4 couleurs (Joker / +4) */
+.uno-couleurs { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(24, 12, 52, .62); }
+.uno-couleurs.hidden { display: none; }
+.uno-couleurs-carte { width: min(340px, 100%); display: grid; gap: 12px; padding: 18px; border-radius: 26px; background: #fff; color: #26114f; border: 3px solid #26114f; box-shadow: 0 10px 0 #26114f; text-align: center; }
+.uno-couleurs-carte h3 { margin: 0; font: 700 22px/1.1 Fredoka, sans-serif; }
+.uno-couleurs-grille { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.uno-col-btn { min-height: 76px; border-radius: 18px; border: 3px solid #26114f; box-shadow: 0 4px 0 #26114f; font: 800 18px/1 Fredoka, sans-serif; cursor: pointer; }
+.uno-col-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #26114f; }
+.uno-col-btn.c-r { background: #c82000; color: #fff; }
+.uno-col-btn.c-y { background: #f2c900; color: #26114f; }
+.uno-col-btn.c-g { background: #247d12; color: #fff; }
+.uno-col-btn.c-b { background: #0956bf; color: #fff; }
+
+/* Écran de confidentialité entre deux tours (téléphone partagé) */
+.uno-rideau { display: flex; justify-content: center; }
+.uno-rideau-carte { width: 100%; display: grid; justify-items: center; gap: 10px; padding: 18px 14px; border-radius: 22px; background: #fff; color: #26114f; border: 2.5px solid #26114f; text-align: center; }
+.uno-rideau-carte h3 { margin: 0; font: 700 20px/1.2 Fredoka, sans-serif; }
+.uno-rideau-dos { display: block; width: 64px; aspect-ratio: 2 / 3; }
+
+/* Récapitulatif de fin de manche */
+.uno-recap { display: grid; gap: 10px; text-align: center; }
+.uno-recap h3 { margin: 0; font: 700 20px/1.2 Fredoka, sans-serif; }
+
+@keyframes uno-pose { from { opacity: 0; transform: scale(1.22) translateY(-18px) rotate(-8deg); } to { opacity: 1; transform: scale(1) translateY(0) rotate(var(--rot, 0deg)); } }
+@keyframes uno-pouls { from { box-shadow: 0 4px 0 #26114f, 0 0 0 0 rgba(248, 214, 22, .85); } to { box-shadow: 0 4px 0 #26114f, 0 0 0 8px rgba(248, 214, 22, 0); } }
+@media (min-width: 820px) {
+  .uno-carte { width: 92px; }
+  .uno-main { justify-content: center; min-height: 158px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .uno-def-carte.dessus, .uno-btn-uno, .uno-pioche.danger .uno-pile-etiquette, .uno-adv.vuln .uno-adv-badge { animation: none !important; }
+  .uno-carte, .uno-adv, .uno-table { transition: none !important; }
+}
+html.lite .uno-def-carte.dessus, html.lite .uno-btn-uno { animation: none; }
