@@ -112,14 +112,15 @@ run(async () => {
 
   // ---- Le chef retire Chloé par le menu ⋯ ----
   await host.locator('.icon-btn[aria-label="Menu de la partie"]').click(); await W(host, 300);
-  await host.locator('.modal .btn', { hasText: 'Retirer un joueur' }).click(); await W(host, 300);
-  await host.locator('.modal .btn', { hasText: 'Chloé' }).click(); await W(host, 300);
-  await host.locator('.modal .btn', { hasText: 'Oui' }).click();
+  if (process.env.SHOTS) await host.screenshot({ path: 'out/menu-retirer.png' });
+  check(await host.locator('.modal .btn-retirer').count() === 3, 'menu du chef : « Retirer » à côté de chaque autre joueur');
+  await host.getByRole('button', { name: 'Retirer Chloé' }).click(); await W(host, 300);
+  await host.locator('.modal .btn', { hasText: 'Retirer' }).click();
   await W(host, 1500);
   check(await host.locator(`${PL} .pl-j`).count() === 3 && !/Chloé/.test(await tv.locator('.tv-bubbles').innerText()), 'le chef retire Chloé par le menu : elle quitte la pièce (téléphones et télé)');
   check(/retiré/.test(await chloe.locator('body').innerText()), 'Chloé : « L\'hôte t\'a retiré de la partie »');
   await bob.locator('.icon-btn[aria-label="Menu de la partie"]').click(); await W(bob, 300);
-  check(await bob.locator('.modal .btn', { hasText: 'Retirer un joueur' }).count() === 0, 'les autres joueurs n\'ont pas « Retirer un joueur »');
+  check(await bob.locator('.modal .btn-retirer').count() === 0, 'les autres joueurs n\'ont pas « Retirer »');
   await bob.locator('.modal .btn', { hasText: 'Fermer' }).click();
 
   const vraies = errors.filter((e) => !/PeerJS|Failed to load resource|ERR_|peerjs/i.test(e));

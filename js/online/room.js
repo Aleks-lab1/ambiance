@@ -158,7 +158,9 @@ const PATIENCE = {
   doute: 7000,      // joueur : l'hôte ne répond plus au « ping » depuis ce temps → une liaison de secours s'ouvre à côté, sans rien couper
   muet: 20000,      // joueur : toujours rien → liaison comptée comme perdue
   hote: 25000,      // hôte : joueur muet depuis ce temps → sa connexion est fermée (il peut revenir)
-  retour: 20000,    // hôte : temps laissé pour revenir avant « … s'est déconnecté »
+  retour: 20000,    // hôte : temps laissé pour revenir avant d'être compté parti
+  ailleurs: 45000,  // pareil, pour un joueur sorti de l'appli sans la fermer (il répond à un message, change de page…)
+  pause: 5000,      // joueur : l'hôte est sorti un instant → rien ne s'affiche avant ce délai
   bandeau: 3000,    // joueur : une coupure réparée plus vite que ça ne s'affiche pas
   attente: 6000,    // joueur : ce qu'il touche pendant une coupure part au retour de la liaison, si elle revient dans ce délai
 };
@@ -255,7 +257,7 @@ class Host {
     this.room = r;
     // Les joueurs qui étaient là ont un moment pour revenir avant d'être comptés comme partis.
     this.graceUntil = Date.now() + (CONFIG.rejoinGrace || 45000);
-    if (releve && ancien !== this.self) this.laterGone(ancien, saved.quitte ? 500 : PATIENCE.retour); // l'ancien hôte : comme tout joueur qui sort
+    if (releve && ancien !== this.self) this.laterGone(ancien, saved.quitte ? 500 : PATIENCE.ailleurs, saved.quitte); // l'ancien hôte : comme tout joueur qui sort
     const mod = r.game && onlineGame(r.game.type);
     this.resumedGame = false;
     if (mod && saved.game && saved.game.gs) {
@@ -479,6 +481,18 @@ class Host {
         return;
       }
       conn._n = typeof m.n === 'number' ? m.n : undefined;
+      // Retiré par le chef : son téléphone ne revient pas tout seul. Ensuite, il peut revenir avec le code.
+      const exclus = this.room.exclus;
+      if (!m.tv && exclus && pid in exclus) {
+        if (!exclus[pid] || Date.now() - exclus[pid] < 5000) {
+          exclus[pid] = exclus[pid] || Date.now();
+          conn._replaced = true;
+          this.safeSend(conn, { t: 'welcome', pid, name: cleanName(m.name), mandat: this.room.mandat }); // il n'écoute qu'après l'accueil
+          this.exclure(conn);
+          return;
+        }
+        delete exclus[pid];
+      }
       conn._suc = !!m.suc && !m.tv; // sait prendre la relève de l'hôte
       if (m.tv) { this.addTv(conn, pid); return; }
       let p = this.room.players.find((x) => x.pid === pid);
@@ -505,8 +519,7 @@ class Host {
         this.toastAll(`👋 ${p.name} a rejoint la partie`, pid);
         if (this.room.game && this.mod.onJoin) this.mod.onJoin(this.room, this.gs, pid, this.api);
       } else {
-        if (!p.on) this.toastAll(`🔌 ${p.name} est de retour`, pid);
-        p.on = true;
+        p.on = true; // sans message : son personnage se réveille
       }
       p.perso = nettoyerPerso(m.perso); // son personnage (js/perso.js) : seulement des valeurs connues
       if (this.leaving.has(pid)) { clearTimeout(this.leaving.get(pid)); this.leaving.delete(pid); }
@@ -549,17 +562,24 @@ class Host {
     this.conns.delete(pid);
     // Une connexion qui tombe revient souvent toute seule en quelques secondes (téléphone verrouillé un instant,
     // Wi-Fi qui change, hôte qui sort de veille) : le joueur n'est compté comme parti que s'il ne revient pas.
-    if (conn._left) this.markGone(pid);
-    else if (!this.leaving.has(pid)) this.laterGone(pid, Math.max(PATIENCE.retour, this.wokeUntil - Date.now()));
+    if (conn._left) this.markGone(pid, true);
+    else if (!this.leaving.has(pid)) this.laterGone(pid, Math.max(this.delaiRetour(pid, conn), this.wokeUntil - Date.now()));
   }
 
-  laterGone(pid, wait) {
+  /** Temps laissé pour revenir : plus long pour qui est juste allé sur une autre page (son dernier « ping » le disait). */
+  delaiRetour(pid, conn) {
+    const ms = conn._cache ? PATIENCE.ailleurs : PATIENCE.retour;
+    if (pid === this.room.host) this.delaiChef = ms;
+    return ms;
+  }
+
+  laterGone(pid, wait, expres = false) {
     clearTimeout(this.leaving.get(pid));
     const t = setTimeout(() => {
       this.napCheck(); // la page sort peut-être de veille : wake() a alors repoussé ce départ
       if (this.leaving.get(pid) !== t) return;
       this.leaving.delete(pid);
-      if (!this.dead && !this.conns.has(pid)) this.markGone(pid);
+      if (!this.dead && !this.conns.has(pid)) this.markGone(pid, expres);
     }, wait);
     this.leaving.set(pid, t);
   }
@@ -572,11 +592,12 @@ class Host {
     if (gap > 3000) this.wake(gap - 250);
   }
 
-  markGone(pid) {
+  /** expres : il a touché « Quitter ». Sinon (appli fermée, plus de réseau) : aucun message, son personnage s'endort. */
+  markGone(pid, expres = false) {
     const p = this.room.players.find((x) => x.pid === pid);
     if (!p || !p.on) return;
     p.on = false;
-    this.toastAll(`📴 ${p.name} s'est déconnecté`);
+    if (expres) this.toastAll(`👋 ${p.name} a quitté la partie`);
     if (this.room.game && this.mod && this.mod.onLeave) { try { this.mod.onLeave(this.room, this.gs, pid, this.api); } catch (e) { console.error(e); } }
     this.ensureLeader();
     this.broadcast();
@@ -647,7 +668,7 @@ class Host {
     if (this.tvHost && this.room.host) {
       if (this.conns.has(this.room.host)) this.leaderGone = 0;
       else if (!this.leaderGone) this.leaderGone = now;
-      else if (now - this.leaderGone > PATIENCE.retour) {
+      else if (now - this.leaderGone > (this.delaiChef || PATIENCE.retour)) {
         const next = this.room.players.find((x) => x.on && this.conns.has(x.pid));
         if (next) {
           this.room.host = next.pid; this.leaderGone = 0;
@@ -752,13 +773,21 @@ class Host {
         return;
       case 'kick':
         if (isHost && a.pid && a.pid !== pid && a.pid !== this.self) {
+          const p = this.room.players.find((x) => x.pid === a.pid);
+          if (!p) return;
           const c = this.conns.get(a.pid);
-          if (c) { c._replaced = true; this.safeSend(c, { t: 'bye', reason: 'L\'hôte t\'a retiré de la partie.' }); setTimeout(() => { try { c.close(); } catch { /* */ } }, 400); }
+          // Son téléphone peut encore frapper à la porte tout seul (page endormie, liaison de secours) : refusé (voir « hello »).
+          (this.room.exclus || (this.room.exclus = {}))[a.pid] = c ? Date.now() : 0;
+          if (c) { c._replaced = true; this.exclure(c); }
           this.conns.delete(a.pid);
-          this.room.players = this.room.players.filter((p) => p.pid !== a.pid);
+          clearTimeout(this.leaving.get(a.pid)); this.leaving.delete(a.pid);
           delete this.room.votes[a.pid];
           if (this.room.balade) delete this.room.balade[a.pid];
-          if (this.room.game && this.mod.onLeave) this.mod.onLeave(this.room, this.gs, a.pid, this.api);
+          // Pour le jeu, c'est un départ comme un autre ; il sort de la liste ensuite.
+          const etait = p.on;
+          p.on = false;
+          if (etait && this.room.game && this.mod.onLeave) { try { this.mod.onLeave(this.room, this.gs, a.pid, this.api); } catch (e) { console.error(e); } }
+          this.room.players = this.room.players.filter((x) => x.pid !== a.pid);
           this.broadcast();
         }
         return;
@@ -769,6 +798,12 @@ class Host {
         if (this.mod.action(this.room, this.gs, pid, a, this.api)) this.broadcast();
       } catch (e) { console.error(e); }
     }
+  }
+
+  /** Le chef l'a retiré : on le lui dit, puis on ferme. */
+  exclure(c) {
+    this.safeSend(c, { t: 'bye', reason: 'L\'hôte t\'a retiré de la partie.' });
+    setTimeout(() => { try { c.close(); } catch { /* */ } }, 400);
   }
 
   startGame(type, settings) {
@@ -1001,14 +1036,15 @@ class Client {
     // Retour dans l'appli (téléphone déverrouillé) ou retour du réseau : on vérifie tout de suite la connexion.
     this.onVis = () => {
       if (!this.welcomed) return;
-      if (document.visibilityState !== 'visible') { if (this.conn && this.conn.open) this.envoyerPing(this.conn); return; }
+      if (document.visibilityState !== 'visible') { if (!this.ferme && this.conn && this.conn.open) this.envoyerPing(this.conn); return; }
+      this.ferme = false;
       if (this.lostAt) this.lostAt = Date.now();
       this.reveil();
     };
     this.onOnline = () => { if (this.welcomed) this.check(); };
     this.finReseau = surChangementReseau(this.onOnline);
     // Page fermée : l'hôte voit la connexion se fermer tout de suite, au lieu d'attendre qu'elle soit muette.
-    this.onPageHide = () => { if (this.conn && this.conn.open) { try { this.conn.close(); } catch { /* */ } } };
+    this.onPageHide = () => { this.ferme = true; if (this.conn && this.conn.open) { try { this.conn.close(); } catch { /* */ } } };
     window.addEventListener('pagehide', this.onPageHide);
     document.addEventListener('visibilitychange', this.onVis);
     window.addEventListener('online', this.onOnline);
@@ -1534,7 +1570,7 @@ export function start(ctx) {
     ctx.setGuard(questionQuitter);
     lobbyPick = net.room.pick;
     net.broadcast();
-    toast(`👑 ${ancien ? ancien.name : 'L\'hôte'} est parti : c'est toi l'hôte maintenant. Garde l'appli ouverte !`, 5000);
+    toast('👑 C\'est toi l\'hôte maintenant : garde l\'appli ouverte !', 5000);
   }
 
   // Je reviens, mais un autre joueur est devenu l'hôte entre-temps : je rejoins la partie comme joueur.
@@ -1545,7 +1581,7 @@ export function start(ctx) {
     net = null;
     setHosting(null);
     destroyView(); lobby = null; fermerFiche(true);
-    toast('👋 La partie a continué sans toi : un autre joueur est devenu l\'hôte.', 4000);
+    toast('👑 La partie a continué : un autre joueur est devenu l\'hôte.', 4000);
     joinRoom(code, n);
   }
 
@@ -1588,17 +1624,20 @@ export function start(ctx) {
     status = s;
     if (s === 'away') hostAway = true; else if (s !== 'reconnecting') hostAway = false;
     const banner = root.querySelector('.conn-banner.live');
-    if (s !== 'reconnecting') { clearTimeout(bandeauT); bandeauT = 0; coupeA = 0; }
+    const coupe = s === 'reconnecting' || s === 'away';
+    if (!coupe) { clearTimeout(bandeauT); bandeauT = 0; coupeA = 0; }
     else if (!coupeA) coupeA = Date.now();
-    if (s === 'reconnecting' && !hostAway && !banner && Date.now() - coupeA < PATIENCE.bandeau) {
-      // Coupure courte (la plupart sont réparées en 1 ou 2 s) : rien ne s'affiche tant qu'elle ne dure pas.
-      if (!bandeauT) bandeauT = setTimeout(() => { bandeauT = 0; if (net && status === 'reconnecting') onStatus('reconnecting'); }, PATIENCE.bandeau + 50);
+    const patience = hostAway ? PATIENCE.pause : PATIENCE.bandeau;
+    if (coupe && !banner && Date.now() - coupeA < patience) {
+      // Coupure courte, hôte sorti un instant : rien ne s'affiche tant que ça ne dure pas.
+      clearTimeout(bandeauT);
+      bandeauT = setTimeout(() => { bandeauT = 0; if (net && (status === 'reconnecting' || status === 'away')) onStatus(status); }, patience - (Date.now() - coupeA) + 50);
       return;
     }
     if (s === 'reconnecting' || s === 'away') {
       const hostName = room && room.players.find((p) => p.pid === room.host)?.name;
       const text = hostAway
-        ? `⏸️ ${hostName || 'L\'hôte'} a quitté l'appli un instant… ${room && room.suite ? 'La partie reprend dans quelques secondes.' : 'La partie reprendra à son retour.'}`
+        ? (room && room.suite ? '⏳ Petite pause… la partie reprend dans quelques secondes.' : `⏳ On attend ${hostName || 'l\'hôte'}… la partie reprendra toute seule.`)
         : '📶 Connexion à l\'hôte perdue… on réessaie. La partie reprendra toute seule.';
       if (banner) setText(banner, text);
       else if (room && (tvMode || tvHostMode)) root.prepend(h('div', { class: 'conn-banner live' }, text));
@@ -2153,9 +2192,12 @@ export function start(ctx) {
     if (!calm()) lobby.vues.slice(0, 12).forEach((t, i) => t.vit.parentNode.animate([{ translate: '0 46px', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 360, delay: i * 24, easing: 'cubic-bezier(.2,1.15,.35,1)', fill: 'backwards' }));
   }
   /** Les cartes sont tenues comme une main de cartes : plus elles s'éloignent du milieu, plus elles penchent et descendent. */
-  function eventail() {
+  function eventail(e) {
     if (!lobby || !lobby.cartes.isConnected) return;
     const l = lobby.cartes, W = l.clientWidth, x0 = l.scrollLeft;
+    // Défilement d'un seul pixel : l'inclinaison déplace le point d'arrêt des cartes, qui déplaçait l'inclinaison… elles tremblaient sans fin.
+    if (e && Math.abs(x0 - lobby.xPose) < 2) return;
+    lobby.xPose = x0;
     const poses = lobby.vues.map((t) => { if (salTout || !W) return ''; const d = (t.el.offsetLeft + t.el.offsetWidth / 2 - x0) / W * 2 - 1; return Math.abs(d) > 1.6 ? null : `translateY(${(d * d * 13).toFixed(1)}px) rotate(${(d * 4).toFixed(2)}deg)`; });
     lobby.vues.forEach((t, i) => { const p = poses[i]; if (p !== null && p !== t.pose) { t.pose = p; t.el.style.transform = p; } });
   }
@@ -2426,7 +2468,8 @@ export function start(ctx) {
   async function roomMenu() {
     const actions = [];
     if (isLeader() && room && room.game) actions.push({ label: '🎮 Retour au salon', value: 'lobby' });
-    if (isLeader() && room && room.players.some((p) => p.pid !== me.pid)) actions.push({ label: '👋 Retirer un joueur', value: 'kick' });
+    let fermer = null; // le chef retire un joueur d'ici, à tout moment (salon ou partie)
+    const retirer = (p) => (isLeader() && p.pid !== me.pid ? h('button', { class: 'btn btn-soft btn-retirer', 'aria-label': `Retirer ${p.name}`, onclick: () => fermer({ retirer: p }) }, 'Retirer') : null);
     actions.push({ label: '🚪 Quitter', value: 'leave', cls: 'btn-bad' });
     const share = room ? location.origin + location.pathname + location.search + '#/join/' + room.code : '';
     const v = await modal({
@@ -2434,20 +2477,14 @@ export function start(ctx) {
       content: h('div', { class: 'col' },
         h('p', { class: 'muted small' }, 'Pour inviter : code ', h('b', null, room ? room.code : ''), ' ou lien :'),
         h('input', { class: 'input', value: share, readonly: true, onclick: (e) => e.target.select() }),
-        room ? h('div', { class: 'scoreboard' }, room.players.map((p) => h('div', { class: 'score-row' }, h('span', { class: 'n' }, (p.on ? '🟢 ' : '⚪ ') + p.name), h('span', { class: 's' }, String(p.score))))) : null,
+        room ? h('div', { class: 'scoreboard' }, room.players.map((p) => h('div', { class: 'score-row' }, h('span', { class: 'n' }, (p.on ? '🟢 ' : '⚪ ') + p.name), h('span', { class: 's' }, String(p.score)), retirer(p)))) : null,
         texteConnexion()),
+      onOpen: (c) => { fermer = c; },
       actions: [...actions, { label: 'Fermer', value: null }],
     });
     if (v === 'lobby') send({ type: 'lobby:end' });
     if (v === 'leave') leave();
-    if (v === 'kick') { // le chef : qui retirer ?
-      const pid = await modal({
-        title: 'Retirer qui ?', content: h('p', { class: 'muted small' }, 'Il sortira du salon (il pourra revenir avec le code).'),
-        actions: [...room.players.filter((p) => p.pid !== me.pid).map((p) => ({ label: p.name, value: p.pid })), { label: 'Annuler', value: null }],
-      });
-      const p = pid && room && room.players.find((x) => x.pid === pid);
-      if (p && await confirmBox(`Retirer ${p.name} de la partie ?`)) send({ type: 'kick', pid: p.pid });
-    }
+    if (v && v.retirer && await confirmBox(`Retirer ${v.retirer.name} de la partie ?`, { ok: 'Retirer' })) send({ type: 'kick', pid: v.retirer.pid });
   }
 
   /** Ce que l'hôte lit avant de quitter. */

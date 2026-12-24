@@ -194,7 +194,7 @@ function vedette() {
 /** Ce qui s'est passé pendant le tour. */
 function bilan(sm, nameOf) {
   const n = Object.keys(sm.found);
-  if (sm.reason === 'left') return 'Le dessinateur est parti…';
+  if (sm.reason === 'left') return 'Le dessinateur n\'est pas là…';
   return !n.length ? 'Personne n\'a trouvé !' : n.length === 1 ? `${nameOf(n[0]) === 'Toi' ? 'Tu as' : nameOf(n[0]) + ' a'} trouvé !` : `${n.length} joueurs ont trouvé !`;
 }
 
@@ -283,7 +283,7 @@ export default {
     const now = Date.now();
     if (s.phase === 'choose') {
       const d = player(room, s.drawer);
-      if (!d || !d.on) { pushMsg(s, { kind: 'sys', text: 'Le dessinateur est parti, on passe au suivant.' }); nextTurn(room, s, api); return true; }
+      if (!d || !d.on) { pushMsg(s, { kind: 'sys', text: 'Le dessinateur n\'est pas là, on passe au suivant.' }); nextTurn(room, s, api); return true; }
       if (now >= s.deadline) { startDraw(room, s, pick(s.choices)); return true; }
     } else if (s.phase === 'draw') {
       const d = player(room, s.drawer);

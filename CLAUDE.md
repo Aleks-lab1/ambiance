@@ -273,7 +273,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 - **Le chef** (`room.host`) : le jeu dont il ouvre la fiche devient le jeu choisi (`lobby:pick`) ; il le lance par la fiche ou la **barre du
   bas** (`.lobby-bar` : image, nom, ⚙️, « Lancer » ; seul ou s'il manque du monde : « Inviter »). **Les autres votent** dans la fiche
   (`lobby:vote`) : `room.votes` { pid: jeu }, pastilles avec l'initiale sur les cartes (`.sal-votes` > `.sal-av`, `pastille`), votes effacés au
-  lancement ; leur barre dit leur vote et le choix du chef (`.pick-info`). **Retirer un joueur** : menu ⋯ du chef (`roomMenu`).
+  lancement ; leur barre dit leur vote et le choix du chef (`.pick-info`). **Retirer un joueur** : voir « Partir, s'absenter, être retiré ».
 - **Règle d'or** : cartes, puces, barre et bulles sont gardées d'un `update` à l'autre ; `updatePicker` ne refait que ce qui a changé
   (`enviesCle`, `barCle`, `paintTile`, `paintVotes`).
 - **Sur la télé** (`renderLobby` de `tv.js`, même jour, demande de l'utilisateur) : même monde (`.tv.salon`, jaune, ou menthe pour un salon créé par
@@ -1820,7 +1820,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   Le dictionnaire peut être encore en chargement juste après la reprise : protéger chaque `dico.…` (`if (!dico)`).
   `online/reprise-jeux.test.cjs` recharge chacun des 60 jeux et compare la vue de chaque joueur.
 - Côté joueur : attente de l'hôte jusqu'à `CONFIG.hostWait` (15 min) ; après 2 échecs en direct, il passe au relais (un hôte
-  qui reprend n'a parfois que le relais). L'hôte prévient en partant (`{ t: 'away', gone }` → « Alice a quitté l'appli un instant… »).
+  qui reprend n'a parfois que le relais). L'hôte prévient en partant (`{ t: 'away', gone }` → « On attend Alice… » ou « Petite pause… », après 5 s seulement).
 - Place du joueur (`seat` : code + pid) : il revient avec le même identifiant (bandeau « Revenir dans la partie »). L'hôte rend
   aussi sa place à un nouveau venu qui porte **le même prénom qu'un joueur déconnecté** (autre navigateur) : `welcome` contient
   alors l'ancien pid et le joueur l'adopte.
@@ -2000,8 +2000,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   - `napCheck()` (appelé par `tick`, `heartbeat` et les départs différés) repère un trou de plus de 3 s → **`wake(gap)`** :
     chacun a un nouveau délai (`_seen`, 45 s de grâce), **les minuteurs du jeu sont décalés de la durée de l'absence**
     (`shiftTimes`, comme une pause), les liaisons sont vérifiées (`recheck`) et l'écran renvoyé à tous.
-  - **Départ différé** : une connexion qui tombe ne compte le joueur comme parti (« 📴 … s'est déconnecté », `onLeave`) qu'au
-    bout de 20 s (`PATIENCE.retour` ; 45 s après un réveil) sans retour : `laterGone` / `markGone`. Un joueur qui quitte exprès envoie `{ t: 'leave' }`
+  - **Départ différé** : une connexion qui tombe ne compte le joueur comme parti (`onLeave`, sans message) qu'au
+    bout de 20 s (`PATIENCE.retour` ; 45 s s'il est seulement sorti de l'appli, `PATIENCE.ailleurs`, ou après un réveil) sans retour : `laterGone` / `markGone`. Un joueur qui quitte exprès envoie `{ t: 'leave' }`
     (compté parti tout de suite). Même prénom qu'un joueur sans connexion = c'est lui (pas de « Bob 2 »).
   - Côté joueur : pendant que l'hôte a prévenu de son absence (`hostAway`), on **garde la connexion** (75 s de silence au plus)
     au lieu d'en rouvrir ; au retour dans l'appli ou du réseau, `check()` envoie un ping (et `probe()` du relais) : voir « Coupures réparées sans rien afficher ».
@@ -2020,10 +2020,20 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   - Nouvel essai **tout de suite** (avant : 1 s) ; `lost()` garde une liaison de secours déjà en route ; bandeau « Connexion perdue » seulement si
     la coupure dure **3 s** ; ce qui est touché pendant ce temps est gardé (`file`, 6 s au plus) et part au retour (avant : perdu).
   - Changement de réseau (`navigator.connection`, `surChangementReseau`) = vérification immédiate, hôte et joueur (pas sur iPhone).
-- Côté hôte : joueur muet fermé après 25 s (avant 16), puis 20 s pour revenir (avant 12) avant « s'est déconnecté ». Page fermée par le joueur
+- Côté hôte : joueur muet fermé après 25 s (avant 16), puis 20 s pour revenir (avant 12) avant d'être compté parti. Page fermée par le joueur
   (`pagehide`) : la connexion est fermée tout de suite.
 - L'hôte quitte l'appli : voir « Relève de l'hôte ». Pas essayé sur de vrais téléphones.
 - Test : `relay/coupures.test.cjs` (veille, serveur coupé, liaison muette par le relais et en direct, vraie panne : `broker.panne(nom, oui)`).
+
+## Partir, s'absenter, être retiré (24 décembre 2026, `room.js`)
+- Demande de l'utilisateur : « je ne veux pas de message comme quoi quelqu'un a quitté le jeu alors qu'il a juste changé de page ». **Un départ ne s'affiche que
+  si la personne a touché « Quitter »** (« 👋 Bob a quitté la partie » : `markGone(pid, true)`). Appli fermée, page changée, réseau perdu : aucun message,
+  ni au départ ni au retour, le personnage dort. Ne pas remettre « s'est déconnecté » / « est de retour », ni « est parti » dans un jeu (« n'est pas là »).
+- Hôte sorti un instant : rien avant 5 s (`PATIENCE.pause`), puis « Petite pause… » (relève en route) ou « On attend Alice… » (télé, personne pour la relève).
+- **Retirer un joueur** (« quand il le veut ») : bouton « Retirer » à côté de chaque nom dans le menu ⋯ du chef, salon ou partie (`roomMenu`, action `kick`). Le jeu
+  reçoit `onLeave` pendant que le joueur est encore dans la liste (`on: false`), puis il en sort. `room.exclus` : son téléphone, même endormi à ce moment-là, est
+  refusé quand il revient tout seul ; ensuite il peut rentrer avec le code.
+- Tests : `relay/pause-retirer.test.cjs`, `online/retirer.test.cjs` (chaque jeu, page `#/bots`), `relay/endurance.test.cjs` (pannes au hasard, `SEED=n`).
 
 ## Relève de l'hôte (23 décembre 2026, `room.js`, `relay.js`)
 - Demande de l'utilisateur : le jeu continue si l'hôte sort de l'appli, et un autre joueur au hasard prend sa place s'il la ferme. Un téléphone endort

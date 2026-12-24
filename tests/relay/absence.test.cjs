@@ -1,7 +1,7 @@
 // L'hôte quitte l'appli un moment en pleine partie (comme sur un iPhone : la page « dort », plus aucun minuteur
 // ne tourne, et ses connexions au relais sont coupées). Par le faux relais (PeerJS bloqué), en https :
-//  1. Quiz en cours à 3 ; l'hôte passe en arrière-plan 25 s : les joueurs voient « Alice a quitté l'appli un
-//     instant… », personne n'est mis dehors.
+//  1. Quiz en cours à 3 ; l'hôte passe en arrière-plan 25 s : « On attend Alice… » chez les joueurs (rien avant 5 s),
+//     personne n'est mis dehors.
 //  2. Il revient : en quelques secondes tout repart, sans aucun « s'est déconnecté », les 3 joueurs toujours là,
 //     même question, et le minuteur de la question a été mis en pause pendant l'absence.
 //  3. Un joueur qui revient après une coupure courte ne déclenche pas non plus « s'est déconnecté ».
@@ -63,14 +63,14 @@ run(async () => {
 
   // ---- 1. L'hôte part 25 s : sa page dort, ses connexions au relais sont coupées ----
   await setVis(host, 'hidden');
-  check(await until(bob, async () => /Alice a quitté l'appli un instant/.test(await txt(bob)), 8000), 'Bob : « Alice a quitté l\'appli un instant… »');
+  check(await until(bob, async () => /On attend Alice/.test(await txt(bob)), 8000), 'Bob : « On attend Alice… »');
   const killed = broker.kill(/\/h$/);
   check(killed >= 1, `les connexions de l'hôte au relais sont coupées (${killed})`);
   const sleepMs = 25000;
   const t0 = Date.now();
   await host.evaluate((ms) => { const end = Date.now() + ms; while (Date.now() < end) { /* la page dort */ } }, sleepMs);
   check(Date.now() - t0 >= sleepMs - 500, `la page de l'hôte a dormi ${Math.round((Date.now() - t0) / 1000)} s`);
-  check(!/Partie terminée/.test(await txt(bob)) && /Alice a quitté l'appli/.test(await txt(bob)), 'pendant ce temps, Bob attend (toujours dans la partie)');
+  check(!/Partie terminée/.test(await txt(bob)) && /On attend Alice/.test(await txt(bob)), 'pendant ce temps, Bob attend (toujours dans la partie)');
 
   // ---- 2. Il revient ----
   await setVis(host, 'visible');
@@ -83,7 +83,8 @@ run(async () => {
   const s1 = await save(host);
   check(s1 && s1.on === 3, 'les 3 joueurs sont toujours dans la partie', s1);
   check(s1 && s1.i === 0 && s1.phase === 'q', 'toujours la même question (le minuteur ne l\'a pas fait passer pendant l\'absence)', s1);
-  check(s1 && s0 && s1.left > s0.left - 8000, `minuteur en pause pendant l'absence (${Math.round(s0.left / 1000)} s → ${Math.round(s1.left / 1000)} s restantes)`, { avant: s0.left, apres: s1.left });
+  check(s1 && s0 && s1.left > s0.left - 13000, // dont 5 s éveillée, avant que « On attend Alice » s'affiche
+     `minuteur en pause pendant l'absence (${Math.round(s0.left / 1000)} s → ${Math.round(s1.left / 1000)} s restantes)`, { avant: s0.left, apres: s1.left });
   check((await bob.locator('.qcard').innerText()) === q0, 'Bob voit toujours la même question');
   const all = [...await toasts(host), ...await toasts(bob), ...await toasts(chloe)];
   const gone = all.filter((t) => /déconnecté|est de retour/.test(t));

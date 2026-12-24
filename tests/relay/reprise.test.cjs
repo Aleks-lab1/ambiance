@@ -59,7 +59,7 @@ run(async () => {
   // ---- L'hôte passe un instant dans une autre appli : les joueurs sont prévenus, puis tout repart ----
   const setVis = (p, v) => p.evaluate((v) => { Object.defineProperty(document, 'visibilityState', { value: v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, v);
   await setVis(host, 'hidden');
-  check(await waitText(bob, /Alice a quitté l'appli un instant/, 8000), 'l\'hôte sort de l\'appli : « Alice a quitté l\'appli un instant… » chez Bob');
+  check(await waitText(bob, /On attend Alice/, 8000), 'l\'hôte sort de l\'appli : « On attend Alice… » chez Bob');
   await setVis(host, 'visible');
   await W(bob, 1500);
   check(!(await bob.locator('.conn-banner.live').count()), 'l\'hôte revient : le message disparaît');
@@ -83,7 +83,7 @@ run(async () => {
   // ---- 2. L'hôte ferme l'appli ----
   const hctx = host.context();
   await host.close();
-  check(await waitText(bob, /Alice a quitté l'appli|Connexion à l'hôte perdue/, 35000), 'Bob est prévenu que l\'hôte est parti (et attend)');
+  check(await waitText(bob, /On attend Alice|Connexion à l'hôte perdue/, 35000), 'Bob est prévenu que l\'hôte est parti (et attend)');
   check(!/Partie terminée/.test(await bob.locator('body').innerText()), 'la partie n\'est pas fermée chez Bob');
   await W(bob, 6000); // l'hôte reste absent un moment : son minuteur ne doit pas en pâtir
 

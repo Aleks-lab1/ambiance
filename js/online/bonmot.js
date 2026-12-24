@@ -658,7 +658,7 @@ function createUI(g, { tv = false } = {}) {
 
   function lastText(L) {
     if (!L) return null;
-    if (L.kind === 'left') return h('div', { class: 'sub' }, `👋 ${g.nameOf(L.pid)} est parti(e), on passe au suivant.`);
+    if (L.kind === 'left') return h('div', { class: 'sub' }, `${g.nameOf(L.pid)} n'est pas là, on passe au suivant.`);
     if (L.kind !== 'fail') return null;
     const who = L.pid === g.me && !tv && !g.hotseat ? null : g.nameOf(L.pid);
     const drink = v.solo ? '' : L.dead ? ` et ${who ? 'prend' : 'prends'} ${sip(2)}` : ` et ${who ? 'prend' : 'prends'} ${sip(1)}`;
