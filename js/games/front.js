@@ -58,8 +58,8 @@ export function start(ctx) {
     const fit = () => {
       const p = portrait();
       Object.assign(center.style, p
-        ? { inset: 'auto', left: '50%', top: '50%', width: window.innerHeight + 'px', height: window.innerWidth + 'px', transform: 'translate(-50%, -50%) rotate(90deg)' }
-        : { inset: '0', left: '', top: '', width: '', height: '', transform: '' });
+        ? { right: 'auto', bottom: 'auto', left: '50%', top: '50%', width: window.innerHeight + 'px', height: window.innerWidth + 'px', transform: 'translate(-50%, -50%) rotate(90deg)' }
+        : { right: '', bottom: '', left: '', top: '', width: '', height: '', transform: '' });
     };
     fit();
     window.addEventListener('resize', fit);

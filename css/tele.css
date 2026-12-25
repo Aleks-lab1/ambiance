@@ -495,7 +495,7 @@ body.tv-mode #toasts { top: auto; bottom: 24px; font-size: clamp(15px, 1.2vw, 26
 .fp-goal.next { opacity: 1; transform: scale(1.18); animation: pulse .8s ease-in-out infinite alternate; }
 .fp-goal.done { opacity: 1; }
 .fp-goal.done b { visibility: hidden; }
-.fp-goal.done::after { content: '✓'; position: absolute; inset: 0; display: grid; place-items: center; font-weight: 900; font-size: 26px; text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
+.fp-goal.done::after { content: '✓'; position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: grid; place-items: center; font-weight: 900; font-size: 26px; text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
 .fp-next { margin: 0; text-align: center; font-weight: 800; font-size: 16px; }
 .fp-msg { padding: 10px 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); font-weight: 800; text-align: center; box-shadow: var(--shadow); }
 .fp-msg.good { background: #e7f8ee; color: #137a43; border-color: #bfe8cf; }
@@ -526,7 +526,7 @@ body.tv-mode #toasts { top: auto; bottom: 24px; font-size: clamp(15px, 1.2vw, 26
 @keyframes fp-cool { from { height: 100%; } to { height: 0; } }
 /* Télé */
 .foule-tv { position: relative; flex: 1; min-height: 0; border-radius: 1.2em; overflow: hidden; background: #c4e4a6; box-shadow: var(--shadow); }
-.foule-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.foule-cv { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; display: block; }
 .foule-hud { position: absolute; top: .7em; left: .8em; right: .8em; display: flex; gap: .6em; align-items: center; pointer-events: none; }
 .fh-pill { background: rgba(255, 255, 255, .92); color: #2b1f45; border-radius: 999px; padding: .3em .9em; font-weight: 900; box-shadow: 0 .15em .5em rgba(40, 20, 80, .15); }
 .fh-time { margin-left: auto; font-variant-numeric: tabular-nums; }
@@ -614,7 +614,7 @@ button.rdx-carte:active { transform: scale(.96); }
    Tailles en cqh / cqw de .mt (repère : tout l'écran). */
 html.manette-on, html.manette-on body { overflow: hidden; overscroll-behavior: none; }
 .mt { --mt-ink: #1b2647; --mt-c: #86b030; --mt-k: 0; --mt-eq: #ef4b4b;
-  position: fixed; inset: 0; z-index: 40; container-type: size; overflow: hidden; color: #fff;
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 40; container-type: size; overflow: hidden; color: #fff;
   font-family: 'Fredoka', var(--font, ui-rounded, system-ui, sans-serif); font-weight: 700;
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; -webkit-tap-highlight-color: transparent;
   background:
@@ -643,7 +643,7 @@ html.manette-on, html.manette-on body { overflow: hidden; overscroll-behavior: n
   background: radial-gradient(circle at 36% 28%, color-mix(in srgb, var(--mt-c) 40%, #fff), var(--mt-c) 58%, color-mix(in srgb, var(--mt-c) 76%, #000));
   border: 4px solid var(--mt-ink); box-shadow: 0 calc(var(--d) * .055) 0 var(--mt-ink), 0 calc(var(--d) * .09) calc(var(--d) * .1) rgba(10, 30, 70, .32);
   transform: translateY(calc(var(--d) * -.025)); transition: transform .05s ease-out, box-shadow .05s ease-out, filter .2s, opacity .2s; }
-.mt-bouton::before { content: ''; position: absolute; inset: calc(var(--d) * -.085); border-radius: 50%;
+.mt-bouton::before { content: ''; position: absolute; top: calc(var(--d) * -.085); right: calc(var(--d) * -.085); bottom: calc(var(--d) * -.085); left: calc(var(--d) * -.085); border-radius: 50%;
   background: conic-gradient(#ff3d2e calc(var(--mt-k) * 360deg), rgba(255, 255, 255, .3) 0);
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - var(--d) * .05), #000 calc(100% - var(--d) * .05 + 1px));
   mask: radial-gradient(farthest-side, transparent calc(100% - var(--d) * .05), #000 calc(100% - var(--d) * .05 + 1px)); }
@@ -695,7 +695,7 @@ html.manette-on, html.manette-on body { overflow: hidden; overscroll-behavior: n
 @keyframes mt-pop { from { scale: .5; opacity: 0; } to { scale: 1; opacity: 1; } }
 .mt-msg.num { font-size: clamp(40px, 16cqh, 80px); }
 /* Fond donné par le jeu (La course des radeaux en ligne : la course dessinée derrière les commandes) */
-.mt-fond { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.mt-fond { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 /* La course des radeaux en ligne (sans télé) : commandes un peu plus petites, pour bien voir son radeau au milieu */
 .mt.rdx-en-ligne .mt-base { width: clamp(92px, min(40cqh, 21cqw), 180px); }
 .mt.rdx-en-ligne .mt-bouton { --d: clamp(96px, min(44cqh, 23cqw), 200px); right: 6%; bottom: 9%; }
@@ -703,7 +703,7 @@ html.manette-on, html.manette-on body { overflow: hidden; overscroll-behavior: n
 /* À la verticale : « Tourne ton téléphone » couvre tout */
 .mt-tourne { display: none; }
 @media (orientation: portrait) {
-  .mt-tourne { position: absolute; z-index: 5; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px;
+  .mt-tourne { position: absolute; z-index: 5; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px;
     text-align: center; background: inherit; font-size: clamp(24px, 7.5vw, 34px); }
   .mt-tourne small { max-width: 18em; font-size: 16px; font-weight: 600; opacity: .95; }
   .mt-tourne-ic { display: grid; place-items: center; width: 2.6em; aspect-ratio: 1; border-radius: 50%; background: rgba(255, 255, 255, .92); color: var(--mt-ink);
@@ -725,7 +725,7 @@ html.manette-on, html.manette-on body { overflow: hidden; overscroll-behavior: n
 .rdx-tv-root { display: flex; flex-direction: column; min-height: 0; }
 .rdx-tv { position: relative; flex: 1; min-height: 0; border-radius: 1.2em; overflow: hidden; background: #f88a3f; box-shadow: var(--shadow); }
 html.lite .rdx-tv { border-radius: 0; } /* vieille télé : couper des coins ronds à chaque image coûte un écran entier de plus */
-.rdx-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.rdx-cv { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; display: block; }
 .rdx-tv .foule-hud { top: auto; bottom: 1.6em; justify-content: center; }
 .rdx-tv .fh-time { margin-left: 0; }
 .rdx-tv-eq { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6em; text-align: center; }
@@ -757,7 +757,7 @@ html.lite .rdx-tv { border-radius: 0; } /* vieille télé : couper des coins ron
 .cq-tv { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(12em, 16em); gap: 1em; }
 .cq-tv.hidden { display: none; }
 .cq-tv-jeu { position: relative; min-height: 0; border-radius: 1.2em; overflow: hidden; box-shadow: var(--shadow); }
-.cq-tv-carte { position: absolute; inset: 0; }
+.cq-tv-carte { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
 .cq-tv-cote { display: flex; flex-direction: column; gap: .6em; min-height: 0; background: var(--card); border: 1px solid var(--line); border-radius: 1.2em;
   padding: .9em; box-shadow: var(--shadow); overflow: hidden; }
 .cq-tv-cote h2 { margin: 0; font-size: 1.3em; }
@@ -775,13 +775,13 @@ html.lite .rdx-tv { border-radius: 0; } /* vieille télé : couper des coins ron
 .tv-main:has(.sl-tv-root) { grid-template-columns: minmax(0, 1fr); }
 .tv-main:has(.sl-tv-root) .tv-side { display: none; }
 .sl-tv-root { display: flex; flex-direction: column; min-height: 0; }
-.sl-tv-carte { position: absolute; inset: 0; }
+.sl-tv-carte { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
 
 /* ---------- Diep.io à la télé : split-screen 1-4 joueurs ou vue globale 5+, classement à droite ---------- */
 .tv-main:has(.dp-tv-root) { grid-template-columns: minmax(0, 1fr); }
 .tv-main:has(.dp-tv-root) .tv-side { display: none; }
 .dp-tv-root { display: flex; flex-direction: column; min-height: 0; }
-.dp-tv-carte { position: absolute; inset: 0; }
+.dp-tv-carte { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
 
 
 
@@ -818,7 +818,7 @@ html.lite .aide-debut { animation: none; transition: none; }
 html.lite .mort-carte.entre { animation: none; }
 
 /* Alerte de danger de Slither.io et de La conquête (js/online/alerte.js) : bord rouge + flèche vers la menace hors écran */
-.al-bord { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; transition: opacity .25s; box-shadow: inset 0 0 6cqh 1.2cqh rgba(235, 40, 40, .55); }
+.al-bord { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 2; pointer-events: none; opacity: 0; transition: opacity .25s; box-shadow: inset 0 0 6cqh 1.2cqh rgba(235, 40, 40, .55); }
 .al-bord.n1 { opacity: .5; }
 .al-bord.n2 { opacity: 1; box-shadow: inset 0 0 9cqh 2.4cqh rgba(235, 40, 40, .8); animation: al-pouls .5s ease-in-out infinite alternate; }
 .al-fleche { position: absolute; left: 50%; top: 50%; width: 0; height: 0; margin: -16px 0 0 -14px; border-style: solid; border-width: 16px 0 16px 28px; border-color: transparent transparent transparent #e92b2b;
@@ -848,7 +848,7 @@ html.lite .al-bord.n2 { animation: none; }
 .qr-j b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.05em; line-height: 1.2; }
 .qr-tete { position: relative; width: 2.7em; height: 2.7em; border-radius: 50%; overflow: hidden; background: #efe9fb; }
 .qr-tete .perso { display: block; width: 100%; height: 100%; }
-.qr-fantome { position: absolute; inset: 0; display: none; place-items: center; font-size: 1.8em; color: #6b5d99; }
+.qr-fantome { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: none; place-items: center; font-size: 1.8em; color: #6b5d99; }
 .qr-vies { font-size: .8em; line-height: 1; color: #e0283f; }
 .qr-vies:empty, .qr-mises:empty { display: none; }
 .qr-mises { position: absolute; top: -.45em; right: -.35em; padding: .15em .5em; border-radius: 99px; background: #26114f; color: #fff; font-size: .85em; font-weight: 800; }

@@ -42,7 +42,7 @@ body {
 }
 /* Fond coloré fixe sur tout l'écran (background-attachment: fixed ne marche pas sur iPhone). */
 body::before {
-  content: ''; position: fixed; inset: 0; z-index: -2; pointer-events: none;
+  content: ''; position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: -2; pointer-events: none;
   background: var(--page-bg,
     radial-gradient(120vmax 80vmax at 0% 0%, rgba(124, 92, 255, .9), transparent 60%),
     radial-gradient(110vmax 80vmax at 100% 10%, rgba(255, 77, 141, .75), transparent 55%),
@@ -53,12 +53,12 @@ body::before {
 /* ---------- Thèmes ---------- */
 html[data-anim="shift"] body::before { background-size: 400% 400%; animation: bgshift 22s ease-in-out infinite alternate; }
 html[data-anim="hue"] body::before { animation: bghue 14s linear infinite; }
-html[data-anim="pulse"] body::before { inset: -20%; animation: bglava 16s ease-in-out infinite alternate; }
+html[data-anim="pulse"] body::before { top: -20%; right: -20%; bottom: -20%; left: -20%; animation: bglava 16s ease-in-out infinite alternate; }
 @keyframes bgshift { 0% { background-position: 0% 0%; } 50% { background-position: 100% 60%; } 100% { background-position: 30% 100%; } }
 @keyframes bghue { to { filter: hue-rotate(360deg); } }
 @keyframes bglava { 0% { transform: translate(0, 0) rotate(0) scale(1); } 50% { transform: translate(6%, -5%) rotate(8deg) scale(1.1); } 100% { transform: translate(-6%, 6%) rotate(-6deg) scale(1.05); } }
 
-#theme-fx { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+#theme-fx { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: -1; pointer-events: none; overflow: hidden; }
 #theme-fx span { position: absolute; left: var(--x); top: 0; font-size: var(--s); line-height: 1; opacity: var(--o); white-space: pre; will-change: transform; }
 .fx-fall span { animation: fxfall var(--d) linear var(--delay) infinite; }
 .fx-rise span { animation: fxrise var(--d) linear var(--delay) infinite; }
@@ -216,7 +216,7 @@ details.panel[open] summary { margin-bottom: 10px; }
     linear-gradient(150deg, var(--g1), var(--g2));
 }
 .tile::before {
-  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+  content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: -1; pointer-events: none; border-radius: inherit;
   background: radial-gradient(rgba(255, 255, 255, .16) 1.1px, transparent 1.6px) 0 0 / 11px 11px;
   -webkit-mask-image: linear-gradient(115deg, transparent 25%, #000 75%); mask-image: linear-gradient(115deg, transparent 25%, #000 75%);
   box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .2);
@@ -228,11 +228,11 @@ details.panel[open] summary { margin-bottom: 10px; }
 }
 .tile { display: block; width: 100%; border-radius: 20px; box-shadow: 0 4px 12px rgba(30, 10, 80, .16); }
 .tile:active { transform: scale(.97); }
-.tile-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; transition: transform .3s ease; }
+.tile-art { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; transition: transform .3s ease; }
 @media (hover: hover) { .tile:hover .tile-art { transform: scale(1.05); } }
 .tile-emo { position: absolute; left: 68%; top: 44%; transform: translate(-50%, -50%); font-size: 52px; line-height: 1; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .25)); }
 /* Voile sombre en bas : le nom reste lisible sur toutes les couleurs. */
-.tile::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 55%, rgba(20, 5, 40, .32)); pointer-events: none; }
+.tile::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: linear-gradient(180deg, transparent 55%, rgba(20, 5, 40, .32)); pointer-events: none; }
 .tile .name {
   position: absolute; left: 12px; right: 12px; bottom: 10px; z-index: 1;
   font-weight: 900; font-size: clamp(14px, 4.1vw, 17px); line-height: 1.12; letter-spacing: -.01em;
@@ -251,7 +251,7 @@ details.panel[open] summary { margin-bottom: 10px; }
 html.nv-actif:has(.nv), html.nv-actif:has(.nv) body { overflow: hidden; overscroll-behavior: none; }
 .nv {
   --encre: #26114f; --gauche: env(safe-area-inset-left, 0px);
-  position: fixed; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none;
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; user-select: none; -webkit-user-select: none;
   font-family: 'Fredoka', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif; font-weight: 600; line-height: 1.4;
 }
 .nv button, .nv input { font: inherit; }
@@ -281,7 +281,7 @@ html.nv-actif:has(.nv), html.nv-actif:has(.nv) body { overflow: hidden; overscro
 
 /* Les trois feuilles */
 .nv-feuille { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: var(--c); color: var(--encre); border-radius: 34px 34px 0 0; will-change: transform; overflow: hidden; contain: layout paint style; }
-.nv-feuille::before { content: ''; position: absolute; inset: 0 0 auto; height: 34px; border-radius: inherit; box-shadow: inset 0 5px 0 rgba(255, 255, 255, .35); opacity: var(--lu, 1); pointer-events: none; }
+.nv-feuille::before { content: ''; position: absolute; top: 0; right: 0; bottom: auto; left: 0; height: 34px; border-radius: inherit; box-shadow: inset 0 5px 0 rgba(255, 255, 255, .35); opacity: var(--lu, 1); pointer-events: none; }
 .nv-feuille[data-m=local] { --c: #ff7a61; --t: #d44f38; } .nv-feuille[data-m=online] { --c: #2fd4b6; --t: #159a82; } .nv-feuille[data-m=tv] { --c: #ffc933; --t: #d79a00; }
 .nv .nv-ouvre { position: absolute; left: 0; top: 0; z-index: 6; touch-action: none; border-radius: 34px; outline-offset: -10px; }
 .ouverte .nv-ouvre { display: none; }
@@ -293,7 +293,7 @@ html.nv-actif:has(.nv), html.nv-actif:has(.nv) body { overflow: hidden; overscro
 .nv-pj { transform-box: fill-box; transform-origin: 50% 100%; }
 
 /* Barre du haut d'une feuille ouverte (on la tire vers le bas pour refermer) */
-.nv-barre { position: absolute; inset: 0 0 auto; height: calc(64px + var(--st)); display: flex; align-items: center; gap: 8px; padding: var(--st) max(14px, env(safe-area-inset-right, 0px)) 0 max(14px, var(--gauche)); z-index: 5; touch-action: none; cursor: grab; }
+.nv-barre { position: absolute; top: 0; right: 0; bottom: auto; left: 0; height: calc(64px + var(--st)); display: flex; align-items: center; gap: 8px; padding: var(--st) max(14px, env(safe-area-inset-right, 0px)) 0 max(14px, var(--gauche)); z-index: 5; touch-action: none; cursor: grab; }
 .nv-barre i { flex: 1; }
 .nv .nv-rond, .nv .nv-nb { height: 46px; border-radius: 99px; background: rgba(255, 255, 255, .55); flex: none; transition: background .15s; }
 .nv .nv-rond { width: 46px; display: grid; place-items: center; }
@@ -322,7 +322,7 @@ html.nv-actif:has(.nv), html.nv-actif:has(.nv) body { overflow: hidden; overscro
 
 /* L'éventail de cartes */
 .nv-zone { flex: 1; position: relative; min-height: 0; }
-.nv-rail { position: absolute; inset: 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; display: flex; align-items: flex-start; gap: 16px; }
+.nv-rail { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; display: flex; align-items: flex-start; gap: 16px; }
 .nv-rail::-webkit-scrollbar { display: none; }
 .nv-rail.libre { scroll-snap-type: none; }
 .nv-carte { flex: none; scroll-snap-align: center; position: relative; }
@@ -335,7 +335,7 @@ html.nv-actif:has(.nv), html.nv-actif:has(.nv) body { overflow: hidden; overscro
 .nv-vit { display: block; overflow: hidden; container-type: size; background: linear-gradient(150deg, var(--a), var(--b)); position: relative; }
 .nv-vit img { --z: min(82cqw / var(--w, 540), 82cqh / var(--h, 360)); position: absolute; width: calc(var(--z) * 540); height: calc(var(--z) * 360); max-width: none; left: calc(50cqw - var(--z) * (var(--x, 0) + var(--w, 540) / 2)); top: calc(50cqh - var(--z) * (var(--y, 0) + var(--h, 360) / 2)); -webkit-user-drag: none; pointer-events: none; }
 @supports not (width: 1cqw) { .nv-vit img { left: 0; top: 0; width: 100%; height: 100%; object-fit: contain; } } /* vieilles télés */
-.nv-sans-image { position: absolute; inset: 0; display: grid; place-items: center; font-size: 60px; color: #fff; }
+.nv-sans-image { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: grid; place-items: center; font-size: 60px; color: #fff; }
 /* Première carte d'Online : créer le salon tout de suite */
 .nv-salon-in { height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 20px; text-align: center; }
 .nv-salon { container-type: size; }
@@ -349,7 +349,7 @@ html.nv-actif:has(.nv), html.nv-actif:has(.nv) body { overflow: hidden; overscro
 .nv .nv-cote { display: none; }
 
 /* Tous les jeux d'un coup, avec la recherche */
-.nv-mosaique { position: absolute; inset: 0; overflow-y: auto; padding: 4px 16px calc(100px + var(--sb)); scrollbar-width: none; overscroll-behavior: contain; }
+.nv-mosaique { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow-y: auto; padding: 4px 16px calc(100px + var(--sb)); scrollbar-width: none; overscroll-behavior: contain; }
 .nv-cherche { position: relative; max-width: 620px; margin: 0 auto 14px; }
 .nv-cherche svg { position: absolute; left: 15px; top: 13px; width: 24px; height: 24px; }
 .nv .nv-cherche .nv-champ { background: #fff; padding-left: 50px; }
@@ -378,7 +378,7 @@ html.nv-actif:has(.nv), html.nv-actif:has(.nv) body { overflow: hidden; overscro
 .nv-pouce { position: absolute; left: 6px; top: 6px; bottom: 6px; border-radius: 99px; will-change: transform; }
 
 /* Fiche : la carte elle-même qui grandit */
-.nv-voile { position: absolute; inset: 0; background: #26114f; opacity: 0; z-index: 29; pointer-events: none; }
+.nv-voile { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: #26114f; opacity: 0; z-index: 29; pointer-events: none; }
 .nv-fiche { position: absolute; left: 0; top: 0; z-index: 30; background: #fff; color: var(--encre); overflow: hidden; display: none; touch-action: none; will-change: transform, width, height; }
 .nv-fiche > .nv-vit { position: absolute; }
 .nv-fiche h2 { position: absolute; left: 0; top: 0; margin: 0; font-weight: 700; line-height: 1; transform-origin: 0 0; white-space: nowrap; }
@@ -396,7 +396,7 @@ html.nv-actif:has(.nv), html.nv-actif:has(.nv) body { overflow: hidden; overscro
 .nv .nv-fiche .nv-rond { position: absolute; right: 14px; top: calc(14px + var(--st)); background: #fff; z-index: 2; }
 .nv .nv-fiche .nv-etoile { right: 70px; } .nv-etoile.on svg { fill: #ffc933; }
 /* La couleur du bouton qui inonde l'écran quand on joue */
-.nv-flot { position: fixed; inset: 0; z-index: 60; pointer-events: none; }
+.nv-flot { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 60; pointer-events: none; }
 
 @media (max-width: 374px) {
   .nv .icon-btn { width: 42px; height: 42px; } .nv .logo { font-size: 31px; } .nv-haut.home-head { padding-left: 16px; padding-right: 12px; }
@@ -445,7 +445,7 @@ html.nv-actif:has(.nv), html.nv-actif:has(.nv) body { overflow: hidden; overscro
 
 /* ---------- Modale / toast ---------- */
 .modal-overlay {
-  position: fixed; inset: 0; z-index: 75; background: rgba(38, 17, 79, .62);
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 75; background: rgba(38, 17, 79, .62);
   display: flex; align-items: flex-end; justify-content: center; padding: 12px; padding-bottom: calc(var(--sb) + 12px);
   animation: fade .15s ease;
 }
@@ -528,7 +528,7 @@ html.nv-actif:has(.nv), html.nv-actif:has(.nv) body { overflow: hidden; overscro
 .toggle-row .lbl span { font-size: 13px; color: var(--muted); }
 .switch { position: relative; width: 52px; height: 30px; flex: none; }
 .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
-.switch i { position: absolute; inset: 0; background: rgba(255, 255, 255, .15); border-radius: 999px; transition: background .2s; }
+.switch i { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: rgba(255, 255, 255, .15); border-radius: 999px; transition: background .2s; }
 .switch i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .2s; }
 .switch input:checked + i { background: var(--ok); }
 .switch input:checked + i::after { transform: translateX(22px); }

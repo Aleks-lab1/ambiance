@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '04ef640266';
+const VERSION = '68b3c7713e';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-f2cc29c597';
@@ -10,10 +10,10 @@ const GRAND_CACHE = 'ambiance-grand-87ecccb784';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
   "./": "24d50210977277dd",
-  "./css/jeux.css": "b6fdc184e7756824",
-  "./css/radeau.css": "9ff8bdfc62d6ded8",
-  "./css/style.css": "f0d177e59be29c52",
-  "./css/tele.css": "a01e42a9a5af9d9f",
+  "./css/jeux.css": "3e8b6615ef5ef17c",
+  "./css/radeau.css": "f2fc859821507783",
+  "./css/style.css": "4c5896ff1c63b499",
+  "./css/tele.css": "66c6a1c4d88bf84f",
   "./fonts/OFL.txt": "9bbd4f5f107895d5",
   "./fonts/fredoka-600.woff2": "b62f2898de150f01",
   "./fonts/fredoka-700.woff2": "ee61b48acab42fcf",
@@ -101,7 +101,7 @@ const ASSETS = {
   "./js/games/doigt.js": "53aa20717d2a5b71",
   "./js/games/duel.js": "02a31ed7a56613ad",
   "./js/games/enligne.js": "1fa065abf1b80e42",
-  "./js/games/front.js": "6441b7726e12a8d2",
+  "./js/games/front.js": "813c37c377a44ae2",
   "./js/games/imposteur.js": "b2a8a02d1e3470d3",
   "./js/games/index.js": "8ce69abf8a69b101",
   "./js/games/loup.js": "17fe1b842bf3b23f",

@@ -4,8 +4,8 @@
 .screen.r3d-screen { max-width: none; padding: calc(var(--st) + 10px) 12px calc(var(--sb) + 12px); gap: 10px; min-height: 100vh; min-height: 100dvh; }
 .r3d { position: relative; flex: 1 1 0px; min-height: 60vh; border-radius: 18px; overflow: hidden; background: #c6dcf7; box-shadow: var(--shadow); container-type: size; }
 /* flex-basis 0px (et non « 1 » = 0 %) : sinon la hauteur de .r3d reste « indéfinie » pour les unités cqh (elles valaient 0). */
-.r3d-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-.r3d-msg { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: #2b1f45; font-weight: 800; font-size: 18px; }
+.r3d-cv { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.r3d-msg { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: #2b1f45; font-weight: 800; font-size: 18px; }
 .r3d-panneau { position: absolute; top: 10px; right: 10px; display: grid; gap: 2px; min-width: 190px; padding: 8px 12px; border-radius: 14px;
   background: rgba(255, 255, 255, .86); color: #2b1f45; font-size: 12px; font-variant-numeric: tabular-nums; pointer-events: none; }
 .r3d-ligne { display: flex; justify-content: space-between; gap: 12px; }
@@ -48,7 +48,7 @@
 .r3d-charge { position: absolute; left: 50%; bottom: 4cqh; transform: translateX(-50%); z-index: 4; padding: .4em 1em; border-radius: 999px;
   background: rgba(255, 255, 255, .8); color: #2b1f45; font-weight: 800; font-size: 14px; pointer-events: none; }
 .r3d-charge.erreur { bottom: auto; top: 50%; }
-.r3d-menu { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 3cqh; padding: 0 4cqw 4cqh;
+.r3d-menu { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 3cqh; padding: 0 4cqw 4cqh;
   font-family: var(--r3d-f); font-weight: 700; color: var(--r3d-texte); -webkit-user-select: none; user-select: none; }
 .r3d-menu.r3d-voile { background: rgba(14, 16, 24, .38); }
 /* Contour sombre des lettres (anneau d'ombres : marche partout, même sur les vieux navigateurs) + petit relief dessous. */
@@ -95,9 +95,9 @@ html.lite .r3d-lettre { animation: none; }
 .r3d-cases { flex: 1; min-height: 0; width: 100%; display: flex; justify-content: center; align-items: center; gap: 2.2cqw; }
 .r3d-case { position: relative; flex: 0 1 19cqw; max-width: 30cqh; aspect-ratio: 3 / 4; padding: 0; border: 0; cursor: pointer; background: none; font: inherit; color: inherit;
   transform: skewX(-8deg); -webkit-tap-highlight-color: transparent; transition: transform .15s ease; }
-.r3d-case-fond { position: absolute; inset: 0; overflow: hidden; border-radius: 10px; border: max(3px, .8cqh) solid var(--r3d-carte);
+.r3d-case-fond { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; border-radius: 10px; border: max(3px, .8cqh) solid var(--r3d-carte);
   background: var(--r3d-panneau); box-shadow: 0 6px 16px rgba(0, 0, 0, .25); transition: border-color .15s ease; }
-.r3d-portrait { position: absolute; inset: -4% -14%; transform: skewX(8deg); }
+.r3d-portrait { position: absolute; top: -4%; right: -14%; bottom: -4%; left: -14%; transform: skewX(8deg); }
 .r3d-portrait img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
 .r3d-case:hover, .r3d-case:focus-visible { outline: none; transform: skewX(-8deg) translateY(-1cqh); }
 .r3d-case.prise .r3d-case-fond { border-color: var(--r3d-choisie); }
@@ -139,7 +139,7 @@ html.lite .r3d-lettre { animation: none; }
 .r3d-ecran-victoire .r3d-pile-ligne { margin-bottom: auto; }
 
 /* Affichage pendant la partie (vidéo, captures Steam) : barre de progression, chrono, pseudos, « ESC Quitter ». */
-.r3d-hud { position: absolute; inset: 0; z-index: 2; pointer-events: none; font-family: var(--r3d-f); font-weight: 700; color: var(--r3d-texte); }
+.r3d-hud { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 2; pointer-events: none; font-family: var(--r3d-f); font-weight: 700; color: var(--r3d-texte); }
 .r3d-barre { position: absolute; top: 1.2cqh; left: 4.7%; right: 3.5%; height: max(6px, .95cqh); box-sizing: border-box; background: var(--r3d-barre);
   border: max(1.5px, .22cqh) solid var(--r3d-barre-contour); }
 .r3d-coche { position: absolute; top: -1px; bottom: -1px; width: max(2px, .28cqh); margin-left: max(-1px, -.14cqh); background: var(--r3d-barre-contour); }
@@ -152,7 +152,7 @@ html.lite .r3d-lettre { animation: none; }
   clip-path: polygon(.7em 0, 100% 0, calc(100% - .7em) 100%, 0 100%); }
 .r3d-chrono b { font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .r3d-chrono-ic .ic { font-size: 1.15em; }
-.r3d-noms { position: absolute; inset: 0; overflow: hidden; }
+.r3d-noms { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; }
 .r3d-nom { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: clamp(11px, 2.1cqh, 24px); text-shadow: 0 1px 3px rgba(0, 0, 0, .55), 0 0 2px rgba(0, 0, 0, .35); will-change: transform; }
 /* « ESC Quitter » et « R Retour au dernier point » : en bas à gauche, côte à côte, sur un ordinateur seulement (panneaux gris
    coupés en biais à droite, touche blanche). */
@@ -186,9 +186,9 @@ html.lite .r3d-lettre { animation: none; }
    pour être lus à 3 m, focus de la télécommande très visible. Le décor 3D, lui, remplit tout l'écran. */
 .screen.r3d-screen.r3d-tv { padding: 0; gap: 0; }
 .r3d-screen.r3d-tv > .topbar { display: none; }
-.r3d.r3d-tv { position: fixed; inset: 0; z-index: 5; min-height: 0; border-radius: 0; box-shadow: none; }
-.r3d-tv .r3d-hud { inset: var(--r3d-tv-mh) var(--r3d-tv-mw); }
-.r3d-tv .r3d-noms { inset: calc(-1 * var(--r3d-tv-mh)) calc(-1 * var(--r3d-tv-mw)); } /* les pseudos suivent l'image 3D entière */
+.r3d.r3d-tv { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 5; min-height: 0; border-radius: 0; box-shadow: none; }
+.r3d-tv .r3d-hud { top: var(--r3d-tv-mh); right: var(--r3d-tv-mw); bottom: var(--r3d-tv-mh); left: var(--r3d-tv-mw); }
+.r3d-tv .r3d-noms { top: calc(-1 * var(--r3d-tv-mh)); right: calc(-1 * var(--r3d-tv-mw)); bottom: calc(-1 * var(--r3d-tv-mh)); left: calc(-1 * var(--r3d-tv-mw)); } /* les pseudos suivent l'image 3D entière */
 .r3d-tv .r3d-barre { top: 2.2cqh; left: 0; right: 2.5cqw; height: 1.3cqh; } /* le drapeau dépasse au-dessus de la barre */
 .r3d-tv .r3d-repere { width: 2.6cqh; height: 2.6cqh; }
 .r3d-tv .r3d-drapeau { width: 2.8cqh; }
@@ -282,9 +282,9 @@ html.lite .r3d-lettre { animation: none; }
    barre du haut. En paysage : joystick flottant dans la moitié gauche, « Péter » sur toute la moitié droite. Ni zoom, ni
    défilement, ni rebond, ni sélection, ni menu au doigt appuyé. Couleurs : config.couleurs.manette (--mnt-…). */
 html.mnt-page, html.mnt-page body { overflow: hidden; overscroll-behavior: none; }
-html.mnt-page body { position: fixed; inset: 0; }
+html.mnt-page body { position: fixed; top: 0; right: 0; bottom: 0; left: 0; }
 .screen.mnt-screen { padding: 0; }
-.mnt { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: var(--page-bg, var(--mnt-fond)); color: var(--mnt-texte);
+.mnt { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 50; display: flex; flex-direction: column; background: var(--page-bg, var(--mnt-fond)); color: var(--mnt-texte);
   font-family: 'Fredoka', var(--font, ui-rounded, system-ui, sans-serif); font-weight: 600; touch-action: none; overscroll-behavior: none;
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
@@ -357,7 +357,7 @@ html.mnt-page body { position: fixed; inset: 0; }
 .mnt[data-ecran="jeu"] .mnt-diag { font-size: 9.5px; opacity: .45; }
 /* La manette */
 .mnt[data-ecran="jeu"] .mnt-corps { padding: 0; overflow: hidden; touch-action: none; }
-.mnt-manette { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; --mnt-d: min(46vh, 34vw); --mnt-pd: min(78vh, 42vw); }
+.mnt-manette { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: grid; grid-template-columns: 1fr 1fr; --mnt-d: min(46vh, 34vw); --mnt-pd: min(78vh, 42vw); }
 .mnt-stick { position: relative; overflow: hidden; touch-action: none; }
 .mnt-base { position: absolute; left: 0; top: 0; box-sizing: border-box; width: var(--mnt-d); height: var(--mnt-d); border-radius: 50%; will-change: transform;
   background: radial-gradient(circle, var(--mnt-stick-milieu), var(--mnt-stick-bord)); border: 3px solid var(--mnt-stick-contour); box-shadow: 0 4px 14px var(--mnt-stick-ombre);
@@ -382,7 +382,7 @@ html.mnt-page body { position: fixed; inset: 0; }
 /* Téléphone à la verticale pendant la partie */
 .mnt-tourne { display: none; }
 @media (orientation: portrait) {
-  .mnt[data-ecran="jeu"] .mnt-tourne { position: absolute; z-index: 3; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+  .mnt[data-ecran="jeu"] .mnt-tourne { position: absolute; z-index: 3; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
     background: var(--page-bg, var(--mnt-fond)); font-size: clamp(24px, 7vw, 34px); text-align: center; text-shadow: 0 .07em 0 var(--mnt-ombre); }
   .mnt-tourne-ic { display: grid; place-items: center; width: 2.8em; aspect-ratio: 1; border-radius: 50%; background: var(--mnt-panneau); border: 3px solid var(--mnt-panneauBord);
     font-size: 1.3em; animation: mntPivote 2.2s ease-in-out infinite; }

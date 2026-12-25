@@ -2231,6 +2231,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - Animations : `#theme-fx` (particules), classes `fx-…`, `html[data-anim]`. Les particules doivent couvrir tout l'écran, pas seulement le haut.
 
 ## Pièges déjà rencontrés
+- **Ne pas écrire `inset:` en CSS** (compris à partir de Chrome 87) : sur un navigateur de télé plus ancien, l'accueil restait violet avec
+  seulement « Ambiance » (25 décembre 2026). Écrire `top` / `right` / `bottom` / `left`, aussi dans les styles posés en JavaScript.
 - **Rapier : forces, pas impulsions**, pour tout ce qui agit en continu (flottaison, frottement de l'eau) : voir « Jeu du radeau en 3D ».
 - **Rapier : chaque appel JavaScript crée un objet** (`translation()`, `linvel()`, `velocityAtPoint`, `addForceAtPoint`… :
   enveloppe vers le WebAssembly). Dans une boucle par point (flottaison), lire une fois position, rotation, vitesses et
