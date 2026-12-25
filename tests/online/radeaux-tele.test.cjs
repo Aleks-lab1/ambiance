@@ -33,6 +33,22 @@ run(async () => {
       if (part > pire) { pire = part; ou = s; }
       tuiles = Math.max(tuiles, vues[1].p.etat().cache.tuiles);
     }
+    // Les autres parcours, sur les mêmes toiles : elles changent de tracé et de décor, et les deux façons donnent encore la même image.
+    const P = await import('/js/radeaux-parcours.js'), autres = {};
+    for (const { id } of P.PARCOURS.filter((x) => x.id !== 'canyon')) {
+      const c2 = C.course(id), w2 = C.creerMonde([['a', 'b'], ['c', 'd']], id); w2.goAt = 0;
+      let p2 = 0;
+      for (let s = 10; s < c2.arrivee + 5; s += 31) {
+        w2.t = s;
+        w2.lanes.forEach((l, k) => { const p = c2.chemin.a(Math.min(c2.longueur - 1, s + k * 16)); l.x = p.x; l.z = p.z; l.a = p.cap + 0.4; l.s = p.s; l.idx = p.i; });
+        const px = vues.map(({ cv, p }) => { for (let i = 0; i < 40; i++) p.draw(w2, info, 0.05); return cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; });
+        let n = 0;
+        for (let i = 0; i < px[0].length; i += 4) if (Math.abs(px[0][i] - px[1][i]) + Math.abs(px[0][i + 1] - px[1][i + 1]) + Math.abs(px[0][i + 2] - px[1][i + 2]) > 240) n++;
+        p2 = Math.max(p2, n / (px[0].length / 4));
+      }
+      autres[id] = [p2, vues.every((v) => v.p.etat().parcours === id), vues[1].p.etat().cache.tuiles];
+    }
+    vues.forEach(({ p }) => p.draw(w, info, 0.05)); // et retour au canyon
     // Télé à 50 images/s : un radeau lancé à vitesse constante avance d'autant à chaque image.
     const l = w.lanes[0], p0 = c.chemin.a(20); l.x = p0.x; l.z = p0.z; l.s = 20; l.idx = p0.i; l.vx = 5; l.vz = 0; l.w = 1; w.acc = 0;
     const pas = [], brut = []; let av = null, avB = l.x;
@@ -46,9 +62,10 @@ run(async () => {
     }
     vues.forEach(({ cv }) => cv.remove());
     const ecart = (a) => Math.max(...a) - Math.min(...a);
-    return { pire, ou, tuiles, pas: ecart(pas), brut: ecart(brut), moyen: pas.reduce((a, b) => a + b) / pas.length };
+    return { autres, pire, ou, tuiles, pas: ecart(pas), brut: ecart(brut), moyen: pas.reduce((a, b) => a + b) / pas.length };
   });
   check(r.pire < 0.004, 'Traits ou images : la même course à l\'écran, du départ à l\'arrivée', r);
+  check(Object.keys(r.autres).length === 4 && Object.values(r.autres).every(([p, bon, n]) => p < 0.006 && bon && n <= 40), 'Les 4 autres parcours : leur tracé et leur décor, la même image des deux façons', r.autres);
   check(r.tuiles > 4 && r.tuiles <= 40, 'Paysage gardé en mémoire : borné', r.tuiles);
   check(Math.abs(r.moyen - 0.1) < 1e-6 && r.pas < 1e-6 && r.brut > 0.05, 'À 50 images/s, le radeau avance d\'autant à chaque image (sans lissage : une image sur cinq double)', r);
 

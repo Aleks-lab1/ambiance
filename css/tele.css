@@ -591,6 +591,26 @@ button.rdx-chip:active { transform: scale(.97); }
 .rdx-move { color: var(--muted); font-size: 18px; }
 .rdx-tete { width: 32px; height: 32px; flex: none; display: block; }
 .rdx-tete svg { width: 100%; height: 100%; display: block; }
+.rdx-parcours { display: flex; flex-direction: column; gap: 8px; }
+.rdx-cartes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 720px) { .rdx-cartes { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.rdx-carte { display: flex; flex-direction: column; padding: 0; overflow: hidden; border-radius: 16px; border: 3px solid transparent; background: var(--card); color: var(--text); font: inherit; text-align: left; box-shadow: var(--shadow); }
+button.rdx-carte { cursor: pointer; transition: transform .15s; }
+button.rdx-carte:active { transform: scale(.96); }
+.rdx-carte.on { border-color: #fff; background: #fff; color: #26114f; }
+.rdx-carte.on .rdx-carte-t small { color: #5d4a86; }
+.rdx-carte.seule { flex-direction: row; align-items: center; }
+.rdx-carte.seule .rdx-plan { width: 42%; max-width: 190px; flex: none; }
+.rdx-carte-t { display: flex; flex-direction: column; padding: 5px 9px 7px; min-width: 0; line-height: 1.2; }
+.rdx-carte-t b { font-weight: 900; font-size: 14px; }
+.rdx-carte-t small { font-weight: 700; font-size: 12px; color: var(--muted); }
+.rdx-plan { display: block; aspect-ratio: 2.2; overflow: hidden; background: #26114f; color: #fff; }
+.rdx-plan > svg { width: 100%; height: 100%; display: block; }
+.rdx-plan.hasard { display: grid; place-items: center; }
+.rdx-plan.hasard > .ic { width: 2.2em; height: 2.2em; }
+.rdx-mot { margin: 0; font-weight: 700; font-size: 13px; text-align: center; min-height: 1.3em; }
+.rdx-go { position: sticky; bottom: max(10px, env(safe-area-inset-bottom)); z-index: 2; }
+.rdx-go:empty { display: none; }
 .rdx-ttools { display: flex; flex-direction: column; gap: 10px; }
 /* ---------- Manette plein écran des jeux du TV Mode (js/online/manette.js), façon jeu mobile ----------
    Le téléphone couché : moitié gauche = joystick qui apparaît sous le pouce, moitié droite = gros bouton rond (toute la
@@ -713,8 +733,11 @@ html.lite .rdx-tv { border-radius: 0; } /* vieille télé : couper des coins ron
 .rdx-tv .foule-hud { top: auto; bottom: 1.6em; justify-content: center; }
 .rdx-tv .fh-time { margin-left: 0; }
 .rdx-tv-eq { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6em; text-align: center; }
-.rdx-tv-eq h1 { margin: 0; font-size: 2.4em; }
 .rdx-tv-sub, .rdx-tv-tip { margin: 0; font-weight: 800; font-size: 1.15em; color: var(--muted); }
+.rdx-tv-parcours { display: flex; align-items: center; gap: .9em; padding: .4em 1.2em .4em .4em; border-radius: 1em; background: var(--card); box-shadow: var(--shadow); text-align: left; }
+.rdx-tv-parcours .rdx-plan { width: 11em; border-radius: .7em; }
+.rdx-tv-parcours b { display: block; font-size: 1.5em; font-weight: 900; }
+.rdx-tv-parcours small { font-size: 1em; font-weight: 700; color: var(--muted); }
 .rdx-tv-tip { font-size: 1em; max-width: 46em; }
 .rdx-tv-cols { display: flex; gap: 1em; justify-content: center; width: 100%; }
 .rdx-tv-team { --eq: #ef4b4b; flex: 1; max-width: 15em; border-radius: 1em; overflow: hidden; background: var(--card); box-shadow: var(--shadow); }

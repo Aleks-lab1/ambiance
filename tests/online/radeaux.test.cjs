@@ -112,9 +112,16 @@ run(async () => {
   await t.load('/js/online/radeaux.js', 'radeauxOnline', {}, 3);
   await W(500);
   check(/Le chef forme les équipes/.test(await t.txt()) && await t.page.locator('.rdx-tv-team').count() === 3, 'télé : les équipes (un radeau chacun à 3)', await t.txt());
+  check(await t.fits(), 'télé : l\'écran des équipes tient dans l\'écran');
   await t.shot('radeaux-equipes');
   await t.act('B', { type: 'nb', n: 1 });
   check(await t.get(() => window.__tv.s.equipes.length) === 3, 'seul le chef forme les équipes');
+  // Le parcours : le chef le choisit, la télé le montre.
+  await t.act('B', { type: 'parcours', id: 'volcan' }); await t.act('A', { type: 'parcours', id: 'inconnu' });
+  check(await t.get(() => window.__tv.s.choix) === 'canyon' && /Le canyon/.test(await t.txt()), 'parcours : seul le chef choisit, un parcours inconnu est refusé (télé : Le canyon)', await t.txt());
+  await t.act('A', { type: 'parcours', id: 'jungle' }); await W(150);
+  check(/La jungle/.test(await t.txt()) && await t.page.locator('.rdx-tv-parcours svg path').count() >= 2, 'parcours : la télé montre La jungle et son plan', await t.txt());
+  await t.act('A', { type: 'parcours', id: 'canyon' });
   await t.act('A', { type: 'nb', n: 2 });
   let eq = await t.get(() => window.__tv.s.equipes);
   check(eq.length === 2 && eq.flat().length === 3, '2 radeaux pour 3 joueurs', eq);
@@ -363,6 +370,30 @@ run(async () => {
   check(!st2.log.length, 'aucune erreur du jeu (téléphones)', st2.log);
   check(!m.errors.length, 'aucune erreur JS (téléphones)', m.errors);
   await m.browser.close();
+
+  // ---------- 3 bis. Un autre parcours, choisi sur le téléphone du chef, puis « Au hasard » ----------
+  const p = await mp('/js/online/radeaux.js', 'radeauxOnline', {}, 2, { isMobile: true, hasTouch: true });
+  await W(400);
+  check(await p.at('A').locator('.rdx-carte[role=radio]').count() === 6 && await p.at('B').locator('button.rdx-carte').count() === 0 && /Le canyon/.test(await p.txt('B')), 'parcours : 6 cartes chez le chef (5 parcours et « Au hasard »), les autres voient le sien', await p.txt('B'));
+  await p.at('A').getByRole('radio', { name: /La banquise/ }).click(); await W(200);
+  check(/La banquise/.test(await p.txt('B')) && await p.at('A').locator('.rdx-carte.on').getAttribute('data-id') === 'banquise', 'parcours : le chef touche La banquise, Bob la voit', await p.txt('B'));
+  await p.at('A').getByRole('button', { name: "C'est parti !" }).click(); await W(400);
+  check(/Prépare-toi.*La banquise/.test(await p.txt('B')), 'départ : le nom du parcours sur la manette', await p.txt('B'));
+  for (let k = 0; k < 40 && (await p.state()).phase !== 'course'; k++) await W(150);
+  await W(700);
+  const glace = await p.get(() => ({ w: window.__h.s.world.parcours, m: window.__h.fluxDernier.B.m.p, a: window.__h.views.A.course().piste, b: window.__h.views.B.course().piste, garde: [window.__h.s.st.parcours, window.__h.s.st.avant] }));
+  check(glace.w === 'banquise' && glace.m === 'banquise' && glace.a.parcours === 'banquise' && glace.b.parcours === 'banquise', 'La banquise : la même course chez l\'hôte, dans le flux et sur les deux téléphones', [glace.w, glace.m, glace.a.parcours, glace.b.parcours]);
+  check(glace.garde.join() === 'banquise,banquise', 'parcours gardé pour « Rejouer »', glace.garde);
+  if (process.env.SHOTS) await p.page.screenshot({ path: require('path').join(__dirname, '..', 'out', 'radeaux-banquise.png') });
+  const hasard = await p.get(async () => {
+    const { radeauxOnline: G } = await import('/js/online/radeaux.js');
+    const room = { host: 'A', players: [{ pid: 'A', name: 'A', score: 0, on: true }], game: { settings: {} } }, vus = []; let st = { parcours: 'hasard' };
+    for (let i = 0; i < 12; i++) { const s = G.init(room, st); const avant = G.view(room, s, 'A'); G.action(room, s, 'A', { type: 'go' }); vus.push([avant.choix, avant.parcours, s.world.parcours]); st = JSON.parse(JSON.stringify(room.game.settings)); }
+    return vus;
+  });
+  check(hasard.every(([c, avant, x], i) => c === 'hasard' && avant === null && x && (!i || x !== hasard[i - 1][2])), '« Au hasard » : inconnu avant le départ, gardé pour « Rejouer », jamais deux fois de suite le même', hasard);
+  check(!p.errors.length && !(await p.state()).log.length, 'parcours : aucune erreur', [p.errors, (await p.state()).log]);
+  await p.browser.close();
 
   // ---------- 4. Les téléphones en TV Mode : de simples manettes ----------
   const tvm = await mp('/js/online/radeaux.js', 'radeauxOnline', {}, 2);

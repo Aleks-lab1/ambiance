@@ -4,7 +4,7 @@
 // rougissent (jauge). Piques touchées = le radeau éclate et revient au dernier point de passage. Le premier à franchir
 // la ligne d'arrivée gagne ; les autres ont encore un moment pour finir, puis podium des équipes.
 // Avant la course, le chef forme les équipes sur son téléphone (nombre d'équipes, qui va où, « Mélanger au hasard ») ;
-// les autres voient la répartition. Les équipes restent pour « Rejouer ».
+// et choisit le parcours (js/radeaux-parcours.js, ou « Au hasard ») ; les autres voient. Équipes et parcours restent pour « Rejouer ».
 // Jeu en temps réel : l'appareil hôte fait tourner la partie et appelle frame() à chaque image (physique à pas fixe,
 // js/radeaux-core.js) ; les téléphones envoient leurs commandes, et reçoivent leur jauge en message privé.
 // - TV Mode (room.tvHost) : la télé est l'hôte, elle dessine toutes les colonnes ; les téléphones ne sont que des
@@ -15,12 +15,14 @@
 //   son monde directement (g.partieLocale()). Une télé branchée sur le salon reçoit aussi le flux (toutes les lignes).
 // Sons : ceux du radeau 3D (js/radeau/audio.js : pets des fichiers de l'utilisateur, plouf, chocs ; musique sur la télé).
 import { h, setText, shuffle, seg } from '../ui.js';
+import { icon } from '../icons.js';
 import { sfx, buzz } from '../sfx.js';
 import { podium } from '../podium.js';
 import { activePids, addScore, predictionActive, TV_PID, tvSay } from './kit.js';
 import { REGLAGES, course, creerMonde, pasRadeau, avancee, equipesPossibles, equipesParDefaut, repartir, hippoDe,
   paquetMonde, paquetLigne, brefLigne, lecteurMonde, predicteurRadeau } from '../radeaux-core.js';
-import { createPiste, EQUIPES, temps2, dessinerHippo } from '../radeaux-art.js';
+import { PARCOURS, PARCOURS_DEFAUT, NIVEAUX, parcoursDe, choixValide, auHasard } from '../radeaux-parcours.js';
+import { createPiste, EQUIPES, temps2, dessinerHippo, planParcours } from '../radeaux-art.js';
 import { CONFIG as C3D } from '../radeau/config.js';
 import { couleurJauge, teteHippo } from '../radeau/hippos.js';
 import { manette } from './manette.js';
@@ -44,6 +46,17 @@ const isChef = (room, pid) => room.host === pid;
 const titreEquipe = (room, eq, k, n) => (eq.length === 1 && n > 1 ? nameOf(room, eq[0]) : `Équipe ${EQUIPES[k].nom}`);
 const equipeDe = (s, pid) => s.equipes.findIndex((e) => e.includes(pid));
 
+/** Pastille du compte à rebours : le parcours qui commence (« Au hasard » : on le découvre là). */
+const pret = (v) => `Prépare-toi… · ${parcoursDe(v.parcours).nom}`;
+/** Le choix du chef en mots : { nom, detail }. */
+const motParcours = (id) => { if (id === 'hasard') return { nom: 'Au hasard', detail: 'Surprise au départ' }; const p = parcoursDe(id); return { nom: p.nom, detail: `${NIVEAUX[p.niveau]} · ${p.mot}` }; };
+/** Le plan du parcours (ou un dé pour « Au hasard »). */
+function plan(id) {
+  const el = h('span', { class: 'rdx-plan' + (id === 'hasard' ? ' hasard' : ''), 'aria-hidden': 'true' });
+  if (id === 'hasard') el.append(icon('dice-five')); else el.innerHTML = planParcours(id); // dessin fait ici, à partir de nos nombres (aucun texte du réseau)
+  return el;
+}
+
 /** Équipes rangées : joueurs encore là, au plus 4 par radeau, les nouveaux dans l'équipe la moins remplie. */
 function ranger(room, s) {
   const on = activePids(room).slice(0, MAXJ * 4);
@@ -64,8 +77,11 @@ function lancer(room, s) {
   // Gardées pour « Rejouer » : dans les réglages de la partie (room.game.settings, repris par lobby:restart).
   const garde = s.equipes.map((e) => e.slice());
   s.st.equipes = garde;
-  if (room.game && room.game.settings) room.game.settings.equipes = garde.map((e) => e.slice());
-  s.world = creerMonde(s.equipes);
+  // « Au hasard » : tiré maintenant, jamais le parcours de la course d'avant.
+  const parcours = s.choix === 'hasard' ? auHasard(s.st.avant) : s.choix;
+  s.st.parcours = s.choix; s.st.avant = parcours;
+  if (room.game && room.game.settings) Object.assign(room.game.settings, { equipes: garde.map((e) => e.slice()), parcours: s.choix, avant: parcours });
+  s.world = creerMonde(s.equipes, parcours);
   s.input = {}; s.jauge = {}; s.evLu = 0; s.places = s.equipes.map(() => 0); s.arrives = 0; s.limit = null; s.results = null;
   s.flux = { d: -1e9, r: -1e9, q: s.flux ? s.flux.q : 0 };
   s.phase = 'ready'; s.until = READY;
@@ -76,10 +92,10 @@ function lancer(room, s) {
 function finir(room, s) {
   const w = s.world;
   // Classement : les arrivés dans l'ordre, puis les autres selon leur avancée.
-  const reste = w.lanes.filter((l) => l.fin == null).sort((a, b) => avancee(b) - avancee(a));
+  const c = course(w.parcours), reste = w.lanes.filter((l) => l.fin == null).sort((a, b) => avancee(b, c) - avancee(a, c));
   let n = s.arrives;
   for (const l of reste) s.places[l.k] = ++n;
-  s.results = w.lanes.map((l) => ({ k: l.k, place: s.places[l.k], fin: l.fin, pct: Math.round(avancee(l) * 100), cp: l.cp, morts: l.morts, pids: s.equipes[l.k] }))
+  s.results = w.lanes.map((l) => ({ k: l.k, place: s.places[l.k], fin: l.fin, pct: Math.round(avancee(l, c) * 100), cp: l.cp, morts: l.morts, pids: s.equipes[l.k] }))
     .sort((a, b) => a.place - b.place);
   // Points (pour le classement du salon) : 3, 2, 1 à chaque joueur des 3 premières équipes, s'il y a plusieurs radeaux.
   if (w.lanes.length > 1) for (const r of s.results) { const pts = [3, 2, 1][r.place - 1] || 0; if (pts && (r.fin != null || r.pct > 0)) for (const p of r.pids) addScore(room, p, pts); }
@@ -132,7 +148,7 @@ export const radeauxOnline = {
   defaults: {},
 
   init(room, st) {
-    const s = { gid: Math.random().toString(36).slice(2, 8), st: { ...st }, phase: 'equipes', equipes: [], world: null, input: {}, mseq: 0, msg: {}, jauge: {} };
+    const s = { gid: Math.random().toString(36).slice(2, 8), st: { ...st }, phase: 'equipes', choix: choixValide(st.parcours) ? st.parcours : PARCOURS_DEFAUT, equipes: [], world: null, input: {}, mseq: 0, msg: {}, jauge: {} };
     const on = activePids(room);
     // « Rejouer » : on reprend les équipes de la course d'avant (sans les absents, avec les nouveaux).
     if (Array.isArray(st.equipes) && st.equipes.length) s.equipes = st.equipes.map((e) => (Array.isArray(e) ? e.filter((p) => typeof p === 'string') : []));
@@ -177,6 +193,11 @@ export const radeauxOnline = {
       }
       return false;
     }
+    if (a.type === 'parcours') {
+      if (!choixValide(a.id) || a.id === s.choix) return false;
+      s.choix = a.id;
+      return true;
+    }
     if (a.type === 'mix') {
       s.equipes = repartir(shuffle(s.equipes.flat()), s.equipes.length);
       return true;
@@ -218,7 +239,7 @@ export const radeauxOnline = {
       s.evLu = e.n;
       const l = w.lanes[e.lane], eq = s.equipes[e.lane] || [];
       if (e.k === 'boom') { for (const p of eq) tell(s, p, l.cp ? `💥 Éclaté ! Retour au point ${l.cp}.` : '💥 Éclaté ! Retour au départ.', 'bad'); change = true; }
-      else if (e.k === 'point') { for (const p of eq) tell(s, p, `✅ Point de passage ${e.f} / ${course().points.length} !`, 'good'); change = true; }
+      else if (e.k === 'point') { for (const p of eq) tell(s, p, `✅ Point de passage ${e.f} / ${course(w.parcours).points.length} !`, 'good'); change = true; }
       else if (e.k === 'arrivee') {
         s.places[e.lane] = ++s.arrives;
         for (const p of eq) tell(s, p, `🏁 Arrivés ${ordinal(s.places[e.lane])} en ${temps2(l.fin)} !`, 'good');
@@ -272,6 +293,7 @@ export const radeauxOnline = {
     const equipes = s.equipes.map((e, k) => ({ k, titre: titreEquipe(room, e, k, n), couleur: k, joueurs: e.map((p, i) => ({ pid: p, nom: nameOf(room, p), hippo: hippoDe(k, i) })) }));
     // tele : on joue avec une télé (TV Mode) ; sinon chaque téléphone dessine la course (temps until et limit : ceux du monde).
     const v = { gid: s.gid, tele: !!room.tvHost, phase: s.phase, equipes, nb: equipesPossibles(Math.max(1, activePids(room).length)), say: s.say || null,
+      choix: s.choix || PARCOURS_DEFAUT, parcours: s.world ? parcoursDe(s.world.parcours).id : null,
       until: s.until != null ? s.until : null, limit: s.limit != null ? s.limit : null, places: s.places || [] };
     if (s.results) v.results = s.results.map((r) => ({ k: r.k, place: r.place, fin: r.fin, pct: r.pct, cp: r.cp, morts: r.morts }));
     if (pid === TV_PID) {
@@ -298,7 +320,9 @@ export const radeauxOnline = {
     const teamsBox = h('div', { class: 'rdx-teams' });
     const teamsHead = h('div', { class: 'rdx-thead' });
     const teamsTools = h('div', { class: 'rdx-ttools' });
-    const teamsView = h('div', { class: 'rdx-equipes' }, teamsHead, teamsBox, teamsTools);
+    const teamsGo = h('div', { class: 'rdx-go' }); // « C'est parti ! », toujours en vue en bas
+    const parcoursBox = h('div', { class: 'rdx-parcours' });
+    const teamsView = h('div', { class: 'rdx-equipes' }, parcoursBox, teamsHead, teamsBox, teamsTools, teamsGo);
     // Manette (avec la course dessinée derrière, en ligne)
     const vue = h('canvas', { class: 'rdx-vue', 'aria-hidden': 'true' });
     const face = h('canvas', { class: 'mt-face', width: 96, height: 96, 'aria-hidden': 'true' });
@@ -384,7 +408,7 @@ export const radeauxOnline = {
       const n = w0.lanes.length;
       monde.lanes.length = n;
       for (let i = 0; i < n; i++) monde.lanes[i] = i === view.me.k ? mien : w0.lanes[i];
-      monde.t = predire.temps(); monde.goAt = predire.goAt(); monde.ev = w0.ev; monde.evn = w0.evn;
+      monde.parcours = w0.parcours; monde.t = predire.temps(); monde.goAt = predire.goAt(); monde.ev = w0.ev; monde.evn = w0.evn;
       return monde;
     }
     /** Mon rang dans mon radeau (le prédicteur doit savoir lequel des hippos est le mien). */
@@ -443,9 +467,9 @@ export const radeauxOnline = {
       // la place et le temps qui reste aux autres, rien au milieu.
       let st = '';
       if (!view.me) st = '';
-      else if (!chrono) st = 'Prépare-toi…';
+      else if (!chrono) st = pret(view);
       else if (fini) st = `🏁 ${ordinal(view.places[view.me.k] || 1)} place · ${chrono}` + (reste != null && reste > 0 ? ` · fin dans ${reste} s` : '');
-      else if (l) st = `⏱️ ${chrono} · Point ${l.cp} / ${course().points.length}` + (l.morts ? ` · ${l.morts} 💥` : '');
+      else if (l) st = `⏱️ ${chrono} · Point ${l.cp} / ${course(w.parcours).points.length}` + (l.morts ? ` · ${l.morts} 💥` : '');
       if (st !== statutTxt) { statutTxt = st; setText(status, st); }
       let c = null;
       if (!view.me || fini) c = null;
@@ -492,8 +516,32 @@ export const radeauxOnline = {
     };
     raf = requestAnimationFrame(boucle);
 
+    // Le parcours : le chef touche une carte ; les autres voient la sienne. Les cartes sont gardées (seul le choix change).
+    let cartesP = null, choixVu = '';
+    function peindreParcours(v) {
+      const cle = `${g.isHost}|${v.choix}`;
+      if (cle === choixVu) return;
+      choixVu = cle;
+      if (!g.isHost) {
+        cartesP = null;
+        const m2 = motParcours(v.choix);
+        parcoursBox.replaceChildren(h('div', { class: 'rdx-carte seule' }, plan(v.choix), h('span', { class: 'rdx-carte-t' }, h('b', null, m2.nom), h('small', null, m2.detail))));
+        return;
+      }
+      if (!cartesP) {
+        cartesP = new Map([...PARCOURS.map((p) => p.id), 'hasard'].map((id) => {
+          const m2 = motParcours(id), niveau = id === 'hasard' ? 'Surprise' : NIVEAUX[parcoursDe(id).niveau];
+          return [id, h('button', { class: 'rdx-carte', role: 'radio', 'data-id': id, onclick: () => g.send({ type: 'parcours', id }) }, plan(id), h('span', { class: 'rdx-carte-t' }, h('b', null, m2.nom), h('small', null, niveau)))];
+        }));
+        parcoursBox.replaceChildren(h('div', { class: 'rdx-thead' }, 'Quel parcours ?'), h('div', { class: 'rdx-cartes', role: 'radiogroup', 'aria-label': 'Quel parcours ?' }, [...cartesP.values()]), h('p', { class: 'rdx-mot' }));
+      }
+      for (const [id, el] of cartesP) { el.classList.toggle('on', id === v.choix); el.setAttribute('aria-checked', String(id === v.choix)); }
+      setText(parcoursBox.querySelector('.rdx-mot'), v.choix === 'hasard' ? 'Un parcours tiré au sort au départ, jamais deux fois le même de suite.' : parcoursDe(v.choix).mot);
+    }
+
     function peindreEquipes(v) {
       const chef = g.isHost;
+      peindreParcours(v);
       const mine = v.me ? v.me.k : -1;
       setText(teamsHead, chef ? '👥 Forme les équipes : touche un joueur pour le changer d\'équipe.' : (mine >= 0 ? `🛶 Tu es dans l'équipe ${EQUIPES[mine].nom}. Le chef forme les équipes…` : '🛶 Le chef forme les équipes…'));
       const cartes = v.equipes.map((e) => h('div', { class: 'rdx-team' + (e.k === mine ? ' mine' : ''), style: { '--eq': EQUIPES[e.k].fond, '--eq-d': EQUIPES[e.k].fonce } },
@@ -512,9 +560,12 @@ export const radeauxOnline = {
         teamsTools.replaceChildren(
           h('label', { class: 'field' }, 'Combien de radeaux ?', seg(v.nb.map((k) => ({ value: k, label: String(k) })), v.equipes.length, (k) => g.send({ type: 'nb', n: k }))),
           v.equipes.length > 1 ? h('button', { class: 'btn btn-soft btn-block', onclick: () => g.send({ type: 'mix' }) }, '🔀 Mélanger au hasard') : null,
-          vide ? h('p', { class: 'muted small center' }, 'Chaque radeau doit avoir au moins un joueur.') : null,
-          h('button', { class: 'btn btn-primary btn-block', disabled: vide, onclick: () => g.send({ type: 'go' }) }, '▶ C\'est parti !'));
-      } else teamsTools.replaceChildren(h('p', { class: 'muted small center' }, '⏳ La course commence quand le chef a fini les équipes.'));
+          vide ? h('p', { class: 'muted small center' }, 'Chaque radeau doit avoir au moins un joueur.') : null);
+        teamsGo.replaceChildren(h('button', { class: 'btn btn-primary btn-block', disabled: vide, onclick: () => g.send({ type: 'go' }) }, '▶ C\'est parti !'));
+      } else {
+        teamsGo.replaceChildren();
+        teamsTools.replaceChildren(h('p', { class: 'muted small center' }, '⏳ La course commence quand le chef a fini les équipes.'));
+      }
     }
 
     function finCourse(v) {
@@ -566,13 +617,13 @@ export const radeauxOnline = {
         const fini = !!(l && l.fin != null);
         m.etat(phase === 'ready' ? 'attente' : fini ? 'fini' : '');
         // En ligne, la pastille suit la course dessinée (hudCourse) ; avant le premier paquet : « Prépare-toi… ».
-        if (!v.tele && me && phase === 'ready' && !statutTxt) { statutTxt = 'Prépare-toi…'; setText(status, statutTxt); }
+        if (!v.tele && me && phase === 'ready' && !statutTxt) { statutTxt = pret(v); setText(status, statutTxt); }
         if (v.tele) {
           // TV Mode : on regarde la télé ; la pastille et le milieu disent où en est l'équipe.
           let st = '';
-          if (phase === 'ready') st = 'Prépare-toi…';
+          if (phase === 'ready') st = pret(v);
           else if (fini) st = `🏁 ${ordinal(l.place)} place`;
-          else if (l) st = `Point ${l.cp} / ${course().points.length}` + (l.morts ? ` · ${l.morts} ${l.morts > 1 ? 'éclatés' : 'éclaté'}` : '');
+          else if (l) st = `Point ${l.cp} / ${course(v.parcours).points.length}` + (l.morts ? ` · ${l.morts} ${l.morts > 1 ? 'éclatés' : 'éclaté'}` : '');
           setText(status, st);
           m.centre(phase === 'ready' ? '🛶 Glisse à l\'arrière du radeau pour le pousser vers l\'avant'
             : fini ? `🏁 Arrivés ${ordinal(l.place)} en ${temps2(l.fin)} ! Regarde la télé.` : null);
@@ -619,9 +670,10 @@ export const radeauxOnline = {
     const cv = h('canvas', { class: 'rdx-cv', 'aria-label': 'Les radeaux, une colonne par équipe' });
     const timeEl = h('span', { class: 'fh-pill hidden' });
     const limitEl = h('span', { class: 'fh-pill fh-time hidden' });
+    const nomEl = h('span', { class: 'fh-pill rdx-tv-nom hidden' });
     const big = tvSay();
     const sayBox = h('div', { class: 'foule-say hidden' }, big.el);
-    const course2 = h('div', { class: 'rdx-tv' }, cv, h('div', { class: 'foule-hud' }, timeEl, limitEl), sayBox);
+    const course2 = h('div', { class: 'rdx-tv' }, cv, h('div', { class: 'foule-hud' }, nomEl, timeEl, limitEl), sayBox);
     const equipesEl = h('div', { class: 'rdx-tv-eq' });
     const finEl = h('div', { class: 'tv-end hidden' });
     const main = h('div', { class: 'tv-fill rdx-tv-root' }, equipesEl, course2, finEl);
@@ -631,7 +683,7 @@ export const radeauxOnline = {
     let calibre = false;
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => piste.resize()) : null;
     if (ro) ro.observe(cv);
-    let v = null, last = 0, raf = 0, lastSec = null, lastSay = 0, sayT = null, sons = null, evVu = 0, fini = false, monde = null, tLeft = '', lLeft = '';
+    let v = null, last = 0, raf = 0, lastSec = null, lastSay = 0, sayT = null, sons = null, evVu = 0, fini = false, monde = null, tLeft = '', lLeft = '', nLeft = '';
     const lecteur = lecteurMonde();
     let eqCle = '';
     const info = { equipes: [], places: [], lite: false };
@@ -683,6 +735,9 @@ export const radeauxOnline = {
       const t = v.phase === 'course' && w.goAt != null ? temps2(Math.max(0, w.t - w.goAt)) : '';
       const tt = t ? '⏱️ ' + (w.t - w.goAt < 60 ? `0:${String(Math.floor(w.t - w.goAt)).padStart(2, '0')}` : t) : '';
       if (tt !== tLeft) { tLeft = tt; timeEl.classList.toggle('hidden', !tt); if (tt) setText(timeEl, tt); }
+      // Pendant le 3, 2, 1 : le nom du parcours.
+      const nomP = v.phase === 'ready' ? parcoursDe(w.parcours).nom : '';
+      if (nomP !== nLeft) { nLeft = nomP; nomEl.classList.toggle('hidden', !nomP); if (nomP) setText(nomEl, nomP); }
       const left = v.limit != null && v.phase === 'course' && w.lanes.length > 1 ? Math.max(0, Math.ceil(v.limit - w.t)) : null;
       const ll = left != null ? `🏁 Fin dans ${left} s` : '';
       if (ll !== lLeft) { lLeft = ll; limitEl.classList.toggle('hidden', !ll); if (ll) { setText(limitEl, ll); limitEl.classList.toggle('low', left <= 10); } }
@@ -705,12 +760,13 @@ export const radeauxOnline = {
     raf = requestAnimationFrame(loop);
 
     function peindreEquipes() {
-      const cle = JSON.stringify(v.equipes.map((e) => e.joueurs.map((j) => j.pid + j.nom)));
+      const cle = v.choix + JSON.stringify(v.equipes.map((e) => e.joueurs.map((j) => j.pid + j.nom)));
       if (cle === eqCle) return;
       eqCle = cle;
+      const mp = motParcours(v.choix);
       equipesEl.replaceChildren(
-        h('h1', null, '🛶 La course des radeaux'),
-        h('p', { class: 'rdx-tv-sub' }, '📱 Le chef forme les équipes sur son téléphone…'),
+        h('div', { class: 'rdx-tv-parcours' }, plan(v.choix), h('span', null, h('b', null, mp.nom), h('small', null, mp.detail))),
+        h('p', { class: 'rdx-tv-sub' }, '📱 Le chef forme les équipes et choisit le parcours sur son téléphone…'),
         h('div', { class: 'rdx-tv-cols' }, v.equipes.map((e) => h('div', { class: 'rdx-tv-team', style: { '--eq': EQUIPES[e.k].fond, '--eq-d': EQUIPES[e.k].fonce } },
           h('div', { class: 'rdx-tv-team-h' }, `Équipe ${EQUIPES[e.k].nom}`),
           h('div', { class: 'rdx-tv-team-p' }, e.joueurs.length ? e.joueurs.map((j) => {

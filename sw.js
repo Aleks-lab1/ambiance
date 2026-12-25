@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = 'd4b7b1e6de';
+const VERSION = 'ef23b7636a';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-f2cc29c597';
@@ -13,7 +13,7 @@ const ASSETS = {
   "./css/jeux.css": "ccf5e416943417f0",
   "./css/radeau.css": "9ff8bdfc62d6ded8",
   "./css/style.css": "f0d177e59be29c52",
-  "./css/tele.css": "aad06591b6c63557",
+  "./css/tele.css": "4ddef7276d3ba769",
   "./fonts/OFL.txt": "9bbd4f5f107895d5",
   "./fonts/fredoka-600.woff2": "b62f2898de150f01",
   "./fonts/fredoka-700.woff2": "ee61b48acab42fcf",
@@ -103,7 +103,7 @@ const ASSETS = {
   "./js/games/enligne.js": "1fa065abf1b80e42",
   "./js/games/front.js": "6441b7726e12a8d2",
   "./js/games/imposteur.js": "b2a8a02d1e3470d3",
-  "./js/games/index.js": "4e634506fef8df65",
+  "./js/games/index.js": "8ce69abf8a69b101",
   "./js/games/loup.js": "17fe1b842bf3b23f",
   "./js/games/majorite.js": "725e4435a97aad27",
   "./js/games/morpion.js": "5560ca3ec9898e03",
@@ -163,7 +163,7 @@ const ASSETS = {
   "./js/online/profil.js": "73da650f53514d46",
   "./js/online/raccourcis.js": "e5419edfbee9c40e",
   "./js/online/race.js": "3f2ec925d43eb43a",
-  "./js/online/radeaux.js": "09e4e6c59ed30f8d",
+  "./js/online/radeaux.js": "725ed51dfa40bd7e",
   "./js/online/relay.js": "4c69822949b57cfb",
   "./js/online/room.js": "b500623468ed9ee2",
   "./js/online/royal.js": "3d2af9aeb5376a94",
@@ -216,9 +216,10 @@ const ASSETS = {
   "./js/radeau/rendu.js": "c7df104049602f6f",
   "./js/radeau/transport.js": "878ec3322a1b9f65",
   "./js/radeau/ui.js": "f4a8407368080620",
-  "./js/radeaux-art.js": "8f3ffa49cbcf7074",
-  "./js/radeaux-cache.js": "a382d7fd24999293",
-  "./js/radeaux-core.js": "1566f5238ff6c8cf",
+  "./js/radeaux-art.js": "39a5532f5871f95b",
+  "./js/radeaux-cache.js": "b37ed66f763a474f",
+  "./js/radeaux-core.js": "9b0aca9be1bf8896",
+  "./js/radeaux-parcours.js": "08d5b5e95985780d",
   "./js/rangees.js": "5ac6a2402c052819",
   "./js/secousse.js": "47fb8bf7a214b127",
   "./js/sfx.js": "d27250b16342fe29",

@@ -13,6 +13,7 @@
 // d = décalage (+ = à gauche). Vu de dessus, +z est en haut de l'écran et +x à GAUCHE.
 import { creerChemin } from './radeau/chemin.js';
 import { CONFIG as C3D } from './radeau/config.js';
+import { parcoursDe, PARCOURS_DEFAUT } from './radeaux-parcours.js';
 
 export const REGLAGES = {
   pas: 1 / 60,                 // pas de la physique (s)
@@ -43,74 +44,10 @@ const TOUR = Math.PI * 2;
 const ecart = (a) => ((a + Math.PI) % TOUR + TOUR) % TOUR - Math.PI;
 
 // ---------------------------------------------------------------------------------------------------
-// Le parcours (nouveau, court, pensé pour la course : ≈ 2 à 3 min seul). Tout PROVISOIRE.
-// Les obstacles sont ceux du radeau 3D qui se lisent bien de dessus (choix de l'utilisateur) ; le pendule devient un
-// rondin à piques qui va et vient d'une berge à l'autre.
-const MORCEAUX = [
-  { droit: 14, largeur: 9 },                     // 0 : bassin de départ
-  { droit: 6, largeur: 9 },                      // 1
-  { virage: 30, rayon: 16 },                     // 2 : à gauche
-  { droit: 22 },                                 // 3 : slalom de 3 bouées
-  { virage: -30, rayon: 16, largeur: 7.5 },      // 4 : à droite
-  { droit: 14 },                                 // 5 : couloir de rouleaux à piques des deux côtés
-  { droit: 8 },                                  // 6 : point 1
-  { droit: 4, largeur: 9, toboggan: 0.5 },       // 7 : toboggan (le courant emporte le radeau)
-  { virage: -35, rayon: 18, toboggan: 0.5 },     // 8
-  { droit: 22, toboggan: 0.5 },                  // 9 : deux bouées dans le courant
-  { virage: 35, rayon: 18, toboggan: 0.5 },      // 10
-  { droit: 6, largeur: 12 },                     // 11 : grand bassin calme
-  { droit: 18, largeur: 12 },                    // 12 : croix qui tourne
-  { droit: 8, largeur: 7.5 },                    // 13 : point 2
-  { droit: 6, largeur: 12 },                     // 14 : lagune
-  { droit: 22, largeur: 12 },                    // 15 : îlots et plaques à clous
-  { droit: 6, largeur: 10 },                     // 16
-  { droit: 14, largeur: 10 },                    // 17 : rondin qui va et vient
-  { virage: 30, rayon: 18, largeur: 7.5 },       // 18
-  { droit: 8 },                                  // 19 : point 3
-  { droit: 4, largeur: 8 },                      // 20
-  { droit: 16, largeur: 8 },                     // 21 : demi-anneau qui tourne
-  { droit: 6, largeur: 7 },                      // 22
-  { droit: 24, largeur: 7 },                     // 23 : deux portes de barrières (on attend entre les deux)
-  { virage: -30, rayon: 18, largeur: 8, toboggan: 0.5 }, // 24 : sprint final
-  { droit: 18, toboggan: 0.5 },                  // 25 : deux bouées
-  { droit: 16, largeur: 9 },                     // 26 : arrivée, puis eau calme
-];
-const S = [];
-{ let s = 0; for (const m of MORCEAUX) { S.push(s); s += m.droit != null ? m.droit : Math.abs(m.virage) * RAD * m.rayon; } S.push(s); }
+// Les parcours : tracés et obstacles dans radeaux-parcours.js, construits une fois chacun par `course(id)`.
 
-/** Points de passage (s, m) : départ, 3 points, arrivée. */
+/** Départ : toujours au même endroit du bassin (m). */
 const DEPART = 5;
-const POINTS = [S[6] + 4, S[13] + 4, S[19] + 4];
-const ARRIVEE = S[26] + 5;
-
-// Le radeau fait 1,6 m de rayon, 1,87 m avec les hippos (qui éclatent aussi sur les piques) : les passages sont réglés
-// pour ça (marges notées à côté). Tout PROVISOIRE.
-const OBSTACLES = [
-  // Section 1 : slalom de bouées (2,3 m libres à côté de chaque bouée), couloir de rouleaux (2,6 m libres au milieu).
-  { type: 'bouee', s: S[3] + 2, d: 2 },
-  { type: 'bouee', s: S[3] + 11, d: -2 },
-  { type: 'bouee', s: S[3] + 20, d: 2 },
-  { type: 'rouleaux', s0: S[5] + 1, s1: S[5] + 13, cote: 1 },
-  { type: 'rouleaux', s0: S[5] + 1, s1: S[5] + 13, cote: -1 },
-  // Section 2 : deux bouées dans le courant, puis une croix décalée à droite dans le grand bassin (on passe à gauche
-  // en longeant le bord, ou entre deux bras au bon moment).
-  { type: 'bouee', s: S[9] + 4, d: 2.4 },
-  { type: 'bouee', s: S[9] + 18, d: -2.4 },
-  { type: 'croix', s: S[12] + 9, d: -2.4, vitesse: 20, sens: 1 },
-  // Section 3 : lagune (îlots qui poussent, plaques à clous en face : on se faufile), puis le rondin qui va et vient.
-  { type: 'ilot', s: S[15] + 3, d: -3.6, long: 4.2, large: 3.6 },
-  { type: 'plaque', s: S[15] + 3, cote: 1 },
-  { type: 'ilot', s: S[15] + 13, d: 3.6, long: 4.2, large: 3.6 },
-  { type: 'plaque', s: S[15] + 13, cote: -1, phase: -240 },
-  { type: 'ilot', s: S[15] + 20, d: -4.6, long: 3.4, large: 2.4 },
-  { type: 'rondin', s: S[17] + 7, longueur: 4, periode: 9 },
-  // Section 4 : demi-anneau (on attend au milieu que l'arc passe derrière), deux portes de barrières, bouées du sprint final.
-  { type: 'anneau', s: S[21] + 8, d: 0, vitesse: 30, sens: 1 },
-  { type: 'barriere', s: S[23] + 4 },
-  { type: 'barriere', s: S[23] + 16, phase: -150 },
-  { type: 'bouee', s: S[25] + 3, d: -2 },
-  { type: 'bouee', s: S[25] + 13, d: 2 },
-];
 
 /** Tailles des obstacles (m), d'après le radeau 3D (config.obstacles) ; PROVISOIRE. */
 const O3 = C3D.obstacles;
@@ -124,12 +61,15 @@ export const TAILLES = {
   rondin: { rayon: O3.pendule.rayon, piques: O3.pendule.piques },
 };
 
-let COURSE = null;
-/** Le parcours, construit une fois : { chemin, longueur, depart, points, arrivee, obstacles (avec leur place) }. */
-export function course() {
-  if (COURSE) return COURSE;
-  const chemin = creerChemin(MORCEAUX, { largeur: 9 });
-  const obstacles = OBSTACLES.map((o, i) => {
+const COURSES = new Map();
+/** Le parcours `id` (celui d'origine sinon), construit une fois : { id, nom, chemin, longueur, depart, points, arrivee, obstacles (avec leur place), decor, couleurs }. */
+export function course(id) {
+  const P = parcoursDe(id);
+  if (COURSES.has(P.id)) return COURSES.get(P.id);
+  const chemin = creerChemin(P.morceaux, { largeur: P.largeur });
+  const S = [];
+  { let s = 0; for (const m of P.morceaux) { S.push(s); s += m.droit != null ? m.droit : Math.abs(m.virage) * RAD * m.rayon; } S.push(s); }
+  const obstacles = P.obstacles(S).map((o, i) => {
     const base = { ...o, i };
     if (o.type === 'rouleaux') {
       // Une rangée de rouleaux le long d'une berge : un rouleau tous les `long` m (sauf aux pivots des barrières).
@@ -157,6 +97,7 @@ export function course() {
         ronds.push({ x: x + p.tx * u, z: z + p.tz * u, r });
       }
       extra.ronds = ronds;
+      extra.couleurs = P.couleurs;
       extra.forme = Array.from({ length: 14 }, (_, k) => 1 + Math.sin(o.s * 3.1 + k * 2.3) * 0.08);
     }
     if (o.type === 'rondin') extra.amplitude = Math.max(0, p.largeur / 2 - o.longueur / 2);
@@ -175,11 +116,14 @@ export function course() {
       const d = p.dc + cote * loin, x = p.x + p.nx * d, z = p.z + p.nz * d + (s < 0 ? s : s > chemin.longueur ? s - chemin.longueur : 0);
       if (chemin.distanceEau(x, z) < 1.4) continue;
       const k = hasard();
-      decor.push({ x, z, type: k < 0.45 ? 'arbre' : k < 0.7 ? 'rocher' : k < 0.85 ? 'buisson' : 'plateau', taille: 0.7 + hasard() * 0.9, a: hasard() * TOUR });
+      let q = 0;
+      const sorte = P.decor.find((x) => k < (q += x[1])) || P.decor[P.decor.length - 1];
+      decor.push({ x, z, type: sorte[0], taille: 0.7 + hasard() * 0.9, a: hasard() * TOUR });
     }
   }
-  COURSE = { chemin, longueur: chemin.longueur, depart: DEPART, points: POINTS, arrivee: ARRIVEE, obstacles, decor, S };
-  return COURSE;
+  const c = { id: P.id, nom: P.nom, chemin, longueur: chemin.longueur, depart: DEPART, points: P.points(S), arrivee: P.arrivee(S), obstacles, decor, couleurs: P.couleurs, S };
+  COURSES.set(P.id, c);
+  return c;
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -286,8 +230,8 @@ export function repartir(pids, k) {
  * change d'un radeau à l'autre (4 joueurs seuls = 4 hippos différents) : hippoDe(k, i). */
 export const hippoDe = (k, i) => (i + k) % 4;
 
-export function creerRadeau(k, pids) {
-  const c = course(), p = c.chemin.a(c.depart);
+export function creerRadeau(k, pids, parcours) {
+  const c = course(parcours), p = c.chemin.a(c.depart);
   const n = Math.max(1, pids.length);
   return {
     k, x: p.x, z: p.z, vx: 0, vz: 0, a: p.cap, w: 0, idx: p.i, s: c.depart, cp: 0, morts: 0,
@@ -297,9 +241,10 @@ export function creerRadeau(k, pids) {
   };
 }
 
-/** Le monde d'une course : une ligne par équipe. */
-export function creerMonde(equipes) {
-  return { t: 0, acc: 0, goAt: null, lanes: equipes.map((pids, k) => creerRadeau(k, pids)), ev: [], evn: 0 };
+/** Le monde d'une course : une ligne par équipe, sur le parcours choisi (radeaux-parcours.js). */
+export function creerMonde(equipes, parcours) {
+  const id = parcoursDe(parcours).id;
+  return { t: 0, acc: 0, goAt: null, parcours: id, lanes: equipes.map((pids, k) => creerRadeau(k, pids, id)), ev: [], evn: 0 };
 }
 
 const evenement = (w, k, lane, f = 0) => { w.evn++; w.ev.push({ n: w.evn, k, lane, f, t: w.t }); if (w.ev.length > 40) w.ev.shift(); };
@@ -323,7 +268,7 @@ const LOC = {}, PT = { x: 0, z: 0 }, H = { x: 0, z: 0 };
 
 /** Remet le radeau au dernier point de passage (ou au départ), immobile, tourné dans le sens du chenal. */
 function replacer(w, l) {
-  const c = course(), s = l.cp > 0 ? c.points[l.cp - 1] : c.depart, p = c.chemin.a(s);
+  const c = course(w.parcours), s = l.cp > 0 ? c.points[l.cp - 1] : c.depart, p = c.chemin.a(s);
   l.x = p.x; l.z = p.z; l.vx = 0; l.vz = 0; l.a = p.cap; l.w = 0; l.idx = p.i; l.s = s;
   l.boom = null; l.retombe = w.t; l.contre = false;
   evenement(w, 'plouf', l.k, 1);
@@ -334,7 +279,7 @@ function replacer(w, l) {
  * périmées). go = la course est lancée (sinon on peut glisser, pas péter).
  */
 export function pasRadeau(w, l, dt, cmd, go) {
-  const c = course(), P = R.pets, J = R.joueurs;
+  const c = course(w.parcours), P = R.pets, J = R.joueurs;
   if (l.boom) {
     for (const j of l.joueurs) { j.pete = false; j.rouge = Math.max(0, j.rouge - dt / P.dureeRecuperation); if (j.rouge <= 0) j.bloque = false; }
     if (w.t - l.boom.t >= R.explosion) replacer(w, l);
@@ -457,9 +402,8 @@ export function pasRadeau(w, l, dt, cmd, go) {
   if (libre && go && l.s >= c.arrivee) { l.fin = w.t - (w.goAt || 0); for (const j of l.joueurs) j.pete = false; evenement(w, 'arrivee', l.k, 1); }
 }
 
-/** Avancée d'une ligne (0 → 1) pour la barre de progression et le classement en direct. */
-export function avancee(l) {
-  const c = course();
+/** Avancée d'une ligne (0 → 1) sur le parcours `c` (course(id)), pour la barre de progression et le classement en direct. */
+export function avancee(l, c) {
   if (l.fin != null) return 1;
   return Math.max(0, Math.min(1, (l.s - c.depart) / (c.arrivee - c.depart)));
 }
@@ -486,7 +430,7 @@ export function paquetLigne(l) {
 export const brefLigne = (l) => [r2(l.s), l.cp, l.fin == null ? -1 : r2(l.fin), l.morts];
 
 /**
- * Le paquet d'un instant : t (temps du monde), go (départ, -1 = pas encore), l (une entrée par ligne : en entier pour
+ * Le paquet d'un instant : t (temps du monde), p (le parcours), go (départ, -1 = pas encore), l (une entrée par ligne : en entier pour
  * les lignes de `voir` (null = toutes), en bref pour les autres), ev (événements des 1,5 dernières secondes de ces
  * lignes : [n, sorte, ligne, f, t] ; le lecteur ne garde que les nouveaux).
  * L'appelant l'envoie dans une enveloppe (js/online/radeaux.js : { t: 'rdx-w', gid, q, m: paquet }).
@@ -495,7 +439,7 @@ export function paquetMonde(w, voir = null, pleines = null, breves = null) {
   const l = w.lanes.map((x, k) => (voir == null || voir === k ? (pleines ? pleines[k] : paquetLigne(x)) : (breves ? breves[k] : brefLigne(x))));
   const ev = [];
   for (const e of w.ev) if (e.t >= w.t - 1.5 && (voir == null || voir === e.lane)) ev.push([e.n, e.k, e.lane, r2(e.f), r3(e.t)]);
-  return { t: r3(w.t), go: w.goAt == null ? -1 : r3(w.goAt), l, ev };
+  return { t: r3(w.t), p: w.parcours, go: w.goAt == null ? -1 : r3(w.goAt), l, ev };
 }
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -515,7 +459,7 @@ export function lecteurMonde() {
   const vus = [];       // [reçu, temps du monde − temps local] des 3 dernières secondes
   const evs = [];       // événements reçus { n, k, lane, f, t }, rangés par n
   let decal = null, gigue = 0.05, ecart = 0.08, dernierRecu = 0, tr = null, appel = 0, evMax = 0;
-  const W = { t: 0, acc: 0, goAt: null, lanes: [], ev: [], evn: 0 };
+  const W = { t: 0, acc: 0, goAt: null, parcours: PARCOURS_DEFAUT, lanes: [], ev: [], evn: 0 };
   const PLUS = 0.025;   // marge du retard (s)
 
   function delai() { return clamp(ecart + gigue + PLUS, 0.05, 0.6); }
@@ -535,6 +479,7 @@ export function lecteurMonde() {
     gigue = clamp(max - min, 0, 0.5);
     if (dernierRecu && maintenant > dernierRecu) ecart += (clamp(maintenant - dernierRecu, 0.01, 0.5) - ecart) * 0.15;
     dernierRecu = maintenant;
+    W.parcours = parcoursDe(p.p).id;
     const q = { t: p.t, go: nombre(p.go, -1), l: p.l, recu: maintenant };
     let i = paquets.length;
     while (i > 0 && paquets[i - 1].t > q.t) i--;
@@ -704,7 +649,7 @@ export function predicteurRadeau() {
   const cmdA = (t) => { for (let i = cmds.length - 1; i >= 0; i--) if (cmds[i].t <= t) return cmds[i]; return ZERO; };
   const L = ligneVide(), A = ligneVide(), SV = ligneVide();
   const D = { k: 0, bref: false, x: 0, z: 0, a: 0, vx: 0, vz: 0, w: 0, idx: 0, s: 0, cp: 0, morts: 0, joueurs: [], boom: null, retombe: -10, fin: null };
-  const wp = { t: 0, acc: 0, goAt: null, lanes: [], ev: [], evn: 0 };
+  const wp = { t: 0, acc: 0, goAt: null, parcours: PARCOURS_DEFAUT, lanes: [], ev: [], evn: 0 };
   const off = { x: 0, z: 0, a: 0, j: [0, 0, 0, 0] };
   const CMD = { x: 0, pete: false, appuis: 0 }, REPOS = { x: 0, pete: false, appuis: 0 }, gel = [];
   const memoB = { orig: null, obj: null }, memoR = { orig: null, val: -10 };
@@ -760,6 +705,7 @@ export function predicteurRadeau() {
       if (m.t < dernier - 1) { dernier = -Infinity; pret = utile = hote = false; tOff = tAff = null; retombePrec = null; }   // monde reparti en arrière (partie reprise)
       if (m.t <= dernier) { st.ignores++; return false; }             // ancien, ou en double (deux chemins)
       dernier = m.t; recuT = maintenant; st.recus++;
+      wp.parcours = parcoursDe(m.p).id;
       avancer(maintenant);
       const avant = pret && utile && !hote;
       let ox = 0, oz = 0, oa = 0; const oj = [];

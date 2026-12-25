@@ -2,7 +2,8 @@
 // Chaque colonne suit son radeau : la caméra tourne avec le chenal pour qu'il monte toujours vers le haut de l'écran.
 // Télé : toutes les colonnes. Téléphone (mode Online) : son radeau seul, en grand derrière la manette (`compact` :
 // pas de bandeau, la barre d'avancée en bas), ou toutes les colonnes une fois arrivé.
-// Couleurs : celles du radeau 3D (js/radeau/config.js, bloc COULEURS) ; ne pas en écrire d'autres ici, sauf les couleurs
+// Couleurs : celles du radeau 3D (js/radeau/config.js, bloc COULEURS) et celles de chaque parcours (radeaux-parcours.js : eau, berges,
+// décor) ; ne pas en écrire d'autres ici, sauf les couleurs
 // des équipes (EQUIPES) et quelques ombres.
 // Repère du monde : celui du chemin (x = gauche quand on regarde vers +z). Vu de dessus avec +z en haut, +x est à gauche :
 // l'écran reçoit (−x, −z) × échelle, c'est une rotation (pas un miroir).
@@ -26,11 +27,11 @@ export const EQUIPES = [
 
 const ecart = (a) => ((a + Math.PI) % TOUR + TOUR) % TOUR - Math.PI;
 
-/** Bords de l'eau, calculés une fois : pour chaque point du chemin, le bord gauche et le bord droit. */
-let BORDS = null;
-function bords() {
-  if (BORDS) return BORDS;
-  const c = course(), pts = c.chemin.points, n = pts.length;
+/** Bords de l'eau d'un parcours, calculés une fois : pour chaque point du chemin, le bord gauche et le bord droit. */
+const BORDS = new Map();
+function bords(c) {
+  if (BORDS.has(c.id)) return BORDS.get(c.id);
+  const pts = c.chemin.points, n = pts.length;
   const g = new Float32Array(n * 2), d = new Float32Array(n * 2), gi = new Float32Array(n * 2), di = new Float32Array(n * 2);
   for (let i = 0; i < n; i++) {
     const p = c.chemin.a(Math.min(c.longueur, i * c.chemin.pas));
@@ -40,8 +41,9 @@ function bords() {
     gi[i * 2] = p.x + p.nx * (p.dc + L - 0.8); gi[i * 2 + 1] = p.z + p.nz * (p.dc + L - 0.8);
     di[i * 2] = p.x + p.nx * (p.dc - L + 0.8); di[i * 2 + 1] = p.z + p.nz * (p.dc - L + 0.8);
   }
-  BORDS = { n, g, d, gi, di, pas: c.chemin.pas };
-  return BORDS;
+  const B = { n, g, d, gi, di, pas: c.chemin.pas };
+  BORDS.set(c.id, B);
+  return B;
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -260,9 +262,9 @@ function dessinerObstacle(ctx, o, t) {
         if (k) ctx.lineTo(x, z); else ctx.moveTo(x, z);
       }
       ctx.closePath();
-      ctx.fillStyle = O.ilotBord; ctx.fill();
+      ctx.fillStyle = o.couleurs.ilotBord; ctx.fill();
       ctx.save(); ctx.translate(o.x, o.z); ctx.scale(0.82, 0.82); ctx.translate(-o.x, -o.z);
-      ctx.fillStyle = O.ilotSable; ctx.fill();
+      ctx.fillStyle = o.couleurs.ilotSable; ctx.fill();
       ctx.restore();
       break;
     }
@@ -299,6 +301,125 @@ function poserObstacle(ctx, L, o, t) {
 }
 
 // ---------------------------------------------------------------------------------------------------
+// Décor au bord de l'eau, vu de dessus (dessin seulement) : (g, d = { x, z, a, taille }, t = taille, C = couleurs du parcours).
+// Tout tient dans un rond de 1,5 × taille (GRANDS : les autres).
+const GRANDS = { plateau: 2.6, cratere: 2, palmier: 1.7 };
+const dansRepere = (g, d, f) => { g.save(); g.translate(d.x, d.z); g.rotate(d.a); f(); g.restore(); };
+/** Étoile à n branches (rayons r1 et r2). */
+function etoile(g, n, r1, r2) {
+  g.beginPath();
+  for (let k = 0; k < n * 2; k++) { const a = (k / n) * Math.PI, r = k % 2 ? r2 : r1; if (k) g.lineTo(Math.cos(a) * r, Math.sin(a) * r); else g.moveTo(r, 0); }
+  g.closePath();
+}
+const DECOR = {
+  arbre(g, d, t, C) {
+    rond(g, d.x + 0.25 * t, d.z - 0.25 * t, 1.1 * t, 'rgba(0,0,0,.14)');
+    rond(g, d.x, d.z, 1.05 * t, C.feuillage[0]);
+    rond(g, d.x - 0.25 * t, d.z + 0.25 * t, 0.62 * t, C.feuillage[1]);
+  },
+  rocher(g, d, t, C) {
+    rond(g, d.x + 0.15, d.z - 0.15, 0.7 * t, 'rgba(0,0,0,.15)');
+    rond(g, d.x, d.z, 0.65 * t, C.rocher);
+    rond(g, d.x - 0.15 * t, d.z + 0.15 * t, 0.3 * t, tinte(C.rocher, 0.25));
+  },
+  buisson(g, d, t, C) { for (let k = 0; k < 3; k++) rond(g, d.x + Math.cos(d.a + k * 2.1) * 0.35 * t, d.z + Math.sin(d.a + k * 2.1) * 0.35 * t, 0.42 * t, C.herbe); },
+  plateau(g, d, t) {
+    // Plateau rouge saumon en couches (vu de dessus : marches de plus en plus petites).
+    const f = K.decor.falaises;
+    for (let k = 0; k < 3; k++) dansRepere(g, d, () => {
+      g.fillStyle = k === 2 ? K.decor.falaiseDessus : f[k];
+      const s = (1.9 - k * 0.45) * t;
+      g.beginPath(); g.roundRect ? g.roundRect(-s, -s * 0.8, s * 2, s * 1.6, 0.3 * t) : g.rect(-s, -s * 0.8, s * 2, s * 1.6); g.fill();
+    });
+  },
+  // La plage et la jungle.
+  palmier(g, d, t, C) {
+    for (const o of [0.22, 0]) dansRepere(g, { x: d.x + o * t, z: d.z - o * t, a: d.a }, () => {
+      for (let k = 0; k < 7; k++) {
+        g.save(); g.rotate((k / 7) * TOUR);
+        g.beginPath(); g.moveTo(0.08 * t, 0); g.quadraticCurveTo(0.7 * t, 0.5 * t, 1.35 * t, 0.12 * t); g.quadraticCurveTo(0.7 * t, -0.12 * t, 0.08 * t, 0); g.closePath();
+        g.fillStyle = o ? 'rgba(0,0,0,.13)' : C.feuillage[k % 2]; g.fill();
+        g.restore();
+      }
+    });
+    for (let k = 0; k < 3; k++) rond(g, d.x + Math.cos(d.a + k * 2.1) * 0.14 * t, d.z + Math.sin(d.a + k * 2.1) * 0.14 * t, 0.13 * t, C.tronc);
+  },
+  parasol(g, d, t, C) {
+    rond(g, d.x + 0.3 * t, d.z - 0.3 * t, 1.05 * t, 'rgba(0,0,0,.14)');
+    dansRepere(g, d, () => {
+      for (let k = 0; k < 8; k++) { g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 1.05 * t, (k / 8) * TOUR, ((k + 1) / 8) * TOUR); g.closePath(); g.fillStyle = k % 2 ? C.clair : C.accent; g.fill(); }
+    });
+    rond(g, d.x, d.z, 0.12 * t, C.clair, tinte(C.accent, -0.2), 0.05);
+  },
+  serviette(g, d, t, C) {
+    dansRepere(g, d, () => {
+      g.fillStyle = 'rgba(0,0,0,.1)'; g.fillRect(-0.44 * t, -0.86 * t, 1.04 * t, 1.8 * t);
+      g.fillStyle = C.eauBord; g.fillRect(-0.5 * t, -0.8 * t, t, 1.6 * t);
+      g.fillStyle = C.clair; for (const v of [-0.55, -0.05, 0.45]) g.fillRect(-0.5 * t, v * t, t, 0.2 * t);
+    });
+  },
+  etoile(g, d, t, C) { dansRepere(g, d, () => { etoile(g, 5, 0.42 * t, 0.17 * t); g.lineJoin = 'round'; g.lineWidth = 0.12 * t; g.strokeStyle = C.accent; g.stroke(); g.fillStyle = C.accent; g.fill(); }); },
+  fougere(g, d, t, C) {
+    dansRepere(g, d, () => {
+      for (let k = 0; k < 6; k++) { g.save(); g.rotate((k / 6) * TOUR); g.beginPath(); g.ellipse(0.42 * t, 0, 0.42 * t, 0.14 * t, 0, 0, TOUR); g.fillStyle = k % 2 ? C.feuillage[1] : C.herbe; g.fill(); g.restore(); }
+    });
+  },
+  fleur(g, d, t, C) {
+    for (let k = 0; k < 5; k++) rond(g, d.x + Math.cos(d.a + (k / 5) * TOUR) * 0.26 * t, d.z + Math.sin(d.a + (k / 5) * TOUR) * 0.26 * t, 0.2 * t, C.accent);
+    rond(g, d.x, d.z, 0.16 * t, C.clair);
+  },
+  // La banquise.
+  sapin(g, d, t, C) {
+    rond(g, d.x + 0.25 * t, d.z - 0.25 * t, 0.95 * t, 'rgba(40,80,120,.16)');
+    dansRepere(g, d, () => {
+      const r = [1.05, 0.75, 0.45];
+      for (let k = 0; k < 3; k++) { etoile(g, 9, r[k] * t, r[k] * 0.78 * t); g.fillStyle = C.feuillage[k % 2]; g.fill(); }
+    });
+    rond(g, d.x, d.z, 0.2 * t, C.clair);
+    for (let k = 0; k < 4; k++) rond(g, d.x + Math.cos(d.a + k * 1.7) * 0.6 * t, d.z + Math.sin(d.a + k * 1.7) * 0.6 * t, 0.13 * t, C.clair);
+  },
+  glace(g, d, t, C) {
+    dansRepere(g, d, () => {
+      const forme = (e) => { g.beginPath(); g.moveTo(-0.9 * e, -0.35 * e); g.lineTo(-0.2 * e, -0.85 * e); g.lineTo(0.8 * e, -0.5 * e); g.lineTo(0.95 * e, 0.4 * e); g.lineTo(0.1 * e, 0.85 * e); g.lineTo(-0.75 * e, 0.5 * e); g.closePath(); };
+      forme(t); g.fillStyle = C.accent; g.fill();
+      forme(0.66 * t); g.fillStyle = tinte(C.accent, 0.55); g.fill();
+    });
+  },
+  congere(g, d, t, C) {
+    for (const [k, r] of [[0, 0.75], [1, 0.55], [2, 0.5]]) rond(g, d.x + Math.cos(d.a + k * 2.4) * 0.45 * t + 0.1, d.z + Math.sin(d.a + k * 2.4) * 0.45 * t - 0.1, r * t, C.bord);
+    for (const [k, r] of [[0, 0.75], [1, 0.55], [2, 0.5]]) rond(g, d.x + Math.cos(d.a + k * 2.4) * 0.45 * t, d.z + Math.sin(d.a + k * 2.4) * 0.45 * t, r * t, C.clair);
+  },
+  igloo(g, d, t, C) {
+    rond(g, d.x + 0.2 * t, d.z - 0.2 * t, 1.1 * t, 'rgba(40,80,120,.18)');
+    dansRepere(g, d, () => {
+      g.fillStyle = C.clair; g.strokeStyle = C.bord; g.lineWidth = 0.06;
+      g.beginPath(); g.rect(0.7 * t, -0.35 * t, 0.7 * t, 0.7 * t); g.fill(); g.stroke();
+      for (const r of [1.05, 0.72, 0.38]) { g.beginPath(); g.arc(0, 0, r * t, 0, TOUR); g.fill(); g.stroke(); }
+      g.beginPath(); for (let k = 0; k < 8; k++) { const a = (k / 8) * TOUR; g.moveTo(Math.cos(a) * 0.38 * t, Math.sin(a) * 0.38 * t); g.lineTo(Math.cos(a) * 1.05 * t, Math.sin(a) * 1.05 * t); } g.stroke();
+    });
+  },
+  // Le volcan.
+  lave(g, d, t, C) {
+    const flaque = (e, c) => { g.fillStyle = c; for (const [k, r] of [[0, 0.62], [1, 0.45], [2, 0.38]]) { g.beginPath(); g.arc(d.x + Math.cos(d.a + k * 2.1) * 0.5 * t, d.z + Math.sin(d.a + k * 2.1) * 0.5 * t, Math.max(0.02, r * t - e), 0, TOUR); g.fill(); } };
+    flaque(-0.12, C.rocher); flaque(0, C.accent); flaque(0.2 * t, C.clair);
+  },
+  cratere(g, d, t, C) {
+    const f = [C.bord, tinte(C.sol, -0.12), C.rocher, C.accent, C.clair];
+    [1.9, 1.5, 1.05, 0.75, 0.4].forEach((r, k) => rond(g, d.x, d.z, r * t, f[k]));
+  },
+  souche(g, d, t, C) {
+    dansRepere(g, d, () => {
+      for (const [a, l] of [[0, 1.1], [1.3, 0.8], [2.6, 1], [3.9, 0.75], [5.1, 0.95]]) {
+        const x = Math.cos(a) * l * t, y = Math.sin(a) * l * t;
+        trait(g, 0, 0, x, y, 0.16 * t, C.tronc);
+        trait(g, x * 0.55, y * 0.55, x * 0.55 + Math.cos(a + 0.8) * 0.35 * t, y * 0.55 + Math.sin(a + 0.8) * 0.35 * t, 0.09 * t, C.tronc);
+      }
+    });
+    rond(g, d.x, d.z, 0.24 * t, tinte(C.tronc, 0.2));
+  },
+};
+
+// ---------------------------------------------------------------------------------------------------
 // La scène : une colonne par ligne de course.
 
 const METHODE = { choix: '', ms: null }; // façon de dessiner trouvée par `calibrer`, gardée pour la visite
@@ -321,8 +442,7 @@ if (typeof document !== 'undefined' && document.fonts && document.fonts.addEvent
 export function createPiste(cv, { haut = 0, opaque = false } = {}) {
   const options = opaque ? { alpha: false } : undefined;
   let ctx = cv.getContext('2d', options);
-  const c = course();
-  bords();
+  let c = course(), B = bords(c), C = c.couleurs; // le parcours dessiné (celui du monde : `suivreParcours`)
   let W = 0, H = 0, dpr = 1, temps = 0;
   let lanes = []; // effets par ligne : caméra, nuages, sillage, morceaux
   const P = {};
@@ -366,18 +486,17 @@ export function createPiste(cv, { haut = 0, opaque = false } = {}) {
 
   /** Le chenal entre les points i0 et i1 du chemin, étape par étape (0 : bord orange, 1 : eau, 2 : bambou). */
   function chenal(g, i0, i1, etape) {
-    const B = BORDS;
     const ligne = (G) => { g.beginPath(); g.moveTo(G[i0 * 2], G[i0 * 2 + 1]); for (let i = i0 + 1; i <= i1; i++) g.lineTo(G[i * 2], G[i * 2 + 1]); };
     const poly = (G, D, fill) => {
       ligne(G);
       for (let i = i1; i >= i0; i--) g.lineTo(D[i * 2], D[i * 2 + 1]);
       g.closePath(); g.fillStyle = fill; g.fill();
     };
-    if (etape === 0) for (const G of [B.g, B.d]) { ligne(G); g.lineWidth = 1.1; g.strokeStyle = tinte(K.decor.sol, -0.18); g.stroke(); }
-    else if (etape === 1) { poly(B.g, B.d, K.eau.bord); poly(B.gi, B.di, K.eau.eau); } // plus claire près des bords
+    if (etape === 0) for (const G of [B.g, B.d]) { ligne(G); g.lineWidth = 1.1; g.strokeStyle = C.bord || tinte(C.sol, -0.18); g.stroke(); }
+    else if (etape === 1) { poly(B.g, B.d, C.eauBord); poly(B.gi, B.di, C.eau); } // plus claire près des bords
     else for (const G of [B.g, B.d]) {
-      ligne(G); g.lineWidth = 0.22; g.strokeStyle = K.decor.bambou; g.stroke();
-      g.fillStyle = K.decor.bambouNoeud;
+      ligne(G); g.lineWidth = 0.22; g.strokeStyle = C.berge; g.stroke();
+      g.fillStyle = C.bergeNoeud;
       for (let i = Math.ceil(i0 / 3) * 3; i <= i1; i += 3) { g.beginPath(); g.arc(G[i * 2], G[i * 2 + 1], 0.15, 0, TOUR); g.fill(); }
     }
   }
@@ -388,10 +507,10 @@ export function createPiste(cv, { haut = 0, opaque = false } = {}) {
   function peindreSol(g, cx, cz, ax, az, hx, hz) {
     const dans = (x, z, m) => { const dx = x - cx, dz = z - cz; return Math.abs(dx * ax + dz * az) < hx + m && Math.abs(dz * ax - dx * az) < hz + m; };
     const rx = Math.abs(ax) * hx + Math.abs(az) * hz, rz = Math.abs(az) * hx + Math.abs(ax) * hz;
-    g.fillStyle = K.decor.sol; g.fillRect(cx - rx, cz - rz, rx * 2, rz * 2);
-    for (const d of c.decor) if (dans(d.x, d.z, (d.type === 'plateau' ? 2.6 : 1.5) * d.taille)) decor(g, d);
+    g.fillStyle = C.sol; g.fillRect(cx - rx, cz - rz, rx * 2, rz * 2);
+    for (const d of c.decor) if (dans(d.x, d.z, (GRANDS[d.type] || 1.5) * d.taille)) decor(g, d);
     // Morceaux du chemin qui passent par là (le chenal serpente : il peut y en avoir plusieurs).
-    const B = BORDS, suites = [];
+    const suites = [];
     const touche = (i) => {
       const gx = B.g[i * 2], gz = B.g[i * 2 + 1], dx = B.d[i * 2], dz = B.d[i * 2 + 1];
       return dans((gx + dx) / 2, (gz + dz) / 2, Math.hypot(gx - dx, gz - dz) / 2 + 1);
@@ -403,10 +522,17 @@ export function createPiste(cv, { haut = 0, opaque = false } = {}) {
     }
     g.lineJoin = 'round'; g.lineCap = 'butt';
     for (let e = 0; e < 3; e++) for (const [a, b] of suites) chenal(g, a, b, e);
-    for (const [s, sorte] of LIGNES) { const p = c.chemin.a(s, 0, P); if (dans(p.x, p.z, p.largeur / 2 + 2)) ligneTravers(g, s, sorte); }
+    for (const [s, sorte] of [[c.depart - 2.6, 'depart'], [c.arrivee, 'arrivee']]) { const p = c.chemin.a(s, 0, P); if (dans(p.x, p.z, p.largeur / 2 + 2)) ligneTravers(g, s, sorte); }
   }
-  const LIGNES = [[c.depart - 2.6, 'depart'], [c.arrivee, 'arrivee']];
   const tuiles = creerTuiles((g, x0, z0, x1, z1) => peindreSol(g, (x0 + x1) / 2, (z0 + z1) / 2, 1, 0, (x1 - x0) / 2, (z1 - z0) / 2)), images = creerLutins();
+
+  /** Le monde a changé de parcours : ses bords, ses couleurs, et plus aucune image gardée de l'ancien. */
+  function suivreParcours(id) {
+    const n = course(id);
+    if (n === c) return;
+    c = n; B = bords(c); C = c.couleurs;
+    tuiles.refaire(); images.vider(); lanes = [];
+  }
 
   /** Courant des toboggans : traînées blanches qui défilent. */
   function courant(cam, s0, s1) {
@@ -445,8 +571,9 @@ export function createPiste(cv, { haut = 0, opaque = false } = {}) {
     if (METHODE.choix) { methode = METHODE.choix; return; }
     if (!W || ratioDessin(info.lite) !== dpr) resize();
     if (!W) return;
+    suivreParcours(w.parcours);
     const n = w.lanes.length, ms = {}, vrai = ctx, effetsVrais = lanes;
-    const faux = { t: 1, acc: 0, goAt: 0, ev: [], evn: 0, lanes: w.lanes.map((l, i) => {
+    const faux = { t: 1, acc: 0, goAt: 0, parcours: w.parcours, ev: [], evn: 0, lanes: w.lanes.map((l, i) => {
       const s = c.depart + 25 + ((c.arrivee - c.depart - 40) * i) / Math.max(1, n), p = c.chemin.a(s);
       return { ...l, x: p.x, z: p.z, a: p.cap, s, idx: p.i, vx: 0, vz: 0, boom: null, retombe: -10, fin: null };
     }) };
@@ -515,30 +642,7 @@ export function createPiste(cv, { haut = 0, opaque = false } = {}) {
     rond(ctx, bx - ex, bz - ez, 0.36, sorte === 'point' ? K.parcours.poteauPoint : K.parcours.bambou, K.parcours.cadre, 0.08);
   }
 
-  function decor(ctx, d) {
-    const t = d.taille;
-    if (d.type === 'arbre') {
-      rond(ctx, d.x + 0.25 * t, d.z - 0.25 * t, 1.1 * t, 'rgba(0,0,0,.14)');
-      rond(ctx, d.x, d.z, 1.05 * t, K.decor.feuillage[0]);
-      rond(ctx, d.x - 0.25 * t, d.z + 0.25 * t, 0.62 * t, K.decor.feuillage[1]);
-    } else if (d.type === 'rocher') {
-      rond(ctx, d.x + 0.15, d.z - 0.15, 0.7 * t, 'rgba(0,0,0,.15)');
-      rond(ctx, d.x, d.z, 0.65 * t, K.decor.rocher);
-      rond(ctx, d.x - 0.15 * t, d.z + 0.15 * t, 0.3 * t, tinte(K.decor.rocher, 0.25));
-    } else if (d.type === 'buisson') {
-      for (let k = 0; k < 3; k++) rond(ctx, d.x + Math.cos(d.a + k * 2.1) * 0.35 * t, d.z + Math.sin(d.a + k * 2.1) * 0.35 * t, 0.42 * t, K.decor.herbe);
-    } else {
-      // Plateau rouge saumon en couches (vu de dessus : marches de plus en plus petites).
-      const f = K.decor.falaises;
-      for (let k = 0; k < 3; k++) {
-        ctx.save(); ctx.translate(d.x, d.z); ctx.rotate(d.a);
-        ctx.fillStyle = k === 2 ? K.decor.falaiseDessus : f[k];
-        const s = (1.9 - k * 0.45) * t;
-        ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-s, -s * 0.8, s * 2, s * 1.6, 0.3 * t) : ctx.rect(-s, -s * 0.8, s * 2, s * 1.6); ctx.fill();
-        ctx.restore();
-      }
-    }
-  }
+  const decor = (g, d) => DECOR[d.type](g, d, d.taille, C);
 
   function majEffets(e, l, w, dt, lite) {
     // Sillage : une boucle d'écume tous les 0,9 m parcourus.
@@ -690,10 +794,10 @@ export function createPiste(cv, { haut = 0, opaque = false } = {}) {
     w.lanes.forEach((o, k) => {
       if (k === i) return;
       ctx.fillStyle = EQUIPES[(info.equipes[k] || { couleur: k }).couleur].fond;
-      ctx.beginPath(); ctx.arc(bx0 + (bx1 - bx0) * avancee(o), by, 4, 0, TOUR); ctx.fill();
+      ctx.beginPath(); ctx.arc(bx0 + (bx1 - bx0) * avancee(o, c), by, 4, 0, TOUR); ctx.fill();
     });
     ctx.fillStyle = EQUIPES[(info.equipes[i] || { couleur: i }).couleur].fond; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(bx0 + (bx1 - bx0) * avancee(l), by, 7, 0, TOUR); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(bx0 + (bx1 - bx0) * avancee(l, c), by, 7, 0, TOUR); ctx.fill(); ctx.stroke();
   }
   function entete(i, l, w, eq, x0, colW, place, info) {
     if (info.compact) {
@@ -802,6 +906,7 @@ export function createPiste(cv, { haut = 0, opaque = false } = {}) {
   function draw(w, info, dt) {
     if (!W || ratioDessin(info.lite) !== dpr) resize();
     if (!W || !w || !w.lanes) return;
+    suivreParcours(w.parcours);
     // La course avance par pas de 1/60 s, l'écran rarement au même rythme (50 images/s, télé qui peine…) : on dessine à l'instant
     // exact, un peu après le dernier pas. Sans ça, une image avance d'un pas et la suivante de deux : ça saccade.
     const avance = Math.min(PAS, w.acc || 0);
@@ -812,7 +917,7 @@ export function createPiste(cv, { haut = 0, opaque = false } = {}) {
     else for (let k = 0; k < w.lanes.length; k++) if (!w.lanes[k].bref) COLS.push(k);
     const n = Math.max(1, COLS.length), colW = W / n;
     const lite = !!info.lite;
-    if (!COLS.length) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = K.decor.sol; ctx.fillRect(0, 0, cv.width, cv.height); }
+    if (!COLS.length) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = C.sol; ctx.fillRect(0, 0, cv.width, cv.height); }
     for (let col = 0; col < COLS.length; col++) {
       const i = COLS[col];
       const e = effets(i), l = avancer(e, w.lanes[i], avance), eq = info.equipes[i] || (e.vide = e.vide || { titre: '', couleur: i, joueurs: [] });
@@ -857,7 +962,7 @@ export function createPiste(cv, { haut = 0, opaque = false } = {}) {
     for (let i = 1; i < n; i++) ctx.fillRect(Math.round(i * colW) - 2, 0, 4, H);
   }
 
-  return { resize, draw, calibrer, methode: (m) => { methode = m; }, etat: () => ({ W, H, temps, cols: COLS.slice(), methode, essai: METHODE.ms, cache: { ...tuiles.etat(), images: images.nombre() }, lanes: lanes.map((e) => ({ vu: e.vu && { x: e.vu.x, z: e.vu.z, a: e.vu.a }, nuages: e.nuages.length, cam: e.cam && { x: e.cam.x, z: e.cam.z, a: e.cam.a, k: e.cam.k } })) }), choc: (i, x, z) => eclabousser(effets(i), x, z, 6, 0.6) };
+  return { resize, draw, calibrer, methode: (m) => { methode = m; }, etat: () => ({ parcours: c.id, W, H, temps, cols: COLS.slice(), methode, essai: METHODE.ms, cache: { ...tuiles.etat(), images: images.nombre() }, lanes: lanes.map((e) => ({ vu: e.vu && { x: e.vu.x, z: e.vu.z, a: e.vu.a }, nuages: e.nuages.length, cam: e.cam && { x: e.cam.x, z: e.cam.z, a: e.cam.a, k: e.cam.k } })) }), choc: (i, x, z) => eclabousser(effets(i), x, z, 6, 0.6) };
 }
 
 /** Temps lisible : 1:42 (ou 42,3 s sous une minute). */
@@ -877,3 +982,34 @@ export function dessinerHippo(cv, hippo, rouge = 0) {
   hippoDessus(g, HIPPOS[hippo % HIPPOS.length], rouge, 0, 1);
 }
 
+/**
+ * Petit plan d'un parcours (SVG en texte, fait seulement de nombres et de nos couleurs) : le chenal du départ (à gauche) à
+ * l'arrivée, ses obstacles et ses points de passage. Pour la carte du choix (téléphone) et l'écran des équipes (télé).
+ */
+const PLANS = new Map();
+export function planParcours(id) {
+  if (PLANS.has(id)) return PLANS.get(id);
+  const c = course(id), C = c.couleurs, r1 = (v) => Math.round(v * 10) / 10;
+  const ici = (s, d = 0) => { const p = c.chemin.a(s, d); return [r1(p.z), r1(-p.x)]; };
+  const pts = [];
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (let s = 0; s <= c.longueur; s += 3) { const q = ici(s); pts.push(q); x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+  // Toujours le même cadre large, le dessin au milieu.
+  const L = Math.max(x1 - x0 + 34, (y1 - y0 + 34) * 2.2), l = L / 2.2, vx = (x0 + x1 - L) / 2, vy = (y0 + y1 - l) / 2, e = L / 100;
+  const ligne = 'M' + pts.map((q) => q.join(' ')).join('L');
+  const trace = (coul, w) => `<path d="${ligne}" fill="none" stroke="${coul}" stroke-width="${r1(w)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const point = ([x, y], r, coul) => `<circle cx="${x}" cy="${y}" r="${r1(r)}" fill="${coul}"/>`;
+  let o = '';
+  for (const b of c.obstacles) {
+    if (b.type === 'ilot') o += point(ici(b.s, b.d), 1.5 * e, C.ilotSable);
+    else if (b.type === 'rouleaux') o += point(ici((b.s0 + b.s1) / 2, b.cote * 2), 1.3 * e, K.obstacles.rouleau);
+    else o += point(ici(b.s, b.d || 0), (b.type === 'bouee' ? 1.1 : 1.9) * e, b.type === 'bouee' ? K.obstacles.bouee : K.obstacles.croixBras);
+  }
+  const fin = ici(c.arrivee);
+  const svg = `<svg viewBox="${r1(vx)} ${r1(vy)} ${r1(L)} ${r1(l)}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect x="${r1(vx - L)}" y="${r1(vy - l)}" width="${r1(L * 3)}" height="${r1(l * 3)}" fill="${C.sol}"/>`
+    + trace(C.berge, 9.6 * e) + trace(C.eau, 7.4 * e) + o
+    + point(ici(c.depart), 3 * e, '#ffffff') + point(ici(c.depart), 1.8 * e, K.radeau.tube)
+    + point(fin, 3 * e, '#ffffff') + point(fin, 1.8 * e, '#20232a') + '</svg>';
+  PLANS.set(id, svg);
+  return svg;
+}

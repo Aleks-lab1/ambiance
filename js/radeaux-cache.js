@@ -99,6 +99,7 @@ export function creerLutins() {
       lutins.set(cle, l);
       return l;
     },
+    vider() { lutins.clear(); },
     nombre: () => lutins.size,
   };
 }
