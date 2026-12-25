@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = 'd4b7b1e6de';
+const VERSION = '69acdaceb0';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-f2cc29c597';
@@ -10,10 +10,10 @@ const GRAND_CACHE = 'ambiance-grand-87ecccb784';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
   "./": "24d50210977277dd",
-  "./css/jeux.css": "ccf5e416943417f0",
+  "./css/jeux.css": "b6fdc184e7756824",
   "./css/radeau.css": "9ff8bdfc62d6ded8",
   "./css/style.css": "f0d177e59be29c52",
-  "./css/tele.css": "aad06591b6c63557",
+  "./css/tele.css": "a1019376f99f1ec8",
   "./fonts/OFL.txt": "9bbd4f5f107895d5",
   "./fonts/fredoka-600.woff2": "b62f2898de150f01",
   "./fonts/fredoka-700.woff2": "ee61b48acab42fcf",
@@ -89,7 +89,7 @@ const ASSETS = {
   "./js/foule-core.js": "a0ac540331e7f168",
   "./js/games/action.js": "4f63667cf8d6723c",
   "./js/games/bonmot.js": "b2b2514e640fea5a",
-  "./js/games/bouteille.js": "00c6fc8571ddcfb2",
+  "./js/games/bouteille.js": "2b3ed274b9d6da50",
   "./js/games/cartes.js": "61988bdc114aa58c",
   "./js/games/chapeau.js": "5e8bc1787611a97c",
   "./js/games/cinq.js": "cb1a4c7cc38ee0a3",
@@ -117,7 +117,7 @@ const ASSETS = {
   "./js/games/plateau.js": "9add1404f1d705c9",
   "./js/games/race.js": "4ac741fc01b44e53",
   "./js/games/roi.js": "8102d8c94f008bc2",
-  "./js/games/roue.js": "cfc7abd43dd36d39",
+  "./js/games/roue.js": "6d194a5c7f808d2c",
   "./js/games/sequence.js": "286533e3235b4f58",
   "./js/games/slither.js": "945ec076dae3e3b9",
   "./js/games/soiree.js": "28f2b156f4e2d184",
@@ -145,7 +145,7 @@ const ASSETS = {
   "./js/online/frag.js": "5d0f068ac6d293cd",
   "./js/online/fusee.js": "8afe6441136e4d97",
   "./js/online/games.js": "e2207a0e55b64748",
-  "./js/online/hasard.js": "54df68a0a931d46a",
+  "./js/online/hasard.js": "f34cce05021f7385",
   "./js/online/imposteur.js": "ec5571c99c62929a",
   "./js/online/kit.js": "42858c99cf2235ce",
   "./js/online/leger.js": "91109fafb56cefc3",
@@ -232,6 +232,7 @@ const ASSETS = {
   "./js/store.js": "7af365c3fb43a866",
   "./js/themes.js": "5e84c8eb8c07f2c5",
   "./js/titres-core.js": "d938308201c1151a",
+  "./js/tourne-vue.js": "ba6731145b6c8e07",
   "./js/turn.js": "52abc678ea57a0fc",
   "./js/ui.js": "be4fa17f1e18a72a",
   "./js/uno-art.js": "9d16bf77e4ed5e2b",

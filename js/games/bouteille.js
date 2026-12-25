@@ -1,8 +1,10 @@
 // La Bouteille : on fait tourner la bouteille au milieu du cercle des joueurs, elle désigne quelqu'un.
-import { h, topbar, seg, pick, setText } from '../ui.js';
-import { get, set, sip } from '../store.js';
+import { h, topbar, seg, pick } from '../ui.js';
+import { get, set } from '../store.js';
 import { requirePlayers, playersPanel } from '../players.js';
-import { avantPartie, ensureAdult, onlineBanner, spinTicks, rulesInfo } from '../common.js';
+import { avantPartie, ensureAdult, onlineBanner, rulesInfo } from '../common.js';
+import { monde, persoLocal } from '../partie.js';
+import { cadreTourne, rondeBouteille, carteBouteille } from '../tourne-vue.js';
 import { sfx, buzz } from '../sfx.js';
 
 // {a} = celui qui a fait tourner la bouteille, {b} = celui qu'elle désigne.
@@ -60,7 +62,8 @@ export function start(ctx) {
   const { root, meta } = ctx;
   const opts = Object.assign({ level: 'soft' }, get('bouteille', {}));
   let timers = [];
-  const clear = () => { timers.forEach(clearTimeout); timers = []; };
+  let fermer = () => {};
+  const clear = () => { timers.forEach(clearTimeout); timers = []; fermer(); fermer = () => {}; };
 
   function setup() {
     clear();
@@ -78,80 +81,46 @@ export function start(ctx) {
 
   function play(players) {
     clear();
-    const n = players.length;
-    let spinner = Math.floor(Math.random() * n);
-    let angle = 0;
-    let spinning = false;
-    const ring = h('div', { class: 'bt-ring' });
-    const names = players.map((p, i) => {
-      const a = (i / n) * 2 * Math.PI;
-      const el = h('div', { class: 'bt-name', style: { left: `${50 + 42 * Math.sin(a)}%`, top: `${50 - 42 * Math.cos(a)}%` } }, p);
-      ring.append(el);
-      return el;
-    });
-    const bottle = h('div', { class: 'bt-bottle', role: 'button', 'aria-label': 'Faire tourner la bouteille', html: BOTTLE_SVG });
-    ring.append(bottle);
-    const status = h('h2', { class: 'center' });
-    const result = h('div', { class: 'col' });
-    const btn = h('button', { class: 'btn btn-primary btn-big btn-block' }, '🍾 Tourner !');
-    root.replaceChildren(topbar(ctx, { onBack: setup }), status, ring, result, h('div', { class: 'grow' }), btn);
+    const n = players.length, gens = players.map((name, i) => ({ pid: 'j' + i, name, perso: persoLocal(i) }));
+    let qui = Math.floor(Math.random() * n), de = null, vers = null, angle = 0, phase = 'idle', tour = 0;
+    const ronde = rondeBouteille(tourner), cadre = cadreTourne(ronde);
+    fermer = ronde.destroy;
+    root.replaceChildren(topbar(ctx, { onBack: setup }), monde('ici', cadre.el));
 
-    function idle() {
-      names.forEach((el, i) => { el.classList.toggle('cur', i === spinner); el.classList.remove('hit'); });
-      status.textContent = `${players[spinner]}, fais tourner !`;
-      btn.disabled = false;
-      setText(btn, '🍾 Tourner !');
+    function peindre(defi) {
+      const fini = phase === 'result', a = players[fini || phase === 'spin' ? de : qui], b = players[vers];
+      ronde.maj({ gens, angle, cur: 'j' + (phase === 'spin' ? de : qui), hit: fini ? 'j' + vers : null, duo: 'j' + de });
+      cadre.el.classList.toggle('peut', phase !== 'spin');
+      cadre.maj({ phase, cle: `${tour}:${phase}`,
+        titre: fini ? `C'est ${b} !` : phase === 'spin' ? 'Ça tourne…' : `À toi, ${a} !`,
+        sous: fini ? 'Un défi à faire à deux' : phase === 'spin' ? `Lancée par ${a}` : 'Touche-la ou lance-la du doigt',
+        carte: fini ? carteBouteille(a, b, defi) : null,
+        boutons: () => (phase === 'spin' ? null : h('button', { class: 'btn btn-primary btn-big', onclick: tourner }, fini ? `🍾 À ${b} de faire tourner` : '🍾 Faire tourner')) });
     }
 
-    function spin() {
-      if (spinning) return;
-      spinning = true;
-      btn.disabled = true;
-      result.replaceChildren();
-      sfx.swoosh(); buzz(20);
+    function tourner() {
+      if (phase === 'spin') return;
       // La bouteille désigne un autre joueur au hasard (jamais celui qui tourne).
-      let target = Math.floor(Math.random() * (n - 1));
-      if (target >= spinner) target++;
-      const slice = 360 / n;
-      const want = target * slice + (Math.random() - 0.5) * slice * 0.5;
-      const cur = ((angle % 360) + 360) % 360;
+      de = qui;
+      vers = Math.floor(Math.random() * (n - 1));
+      if (vers >= de) vers++;
+      const slice = 360 / n, want = vers * slice + (Math.random() - 0.5) * slice * 0.5, cur = ((angle % 360) + 360) % 360;
       angle += 360 * (4 + Math.floor(Math.random() * 3)) + ((want - cur + 360) % 360);
-      bottle.style.transform = `translate(-50%, -50%) rotate(${angle}deg)`;
-      // Un tic chaque fois que le goulot passe devant quelqu'un, dont le prénom s'allume un instant.
-      const stop = spinTicks(bottle, n, { ms: 3700, onTick: (k) => { const el = names[k]; if (el) { el.classList.remove('pass'); void el.offsetWidth; el.classList.add('pass'); } } });
-      timers.push(setTimeout(() => { stop(); done(target); }, 3700));
+      phase = 'spin'; tour++;
+      peindre();
+      sfx.swoosh(); buzz(20);
+      ronde.tourne(3700);
+      timers.push(setTimeout(() => {
+        ronde.arrete();
+        phase = 'result'; qui = vers; // c'est la personne désignée qui fait tourner ensuite
+        peindre(pick(DEFIS[opts.level] || DEFIS.soft).replace(/\{a\}/g, players[de]).replace(/\{b\}/g, players[vers]));
+        for (const i of [de, vers]) ronde.perso('j' + i).sauter();
+        sfx.ok(); buzz([40, 30, 80]);
+      }, 3700));
     }
-
-    function done(target) {
-      spinning = false;
-      const a = players[spinner], b = players[target];
-      names[target].classList.add('hit');
-      sfx.ok(); buzz([40, 30, 80]);
-      const txt = pick(DEFIS[opts.level] || DEFIS.soft).replace(/\{a\}/g, a).replace(/\{b\}/g, b).replace(/\{sip2\}/g, sip(2)).replace(/\{sip\}/g, sip(1));
-      setText(status, `🍾 ${b} !`);
-      result.replaceChildren(h('div', { class: 'qcard anim', style: { minHeight: '0', padding: '18px' } },
-        h('div', { class: 'kicker' }, `${a} → ${b}`), h('div', { class: 'big', style: { fontSize: 'clamp(20px,5.6vw,26px)' } }, txt),
-        h('div', { class: 'foot' }, `Refus ? ${sip(2)} !`)));
-      spinner = target; // c'est la personne désignée qui fait tourner ensuite
-      btn.disabled = false;
-      setText(btn, `🍾 À ${b} de faire tourner`);
-      btn.onclick = () => { idle(); spin(); };
-    }
-
-    bottle.addEventListener('click', () => { if (!spinning) { idle(); spin(); } });
-    btn.onclick = spin;
-    idle();
+    peindre();
   }
 
   setup();
   return clear;
 }
-
-export const BOTTLE_SVG = `<svg viewBox="0 0 40 120" width="100%" height="100%" aria-hidden="true">
-  <defs><linearGradient id="btg" x1="0" x2="1"><stop offset="0" stop-color="#1f7a3a"/><stop offset=".45" stop-color="#3fc46b"/><stop offset="1" stop-color="#145a2a"/></linearGradient></defs>
-  <rect x="15" y="2" width="10" height="8" rx="2" fill="#d4a017"/>
-  <path d="M15 10 h10 v22 c0 6 11 10 11 22 v56 a8 8 0 0 1 -8 8 h-16 a8 8 0 0 1 -8 -8 v-56 c0 -12 11 -16 11 -22z" fill="url(#btg)" stroke="rgba(0,0,0,.25)"/>
-  <rect x="8" y="62" width="24" height="26" rx="3" fill="#f6eedd"/>
-  <text x="20" y="79" font-size="9" text-anchor="middle" fill="#7a1f3d" font-weight="900" font-family="sans-serif">🍾</text>
-  <path d="M10 60 q-2 20 0 44" stroke="rgba(255,255,255,.35)" stroke-width="2" fill="none"/>
-</svg>`;

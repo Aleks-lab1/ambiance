@@ -387,14 +387,6 @@ canvas.confetti.out { opacity: 0; }
 .finger.winner { transform: scale(1.5); animation: pulse .45s ease-in-out infinite alternate; }
 .touch-zone .top-ui { position: absolute; top: calc(var(--st) + 10px); left: 10px; right: 10px; display: flex; justify-content: space-between; z-index: 2; }
 
-/* ---------- Roue ---------- */
-.wheel-wrap { position: relative; width: min(84vw, 380px); aspect-ratio: 1; margin: 0 auto; }
-.wheel-wrap canvas { width: 100%; height: 100%; display: block; transition: transform 4.2s cubic-bezier(.12, .7, .15, 1); }
-.wheel-pointer { position: absolute; top: -8px; left: 50%; transform: translateX(-50%); font-size: 36px; filter: drop-shadow(0 4px 4px rgba(0, 0, 0, .5)); z-index: 1; }
-.wheel-pointer.flap { animation: flap .14s ease-out; }
-@keyframes flap { 35% { transform: translateX(-50%) rotate(-24deg); } }
-.bt-name.pass { animation: btpass .35s ease-out; }
-@keyframes btpass { 0% { background: #fff; color: #1d1440; box-shadow: 0 0 16px rgba(255, 255, 255, .8); } }
 
 .flip { animation: flip .45s ease; }
 .anim-late { animation: cardin .4s ease .45s both; }
@@ -829,12 +821,6 @@ canvas.confetti.out { opacity: 0; }
 .fav-top.pop, .loc-star.pop { animation: pop .4s ease; }
 .icon-btn.fav-top.on, .loc-star.on { color: #ffd23f; }
 
-/* ---------- La Bouteille ---------- */
-.bt-ring { position: relative; width: min(86vw, 380px); aspect-ratio: 1; margin: 0 auto; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, .1), rgba(255, 255, 255, .03) 70%); border: 2px dashed rgba(255, 255, 255, .25); flex: none; }
-.bt-name { position: absolute; transform: translate(-50%, -50%); background: var(--card2); border: 2px solid transparent; border-radius: 999px; padding: 5px 11px; font-weight: 800; font-size: 14px; white-space: nowrap; max-width: 34%; overflow: hidden; text-overflow: ellipsis; transition: transform .2s, background .2s; }
-.bt-name.cur { border-color: #fff; }
-.bt-name.hit { background: #ffd23f; color: #3a2a00; transform: translate(-50%, -50%) scale(1.18); box-shadow: 0 0 22px rgba(255, 210, 63, .8); }
-.bt-bottle { position: absolute; left: 50%; top: 50%; width: 22%; height: 62%; transform: translate(-50%, -50%) rotate(0deg); transition: transform 3.6s cubic-bezier(.12, .7, .15, 1); cursor: pointer; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .4)); }
 
 /* ---------- Cartes à jouer (js/games/paquet.js : cardEl) : tout en em, la taille vient de --h (hauteur d'une carte) ---------- */
 .pc { position: relative; flex: none; width: 7em; height: 9.8em; border-radius: .8em; background: #fff; color: #26114f; box-shadow: 0 .4em 0 #26114f33; font-size: calc(var(--h, 110px) / 9.8); font-weight: 700; }
@@ -1696,11 +1682,8 @@ html.lite .pe-contenu.entre .pe-effet { animation: none; }
   .jeu-cote:not(.seul) .host-dock { position: static; }
   .jeu-cote:not(.seul) > .jeu-side .scoreboard { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
   /* Plateaux à côté des résultats : ils peuvent prendre toute la hauteur. */
-  .jeu-cote:not(.seul) .wheel-wrap, .jeu-cote:not(.seul) .bt-ring { width: min(100%, 440px, max(220px, calc(var(--vh) - 200px))); }
 }
 /* Plateaux bornés par la hauteur de l'écran (ils gardent leur taille d'avant sur un téléphone assez haut). */
-.wheel-wrap { width: min(84vw, 380px, max(200px, calc(var(--vh) - 330px))); }
-.bt-ring { width: min(86vw, 380px, max(200px, calc(var(--vh) - 330px))); }
 .ttt { width: min(84vw, 330px, max(200px, calc(var(--vh) - 300px))); }
 .c4 { width: min(94vw, 430px, max(240px, calc((var(--vh) - 250px) / 1.12))); }
 .bn-grid { width: min(92vw, 380px, max(220px, calc(var(--vh) - 330px))); }
@@ -2080,6 +2063,44 @@ button.df-rep { min-height: 54px; cursor: pointer; } .df-rep:is(:active, .on):no
 @media (min-width: 600px) and (orientation: landscape) { .ct { flex: none; } .ct-df .df-d { max-width: 620px; } }
 @media (max-height: 480px) { .ct, .ct-roi { --h: 98px; gap: 8px; } .ct-roi .ct-rang > :not(.ct-lieu) { --h: 74px; } .ct-bus { --h: 78px; padding: 0 0 14px; } .ct-caisse { padding: 9px 12px 6px; } .ct-allee { margin-top: 6px; } .ct-passager .jn-tete { width: 24px; height: 24px; } .ct-gagne { display: flex; align-items: center; justify-content: center; } .ct-tour { display: none; } .ct-roue { width: 28px; height: 28px; border-width: 7px; } .jn .ct-df .host-dock .btn { min-height: 46px; } .jn .ct-df .host-dock.quatre { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); } .jn .ct-large { grid-column: auto; font-size: 15px; line-height: 1.15; padding: 4px 8px; }
   .ct-roi:has(.ct-papier) { flex-direction: row; align-items: center; } .ct-roi:has(.ct-papier) .ct-paquet { display: none; } .ct-roi .ct-papier { flex: 1; } .ct-roi .ct-regle { flex: 1; min-width: 0; } .jn .ct-rep { font-size: 17px; padding: 0 6px; } .ct-papier h3 { font-size: 19px; } .ct-papier p { font-size: 15px; } }
+/* La Bouteille, La roue des gages (js/tourne-vue.js) : l'objet qui tourne (.tn-rond, tout en em : 20em de large, taille --d), puis la carte. */
+.tn { --d: min(100cqw, 95cqh, 440px); flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.tn [hidden] { display: none; }
+.tn-dit { text-align: center; } .jn .tn-dit h2 { font-size: clamp(25px, 7.4vw, 32px); line-height: 1.08; overflow-wrap: anywhere; text-wrap: balance; } .tn-dit p { margin-top: 4px; font-size: 17px; font-weight: 600; } .tn-dit p:empty { display: none; }
+.tn-objet { container-type: size; flex: 1 1 0px; min-height: 168px; display: grid; place-items: center; }
+.tn-rond { position: relative; flex: none; width: 20em; height: 20em; font-size: calc(var(--d) / 20); transition: font-size .45s cubic-bezier(.3, .9, .3, 1); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.tn.peut .tn-rond { cursor: pointer; touch-action: none; }
+.tn-slot:empty { display: none; }
+.qcard.tn-carte { --g1: #fff; --g2: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 0; margin-top: 16px; padding: 32px 18px 16px; background: #fff; color: #26114f; text-align: center; }
+.tn-carte .jn-theme { font-size: 17px; font-weight: 700; max-width: 92%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jn .tn-carte .big { margin: 0; font-size: clamp(19px, calc(31px - var(--l) * .11px), 28px); font-weight: 700; line-height: 1.18; text-wrap: balance; overflow-wrap: anywhere; }
+.tn-carte.deux .big + .big { padding-top: 12px; border-top: 3px dashed #26114f40; } .tn-refus { padding: 4px 14px; border-radius: 99px; background: #f0ebfa; font-size: 16px; font-weight: 700; }
+.bt-tapis { position: absolute; inset: 1.7em; border-radius: 50%; background: radial-gradient(circle, #f0ebfa 0 47%, #7a5cf0 47.400% 53%, #fff 53.400% 57%, #ff7a66 57.400% 65%, #26114f 65.400% 67%, transparent 67.400%), repeating-conic-gradient(#26114f 0 2deg, #fff 2deg 6deg); box-shadow: 0 .4em 0 #26114f33; }
+.bt-bottle { position: absolute; left: 8.15em; top: 4.55em; width: 3.7em; height: 10.9em; transition: transform 3.6s cubic-bezier(.12, .7, .15, 1); will-change: transform; } .bt-bottle svg { display: block; overflow: visible; }
+.bt-name { --t: 4em; position: absolute; z-index: 1; display: flex; flex-direction: column; align-items: center; width: min(calc(var(--w) * 1em), 6.5em); transform: translate(-50%, calc(var(--t) / -2)); transition: left .4s, top .4s; }
+.bt-name .jn-tete { width: var(--t); height: var(--t); border: .2em solid #fff; background: #f0ebfa; box-shadow: 0 .22em 0 #26114f40; transition: transform .35s cubic-bezier(.2, .9, .3, 1.7), border-color .2s; }
+.bt-name b { position: relative; margin-top: -.45em; flex: none; box-sizing: border-box; max-width: 100%; padding: .1em .5em; border-radius: .5em; background: #fff; color: #26114f; font-size: max(1em, 13px); font-weight: 700; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 .12em 0 #26114f33; }
+.bt-ring[data-n=moyen] .bt-name { --t: 3.3em; } .bt-ring[data-n=plein] .bt-name { --t: 2.7em; } .bt-ring[data-n=plein] .bt-name b { font-size: max(.8em, 10.5px); padding-inline: .3em; }
+.bt-name.off { opacity: .55; } .bt-name.cur .jn-tete { border-color: #26114f; transform: scale(1.08); } .bt-name.cur b { background: #26114f; color: #fff; }
+.bt-name.pass .jn-tete { animation: bt-pass .35s ease-out; } @keyframes bt-pass { 25% { transform: scale(1.2); border-color: #ffd23f; } }
+.bt-name:is(.hit, .duo) { z-index: 2; } .bt-name.duo .jn-tete { border-color: #26114f; } .bt-name.hit .jn-tete { border-color: #ffd23f; transform: scale(1.28); } .bt-name.hit b { background: #ffd23f; margin-top: 0; max-width: none; }
+.bt-name.hit::before { content: ''; position: absolute; width: 7em; height: 7em; left: calc(50% - 3.5em); top: calc(var(--t) / 2 - 3.5em); border-radius: 50%; background: repeating-conic-gradient(#fff 0 12deg, #fff0 12deg 30deg); -webkit-mask: radial-gradient(circle, #000 40%, transparent 70%); mask: radial-gradient(circle, #000 40%, transparent 70%); animation: bt-eclat 1.2s ease-in-out infinite alternate; } @keyframes bt-eclat { from { transform: scale(.82); } }
+.wheel-wrap { border-radius: 50%; background: #26114f; box-shadow: 0 .5em 0 #26114f40; } .wheel-wrap svg { display: block; width: 100%; height: 100%; }
+.ro-ampoules { position: absolute; inset: 0; fill: #ffd23f; } .tn[data-phase=spin] .ro-ampoules .a, .tn[data-phase=result] .ro-ampoules .b { animation: ro-clign .5s steps(1) infinite; } .tn[data-phase=spin] .ro-ampoules .b, .tn[data-phase=result] .ro-ampoules .a { animation: ro-clign .5s -.25s steps(1) infinite; } @keyframes ro-clign { 50% { fill: #8a6fd0; } }
+.ro-cache { position: absolute; inset: 1em; border-radius: 50%; overflow: hidden; } .ro-disque { width: 100%; height: 100%; transition: transform 4.2s cubic-bezier(.12, .7, .15, 1); will-change: transform; } .ro-disque text { fill: #26114f; font: 700 5.2px 'Fredoka', ui-rounded, system-ui, sans-serif; } .ro-disque .ic { color: #26114f; }
+.ro-moyeu { position: absolute; left: 7.2em; top: 7.2em; width: 5.6em; height: 5.6em; box-sizing: border-box; border: .45em solid #26114f; border-radius: 50%; background: #fff; display: grid; place-items: center; overflow: hidden; } .ro-moyeu b { font-size: 3em; font-weight: 700; color: #26114f; line-height: 1; } .ro-moyeu .jn-tete { width: 100%; height: 100%; background: #fff; } .ro-moyeu [hidden] { display: none; }
+.ro-moyeu.hop > * { animation: ro-hop .25s ease-out; } @keyframes ro-hop { from { transform: scale(.8); } }
+.wheel-pointer { position: absolute; z-index: 1; left: 50%; top: -.65em; width: 2em; height: 2.9em; margin-left: -1em; transform-origin: 50% 20%; background: #26114f; clip-path: path('M0 0'); clip-path: polygon(8% 0, 92% 0, 100% 14%, 50% 100%, 0 14%); } .wheel-pointer::after { content: ''; position: absolute; inset: .3em .42em .75em; background: #fff; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.wheel-pointer.flap { animation: flap .14s ease-out; } @keyframes flap { 35% { transform: rotate(-20deg); } }
+@media (max-width: 599px) and (max-height: 700px) { .tn { gap: 8px; } .qcard.tn-carte { padding: 26px 14px 11px; gap: 8px; } }
+@media (max-width: 599px) and (max-height: 600px) { .tn[data-phase=result] .tn-dit p { display: none; } .jn .tn-carte .big { font-size: clamp(17px, calc(26px - var(--l) * .1px), 22px); line-height: 1.12; } }
+@media (min-width: 600px) and (orientation: landscape) {
+  body:not(.tv-mode) .screen.game-screen:has(.tn) { max-width: 1080px; }
+  .jn .tn, .tv .tn { --d: min(46vw, var(--vh) - 116px, 620px); display: grid; grid-template: '. .' minmax(0, 1fr) 'o dit' auto 'o carte' auto 'o dock' auto '. .' minmax(0, 1fr) / auto minmax(0, 1fr); gap: 14px 34px; }
+  .tn-dit { grid-area: dit; } .tn-objet { container-type: normal; min-height: 0; grid-area: o; grid-row: 1 / -1; } .tn-slot { grid-area: carte; } .jn .tn .host-dock { grid-area: dock; position: static; margin: 0; padding: 0; background: none; }
+}
+@media (max-height: 480px) { .jn .tn { gap: 6px 22px; } .tn[data-phase=result] .tn-dit p { display: none; } .jn .tn .host-dock .btn { min-height: 46px; } .jn .tn-dit h2 { font-size: 23px; } .qcard.tn-carte { padding: 24px 14px 10px; gap: 8px; } .jn .tn-carte .big { font-size: 19px; } }
+@media (prefers-reduced-motion: reduce) { .tn *, .tn *::before { animation: none !important; } .tn-rond { transition: none; } }
 /* Le Pendu (js/lettres-vue.js) : la scène de .df, la feuille de cahier (potence, lettres ratées, mot), les touches de papier. */
 .pd [hidden] { display: none; }
 .pd-papier { --l: 8; --w: calc(100vw - 88px); position: relative; flex: 1 0 auto; max-height: 400px; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 16px 28px; border-radius: 10px 26px 26px 10px; background: linear-gradient(90deg, transparent 17px, #ff9c8c 17px 19px, transparent 19px), repeating-linear-gradient(#fff 0 25px, #dfe6f7 25px 26px) 0 10px; background-color: #fff; color: #26114f; box-shadow: 0 6px 0 #26114f2e; }

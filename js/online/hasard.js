@@ -1,12 +1,14 @@
 // Jeux de hasard en ligne : La Bouteille, La roue des gages, Qui commence ?, Boîte à outils.
 // Le joueur dont c'est le tour (ou l'hôte) lance, tout le monde voit l'animation sur son téléphone.
 import { h, uid, shuffle, pick, randInt, seg, stepper, setText } from '../ui.js';
-import { levelPicker, dieFace, tumble, spinTicks, TEAM_COLORS, podium } from '../common.js';
+import { levelPicker, dieFace, tumble, TEAM_COLORS, podium } from '../common.js';
 import { sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
-import { activePids, addScore, nextOn, isOn, playerOf, drawNew, TV_PID, tvSplit, tvSay, cote } from './kit.js';
-import { DEFIS, BOTTLE_SVG } from '../games/bouteille.js';
-import { LEVELS as ROUE_LEVELS, SEGMENTS, drawWheel } from '../games/roue.js';
+import { activePids, addScore, nextOn, isOn, playerOf, drawNew, TV_PID, tvSay } from './kit.js';
+import { DEFIS } from '../games/bouteille.js';
+import { LEVELS as ROUE_LEVELS } from '../games/roue.js';
+import { monde, modeDe, de } from '../partie.js';
+import { cadreTourne, rondeBouteille, carteBouteille, roueGages, resultatRoue, reagir, SEGMENTS } from '../tourne-vue.js';
 import GAGES from '../data/gages.js';
 
 const name = (g, pid) => (pid === g.me ? 'Toi' : g.nameOf(pid));
@@ -17,6 +19,51 @@ function levelsForm(levels, st, set, label = 'Niveaux') {
   return h('div', { class: 'col' }, h('p', { class: 'muted small' }, label), levelPicker(levels, sel, (x) => set({ levels: [...x] })));
 }
 const validLevels = (levels, ls) => { const v = (ls || []).filter((l) => levels.some((x) => x.id === l)); return v.length ? v : [levels[0].id]; };
+
+// =====================================================================
+// LA BOUTEILLE et LA ROUE : le même écran (js/tourne-vue.js), au téléphone et à la télé
+// =====================================================================
+const joueur = (r, pid) => { const p = playerOf(r, pid); return p && p.pid ? p : { pid, name: '?', on: false }; };
+
+/** jeu : { objet, ms, qui(v), maj(objet, room, v), dit(v, nom, moi) → [titre, sous], carte(v, nom, moi), bouton, fin(objet, v), buzz(v, moi) } */
+function ecrans(jeu) {
+  function monter(root, g, tele) {
+    let v = null, lastKey = null, envoi = null;
+    const moi = tele ? null : g.me;
+    const can = () => !tele && v && (jeu.qui(v) === moi || g.isHost) && v.phase !== 'spin';
+    const tourner = () => { if (!can() || envoi === v.n) return; envoi = v.n; setTimeout(() => { envoi = null; }, 1500); g.send({ type: 'spin' }); sfx.pop(); };
+    const o = jeu.objet(tele ? null : tourner), cadre = cadreTourne(o);
+    const jn = tele ? cadre.el : monde('online', cadre.el);
+    root.append(jn);
+    return {
+      update(r, view) {
+        v = view;
+        if (!tele) jn.dataset.m = modeDe(r);
+        const key = `${v.gid}:${v.n}:${v.phase}`, fresh = key !== lastKey, nom = (p) => g.nameOf(p), qui = jeu.qui(v), peut = can();
+        jeu.maj(o, r, v);
+        const [titre, sous] = jeu.dit(v, nom, moi);
+        cadre.el.classList.toggle('peut', !!peut);
+        cadre.maj({ phase: v.phase, titre, sous, cle: key, carte: v.phase === 'result' && fresh ? jeu.carte(v, nom, moi) : null,
+          cleB: `${key}:${qui}:${peut}`,
+          boutons: () => (peut ? h('button', { class: 'btn btn-primary btn-big', onclick: tourner }, qui === moi ? jeu.bouton : `${jeu.bouton} pour ${nom(qui)}`)
+            : tele || v.phase === 'spin' ? null : h('p', { class: 'status-line' }, `${nom(qui)} va lancer`)) });
+        if (fresh) {
+          o.arrete();
+          if (v.phase === 'spin') { sfx.swoosh(); if (!tele) buzz(20); o.tourne(jeu.ms); }
+          if (v.phase === 'result') { jeu.fin(o, v); if (!tele) jeu.buzz(v, moi); }
+        }
+        lastKey = key;
+      },
+      destroy: o.destroy,
+    };
+  }
+  return {
+    neuf: true, sansScore: true, // style de l'accueil dans la partie, aussi à la télé (.tv.neuf) ; pas de points
+    tv(room, s) { return this.view(room, s, TV_PID); },
+    mount: (root, g) => monter(root, g, false),
+    tvMount: (root, g) => monter(root, g, true),
+  };
+}
 
 // =====================================================================
 // LA BOUTEILLE
@@ -64,125 +111,18 @@ export const bouteilleOnline = {
   onJoin(room, s, pid) { if (!s.order.includes(pid)) s.order.push(pid); },
   onLeave(room, s, pid) { if (pid === s.spinner && s.phase !== 'spin') s.spinner = nextOn(room, s.order, pid); },
   view(room, s) { return { gid: s.gid, n: s.n, phase: s.phase, order: s.order, spinner: s.spinner, from: s.from, target: s.target, angle: s.angle, defi: s.phase === 'result' ? s.defi : null }; },
-  // Écran télé : la bouteille tourne en grand au milieu des prénoms, le défi s'affiche à côté.
-  tv(room, s) { return this.view(room, s, TV_PID); },
-  tvMount(root, g) {
-    const ring = h('div', { class: 'bt-ring tv-ring' });
-    const say = tvSay();
-    const result = h('div', { class: 'tv-col' });
-    root.append(tvSplit(ring, h('div', { class: 'tv-col' }, say.el, result)));
-    let names = {}, bottle = null, ringKey = '', lastKey = null, stopTicks = () => {};
-    function buildRing(v) {
-      ring.replaceChildren();
-      names = {};
-      const n = v.order.length;
-      v.order.forEach((p, i) => {
-        const a = (i / n) * 2 * Math.PI;
-        names[p] = h('div', { class: 'bt-name', style: { left: `${50 + 42 * Math.sin(a)}%`, top: `${50 - 42 * Math.cos(a)}%` } }, g.nameOf(p));
-        ring.append(names[p]);
-      });
-      bottle = h('div', { class: 'bt-bottle', html: BOTTLE_SVG, style: { transform: `translate(-50%, -50%) rotate(${v.angle}deg)` } });
-      ring.append(bottle);
-    }
-    return {
-      update(r, v) {
-        const rk = v.order.join(',') + '|' + v.order.map((p) => g.nameOf(p)).join(',');
-        if (rk !== ringKey) { ringKey = rk; buildRing(v); }
-        bottle.style.transform = `translate(-50%, -50%) rotate(${v.angle}deg)`;
-        for (const [p, el] of Object.entries(names)) {
-          el.classList.toggle('cur', p === (v.phase === 'spin' ? v.from : v.spinner));
-          el.classList.toggle('hit', v.phase === 'result' && p === v.target);
-          el.style.opacity = r.players.some((x) => x.pid === p && x.on) ? '' : '.4';
-        }
-        const key = `${v.n}:${v.phase}`;
-        if (key === lastKey) return;
-        stopTicks();
-        if (v.phase === 'spin') {
-          say.set(`🍾 ${g.nameOf(v.from)} fait tourner…`);
-          result.replaceChildren();
-          sfx.swoosh();
-          const els = v.order.map((p) => names[p]);
-          stopTicks = spinTicks(bottle, v.order.length, { ms: 3800, onTick: (k) => { const el = els[k]; if (el) { el.classList.remove('pass'); void el.offsetWidth; el.classList.add('pass'); } } });
-        } else if (v.phase === 'result') {
-          say.set(`🍾 ${g.nameOf(v.target)} !`);
-          result.replaceChildren(h('div', { class: 'tv-card' },
-            h('div', { class: 'kicker' }, `${g.nameOf(v.from)} → ${g.nameOf(v.target)}`),
-            h('div', { class: 'q' }, v.defi.replace(/\{sip2\}/g, sip(2)).replace(/\{sip\}/g, sip(1))),
-            h('div', { class: 'foot' }, `Refus ? ${sip(2)} !`)),
-          h('p', { class: 'tv-status' }, `Ensuite, c'est ${g.nameOf(v.spinner)} qui fait tourner la bouteille.`));
-          sfx.ok();
-        } else {
-          say.set(`🍾 ${g.nameOf(v.spinner)} va faire tourner la bouteille…`);
-          result.replaceChildren(h('p', { class: 'tv-status' }, '📱 On la lance depuis son téléphone'));
-        }
-        lastKey = key;
-      },
-      destroy() { stopTicks(); },
-    };
-  },
-  mount(root, g) {
-    const status = h('h2', { class: 'center' });
-    const ring = h('div', { class: 'bt-ring' });
-    const result = h('div', { class: 'col' });
-    const btnSlot = h('div', { class: 'col' });
-    root.append(h('div', { class: 'col' }, cote([status, ring], [result, btnSlot], { centre: true }).el));
-    let names = {}, bottle = null, ringKey = '', lastKey = null, timers = [], v = null;
-    const clear = () => { timers.forEach(clearTimeout); timers = []; };
-    const can = () => v && (v.spinner === g.me || g.isHost) && v.phase !== 'spin';
-    const spin = () => { if (can()) { g.send({ type: 'spin' }); sfx.pop(); } };
-    function buildRing() {
-      ring.replaceChildren();
-      names = {};
-      const n = v.order.length;
-      v.order.forEach((p, i) => {
-        const a = (i / n) * 2 * Math.PI;
-        names[p] = h('div', { class: 'bt-name', style: { left: `${50 + 42 * Math.sin(a)}%`, top: `${50 - 42 * Math.cos(a)}%` } }, g.nameOf(p));
-        ring.append(names[p]);
-      });
-      bottle = h('div', { class: 'bt-bottle', role: 'button', 'aria-label': 'Faire tourner la bouteille', html: BOTTLE_SVG, style: { transform: `translate(-50%, -50%) rotate(${v.angle}deg)` } });
-      bottle.addEventListener('click', spin);
-      ring.append(bottle);
-    }
-    let stopTicks = () => {};
-    return {
-      update(r, view) {
-        v = view;
-        const rk = v.order.join(',') + '|' + v.order.map((p) => g.nameOf(p)).join(',');
-        if (rk !== ringKey) { ringKey = rk; buildRing(); }
-        bottle.style.transform = `translate(-50%, -50%) rotate(${v.angle}deg)`;
-        for (const [p, el] of Object.entries(names)) {
-          el.classList.toggle('cur', p === (v.phase === 'spin' ? v.from : v.spinner));
-          el.classList.toggle('hit', v.phase === 'result' && p === v.target);
-          el.style.opacity = r.players.some((x) => x.pid === p && x.on) ? '' : '.4';
-        }
-        const me = v.spinner === g.me;
-        if (v.phase === 'spin') setText(status, '🍾 Ça tourne…');
-        else if (v.phase === 'result') setText(status, `🍾 ${name(g, v.target)} !`);
-        else status.textContent = me ? 'À toi de faire tourner !' : `${g.nameOf(v.spinner)} fait tourner la bouteille…`;
-        result.replaceChildren(v.phase === 'result' ? h('div', { class: 'qcard' + (lastKey !== `${v.n}:result` ? ' anim' : ''), style: { minHeight: '0', padding: '18px' } },
-          h('div', { class: 'kicker' }, `${name(g, v.from)} → ${name(g, v.target)}`),
-          h('div', { class: 'big', style: { fontSize: 'clamp(20px,5.6vw,26px)' } }, v.defi.replace(/\{sip2\}/g, sip(2)).replace(/\{sip\}/g, sip(1))),
-          h('div', { class: 'foot' }, `Refus ? ${sip(2)} !`)) : null);
-        btnSlot.replaceChildren(v.phase === 'spin' ? null : can()
-          ? h('button', { class: 'btn btn-primary btn-big btn-block', onclick: spin }, me ? '🍾 Tourner !' : `🍾 Tourner pour ${g.nameOf(v.spinner)}`)
-          : h('p', { class: 'status-line' }, `⏳ ${g.nameOf(v.spinner)} va faire tourner la bouteille`));
-        const key = `${v.n}:${v.phase}`;
-        if (key !== lastKey) {
-          clear();
-          stopTicks();
-          if (v.phase === 'spin') {
-            sfx.swoosh(); buzz(20);
-            const els = v.order.map((p) => names[p]);
-            stopTicks = spinTicks(bottle, v.order.length, { ms: 3800, onTick: (k) => { const el = els[k]; if (el) { el.classList.remove('pass'); void el.offsetWidth; el.classList.add('pass'); } } });
-          }
-          if (v.phase === 'result') { sfx.ok(); buzz(v.target === g.me ? [60, 40, 120] : [40, 30, 80]); }
-          if (v.phase !== 'spin' && me && lastKey) buzz(20);
-        }
-        lastKey = key;
-      },
-      destroy() { clear(); stopTicks(); },
-    };
-  },
+  ...ecrans({
+    objet: rondeBouteille, ms: 3800, qui: (v) => v.spinner,
+    maj: (o, r, v) => o.maj({ gens: v.order.map((p) => joueur(r, p)), angle: v.angle, cur: v.phase === 'spin' ? v.from : v.spinner, hit: v.phase === 'result' ? v.target : null, duo: v.from }),
+    dit(v, nom, moi) {
+      if (v.phase === 'spin') return ['Ça tourne…', v.from === moi ? 'Sur qui va-t-elle s\'arrêter ?' : `Lancée par ${nom(v.from)}`];
+      if (v.phase === 'result') return [v.target === moi ? 'C\'est toi !' : `C'est ${nom(v.target)} !`, v.target === moi ? 'Après le défi, tu fais tourner' : `Ensuite, ${nom(v.target)} fait tourner`];
+      return v.spinner === moi ? ['À toi de faire tourner !', 'Touche-la ou lance-la du doigt'] : [`Au tour ${de(nom(v.spinner))}`, 'Qui la bouteille va-t-elle désigner ?'];
+    },
+    carte: (v, nom, moi) => (v.from === moi ? carteBouteille(nom(v.target), 'Toi', v.defi) : carteBouteille(nom(v.from), v.target === moi ? 'Toi' : nom(v.target), v.defi)),
+    bouton: '🍾 Faire tourner', fin(o, v) { for (const p of [v.from, v.target]) { const x = o.perso(p); if (x) x.sauter(); } sfx.ok(); },
+    buzz: (v, moi) => buzz(v.target === moi ? [60, 40, 120] : [40, 30, 80]),
+  }),
 };
 
 // =====================================================================
@@ -227,109 +167,18 @@ export const roueOnline = {
   onJoin(room, s, pid) { if (!s.order.includes(pid)) s.order.push(pid); },
   onLeave(room, s, pid) { if (pid === s.who && s.phase !== 'spin') s.who = nextOn(room, s.order, pid); },
   view(room, s) { return { gid: s.gid, n: s.n, phase: s.phase, who: s.who, victim: s.victim, angle: s.angle, idx: s.idx, res: s.res }; },
-  // Écran télé : la roue en grand (un tic par case), le gage à côté.
-  tv(room, s) { return this.view(room, s, TV_PID); },
-  tvMount(root, g) {
-    const cv = h('canvas', { width: 760, height: 760 });
-    drawWheel(cv);
-    const pointer = h('div', { class: 'wheel-pointer' }, '🔻');
-    const say = tvSay();
-    const result = h('div', { class: 'tv-col' });
-    // La roue tourne dans un disque qui la découpe : ses coins (transparents) ne débordent pas de l'écran.
-    root.append(tvSplit(h('div', { class: 'wheel-wrap tv-wheel' }, pointer, h('div', { class: 'tv-wheel-disc' }, cv)), h('div', { class: 'tv-col' }, say.el, result)));
-    let lastKey = null, stop = () => {}, first = true;
-    function resultCard(v) {
-      const seg0 = SEGMENTS[v.idx];
-      const N = g.nameOf(v.victim);
-      const x = v.res;
-      let title, text;
-      switch (x.kind) {
-        case 'joker': title = '🍀 Joker !'; text = `${N} est épargné(e) cette fois-ci.`; break;
-        case 'double': title = `🔥 Double gage pour ${N} !`; text = `${x.g1} — ET — ${x.g2}`; break;
-        case 'tous': title = '🎉 Tout le monde !'; text = x.g1; break;
-        case 'choisis': title = `👉 ${N} choisit la victime`; text = `${N} désigne qui doit faire : ${x.g1}`; break;
-        case 'sip': title = '🍹 Pénalité'; text = `${N} prend ${sip(2)}.`; break;
-        default: title = `🎯 Gage pour ${N}`; text = x.g1;
-      }
-      return h('div', { class: 'tv-card', style: { '--g1': seg0.color, '--g2': '#3a2a86' } }, h('div', { class: 'kicker' }, title), h('div', { class: 'q' }, text));
-    }
-    return {
-      update(r, v) {
-        if (first) { cv.style.transition = 'none'; cv.style.transform = `rotate(${v.angle}deg)`; void cv.offsetWidth; cv.style.transition = ''; first = false; } else cv.style.transform = `rotate(${v.angle}deg)`;
-        const key = `${v.n}:${v.phase}`;
-        if (key === lastKey) return;
-        stop();
-        if (v.phase === 'spin') {
-          say.set(`🎡 La roue de ${g.nameOf(v.victim)} tourne…`);
-          result.replaceChildren();
-          sfx.swoosh();
-          stop = spinTicks(cv, SEGMENTS.length, { pointer, ms: 4500 });
-        } else {
-          say.set(v.phase === 'result' ? '🎡 Et c\'est…' : `🎡 Au tour de ${g.nameOf(v.who)}`);
-          result.replaceChildren(v.phase === 'result' && v.res ? resultCard(v) : null,
-            h('p', { class: 'tv-status' }, v.phase === 'result' ? `Ensuite : ${g.nameOf(v.who)} tourne la roue.` : '📱 On la lance depuis son téléphone'));
-          if (v.phase === 'result') sfx.fanfare();
-        }
-        lastKey = key;
-      },
-      destroy() { stop(); },
-    };
-  },
-  mount(root, g) {
-    const cv = h('canvas', { width: 760, height: 760 });
-    drawWheel(cv);
-    const status = h('h2', { class: 'center' });
-    const result = h('div', { class: 'col', style: { minHeight: '120px' } });
-    const btnSlot = h('div', { class: 'col' });
-    let v = null, lastKey = null, tickIv = () => {}, first = true;
-    const can = () => v && (v.who === g.me || g.isHost) && v.phase !== 'spin';
-    const spin = () => { if (can()) { g.send({ type: 'spin' }); sfx.pop(); } };
-    cv.addEventListener('click', spin);
-    const pointer = h('div', { class: 'wheel-pointer' }, '🔻');
-    root.append(h('div', { class: 'col' }, cote([status, h('div', { class: 'wheel-wrap' }, pointer, cv)], [result, btnSlot], { centre: true }).el));
-
-    function resultCard() {
-      const seg0 = SEGMENTS[v.idx];
-      const me = v.victim === g.me;
-      const N = g.nameOf(v.victim);
-      const x = v.res;
-      let title, text;
-      switch (x.kind) {
-        case 'joker': title = '🍀 Joker !'; text = me ? 'Tu es épargné(e) cette fois-ci.' : `${N} est épargné(e) cette fois-ci.`; break;
-        case 'double': title = me ? '🔥 Double gage pour toi !' : `🔥 Double gage pour ${N} !`; text = `${x.g1} — ET — ${x.g2}`; break;
-        case 'tous': title = '🎉 Tout le monde !'; text = x.g1; break;
-        case 'choisis': title = me ? '👉 Tu choisis la victime' : `👉 ${N} choisit la victime`; text = `${me ? 'Désigne' : N + ' désigne'} qui doit faire : ${x.g1}`; break;
-        case 'sip': title = '🍹 Pénalité'; text = me ? `Tu prends ${sip(2)}.` : `${N} prend ${sip(2)}.`; break;
-        default: title = me ? '🎯 Gage pour toi' : `🎯 Gage pour ${N}`; text = x.g1;
-      }
-      return h('div', { class: 'qcard anim', style: { minHeight: '0', '--g1': seg0.color, '--g2': '#3a2a86' } }, h('div', { class: 'kicker' }, title), h('div', { class: 'big', style: { fontSize: '22px' } }, text));
-    }
-
-    return {
-      update(r, view) {
-        v = view;
-        if (first) { cv.style.transition = 'none'; cv.style.transform = `rotate(${v.angle}deg)`; void cv.offsetWidth; cv.style.transition = ''; first = false; } else cv.style.transform = `rotate(${v.angle}deg)`;
-        const me = v.who === g.me;
-        if (v.phase === 'spin') setText(status, v.victim === g.me ? '🎡 Ta roue tourne…' : `🎡 La roue de ${g.nameOf(v.victim)} tourne…`);
-        else status.textContent = me ? 'À toi de tourner la roue !' : `Au tour de ${g.nameOf(v.who)}`;
-        const key = `${v.n}:${v.phase}`;
-        if (key !== lastKey) result.replaceChildren(v.phase === 'result' && v.res ? resultCard() : null);
-        btnSlot.replaceChildren(v.phase === 'spin' ? null : can()
-          ? h('button', { class: 'btn btn-primary btn-big btn-block', onclick: spin }, me ? '🎡 Tourner la roue' : `🎡 Tourner pour ${g.nameOf(v.who)}`)
-          : h('p', { class: 'status-line' }, `⏳ ${g.nameOf(v.who)} va tourner la roue`));
-        if (key !== lastKey) {
-          tickIv();
-          if (v.phase === 'spin') {
-            sfx.swoosh();
-            tickIv = spinTicks(cv, SEGMENTS.length, { pointer, ms: 4500 });
-          }
-          if (v.phase === 'result') { sfx.fanfare(); buzz(v.victim === g.me ? [80, 40, 120] : [50, 30, 80]); }
-        }
-        lastKey = key;
-      },
-      destroy() { tickIv(); },
-    };
-  },
+  ...ecrans({
+    objet: roueGages, ms: 4500, qui: (v) => v.who,
+    maj: (o, r, v) => o.maj({ p: joueur(r, v.phase === 'idle' ? v.who : v.victim), angle: v.angle }),
+    dit(v, nom, moi) {
+      if (v.phase === 'spin') return ['Ça tourne…', v.victim === moi ? 'Croise les doigts !' : `${nom(v.victim)} croise les doigts`];
+      if (v.phase === 'result') return [resultatRoue(v.idx, v.res, nom(v.victim), v.victim === moi).titre, v.who === v.victim ? '' : v.who === moi ? 'Ensuite, c\'est à toi' : `Ensuite : ${nom(v.who)}`];
+      return v.who === moi ? ['À toi de tourner la roue !', 'Touche-la ou lance-la du doigt'] : [`Au tour ${de(nom(v.who))}`, 'Sur quoi la roue va-t-elle s\'arrêter ?'];
+    },
+    carte: (v, nom, moi) => resultatRoue(v.idx, v.res, nom(v.victim), v.victim === moi).carte(),
+    bouton: '🎡 Tourner la roue', fin(o, v) { reagir(o.perso(v.victim), v.res.kind); sfx.fanfare(); },
+    buzz: (v, moi) => buzz(v.victim === moi ? [80, 40, 120] : [50, 30, 80]),
+  }),
 };
 
 // =====================================================================

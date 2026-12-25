@@ -42,15 +42,15 @@ const GAMES = [
     await see('refus', /n'est pas cap.*Gage/);
   }],
   ['/js/online/hasard.js', 'bouteilleOnline', {}, 5, async (t, see) => {
-    await see('anneau', /va faire tourner la bouteille/, '.tv-ring .bt-bottle');
+    await see('anneau', /Qui la bouteille va-t-elle désigner/, '.bt-ring .bt-bottle');
     await t.act(await S(t, 'spinner'), { type: 'spin' });
     await W(3900);
-    await see('défi', /→/, '.bt-name.hit');
+    await see('défi', /C'est .+ !.*Refuser/s, '.bt-name.hit');
   }],
   ['/js/online/hasard.js', 'roueOnline', {}, 3, async (t, see) => {
     await t.act(await S(t, 'who'), { type: 'spin' });
     await W(4600);
-    await see('gage', /Ensuite/, '.tv-wheel canvas');
+    await see('gage', /Ensuite/, '.wheel-wrap .ro-disque svg');
   }],
   ['/js/online/hasard.js', 'doigtOnline', { mode: 'order' }, 3, async (t, see) => {
     await t.act('A', { type: 'hold', on: true });
