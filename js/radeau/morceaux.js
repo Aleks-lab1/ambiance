@@ -417,7 +417,7 @@ export function decouperDecor(THREE, { scene, cfg, chemin, bornes, objets }) {
     return o;
   }
 
-  const geos = [], morceaux = debuts.map((s, i) => ({ debut: s, fin: debuts[i + 1] ?? chemin.longueur, groupe: new THREE.Group(), sphere: new THREE.Sphere() }));
+  const geos = [], morceaux = debuts.map((s, i) => ({ debut: s, fin: ((v) => (v != null ? v : chemin.longueur))(debuts[i + 1]), groupe: new THREE.Group(), sphere: new THREE.Sphere() }));
   const tous = nouveauxTas();
   const grand = D.morceau / 4; // un objet plus grand (rayon, m) est coupé triangle par triangle
   const lieuMorceau = (s, entier) => (entier && s.radius > grand ? null : lieuDe(s.center.x, s.center.z));

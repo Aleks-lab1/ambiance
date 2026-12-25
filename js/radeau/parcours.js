@@ -246,7 +246,7 @@ export const PARCOURS = {
 
 // Début (s) de chaque morceau, pour placer les obstacles par rapport aux virages.
 const S = [];
-PARCOURS.chenal.reduce((s, m, i) => { S[i] = s; return s + (m.droit ?? (Math.abs(m.virage) * Math.PI * m.rayon) / 180); }, 0);
+PARCOURS.chenal.reduce((s, m, i) => { S[i] = s; return s + ((m.droit != null ? m.droit : (Math.abs(m.virage) * Math.PI * m.rayon) / 180)); }, 0);
 const fin = (i) => S[i + 1];
 const milieu = (i) => (S[i] + S[i + 1]) / 2;
 

@@ -124,7 +124,7 @@ export function start(ctx) {
     body.append(list,
       h('div', { class: 'row' },
         h('button', { class: 'btn btn-soft grow', onclick: () => { data.forEach((d) => { d.s = 0; }); save(); render(); } }, '↺ Remettre à zéro'),
-        h('button', { class: 'btn btn-soft grow', onclick: () => { const pl = getPlayers(); if (!pl.length) { toast('Aucun joueur dans la liste'); return; } data = pl.map((n) => ({ n, s: data.find((d) => d.n === n)?.s || 0 })); save(); render(); } }, '👥 Reprendre les joueurs')));
+        h('button', { class: 'btn btn-soft grow', onclick: () => { const pl = getPlayers(); if (!pl.length) { toast('Aucun joueur dans la liste'); return; } data = pl.map((n) => ({ n, s: ((o) => (o == null ? void 0 : o.s))(data.find((d) => d.n === n)) || 0 })); save(); render(); } }, '👥 Reprendre les joueurs')));
   }
 
   avantPartie(ctx, rulesInfo(ctx.meta), tabs, body,

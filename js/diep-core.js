@@ -2701,7 +2701,7 @@ export function pas(w, dt = REGLAGES.pas) {
           b.hp -= dToB;
           { // recul diepindepth §4 : absorbtion(forme) × push(balle) = (7/3 + stat) × dégâts du canon = b.dmg / 3, en du/tick
             const dn = Math.hypot(s.x - b.x, s.y - b.y) || 1;
-            const kb = (SHAPE_DEFS[s.kind].absorb ?? 1) * (b.dmg / 3) * 25 * DU;
+            const kb = ((SHAPE_DEFS[s.kind].absorb != null ? SHAPE_DEFS[s.kind].absorb : 1)) * (b.dmg / 3) * 25 * DU;
             s.vx += ((s.x - b.x) / dn) * kb; s.vy += ((s.y - b.y) / dn) * kb;
           }
           if (s.hp <= 0) {
@@ -2845,7 +2845,7 @@ export function pas(w, dt = REGLAGES.pas) {
         }
         const d = Math.sqrt(d2) || 1;
         const nx = dx / d, ny = dy / d;
-        const canHit = (w.t - (s._hitT ?? -1)) >= (REGLAGES.hitTick - 1e-4);
+        const canHit = (w.t - ((s._hitT != null ? s._hitT : -1))) >= (REGLAGES.hitTick - 1e-4);
         if (canHit) {
           s._hitT = w.t;
           const eBody = bodyDmgDe(e);
@@ -2862,7 +2862,7 @@ export function pas(w, dt = REGLAGES.pas) {
             continue;
           }
           // Rebonds à l'échelle des vitesses (×DU, comme le déplacement des chars)
-          const ab = SHAPE_DEFS[s.kind].absorb ?? 1;
+          const ab = (SHAPE_DEFS[s.kind].absorb != null ? SHAPE_DEFS[s.kind].absorb : 1);
           s.vx -= nx * 110 * DU * ab; s.vy -= ny * 110 * DU * ab;
           if (!TANKS[e.tank].immobile) { e.vx += nx * 50 * DU; e.vy += ny * 50 * DU; }
         }

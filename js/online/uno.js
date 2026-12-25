@@ -592,7 +592,7 @@ export const unoOnline = {
           figs.fig(p);
         }
         if (item.nom.textContent !== p.name) item.nom.textContent = p.name;
-        const c = v.counts[pid] ?? 0;
+        const c = (v.counts[pid] != null ? v.counts[pid] : 0);
         const nbTxt = pluriel(c, 'carte');
         if (item.nb.textContent !== nbTxt) item.nb.textContent = nbTxt;
         const isUno = c === 1;
@@ -989,7 +989,7 @@ export const unoOnline = {
           figs.fig(p);
         }
         if (item.nom.textContent !== p.name) item.nom.textContent = p.name;
-        const c = v.counts[pid] ?? 0;
+        const c = (v.counts[pid] != null ? v.counts[pid] : 0);
         if (item.n !== c) {
           item.n = c;
           item.main.innerHTML = miniEventailDos(c);

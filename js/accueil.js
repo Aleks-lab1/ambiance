@@ -114,7 +114,7 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
   const montre = (g) => !!g && (!isSilent() || !hiddenWhenSilent(g.id));
   const base = { local: () => LOCAL_GAMES.filter(montre), online: () => GAMES.filter((g) => !g.tvOnly && montre(g)), tv: () => [] };
   const autoNombre = () => { const n = getPlayers().length; return n >= 2 ? Math.min(n, 10) : 0; };
-  let nombre = countChoice() ?? autoNombre(); // choisi (même « Peu importe »), sinon deviné d'après les prénoms
+  let nombre = ((v) => (v != null ? v : autoNombre()))(countChoice()); // choisi (même « Peu importe »), sinon deviné d'après les prénoms
   const nb = (f) => (f.m === 'local' ? nombre : 0);
   function jeuxDe(f, envie) {
     let l = base[f.m]();
@@ -127,12 +127,12 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
     return l.filter((g) => fitsCount(g, nb(f)));
   }
   // Mots cherchés aussi dans les catégories et les envies du jeu (« équipes », « boire »…).
-  const motsDe = (g) => [...g.tags.map((t) => FILTERS.find((x) => x.id === t)?.label || ''), ...rangeesDe(g.id).map((r) => r.titre)].join(' ');
+  const motsDe = (g) => [...g.tags.map((t) => ((o) => (o == null ? void 0 : o.label))(FILTERS.find((x) => x.id === t)) || ''), ...rangeesDe(g.id).map((r) => r.titre)].join(' ');
   const chercher = (f, n) => base[f.m]().filter((g) => fitsCount(g, n) && matchSearch(g, f.q, motsDe(g)));
 
   function grossir(vit) { // carte repartie sur le côté : la petite image suffit (mémoire du téléphone)
     if (!vit || !vit.dataset.fin) return;
-    delete vit.dataset.fin; vit.querySelector('.nv-fine')?.remove(); const p = vit.querySelector('img'); if (p) p.style.visibility = '';
+    delete vit.dataset.fin; ((o) => (o == null ? void 0 : o.remove()))(vit.querySelector('.nv-fine')); const p = vit.querySelector('img'); if (p) p.style.visibility = '';
   }
   /** La carte du milieu passe en grande image quand les cartes se posent. */
   function affinerMilieu(f) {
@@ -168,7 +168,7 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
     const aller2 = () => { clearTimeout(minuteur); if (i.value.length === 4) { i.blur(); surCode(i.value, i); } };
     i.addEventListener('input', () => {
       i.value = i.value.toUpperCase().replace(/[^A-Z]/g, '');
-      bruit('tic'); F[mode]?.pjs.forEach((p, k) => saute(p, k * 40, 12));
+      bruit('tic'); (F[mode] == null ? void 0 : F[mode].pjs.forEach((p, k) => saute(p, k * 40, 12)));
       clearTimeout(minuteur);
       // Code complet : on frappe déjà à la porte du salon (sans se présenter), et on entre sans bouton à toucher.
       if (i.value.length === 4) { avecRelais((r) => r.relayPrepare(i.value)); minuteur = setTimeout(aller2, 260); } else avecRelais((r) => r.relayForget());
@@ -251,7 +251,7 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
   function trier(f, vite) {
     const ids = jeuxDe(f, f.envie);
     const mos = f.vue === 'mosaique';
-    const garde = f.vis[f.cur]?.id, avant = vite || mos ? null : rects(f.vis.map((c) => c.el));
+    const garde = (f.vis[f.cur] == null ? void 0 : f.vis[f.cur].id), avant = vite || mos ? null : rects(f.vis.map((c) => c.el));
     f.jeton = null; f.rail.classList.remove('libre');
     f.vis = ids.map((g) => { let c = f.toutes.get(g.id); if (!c) { c = creerCarte(f, g); f.toutes.set(g.id, c); } return c; });
     if (f.salon) f.vis.unshift(f.salon);
@@ -386,7 +386,7 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
     const o = borne((q - 0.12) / 0.5); f.barre.style.opacity = o; f.dedans.style.visibility = f.barre.style.visibility = q < 0.02 ? 'hidden' : 'visible';
     for (const n of f.dedans.children) if (n !== f.zone) { n.style.opacity = o; n.style.transform = k === 1 ? '' : `translateY(${(1 - k) * 46}px)`; }
     f.el.classList.toggle('ouverte', f.but === 1 && q > 0.5); f.dedans.inert = f.barre.inert = f.but !== 1;
-    if (f.rail && Math.abs(q - (f.qe ?? -1)) > 0.0005) eventail(f);
+    if (f.rail && Math.abs(q - ((f.qe != null ? f.qe : -1))) > 0.0005) eventail(f);
   }
   /** L'éventail : chaque carte tourne et descend selon sa distance au milieu ; à l'ouverture, elles montent de la main. */
   function eventail(f) {
@@ -416,7 +416,7 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
     if (m && !F[m].garni) { garnir(F[m]); mesurer(); }
     if (fiche.jeu && !vite) fermerFiche(true);
     // Le même jeu reste au milieu quand on change de mode (si la personne a bougé les cartes : sinon Online s'ouvre sur « Créer le salon »).
-    if (de && m && de !== m && F[de].choisi && F[de].rail && F[m].rail) { F[m].choisi = true; const id = F[de].vis[F[de].cur]?.id, k = F[m].vis.findIndex((c) => c.id === id); if (k > 0 || (k === 0 && id !== 'salon')) placer(F[m], k); }
+    if (de && m && de !== m && F[de].choisi && F[de].rail && F[m].rail) { F[m].choisi = true; const id = (F[de].vis[F[de].cur] == null ? void 0 : F[de].vis[F[de].cur].id), k = F[m].vis.findIndex((c) => c.id === id); if (k > 0 || (k === 0 && id !== 'salon')) placer(F[m], k); }
     for (const f of feuilles) { f.but = m === null ? 0 : f.m === m ? 1 : f.i > F[m].i ? -1 : 0; f.el.inert = !!m && f.m !== m; if (vite) { f.s = f.but; f.v = 0; } }
     for (const b of dock.querySelectorAll('button')) b.setAttribute('aria-current', b.dataset.m === m ? 'true' : 'false');
     haut.inert = zoneBande.inert = !!m;
@@ -424,7 +424,7 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
     if (vite) { poserTout(); return; }
     if (m) {
       bruit('monte'); F[m].pjs.forEach((p, i) => saute(p, 90 + i * 70));
-      setTimeout(() => { if (mode === m && !el.contains(document.activeElement?.closest?.('input'))) F[m].barre.querySelector('.nv-retour').focus({ preventScroll: true, focusVisible: false }); }, 420);
+      setTimeout(() => { if (mode === m && !el.contains((document.activeElement == null ? void 0 : (document.activeElement.closest == null ? void 0 : document.activeElement.closest('input'))))) F[m].barre.querySelector('.nv-retour').focus({ preventScroll: true, focusVisible: false }); }, 420);
     } else { bruit('descend'); if (de) F[de].ouvre.focus({ preventScroll: true, focusVisible: false }); }
     if (!muet) surMode(m);
     lancer();
@@ -476,13 +476,13 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
   // ---------- Rangée de cartes ----------
   function vers(f, k, ms = 420, doux = (t) => 1 - (1 - t) ** 3, apres) {
     k = borne(k, 0, f.vis.length - 1);
-    if (calme) { placer(f, k); apres?.(); return; }
+    if (calme) { placer(f, k); (apres == null ? void 0 : apres()); return; }
     const a = f.rail.scrollLeft, b = k * f.pas, t0 = performance.now(), jeton = f.jeton = {};
     f.rail.classList.add('libre');
     const go = (t) => {
       if (f.jeton !== jeton) return;
       const u = borne((t - t0) / ms); f.rail.scrollLeft = a + (b - a) * doux(u);
-      if (u < 1) requestAnimationFrame(go); else { f.rail.classList.remove('libre'); f.jeton = null; apres?.(); }
+      if (u < 1) requestAnimationFrame(go); else { f.rail.classList.remove('libre'); f.jeton = null; (apres == null ? void 0 : apres()); }
     };
     requestAnimationFrame(go);
   }
@@ -521,14 +521,14 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
       f.vue = 'mosaique'; f.mos.style.display = ''; f.rail.style.visibility = 'hidden'; f.rail.inert = true;
       f.grille.replaceChildren(); peindreMosaique(f);
       const avant = new Map(f.vis.filter((c, i) => Math.abs(i - f.cur) < 4 && f.tuiles.has(c.id)).map((c) => [f.tuiles.get(c.id), c.pli.getBoundingClientRect()]));
-      const t = f.tuiles.get(f.vis[f.cur]?.id); f.mos.scrollTop = t && t.isConnected && f.cur > 5 ? Math.max(0, t.offsetTop - f.mos.clientHeight * 0.35) : 0;
+      const t = f.tuiles.get((f.vis[f.cur] == null ? void 0 : f.vis[f.cur].id)); f.mos.scrollTop = t && t.isConnected && f.cur > 5 ? Math.max(0, t.offsetTop - f.mos.clientHeight * 0.35) : 0;
       if (!vite) flip([...f.grille.children], avant);
     } else {
-      const avant = rects([...f.grille.children]), milieu = [...avant.keys()][Math.floor(avant.size / 2)]?.dataset.id;
+      const avant = rects([...f.grille.children]), milieu = ((o) => (o == null ? void 0 : o.dataset.id))([...avant.keys()][Math.floor(avant.size / 2)]);
       f.champ.blur(); f.q = ''; f.champ.value = ''; peindreEnvies(f);
       f.vue = 'cartes'; f.mos.style.display = 'none'; f.rail.style.visibility = ''; f.rail.inert = false;
       const ici = f.vis.findIndex((c) => c.id === milieu);
-      placer(f, avant.has(f.tuiles.get(f.vis[f.cur]?.id)) || ici < 0 ? f.cur : ici);
+      placer(f, avant.has(f.tuiles.get((f.vis[f.cur] == null ? void 0 : f.vis[f.cur].id))) || ici < 0 ? f.cur : ici);
       if (!vite) f.vis.forEach((c, i) => { if (Math.abs(i - f.cur) > 3) return; const a = avant.get(f.tuiles.get(c.id)); if (a) joue(c.el, glisse(c.el.getBoundingClientRect(), a), { duration: 460, easing: RESSORT_CSS }); });
       f.pjs.forEach((p, i) => saute(p, 160 + i * 60));
     }
@@ -612,7 +612,7 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
     fe.style.display = 'none'; fiche.jeu = null; voile.style.opacity = 0; voile.style.pointerEvents = 'none';
     feuille.el.inert = !!mode && mode !== feuille.m; dock.inert = !mode;
     if (fiche.favs) { fiche.favs = false; peindreEnvies(feuille); if (feuille.envie === 'favs') trier(feuille); }
-    src.focus?.({ preventScroll: true, focusVisible: false });
+    (src.focus == null ? void 0 : src.focus({ preventScroll: true, focusVisible: false }));
   }
   function fermerFiche(muet) {
     if (!fiche.jeu || fiche.but === 0) return;
@@ -699,7 +699,7 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
     if (mode === 'online' || mode === 'tv') {
       const m = mode;
       avecRelais((r) => { if (mode === m) r.relayWarm(); });
-      setTimeout(() => { if (mode === m && !fini.signal.aborted) import('./online/room.js').then((r) => r.prechauffer?.()).catch(() => {}); }, 500);
+      setTimeout(() => { if (mode === m && !fini.signal.aborted) import('./online/room.js').then((r) => (r.prechauffer == null ? void 0 : r.prechauffer())).catch(() => {}); }, 500);
     } else if (relais) relais.relayCool();
   }
 
@@ -707,7 +707,7 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
   function lireEtat() {
     const f = mode && F[mode]; if (!f || !f.rail) return {};
     const e = {}; if (f.envie !== 'tout') e.envie = f.envie; if (f.vue === 'mosaique') e.vue = 'mosaique'; if (f.q) e.q = f.q;
-    const id = f.vis[f.cur]?.id; if (id) e.jeu = id;
+    const id = (f.vis[f.cur] == null ? void 0 : f.vis[f.cur].id); if (id) e.jeu = id;
     if (fiche.jeu && fiche.but === 1) { e.fiche = fiche.jeu.id; if (f.vue === 'cartes') e.jeu = fiche.jeu.id; }
     return e;
   }
@@ -717,8 +717,8 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
     if (e.envie && e.envie !== f.envie && jeuxDe(f, e.envie).length) { f.envie = e.envie; peindreEnvies(f); trier(f, true); }
     const k = f.vis.findIndex((c) => c.id === e.jeu); if (k >= 0) placer(f, k);
     if (e.vue === 'mosaique' && f.vue === 'cartes') { f.q = e.q || ''; f.champ.value = f.q; basculer(f, { vite: true }); if (f.q) peindreMosaique(f); }
-    if (e.fiche && gameById(e.fiche) && !menuDirect(f, e.fiche)) { const src = f.vue === 'mosaique' ? f.tuiles.get(e.fiche) : f.vis[f.cur]?.id === e.fiche ? f.vis[f.cur].pli : null; if (src && src.isConnected) ouvrirFiche(f, e.fiche, src, true); }
-    if (e.code) setTimeout(() => f.code?.focus({ preventScroll: true }), 60);
+    if (e.fiche && gameById(e.fiche) && !menuDirect(f, e.fiche)) { const src = f.vue === 'mosaique' ? f.tuiles.get(e.fiche) : (f.vis[f.cur] == null ? void 0 : f.vis[f.cur].id) === e.fiche ? f.vis[f.cur].pli : null; if (src && src.isConnected) ouvrirFiche(f, e.fiche, src, true); }
+    if (e.code) setTimeout(() => (f.code == null ? void 0 : f.code.focus({ preventScroll: true })), 60);
   }
 
   // ---------- Branchements ----------
@@ -732,7 +732,7 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
   // En capture : une fenêtre ouverte est encore là quand on regarde (sinon son Échap fermerait aussi la feuille).
   sur(window, 'keydown', (e) => {
     if (!el.isConnected || enRoute || document.querySelector('.modal-overlay')) return;
-    const f = mode && F[mode], ecrit = e.target.matches?.('input');
+    const f = mode && F[mode], ecrit = (e.target.matches == null ? void 0 : e.target.matches('input'));
     if (e.key === 'Escape') { if (!retour()) { if (mode) aller(null); } return; }
     if (ecrit || e.ctrlKey || e.metaKey || e.altKey) return;
     const sens = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
@@ -743,7 +743,7 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
       e.preventDefault(); feuilles[borne(i < 0 ? 0 : i + sens, 0, 2)].ouvre.focus();
       return;
     }
-    if (!f?.rail || fiche.jeu) return;
+    if (!(f == null ? void 0 : f.rail) || fiche.jeu) return;
     if (/^\p{L}$/u.test(e.key)) { if (f.vue === 'cartes') basculer(f); f.champ.focus(); return; } // taper une lettre = chercher
     if (f.vue !== 'cartes') return;
     if (/^Arrow(Left|Right)$/.test(e.key) && !e.target.closest('.nv-dock, .nv-envies')) { e.preventDefault(); vers(f, f.cur + sens, 240); }
@@ -816,7 +816,7 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
       const a = joue(flot, [{ clipPath: `circle(${Math.hypot(W, H)}px ${c})` }, { clipPath: `circle(0px ${c})` }], { duration: 420, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards' });
       if (a) a.finished.then(() => flot.remove(), () => flot.remove()); else flot.remove();
     }
-    document.fonts?.ready.then(() => { if (!fini.signal.aborted) mesurer(); });
+    (document.fonts == null ? void 0 : document.fonts.ready.then(() => { if (!fini.signal.aborted) mesurer(); }));
     peupler(feuilles.map((f) => f.sc), !lite).then(() => { if (m === null && entree) logoSaute(); }).catch((e) => console.warn(e));
     // Les autres feuilles se remplissent au calme : elles sont prêtes quand on les touche.
     const calmement = window.requestIdleCallback || ((fn) => setTimeout(fn, 300));
@@ -829,6 +829,6 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
     document.documentElement.classList.remove('nv-actif');
   }
   // Pour les tests : où en est chaque feuille, la carte du milieu, la fiche.
-  el.__nav = () => ({ mode, s: Object.fromEntries(feuilles.map((f) => [f.m, f.s])), carte: mode && F[mode].vis[F[mode].cur]?.id, n: mode ? F[mode].vis.length : 0, vue: mode && F[mode].vue, fiche: fiche.jeu && fiche.jeu.id, f: fiche.f, bouge: !!boucle || !!(mode && F[mode].jeton) });
+  el.__nav = () => ({ mode, s: Object.fromEntries(feuilles.map((f) => [f.m, f.s])), carte: mode && (F[mode].vis[F[mode].cur] == null ? void 0 : F[mode].vis[F[mode].cur].id), n: mode ? F[mode].vis.length : 0, vue: mode && F[mode].vue, fiche: fiche.jeu && fiche.jeu.id, f: fiche.f, bouge: !!boucle || !!(mode && F[mode].jeton) });
   return { el, demarrer, aller, retour, etat: lireEtat, mode: () => mode, majBande, remettre: (e) => mode && remettre(F[mode], e), detruire };
 }

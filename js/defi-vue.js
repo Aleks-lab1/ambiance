@@ -36,7 +36,7 @@ export function scene() {
       el.dataset.etat = v.etat || '';
       tampon.textContent = v.tampon || '';
       tampon.classList.toggle('bon', v.etat === 'ok');
-      if ((v.joie || 0) > joie && !v.etat) figs.perso(v.p.pid)?.sauter();
+      if ((v.joie || 0) > joie && !v.etat) ((o) => (o == null ? void 0 : o.sauter()))(figs.perso(v.p.pid));
       joie = v.joie || 0;
       if ((v.etat || '') !== etat) {
         etat = v.etat || '';

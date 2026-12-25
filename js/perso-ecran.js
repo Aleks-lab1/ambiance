@@ -346,7 +346,7 @@ export function start(ctx) {
     const teintes = {};
     for (const cat of PIECES_PERSO) {
       delete choix[cat.id];
-      if (Math.random() >= (CHANCE[cat.id] ?? 0.4)) continue;
+      if (Math.random() >= ((CHANCE[cat.id] != null ? CHANCE[cat.id] : 0.4))) continue;
       const l = [auHasardDans(cat.pieces)[0]];
       const couche = (id) => (PIECES[cat.id][id] && PIECES[cat.id][id].couche) || 0;
       if (cat.id === 'habits' && couche(l[0]) < 3 && Math.random() < 0.45) {

@@ -261,8 +261,8 @@ export function makeThemes(themes) {
 }
 
 let themesP = null;
-export const loadThemes = () => (themesP ||= import('./data/bonmot-themes.js').then((m) => makeThemes(m.default)).catch((e) => { themesP = null; throw e; }));
+export const loadThemes = () => ((themesP || (themesP = import('./data/bonmot-themes.js').then((m) => makeThemes(m.default)).catch((e) => { themesP = null; throw e; }))));
 
 // Le dictionnaire (1,7 Mo) n'est chargé et décodé qu'une fois, en local comme en ligne.
 let dicoP = null;
-export const loadDico = () => (dicoP ||= import('./data/mots.js').then(makeDico).catch((e) => { dicoP = null; throw e; }));
+export const loadDico = () => ((dicoP || (dicoP = import('./data/mots.js').then(makeDico).catch((e) => { dicoP = null; throw e; }))));

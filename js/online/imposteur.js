@@ -131,7 +131,7 @@ export default {
     if (a.type === 'skipclue' && host && s.st.silent && s.phase === 'words' && s.cur) { nextClue(room, s); return true; }
     if (a.type === 'vote' && s.phase === 'vote' && s.roles[pid] && s.roles[a.target] && a.target !== pid) {
       s.votes[pid] = a.target;
-      const voters = Object.keys(s.roles).filter((x) => player(room, x)?.on);
+      const voters = Object.keys(s.roles).filter((x) => ((o) => (o == null ? void 0 : o.on))(player(room, x)));
       if (voters.every((x) => s.votes[x])) resolve(room, s);
       return true;
     }
@@ -143,7 +143,7 @@ export default {
   onLeave(room, s, pid) {
     if (s.st.silent && s.phase === 'words' && pid === s.cur) nextClue(room, s);
     if (s.phase === 'vote') {
-      const voters = Object.keys(s.roles).filter((x) => player(room, x)?.on);
+      const voters = Object.keys(s.roles).filter((x) => ((o) => (o == null ? void 0 : o.on))(player(room, x)));
       if (voters.length && voters.every((x) => s.votes[x])) resolve(room, s);
     }
   },
@@ -240,7 +240,7 @@ export default {
           if (v.phase === 'reveal') sfx.end();
           lastKey = key;
         }
-        const tete = h('div', { class: 'row' }, h('span', { class: 'jn-no' }, 'Manche ', h('b', null, String(v.round))), h('div', { class: 'grow' }), h('span', { class: 'pill' }, '🏆 ' + (player(room, g.me)?.score ?? 0)));
+        const tete = h('div', { class: 'row' }, h('span', { class: 'jn-no' }, 'Manche ', h('b', null, String(v.round))), h('div', { class: 'grow' }), h('span', { class: 'pill' }, '🏆 ' + (((v) => (v != null ? v : 0))(((o) => (o == null ? void 0 : o.score))(player(room, g.me))))));
         let gauche = [], droite = [];
         rang.maj(rangee(room, v, g.me), v.phase === 'vote' && v.inRound ? voter : null);
 

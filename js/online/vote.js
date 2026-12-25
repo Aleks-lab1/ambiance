@@ -128,7 +128,7 @@ function makeVote(mode) {
     view(room, s, pid) {
       return {
         phase: s.phase, q: s.q, n: s.n,
-        mine: s.votes[pid] ?? null,
+        mine: (s.votes[pid] != null ? s.votes[pid] : null),
         voted: Object.keys(s.votes),
         votes: s.phase === 'results' ? s.votes : null,
       };

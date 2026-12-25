@@ -23,7 +23,7 @@ const keep = (e) => e.preventDefault(); // un bouton ne vole pas le focus du cha
 let dico = null;
 const ensureDico = () => loadDico().then((d) => { dico = d; return d; }).catch(() => null);
 let TH = null;
-const themes = () => (TH ||= makeThemes(THEMES));
+const themes = () => ((TH || (TH = makeThemes(THEMES))));
 const themeInfo = (id) => { const t = THEMES.find((x) => x.id === id); return t ? { id: t.id, name: t.name, un: t.un, emoji: t.emoji } : null; };
 
 /** Joueur dont c'est le tour (côté hôte). */
@@ -167,7 +167,7 @@ const bonmot = {
 // ---------------- Logique (côté hôte) ----------------
 const isOn = (room, pid) => room.players.some((p) => p.pid === pid && p.on);
 const aliveIds = (s) => s.order.filter((p) => s.lives[p] > 0);
-const cleanTyping = (v) => String(v ?? '').replace(/\s+/g, ' ').replace(/^ /, '').slice(0, 32);
+const cleanTyping = (v) => String((v != null ? v : '')).replace(/\s+/g, ' ').replace(/^ /, '').slice(0, 32);
 // Temps entre deux joueurs : court en ligne (chacun son téléphone), plus long quand on se passe le téléphone.
 const gapOk = (s) => s.st.gap || (s.solo ? 1200 : 1600);
 const gapFail = (s) => gapOk(s) + 1700;
@@ -322,7 +322,7 @@ function problem(room, s, raw) {
 }
 
 function submit(room, s, typed) {
-  const word = String(typed ?? '').trim().replace(/\s+/g, ' ').slice(0, 32);
+  const word = String((typed != null ? typed : '')).trim().replace(/\s+/g, ' ').slice(0, 32);
   if (!word) return false;
   const err = problem(room, s, word);
   if (err) return reject(s, err.text, err.refusable ? word : null);
@@ -529,7 +529,7 @@ function rangBombe(nameOf, bombe, { tv = false } = {}) {
         }
         const nom = nameOf(pid);
         if (c.name.textContent !== nom) c.name.textContent = nom;
-        const l = v.lives[pid] ?? 0;
+        const l = (v.lives[pid] != null ? v.lives[pid] : 0);
         c.el.className = 'bm-life' + (pid === v.cur ? ' cur' : '') + (l ? '' : ' dead') + (p.on ? '' : ' off');
         if (c.n !== l || c.max !== v.max) {
           const lost = c.n != null && l < c.n && c.max === v.max ? c.n - l : 0;
@@ -771,7 +771,7 @@ function createUI(g, { tv = false } = {}) {
       sfx.end();
     } else {
       const list = ranked.map((pid, i) => ({ name: g.nameOf(pid), score: v.words[pid] || 0, me: !tv && !g.hotseat && pid === g.me, rank: i + 1,
-        perso: g.hotseat ? undefined : room?.players.find((p) => p.pid === pid)?.perso }));
+        perso: g.hotseat ? undefined : (room == null ? void 0 : ((o) => (o == null ? void 0 : o.perso))(room.players.find((p) => p.pid === pid))) }));
       const title = v.winner ? (!tv && !g.hotseat && v.winner === g.me ? 'Tu as gagné !' : `${g.nameOf(v.winner)} gagne !`) : 'Fin de la partie !';
       show = tv
         ? [h('div', { class: 'tv-end' }, h('h1', null, '🏆 ' + title), h('div', { class: 'tv-podium' }, podium(list)))]

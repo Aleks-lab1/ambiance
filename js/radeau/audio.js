@@ -232,7 +232,7 @@ export function creerMoteur(c, cfg, { lite = false, horsLigne = false, compte = 
     if (coupe() || !charges.pret) return;
     const C = P.court, M = P.maintenu, h = hauteurDe(i), v = { t0: t, ts: t + M.seuil, court: null, long: null };
     if (charges.court.length) {
-      const k = choix ?? Math.floor(Math.random() * charges.court.length);
+      const k = (choix != null ? choix : Math.floor(Math.random() * charges.court.length));
       v.court = lire(charges.court[k % charges.court.length], t, h * vari(C.variation), C.volume);
       // Relais vers le pet long (annulé si le bouton est lâché avant `seuil`).
       v.court.g.gain.setValueAtTime(C.volume, v.ts);

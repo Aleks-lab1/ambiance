@@ -21,7 +21,7 @@ export function pack(v) {
   if (v instanceof Set) return { $$set: [...v].map(pack) };
   if (v instanceof Map) return { $$map: [...v].map(([k, x]) => [pack(k), pack(x)]) };
   const proto = Object.getPrototypeOf(v);
-  if (proto !== Object.prototype && proto !== null) throw new Error('non sauvegardable : ' + (proto.constructor?.name || 'objet'));
+  if (proto !== Object.prototype && proto !== null) throw new Error('non sauvegardable : ' + ((proto.constructor == null ? void 0 : proto.constructor.name) || 'objet'));
   const o = {};
   for (const k of Object.keys(v)) { if (v[k] !== undefined) o[k] = pack(v[k]); }
   return o;

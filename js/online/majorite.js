@@ -120,7 +120,7 @@ export default {
       total: s.total,
       // Jamais de pourcentage envoyé pendant le vote (anti-triche).
       q: s.q ? (fini ? { a: s.q.a, b: s.q.b, pctA: s.q.pctA, src: s.q.src } : { a: s.q.a, b: s.q.b }) : null,
-      mine: s.votes[pid] ?? null,
+      mine: (s.votes[pid] != null ? s.votes[pid] : null),
       voted: Object.keys(s.votes),
       votes: fini ? s.votes : null,
     };

@@ -31,7 +31,7 @@ let persoMod = null, persoCharge = null;
 /** fn(module perso.js) : tout de suite s'il est déjà chargé, sinon dès qu'il arrive. */
 function avecPerso(fn) {
   if (persoMod) return fn(persoMod);
-  (persoCharge ||= import('./perso.js').then((m) => (persoMod = m))).then(fn, (e) => console.error(e));
+  ((persoCharge || (persoCharge = import('./perso.js').then((m) => (persoMod = m))))).then(fn, (e) => console.error(e));
 }
 
 let show = null; // spectacle en cours : { sig, t0, reveal, end, els, stopSound, confetti, revealed, raf }
@@ -76,7 +76,7 @@ export function podium(list, { live = false } = {}) {
         h('div', { class: 'nm' }, p.me ? `${p.name} (toi)` : p.name)),
       h('div', { class: 'blk' },
         h('span', { class: 'pod-medal' }, String(p.rank)),
-        h('b', { class: 'pod-score' }, live ? String(p.label ?? p.score) : p.label != null ? '' : '0')));
+        h('b', { class: 'pod-score' }, live ? String((p.label != null ? p.label : p.score)) : p.label != null ? '' : '0')));
     if (perso) avecPerso((m) => {
       // Le gagnant pas encore dévoilé est une silhouette grise sans ses pièces (elles le trahiraient).
       const cache = st.classList.contains('win') && !st.classList.contains('shown');
@@ -91,7 +91,7 @@ export function podium(list, { live = false } = {}) {
     const tete = avec ? h('span', { class: 'pod-tete', 'aria-hidden': 'true' }) : null;
     if (tete) avecPerso((m) => tete.append(m.creerPerso({ perso: p.perso, tete: true, saut: false, toucher: false, vivant: false }).el));
     return h('div', { class: 'score-row' + (p.me ? ' me' : ''), 'data-at': reveal + 650 + Math.min(i, 12) * 90 },
-      h('span', null, `${rankOf(p)}.`), tete, h('span', { class: 'n' }, p.me ? `${p.name} (toi)` : p.name), h('span', { class: 's' }, String(p.label ?? p.score)));
+      h('span', null, `${rankOf(p)}.`), tete, h('span', { class: 'n' }, p.me ? `${p.name} (toi)` : p.name), h('span', { class: 's' }, String((p.label != null ? p.label : p.score))));
   });
 
   const names = winners.slice().sort((a, b) => !!a.me - !!b.me).map((p) => (p.me ? 'toi' : p.name));
@@ -223,7 +223,7 @@ function regarderGagnant(el) {
   const autres = sts.filter((st, i) => i !== w && PERSOS.get(st) && !st.classList.contains('win'));
   if (w < 0 || !autres.length) return;
   for (const st of autres) PERSOS.get(st).regarder(sts.indexOf(st) < w ? 1 : -1, -0.35);
-  setTimeout(() => { for (const st of autres) PERSOS.get(st)?.regarder(null); }, 2600);
+  setTimeout(() => { for (const st of autres) ((o) => (o == null ? void 0 : o.regarder(null)))(PERSOS.get(st)); }, 2600);
 }
 
 /** Fête sans podium (fin des jeux par équipes) : canons à confettis, fanfare et applaudissements. */

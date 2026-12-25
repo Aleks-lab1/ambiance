@@ -25,7 +25,7 @@ export function creerChemin(morceaux, { x = 0, z = 0, cap = 0, largeur = 8, y = 
   const pts = [{ x, z, cap, s: 0, largeur, y, k: 0, dc: 0, ci: morceaux[0] && morceaux[0].ciel ? 1 : 0 }];
   let px = x, pz = z, pc = cap, ps = 0, pl = largeur, py = y, pd = 0;
   for (const m of morceaux) {
-    const l1 = m.largeur ?? pl, d1 = m.decale ?? pd, chute = m.descente || 0, k = m.toboggan === true ? 1 : Math.max(0, Math.min(1, +m.toboggan || 0)), ci = m.ciel ? 1 : 0;
+    const l1 = (m.largeur != null ? m.largeur : pl), d1 = (m.decale != null ? m.decale : pd), chute = m.descente || 0, k = m.toboggan === true ? 1 : Math.max(0, Math.min(1, +m.toboggan || 0)), ci = m.ciel ? 1 : 0;
     if (m.droit != null) {
       const n = Math.max(1, Math.ceil(m.droit / pas));
       for (let i = 1; i <= n; i++) {

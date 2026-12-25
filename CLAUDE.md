@@ -7,6 +7,18 @@ npm**. Il suffit d'ouvrir `index.html`. Elle est publiée sur **GitHub Pages dep
 DNS chez Infomaniak : enregistrement CNAME `ambiance` → `aleks-lab1.github.io`). Ne pas supprimer `CNAME`.
 Le nom reste « Ambiance » : ne pas renommer l'appli.
 
+## Vieux navigateurs (télés)
+- La télé de l'utilisateur est une **LG OLED55BX6LB (2020, webOS 5 = Chrome 68)**. Jusqu'au 25 décembre 2026 l'appli n'y démarrait pas
+  (écran violet « Ambiance ») : `?.`, `??` et `||=` sont des erreurs de syntaxe pour elle.
+- **Dans `js/`, ne jamais écrire `?.`, `??`, `||=`, `&&=`, `??=` ni champ de classe** (`unit/vieux-navigateur.test.mjs` le vérifie). Une
+  bibliothèque ajoutée dans `vendor/` doit être convertie pour Chrome 68 (`peerjs.min.js` : `esbuild --target=chrome68 --minify`).
+- **`js/vieux.js`** (script classique dans `index.html`, inactif sur un navigateur récent) : ajoute les fonctions manquantes
+  (`replaceChildren`, `flat`, `fromEntries`, `{ signal }`, `finished`, `roundRect`…) et **réécrit les feuilles de style sur l'appareil**
+  (`:is()`, `:has()` simple, `min()` / `max()` / `clamp()`, `aspect-ratio`, `translate`, espacement des boîtes flex). Le CSS s'écrit donc
+  normalement, sauf **pas de `inset:`** (écrire `top` / `right` / `bottom` / `left`, aussi en JavaScript) et pas de `cq…`, `:has()`
+  compliqué ni `color-mix` pour quelque chose d'indispensable à la télé.
+- Vérifié seulement sur une imitation (Chrome récent privé de ces fonctions), jamais sur un vrai Chrome 68 ni sur la télé.
+
 ## Organisation
 | Dossier | Rôle |
 |---|---|
@@ -2231,8 +2243,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - Animations : `#theme-fx` (particules), classes `fx-…`, `html[data-anim]`. Les particules doivent couvrir tout l'écran, pas seulement le haut.
 
 ## Pièges déjà rencontrés
-- **Ne pas écrire `inset:` en CSS** (compris à partir de Chrome 87) : sur un navigateur de télé plus ancien, l'accueil restait violet avec
-  seulement « Ambiance » (25 décembre 2026). Écrire `top` / `right` / `bottom` / `left`, aussi dans les styles posés en JavaScript.
+- **Vieux navigateurs** : voir la section « Vieux navigateurs (télés) ».
 - **Rapier : forces, pas impulsions**, pour tout ce qui agit en continu (flottaison, frottement de l'eau) : voir « Jeu du radeau en 3D ».
 - **Rapier : chaque appel JavaScript crée un objet** (`translation()`, `linvel()`, `velocityAtPoint`, `addForceAtPoint`… :
   enveloppe vers le WebAssembly). Dans une boucle par point (flottaison), lire une fois position, rotation, vitesses et

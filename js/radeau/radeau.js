@@ -100,7 +100,7 @@ export function flottaison(radeau, cfg, eau, ici = null) {
     const kx = ici ? ici.courant.x : 0, kz = ici ? ici.courant.z : 0;
     // Résistance de l'eau (SPEC.md §35) : un seul réglage multiplie le freinage en glisse et en rotation ; l'entraînement
     // par le courant des toboggans n'en dépend pas.
-    const r = e.resistance ?? 1;
+    const r = (e.resistance != null ? e.resistance : 1);
     const k = (e.traineeDeplacement * r + (ici ? ici.entrainement : 0)) * immersion * m, gx = ici ? ici.pente.x * immersion * m : 0, gz = ici ? ici.pente.z * immersion * m : 0;
     FORCE.x = -(v.x - kx) * k + gx; FORCE.z = -(v.z - kz) * k + gz;
     // Freinage de la rotation = -kr × (inertie × vitesse de rotation), calculé dans les AXES PRINCIPAUX du radeau chargé :

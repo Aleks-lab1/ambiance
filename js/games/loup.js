@@ -27,7 +27,7 @@ export function start(ctx) {
   const ecran = monde('ici');
   const finVillage = () => { if (vil) { vil.destroy(); vil = null; } };
   function dessineVillage(game, o, surTouche = null) {
-    vil ||= village();
+    (vil || (vil = village()));
     vil.maj({ ...o, gens: game.players.map((x) => ({ p: x.p, dort: o.nuit && !o.fin, mort: !x.alive && !o.fin, ...(o.par ? o.par(x) : {}) })) }, surTouche && ((pid) => surTouche(game.players.find((x) => x.p.pid === pid))));
     return vil.el;
   }

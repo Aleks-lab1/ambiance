@@ -55,7 +55,7 @@ export const debatsOnline = {
   tick(room, s) { if ((s.phase === 'pour' || s.phase === 'contre') && Date.now() >= s.deadline) { advance(room, s); return true; } return false; },
   onLeave(room, s) { if (s.phase === 'vote' && judges(room, s).every((p) => s.votes[p] != null)) result(room, s); },
   view(room, s, pid) {
-    return { gid: s.gid, round: s.round, rounds: s.st.rounds, phase: s.phase, topic: s.topic, pour: s.pour, contre: s.contre, deadline: s.deadline, mine: s.votes[pid] ?? null, voted: Object.keys(s.votes), votes: s.phase === 'result' ? s.votes : null, winner: s.winner };
+    return { gid: s.gid, round: s.round, rounds: s.st.rounds, phase: s.phase, topic: s.topic, pour: s.pour, contre: s.contre, deadline: s.deadline, mine: (s.votes[pid] != null ? s.votes[pid] : null), voted: Object.keys(s.votes), votes: s.phase === 'result' ? s.votes : null, winner: s.winner };
   },
   // Écran télé : le sujet en grand, le POUR et le CONTRE face à face, l'orateur qui a la parole et son chrono.
   tv(room, s) { return this.view(room, s, TV_PID); },
@@ -196,7 +196,7 @@ export const cinqOnline = {
   },
   tick(room, s) { if (s.phase === 'run' && Date.now() >= s.until) { s.phase = 'judge'; return true; } return false; },
   onLeave(room, s, pid) { if (pid === s.player && s.phase !== 'result') nextCinq(room, s); },
-  view(room, s, pid) { return { gid: s.gid, round: s.round, rounds: s.st.rounds, phase: s.phase, player: s.player, prompt: s.prompt, until: s.until, mine: s.votes[pid] ?? null, nv: Object.keys(s.votes).length, ok: s.ok }; },
+  view(room, s, pid) { return { gid: s.gid, round: s.round, rounds: s.st.rounds, phase: s.phase, player: s.player, prompt: s.prompt, until: s.until, mine: (s.votes[pid] != null ? s.votes[pid] : null), nv: Object.keys(s.votes).length, ok: s.ok }; },
   // Écran télé : le thème en grand et un compte à rebours géant de 5 secondes.
   tv(room, s) { return this.view(room, s, TV_PID); },
   tvMount(root, g) {
@@ -321,7 +321,7 @@ export const deuxOnline = {
   onLeave(room, s, pid) { if (pid === s.teller && s.phase !== 'result') { s.teller = nextOn(room, s.order, s.teller); startDeux(s); } },
   onJoin(room, s, pid) { if (!s.order.includes(pid)) s.order.push(pid); },
   view(room, s, pid) {
-    return { gid: s.gid, n: s.n, phase: s.phase, teller: s.teller, theme: s.theme, items: s.items, mine: s.votes[pid] ?? null, nv: Object.keys(s.votes).length,
+    return { gid: s.gid, n: s.n, phase: s.phase, teller: s.teller, theme: s.theme, items: s.items, mine: (s.votes[pid] != null ? s.votes[pid] : null), nv: Object.keys(s.votes).length,
       lie: s.phase === 'result' || pid === s.teller ? s.lie : null, votes: s.phase === 'result' ? s.votes : null };
   },
   // Écran télé : les trois anecdotes en grand, puis le mensonge démasqué et qui s'est fait piéger.

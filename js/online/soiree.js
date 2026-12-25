@@ -65,7 +65,7 @@ export const curseurOnline = {
   view(room, s, pid) {
     const giver = pid === s.giver;
     return { gid: s.gid, round: s.round, rounds: s.st.rounds, phase: s.phase, giver: s.giver, pair: s.pair, clue: s.clue,
-      target: giver || s.phase === 'reveal' ? s.target : null, mine: s.guesses[pid] ?? null, nG: Object.keys(s.guesses).length, guesses: s.phase === 'reveal' ? s.guesses : null, pts: s.pts };
+      target: giver || s.phase === 'reveal' ? s.target : null, mine: (s.guesses[pid] != null ? s.guesses[pid] : null), nG: Object.keys(s.guesses).length, guesses: s.phase === 'reveal' ? s.guesses : null, pts: s.pts };
   },
   // Écran télé : l'échelle en grand et l'indice ; à la fin, la cible et tous les curseurs qui tombent dessus.
   tv(room, s) { return this.view(room, s, TV_PID); },
@@ -133,7 +133,7 @@ export const curseurOnline = {
               h('form', { class: 'chat-form', onsubmit: (e) => { e.preventDefault(); const t = input.value.trim(); if (t) { g.send({ type: 'clue', v: t }); sfx.pop(); } } }, input, h('button', { class: 'btn btn-primary', type: 'submit' }, 'Envoyer')));
           } else parts.push(card(colors, 'L\'échelle', null, scaleEl(v.pair)), h('p', { class: 'center muted' }, `💡 ${g.nameOf(v.giver)} cherche un indice…`));
         } else if (v.phase === 'guess') {
-          const range = me ? null : scaleRange(v.mine ?? 50);
+          const range = me ? null : scaleRange((v.mine != null ? v.mine : 50));
           parts.push(card(colors, `L'indice de ${name(g, v.giver)}`, `« ${v.clue} »`, scaleEl(v.pair, me ? { target: v.target } : { input: range })));
           if (!me) {
             parts.push(h('p', { class: 'muted small center' }, 'Fais glisser le curseur sur l\'échelle.'), h('button', { class: 'btn btn-primary btn-big btn-block cur-pose', onclick: () => { g.send({ type: 'guess', v: Number(range.value) }); sfx.pop(); buzz(15); } }, v.mine != null ? '✅ Curseur posé (tu peux le changer)' : '📍 Poser mon curseur'));
@@ -600,7 +600,7 @@ function qsjCloseQ(room, s, force = false) {
   const c = { oui: 0, non: 0, nsp: 0 };
   Object.values(q.ans).forEach((x) => { c[x]++; });
   const verdict = c.oui > c.non ? 'oui' : c.non > c.oui ? 'non' : 'nsp';
-  (s.hist[q.pid] ||= []).push({ n: q.n, t: q.t, oui: c.oui, non: c.non, verdict });
+  ((s.hist[q.pid] || (s.hist[q.pid] = []))).push({ n: q.n, t: q.t, oui: c.oui, non: c.non, verdict });
   s.last = { n: q.n, pid: q.pid, verdict };
   s.q = null;
   if (verdict !== 'oui' && s.asker === q.pid) s.asker = nextAsker(room, s);

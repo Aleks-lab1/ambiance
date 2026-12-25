@@ -131,7 +131,7 @@ function equipesMount(root, g, T) {
   let chap = null, pile = null;
   let etape = null, garde = {}, curV = null, lastFoundN = 0;
   // Un élément gardé tant que l'étape ne change pas.
-  const une = (nom, fn) => (garde[nom] ||= fn());
+  const une = (nom, fn) => ((garde[nom] || (garde[nom] = fn())));
   const dock = (...b) => h('div', { class: 'host-dock' }, ...b);
   const nom = (p) => (p === g.me ? 'Toi' : g.nameOf(p));
   // Mode sans parler : champs gardés d'un affichage à l'autre.
@@ -175,7 +175,7 @@ function equipesMount(root, g, T) {
       setText(compte, `✓ ${v.found}`);
       if (v.total && !chap) chap = chapeau();
       if (chap) chap.set(joue ? v.left - 1 : v.left); // la carte en jeu est sortie du chapeau
-      pile ||= pioche({ chap });
+      (pile || (pile = pioche({ chap })));
       const gauche = [eq.el], droite = [];
       const chef = v.role === 'giver' || g.isHost;
       if (fini) {
@@ -496,7 +496,7 @@ export const loupOnline = {
     return {
       update(r, v) {
         // Mode sans parler : affichage à part (l'appli est le meneur).
-        if (v.silent) { (mute ||= silentMount(main, g)).update(r, v); return; }
+        if (v.silent) { ((mute || (mute = silentMount(main, g)))).update(r, v); return; }
         el.dataset.m = modeDe(r);
         if (!el.isConnected) main.replaceChildren(el);
         if (v.gid !== lastGid) { lastGid = v.gid; role.ferme(); bar = null; sfx.go(); }
@@ -528,7 +528,7 @@ export const loupOnline = {
           dock.replaceChildren(h('button', { class: 'btn btn-primary', onclick: () => g.send({ type: 'step' }) }, 'Étape suivante →'),
             h('button', { class: 'btn btn-ghost btn-sm', 'aria-label': 'Fin de partie : révéler tous les rôles', onclick: () => g.send({ type: 'reveal' }) }, 'Terminer'));
         }
-        if (v.over) bar ||= g.hostBar(); else bar = null;
+        if (v.over) (bar || (bar = g.hostBar())); else bar = null;
         patchChildren(corps, v.host
           ? [v.over ? null : dit, win && !v.over ? note : null, vil.el, v.over ? bar : dock]
           : [R && !v.over ? role.el : null, !v.over && (mort || !R) ? note : null, vil.el, v.over ? bar : null]);

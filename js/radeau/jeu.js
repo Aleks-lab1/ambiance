@@ -132,7 +132,7 @@ export async function demarrer(conteneur, { cfg = CONFIG, lite = false, debug = 
     poids.angles = null; // nouveau radeau : le poids des joueurs est à reposer
     contre = false;
     info = { immersion: 0, profondeur: 0 };
-    suivi = chemin.localiser(place.x, place.z, chemin.a(place.s ?? 0).i, 8);
+    suivi = chemin.localiser(place.x, place.z, chemin.a((place.s != null ? place.s : 0)).i, 8);
     ici.indice = suivi.indice;
     suiviVue = { ...suivi };
     photo(avant); photo(apres);

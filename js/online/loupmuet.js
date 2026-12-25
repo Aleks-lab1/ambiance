@@ -133,7 +133,7 @@ export function silentAction(room, s, pid, a) {
     if (a.type === 'bite' && role === 'loup' && s.role[a.pid] !== 'loup') s.night.wolf[pid] = a.pid;
     else if (a.type === 'see' && role === 'voyante' && !s.night.seer && a.pid !== pid) {
       s.night.seer = a.pid;
-      (s.seen[pid] ||= []).push({ pid: a.pid, role: s.role[a.pid], day: s.day });
+      ((s.seen[pid] || (s.seen[pid] = []))).push({ pid: a.pid, role: s.role[a.pid], day: s.day });
     } else if (a.type === 'save' && role === 'docteur' && a.pid !== s.lastSave) s.night.save = a.pid;
     else return false;
     if (nightReady(room, s)) endNight(room, s);
@@ -352,7 +352,7 @@ export function silentMount(root, g) {
       visions.replaceChildren(h('h3', null, 'Tes visions'), ...v.seen.map((x) => h('p', null, `Nuit ${x.day} : ${nm(x.pid)} est ${R(x.role)}`)));
       droite.push(visions);
     }
-    if (fin) droite.push(bar ||= g.hostBar());
+    if (fin) droite.push((bar || (bar = g.hostBar())));
     else if (g.isHost) droite.push(passer);
 
     if (key !== lastKey) {

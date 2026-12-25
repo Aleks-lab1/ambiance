@@ -33,8 +33,8 @@ export function start(ctx) {
         sensors = (await DeviceOrientationEvent.requestPermission()) === 'granted';
       }
     } catch { sensors = false; }
-    try { await document.documentElement.requestFullscreen?.(); } catch { /* */ }
-    try { await screen.orientation?.lock?.('landscape'); } catch { /* */ }
+    try { await (document.documentElement.requestFullscreen == null ? void 0 : document.documentElement.requestFullscreen()); } catch { /* */ }
+    try { await (screen.orientation == null ? void 0 : (screen.orientation.lock == null ? void 0 : screen.orientation.lock('landscape'))); } catch { /* */ }
 
     const deck = makeDeck('front:' + cat.id, cat.words);
     const results = [];
@@ -117,7 +117,7 @@ export function start(ctx) {
       window.removeEventListener('deviceorientation', onOrient);
       window.removeEventListener('resize', fit);
       el.remove();
-      try { screen.orientation?.unlock?.(); } catch { /* */ }
+      try { (screen.orientation == null ? void 0 : (screen.orientation.unlock == null ? void 0 : screen.orientation.unlock())); } catch { /* */ }
       try { if (document.fullscreenElement) document.exitFullscreen(); } catch { /* */ }
     }
     cleanupPlay = teardown;

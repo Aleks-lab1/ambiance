@@ -50,7 +50,7 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
   const ajoute = (g, materiau, x, y, z, ry = 0) => { const o = new THREE.Mesh(g, materiau); o.position.set(x, y, z); o.rotation.y = ry; scene.add(o); objets.push(o); return o; };
 
   /** Position d'un obstacle : d (décalage depuis la ligne du chemin) ou cote + bord (distance de son centre à la berge). */
-  const ou = (o) => { const p = chemin.a(o.s); const d = o.d ?? (o.cote ? p.dc + o.cote * (p.largeur / 2 - o.bord) : 0); return chemin.a(o.s, d); };
+  const ou = (o) => { const p = chemin.a(o.s); const d = (o.d != null ? o.d : (o.cote ? p.dc + o.cote * (p.largeur / 2 - o.bord) : 0)); return chemin.a(o.s, d); };
 
   const geoCone = geo(new THREE.ConeGeometry(1, 1, 6)); // pique : cône de hauteur 1, rayon 1 (mis à l'échelle)
   const geoCyl = geo(new THREE.CylinderGeometry(1, 1, 1, 12));
@@ -506,7 +506,7 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
    * (piques), son moyeu pousse seulement.
    */
   function croix(o) {
-    const C = O.croix, p = ou(o), y0 = p.y + C.hauteur, vit = o.vitesse ?? C.vitesse, w = ((vit * Math.PI) / 180) * (o.sens || 1), ph = ((o.phase || 0) * Math.PI) / 180;
+    const C = O.croix, p = ou(o), y0 = p.y + C.hauteur, vit = (o.vitesse != null ? o.vitesse : C.vitesse), w = ((vit * Math.PI) / 180) * (o.sens || 1), ph = ((o.phase || 0) * Math.PI) / 180;
     const angle = (t) => ph + w * t;
     let aAvant = angle(0), aApres = aAvant;
     const corps = monde.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(p.x, y0, p.z).setRotation(qY(aAvant)));
@@ -560,7 +560,7 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
    * (vers l'aval), 90 = à droite, 180 = derrière, 270 = à gauche.
    */
   function anneau(o) {
-    const A = O.anneau, p = ou(o), y0 = p.y + A.hauteur, vit = o.vitesse ?? A.vitesse, sens = o.sens || 1, ph = o.phase || 0;
+    const A = O.anneau, p = ou(o), y0 = p.y + A.hauteur, vit = (o.vitesse != null ? o.vitesse : A.vitesse), sens = o.sens || 1, ph = o.phase || 0;
     const theta = (t) => ph + vit * sens * t;                          // degrés, sens des aiguilles d'une montre vu du dessus
     const lacet = (th) => p.cap - (th * Math.PI) / 180;              // rotation autour de y (+ = sens inverse vu du dessus)
     let aAvant = theta(0), aApres = aAvant;
@@ -703,7 +703,7 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
    */
   function porte(o) {
     const P = O.porte, p = chemin.a(o.s), ph = ((o.phase || 0) * Math.PI) / 180, w = (2 * Math.PI) / P.periode;
-    const ampDeg = (o.modele && P[o.modele] ? P[o.modele].amplitude : null) ?? P.amplitude; // modèle à part (config.js) : sa propre amplitude
+    const ampDeg = ((v) => (v != null ? v : P.amplitude))((o.modele && P[o.modele] ? P[o.modele].amplitude : null)); // modèle à part (config.js) : sa propre amplitude
     const amp = (ampDeg * Math.PI) / 180, beta = (P.ouverture * Math.PI) / 360; // beta : angle de chaque barre avec la verticale
     const bascule = (t) => amp * Math.sin(w * t + ph); // > 0 : le bas du « Λ » part vers la gauche du chenal
     const eul = new THREE.Euler(0, 0, 0, 'YXZ'), qq = new THREE.Quaternion();
@@ -766,7 +766,7 @@ export function creerObstacles({ THREE, R, monde, scene, cfg, chemin, liste, ber
     const P = O.pendule, p = chemin.a(o.s), H = p.y + P.bras + P.bas; // H : hauteur de l'axe (au-dessus de l'eau de P.bras + P.bas)
     const long = p.largeur - 2 * P.marge;                         // longueur du rondin : la largeur du chenal moins les marges
     // Balançoires (sections 7 et 8) : le même objet, avec leur propre amplitude (`modele: 'balancoire'`, SPEC.md §43).
-    const ampDeg = (o.modele && P[o.modele] ? P[o.modele].amplitude : null) ?? P.amplitude;
+    const ampDeg = ((v) => (v != null ? v : P.amplitude))((o.modele && P[o.modele] ? P[o.modele].amplitude : null));
     const amp = (ampDeg * Math.PI) / 180, ph = ((o.phase || 0) * Math.PI) / 180;
     const tx = Math.sin(p.cap), tz = Math.cos(p.cap);              // sens du chenal (+ = vers l'avant du parcours)
     // Phase avancée pas à pas (et non 2π t / période) : la période (config) peut changer en pleine partie (curseur du

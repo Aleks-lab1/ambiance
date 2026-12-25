@@ -224,7 +224,7 @@ function reflexRound(s) {
 }
 function reflexResult(room, s) {
   const list = activePids(room).map((pid) => ({ pid, ...(s.taps[pid] || { rt: null }) }));
-  list.sort((a, b) => (a.fs - b.fs) || ((a.rt ?? 1e9) - (b.rt ?? 1e9)));
+  list.sort((a, b) => (a.fs - b.fs) || (((a.rt != null ? a.rt : 1e9)) - ((b.rt != null ? b.rt : 1e9))));
   const pts = [3, 2, 1];
   let k = 0;
   for (const x of list) {
@@ -327,7 +327,7 @@ export const couleursOnline = {
           if (!main.querySelector('.stroop-word') && !main.querySelector('.hero-emo')) { clear(); play(v); }
         } else if (v.phase === 'result') {
           clear();
-          const rows = r.players.map((p) => ({ p, n: v.scores[p.pid] ?? 0 })).sort((a, b) => b.n - a.n);
+          const rows = r.players.map((p) => ({ p, n: (v.scores[p.pid] != null ? v.scores[p.pid] : 0) })).sort((a, b) => b.n - a.n);
           main.replaceChildren(h('h2', { class: 'center' }, `Manche ${v.round} : résultats`),
             h('div', { class: 'scoreboard' }, rows.map((x, i) => h('div', { class: 'score-row' + (i === 0 ? ' lead' : '') }, h('span', null, ['🥇', '🥈', '🥉'][i] || `${i + 1}.`), h('span', { class: 'n' }, x.p.pid === g.me ? 'Toi' : x.p.name), h('span', { class: 'muted small' }, `total ${x.p.score}`), h('span', { class: 's' }, `+${x.n}`)))),
             h('p', { class: 'center muted' }, `${rows[rows.length - 1].p.name} a le plus petit score : ${sip(1)} !`),

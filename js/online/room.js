@@ -312,13 +312,13 @@ class Host {
   }
 
   /** Un joueur connecté peut-il prendre la suite tout de suite ? */
-  get relayable() { return this.remplacants.some((pid) => this.conns.get(pid)?.open) || [...this.conns.values()].some((c) => c._suc && !c._cache && c.open); }
+  get relayable() { return this.remplacants.some((pid) => ((o) => (o == null ? void 0 : o.open))(this.conns.get(pid))) || [...this.conns.values()].some((c) => c._suc && !c._cache && c.open); }
 
   /** L'hôte quitte exprès : il passe la main avec une copie toute fraîche. false = personne pour la prendre. */
   transmettre() {
     if (this.dead || this.sansSauvegarde) return false;
     this.saveNow(true); // choisit aussi un remplaçant s'il n'y en a pas encore
-    const pid = this.remplacants.find((x) => this.conns.get(x)?.open);
+    const pid = this.remplacants.find((x) => ((o) => (o == null ? void 0 : o.open))(this.conns.get(x)));
     if (!pid) return false;
     this.sendTo(pid, { t: 'prends', quitte: true });
     // Les autres (et le remplaçant, si sa page est cachée) : comme une page fermée, le 2e remplaçant prend le relais au besoin.
@@ -1503,7 +1503,7 @@ export function start(ctx) {
       if (opts.game) {
         lobbyPick = opts.game;
         lobbySettings[opts.game] = {
-          ...(onlineGame(opts.game)?.defaults || {}),
+          ...(((o) => (o == null ? void 0 : o.defaults))(onlineGame(opts.game)) || {}),
           ...(opts.levels ? { levels: opts.levels } : {}),
           ...(opts.mode ? { mode: opts.mode } : {}),
           ...(opts.count != null ? { count: opts.count } : {}),
@@ -1635,7 +1635,7 @@ export function start(ctx) {
       return;
     }
     if (s === 'reconnecting' || s === 'away') {
-      const hostName = room && room.players.find((p) => p.pid === room.host)?.name;
+      const hostName = room && ((o) => (o == null ? void 0 : o.name))(room.players.find((p) => p.pid === room.host));
       const text = hostAway
         ? (room && room.suite ? '⏳ Petite pause… la partie reprend dans quelques secondes.' : `⏳ On attend ${hostName || 'l\'hôte'}… la partie reprendra toute seule.`)
         : '📶 Connexion à l\'hôte perdue… on réessaie. La partie reprendra toute seule.';
@@ -1756,7 +1756,7 @@ export function start(ctx) {
     rapide: () => !!(net && net.rapide),
     now: () => Date.now() + offset,
     get room() { return room; },
-    nameOf: (pid) => (room && room.players.find((p) => p.pid === pid)?.name) || '?',
+    nameOf: (pid) => (room && ((o) => (o == null ? void 0 : o.name))(room.players.find((p) => p.pid === pid))) || '?',
     hostBar: () => hostBar(),
     menu: () => roomMenu(),     // manette plein écran (barre du salon cachée) : menu de la partie (retour au salon, quitter)
     liaison: () => { const c = modesCo(); return c ? { mode: c.global, n: c.n, ms: c.ms || 0, lent: c.lent || '' } : null; }, // manette : point « direct / relais » sur le ⋯ (la barre du salon est cachée)
@@ -2511,7 +2511,7 @@ export function start(ctx) {
   else if (opts.join && opts.join.length === 4 && me.name) joinRoom(opts.join);
   else setTimeout(sortir, 0); // rien à ouvrir (partie oubliée entre-temps)
   // Venu du QR code d'une télé : le toucher de « Rejoindre » vient d'avoir lieu, il suffit pour passer en plein écran.
-  if (opts.viaTv && navigator.userActivation?.isActive) goFull();
+  if (opts.viaTv && (navigator.userActivation == null ? void 0 : navigator.userActivation.isActive)) goFull();
 
   return () => {
     closed = true;

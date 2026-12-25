@@ -165,8 +165,8 @@ export function topbar(ctx, { title, emoji, right, onBack } = {}) {
   const fav = !onBack && !right && ctx.favButton ? ctx.favButton() : null;
   return h('div', { class: 'topbar' },
     h('button', { class: 'icon-btn', 'aria-label': 'Retour', onclick: onBack || (() => ctx.exit()) }, '←'),
-    h('span', { class: 'emo' }, emoji ?? meta.emoji),
-    h('h1', null, title ?? meta.name),
+    h('span', { class: 'emo' }, (emoji != null ? emoji : meta.emoji)),
+    h('h1', null, (title != null ? title : meta.name)),
     right,
     fav,
     meta.rules ? h('button', { class: 'icon-btn', 'aria-label': 'Règles', onclick: () => rulesModal(meta) }, '?') : null,
@@ -225,7 +225,7 @@ export function countdown({ seconds, onTick, onEnd }) {
     pause() { if (pausedLeft == null) pausedLeft = Math.max(0, end - Date.now()); },
     resume() { if (pausedLeft != null) { end = Date.now() + pausedLeft; pausedLeft = null; } },
     add(sec) { end += sec * 1000; },
-    get left() { return pausedLeft ?? Math.max(0, end - Date.now()); },
+    get left() { return (pausedLeft != null ? pausedLeft : Math.max(0, end - Date.now())); },
     get paused() { return pausedLeft != null; },
   };
 }

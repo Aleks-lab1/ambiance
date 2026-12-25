@@ -113,7 +113,7 @@ export function drawGuy(ctx, pal, p) {
     ctx.restore();
   }
   // Grosse tête : elle suit avec du retard et tremblote. Yeux cachés quand on le voit de dos.
-  const head = p.head || 0, hsq = p.hsq || 0, lookX = p.lookX || 0, lookY = p.lookY ?? 0.3;
+  const head = p.head || 0, hsq = p.hsq || 0, lookX = p.lookX || 0, lookY = (p.lookY != null ? p.lookY : 0.3);
   ctx.save();
   ctx.translate(50 + head * 6, 86 - 44 * sq); ctx.rotate(head * 0.45); ctx.scale(1 / (1 + hsq), 1 + hsq); ctx.translate(-50, -42);
   part(S.head, pal.head);

@@ -458,7 +458,7 @@ export class RelayHub {
   retry(server, attempt, ms) {
     if (this.dead) return;
     clearTimeout(this.timers.get(server));
-    this.timers.set(server, setTimeout(() => this.join(server, attempt), ms ?? Math.min(20000, 1500 * 2 ** attempt)));
+    this.timers.set(server, setTimeout(() => this.join(server, attempt), (ms != null ? ms : Math.min(20000, 1500 * 2 ** attempt))));
   }
 
   /** Retour du réseau ou de veille : on rebranche tout de suite les serveurs perdus, sans attendre le prochain essai. */

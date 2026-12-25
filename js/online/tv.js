@@ -53,7 +53,7 @@ export function createTvUi(root, g) {
   const pending = [];    // traits de dessin reçus avant le montage de l'écran
   const tetes = new Map(); // pid → { couleur, el, perso } : petite tête du personnage dans le classement
 
-  const nameOf = (pid) => (room && room.players.find((p) => p.pid === pid)?.name) || '?';
+  const nameOf = (pid) => (room && ((o) => (o == null ? void 0 : o.name))(room.players.find((p) => p.pid === pid))) || '?';
   const tvCtx = { now: () => g.now(), nameOf, get room() { return room; }, tv: true };
 
   // ---------- Netteté et fluidité des jeux en temps réel (js/online/tele-qualite.js), et diagnostic ----------

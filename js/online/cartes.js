@@ -171,7 +171,7 @@ function makeCardGame(id) {
       const anon = M.vote && s.phase === 'vote';
       return { ...v, silent: true, vote: !!M.vote, answered: Object.keys(s.ans), myAns: s.ans[pid] || null, nOn: activePids(room).length,
         list: s.list ? s.list.map((p, i) => ({ t: s.ans[p], pid: anon ? (p === pid ? pid : null) : p, votes: s.tally ? s.tally[i] : null })) : null,
-        myVote: s.votes[pid] ?? null, nVotes: Object.keys(s.votes).length, nVoters: s.phase === 'vote' ? voters(room, s).length : 0 };
+        myVote: (s.votes[pid] != null ? s.votes[pid] : null), nVotes: Object.keys(s.votes).length, nVoters: s.phase === 'vote' ? voters(room, s).length : 0 };
     },
     // Écran télé : celui dont c'est le tour sur la scène, la carte en grand à côté (tout le monde la lit), puis « fait » ou
     // « refusé ». Sans parler : la carte, qui a écrit, puis les réponses (sans les noms pendant le vote).

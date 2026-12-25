@@ -55,8 +55,8 @@ function monter(J, root, g) {
     const c = `${k}:${can}`;
     if (c === vuCle) return;
     vuCle = c;
-    info.replaceChildren(...J.info(v, g).filter(Boolean), ...(can && !me && !J.fini?.(v) ? [h('p', { class: 'status-line' }, 'Tu peux aussi toucher à sa place.')] : []));
-    const l = J.fini?.(v) ? [g.hostBar()] : can ? J.boutons(v, envoyer, me, g.nameOf(v.who)).filter(Boolean) : [];
+    info.replaceChildren(...J.info(v, g).filter(Boolean), ...(can && !me && !(J.fini == null ? void 0 : J.fini(v)) ? [h('p', { class: 'status-line' }, 'Tu peux aussi toucher à sa place.')] : []));
+    const l = (J.fini == null ? void 0 : J.fini(v)) ? [g.hostBar()] : can ? J.boutons(v, envoyer, me, g.nameOf(v.who)).filter(Boolean) : [];
     dock.replaceChildren(...l);
     dock.classList.toggle('quatre', l.length > 2);
     dock.hidden = !l.length;

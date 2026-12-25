@@ -66,7 +66,7 @@ let inBack = false; // vrai pendant que l'écran gère la touche Retour (voir sa
 let accueil = null;
 
 function teardown() {
-  if (current?.cleanup) { try { current.cleanup(); } catch (e) { console.error(e); } }
+  if ((current == null ? void 0 : current.cleanup)) { try { current.cleanup(); } catch (e) { console.error(e); } }
   current = null;
   keepAwake(false);
   document.body.classList.remove('in-game');
@@ -76,12 +76,12 @@ function quitterAccueil() { if (accueil) { accueil.detruire(); accueil = null; }
 function urlFor(id, opts) {
   if (id === 'local') return '#/local';
   if (id === 'radeau') { // garde ?debug=1 (outils de réglage) et ?tv=1 (profil télé, SPEC.md §44)
-    const q = [opts?.debug ? 'debug=1' : '', opts?.tv ? 'tv=1' : ''].filter(Boolean).join('&');
+    const q = [(opts == null ? void 0 : opts.debug) ? 'debug=1' : '', (opts == null ? void 0 : opts.tv) ? 'tv=1' : ''].filter(Boolean).join('&');
     return '#/radeau' + (q ? '?' + q : '');
   }
-  if (id === 'manette') return '#/manette' + (opts?.salle ? '?salle=' + opts.salle : '') + (opts?.debug ? (opts?.salle ? '&' : '?') + 'debug=1' : '');
-  if (id === 'online') return opts?.join ? '#/join/' + opts.join + (opts.viaTv ? '/tv' : '') : opts?.tv ? '#/tv' + (typeof opts.tv === 'string' ? '/' + opts.tv : '') : '#/online';
-  return '#/' + id + (opts?.online ? '/online' : '');
+  if (id === 'manette') return '#/manette' + ((opts == null ? void 0 : opts.salle) ? '?salle=' + opts.salle : '') + ((opts == null ? void 0 : opts.debug) ? ((opts == null ? void 0 : opts.salle) ? '&' : '?') + 'debug=1' : '');
+  if (id === 'online') return (opts == null ? void 0 : opts.join) ? '#/join/' + opts.join + (opts.viaTv ? '/tv' : '') : (opts == null ? void 0 : opts.tv) ? '#/tv' + (typeof opts.tv === 'string' ? '/' + opts.tv : '') : '#/online';
+  return '#/' + id + ((opts == null ? void 0 : opts.online) ? '/online' : '');
 }
 
 /** Feuille de l'accueil qui montre cet écran (« local », « online », « tv »), ou null : c'est un jeu, un salon, une autre page. */
@@ -116,19 +116,19 @@ async function entrerAvecPrenom(opts, push) {
   const relais = opts.join ? import('./online/relay.js').then((r) => { r.relayWarm(); r.relayPrepare(opts.join); return r; }).catch(() => null) : null;
   const n = await demanderPrenom(opts.join ? 'Rejoindre le salon' : 'Créer le salon', opts.join ? `Tu es invité dans le salon ${opts.join}.` : '');
   if (n && token === navToken) { openScreen('online', opts, true); return; }
-  relais?.then((r) => { if (r) { r.relayForget(); r.relayCool(); } });
+  (relais == null ? void 0 : relais.then((r) => { if (r) { r.relayForget(); r.relayCool(); } }));
 }
 
 async function openScreen(id, opts = {}, push = true) {
   const feuille = feuilleDe(id, opts);
   if (feuille) { ouvrirFeuille(feuille, opts, push); return; }
-  if (id === 'online' && !getName() && (opts.create || opts.join?.length === 4)) { entrerAvecPrenom(opts, push); return; }
+  if (id === 'online' && !getName() && (opts.create || (opts.join == null ? void 0 : opts.join.length) === 4)) { entrerAvecPrenom(opts, push); return; }
   const menu = id === 'online' || id === 'radeau' || id === 'manette' || id === 'perso' || id === 'bots'; // écrans de mode (et les pages du radeau, du personnage), pas des jeux
   const meta = id === 'online' ? ONLINE_META : id === 'radeau' ? RADEAU_META : id === 'manette' ? MANETTE_META : id === 'perso' ? PERSO_META : id === 'bots' ? BOTS_META : gameById(id);
   if (!meta) { renderHome(); return; }
   if (!menu) pushRecent(id);
   teardown();
-  const avant = push ? history.state?.screen : history.state?.avant; // la page d'où l'on vient (voir versAccueil)
+  const avant = push ? (history.state == null ? void 0 : history.state.screen) : (history.state == null ? void 0 : history.state.avant); // la page d'où l'on vient (voir versAccueil)
   const state = { screen: id, opts, avant };
   const url = urlFor(id, opts);
   if (push) history.pushState(state, '', url);
@@ -332,18 +332,18 @@ function monterAccueil(mode, etat, entree) {
     // trois feuilles : la touche Retour ramène toujours à l'accueil.
     surMode: (m) => {
       if (!m) {
-        if (current?.state.opts.parAccueil) { bypassGuard = true; history.back(); return; }
+        if ((current == null ? void 0 : current.state.opts.parAccueil)) { bypassGuard = true; history.back(); return; }
         teardown(); ++navToken; history.replaceState({ screen: 'home' }, '', location.pathname + location.search); document.title = TITRE;
         return;
       }
-      const etaitOuverte = !!current?.feuille, par = !etaitOuverte || !!current.state.opts.parAccueil;
+      const etaitOuverte = !!(current == null ? void 0 : current.feuille), par = !etaitOuverte || !!current.state.opts.parAccueil;
       const [id, o] = versFeuille(m);
       ouvrirFeuille(m, o, !etaitOuverte, par);
       if (etaitOuverte) history.replaceState(current.state, '', current.url);
       else current.state.opts.parAccueil = true;
     },
     surEtat: (e) => {
-      if (!current?.feuille) return;
+      if (!(current == null ? void 0 : current.feuille)) return;
       const [, o] = versFeuille(current.feuille);
       current.state = { ...current.state, opts: { ...o, ...e, ...(current.state.opts.parAccueil ? { parAccueil: true } : {}) } };
       if (inBack) return; // Retour en cours : popstate remet cette page juste après

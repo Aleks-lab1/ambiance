@@ -82,7 +82,7 @@ function startDraw(room, s, word) {
   s.phase = 'draw';
   s.start = Date.now();
   s.deadline = s.start + s.st.time * 1000;
-  pushMsg(s, { kind: 'sys', text: `✏️ ${player(room, s.drawer)?.name || '?'} dessine !` });
+  pushMsg(s, { kind: 'sys', text: `✏️ ${((o) => (o == null ? void 0 : o.name))(player(room, s.drawer)) || '?'} dessine !` });
 }
 
 function endTurn(room, s, reason) {
