@@ -21,6 +21,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/vote-vue.js` | Jeux de vote : camps, règle de 0 à 10, note ronde : voir « Dans la partie » |
 | `js/defi-vue.js` | Et si, Cap, Action ou vérité : la scène, la carte, les deux cartes à choisir, les réponses écrites : voir « Dans la partie » |
 | `js/cartes-vue.js` | Le Roi, Plus ou moins, Le Bus : les tables de jeu, les phrases, les boutons : voir « Dans la partie » |
+| `js/lettres-vue.js` | Le Pendu et Petit bac : la feuille de cahier, les touches, la feuille à remplir, la correction : voir « Dans la partie » |
 | `js/equipes-vue.js`, `js/turn.js` | Jeux par équipes (Taboo, Mime express, Time's Up!) : morceaux partagés, et tours sur un seul téléphone : voir « Dans la partie » |
 | `js/podium.js` | **Podium de fin de partie** (spectacle, confettis, sons de fête) : voir « Podium et fête de fin de partie » |
 | `js/titres-core.js`, `js/online/titres.js` | **Résumé de fin avec titres** de Slither.io, La conquête et Diep.io : `attribuerTitres` (logique pure) et `cartesTitres` (cartes posées avec le podium) : voir « Résumé de fin avec titres » |
@@ -211,7 +212,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   bouton en vue ; ordinateur).
 
 ## Dans la partie : les jeux refaits au style de l'accueil (23 décembre 2026)
-- Étape 2, **jeu par jeu** (l'utilisateur choisit lesquels). Faits : **Quiz et Undercover**, puis **Loup-garou et Bon Mot**, puis **Pictionary et Téléphone dessiné**, puis **Time's Up! et Taboo** (ses réponses ; Mime express a suivi, même code), puis **les 5 jeux de vote** (Tu préfères, Je n'ai jamais, C'est un 10 mais…, Qui de nous…, Opinions impopulaires), puis **Et si, Cap ou pas cap et Action ou vérité**, puis **Le Roi, Le Bus et Plus ou moins** ; les 5 autres jeux de
+- Étape 2, **jeu par jeu** (l'utilisateur choisit lesquels). Faits : **Quiz et Undercover**, puis **Loup-garou et Bon Mot**, puis **Pictionary et Téléphone dessiné**, puis **Time's Up! et Taboo** (ses réponses ; Mime express a suivi, même code), puis **les 5 jeux de vote** (Tu préfères, Je n'ai jamais, C'est un 10 mais…, Qui de nous…, Opinions impopulaires), puis **Et si, Cap ou pas cap et Action ou vérité**, puis **Le Roi, Le Bus et Plus ou moins**, puis **Petit bac et Le Pendu** ; les 5 autres jeux de
   rapidité ont suivi le Quiz (même code), et **Quiz Royal**. Les autres sont encore sur le fond du thème.
 - **`js/partie.js`** : `monde(mode, ...enfants)` = `.jn[data-m]` (corail `ici`, menthe `online`, jaune `tv` ; `modeDe(room)`, à remettre dans `update`),
   `figures({ tete })` (un personnage gardé par joueur), `rangTetes()` (qui a répondu), `enveloppe()` (mot secret : **le mot n'est dans la page que pendant
@@ -261,6 +262,14 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   carte, **verre du milieu** qui se remplit d'une couche par Roi ; sans alcool : les 4 couronnes seules), `tablePM` (file des cartes gagnées), `tableBus` (une carte par
   fenêtre, la tête avance dans l'allée). **La carte se retourne d'abord, le verdict tombe `TIRAGE` = 420 ms après** (`derouler` ; boutons `inert` pendant ce temps). Les cartes (`.pc`) sont tout en `em`,
   leur taille vient de `--h` (hauteur). Test : `online/paquet.test.cjs`.
+- **Le Pendu, Petit bac** (`js/lettres-vue.js` : morceaux partagés ; `js/online/mots.js` ; un seul téléphone `js/games/pendu.js`, `js/games/petitbac.js`) :
+  - **Pendu** : `scene()` (option `joie` : un nombre qui monte = le personnage saute) ; `feuillePendu()` = feuille de cahier, potence à l'encre (le dernier trait en rouge), lettres
+    ratées barrées, le mot : une lettre posée n'est jamais refaite ; `clavier()` = touches de papier. Celui qui a choisi le mot le voit en pâle (`.cache`). `choixMot()` garde la saisie si le mot est refusé.
+    Télé : la feuille en grand, sans clavier. L'écran couché = scène et feuille à gauche, clavier à droite.
+  - **Petit bac** : `feuilleBac()` = une ligne par catégorie, cochée si ça commence par la bonne lettre ; STOP seulement quand tout est rempli (« Encore 3 cases »). Vue : `plein` (combien de
+    cases chez chacun : têtes levées, « 2 sur 8 » à la télé ; **jamais les mots** avant la correction), `mes` (ses propres réponses, après un rechargement). Pendant l'écriture, `update` ne touche que les têtes.
+    `correctionBac()` : vert 2 points, jaune 1, rouge refusée ; seul le chef touche. **Piège** : `letter-big` et `.kb` servent encore ailleurs (Boîte à outils, Mot mystère).
+  - Test : `online/petitbac-pendu.test.cjs`.
 - Tests : `online/partie.test.cjs` ; `tests/lib/lisible.cjs` (`defauts` : contraste et débordement, partagé avec `avant-partie`).
 
 ## Salon en ligne : le chef lance, les autres votent

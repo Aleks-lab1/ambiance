@@ -268,17 +268,6 @@ body.tv-mode #toasts { top: auto; bottom: 24px; font-size: clamp(15px, 1.2vw, 26
 .tv-morpion .c4 { width: min(100%, 30em, 62vh); }
 .tv-morpion .small { font-size: .9em; }
 /* Lettres (mots.js) */
-.tv-letter { font-size: 15em; }
-.tv-cats { display: flex; flex-wrap: wrap; gap: .6em; justify-content: center; }
-.tv-cats span { background: var(--card); border: 1px solid var(--line); border-radius: .8em; padding: .45em 1em; font-size: 1.4em; font-weight: 900; animation: pop .45s ease both; }
-.tv-pb { display: grid; gap: .3em .4em; align-items: center; font-weight: 800; min-height: 0; overflow: hidden; }
-.tv-pb .hd { font-weight: 900; text-align: center; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tv-pb .cat { font-weight: 900; }
-.tv-pb .ans { border-radius: .5em; padding: .2em .5em; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--card); animation: pop .4s ease both; }
-.tv-pb .ans.uniq { background: var(--ok); color: #053b2a; }
-.tv-pb .ans.shared { background: #f0b429; color: #2b1c00; }
-.tv-pb .ans.bad { background: rgba(0, 0, 0, .3); text-decoration: line-through; opacity: .75; }
-.tv-pb .ans.none { opacity: .4; }
 .tv-mm { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(11em, 1fr)); gap: 1em; align-content: center; }
 .tv-mm-p { background: var(--card); border: 1px solid var(--line); border-radius: 1em; padding: .7em; display: flex; flex-direction: column; gap: .5em; align-items: center; font-size: 1.1em; transition: opacity .4s; }
 .tv-mm-p.won { box-shadow: 0 0 0 .2em var(--ok); }
@@ -288,13 +277,6 @@ body.tv-mode #toasts { top: auto; bottom: 24px; font-size: clamp(15px, 1.2vw, 26
 .tv-mm-g i.good { background: var(--ok); border-color: transparent; }
 .tv-mm-g i.near { background: #f0b429; border-color: transparent; }
 .tv-mm-g i.absent { background: rgba(0, 0, 0, .35); border-color: transparent; }
-.tv-pendu { width: min(100%, 22em, 54vh); height: auto; aspect-ratio: 1; }
-.tv-pendu svg { width: 100%; height: 100%; display: block; }
-.tv-pword { gap: .25em; }
-.tv-pword .ltr { font-size: clamp(1.3em, calc(26em / var(--len, 8)), 2.6em); width: 1.15em; height: 1.45em; border-bottom-width: .1em; padding-bottom: .05em; }
-.tv-pword .sp { width: .6em; }
-.tv-kb { gap: .3em; }
-.tv-kb .kb-key { min-width: 1.9em; height: 1.9em; font-size: 1.1em; border-radius: .4em; display: grid; place-items: center; }
 /* Chacun son tour (tour.js) */
 .tv-debate { margin: 0; }
 .tv-debate .tv-side { text-align: center; min-height: 0; padding: .7em 1em; }
@@ -441,6 +423,20 @@ body.tv-mode #toasts { top: auto; bottom: 24px; font-size: clamp(15px, 1.2vw, 26
 .tv .ct-gagne { gap: .6em; } .tv .ct-file { --h: 11vh; min-height: 11vh; } .tv .ct-serie { margin: 0; font-size: 2.2em; font-weight: 700; } .tv .ct-info { display: grid; justify-items: center; gap: .4em; } .tv .ct-info:empty { display: none; } .tv .ct-q { margin: 0; font-size: 3em; font-weight: 700; line-height: 1.1; text-align: center; } .tv .ct-tour { margin: 0; font-size: 1.4em; font-weight: 600; } .tv .ct-banque { margin: 0; padding: .3em 1em; border-radius: 99px; background: #fff; font-size: 1.7em; font-weight: 700; }
 .tv .ct-bus { --h: 27vh; --h: min(27vh, 10.6vw); padding: 0 0 2em; } .tv .ct-caisse { padding: 1.4em 1.4em 1em; border-radius: 2.4em 4em 1.4em 1.4em; } .tv .ct-fens { gap: .8em; } .tv .ct-dos b { font-size: 1.8em; } .tv .ct-allee { margin-top: 1em; padding: .3em 0; } .tv .ct-passager .jn-tete { width: 3.6em; height: 3.6em; } .tv .ct-roue { width: 4em; height: 4em; margin-left: -2em; border-width: 1em; bottom: -1.6em; } .tv .ct-phare { width: .9em; height: 2.2em; bottom: 1.6em; }
 
+/* Le Pendu et Petit bac à la télé (js/lettres-vue.js). */
+.pd-tv { grid-template-columns: minmax(0, 20em) minmax(0, 1fr); align-items: center; } .tv .pd-papier { --t: 3em; max-height: none; height: 100%; gap: 1.2em; padding: 1.6em 1.8em 1.8em 3.4em; border-radius: .8em 2em 2em .8em; background: linear-gradient(90deg, transparent 2.2em, #ff9c8c 2.2em, #ff9c8c 2.4em, transparent 2.4em), repeating-linear-gradient(#fff 0, #fff 2.3em, #dfe6f7 2.3em, #dfe6f7 2.4em); box-shadow: 0 .5em 0 rgba(38, 17, 79, .18); }
+.tv .pd-haut { gap: 2em; } .tv .pd-dessin { width: 46%; min-height: 0; } .tv .pd-cote { gap: .8em; justify-content: center; } .tv .pd-reste { font-size: 1.6em; gap: .4em; } .tv .pd-reste span { font-size: 2.6em; } .tv .pd-rates { gap: .1em .5em; } .tv .pd-rates s { font-size: 3em; } .tv .pd-rates s::after { left: -.12em; right: -.12em; height: .1em; }
+.tv .pd-mot { gap: .6em 1.4em; } .tv .pd-mot-la { --t: 2.6em; --t: min(3.6em, calc(30em / var(--l) - .4em)); gap: .4em; } .tv .pd-mot i { width: 1em; height: 1.3em; border-bottom-width: .12em; font-size: 2.6em; font-size: var(--t); }
+.tv .pd-cote > .sus-tampon { margin: .3em 0; font-size: 3em; padding: .1em .4em; border-width: .1em; }
+.bac-tv { flex: 1; min-height: 0; display: grid; gap: 1.3em 2em; } .bac-tv[data-phase=write] { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; } .bac-tv[data-phase=review] { grid-template-rows: minmax(0, 1fr) auto; gap: .8em; }
+.tv .bac-lettre { width: 3em; height: 3em; border-radius: .8em; } .tv .bac-lettre b { font-size: 2.4em; } .tv .bac-lettre.tv-letter { align-self: center; width: 16.5em; height: 16.5em; margin: 0 1em; border-radius: 3.6em; box-shadow: 0 .8em 0 rgba(38, 17, 79, .3); } .tv .bac-lettre.tv-letter b { font-size: 12.5em; }
+.tv .bac-liste { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2em; align-content: center; padding: .6em 1.6em .8em 3em; border-radius: .8em 2em 2em .8em; background: linear-gradient(90deg, transparent 2em, #ff9c8c 2em, #ff9c8c 2.2em, transparent 2.2em), #fff; box-shadow: 0 .4em 0 rgba(38, 17, 79, .18); } .tv .bac-liste li { padding: .5em 0 .3em; font-size: 1.7em; animation: pop .45s calc(var(--k) * 70ms) backwards; } .tv .bac-liste[data-n="6"] li { font-size: 1.5em; } .tv .bac-liste[data-n="8"] li { font-size: 1.3em; }
+.tv .bac-tv .sus { grid-column: 1 / -1; } .tv .bac-tv .sus .sus-j { --p: 17vh; padding: .8em .3em .5em; } .tv .bac-tv .sus .sus-tampon { top: 18%; } .tv .bac-tv .sus:is([data-n="9"], [data-n="10"], [data-n="11"], [data-n="12"], [data-n="13"], [data-n="14"], [data-n="15"], [data-n="16"]) .sus-j { --p: 8vh; padding: .3em .2em; }
+.tv-pb { display: grid; grid-template-rows: 3.6em; grid-auto-rows: minmax(0, 1fr); gap: .3em .4em; min-height: 0; padding: .7em .9em .9em; border-radius: 1.6em; background: #fff; box-shadow: 0 .4em 0 rgba(38, 17, 79, .18); }
+.tv-pb > .bac-lettre { justify-self: start; align-self: center; } .tv-pb .hd { display: flex; align-items: center; justify-content: center; gap: .35em; min-width: 0; } .tv-pb .hd .jn-tete { width: 2.4em; height: 2.4em; } .tv-pb .hd b { min-width: 0; font-size: 1.25em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv-pb .cat { display: flex; align-items: center; min-width: 0; font-size: 1.15em; font-weight: 700; line-height: 1; }
+.tv-pb .ans, .bac-legende .ans { border-radius: .5em; padding: .1em .5em; font-weight: 700; } .tv-pb .ans { align-self: center; display: block; padding-block: .3em; min-width: 0; max-height: 100%; font-size: 1.35em; line-height: 1.1; text-align: center; overflow: hidden; overflow-wrap: anywhere; background: #f0ebfa; } .tv-pb .ans.long { font-size: 1em; } .tv-pb .cat.long { font-size: .95em; }
+.tv-pb .ans.uniq { background: #cdeee2; } .tv-pb .ans.shared { background: #ffebb0; } .tv-pb .ans.bad, .bac-legende .ans.bad { background: #fbdcd7; text-decoration: line-through; } .bac-legende { display: flex; justify-content: center; gap: .6em; margin: 0; } .tv.neuf .bac-legende { color: #26114f; }
 /* Jeux par équipes à la télé : une équipe de chaque côté, la partie au milieu. */
 .eq-tv { flex: 1; min-height: 0; display: grid; grid-template-columns: 15em minmax(0, 1fr) 15em; gap: 1.4em; }
 .tv-eqt { min-height: 0; display: flex; flex-direction: column; align-items: center; gap: .3em; padding: 1.2em 1em; border-radius: 1.8em; background: rgba(255, 255, 255, .55); overflow: hidden; transition: background-color .4s; }

@@ -2,13 +2,15 @@
 import { h, uid, shuffle, seg, pick, norm, toast, setText } from '../ui.js';
 import { sfx, buzz } from '../sfx.js';
 import { sip } from '../store.js';
-import { activePids, addScore, oups, playerOf, nextOn, timerPill, endScreen, actBtn, TV_PID, tvTurn, tvSplit, tvSay, tvStage, tvTimer, cote } from './kit.js';
+import { activePids, addScore, oups, playerOf, nextOn, timerPill, endScreen, actBtn, TV_PID, tvSay, tvStage, tvTimer, cote } from './kit.js';
 import { softNorm } from '../race-core.js';
 import { loadDico, normWord } from '../bonmot-core.js';
 import { score as mmScore } from '../games/motmystere.js';
 import { win3, win4, drop, W } from '../games/morpion.js';
 import { c4View, tttView } from '../morpion-vue.js';
-import { drawing, KEYS as PENDU_KEYS, MAX as PENDU_MAX } from '../games/pendu.js';
+import { monde, modeDe, de, figures, rangTetes, suspects, barreTemps, remplir } from '../partie.js';
+import { scene } from '../defi-vue.js';
+import { KEYS as PENDU_KEYS, MAX as PENDU_MAX, casesDuMot, feuillePendu, clavier, clavierPhysique, choixMot, ecranPendu, scenePendu, tuileLettre, feuilleBac, listeBac, correctionBac, encoreCases, dire } from '../lettres-vue.js';
 import PB from '../data/petitbac.js';
 
 const name = (g, pid) => (pid === g.me ? 'Toi' : g.nameOf(pid));
@@ -21,7 +23,7 @@ const EASY = 'ABCDEFGHIJLMNOPRSTV';
 const pbKey = (t) => { const k = softNorm(t).replace(/ /g, ''); return k.length > 3 ? k.replace(/[sx]$/, '') : k; };
 
 export const petitbacOnline = {
-  id: 'petitbac', name: 'Petit bac', short: 'Une lettre, des catégories, chacun écrit', emoji: '🔤', minPlayers: 2,
+  id: 'petitbac', name: 'Petit bac', short: 'Une lettre, des catégories, chacun écrit', emoji: '🔤', minPlayers: 2, neuf: true, // style de l'accueil dans la partie, aussi à la télé (.tv.neuf)
   defaults: { count: 6, time: 120, rounds: 3 },
   settingsForm(st, set) {
     return h('div', { class: 'col' },
@@ -35,7 +37,11 @@ export const petitbacOnline = {
     return s;
   },
   action(room, s, pid, a) {
-    if (a.type === 'save' && s.phase === 'write' && Array.isArray(a.list)) { s.answers[pid] = s.cats.map((_, i) => String(a.list[i] || '').trim().slice(0, 40)); return false; }
+    if (a.type === 'save' && s.phase === 'write' && Array.isArray(a.list)) {
+      const avant = (s.answers[pid] || []).filter(Boolean).length;
+      s.answers[pid] = s.cats.map((_, i) => String(a.list[i] || '').trim().slice(0, 40));
+      return s.answers[pid].filter(Boolean).length !== avant; // les autres voient seulement combien de cases sont remplies
+    }
     if (a.type === 'stop' && s.phase === 'write') {
       const mine = s.answers[pid] || [];
       if (s.cats.some((_, i) => !mine[i])) return false;
@@ -49,91 +55,96 @@ export const petitbacOnline = {
     return false;
   },
   tick(room, s) { if (s.phase === 'write' && Date.now() >= s.deadline + 800) { pbReview(room, s); return true; } return false; },
-  view(room, s, pid) { return { gid: s.gid, round: s.round, rounds: s.st.rounds, phase: s.phase, letter: s.letter, cats: s.cats, deadline: s.deadline, stopBy: s.stopBy, review: s.phase === 'review' ? s.review : null, nAns: Object.keys(s.answers).length }; },
-  // Écran télé : la lettre géante et les catégories pendant l'écriture, puis le tableau de toutes les réponses.
+  view(room, s, pid) { return { gid: s.gid, round: s.round, rounds: s.st.rounds, phase: s.phase, letter: s.letter, cats: s.cats, deadline: s.deadline, stopBy: s.stopBy, time: s.st.time, plein: pbPlein(s), mes: s.phase === 'write' ? s.answers[pid] : null, review: s.phase === 'review' ? s.review : null }; },
+  // Écran télé : la lettre géante, les catégories et où en est chacun ; puis le tableau de toutes les réponses.
   tv(room, s) { return this.view(room, s, TV_PID); },
   tvMount(root, g) {
-    const bar = h('div', { class: 'tv-bar' });
-    const body = h('div', { class: 'tv-fill' });
-    const tm = tvTimer(g);
+    const manche = h('span', { class: 'pill' }), titre = h('div', { class: 'tv-say' }), tm = tvTimer(g);
+    const bar = h('div', { class: 'tv-bar' }, manche, titre, h('div', { class: 'grow' }), tm.el), body = h('div', { class: 'bac-tv' });
     const st = tvStage(root, bar, body);
-    let lastKey = null;
+    let lastKey = null, rang = null, figs = null;
+    const ranger = () => { if (rang) rang.destroy(); if (figs) figs.destroy(); rang = figs = null; };
     return {
       update(r, v) {
-        if (st.end(r, v.phase === 'end')) { tm.set(0); lastKey = null; return; }
-        const key = `${v.gid}:${v.round}:${v.phase}`;
-        bar.replaceChildren(h('span', { class: 'pill' }, `🔤 Manche ${v.round}/${v.rounds}`), h('div', { class: 'grow' }), tm.el);
-        tm.set(v.phase === 'write' ? v.deadline : 0);
-        if (v.phase === 'write') {
-          if (key === lastKey) return;
-          body.replaceChildren(tvSplit(h('div', { class: 'letter-big tv-letter' }, v.letter),
-            h('div', { class: 'tv-col' }, h('div', { class: 'tv-cats' }, v.cats.map((c) => h('span', null, c))),
-              h('p', { class: 'tv-status' }, '✍️ Écrivez un mot par catégorie sur vos téléphones. Le premier qui a tout rempli peut crier STOP !'))));
-          sfx.go();
-        } else {
-          const pl = r.players.filter((p) => v.review.cats.some((c) => c.some((x) => x.pid === p.pid)));
-          body.replaceChildren(h('div', { class: 'tv-say' }, `Lettre ${v.letter} : ${v.stopBy ? `STOP de ${g.nameOf(v.stopBy)} !` : 'temps écoulé !'}`),
-            h('div', { class: 'tv-pb', style: { gridTemplateColumns: `minmax(6em, auto) repeat(${pl.length}, minmax(0, 1fr))` } },
-              h('span', { class: 'hd' }), ...pl.map((p) => h('span', { class: 'hd' }, `${p.name} +${v.review.pts[p.pid] || 0}`)),
-              ...v.cats.flatMap((c, ci) => [h('span', { class: 'cat' }, c), ...pl.map((p) => {
-                const x = v.review.cats[ci].find((y) => y.pid === p.pid);
-                return h('span', { class: 'ans ' + (!x || !x.text ? 'none' : x.valid ? (x.pts === 2 ? 'uniq' : 'shared') : 'bad') }, x && x.text ? x.text : '—');
-              })])),
-            h('p', { class: 'tv-status' }, '🟢 2 pts réponse unique · 🟡 1 pt si partagée · ❌ refusée (l\'hôte peut corriger)'));
-          if (key !== lastKey) sfx.bad();
-        }
+        if (st.end(r, v.phase === 'end')) { tm.set(0); ranger(); lastKey = null; return; }
+        const key = `${v.gid}:${v.round}:${v.phase}`, neuf = key !== lastKey, ecrit = v.phase === 'write';
         lastKey = key;
+        dire(manche, `Manche ${v.round}/${v.rounds}`);
+        tm.set(ecrit ? v.deadline : 0);
+        body.dataset.phase = v.phase;
+        if (ecrit) {
+          if (neuf) {
+            ranger(); rang = suspects();
+            dire(titre, 'Un mot par catégorie !');
+            body.replaceChildren(tuileLettre(v.letter, 'tv-letter'), listeBac(v.cats), rang.el);
+            sfx.go();
+          }
+          const n = v.cats.length;
+          rang.maj(r.players.filter((p) => p.on).map((p) => { const k = v.plein[p.pid] || 0; return { p, dessous: `${k} sur ${n}`, tampon: k === n ? 'Tout rempli' : '', bon: true }; }));
+          return;
+        }
+        dire(titre, v.stopBy ? `STOP ${de(g.nameOf(v.stopBy))} !` : 'Temps écoulé !');
+        if (neuf) { ranger(); figs = figures({ tete: true }); body.dataset.k = ''; sfx.bad(); }
+        remplir(body, JSON.stringify(v.review), () => {
+          const pl = r.players.filter((p) => v.review.cats.some((c) => c.some((x) => x.pid === p.pid)));
+          return [h('div', { class: 'tv-pb', style: { gridTemplateColumns: `minmax(9em, 1.35fr) repeat(${pl.length}, minmax(0, 1fr))`, '--n': v.cats.length } },
+            tuileLettre(v.letter), ...pl.map((p) => h('span', { class: 'hd' }, figs.fig(p), h('b', null, p.name))),
+            ...v.cats.flatMap((c, ci) => [h('span', { class: 'cat' + (c.length > 26 ? ' long' : '') }, c), ...pl.map((p) => {
+              const x = v.review.cats[ci].find((y) => y.pid === p.pid);
+              return h('span', { class: 'ans ' + (!x || !x.text ? 'none' : x.valid ? (x.pts === 2 ? 'uniq' : 'shared') : 'bad') + (x && x.text.length > 8 && pl.length > 3 ? ' long' : '') }, x && x.text ? x.text : '—');
+            })])),
+          h('p', { class: 'tv-status bac-legende' }, h('span', { class: 'ans uniq' }, 'Unique, 2 points'), h('span', { class: 'ans shared' }, 'Partagée, 1 point'), h('span', { class: 'ans bad' }, 'Refusée'))];
+        });
       },
-      destroy() { tm.stop(); },
+      destroy() { tm.stop(); ranger(); },
     };
   },
   mount(root, g) {
-    const main = h('div', { class: 'col' });
-    const tp = timerPill(g);
-    root.append(main);
-    let lastKey = null, inputs = [], saveT = null, ended = false;
-    const save = () => g.send({ type: 'save', list: inputs.map((x) => x.value) });
+    const temps = barreTemps(g), rang = rangTetes(), corr = correctionBac(), figs = figures({ tete: true });
+    const jn = monde('online');
+    root.append(jn);
+    let lastKey = null, feuille = null, saveT = null, finT = null, bilan = null, titre = null, stop = null;
+    const save = () => { clearTimeout(saveT); if (feuille) g.send({ type: 'save', list: feuille.liste() }); };
+    const peindreStop = (vides) => { stop.disabled = vides > 0; dire(stop, vides ? encoreCases(vides) : '✋ STOP !'); };
+    const arret = () => { clearTimeout(saveT); clearTimeout(finT); feuille = null; };
     return {
       update(r, v) {
-        if (v.phase === 'end') { tp.set(0); main.replaceChildren(...endScreen(r, g)); lastKey = 'end'; return; }
-        const key = `${v.gid}:${v.round}:${v.phase}`;
-        if (key === lastKey && v.phase === 'write') return;
-        if (key === lastKey && v.phase === 'review') { /* on redessine (validations de l'hôte) */ }
-        if (v.phase === 'write') {
-          ended = false;
-          tp.set(v.deadline);
-          // Entrée (« Suivant » du clavier du téléphone) passe à la case suivante, sans avoir à la toucher.
-          inputs = v.cats.map((c, i) => h('input', { class: 'input', placeholder: `${c}…`, maxlength: '40', autocomplete: 'off', autocapitalize: 'sentences', spellcheck: 'false', enterkeyhint: i < v.cats.length - 1 ? 'next' : 'done',
-            oninput: () => { clearTimeout(saveT); saveT = setTimeout(save, 400); stopBtn.disabled = inputs.some((x) => !x.value.trim()); },
-            onkeydown: (e) => { if (e.key !== 'Enter') return; e.preventDefault(); const nx = inputs[i + 1]; if (nx) nx.focus(); else { e.target.blur(); clearTimeout(saveT); save(); } } }));
-          const stopBtn = h('button', { class: 'btn btn-bad btn-big btn-block', disabled: true, onclick: () => { clearTimeout(saveT); save(); g.send({ type: 'stop' }); } }, '✋ STOP ! (tout est rempli)');
-          main.replaceChildren(h('div', { class: 'row' }, h('div', { class: 'letter-big', style: { fontSize: '84px' } }, v.letter), h('div', { class: 'grow col' }, h('span', { class: 'pill' }, `🔤 Manche ${v.round}/${v.rounds}`), tp.el)),
-            h('div', { class: 'col pb-form' }, v.cats.map((c, i) => h('label', { class: 'field' }, c, inputs[i]))), stopBtn);
-          // Sauvegarde finale juste avant la fin du chrono.
-          const left = v.deadline - g.now() - 300;
-          setTimeout(() => { if (!ended && lastKey === key) save(); }, Math.max(0, left));
-          sfx.go(); buzz(60);
-        } else {
-          ended = true; clearTimeout(saveT); tp.set(0);
-          const rows = r.players.map((p) => ({ p, pts: v.review.pts[p.pid] || 0 })).sort((a, b) => b.pts - a.pts);
-          main.replaceChildren(
-            h('h2', { class: 'center' }, `Lettre ${v.letter} — ${v.stopBy ? `STOP de ${name(g, v.stopBy)} !` : 'Temps écoulé !'}`),
-            g.isHost ? h('p', { class: 'muted small center' }, 'Hôte : touche une réponse pour la refuser ou l\'accepter.') : h('p', { class: 'muted small center' }, '2 pts réponse unique · 1 pt si partagée · 0 si refusée'),
-            h('div', { class: 'pb-cats' }, v.cats.map((c, ci) => h('div', { class: 'panel col pb-cat' }, h('b', null, c),
-              v.review.cats[ci].map((x) => h('button', {
-                class: 'pb-ans ' + (x.valid ? (x.pts === 2 ? 'uniq' : 'shared') : 'bad'),
-                onclick: g.isHost && x.text ? () => g.send({ type: 'toggle', c: ci, pid: x.pid }) : null,
-              }, h('span', { class: 'n' }, name(g, x.pid)), h('span', { class: 't' }, x.text || '—'), h('span', { class: 's' }, x.valid ? `+${x.pts}` : '❌')))))),
-            h('div', { class: 'scoreboard' }, rows.map((x) => h('div', { class: 'score-row' }, h('span', { class: 'n' }, x.p.pid === g.me ? 'Toi' : x.p.name), h('span', { class: 'muted small' }, `total ${x.p.score}`), h('span', { class: 's' }, `+${x.pts}`)))),
-            g.isHost ? actBtn(g, v.round < v.rounds ? 'Manche suivante →' : '🏆 Classement final', 'next', 'btn-primary btn-big') : null);
-          if (key !== lastKey) { sfx.bad(); buzz([200, 100, 200]); }
-        }
+        jn.dataset.m = modeDe(r);
+        if (v.phase === 'end') { arret(); temps.set(0); jn.replaceChildren(...endScreen(r, g)); lastKey = 'end'; return; }
+        const key = `${v.gid}:${v.round}:${v.phase}`, neuf = key !== lastKey;
         lastKey = key;
+        if (v.phase === 'write') {
+          rang.set(r, Object.keys(v.plein).filter((p) => v.plein[p] === v.cats.length));
+          if (!neuf) return; // on écrit : rien ne bouge sous les doigts
+          arret();
+          temps.set(v.deadline, v.time * 1000);
+          stop = h('button', { class: 'btn btn-big bac-stop', onclick: () => { save(); g.send({ type: 'stop' }); } });
+          feuille = feuilleBac(v.cats, v.letter, { textes: v.mes || [], surSaisie: (l, vides) => { clearTimeout(saveT); saveT = setTimeout(save, 400); peindreStop(vides); }, surFin: save });
+          peindreStop(feuille.vides());
+          jn.replaceChildren(h('div', { class: 'bac-tete' }, tuileLettre(v.letter), h('div', null, h('p', null, h('b', null, `Manche ${v.round} sur ${v.rounds}`)), temps.el, rang.el)), feuille.el, stop);
+          // Sauvegarde finale juste avant la fin du chrono.
+          finT = setTimeout(save, Math.max(0, v.deadline - g.now() - 300));
+          sfx.go(); buzz(60);
+          return;
+        }
+        if (neuf) {
+          arret(); temps.set(0);
+          titre = h('h2'); bilan = h('div', { class: 'bac-bilan' });
+          jn.replaceChildren(h('div', { class: 'bac-tete' }, tuileLettre(v.letter), h('div', null, titre, h('p', null, g.isHost ? 'Touche une réponse pour la refuser ou l\'accepter.' : '2 points si personne d\'autre ne l\'a, 1 si elle est partagée.'))),
+            bilan, corr.el, g.isHost ? h('div', { class: 'host-dock' }, h('button', { class: 'btn btn-primary btn-big', onclick: () => g.send({ type: 'next' }) }, v.round < v.rounds ? 'Manche suivante' : 'Classement final')) : h('p', { class: 'status-line' }, 'On attend le chef pour la suite.'));
+          sfx.bad(); buzz([200, 100, 200]);
+        }
+        dire(titre, v.stopBy ? (v.stopBy === g.me ? 'Tu as dit STOP !' : `STOP ${de(g.nameOf(v.stopBy))} !`) : 'Temps écoulé !');
+        const rows = r.players.map((p) => ({ p, pts: v.review.pts[p.pid] || 0 })).sort((a, b) => b.pts - a.pts);
+        remplir(bilan, JSON.stringify(rows.map((x) => [x.p.pid, x.p.name, x.pts, x.p.score])), () => rows.map((x) => h('div', { class: 'bac-score' + (x.p.pid === g.me ? ' moi' : '') }, figs.fig(x.p), h('span', null, h('b', null, x.p.pid === g.me ? 'Toi' : x.p.name), h('small', null, `Total ${x.p.score}`)), h('em', null, `+${x.pts}`))));
+        corr.maj(key, v.cats, v.review.cats, (pid) => name(g, pid), g.isHost ? (c, pid) => g.send({ type: 'toggle', c, pid }) : null);
       },
-      destroy() { tp.stop(); clearTimeout(saveT); },
+      destroy() { arret(); temps.stop(); rang.destroy(); figs.destroy(); },
     };
   },
 };
+/** Combien de cases remplies chez chacun (public : jamais les mots). */
+const pbPlein = (s) => Object.fromEntries(Object.entries(s.answers).map(([p, l]) => [p, l.filter(Boolean).length]));
 function pbRound(s) {
   s.round++;
   if (s.round > s.st.rounds) { s.phase = 'end'; return; }
@@ -530,7 +541,7 @@ function newBoard(s) { s.n++; s.board = Array(s.quatre ? 42 : 9).fill(null); s.t
 const PENDU_LEN = { court: [4, 6], moyen: [6, 9], long: [9, 13] };
 
 export const penduOnline = {
-  id: 'pendu', name: 'Le Pendu', short: 'Chacun son tour propose une lettre', emoji: '🪢', minPlayers: 2,
+  id: 'pendu', name: 'Le Pendu', short: 'Chacun son tour propose une lettre', emoji: '🪢', minPlayers: 2, neuf: true,
   defaults: { mode: 'hasard', len: 'moyen', rounds: 3 },
   settingsForm(st, set) {
     ensureDico();
@@ -583,138 +594,79 @@ export const penduOnline = {
     const base = { gid: s.gid, round: s.round, rounds: s.st.rounds, phase: s.phase, chooser: s.chooser, msg: pid === s.chooser ? s.msg : null };
     if (s.phase === 'choose') return base;
     const over = s.phase === 'over';
-    const slots = [...s.word.toUpperCase()].map((ch) => {
-      const b = normWord(ch);
-      if (!b) return { sp: ch };
-      const found = [...b].every((c) => s.tried.includes(c.toUpperCase())); // « œ » = O + E
-      return { c: found || over || pid === s.chooser ? ch : '', miss: !found && (over || pid === s.chooser) };
-    });
-    return { ...base, cur: s.cur, tried: s.tried, errors: s.errors, slots, won: s.won, last: s.last,
+    const slots = casesDuMot(s.word, s.tried, over || pid === s.chooser);
+    return { ...base, cur: s.cur, suiv: over ? null : penduNext(room, s, s.cur), tried: s.tried, errors: s.errors, slots, won: s.won, last: s.last,
       good: s.tried.filter((k) => s.target.includes(k.toLowerCase())) };
   },
-  // Écran télé : le dessin du pendu en grand, le mot à trous et toutes les lettres déjà proposées.
+  // Écran télé : celui qui propose, et la grande feuille (la potence, les lettres ratées, le mot).
   tv(room, s) { return this.view(room, s, TV_PID); },
   tvMount(root, g) {
-    const bar = h('div', { class: 'tv-bar' });
-    const art = h('div', { class: 'pendu-svg tv-pendu' });
-    const word = h('div', { class: 'pendu-word tv-pword' });
-    const turn = h('div');
-    const say = tvSay();
-    const kb = h('div', { class: 'kb tv-kb' });
-    const st = tvStage(root, bar, tvSplit(art, h('div', { class: 'tv-col' }, word, turn, say.el, kb)));
-    let lastKey = null, wordKey = null, lastErr = 0, seenNow = [];
+    const sc = scene(), papier = feuillePendu();
+    const st = tvStage(root, h('div', { class: 'df-tv pd-tv' }, sc.el, papier.el));
+    let lastKey = null;
     return {
       update(r, v) {
-        if (st.end(r, v.phase === 'end')) { lastKey = wordKey = null; return; }
-        if (v.phase === 'loading') { say.set('⏳ Chargement des mots…'); return; }
-        const key = `${v.gid}:${v.round}:${v.phase}:${(v.tried || []).length}`;
-        if (key === lastKey) return;
-        bar.replaceChildren(h('span', { class: 'pill' }, `🪢 Mot ${v.round}/${v.rounds}`), h('div', { class: 'grow' }), v.phase !== 'choose' ? h('span', { class: 'pill' }, `❤️ ${PENDU_MAX - v.errors}`) : null);
-        if (v.phase === 'choose') {
-          art.innerHTML = drawing(0, false); word.replaceChildren(); kb.replaceChildren(); turn.replaceChildren();
-          say.set(`🤫 ${g.nameOf(v.chooser)} choisit un mot en secret…`);
-          lastKey = key;
-          return;
-        }
-        const over = v.phase === 'over';
-        const wk = `${v.gid}:${v.round}`;
-        if (wk !== wordKey) { wordKey = wk; lastErr = 0; seenNow = []; }
-        const newErr = v.errors > lastErr;
-        lastErr = v.errors;
-        const seen = seenNow;
-        seenNow = v.slots.map((x) => !!x.c);
-        art.innerHTML = drawing(v.errors, newErr);
-        art.classList.toggle('oops', newErr);
-        word.style.setProperty('--len', v.slots.length);
-        word.replaceChildren(...v.slots.map((x, i) => (x.sp != null ? h('span', { class: 'sp' }, x.sp === ' ' ? '\u00a0' : x.sp) : h('span', { class: 'ltr' + (x.miss ? ' miss' : '') + (x.c && !seen[i] ? ' pop-in' : '') }, x.c))));
-        kb.replaceChildren(...PENDU_KEYS.map((k) => h('span', { class: 'kb-key' + (v.tried.includes(k) ? (v.good.includes(k) ? ' good' : ' bad') : '') }, k)));
-        const L = v.last;
-        if (over) {
-          turn.replaceChildren();
-          say.set(v.won ? `🎉 ${g.nameOf(v.won)} a trouvé le mot ! +2` : `💀 Pendu ! ${v.chooser ? `${g.nameOf(v.chooser)} gagne 3 points.` : `Tout le monde prend ${sip(1)}.`}`);
-          v.won ? sfx.fanfare() : sfx.boom();
-        } else {
-          turn.replaceChildren(tvTurn('👉', `À ${g.nameOf(v.cur)}`, 'de proposer une lettre', playerOf(r, v.cur)));
-          say.set(L ? (L.good ? `✅ ${g.nameOf(L.by)} a trouvé le ${L.k} (+1)` : `❌ Pas de ${L.k} dans le mot`) : (v.chooser ? `🤫 Le mot de ${g.nameOf(v.chooser)}` : '🎲 Un mot au hasard'));
-          if (L) (L.good ? sfx.ok() : sfx.bad());
-        }
+        if (st.end(r, v.phase === 'end')) { lastKey = null; return; }
+        sc.el.hidden = v.phase === 'loading';
+        const key = penduCle(v), neuf = key !== lastKey;
         lastKey = key;
+        penduPeindre(sc, papier, r, v, g.nameOf);
+        if (!neuf || v.phase === 'loading' || v.phase === 'choose') return;
+        if (v.phase === 'over') v.won ? sfx.fanfare() : sfx.boom();
+        else if (v.last) v.last.good ? sfx.ok() : sfx.bad();
       },
-      destroy() {},
+      destroy() { sc.destroy(); },
     };
   },
   mount(root, g) {
-    const main = h('div', { class: 'col' });
-    root.append(main);
-    let v = null, lastKey = null, onKey = null, form = null, wordKey = null, lastErr = 0, seenNow = [];
-    const unbind = () => { if (onKey) document.removeEventListener('keydown', onKey); onKey = null; };
+    let v = null, lastKey = null, onKey = null, finie = false;
     const myTurn = () => v && v.phase === 'play' && v.cur === g.me;
-    const send = (k) => { if (myTurn() && !v.tried.includes(k)) { g.send({ type: 'letter', k }); sfx.pop(); } };
+    const send = (k) => { if (myTurn() && !v.tried.includes(k)) { sfx.pop(); g.send({ type: 'letter', k }); } };
+    const sc = scene(), papier = feuillePendu(), clav = clavier(send), info = h('div', { class: 'df-suite' }), dock = h('div', { class: 'host-dock' });
+    const choix = choixMot((w, champ) => { champ.blur(); g.send({ type: 'word', w }); }, 'Personne ne le voit : il reste sur ton téléphone.');
+    const df = ecranPendu(sc, choix, papier, clav, info, dock), jn = monde('online', df);
+    root.append(jn);
+    const unbind = () => { if (onKey) onKey(); onKey = null; };
     return {
       update(r, view) {
         v = view;
-        if (v.phase === 'end') { unbind(); main.replaceChildren(...endScreen(r, g)); lastKey = 'end'; return; }
-        if (v.phase === 'loading') { main.replaceChildren(h('div', { class: 'big-center' }, h('h2', null, '⏳ Chargement des mots chez l\'hôte…'))); return; }
-        const key = `${v.gid}:${v.round}:${v.phase}:${(v.tried || []).length}`;
-        const head = h('div', { class: 'row' }, h('span', { class: 'pill' }, `🪢 Mot ${v.round}/${v.rounds}`), h('div', { class: 'grow' }),
-          v.phase !== 'choose' ? h('span', { class: 'pill' }, `❤️ ${PENDU_MAX - v.errors}`) : null);
-        if (v.phase === 'choose') {
-          unbind();
-          const me = v.chooser === g.me;
-          if (me && form && lastKey === key && !v.msg) return; // ne pas effacer la saisie
-          if (me) {
-            const input = h('input', { class: 'input code-input', type: 'password', placeholder: 'Le mot secret', maxlength: '20', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', style: { letterSpacing: '.15em', textTransform: 'none' } });
-            form = h('form', { class: 'col', style: { width: '100%' }, onsubmit: (e) => { e.preventDefault(); const w = input.value.trim(); if (w) { g.send({ type: 'word', w }); input.blur(); } } }, input,
-              v.msg ? h('p', { class: 'small center', style: { color: '#ffb3b6' } }, v.msg) : null,
-              h('button', { class: 'btn btn-primary btn-big btn-block', type: 'submit' }, 'C\'est parti !'));
-            main.replaceChildren(head, h('div', { class: 'big-center' }, h('div', { class: 'hero-emo' }, '🤫'), h('h2', null, 'Choisis le mot en secret'), h('p', { class: 'muted' }, 'Les autres devront le deviner lettre par lettre.'), form));
-          } else {
-            form = null;
-            main.replaceChildren(head, h('div', { class: 'big-center' }, h('div', { class: 'hero-emo' }, '🤫'), h('h2', null, `${g.nameOf(v.chooser)} choisit un mot en secret…`)));
-          }
-          if (lastKey !== key && me) { sfx.go(); buzz([40, 30, 80]); }
-          lastKey = key;
-          return;
-        }
-        form = null;
-        const over = v.phase === 'over';
-        // Nouvelle erreur : la partie du dessin se trace ; nouvelles lettres : elles apparaissent en sautant.
-        const wk = `${v.gid}:${v.round}`;
-        if (wk !== wordKey) { wordKey = wk; lastErr = 0; seenNow = []; }
-        const newErr = v.errors > lastErr;
-        lastErr = v.errors;
-        const seen = seenNow;
-        seenNow = v.slots.map((x) => !!x.c);
-        const keys = PENDU_KEYS.map((k) => {
-          const tried = v.tried.includes(k);
-          return h('button', { class: 'kb-key' + (tried ? (v.good.includes(k) ? ' good' : ' bad') : ''), disabled: tried || !myTurn(), onclick: () => send(k) }, k);
-        });
-        let status;
-        if (over) status = v.won ? h('b', null, `🎉 ${v.won === g.me ? 'Tu as trouvé' : g.nameOf(v.won) + ' a trouvé'} le mot ! +2`) : h('b', null, `💀 Pendu ! ${v.chooser ? `${v.chooser === g.me ? 'Tu gagnes' : g.nameOf(v.chooser) + ' gagne'} 3 points.` : `Tout le monde prend ${sip(1)}.`}`);
-        else if (v.chooser === g.me) status = `🤫 C'est ton mot ! ${g.nameOf(v.cur)} propose une lettre…`;
-        else status = myTurn() ? '👉 À toi : propose une lettre !' : `${g.nameOf(v.cur)} propose une lettre…`;
-        const L = v.last;
-        main.replaceChildren(head,
-          h('div', { class: 'pendu-svg' + (newErr ? ' oops' : ''), html: drawing(v.errors, newErr) }),
-          h('div', { class: 'pendu-word' }, v.slots.map((x, i) => (x.sp != null ? h('span', { class: 'sp' }, x.sp === ' ' ? '\u00a0' : x.sp) : h('span', { class: 'ltr' + (x.miss ? ' miss' : '') + (x.c && !(seen[i]) ? ' pop-in' : '') }, x.c)))),
-          L && !over ? h('p', { class: 'center small muted' }, L.good ? `✅ ${L.by === g.me ? 'Tu as' : g.nameOf(L.by) + ' a'} trouvé le ${L.k} (+1)` : `❌ Pas de ${L.k} dans le mot`) : null,
-          h('p', { class: 'center' }, status),
-          h('div', { class: 'kb' + (over ? ' done' : '') }, keys),
-          over && (g.isHost || v.chooser === g.me) ? actBtn(g, v.round < v.rounds ? 'Mot suivant →' : '🏆 Classement final', 'next', 'btn-primary btn-big') : null,
-          over && !(g.isHost || v.chooser === g.me) ? h('p', { class: 'status-line' }, '⏳ En attente de l\'hôte…') : null);
-        if (key !== lastKey) {
-          if (over) { v.won ? (sfx.fanfare(), buzz([40, 30, 40, 30, 120])) : (sfx.boom(), buzz([300, 100, 300])); }
-          else if (L) { L.good ? (sfx.ok(), buzz(15)) : (sfx.bad(), buzz([80, 40, 80])); }
-          if (myTurn() && (!L || !L.good || L.by !== g.me)) buzz(30);
-        }
+        jn.dataset.m = modeDe(r);
+        if (v.phase === 'end') { unbind(); finie = true; lastKey = 'end'; jn.replaceChildren(...endScreen(r, g)); return; }
+        if (finie) { finie = false; jn.replaceChildren(df); }
+        const key = penduCle(v), neuf = key !== lastKey, over = v.phase === 'over', choose = v.phase === 'choose', monMot = choose && v.chooser === g.me, chef = over && (g.isHost || v.chooser === g.me);
         lastKey = key;
+        penduPeindre(sc, papier, r, v, g.nameOf, g.me);
+        df.dataset.phase = v.phase;
+        sc.el.hidden = v.phase === 'loading';
+        choix.el.hidden = !monMot; papier.el.hidden = monMot;
+        clav.el.hidden = v.phase !== 'play';
+        if (monMot) { if (neuf) choix.vider(); choix.dire(v.msg); }
+        if (v.phase === 'play') clav.maj({ tried: v.tried, good: v.good, actif: myTurn() });
+        remplir(info, `${v.phase}:${chef}`, () => (v.phase === 'loading' ? h('p', { class: 'status-line' }, 'On cherche un mot dans le dictionnaire…') : over && !chef ? h('p', { class: 'status-line' }, 'On attend le chef pour la suite.') : null));
+        remplir(dock, chef ? key : '', () => (chef ? h('button', { class: 'btn btn-primary btn-big', onclick: () => g.send({ type: 'next' }) }, v.round < v.rounds ? 'Mot suivant' : 'Classement final') : null));
+        dock.hidden = !chef;
         unbind();
-        if (myTurn()) { onKey = (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; const k = normWord(e.key).toUpperCase(); if (k.length === 1) send(k); }; document.addEventListener('keydown', onKey); }
+        if (myTurn()) onKey = clavierPhysique(send);
+        if (!neuf || v.phase === 'loading') return;
+        const L = v.last;
+        if (choose) { if (monMot) { sfx.go(); buzz([40, 30, 80]); } return; }
+        if (over) v.won ? (sfx.fanfare(), buzz([40, 30, 40, 30, 120])) : (sfx.boom(), buzz([300, 100, 300]));
+        else if (L) L.good ? (sfx.ok(), buzz(15)) : (sfx.bad(), buzz([80, 40, 80]));
+        if (myTurn() && (!L || !L.good || L.by !== g.me)) buzz(30);
       },
-      destroy() { unbind(); },
+      destroy() { unbind(); sc.destroy(); },
     };
   },
 };
+const penduCle = (v) => `${v.gid}:${v.round}:${v.phase}:${(v.tried || []).length}`;
+/** La scène et la feuille, au téléphone (`me`) et à la télé. */
+function penduPeindre(sc, papier, r, v, nom, me = null) {
+  if (v.phase === 'loading') { papier.maj({ cle: 'rien', slots: [], errors: 0, rates: [] }); return; }
+  const pid = v.phase === 'choose' ? v.chooser : v.phase === 'over' ? v.won || v.chooser || v.last.by : v.cur;
+  const qui = (x) => { const p = playerOf(r, x); return p.pid ? p : { ...p, pid: x }; };
+  sc.maj(scenePendu(v, { p: qui(pid), cle: `${v.gid}:${v.round}:${v.phase === 'choose'}:${pid}`, moi: pid === me, suiv: v.suiv && v.suiv !== pid ? { p: qui(v.suiv), nom: v.suiv === me ? 'Toi' : nom(v.suiv) } : null }, nom, me));
+  papier.maj({ cle: `${v.gid}:${v.round}:${v.phase === 'choose'}`, slots: v.slots || [], errors: v.errors || 0, rates: (v.tried || []).filter((k) => !v.good.includes(k)), etat: v.phase !== 'over' ? '' : v.won ? 'ok' : 'non' });
+}
 function penduNext(room, s, from) {
   let p = nextOn(room, s.order, from);
   if (p === s.chooser) p = nextOn(room, s.order, p);

@@ -7,20 +7,20 @@ import { niveau } from './vote-vue.js';
 /**
  * La scène : celui dont c'est le tour, debout dans la lumière, le suivant qui attend à côté.
  * maj({ p, titre, sous, suiv: { p, nom } | null, plus, etat: '' | 'ok' | 'non', tampon, cle }) ; `cle` : un nouveau tour (le
- * personnage est refait, il arrive en sautant). `etat` : il saute de joie ou fait la tête, une seule fois.
+ * personnage est refait, il arrive en sautant). `joie` : un nombre qui monte = il saute (bonne lettre du Pendu). `etat` : il saute de joie ou fait la tête, une seule fois.
  */
 export function scene() {
   const place = h('div', { class: 'df-place' }), tampon = h('em', { class: 'sus-tampon' });
   const titre = h('h2'), sous = h('p'), suiv = h('div', { class: 'df-suiv' }), plus = h('span', { class: 'df-plus' });
   const el = h('div', { class: 'df-scene' }, h('div', { class: 'df-lumiere' }, place, tampon),
     h('div', { class: 'df-dit', 'aria-live': 'polite' }, titre, sous), h('div', { class: 'df-coin' }, plus, suiv));
-  let figs = null, tete = null, cle = null, attend = null, etat = '', retour = 0;
+  let figs = null, tete = null, cle = null, attend = null, etat = '', retour = 0, joie = 0;
   const dire = (e, t) => { if (e.dataset.t !== t) { e.dataset.t = t; setText(e, t); } };
   return {
     el,
     maj(v) {
       if (v.cle !== cle) {
-        cle = v.cle; etat = '';
+        cle = v.cle; etat = ''; joie = v.joie || 0;
         if (figs) figs.destroy();
         figs = figures();
         place.replaceChildren(figs.fig(v.p));
@@ -36,6 +36,8 @@ export function scene() {
       el.dataset.etat = v.etat || '';
       tampon.textContent = v.tampon || '';
       tampon.classList.toggle('bon', v.etat === 'ok');
+      if ((v.joie || 0) > joie && !v.etat) figs.perso(v.p.pid)?.sauter();
+      joie = v.joie || 0;
       if ((v.etat || '') !== etat) {
         etat = v.etat || '';
         const p = figs.perso(v.p.pid);

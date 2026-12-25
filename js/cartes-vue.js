@@ -3,12 +3,11 @@
 // à l'autre : seule la carte qui vient d'être tirée se retourne.
 import { h, setText } from './ui.js';
 import { settings, sip } from './store.js';
-import { figures } from './partie.js';
+import { de, figures } from './partie.js';
 import { cardEl, revealCard, STEPS } from './games/paquet.js';
 import { rule } from './games/roi.js';
 
-/** « de Bob », « d'Alice ». */
-export const de = (N) => (/^[aeiouyhàâäéèêëîïôöûüœ]/i.test(N) ? 'd\'' : 'de ') + N;
+export { de };
 const id = (c) => (c ? c.r + c.s : '');
 const pts = (n) => `${n} point${n > 1 ? 's' : ''}`;
 

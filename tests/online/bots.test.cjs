@@ -41,7 +41,7 @@ async function salon(role) {
   await t.page.locator('.bots-bouton').click();
   await t.page.locator('.bots-jeu').first().waitFor();
   let ids = await t.page.locator('.bots-jeu').evaluateAll((l) => l.map((e) => e.dataset.jeu));
-  check(ids.length === 59, `59 jeux à lancer (les 2 jeux télé en moins) : ${ids.length}`);
+  check(ids.length === 60, `60 jeux à lancer (les 2 jeux télé en moins) : ${ids.length}`);
   await t.page.locator('.bots-rang').nth(0).getByRole('radio', { name: '4G faible' }).click();
   await t.page.locator('.bots-rang').nth(1).getByRole('radio', { name: '4G', exact: true }).click();
   await t.page.locator('.bots-rang').nth(3).locator('.icon-btn').click();
@@ -63,7 +63,7 @@ async function salon(role) {
   await t.page.locator('.bots-bouton').click();
   await t.page.locator('.bots-jeu').first().waitFor();
   ids = await t.page.locator('.bots-jeu').evaluateAll((l) => l.map((e) => e.dataset.jeu));
-  check(ids.length === 61, `61 jeux à la télé : ${ids.length}`);
+  check(ids.length === 62, `62 jeux à la télé : ${ids.length}`);
   await t.page.locator('.bots-fiche').getByRole('button', { name: 'Fermer' }).click();
   const muets = [], immobiles = [];
   for (const id of ids) {

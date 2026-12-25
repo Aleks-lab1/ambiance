@@ -60,7 +60,7 @@ run(async () => {
   check(s.errors === 1 && s.cur !== guesser && s.cur !== ch, 'mauvaise lettre : au suivant (jamais celui qui a choisi)');
   for (const k of ['B', 'N', 'E']) { const c = (await S(t)).cur; await t.at(c).getByRole('button', { name: k, exact: true }).click(); await W(120); }
   s = await S(t);
-  check(s.phase === 'over' && s.won && /trouvé le mot/.test(await t.txt('A')), 'mot trouvé : fin de la manche', s.phase);
+  check(s.phase === 'over' && s.won && /(a|as) trouvé !/.test(await t.txt('A')), 'mot trouvé : fin de la manche', s.phase);
   await clean(t, 'Le Pendu (secret)'); await t.browser.close();
 
   t = await mp('/js/online/mots.js', 'penduOnline', { mode: 'hasard', len: 'court', rounds: 1 });

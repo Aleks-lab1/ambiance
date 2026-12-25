@@ -1,8 +1,10 @@
 // Petit bac : lettre + catégories + chrono.
-import { h, topbar, seg, shuffle, pick, countdown, timerView, toggleRow } from '../ui.js';
+import { h, topbar, seg, shuffle, pick, countdown, toggleRow } from '../ui.js';
 import { avantPartie, onlineBanner, rulesInfo } from '../common.js';
 import { get, set } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
+import { monde, barreTemps } from '../partie.js';
+import { tuileLettre, listeBac } from '../lettres-vue.js';
 
 const EASY = 'ABCDEFGHIJLMNOPRSTV';
 const ALL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -10,14 +12,15 @@ const ALL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 export function start(ctx) {
   const { root, meta } = ctx;
   let timer = null;
-  let anim = null;
+  let anim = null, suite = null, temps = null;
+  const arret = () => { if (timer) timer.stop(); clearInterval(anim); clearTimeout(suite); if (temps) temps.stop(); };
   const opts = Object.assign({ count: 6, time: 120, hard: false }, get('petitbac', {}));
   const save = () => set('petitbac', opts);
   const dataP = import('../data/petitbac.js').then((m) => m.default);
   const used = [];
 
   function setup() {
-    timer && timer.stop(); clearInterval(anim);
+    arret();
     avantPartie(ctx,
       onlineBanner(ctx, 'petitbac', { text: 'Chacun écrit ses réponses sur son téléphone : les points sont comptés automatiquement.' }),
       rulesInfo(meta),
@@ -29,16 +32,16 @@ export function start(ctx) {
   }
 
   function round(cats) {
-    timer && timer.stop(); clearInterval(anim);
+    arret();
     const letters = (opts.hard ? ALL : EASY).split('');
     let avail = letters.filter((l) => !used.includes(l));
     if (!avail.length) { used.length = 0; avail = letters; }
     const letter = pick(avail);
     used.push(letter);
     const chosen = shuffle(cats.slice()).slice(0, opts.count);
-    const big = h('div', { class: 'letter-big' }, '?');
+    const tuile = tuileLettre('?', 'tirage'), big = tuile.firstChild;
     const top = topbar(ctx, { onBack: setup });
-    root.replaceChildren(top, h('div', { class: 'big-center' }, big));
+    root.replaceChildren(top, monde('ici', h('div', { class: 'bac-tirage' }, tuile)));
     let i = 0;
     anim = setInterval(() => {
       big.textContent = pick(letters);
@@ -46,41 +49,34 @@ export function start(ctx) {
       if (++i > 14) {
         clearInterval(anim);
         big.textContent = letter;
+        tuile.classList.add('sortie');
         sfx.go(); buzz(60);
-        setTimeout(() => play(letter, chosen, top), 500);
+        suite = setTimeout(() => play(letter, chosen, top), 900);
       }
     }, 80);
   }
 
   function play(letter, chosen, top) {
-    const tv = timerView(opts.time);
-    const stop = h('button', { class: 'btn btn-bad btn-big btn-block', onclick: () => end(true) }, '✋ STOP !');
-    root.replaceChildren(top,
-      h('div', { class: 'row' }, h('div', { class: 'letter-big', style: { fontSize: '84px' } }, letter), h('div', { class: 'grow' }, tv.el)),
-      h('div', { class: 'cat-list' }, chosen.map((c) => h('span', null, c))),
-      h('div', { class: 'grow' }),
-      stop);
+    const t = temps = barreTemps({ now: () => Date.now() });
+    const zone = h('div', null, h('p', null, 'Chacun écrit sur sa feuille un mot par catégorie.'), t.el), bas = h('div', { class: 'host-dock' });
+    root.replaceChildren(top, monde('ici', h('div', { class: 'bac-tete' }, tuileLettre(letter), zone), listeBac(chosen), bas));
+    bas.append(h('button', { class: 'btn btn-big bac-stop', onclick: () => end(true) }, '✋ STOP !'));
+    t.set(Date.now() + opts.time * 1000, opts.time * 1000);
     timer = countdown({
       seconds: opts.time,
-      onTick: (l, s, ch) => { if (!root.isConnected) { timer.stop(); return; } tv.set(l, opts.time * 1000); if (ch && s <= 5 && s > 0) sfx.tick(); },
+      onTick: (l, s, ch) => { if (!root.isConnected) { arret(); return; } if (ch && s <= 5 && s > 0) sfx.tick(); },
       onEnd: () => end(false),
     });
     function end(manual) {
-      timer.stop();
+      arret();
       sfx.bad(); buzz([200, 100, 200]);
-      root.replaceChildren(top,
-        h('div', { class: 'center col' }, h('div', { class: 'hero-emo' }, '✋'), h('h2', null, manual ? 'STOP ! Stylos en l\'air !' : 'Temps écoulé !')),
-        h('div', { class: 'panel rules' },
-          h('p', null, h('b', null, `Lettre ${letter}`), ' — Comptez les points :'),
-          h('p', null, '✅ 2 points : réponse que personne d\'autre n\'a'),
-          h('p', null, '🤝 1 point : réponse partagée avec un autre joueur'),
-          h('p', null, '❌ 0 point : pas de réponse ou réponse refusée par le groupe')),
-        h('div', { class: 'cat-list' }, chosen.map((c) => h('span', null, c))),
-        h('div', { class: 'grow' }),
-        h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => dataP.then(round) }, '🔤 Nouvelle lettre'));
+      const pts = (n, cls, quoi) => h('li', null, h('b', { class: cls }, String(n)), h('span', null, quoi));
+      zone.replaceChildren(h('h2', null, manual ? 'STOP !' : 'Temps écoulé !'), h('p', null, 'Stylos en l\'air, on lit ses réponses à voix haute.'));
+      zone.parentElement.after(h('ul', { class: 'bac-bareme jn-carte' }, pts(2, 'uniq', 'personne d\'autre ne l\'a'), pts(1, 'shared', 'quelqu\'un a écrit la même'), pts(0, 'vide', 'rien, ou refusée par le groupe')));
+      bas.replaceChildren(h('button', { class: 'btn btn-primary btn-big', onclick: () => dataP.then(round) }, 'Nouvelle lettre'));
     }
   }
 
   setup();
-  return () => { timer && timer.stop(); clearInterval(anim); };
+  return arret;
 }

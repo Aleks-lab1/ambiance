@@ -19,13 +19,13 @@ run(async () => {
     return svg ? { joie: +svg.dataset.joie || 0, triste: +svg.dataset.triste || 0, dort: svg.dataset.dort === '1' } : null;
   }, NOMS[pid]);
   const tour = () => t.get(() => {
-    const svg = document.querySelector('.tv-turn-perso svg.perso');
+    const svg = document.querySelector('.df-place svg.perso');
     if (!svg) return null;
     window.__tourVu = window.__tourVu || [];
     if (!window.__tourVu.includes(svg)) window.__tourVu.push(svg);
     return { couleur: svg.querySelector('.perso-couleur').getAttribute('fill'), n: window.__tourVu.indexOf(svg),
       pieces: [...svg.querySelectorAll('[data-piece]')].map((g) => g.dataset.piece).filter((x) => x !== 'triste').sort().join(),
-      triste: +svg.dataset.triste || 0, joie: +svg.dataset.joie || 0, badge: !!document.querySelector('.tv-turn-perso .e svg, .tv-turn-perso .e') };
+      triste: +svg.dataset.triste || 0, joie: +svg.dataset.joie || 0, badge: !!document.querySelector('.pd-dessin svg path') };
   });
 
   // ---------- 1. Le Pendu : à qui le tour, lettre trouvée, lettre ratée ----------
@@ -34,7 +34,7 @@ run(async () => {
   let cur = await S('cur');
   let tr = await tour();
   check(tr && tr.couleur === COUL[cur], 'à qui le tour : le personnage du joueur, à sa couleur', [cur, tr]);
-  check(tr && tr.badge, 'à qui le tour : l\'emoji du jeu en pastille à ses pieds');
+  check(tr && tr.badge, 'à qui le tour : la potence sur la feuille à côté');
   check(await t.fits(), 'tout tient dans l\'écran avec le personnage');
   // Pièces du personnage (tv-sim.cjs : Bob en casquette, Chloé avec des yeux heureux et une moustache, David en gilet
   // avec une chaîne et un cache-œil).

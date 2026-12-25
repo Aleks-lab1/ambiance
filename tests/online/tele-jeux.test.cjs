@@ -105,7 +105,7 @@ const GAMES = [
   ['/js/online/mots.js', 'penduOnline', {}, 3, async (t, see) => {
     await W(2500);
     await t.act(await S(t, 'cur'), { type: 'letter', k: 'E' });
-    await see('mot à trous', /Mot 1\/3/, '.tv-pendu svg');
+    await see('mot à trous', /Mot 1 sur 3/, '.pd-dessin svg');
   }],
   ['/js/online/mots.js', 'motmystereOnline', {}, 3, async (t, see) => {
     await W(2500);
@@ -117,7 +117,7 @@ const GAMES = [
     const s = await t.get(() => ({ cats: window.__tv.s.cats, L: window.__tv.s.letter }));
     for (const p of ['A', 'B']) await t.act(p, { type: 'save', list: s.cats.map((c, i) => s.L + 'aa' + i) });
     await t.act('A', { type: 'stop' });
-    await see('tableau', /STOP de Alice/, '.tv-pb .ans');
+    await see('tableau', /STOP d'Alice/, '.tv-pb .ans');
   }],
   ['/js/online/tour.js', 'debatsOnline', {}, 4, async (t, see) => {
     await see('pour', /défend le POUR/, '.tv-debate .tv-side.on');

@@ -14,6 +14,8 @@ export function remplir(zone, cle, faire) {
   zone.replaceChildren(...[faire()].flat().filter(Boolean));
 }
 export const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+/** « de Bob », « d'Alice ». */
+export const de = (N) => (/^[aeiouyhàâäéèêëîïôöûüœ]/i.test(N) ? 'd\'' : 'de ') + N;
 /** « Alice, Bob et Chloé » */
 export const liste = (noms) => (noms.length > 1 ? noms.slice(0, -1).join(', ') + ' et ' + noms[noms.length - 1] : noms[0] || '');
 
