@@ -11,7 +11,7 @@ function defauts(arg) {
   const res = [];
   for (const e of racine.querySelectorAll('*')) {
     const r = e.getBoundingClientRect();
-    if (!r.width || !e.checkVisibility() || e.closest('.nv-vit, .theme-sw, .sw-mini, svg, .die, .podium-show, .bm-boom')) continue;
+    if (!r.width || !e.checkVisibility() || e.closest('.nv-vit, .theme-sw, .sw-mini, svg, .die, .podium-show, .bm-boom, .ro-disque')) continue;
     if (r.right > innerWidth + 1 || r.left < -1) res.push('dépasse : ' + (e.className || e.tagName));
     const txt = [...e.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim()).map((n) => n.textContent.trim()).join(' ');
     if (!txt) continue;

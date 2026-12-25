@@ -51,6 +51,7 @@ et sort avec le code 1 en cas d'échec.
 | `online/fusee.test.cjs` | La Fusée : règles (sauter, rester, explosion, Lune, dernier à bord, paris, retard, coupure, reprise, secret), téléphones, 320 px, petit PC, télé jusqu'à 16 joueurs en 960 × 540. |
 | `online/race.test.cjs` | Quiz en mode ∞ (13 questions sans répétition, « Terminer » réservé à l'hôte), À vue de nez en 5 questions. |
 | `online/cartes.test.cjs` | Et si, Cap ou pas cap, Action ou vérité, Le Roi, Plus ou moins, Le Bus. |
+| `online/bouteille-roue.test.cjs` | La Bouteille et La roue des gages : règles d'affichage, 320 px, télé, un seul téléphone. |
 | `online/hasard.test.cjs` | La Bouteille, La roue des gages, Qui commence ?, Boîte à outils. |
 | `online/oral.test.cjs` | Sur le front, Ni oui ni non, Histoire folle, Le Pendu, La Séquence, Le Chapeau (4 joueurs). |
 | `local/jeux-locaux.test.cjs` | Jeux sur un seul téléphone (iPhone simulé) : Quiz (réponse en touchant, mode ∞), Dans l'ordre (glisser), 4 en ligne contre le téléphone, Morpion, Chifoumi (« Chi… Fou… Mi ! »), dés qui roulent, carte qui se retourne, bandeau « en ligne » et bouton « Info » (règles repliées) sur **les 62 jeux**, plus de badge ni de filtre « En ligne », filtre « Nouveaux », Local (50 jeux avec leur image et sa place, prénoms → nombre de joueurs, favoris, récents). |

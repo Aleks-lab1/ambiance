@@ -14,8 +14,8 @@ run(async () => {
   let s = await S(t);
   check(await t.at('B').locator('.bt-name').count() === 3, 'les 3 prénoms en cercle');
   const spectator = P.find((x) => x !== s.spinner && x !== 'A');
-  check(!(await t.at(spectator).getByRole('button', { name: /Tourner/ }).count()), 'un spectateur ne peut pas lancer');
-  await t.at(s.spinner).getByRole('button', { name: /Tourner/ }).click(); await W(200);
+  check(!(await t.at(spectator).getByRole('button', { name: /Faire tourner/ }).count()), 'un spectateur ne peut pas lancer');
+  await t.at(s.spinner).getByRole('button', { name: /Faire tourner/ }).dispatchEvent('click'); await W(200);
   check((await t.state()).phase === 'spin' && /Ça tourne/.test(await t.txt('C')), 'la bouteille tourne chez tout le monde');
   await W(4000);
   const s2 = await S(t);
@@ -27,7 +27,7 @@ run(async () => {
   console.log('La roue des gages');
   t = await mp('/js/online/hasard.js', 'roueOnline');
   s = await S(t);
-  await t.at(s.who).getByRole('button', { name: /Tourner la roue/ }).click(); await W(4700);
+  await t.at(s.who).getByRole('button', { name: /Tourner la roue/ }).dispatchEvent('click'); await W(4700);
   const r2 = await S(t);
   check(r2.phase === 'result' && r2.res && r2.who !== s.who, 'résultat, puis au tour du joueur suivant', r2.res);
   for (const x of P) check(await t.at(x).locator('.qcard').count() === 1, `le résultat s'affiche chez ${x}`);

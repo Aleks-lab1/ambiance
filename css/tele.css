@@ -212,10 +212,6 @@ body.tv-mode #toasts { top: auto; bottom: 24px; font-size: clamp(15px, 1.2vw, 26
 .tv-bigcard { padding: 1.8em 2.2em; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: .3em; min-height: 11em; }
 .tv-bigcard .q { font-size: 2.6em; }
 /* Hasard (hasard.js) : bouteille, roue, qui commence, boîte à outils */
-.tv-stage .bt-ring.tv-ring, .tv-stage .wheel-wrap.tv-wheel { width: min(100%, 30em, 64vh); margin: 0 auto; }
-.tv-stage .tv-ring .bt-name { font-size: 1.15em; padding: .3em .85em; }
-.tv-stage .tv-wheel .wheel-pointer { font-size: 2.6em; top: -.35em; }
-.tv-wheel-disc { width: 100%; height: 100%; border-radius: 50%; overflow: hidden; }
 .tv-count { text-align: center; font-size: 7em; font-weight: 900; line-height: 1; min-height: 1em; color: #ffd23f; text-shadow: 0 .05em .2em rgba(0, 0, 0, .25); }
 .tv-count:empty { min-height: 0; }
 .tv-count.pop-in { animation: pop .45s ease; }
@@ -959,3 +955,10 @@ html.lite .qr-j.mort { animation: none; }
 
 .uno-tv-joueurs[data-n="plein"] .uno-tv-j { width: 6.4em; padding: .3em; font-size: .85em; }
 .uno-tv-joueurs[data-n="plein"] .uno-tv-dos { height: 1.7em; }
+/* La Bouteille, La roue des gages (js/tourne-vue.js) à la télé : l'objet à gauche, le résultat à droite */
+.tv .tn { --d: min(45vw, 74vh); flex: 1; min-height: 0; display: grid; grid-template: '. .' minmax(0, 1fr) 'o dit' auto 'o carte' auto '. .' minmax(0, 1fr) / auto minmax(0, 1fr); gap: 1.6em 3em; }
+.tv .tn-dit h2 { margin: 0; font-size: 3.3em; font-weight: 700; line-height: 1.05; overflow-wrap: anywhere; } .tv .tn-dit p { margin: .3em 0 0; font-size: 1.6em; font-weight: 600; }
+.tv .tn-objet { container-type: normal; grid-area: o; grid-row: 1 / -1; } .tv .tn-dit { grid-area: dit; } .tv .tn-slot { grid-area: carte; }
+.tv .tn .host-dock { display: none; } .tv .bt-name b { font-size: 1em; } .tv .bt-ring[data-n=plein] .bt-name b { font-size: .75em; }
+.tv .qcard.tn-carte { gap: 1em; margin: 1.2em 0 0; padding: 2.6em 2em 1.6em; border-radius: 2em; box-shadow: 0 .5em 0 rgba(38, 17, 79, .18); overflow: visible; }
+.tv .tn-carte .jn-theme { font-size: 1.7em; padding: .2em 1em; top: -.85em; } .tv .tn-carte .big { font-size: 2.6em; font-weight: 700; line-height: 1.18; margin: 0; } .tv .tn-carte.deux .big { font-size: 1.9em; } .tv .tn-carte.deux { padding: 2.2em 2em 1.3em; gap: .8em; } .tv .tn-refus { font-size: 1.4em; padding: .25em 1em; }
