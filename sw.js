@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '78fde652ca';
+const VERSION = 'aa754b9e54';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-f2cc29c597';
@@ -12,7 +12,7 @@ const ASSETS = {
   "./": "218875c21b43864a",
   "./css/jeux.css": "3e8b6615ef5ef17c",
   "./css/radeau.css": "f2fc859821507783",
-  "./css/style.css": "4c5896ff1c63b499",
+  "./css/style.css": "776a8b4e2c14c551",
   "./css/tele.css": "66c6a1c4d88bf84f",
   "./fonts/OFL.txt": "9bbd4f5f107895d5",
   "./fonts/fredoka-600.woff2": "b62f2898de150f01",
@@ -176,7 +176,7 @@ const ASSETS = {
   "./js/online/titres.js": "2087975fe8894d33",
   "./js/online/tour.js": "57714a3a207dd03e",
   "./js/online/turn.js": "494050c75afdd455",
-  "./js/online/tv.js": "198d31f28aece44e",
+  "./js/online/tv.js": "dd0d639255301181",
   "./js/online/unisson.js": "d052c95a0ae9d30e",
   "./js/online/uno.js": "f2e104439b05bcbe",
   "./js/online/vote.js": "f0f11c6d470bfb06",
@@ -235,9 +235,10 @@ const ASSETS = {
   "./js/titres-core.js": "d938308201c1151a",
   "./js/tourne-vue.js": "ba6731145b6c8e07",
   "./js/turn.js": "52abc678ea57a0fc",
-  "./js/ui.js": "2afcda93c0e03684",
+  "./js/ui.js": "cffce73f850fefa0",
   "./js/uno-art.js": "9d16bf77e4ed5e2b",
   "./js/uno-core.js": "9d50477cc1ec8a1a",
+  "./js/veille.js": "3172c583fd42641c",
   "./js/vieux.js": "4365a123f2508e8a",
   "./js/vote-vue.js": "4c5210b33a933c8f",
   "./manifest.webmanifest": "ef92cd5a6ab18e7e",
@@ -375,6 +376,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.includes('/assets/veille/')) return; // vidéo : demandée par morceaux (réponse 206, refusée par le cache)
   if (req.mode === 'navigate') {
     // Page : le réseau d'abord (version à jour), le cache si hors ligne… ou si le réseau traîne plus de 3 s
     // (Wi-Fi faible de la télé) : la page déjà enregistrée s'ouvre tout de suite, la mise à jour viendra après.

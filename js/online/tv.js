@@ -15,6 +15,7 @@ import { creerPerso, clePerso, chargerPieces } from '../perso.js';
 import { creerPlace } from '../perso-place.js';
 import { reglerTele, verdict } from './tele-qualite.js';
 import { texteMs } from './ping.js';
+import { ecranTele, etatVeille } from '../veille.js';
 
 let diagOuvert = false; // diagnostic affiché : gardé d'une partie à l'autre
 
@@ -25,6 +26,7 @@ let diagOuvert = false; // diagnostic affiché : gardé d'une partie à l'autre
 export function createTvUi(root, g) {
   loadCss('jeux', 'tele'); // déjà chargées par l'ouverture de l'écran Online / TV Mode (js/app.js), sauf dans les tests
   document.body.classList.add('tv-mode');
+  ecranTele(true); // la télé ne doit pas se mettre en veille : personne ne touche sa télécommande
   chargerPieces().catch(() => {}); // pièces des personnages : prêtes avant l'arrivée des joueurs
   const title = h('div', { class: 'tv-title' });
   const code = h('div', { class: 'tv-code' });
@@ -71,12 +73,13 @@ export function createTvUi(root, g) {
   }
   function peindreDiag() {
     if (!reglage) return;
-    const e = reglage.etat(), tel = g.liaisons ? g.liaisons() : null;
+    const e = reglage.etat(), eveil = etatVeille(), tel = g.liaisons ? g.liaisons() : null;
     const els = [
       ligneDiag('mot', verdict(e.ips, tel || [])),
       ligneDiag('ips', `${e.ips || '…'} images par seconde`),
       ligneDiag('net', `Image ${e.largeur} × ${e.hauteur}, effets ${e.effets ? 'complets' : 'réduits'}`),
       ligneDiag('ecran', `Écran annoncé : ${e.ecran} (×${Math.round(e.dpr * 100) / 100})`),
+      ligneDiag('veille', `Anti-veille : vidéo ${eveil.video ? 'en marche' : 'arrêtée'}, verrou ${eveil.verrou ? 'actif' : 'absent'}`),
       ligneDiag('tel', tel ? tel.map((p) => `${p.nom} : ${p.mode}${p.ms ? ' · ' + texteMs(p.ms) : ''}`).join('\n') : 'Un téléphone fait tourner la partie'),
     ];
     if (!diag.childElementCount) diag.append(...els);
@@ -287,6 +290,7 @@ export function createTvUi(root, g) {
       setMode(null);
       document.removeEventListener('keydown', surTouche);
       document.body.classList.remove('tv-mode');
+      ecranTele(false);
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     },
   };

@@ -9,7 +9,9 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SKIP = new Set(['scripts', 'sw.js', 'README.md', 'CLAUDE.md', '.git', 'node_modules', 'tests', 'docs', '.github', '.nojekyll', 'netlify.toml', 'vercel.json', 'CNAME', 'CREDITS.md',
   // Pour les moteurs de recherche et les aperçus de liens, pas pour l'appli : '404.html', 'robots.txt', 'sitemap.xml', 'partage'.
-  '404.html', 'tele.html', 'robots.txt', 'sitemap.xml', 'partage']);
+  '404.html', 'tele.html', 'robots.txt', 'sitemap.xml', 'partage',
+  // Vidéo qui garde la télé allumée (js/veille.js) : lue directement sur le réseau, par morceaux.
+  'veille']);
 
 function walk(dir, out = []) {
   for (const name of readdirSync(dir).sort()) {
@@ -127,6 +129,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.includes('/assets/veille/')) return; // vidéo : demandée par morceaux (réponse 206, refusée par le cache)
   if (req.mode === 'navigate') {
     // Page : le réseau d'abord (version à jour), le cache si hors ligne… ou si le réseau traîne plus de 3 s
     // (Wi-Fi faible de la télé) : la page déjà enregistrée s'ouvre tout de suite, la mise à jour viendra après.

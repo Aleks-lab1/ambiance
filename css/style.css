@@ -51,6 +51,8 @@ body::before {
 }
 
 /* ---------- Thèmes ---------- */
+/* Vidéo qui empêche la télé de se mettre en veille (js/veille.js) : sous le fond de la page, jamais transparente. */
+.veille { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -3; object-fit: cover; pointer-events: none; }
 html[data-anim="shift"] body::before { background-size: 400% 400%; animation: bgshift 22s ease-in-out infinite alternate; }
 html[data-anim="hue"] body::before { animation: bghue 14s linear infinite; }
 html[data-anim="pulse"] body::before { top: -20%; right: -20%; bottom: -20%; left: -20%; animation: bglava 16s ease-in-out infinite alternate; }

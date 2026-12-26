@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
 const { check, wait: W, run } = require('../lib/check.cjs');
 const { ROOT, SETTINGS } = require('../lib/pw-helper.cjs');
 
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.wav': 'audio/wav' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.wav': 'audio/wav', '.mp4': 'video/mp4', '.webm': 'video/webm' };
 
 run(async () => {
   const hits = [];
@@ -93,6 +93,15 @@ run(async () => {
   const verTxt = await verRow.textContent();
   check(/Version test0u/.test(verTxt) && /dernière version/.test(verTxt), 'réglages : version installée affichée, « Chercher une mise à jour » répond', verTxt);
   await page.getByRole('button', { name: 'Fermer' }).click(); await W(300);
+
+  // Vidéo qui garde la télé allumée : lue malgré le service worker, jamais mise en cache.
+  const veille = await page.evaluate(async () => {
+    const v = document.createElement('video'); v.muted = true; v.src = 'assets/veille/veille.webm';
+    const lue = await new Promise((ok) => { v.onplaying = () => ok(true); v.onerror = () => ok(false); v.play().catch(() => ok(false)); });
+    v.pause();
+    return { lue, cache: !!(await caches.match('assets/veille/veille.webm')) };
+  });
+  check(veille.lue && !veille.cache && !/assets\/veille\/veille/.test(JSON.stringify(ASSETS)), 'vidéo anti-veille : lue, pas gardée en cache', veille);
 
   // Hors ligne : l'accueil (3 modes illustrés) puis la liste des jeux « Local » s'affichent avec toutes leurs images.
   online = false;

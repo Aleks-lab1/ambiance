@@ -250,21 +250,8 @@ export function timerView(total) {
   };
 }
 
-// ---------- Écran allumé ----------
-let wakeLock = null;
-let wantWake = false;
-export async function keepAwake(on = true) {
-  wantWake = on;
-  try {
-    if (on && 'wakeLock' in navigator && !wakeLock && document.visibilityState === 'visible') {
-      wakeLock = await navigator.wakeLock.request('screen');
-      wakeLock.addEventListener('release', () => { wakeLock = null; });
-    } else if (!on && wakeLock) {
-      await wakeLock.release(); wakeLock = null;
-    }
-  } catch { /* non supporté */ }
-}
-if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (wantWake && document.visibilityState === 'visible') keepAwake(true); });
+// Écran toujours allumé pendant une partie : js/veille.js.
+export { keepAwake } from './veille.js';
 
 /** Swipe gauche/droite simple sur un élément. */
 export function onSwipe(el, { left, right }) {

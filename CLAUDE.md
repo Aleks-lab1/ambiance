@@ -27,6 +27,16 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   page figée. Indice du 26 décembre : la photo de la télé montrait un **fond uni** (`body::before` sans `inset`, donc une version d'avant `cd1f858`)
   alors que le site servait la bonne version (vérifié avec un navigateur extérieur). Pourquoi la télé garde l'ancienne : pas encore connu.
 
+## La télé reste allumée (`js/veille.js`, 26 décembre 2026)
+- Demande de l'utilisateur : « la télé s'éteint en quelques minutes car elle ne capte aucune activité ». Avant, seulement `navigator.wakeLock` (Chrome 84+ :
+  rien sur la LG). Maintenant aussi une **vidéo muette grande comme l'écran, sous la page** (`.veille`, `z-index: -3`, 640 × 360, 2 min en boucle,
+  `assets/veille/veille.mp4` + `.webm`, faites avec ffmpeg) : sur tout écran télé (`ecranTele`, `createTvUi`) et dans tout jeu ouvert sur une télé
+  reconnue (`TELE`). LG : « pas de veille pendant une vidéo en plein écran ». **Ne pas la réduire, la rendre transparente ni la mettre au-dessus**
+  (une télé montre la vidéo sur un plan à part ; Chrome ignore une petite vidéo).
+- `keepAwake` (réexporté par `ui.js`) : verrou rendu tout de suite (il se perdait d'un écran à l'autre). Ronde de 15 s : verrou perdu ou vidéo arrêtée = relancés.
+- Le service worker laisse passer `assets/veille/` (réponses 206, refusées par le cache). Diagnostic 📊 : ligne « Anti-veille ».
+- **Pas vérifié sur une vraie télé.** Un arrêt automatique réglé dans la télé (minuterie, économie d'énergie) peut passer outre. Test : `online/veille.test.cjs`.
+
 ## Organisation
 | Dossier | Rôle |
 |---|---|
@@ -65,6 +75,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/radeau/` | **Jeu du radeau en 3D** (en construction, page `#/radeau`) : voir « Jeu du radeau en 3D » |
 | `vendor/3d/` | Moteur 3D : Three.js 0.183.2 (`three.module.min.js` + `three.core.min.js`, MIT) et Rapier 3D 0.19.3 (`rapier.mjs`, WebAssembly inclus, Apache 2.0), licences à côté. Chargés seulement par la page du radeau |
 | `assets/sons/` | Sons des pets du radeau : **fichiers audio de l'utilisateur** (`shortfart1-3.wav`, `longfart.wav`, `pffffart.wav`, copiés sans modification), crédits dans `assets/sons/CREDITS.md` (source et licence « à compléter »). Chargés seulement par la page du radeau |
+| `assets/veille/` | Vidéo muette qui garde la télé allumée : voir « La télé reste allumée » |
 | `partage/`, `404.html`, `robots.txt`, `sitemap.xml` | Hors appli (exclus du service worker, `SKIP` de `gen-sw.mjs`) : `partage/apercu.jpg` = **image d'aperçu des liens partagés** (1200 × 630, **générée** par `scripts/gen-partage.mjs`, citée par les balises Open Graph / Twitter d'`index.html`) ; `404.html` = page « introuvable » de GitHub Pages (une adresse sans `#` comme `/join/ABCD` est renvoyée vers `/#/join/ABCD`) ; `robots.txt` et `sitemap.xml` (une seule adresse : les écrans sont après le `#`) |
 | `docs/` | Documents de travail (pas dans l'appli, ni dans le service worker) : `docs/conquete/SPEC.md` (règles de La conquête : réponses de l'utilisateur et choix à confirmer en jouant), `docs/fart-together/SPEC.md` (spec validée du jeu du radeau), `docs/fart-together/PARCOURS.md` (analyse du parcours de la démo, section par section, questions), `docs/equilibrage/RAPPORT.md` (mesures d'équilibre des jeux .io, cibles, ce qui reste à décider), `docs/turn/` (**Worker Cloudflare des identifiants TURN** `worker.js` + mode d'emploi `LISEZMOI.md` pour l'utilisateur : voir « Serveur TURN »), `docs/prediction/ETUDE.md` (**étude de la prédiction du joueur** : mesures, ce qui est fait pour La conquête et pour La course des radeaux) |
 | `fonts/` | Police **Fredoka** (600, 700, licence OFL dans `OFL.txt`) pour les titres des cases de l'accueil |
