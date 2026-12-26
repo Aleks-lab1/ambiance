@@ -52,8 +52,8 @@ run(async () => {
   await t.page.evaluate(() => { const H = window.__h; for (const i of [3, 3, 4]) window.__act(H.s.duo[H.s.turn], { type: 'play', i }); });
   await W(2600);
   check(await deborde(t.page) <= 2, 'le plateau tient dans l\'écran', await deborde(t.page));
-  const pl = await boite(t.page, '#v-A .c4'), txt = await boite(t.page, '#v-A .jeu-morpion > h2');
-  check(txt.l >= pl.r && pl.h >= 360, 'plateau en grand à gauche, « À … de jouer » à droite', [pl, txt]);
+  const pl = await boite(t.page, '#v-A .c4'), txt = await boite(t.page, '#v-A .mo-j[data-k="1"]'), g = await boite(t.page, '#v-A .mo-j[data-k="0"]');
+  check(g.r <= pl.l && txt.l >= pl.r && pl.h >= 360, 'plateau en grand au milieu, un joueur de chaque côté', [g, pl, txt]);
   await t.browser.close();
 
   console.log('Et si… sans parler (1280 × 600) : la carte à gauche, la réponse à droite');

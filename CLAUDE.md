@@ -18,14 +18,17 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   normalement, sauf **pas de `inset:`** (écrire `top` / `right` / `bottom` / `left`, aussi en JavaScript) et pas de `cq…`, `:has()`
   compliqué ni `color-mix` pour quelque chose d'indispensable à la télé.
 - Vérifié seulement sur une imitation (Chrome récent privé de ces fonctions), jamais sur un vrai Chrome 68 ni sur la télé.
-- **L'écran d'attente reste affiché** (26 décembre 2026 : toujours violet sur la LG après la correction, cause pas encore connue) : le petit
-  script en tête d'`index.html` retélécharge une fois les fichiers (page ou cache périmés), puis écrit en grand le navigateur, la date de la
-  page et l'erreur. Demander une photo de cet écran avant de chercher. S'il n'apparaît pas au bout de 20 s, la télé montre une ancienne
-  page gardée en mémoire : ouvrir `ambiance.cheff.ch/?2`. Ce script est écrit en vieux JavaScript (`var`, pas de `=>`) : le garder ainsi.
-- **`tele.html`** (`ambiance.cheff.ch/tele`, hors appli et hors service worker) : page de test des télés, fond vert. Elle compare chaque fichier reçu
-  à son empreinte de `sw.js` (copies périmées), les retélécharge, démarre l'appli dans un cadre et écrit les erreurs ; le compteur qui s'arrête =
-  page figée. Indice du 26 décembre : la photo de la télé montrait un **fond uni** (`body::before` sans `inset`, donc une version d'avant `cd1f858`)
-  alors que le site servait la bonne version (vérifié avec un navigateur extérieur). Pourquoi la télé garde l'ancienne : pas encore connu.
+- **L'appli démarre sur la LG depuis le 26 décembre 2026** (confirmé par l'utilisateur, après l'ouverture de `/tele`). Si un écran d'attente reste affiché : le petit
+  script en tête d'`index.html` retélécharge une fois les fichiers, puis écrit en grand le navigateur, la date de la page et l'erreur (demander une
+  photo). Il est écrit en vieux JavaScript (`var`, pas de `=>`) : le garder ainsi.
+- **`tele.html`** (`ambiance.cheff.ch/tele`, hors appli et hors service worker) : page de test des télés, fond vert. Elle compare chaque fichier reçu à son
+  empreinte de `sw.js` (copies périmées), les retélécharge, démarre l'appli dans un cadre et écrit les erreurs ; compteur arrêté = page figée. La télé
+  gardait une ancienne copie (fond uni au lieu du dégradé sur la photo).
+- **Lenteur** (« tout lag énormément », 26 décembre 2026) : `vieux.js` relisait toute la page à chaque changement. Règles : ne regarder que ce qui a changé
+  (`porteeClasses` : une classe ne compte que si une règle de mise en page en parle), ne pas entrer dans les SVG, **tout lire puis tout écrire**. Dans l'appli :
+  pas de variable CSS changée à chaque image sur un grand élément (elle fait recalculer tout ce qu'il contient ; d'où `.nv-lu`), pas de lecture de taille dans
+  une boucle d'images, `will-change` seulement sur ce qui se voit. En `html.lite` : salon à 30 images/s, pas de grande image sur les cartes, service worker après
+  25 s ; il télécharge 4 fichiers à la fois (`parPeu`). Mesuré sur l'imitation, processeur ralenti 10 fois : pas sur la télé.
 
 ## La télé reste allumée (`js/veille.js`, 26 décembre 2026)
 - Demande de l'utilisateur : « la télé s'éteint en quelques minutes car elle ne capte aucune activité ». Avant, seulement `navigator.wakeLock` (Chrome 84+ :
@@ -53,6 +56,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/defi-vue.js` | Et si, Cap, Action ou vérité : la scène, la carte, les deux cartes à choisir, les réponses écrites : voir « Dans la partie » |
 | `js/cartes-vue.js` | Le Roi, Plus ou moins, Le Bus : les tables de jeu, les phrases, les boutons : voir « Dans la partie » |
 | `js/tourne-vue.js` | La Bouteille et La roue des gages : tapis, bouteille, roue, carte du résultat : voir « Dans la partie » |
+| `js/grille-vue.js` | Wordle et Morpion & Puissance 4 : grille, touches, course des autres, duel : voir « Dans la partie » |
 | `js/lettres-vue.js` | Le Pendu et Petit bac : la feuille de cahier, les touches, la feuille à remplir, la correction : voir « Dans la partie » |
 | `js/equipes-vue.js`, `js/turn.js` | Jeux par équipes (Taboo, Mime express, Time's Up!) : morceaux partagés, et tours sur un seul téléphone : voir « Dans la partie » |
 | `js/podium.js` | **Podium de fin de partie** (spectacle, confettis, sons de fête) : voir « Podium et fête de fin de partie » |
@@ -245,7 +249,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   bouton en vue ; ordinateur).
 
 ## Dans la partie : les jeux refaits au style de l'accueil (23 décembre 2026)
-- Étape 2, **jeu par jeu** (l'utilisateur choisit lesquels). Faits : **Quiz et Undercover**, puis **Loup-garou et Bon Mot**, puis **Pictionary et Téléphone dessiné**, puis **Time's Up! et Taboo** (ses réponses ; Mime express a suivi, même code), puis **les 5 jeux de vote** (Tu préfères, Je n'ai jamais, C'est un 10 mais…, Qui de nous…, Opinions impopulaires), puis **Et si, Cap ou pas cap et Action ou vérité**, puis **Le Roi, Le Bus et Plus ou moins**, puis **Petit bac et Le Pendu**, puis **La Bouteille et La roue des gages** ; les 5 autres jeux de
+- Étape 2, **jeu par jeu** (l'utilisateur choisit lesquels). Faits : **Quiz et Undercover**, puis **Loup-garou et Bon Mot**, puis **Pictionary et Téléphone dessiné**, puis **Time's Up! et Taboo** (ses réponses ; Mime express a suivi, même code), puis **les 5 jeux de vote** (Tu préfères, Je n'ai jamais, C'est un 10 mais…, Qui de nous…, Opinions impopulaires), puis **Et si, Cap ou pas cap et Action ou vérité**, puis **Le Roi, Le Bus et Plus ou moins**, puis **Petit bac et Le Pendu**, puis **La Bouteille et La roue des gages**, puis **Wordle et Morpion & Puissance 4** ; les 5 autres jeux de
   rapidité ont suivi le Quiz (même code), et **Quiz Royal**. Les autres sont encore sur le fond du thème.
 - **`js/partie.js`** : `monde(mode, ...enfants)` = `.jn[data-m]` (corail `ici`, menthe `online`, jaune `tv` ; `modeDe(room)`, à remettre dans `update`),
   `figures({ tete })` (un personnage gardé par joueur), `rangTetes()` (qui a répondu), `enveloppe()` (mot secret : **le mot n'est dans la page que pendant
@@ -301,12 +305,19 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
     Télé : la feuille en grand, sans clavier. L'écran couché = scène et feuille à gauche, clavier à droite.
   - **Petit bac** : `feuilleBac()` = une ligne par catégorie, cochée si ça commence par la bonne lettre ; STOP seulement quand tout est rempli (« Encore 3 cases »). Vue : `plein` (combien de
     cases chez chacun : têtes levées, « 2 sur 8 » à la télé ; **jamais les mots** avant la correction), `mes` (ses propres réponses, après un rechargement). Pendant l'écriture, `update` ne touche que les têtes.
-    `correctionBac()` : vert 2 points, jaune 1, rouge refusée ; seul le chef touche. **Piège** : `letter-big` et `.kb` servent encore ailleurs (Boîte à outils, Mot mystère).
+    `correctionBac()` : vert 2 points, jaune 1, rouge refusée ; seul le chef touche. **Piège** : `letter-big` et `.kb` servent encore ailleurs (Boîte à outils, Wordle).
   - Test : `online/petitbac-pendu.test.cjs`.
 - **La Bouteille, La roue des gages** (`js/tourne-vue.js` : morceaux partagés ; `js/online/hasard.js` : `ecrans(jeu)`, le même écran pour les deux jeux, au téléphone et à la télé ;
   un seul téléphone `js/games/bouteille.js`, `js/games/roue.js`) : `rondeBouteille()` = les têtes assises autour du tapis (gardées, un nouveau venu se glisse dans le cercle),
   `roueGages()` = roue de fête foraine en SVG (icônes, pas d'emojis), la tête de celui dont c'est le tour au milieu (en Local, elles défilent) ; on touche l'objet ou on le lance du doigt (`geste`).
   `resultatRoue` = phrases et carte. Tout l'objet est en `em` (20em de large), sa taille `--d` : au téléphone debout, la place que laisse la carte. Test : `online/bouteille-roue.test.cjs`.
+- **Wordle, Morpion & Puissance 4** (`js/grille-vue.js` : morceaux partagés ; `js/online/mots.js` ; un seul téléphone `js/games/motmystere.js`, `js/games/morpion.js`) :
+  - **Wordle** : `courseMots()` = la tête de chaque adversaire et sa petite grille en couleurs (jamais de lettres ; à la télé, personnages debout jusqu'à 4 joueurs, 2 rangées au-delà), `grilleMots(n)`
+    (cases en papier qui se retournent), `clavierMots()` (touches du Pendu, qui prennent les couleurs ; `stop()` pour le clavier de l'ordinateur), `finMots()` (qui a trouvé, le mot sur ses cases). Une
+    seule ligne de texte (`.mm-info`) : l'essai en cours, ou la raison d'un refus. Taille des cases `--t`, place prise par le reste `--r`. Vue : `time` ajouté.
+  - **Morpion & Puissance 4** : `duel()` = les deux joueurs face à face (personnage, signe, points, ce qui se passe), le plateau de `js/morpion-vue.js` entre eux, ceux qui attendent (`file`) ; écran
+    couché et télé : un joueur de chaque côté. La télé monte le même écran (`mount(root, g, true)`). Le fond des trous du Puissance 4 est clair (un jeton jaune se perdait sur le jaune de la télé).
+  - Test : `online/wordle-morpion.test.cjs`. **Piège** : dans `mp.cjs`, le clavier de l'ordinateur tape chez tous les joueurs à la fois : toucher les touches de l'écran.
 - Tests : `online/partie.test.cjs` ; `tests/lib/lisible.cjs` (`defauts` : contraste et débordement, partagé avec `avant-partie`).
 
 ## Salon en ligne : le chef lance, les autres votent
@@ -1870,8 +1881,8 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   qui saute quand elle change), **`tvStage(root, ...éléments)`** (pour un jeu qui a une fin : `end(room, fini)` affiche le podium
   et remet les éléments si la partie recommence avec le même jeu : ne jamais faire `root.replaceChildren` dans `tvMount`).
   Styles « Écrans télé des jeux » de `css/tele.css` (classes `.tv-…`, tailles en `em`).
-- Morpion & 4 en ligne : la télé monte **l'écran du téléphone en spectateur** (`this.mount(…, { ...g, me: TV_PID, isHost: false })`)
-  avec une mise en page télé (`.tv-morpion`) : même animation des coups, sans la recopier.
+- Morpion & 4 en ligne : la télé monte **l'écran du téléphone en spectateur** (`this.mount(…, { ...g, me: TV_PID, isHost: false }, true)`)
+  avec les styles `.tv .mo` : même animation des coups, sans la recopier.
 - La télé est vue **par tout le monde** : dans `view(room, s, pid)`, `TV_PID` n'est ni dans une équipe ni « celui qui devine »
   (jeux par équipes : rôle `'tv'`, Sur le front : pas de mot). Une vue qui montre quelque chose « à tous sauf X » doit exclure `TV_PID`.
 - Même règle d'or qu'au téléphone : ne pas recréer ce qui est animé à chaque `update` (comparer une clé d'étape).
@@ -2142,11 +2153,10 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   `seul(true)` = une colonne (fin de partie, étape sans « à côté »). `patch` = `patchChildren` des deux colonnes : un
   champ de saisie doit **rester dans la même colonne** d'un `update` à l'autre (sinon il est déplacé : focus perdu).
   Fait : jeux de rapidité (`race.js` : question à gauche, révélation à droite, `revealSlot`), Bouteille, Roue,
-  Yam's, Bataille navale, Mot mystère, Je dessine, Dans sa tête, Dans l'ordre, Loup-garou écrit (`loupmuet.js` : vote, visions,
+  Yam's, Bataille navale, Je dessine, Dans sa tête, Dans l'ordre, Loup-garou écrit (`loupmuet.js` : vote, visions,
   joueurs à droite), Mots
   interdits écrit (le mot à gauche, indices et saisie à droite), Undercover (`imposteur.js`, `cut` selon l'étape), Deux
-  vérités, Qui suis-je, Le Roi. Téléphone dessiné : `.tel-draw` en grille (planche à gauche). Morpion et 4 en ligne :
-  `.jeu-morpion` (plateau à gauche sur toute la hauteur, textes à droite, comme à la télé). Petit bac : `.pb-cats` /
+  vérités, Qui suis-je, Le Roi. Téléphone dessiné : `.tel-draw` en grille (planche à gauche). Petit bac : `.pb-cats` /
   `.pb-form` en grille de catégories côte à côte. Memory : `--mc`/`--mr` (téléphone) et `--mcl`/`--mrl` (couché :
   8 colonnes pour 8 paires).
 - **Plateaux limités en hauteur** : `--vh` (`style.css` : `100vh`, `100dvh` si possible) dans la largeur des plateaux
@@ -2154,7 +2164,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   `.seq-wrap`, planche de dessin) : `min(largeur d'avant, max(minimum, calc(var(--vh) - place des textes)))`. Écran bas
   (`max-height: 760px`) : écarts, cartes, podium et tableau du Yam's plus serrés. Scores en grille (`.scoreboard` :
   plusieurs par ligne). Téléphone (hors deux colonnes) : après la réponse, seules la bonne réponse et la sienne restent
-  (`.quiz-opts.fini`), clavier du Mot mystère caché une fois le mot fini (`.mm-kb.done`).
+  (`.quiz-opts.fini`).
 - **Réglages d'un jeu** : voir « Avant la partie et fenêtres ».
 - Vérifier un nouvel écran : `tests/local/ecrans.test.cjs` (fonction `seul` : une seule vue du simulateur, à la taille
   de l'écran, rangée comme dans le salon) ; pour mesurer tous les jeux, même idée sur les tests en ligne (vues empilées à
