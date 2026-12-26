@@ -5,6 +5,7 @@ import { avantPartie, onlineBanner, rulesInfo } from '../common.js';
 import { playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
 import { randomFleet, fire, aiShot } from '../plateau-core.js';
+import { persoLocal } from '../partie.js';
 import { bnGrid, memoryOnline, yamsOnline } from '../online/plateau.js';
 
 /**
@@ -13,19 +14,19 @@ import { bnGrid, memoryOnline, yamsOnline } from '../online/plateau.js';
  */
 function hotseat(ctx, mod, st, onExit) {
   const names = getPlayers().length ? getPlayers() : ['Toi'];
-  const room = { host: 'p0', players: names.map((n, i) => ({ pid: 'p' + i, name: n, score: 0, on: true })) };
+  const room = { host: 'p0', players: names.map((n, i) => ({ pid: 'p' + i, name: n, score: 0, on: true, perso: persoLocal(i) })) };
   const s = mod.init(room, st, {});
-  const wrap = h('div', { class: 'col' });
+  const wrap = h('div', { class: 'col grow' });
   ctx.root.replaceChildren(topbar(ctx, { onBack: onExit }), wrap);
   const g = {
-    get me() { return s.cur || 'p0'; }, isHost: true, hotseat: names.length > 1, now: () => Date.now(),
+    get me() { return s.cur || 'p0'; }, isHost: true, ici: true, hotseat: names.length > 1, now: () => Date.now(),
     nameOf: (pid) => (room.players.find((p) => p.pid === pid) || {}).name || '?',
     hostBar: () => h('div', { class: 'row' }, h('button', { class: 'btn btn-soft grow', onclick: onExit }, 'Réglages'), h('button', { class: 'btn btn-primary grow', onclick: () => hotseat(ctx, mod, st, onExit) }, '🔁 Rejouer')),
     send: (a) => { if (mod.action(room, s, g.me, a)) push(); },
   };
   const view = mod.mount(wrap, g);
   const push = () => { if (wrap.isConnected) view.update(room, copyView(mod.view(room, s, g.me))); };
-  const iv = setInterval(() => { if (!wrap.isConnected) { clearInterval(iv); return; } if (mod.tick && mod.tick(room, s)) push(); }, 200);
+  const iv = setInterval(() => { if (!wrap.isConnected) { clearInterval(iv); view.destroy(); return; } if (mod.tick && mod.tick(room, s)) push(); }, 200);
   push();
 }
 

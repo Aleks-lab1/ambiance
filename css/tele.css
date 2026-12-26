@@ -239,20 +239,6 @@ body.tv-mode #toasts { top: auto; bottom: 24px; font-size: clamp(15px, 1.2vw, 26
 .tv-sea .bn-grid { width: min(100%, 19em, 50vh); gap: .15em; padding: .3em; border-radius: .7em; transition: box-shadow .3s; }
 .tv-sea .bn-cell { font-size: 1em; border-radius: .2em; }
 .tv-sea.aimed .bn-grid { box-shadow: 0 0 0 .2em #ffd23f, 0 0 1.2em rgba(255, 210, 63, .5); }
-.tv-mem { display: flex; justify-content: center; min-width: 0; }
-.tv-mem .mem-grid { width: min(100%, calc(var(--cols) / var(--rows) * 23em)); gap: .5em; }
-.tv-mem .mc-front { font-size: 2.4em; }
-.tv-mem .mc-face { border-radius: .6em; }
-.tv-yams-dice { display: flex; flex-direction: column; gap: .8em; align-items: center; }
-.tv-yams-dice .dice-row { gap: .8em; }
-.tv-yams-dice .die.md { width: 4.4em; height: 4.4em; padding: .6em; gap: .2em; border-radius: .9em; }
-.tv-yams-dice .ys-die.held { transform: translateY(-.7em); }
-.tv-sheet { min-width: 0; }
-.tv-sheet .ys-wrap { margin: 0; padding: 0; }
-.tv-sheet .ys { font-size: 1em; }
-.tv-sheet .ys th, .tv-sheet .ys td { padding: .2em .45em; }
-.tv-sheet .ys th { font-size: .9em; }
-.tv-sheet .ys tr.tot.big td { font-size: 1.15em; }
 /* Morpion & 4 en ligne : l'écran du spectateur, plateau à gauche, textes à droite */
 /* Lettres (mots.js) */
 /* Chacun son tour (tour.js) */
@@ -969,3 +955,14 @@ html.lite .qr-j.mort { animation: none; }
 .tv .mo-place .jn-perso { height: 30vh; width: 10.2vh; } .tv .mo-signe { width: 2.6em; height: 2.6em; } .tv .mo-pts { font-size: 2.8em; } .tv .mo-nom { font-size: 2em; } .tv .mo-dit { margin: 0; font-size: 1.4em; min-height: 2.3em; }
 .tv .mo .ttt { width: 70vh; width: min(70vh, 40vw); border-radius: 2em; } .tv .mo .c4 { width: 62vh; width: min(62vh, 40vw); }
 .tv .mo-bas { flex-wrap: nowrap; border-radius: 99px; padding: .4em 1.2em; gap: .3em 1.2em; overflow: hidden; } .tv .mo-bas small { font-size: 1.3em; } .tv .mo-suiv { gap: .4em; } .tv .mo-suiv .jn-tete { width: 2.1em; height: 2.1em; } .tv .mo-suiv b { font-size: 1.3em; } .tv .mo > .host-dock { display: none; }
+/* ---------- Memory et Yam's (js/plateau-vue.js) ---------- */
+.pt-tv { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 25em; gap: 1.8em; align-items: stretch; } .pt-tv[data-jeu=yams] { grid-template-columns: 29em minmax(0, 1fr); }
+.pt-cote { min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 1.2em; } .tv .pt-cote .df-lumiere { --p: 27vh; width: 12em; margin: 0 auto; } .tv .pt-cote .df-dit h2 { font-size: 2.5em; } .tv .pt-cote .df-dit p { font-size: 1.45em; } .tv .pt-cote .df-coin { display: none; }
+.tv-mem { display: grid; place-items: center; min-width: 0; min-height: 0; }
+.tv .mem-grid { grid-template-columns: repeat(var(--mct), 1fr); gap: .7em; width: 60vh; width: min(100%, calc(74vh / var(--mrt) * .75 * var(--mct))); } .tv .mc-face, .tv .mc { border-radius: 1.8vh; } .tv .mc-back { border-width: .35em; } .tv .mc-front { font-size: calc(74vh / var(--mrt) * .42); }
+.tv .pt-rail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6em; margin: 0; padding: .3em 0; overflow: visible; } .tv .pt-rail::before, .tv .pt-rail::after { content: none; }
+.tv .pt-rail .pt-j { min-width: 0; max-width: none; padding: .4em .8em .4em .5em; border-radius: 1.3em; gap: 0 .6em; } .tv .pt-rail .jn-tete { width: 2.9em; height: 2.9em; } .tv .pt-rail .pt-j b { max-width: none; font-size: 1.25em; } .tv .pt-pts { font-size: 1.7em; } .tv .pt-pile { width: 1.5em; height: 1.9em; font-size: 1.05em; }
+.tv .pt-rail[data-n=moyen] .pt-j { padding-block: .2em; } .tv .pt-rail[data-n=plein] { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4em; } .tv .pt-rail[data-n=plein] .pt-j { grid-template-columns: auto minmax(0, 1fr); padding: .25em .4em; } .tv .pt-rail[data-n=plein] .pt-j b { font-size: .95em; } .tv .pt-rail[data-n=plein] .jn-tete { width: 2em; height: 2em; } .tv .pt-rail[data-n=plein] .pt-pile { display: none; } .tv .pt-rail[data-n=plein] .pt-pts { font-size: 1.2em; }
+.tv .ys-piste { padding: 1.4em 1.4em 2em; border-radius: 2em; } .tv .ys-des { gap: 1em; } .tv .ys-die { flex: none; width: 4.2em; } .tv .ys-die .die { width: 100%; height: 4.2em; padding: .6em; gap: .25em; border-radius: 1em; } .tv .ys-die.held { transform: translateY(.8em); }
+.tv .ys-coups { bottom: -.7em; gap: .5em; padding: .4em .8em; } .tv .ys-coups i { width: .8em; height: .8em; } .tv .ys-piste .sus-tampon { right: .3em; bottom: -.75em; font-size: 2.2em; border-width: .13em; }
+.tv .yt-cadre { align-self: center; padding: .8em 1.3em; border-radius: 2em; overflow: hidden; } .tv .yt { font-size: 1.3em; table-layout: fixed; } .tv .yt th:first-child { width: 7em; } .tv .yt :is(th, td) { padding: 0 .1em; height: 3.95vh; line-height: 1; } .tv .yt thead th { font-size: .85em; padding-bottom: .3em; } .tv .yt thead .jn-tete { width: 2.6em; height: 2.6em; } .tv .yt thead span:last-child { max-width: 100%; line-height: 1.2; } .tv .yt[data-n=plein] thead .jn-tete { width: 1.9em; height: 1.9em; } .tv .yt[data-n=plein] thead span:last-child { font-size: .8em; }

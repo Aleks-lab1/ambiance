@@ -82,11 +82,11 @@ const GAMES = [
   ['/js/online/plateau.js', 'memoryOnline', { pairs: 8 }, 2, async (t, see) => {
     const cur = await S(t, 'cur');
     await t.act(cur, { type: 'flip', i: 0 });
-    await see('plateau', /deux cartes/, '.tv-mem .mc.up');
+    await see('plateau', /Encore une carte/, '.tv-mem .mc.up');
   }],
   ['/js/online/plateau.js', 'yamsOnline', {}, 3, async (t, see) => {
     await t.act(await S(t, 'cur'), { type: 'roll' });
-    await see('dés', /Lancer 1\/3/, '.tv-yams-dice .die');
+    await see('dés', /Lancer 1\/3/, '.ys-piste .die');
   }],
   ['/js/online/plateau.js', 'batailleOnline', {}, 3, async (t, see) => {
     await see('placement', /placent leur flotte/);
