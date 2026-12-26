@@ -7,14 +7,14 @@ const clean = async (t, name) => { const s = await t.state(); check(!s.log.lengt
 run(async () => {
   console.log('Bataille navale');
   let t = await mp('/js/online/plateau.js', 'batailleOnline', {});
-  await t.at('A').getByRole('button', { name: /Remélanger/ }).click(); await W(100);
-  await t.at('A').getByRole('button', { name: /Prêt/ }).click(); await t.at('B').getByRole('button', { name: /Prêt/ }).click(); await W(150);
+  await t.at('A').getByRole('button', { name: 'Mélanger' }).dispatchEvent('click'); await W(100);
+  await t.at('A').getByRole('button', { name: /Prêt/ }).dispatchEvent('click'); await t.at('B').getByRole('button', { name: /Prêt/ }).dispatchEvent('click'); await W(150);
   const cells = await t.get(() => window.__h.s.fleets[1].flatMap((s) => s.cells));
-  for (const i of cells) { await t.at('A').locator('.bn-grid').first().locator('.bn-cell').nth(i).click(); await W(40); }
-  await W(200);
+  for (const i of cells) { await t.at('A').locator('.bn-mer.tir .bn-cell').nth(i).dispatchEvent('click'); await W(40); }
+  await W(700);
   check(/Alice/.test(await t.txt('C')) && (await t.state()).phase === 'over', 'A coule toute la flotte de B et gagne', (await t.state()).phase);
   await shot(t.page, 'mp-bataille');
-  await t.at('A').getByRole('button', { name: /suivant|Revanche/ }).click(); await W(150);
+  await t.at('A').getByRole('button', { name: /suivant|Revanche/ }).dispatchEvent('click'); await W(150);
   const duo = await t.get(() => window.__h.s.duo);
   check(duo.includes('A') && duo.includes('C'), 'le gagnant reste et affronte C', duo);
   await clean(t, 'Bataille'); await t.browser.close();

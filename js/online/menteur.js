@@ -1,7 +1,12 @@
 // Menteur ! : dés de bluff. Chacun voit ses dés en secret, on surenchérit sur le total de la table.
 import { h, uid, shuffle, seg, toggleRow, randInt } from '../ui.js';
-import { dieFace, tumble } from '../common.js';
+import { podium, dieFace } from '../common.js';
 import { sfx, buzz } from '../sfx.js';
+import { monde, modeDe, remplir, pluriel } from '../partie.js';
+import { scene } from '../defi-vue.js';
+import { tablee, ecranPlateau } from '../plateau-vue.js';
+import { annonce, gobelet, choixAnnonce, tableDes, compte } from '../perudo-vue.js';
+import { TV_PID } from './kit.js';
 
 const player = (room, pid) => room.players.find((p) => p.pid === pid);
 const aliveList = (s) => s.order.filter((p) => s.dice[p] > 0);
@@ -49,6 +54,7 @@ function resolve(room, s, caller) {
   const loser = bidOk ? caller : bidder;
   s.dice[loser]--;
   s.result = { caller, bidder, q, f, count, bidOk, loser, rolls: { ...s.rolls }, eliminated: s.dice[loser] === 0 };
+  if (!s.dice[loser]) (s.sortis || (s.sortis = [])).unshift({ pid: loser, m: s.round }); // le dernier sorti en premier
   const left = aliveList(s);
   if (left.length <= 1) {
     s.phase = 'end';
@@ -67,6 +73,7 @@ export default {
   short: 'Dés de bluff',
   emoji: '🎲',
   minPlayers: 2,
+  neuf: true, sansScore: true, // style de l'accueil dans la partie, aussi à la télé (.tv.neuf) ; chacun est montré avec ses dés
   defaults: { dice: 5, jokers: true },
 
   settingsForm(st, set) {
@@ -110,113 +117,129 @@ export default {
       myDice: s.rolls[pid] || [], dice: s.dice, order: s.order, turn: s.turn,
       bid: s.bid, history: s.history.slice(-6), total: totalDice(s), jokers: s.st.jokers,
       result: s.phase !== 'bid' ? s.result : null, winner: s.winner,
+      sortis: s.phase === 'end' ? s.sortis || [] : null,
+    };
+  },
+
+  // Écran télé : l'annonce en grand, les dés de chacun face cachée ; à « Menteur ! » ils se retournent et on compte.
+  tv(room, s) { return this.view(room, s, TV_PID); },
+  tvMount(root, g) {
+    const sc = scene(), A = annonce(), C = compte(), T = tableDes(), slot = h('div', { class: 'prd-haut' }, A.el);
+    const jeu = h('div', { class: 'pt-tv', 'data-jeu': 'perudo' }, h('div', { class: 'pt-cote' }, sc.el), h('div', { class: 'prd-tapis' }, slot, T.el));
+    const box = h('div', { class: 'tv-fill' }, jeu);
+    root.append(box);
+    const R = derouler(T, C, g, {
+      dire(v, x) { const p = joueur(x.room, x.qui, g); sc.maj({ p, cle: `${v.gid}:${v.round}:${x.qui}`, titre: x.titre, sous: x.sous, etat: x.etat || '', tampon: x.etat ? '−1 dé' : '' }); },
+      podium(room, v) { box.replaceChildren(h('div', { class: 'tv-end' }, h('h1', null, `🏆 ${g.nameOf(v.winner)} gagne !`), h('div', { class: 'tv-podium' }, podium(rangs(room, v, g, true))))); },
+    });
+    return {
+      update(room, v) {
+        if (v.phase !== 'end' && jeu.parentNode !== box) box.replaceChildren(jeu);
+        remplir(slot, v.phase === 'bid' ? 'a' : 'c', () => (v.phase === 'bid' ? A.el : C.el));
+        if (v.phase === 'bid') {
+          R.arret();
+          majAnnonce(A, room, v, g);
+          T.maj(v.order.map((pid) => ({ p: joueur(room, pid, g), nom: g.nameOf(pid), n: v.dice[pid], actif: pid === v.turn })));
+          sc.maj({ p: joueur(room, v.turn, g), cle: `${v.gid}:${v.round}:${v.turn}`, titre: `À ${g.nameOf(v.turn)} !`, sous: v.bid ? 'Surenchérir, ou crier «\u00a0Menteur\u00a0!\u00a0»' : 'Première annonce de la manche' });
+        } else R.maj(room, v);
+      },
+      destroy() { R.destroy(); sc.destroy(); A.destroy(); T.destroy(); },
     };
   },
 
   mount(root, g) {
-    const box = h('div', { class: 'col' });
-    root.append(box);
-    let pick = { q: 1, f: 2 };
-    let pickKey = null;
+    const T = tablee(), A = annonce(), G = gobelet(), D = tableDes(), C = compte();
+    const annoncer = h('button', { class: 'btn btn-primary btn-big', onclick: () => { const c = X.choix(); if (!c) return; sfx.pop(); g.send({ type: 'bid', q: c.q, f: c.f }); } });
+    const menteur = h('button', { class: 'btn prd-menteur', onclick: () => { buzz([60, 40, 100]); g.send({ type: 'call' }); } }, 'Menteur !');
+    const suivante = h('button', { class: 'btn btn-primary btn-big', onclick: () => g.send({ type: 'next' }) }, 'Manche suivante');
+    const dock = h('div', { class: 'host-dock' }), slot = h('div', { class: 'prd-slot' });
+    let der = null;
+    const X = choixAnnonce(() => bouton());
+    const E = ecranPlateau('perudo', { tablee: T, plateau: slot, bouton: dock });
+    const jn = monde('online', E.el);
+    root.append(jn);
+    const nom = (pid) => (pid === g.me ? 'Toi' : g.nameOf(pid));
+    function bouton() {
+      const c = X.choix(), v = der;
+      annoncer.disabled = !c;
+      remplir(annoncer, c ? c.q + ':' + c.f : '', () => (c ? ['Annoncer ', h('span', { class: 'prd-petit' }, `${c.q} ×`, dieFace(c.f, 'xs'))] : 'Rien au-dessus'));
+      G.maj({ cle: `${v.gid}:${v.round}`, des: v.myDice, vise: v.turn === g.me && c ? c.f : 0, jokers: v.jokers });
+    }
+    const R = derouler(D, C, g, {
+      dire(v, x) { E.dire(x.titre, x.sous); dock.hidden = !(x.etat && g.isHost && v.phase === 'reveal'); if (x.etat && v.result.loser === g.me) buzz([80, 50, 120]); },
+      podium(room, v) { jn.replaceChildren(h('div', { class: 'center' }, h('h2', null, v.winner === g.me ? 'Tu as gagné !' : `${g.nameOf(v.winner)} gagne !`)), podium(rangs(room, v, g)), g.hostBar()); },
+    });
     let lastKey = null;
-    let rollKey = null; // manche dont les dés ont déjà roulé
-
-    const bidText = (b) => h('span', { class: 'bid-txt' }, `${b.q} ×`, dieFace(b.f, 'xs'));
-
     return {
       update(room, v) {
-        const key = v.gid + ':' + v.round + ':' + v.phase + ':' + (v.bid ? v.bid.q + '-' + v.bid.f : '') + ':' + v.turn;
-        if (key !== lastKey) {
-          if (v.phase === 'bid' && v.turn === g.me) { sfx.go(); buzz([50, 30, 50]); }
-          if (v.phase === 'reveal' || v.phase === 'end') { v.result && v.result.loser === g.me ? sfx.bad() : sfx.end(); }
-        }
+        jn.dataset.m = modeDe(room);
+        der = v;
+        if (v.phase !== 'end' && E.el.parentNode !== jn) jn.replaceChildren(E.el);
+        const enchere = v.phase === 'bid', moi = enchere && v.turn === g.me;
+        E.el.dataset.phase = enchere ? 'bid' : 'reveal';
+        T.el.hidden = !enchere;
+        remplir(slot, enchere ? 'a' : 'c', () => (enchere ? [A.el, G.el, X.el] : [C.el, D.el]));
+        remplir(dock, moi ? (v.bid ? 'deux' : 'un') : 'next', () => (moi ? (v.bid ? [menteur, annoncer] : [annoncer]) : [suivante]));
+        if (!enchere) { R.maj(room, v); lastKey = null; return; }
+        R.arret();
+        T.maj(v.order.map((pid) => ({ p: joueur(room, pid, g), nom: nom(pid), des: v.dice[pid], actif: pid === v.turn })));
+        majAnnonce(A, room, v, g);
+        E.dire(moi ? 'À toi !' : `À ${g.nameOf(v.turn)} !`, moi ? (v.bid ? 'Annonce plus haut, ou crie «\u00a0Menteur\u00a0!\u00a0»' : 'Combien de dés pareils en tout ?') : v.myDice.length ? `${v.total} dés sur la table` : 'Tu n\'as plus de dés : regarde la fin');
+        X.maj({ cle: `${v.gid}:${v.round}:${v.bid ? v.bid.q + '-' + v.bid.f : ''}`, bid: v.bid, total: v.total, jokers: v.jokers });
+        X.el.hidden = !moi || !X.choix(); dock.hidden = !moi;
+        bouton();
+        const key = `${v.gid}:${v.round}:${v.turn}:${v.history.length}`;
+        if (key !== lastKey) { if (moi) { sfx.go(); buzz([50, 30, 50]); } else if (lastKey) sfx.pop(); }
         lastKey = key;
-        const minFace = v.jokers ? 2 : 1;
-        // Proposition par défaut : juste au-dessus de l'annonce en cours.
-        const pk = v.gid + ':' + v.round + ':' + (v.bid ? v.bid.q + '-' + v.bid.f : '0');
-        if (pk !== pickKey) {
-          pickKey = pk;
-          if (!v.bid) pick = { q: 1, f: minFace };
-          else if (v.bid.f < 6) pick = { q: v.bid.q, f: v.bid.f + 1 };
-          else pick = { q: v.bid.q + 1, f: minFace };
-        }
-        const players = h('div', { class: 'liar-players' }, v.order.map((pid) => h('div', {
-          class: 'liar-p' + (pid === v.turn && v.phase === 'bid' ? ' turn' : '') + (v.dice[pid] === 0 ? ' out' : '') + (pid === g.me ? ' me' : ''),
-        }, h('b', null, g.nameOf(pid)), h('span', null, v.dice[pid] ? `🎲 ${v.dice[pid]}` : '☠️'))));
-
-        const parts = [
-          h('div', { class: 'row' }, h('span', { class: 'pill' }, `Manche ${v.round}`), h('div', { class: 'grow' }), h('span', { class: 'pill' }, `🎲 ${v.total} dés en jeu${v.jokers ? ' · 1 = joker' : ''}`)),
-          players,
-        ];
-
-        if (v.phase === 'end') {
-          parts.push(h('div', { class: 'big-center' }, h('div', { class: 'hero-emo' }, '🏆'), h('h2', null, `${g.nameOf(v.winner)} gagne la partie !`), h('p', { class: 'muted' }, 'Le roi (ou la reine) du bluff.')));
-          if (v.result) parts.push(revealBox(v));
-          parts.push(g.hostBar());
-          box.replaceChildren(...parts);
-          return;
-        }
-
-        const myDice = v.myDice.map((d) => dieFace(d, 'md' + (v.phase !== 'bid' && v.result && (d === v.result.f || (v.jokers && d === 1)) ? ' hl' : '')));
-        parts.push(h('div', { class: 'panel col' },
-          h('p', { class: 'muted small' }, v.myDice.length ? 'Tes dés (secrets !)' : 'Tu n\'as plus de dés : regarde la fin de la partie.'),
-          h('div', { class: 'dice-row' }, myDice)));
-        // Nouvelle manche : tes dés roulent sous le gobelet, une seule fois.
-        const rk = v.gid + ':' + v.round;
-        if (v.phase === 'bid' && rk !== rollKey) { rollKey = rk; if (myDice.length) { requestAnimationFrame(() => myDice.forEach((d) => tumble(d))); sfx.rattle(); } }
-
-        if (v.phase === 'bid') {
-          parts.push(h('div', { class: 'panel center col' },
-            v.bid ? h('p', null, h('b', null, g.nameOf(v.bid.pid)), ' annonce : ', bidText(v.bid)) : h('p', { class: 'muted' }, 'Personne n\'a encore annoncé.'),
-            v.history.length > 1 ? h('p', { class: 'muted tiny' }, 'Avant : ' + v.history.slice(0, -1).map((b) => `${g.nameOf(b.pid)} ${b.q}×${b.f}`).join(' · ')) : null));
-          if (v.turn === g.me) {
-            const faces = h('div', { class: 'face-pick' });
-            const qty = h('b', { class: 'qty' });
-            const go = h('button', { class: 'btn btn-primary btn-big grow' });
-            const refresh = () => {
-              qty.textContent = String(pick.q);
-              faces.replaceChildren(...Array.from({ length: 7 - minFace }, (_, i) => i + minFace).map((f) => {
-                const b = h('button', { class: 'face-btn' + (pick.f === f ? ' on' : ''), 'aria-label': 'Valeur ' + f, onclick: () => { pick.f = f; refresh(); } }, dieFace(f, 'xs'));
-                return b;
-              }));
-              const ok = validBid(v.bid, pick.q, pick.f, v.total, v.jokers);
-              go.disabled = !ok;
-              go.replaceChildren(...(ok ? ['Annoncer ', `${pick.q} ×`, dieFace(pick.f, 'xs')] : ['Annonce trop basse']));
-            };
-            go.onclick = () => { g.send({ type: 'bid', q: pick.q, f: pick.f }); sfx.pop(); };
-            refresh();
-            parts.push(h('div', { class: 'panel col' },
-              h('p', { class: 'center' }, h('b', null, 'À toi ! '), 'Combien de dés de cette valeur y a-t-il sur toute la table ?'),
-              h('div', { class: 'row', style: { justifyContent: 'center' } },
-                h('button', { class: 'icon-btn', 'aria-label': 'Moins', onclick: () => { pick.q = Math.max(1, pick.q - 1); refresh(); } }, '−'),
-                qty,
-                h('button', { class: 'icon-btn', 'aria-label': 'Plus', onclick: () => { pick.q = Math.min(v.total, pick.q + 1); refresh(); } }, '+')),
-              faces,
-              h('div', { class: 'row' }, go),
-              v.bid ? h('button', { class: 'btn btn-bad btn-big btn-block', onclick: () => { g.send({ type: 'call' }); buzz([60, 40, 100]); } }, `🤥 Menteur ! (contre ${g.nameOf(v.bid.pid)})`) : null));
-          } else {
-            parts.push(h('p', { class: 'status-line' }, `⏳ ${g.nameOf(v.turn)} réfléchit…`));
-          }
-        } else if (v.phase === 'reveal') {
-          parts.push(revealBox(v));
-          parts.push(g.isHost ? h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => g.send({ type: 'next' }) }, 'Manche suivante →') : h('p', { class: 'status-line' }, '⏳ L\'hôte lance la manche suivante…'));
-        }
-        box.replaceChildren(...parts);
       },
-      destroy() {},
+      destroy() { R.destroy(); T.destroy(); A.destroy(); G.destroy(); D.destroy(); },
     };
-
-    function revealBox(v) {
-      const r = v.result;
-      if (!r) return null;
-      const match = (d) => d === r.f || (v.jokers && d === 1);
-      return h('div', { class: 'panel col' },
-        h('p', { class: 'center' }, h('b', null, g.nameOf(r.caller)), ' a crié « Menteur ! » à ', h('b', null, g.nameOf(r.bidder)), ' qui annonçait ', bidText(r)),
-        h('h3', { class: 'center' }, `Il y avait ${r.count} ×`, dieFace(r.f, 'xs'), v.jokers ? ' (jokers compris)' : ''),
-        h('p', { class: 'center', style: { color: r.bidOk ? 'var(--ok)' : 'var(--bad)', fontWeight: '800' } },
-          r.bidOk ? `L'annonce était juste : ${g.nameOf(r.loser)} perd un dé` : `L'annonce était fausse : ${g.nameOf(r.loser)} perd un dé`, r.eliminated ? ' et il est éliminé ☠️' : ''),
-        ...Object.entries(r.rolls).filter(([, d]) => d.length).map(([pid, d]) => h('div', { class: 'liar-roll' }, h('b', null, g.nameOf(pid)),
-          h('div', { class: 'dice-row', style: { justifyContent: 'flex-start', gap: '6px' } }, d.map((x) => dieFace(x, 'xs' + (match(x) ? ' hl' : ' dim')))))));
-    }
   },
 };
+
+const joueur = (room, pid, g) => player(room, pid) || { pid, name: g.nameOf(pid), on: false };
+function majAnnonce(A, room, v, g) {
+  const b = v.bid, nom = (pid) => (pid === g.me ? 'Toi' : g.nameOf(pid));
+  A.maj({ cle: `${v.gid}:${v.round}`, bid: b, nom: b ? nom(b.pid) : '', p: b ? joueur(room, b.pid, g) : null, avant: v.history.slice(-3, -1).map((x) => ({ nom: nom(x.pid), q: x.q, f: x.f })),
+    info: `Manche ${v.round} : ${v.total} dés sur la table${v.jokers ? ', les 1 sont des jokers' : ''}` });
+}
+/** Le podium : le gagnant, puis du dernier sorti au premier. */
+function rangs(room, v, g, tele = false) {
+  const sortis = new Map((v.sortis || []).map((x) => [x.pid, x.m]));
+  const ordre = [v.winner, ...sortis.keys()].filter((p, i, t) => p && t.indexOf(p) === i);
+  return ordre.map((pid, i) => ({ name: g.nameOf(pid), score: 0, rank: i + 1, me: !tele && pid === g.me, perso: joueur(room, pid, g).perso, label: i ? `Manche ${sortis.get(pid)}` : pluriel(v.dice[pid], 'dé') }));
+}
+/** « Menteur ! » : on retourne tous les dés, on compte, le verdict tombe ; après le dernier, le podium. Le même au téléphone et à la télé. */
+function derouler(T, C, g, vers) {
+  let cle = null, fini = false, tard = 0, der = null;
+  const toi = (pid) => pid === g.me;
+  function ligne(v, fin) {
+    const r = v.result, L = g.nameOf(r.loser), B = g.nameOf(r.bidder), A = g.nameOf(r.caller);
+    if (!fin) return { room: der[0], qui: r.caller, titre: '«\u00a0Menteur\u00a0!\u00a0»', sous: toi(r.caller) ? `Tu ne crois pas ${B}` : toi(r.bidder) ? `${A} ne te croit pas` : `${A} ne croit pas ${B}` };
+    return { room: der[0], qui: r.loser, etat: 'non', titre: r.bidOk ? 'C\'était vrai !' : 'C\'était du bluff !', sous: (toi(r.loser) ? 'Tu perds un dé' : `${L} perd un dé`) + (r.eliminated ? (toi(r.loser) ? ' : c\'est fini pour toi' : ' : plus aucun dé') : '') };
+  }
+  const arret = () => { clearTimeout(tard); tard = 0; cle = null; fini = false; };
+  return {
+    arret,
+    maj(room, v) {
+      der = [room, v];
+      const r = v.result;
+      if (!r) { if (v.phase === 'end') vers.podium(room, v); return; }
+      const k = `${v.gid}:${v.round}`;
+      if (k === cle) { if (fini === 'podium') vers.podium(room, v); else vers.dire(v, ligne(v, fini)); return; }
+      cle = k; fini = false;
+      C.ouvrir(k, r, toi(r.bidder) ? 'Toi' : g.nameOf(r.bidder));
+      vers.dire(v, ligne(v, false));
+      sfx.bad();
+      T.maj(v.order.filter((pid) => (r.rolls[pid] || []).length).map((pid) => ({ p: joueur(room, pid, g), nom: toi(pid) ? 'Toi' : g.nameOf(pid), n: r.rolls[pid].length, des: r.rolls[pid], actif: pid === r.bidder, perd: pid === r.loser })), k, { f: r.f, jokers: v.jokers },
+        (n) => C.monte(n), () => {
+          fini = true; C.fin(r); r.bidOk ? sfx.ok() : sfx.end();
+          vers.dire(der[1], ligne(der[1], true));
+          const p = T.perso(r.loser); if (p) p.triste();
+          const q = T.perso(r.bidOk ? r.bidder : r.caller); if (q) q.sauter();
+          if (der[1].phase === 'end') tard = setTimeout(() => { fini = 'podium'; vers.podium(der[0], der[1]); }, 2600);
+        });
+    },
+    destroy: arret,
+  };
+}

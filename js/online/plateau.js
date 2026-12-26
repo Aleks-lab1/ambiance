@@ -1,55 +1,27 @@
 // Jeux de plateau en ligne : Bataille navale (le gagnant reste), Memory, Yam's.
-import { h, uid, seg, setText } from '../ui.js';
+import { h, uid, seg } from '../ui.js';
 import { sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
-import { monde, modeDe, de } from '../partie.js';
+import { monde, modeDe, de, remplir } from '../partie.js';
 import { scene } from '../defi-vue.js';
 import { tablee, ecranPlateau, memBoard, ARRIVEE, pisteDes, feuilleYams, tableYams, inscrit, reagirYams } from '../plateau-vue.js';
-import { activePids, nextOn, addScore, playerOf, endScreen, actBtn, TV_PID, tvTurn, tvSplit, tvSay, tvStage, cote } from './kit.js';
-import { BN, randomFleet, fire, memDeck, YAMS_CATS, yamsScore, yamsTotals, rollDie } from '../plateau-core.js';
+import { couleurPerso } from '../perso.js';
+import { duel } from '../grille-vue.js';
+import { mer, resteFlotte, bruitTir, CHUTE } from '../bataille-vue.js';
+import { activePids, nextOn, isOn, addScore, playerOf, endScreen, TV_PID, tvStage, cote } from './kit.js';
+import { BN, randomFleet, deplacerBateau, fire, memDeck, YAMS_CATS, yamsScore, yamsTotals, rollDie } from '../plateau-core.js';
 
 // En mode « chacun son tour » sur un seul téléphone (g.hotseat), on affiche toujours les prénoms.
 const nom = (g, pid) => (pid === g.me && !g.hotseat ? 'Toi' : g.nameOf(pid));
-
-// ---------------- Rendus partagés (aussi utilisés par les versions locales) ----------------
-/**
- * Grille de bataille navale. ships = cases de bateaux visibles, shots = tirs reçus.
- * fx = { i, res } : dernier tir, animé (gerbe d'eau si raté, explosion si touché / coulé).
- */
-export function bnGrid(shots, { ships = null, onFire = null, small = false, fx = null } = {}) {
-  const shipSet = new Set(ships ? ships.flatMap((s) => s.cells) : []);
-  // Bateau qui vient de couler : les cases coulées reliées à la case touchée (les bateaux ne se touchent jamais).
-  const sunk = new Set();
-  if (fx && fx.res === 'sunk') {
-    const todo = [fx.i];
-    while (todo.length) {
-      const i = todo.pop();
-      if (sunk.has(i) || shots[i] !== 'sunk') continue;
-      sunk.add(i);
-      if (i >= BN) todo.push(i - BN);
-      if (i < BN * (BN - 1)) todo.push(i + BN);
-      if (i % BN) todo.push(i - 1);
-      if (i % BN < BN - 1) todo.push(i + 1);
-    }
-  }
-  return h('div', { class: 'bn-grid' + (small ? ' small' : '') + (fx && fx.res !== 'miss' ? ' fx-shake' : '') }, Array.from({ length: BN * BN }, (_, i) => {
-    const st = shots[i];
-    const anim = fx && fx.i === i ? ' fx-' + fx.res : sunk.has(i) ? ' fx-sunk' : '';
-    return h('button', {
-      class: 'bn-cell' + (shipSet.has(i) ? ' ship' : '') + (st ? ' ' + st : '') + anim,
-      disabled: !onFire || !!st, onclick: onFire && !st ? () => onFire(i) : null,
-      'aria-label': `Case ${String.fromCharCode(65 + Math.floor(i / BN))}${(i % BN) + 1}`,
-    }, h('span', null, st === 'miss' ? '•' : st === 'hit' ? '🔥' : st === 'sunk' ? '💥' : ''));
-  }));
-}
 
 // =====================================================================
 // BATAILLE NAVALE
 // =====================================================================
 export const batailleOnline = {
   id: 'bataille', name: 'Bataille navale', short: 'Coule la flotte adverse, le gagnant reste', emoji: '🚢', minPlayers: 2,
+  neuf: true, sansScore: true, // style de l'accueil dans la partie, aussi à la télé (.tv.neuf) ; les victoires sont à côté de chaque capitaine
   defaults: {},
-  settingsForm: () => h('p', { class: 'muted small' }, 'Grille 8 × 8, 5 bateaux placés au hasard (tu peux les remélanger). Touché = tu rejoues. Le gagnant reste et affronte le suivant.'),
+  settingsForm: () => h('p', { class: 'muted small' }, 'Grille 8 × 8, 5 bateaux que tu places comme tu veux. Touché = tu rejoues. Le gagnant reste et affronte le suivant.'),
   init(room) {
     const order = activePids(room);
     const s = { gid: uid(), duo: [order[0], order[1]], queue: order.slice(2), first: 0, n: 0 };
@@ -60,6 +32,7 @@ export const batailleOnline = {
     const k = s.duo.indexOf(pid);
     if (s.phase === 'place' && k >= 0) {
       if (a.type === 'shuffle' && !s.ready[k]) { s.fleets[k] = randomFleet(); return true; }
+      if (a.type === 'bouge' && !s.ready[k]) { const f = deplacerBateau(s.fleets[k], a.k, a.r, a.c, a.debout); if (f) s.fleets[k] = f; return !!f; }
       if (a.type === 'ready') { s.ready[k] = true; if (s.ready[0] && s.ready[1]) s.phase = 'play'; return true; }
     }
     if (a.type === 'fire' && s.phase === 'play' && k === s.turn && Number.isInteger(a.i) && a.i >= 0 && a.i < BN * BN) {
@@ -71,106 +44,91 @@ export const batailleOnline = {
       return true;
     }
     if (a.type === 'again' && s.phase === 'over' && (pid === room.host || k >= 0)) {
-      if (s.queue.length) { const loser = s.duo[1 - s.winner]; s.duo[1 - s.winner] = s.queue.shift(); s.queue.push(loser); s.first = 1 - s.winner; } else s.first = 1 - s.first;
+      const q = bnSuivant(room, s);
+      if (q) { const loser = s.duo[1 - s.winner]; s.duo[1 - s.winner] = q; s.queue.push(loser); s.first = 1 - s.winner; } else s.first = 1 - s.first;
       bnNew(s);
       return true;
     }
     return false;
   },
   onJoin(room, s, pid) { if (!s.duo.includes(pid) && !s.queue.includes(pid)) s.queue.push(pid); },
-  onLeave(room, s, pid) { const k = s.duo.indexOf(pid); if (k >= 0 && s.queue.length) { s.duo[k] = s.queue.shift(); bnNew(s); } },
+  onLeave(room, s, pid) { const k = s.duo.indexOf(pid); const q = k >= 0 && bnSuivant(room, s); if (q) { s.duo[k] = q; bnNew(s); } },
   view(room, s, pid) {
     const k = s.duo.indexOf(pid);
     return { gid: s.gid, n: s.n, phase: s.phase, duo: s.duo, queue: s.queue, turn: s.turn, me: k, ready: s.ready, last: s.last, winner: s.winner,
       myFleet: k >= 0 ? s.fleets[k] : null, shotsOn: s.shots, // shots[i] = tirs reçus par le joueur i
       fleets: s.phase === 'over' ? s.fleets : null };
   },
-  // Écran télé : les deux mers côte à côte (seulement les tirs : les bateaux restent cachés jusqu'à la fin).
+  // Écran télé : les deux mers côte à côte, chaque capitaine à côté de la sienne (les tirs seulement : les bateaux restent cachés jusqu'à la fin).
   tv(room, s) { return this.view(room, s, TV_PID); },
-  tvMount(root, g) {
-    const say = tvSay();
-    const sub = h('p', { class: 'tv-status' });
-    const seas = h('div', { class: 'tv-seas' });
-    const queue = h('p', { class: 'tv-status' });
-    root.append(h('div', { class: 'tv-fill' }, say.el, sub, seas, queue));
-    let lastKey = null;
+  tvMount(root, g) { return this.mount(root, { ...g, me: TV_PID, isHost: false, send() {}, hostBar: () => null }, true); },
+  mount(root, g, tele = false) {
+    const D = duel(), M = [mer(), mer()], F = [resteFlotte(), resteFlotte()], jn = tele ? D.el : monde(g.ici ? 'ici' : 'online', D.el);
+    D.el.classList.add('bn'); F.forEach((f, k) => D.sousNom(k, f.el));
+    D.plateau.append(M[0].el, M[1].el);
+    root.append(jn);
+    let lastKey = null, tard = 0, der = null;
+    const moi = (pid) => pid === g.me;
+    // Mon côté est toujours à gauche ; un spectateur voit les deux capitaines dans leur ordre.
+    const ordre = (v) => (v.me === 1 ? [1, 0] : [0, 1]);
+    function dit(v, k) {
+      const pid = v.duo[k], l = v.last && v.last.by === k ? v.last.res : '';
+      if (v.phase === 'place') return v.ready[k] ? 'Flotte prête !' : moi(pid) ? 'Place ta flotte' : 'Place sa flotte…';
+      if (v.phase === 'over') return k === v.winner ? 'Gagné !' : g.ici && !moi(pid) ? 'Plus un bateau !' : `${moi(pid) ? 'Tu prends' : 'Prend'} ${sip(2)}`;
+      if (k !== v.turn) return l === 'miss' ? 'À l\'eau !' : '';
+      const debut = l === 'sunk' ? 'Coulé ! ' : l === 'hit' ? 'Touché ! ' : '';
+      return debut + (moi(pid) ? (debut ? 'Tire encore' : 'À toi de tirer !') : debut ? 'Rejoue' : 'Vise…');
+    }
+    function capitaines(r, v) {
+      const o = ordre(v), over = v.phase === 'over', suite = over && (g.isHost || v.me >= 0);
+      o.forEach((k, cote) => {
+        const pid = v.duo[k], p = playerOf(r, pid), gagne = over && k === v.winner;
+        D.maj(cote, { p: p && p.pid ? p : { pid, name: g.nameOf(pid), on: false }, cle: pid, nom: nom(g, pid), points: (p && p.score) || 0, signe: '', actif: gagne || (v.phase === 'play' && k === v.turn) || (v.phase === 'place' && !v.ready[k]), etat: !over ? '' : gagne ? 'ok' : 'non', dit: dit(v, k) });
+        F[cote].maj(v.shotsOn[k]);
+      });
+      const attente = v.queue.map((q) => playerOf(r, q)).filter(Boolean), boutons = suite || (v.phase === 'place' && v.me >= 0 && !v.ready[v.me]);
+      D.file(boutons ? [] : attente, (q) => nom(g, q));
+      D.bas.hidden = boutons || !attente.length; D.el.dataset.file = D.bas.hidden ? '0' : '1'; D.dock.hidden = !boutons;
+      remplir(D.dock, boutons ? `${v.gid}:${v.n}:${v.phase}` : '', () => (!boutons ? null : suite
+        ? h('button', { class: 'btn btn-primary btn-big', onclick: () => g.send({ type: 'again' }) }, attente.some((p) => p.on) ? 'Au suivant !' : 'Revanche')
+        : [h('button', { class: 'btn', onclick: () => { g.send({ type: 'shuffle' }); sfx.clack(); } }, '🔀 Mélanger'), h('button', { class: 'btn btn-primary btn-big', onclick: () => { sfx.pop(); g.send({ type: 'ready' }); } }, 'Prêt !')]));
+    }
+    function reagir(v) {
+      const o = ordre(v), l = v.last, tireur = D.perso(o.indexOf(l.by)), cible = D.perso(o.indexOf(1 - l.by));
+      bruitTir(l.res, v.me >= 0 && l.by !== v.me);
+      if (v.phase === 'over') { v.me === v.winner ? sfx.fanfare() : sfx.end(); return; } // les personnages suivent déjà la fin
+      if (l.res === 'sunk') { if (tireur) tireur.sauter(); if (cible) cible.triste(); }
+      if (v.me === v.turn && l.by !== v.me) buzz(20);
+    }
     return {
       update(r, v) {
-        const key = `${v.gid}:${v.n}:${v.phase}:${v.turn}:${JSON.stringify(v.last)}:${v.ready.join()}`;
-        if (key === lastKey) return;
-        const N = (k) => g.nameOf(v.duo[k]);
-        const sc = (k) => (playerOf(r, v.duo[k]) || {}).score || 0;
-        const fresh = v.last && lastKey ? { i: v.last.i, res: v.last.res } : null;
-        const hitOn = v.last ? 1 - v.last.by : -1;
-        if (v.phase === 'place') {
-          say.set(`🚢 ${N(0)} contre ${N(1)}`);
-          setText(sub, `Les capitaines placent leur flotte… ${v.ready.map((x, k) => (x ? '✅ ' : '⏳ ') + N(k)).join(' · ')}`);
-          seas.replaceChildren();
-        } else {
-          if (v.phase === 'over') say.set(`🏆 ${N(v.winner)} a coulé toute la flotte !`);
-          else say.set(`🎯 ${N(v.turn)} tire…`);
-          setText(sub, v.phase === 'over' ? `${N(1 - v.winner)} prend ${sip(2)} !`
-            : v.last ? `${N(v.last.by)} : ${v.last.res === 'miss' ? 'à l\'eau 🌊' : v.last.res === 'hit' ? 'touché 🔥 (rejoue)' : `coulé 💥 (bateau de ${v.last.len})`}` : 'Touché = on rejoue');
-          // Mer de chaque capitaine : les tirs qu'il a reçus.
-          seas.replaceChildren(...[0, 1].map((k) => h('div', { class: 'tv-sea' + (v.phase === 'play' && v.turn === 1 - k ? ' aimed' : '') },
-            h('b', null, `🚢 ${N(k)} · ${sc(k)} 🏆`),
-            bnGrid(v.shotsOn[k], { ships: v.fleets ? v.fleets[k] : null, fx: hitOn === k ? fresh : null }))));
-        }
-        setText(queue, v.queue.length ? `⏳ Prochains capitaines : ${v.queue.map((p) => g.nameOf(p)).join(', ')}` : '');
-        if (fresh) { v.last.res === 'miss' ? sfx.splash() : sfx.boom(); }
-        if (v.phase === 'over' && !/:over:/.test(lastKey || '')) sfx.fanfare();
+        if (!tele && !g.ici) jn.dataset.m = modeDe(r);
+        const o = ordre(v), ici = v.me >= 0, bataille = `${v.gid}:${v.n}`, place = v.phase === 'place';
+        const key = `${bataille}:${v.phase}:${v.turn}:${JSON.stringify(v.last)}`, neuf = key !== lastKey && lastKey !== null;
+        D.el.dataset.vue = ici ? 'mienne' : 'deux'; D.el.dataset.phase = v.phase;
+        const couleur = (k) => couleurPerso(((playerOf(r, v.duo[k]) || {}).perso || {}).couleur);
+        const monTour = v.phase === 'play' && v.me === v.turn;
+        let vole = false;
+        o.forEach((k, c) => {
+          const mienne = ici && k === v.me, tirs = v.shotsOn[k], flotte = v.fleets ? v.fleets[k] : mienne ? v.myFleet : null;
+          M[c].titre(tele ? '' : mienne ? (place && !v.ready[k] ? 'Glisse tes bateaux, touche-les pour les tourner' : 'Ta flotte') : ici ? (g.ici ? 'Tire ici' : `Chez ${g.nameOf(v.duo[k])}`) : `La mer ${de(g.nameOf(v.duo[k]))}`);
+          if (place && mienne) M[c].placer({ cle: bataille, bateaux: flotte, couleur: couleur(k), surPlace: v.ready[k] ? null : (n, l, col, debout) => g.send({ type: 'bouge', k: n, r: l, c: col, debout }) });
+          else vole = M[c].maj({ cle: bataille, tirs, bateaux: flotte, couleur: couleur(k), vise: v.phase === 'play' && v.turn !== k, dernier: v.last && v.last.by !== k ? v.last.i : -1, surTir: monTour && !mienne ? (i) => g.send({ type: 'fire', i }) : null }) || vole;
+        });
+        clearTimeout(tard); if (der) { const f = der; der = null; f(); } // deux tirs très rapprochés : le premier finit tout de suite
+        const suite = () => { der = null; capitaines(r, v); if (neuf && v.last) reagir(v); };
+        if (neuf && vole) { der = suite; tard = setTimeout(suite, CHUTE); } else suite();
         lastKey = key;
       },
-      destroy() {},
-    };
-  },
-  mount(root, g) {
-    const main = h('div', { class: 'col' });
-    root.append(main);
-    let lastKey = null;
-    return {
-      update(r, v) {
-        const k = v.me;
-        const key = `${v.gid}:${v.n}:${v.phase}:${v.turn}:${JSON.stringify(v.last)}`;
-        const parts = [h('p', { class: 'center' }, h('b', null, `🚢 ${nom(g, v.duo[0])} (${(playerOf(r, v.duo[0]) || {}).score || 0})`), '  contre  ', h('b', null, `${nom(g, v.duo[1])} (${(playerOf(r, v.duo[1]) || {}).score || 0})`))];
-        if (v.phase === 'place') {
-          if (k >= 0) {
-            parts.push(h('h2', { class: 'center' }, v.ready[k] ? '✅ Prêt ! On attend l\'autre…' : 'Ta flotte'), bnGrid({}, { ships: v.myFleet }),
-              !v.ready[k] ? h('div', { class: 'row' }, h('button', { class: 'btn btn-soft grow', onclick: () => g.send({ type: 'shuffle' }) }, '🔀 Remélanger'), h('button', { class: 'btn btn-primary grow', onclick: () => { g.send({ type: 'ready' }); sfx.pop(); } }, '✅ Prêt')) : null);
-          } else parts.push(h('p', { class: 'center muted' }, 'Les deux capitaines placent leur flotte…'));
-        } else {
-          const opp = k >= 0 ? 1 - k : 1;
-          const myTurn = v.phase === 'play' && k === v.turn;
-          let status;
-          if (v.phase === 'over') status = v.duo[v.winner] === g.me && !g.hotseat ? '🏆 Tu as coulé toute la flotte !' : `🏆 ${g.nameOf(v.duo[v.winner])} a coulé toute la flotte !`;
-          else status = myTurn ? '🎯 À toi de tirer !' : `⏳ ${nom(g, v.duo[v.turn])} tire…`;
-          const lastTxt = v.last ? `${nom(g, v.duo[v.last.by])} : ${v.last.res === 'miss' ? 'à l\'eau 🌊' : v.last.res === 'hit' ? 'touché 🔥 (rejoue)' : `coulé 💥 (bateau de ${v.last.len})`}` : '';
-          // Le dernier tir est animé une seule fois (gerbe d'eau ou explosion) sur la grille qui l'a reçu.
-          const fresh = key !== lastKey && v.last && lastKey ? { i: v.last.i, res: v.last.res } : null;
-          const hitOn = v.last ? 1 - v.last.by : -1, mine = k >= 0 ? k : 0;
-          parts.push(h('h2', { class: 'center' }, status), h('p', { class: 'center muted small' }, lastTxt),
-            h('p', { class: 'center small' }, k >= 0 ? 'Chez l\'adversaire' : `🚢 ${g.nameOf(v.duo[1])}`),
-            bnGrid(v.shotsOn[opp], { ships: v.fleets ? v.fleets[opp] : null, onFire: myTurn ? (i) => { g.send({ type: 'fire', i }); } : null, fx: hitOn === opp ? fresh : null }));
-          // Écran large : la grille où l'on tire à gauche, sa flotte (et la suite) à droite.
-          const cotes = [h('p', { class: 'center small' }, k >= 0 ? 'Ta flotte' : `🚢 ${g.nameOf(v.duo[0])}`),
-            bnGrid(v.shotsOn[mine], { ships: k >= 0 ? v.myFleet : (v.fleets ? v.fleets[0] : null), small: true, fx: hitOn === mine ? fresh : null })];
-          if (v.phase === 'over') {
-            cotes.push(h('p', { class: 'center' }, v.duo[1 - v.winner] === g.me ? `Tu prends ${sip(2)} !` : `${g.nameOf(v.duo[1 - v.winner])} prend ${sip(2)} !`),
-              (g.isHost || k >= 0) ? actBtn(g, v.queue.length ? '🔁 Au suivant !' : '🔁 Revanche', 'again', 'btn-primary btn-big') : null);
-          }
-          if (v.queue.length) cotes.push(h('p', { class: 'center muted small' }, `⏳ Prochains capitaines : ${v.queue.map((p) => nom(g, p)).join(', ')}`));
-          parts.splice(0, parts.length, cote(parts.slice(), cotes.filter(Boolean), { centre: true }).el);
-        }
-        if (v.queue.length && v.phase === 'place') parts.push(h('p', { class: 'center muted small' }, `⏳ Prochains capitaines : ${v.queue.map((p) => nom(g, p)).join(', ')}`));
-        if (key !== lastKey && v.last && lastKey) { v.last.res === 'miss' ? sfx.splash() : v.last.res === 'hit' ? (sfx.boom(), buzz(60)) : (sfx.boom(), buzz([100, 50, 200])); }
-        if (key !== lastKey && v.phase === 'over') { v.duo[v.winner] === g.me ? sfx.fanfare() : sfx.end(); }
-        lastKey = key;
-        main.replaceChildren(...parts);
-      },
-      destroy() {},
+      destroy() { clearTimeout(tard); D.destroy(); M.forEach((m) => m.destroy()); },
     };
   },
 };
+/** Le prochain capitaine : le premier de la file qui est là. */
+function bnSuivant(room, s) {
+  const i = s.queue.findIndex((p) => isOn(room, p));
+  return i < 0 ? null : s.queue.splice(i, 1)[0];
+}
 function bnNew(s) { s.n++; s.fleets = [randomFleet(), randomFleet()]; s.shots = [{}, {}]; s.ready = [false, false]; s.turn = s.first; s.phase = 'place'; s.last = null; s.winner = null; }
 
 // =====================================================================

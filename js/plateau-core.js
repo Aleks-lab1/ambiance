@@ -37,6 +37,30 @@ export function randomFleet() {
   return [];
 }
 
+/** Les cases d'un bateau de `len` posé en ligne r, colonne c (`debout` : vers le bas), ou null s'il sort de la grille. */
+function casesDe(len, r, c, debout) {
+  if (![r, c].every(Number.isInteger) || r < 0 || c < 0 || r + (debout ? len : 1) > BN || c + (debout ? 1 : len) > BN) return null;
+  return Array.from({ length: len }, (_, i) => (debout ? (r + i) * BN + c : r * BN + c + i));
+}
+/** Déplace ou tourne le bateau k : la nouvelle flotte, ou null si ça sort ou si ça touche un autre bateau. */
+export function deplacerBateau(flotte, k, r, c, debout) {
+  const s = flotte[k], cells = s && casesDe(s.len, r, c, !!debout);
+  if (!cells) return null;
+  const pris = (i) => flotte.some((x, j) => j !== k && x.cells.some((q) => Math.abs(Math.floor(q / BN) - Math.floor(i / BN)) <= 1 && Math.abs((q % BN) - (i % BN)) <= 1));
+  return cells.some(pris) ? null : flotte.map((x, j) => (j === k ? { len: s.len, cells } : x));
+}
+/** Les bateaux déjà coulés, d'après les tirs seulement : leurs cases (les bateaux ne se touchent jamais). */
+export function bateauxCoules(shots) {
+  const vus = new Set(), out = [];
+  for (let i = 0; i < BN * BN; i++) {
+    if (shots[i] !== 'sunk' || vus.has(i)) continue;
+    const pas = i % BN < BN - 1 && shots[i + 1] === 'sunk' ? 1 : BN, cells = [];
+    for (let q = i; q < BN * BN && shots[q] === 'sunk' && (pas === BN || Math.floor(q / BN) === Math.floor(i / BN)); q += pas) { cells.push(q); vus.add(q); }
+    out.push(cells);
+  }
+  return out;
+}
+
 /** Tire sur la case i. shots = { i: 'miss' | 'hit' | 'sunk' }. Renvoie { res, sunk, all }. */
 export function fire(ships, shots, i) {
   const ship = ships.find((s) => s.cells.includes(i));

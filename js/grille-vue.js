@@ -191,6 +191,9 @@ export function duel() {
       remplir(bas, joueurs.map((p) => p.pid + nom(p.pid)).join(), () => (joueurs.length ? [h('small', null, 'Ensuite'), ...joueurs.map((p) => h('span', { class: 'mo-suiv' }, attente.fig(p), h('b', null, nom(p.pid))))] : null));
     },
     bas,
+    perso: (k) => (cotes[k].figs ? cotes[k].figs.perso(cotes[k].cle) : null),
+    /** Un élément du jeu sous le nom d'un joueur (Bataille navale : ce qui reste de sa flotte). */
+    sousNom(k, e) { cotes[k].nom.after(e); },
     destroy() { cotes.forEach((c) => { clearTimeout(c.retour); if (c.figs) c.figs.destroy(); }); attente.destroy(); },
   };
 }

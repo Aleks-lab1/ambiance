@@ -53,6 +53,7 @@ et sort avec le code 1 en cas d'échec.
 | `online/cartes.test.cjs` | Et si, Cap ou pas cap, Action ou vérité, Le Roi, Plus ou moins, Le Bus. |
 | `online/bouteille-roue.test.cjs` | La Bouteille et La roue des gages : règles d'affichage, 320 px, télé, un seul téléphone. |
 | `online/wordle-morpion.test.cjs` | Wordle et Morpion & Puissance 4 : la course, la grille, le duel, 320 px, télé, un seul téléphone. |
+| `online/bataille-perudo.test.cjs` | Bataille navale et Perudo : bateaux placés au doigt, tirs, épaves, annonces, gobelet, dés comptés, télé, contre le téléphone |
 | `online/yams-memory.test.cjs` | Yam's et Memory : tablée, paires qui s'envolent, dés, feuille, télé, un seul téléphone |
 | `online/hasard.test.cjs` | La Bouteille, La roue des gages, Qui commence ?, Boîte à outils. |
 | `online/oral.test.cjs` | Sur le front, Ni oui ni non, Histoire folle, Le Pendu, La Séquence, Le Chapeau (4 joueurs). |

@@ -12,7 +12,8 @@ const relancer = (e, cls) => { e.classList.remove(cls); void e.offsetWidth; e.cl
 
 /**
  * Autour de la table : la tête de chaque joueur, son nom, son score ; celui dont c'est le tour est mis en avant.
- * maj([{ p, nom, points, actif, vu, pile }], surTouche | null) : `pile` = les paires gagnées (Memory), `vu` = sa feuille est montrée (Yam's).
+ * maj([{ p, nom, points, actif, vu, pile }], surTouche | null) : `pile` = les paires gagnées (Memory), `vu` = sa feuille est montrée (Yam's),
+ * `des` = le nombre de dés qui lui restent, à la place du score (Perudo).
  */
 export function tablee() {
   const figs = figures({ tete: true }), vus = new Map();
@@ -37,7 +38,9 @@ export function tablee() {
           vus.set(pid, c); el.append(c.el);
         } else figs.fig(x.p);
         dire(c.nom, x.nom);
-        if (c.n !== x.points) { c.pts.textContent = String(x.points); if (c.n !== null && x.points > c.n) relancer(c.pts, 'monte'); c.n = x.points; }
+        if (x.points !== undefined && c.n !== x.points) { c.pts.textContent = String(x.points); if (c.n !== null && x.points > c.n) relancer(c.pts, 'monte'); c.n = x.points; }
+        if (x.des !== undefined && c.des !== x.des) { c.des = x.des; c.pts.className = 'pt-pts pt-des'; c.pts.setAttribute('aria-label', `${x.des} dés`); c.pts.replaceChildren(...(x.des ? Array.from({ length: x.des }, () => h('i')) : ['0 dé'])); }
+        c.el.classList.toggle('sorti', x.des === 0);
         c.pile.hidden = x.pile === undefined;
         if (x.pile !== undefined && c.haut !== x.points + x.pile) { c.haut = x.points + x.pile; c.pile.dataset.n = Math.min(3, x.points); c.pile.textContent = x.pile; }
         c.el.classList.toggle('actif', !!x.actif);

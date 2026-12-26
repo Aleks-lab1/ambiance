@@ -1,6 +1,6 @@
 // Logique de Bataille navale, Memory et Yam's (js/plateau-core.js), sans navigateur.
 import { createRequire } from 'node:module';
-import { BN, SHIPS, randomFleet, fire, aiShot, memDeck, yamsScore, yamsTotals } from '../../js/plateau-core.js';
+import { BN, SHIPS, randomFleet, deplacerBateau, bateauxCoules, fire, aiShot, memDeck, yamsScore, yamsTotals } from '../../js/plateau-core.js';
 const { check, done } = createRequire(import.meta.url)('../lib/check.cjs');
 
 let okFleets = true;
@@ -18,6 +18,11 @@ check(fire(ships, shots, 10).res === 'miss', 'tir dans l\'eau');
 check(fire(ships, shots, 0).res === 'hit', 'touché');
 const r = fire(ships, shots, 1);
 check(r.res === 'sunk' && r.sunk === 2 && r.all, 'coulé + flotte détruite', r);
+check(bateauxCoules(shots).map((c) => c.join()).join(' ') === '0,1', 'épave retrouvée d\'après les tirs', bateauxCoules(shots));
+check(bateauxCoules({ 7: 'sunk', 8: 'sunk', 16: 'sunk', 15: 'sunk' }).map((c) => c.join()).join(' ') === '7,15 8,16', 'épaves : rien ne passe d\'un bord à l\'autre');
+const fl = [{ len: 2, cells: [0, 1] }, { len: 3, cells: [16, 17, 18] }];
+check(deplacerBateau(fl, 0, 0, 6, true)[0].cells.join() === '6,14' && fl[0].cells.join() === '0,1', 'bateau déplacé et tourné, l\'ancienne flotte ne change pas');
+check(!deplacerBateau(fl, 0, 1, 0, false) && !deplacerBateau(fl, 0, 0, 7, false) && !deplacerBateau(fl, 0, 7, 7, true) && !deplacerBateau(fl, 5, 0, 0, false) && !deplacerBateau(fl, 0, 0.5, 0, false), 'placement refusé : collé à un autre, hors de la grille, bateau inconnu');
 const s2 = { 9: 'hit' };
 check([1, 8, 10, 17].includes(aiShot(s2)), 'le téléphone vise autour d\'une touche');
 const deck = memDeck(8);
