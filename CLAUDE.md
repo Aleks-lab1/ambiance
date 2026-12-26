@@ -47,6 +47,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/cartes-vue.js` | Le Roi, Plus ou moins, Le Bus : les tables de jeu, les phrases, les boutons : voir « Dans la partie » |
 | `js/tourne-vue.js` | La Bouteille et La roue des gages : tapis, bouteille, roue, carte du résultat : voir « Dans la partie » |
 | `js/grille-vue.js` | Wordle et Morpion & Puissance 4 : grille, touches, course des autres, duel : voir « Dans la partie » |
+| `js/plateau-vue.js` | Yam's et Memory : la tablée, le tapis de cartes, la piste de dés, la feuille : voir « Dans la partie » |
 | `js/lettres-vue.js` | Le Pendu et Petit bac : la feuille de cahier, les touches, la feuille à remplir, la correction : voir « Dans la partie » |
 | `js/equipes-vue.js`, `js/turn.js` | Jeux par équipes (Taboo, Mime express, Time's Up!) : morceaux partagés, et tours sur un seul téléphone : voir « Dans la partie » |
 | `js/podium.js` | **Podium de fin de partie** (spectacle, confettis, sons de fête) : voir « Podium et fête de fin de partie » |
@@ -238,7 +239,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   bouton en vue ; ordinateur).
 
 ## Dans la partie : les jeux refaits au style de l'accueil (23 décembre 2026)
-- Étape 2, **jeu par jeu** (l'utilisateur choisit lesquels). Faits : **Quiz et Undercover**, puis **Loup-garou et Bon Mot**, puis **Pictionary et Téléphone dessiné**, puis **Time's Up! et Taboo** (ses réponses ; Mime express a suivi, même code), puis **les 5 jeux de vote** (Tu préfères, Je n'ai jamais, C'est un 10 mais…, Qui de nous…, Opinions impopulaires), puis **Et si, Cap ou pas cap et Action ou vérité**, puis **Le Roi, Le Bus et Plus ou moins**, puis **Petit bac et Le Pendu**, puis **La Bouteille et La roue des gages**, puis **Wordle et Morpion & Puissance 4** ; les 5 autres jeux de
+- Étape 2, **jeu par jeu** (l'utilisateur choisit lesquels). Faits : **Quiz et Undercover**, puis **Loup-garou et Bon Mot**, puis **Pictionary et Téléphone dessiné**, puis **Time's Up! et Taboo** (ses réponses ; Mime express a suivi, même code), puis **les 5 jeux de vote** (Tu préfères, Je n'ai jamais, C'est un 10 mais…, Qui de nous…, Opinions impopulaires), puis **Et si, Cap ou pas cap et Action ou vérité**, puis **Le Roi, Le Bus et Plus ou moins**, puis **Petit bac et Le Pendu**, puis **La Bouteille et La roue des gages**, puis **Wordle et Morpion & Puissance 4**, puis **Yam's et Memory** ; les 5 autres jeux de
   rapidité ont suivi le Quiz (même code), et **Quiz Royal**. Les autres sont encore sur le fond du thème.
 - **`js/partie.js`** : `monde(mode, ...enfants)` = `.jn[data-m]` (corail `ici`, menthe `online`, jaune `tv` ; `modeDe(room)`, à remettre dans `update`),
   `figures({ tete })` (un personnage gardé par joueur), `rangTetes()` (qui a répondu), `enveloppe()` (mot secret : **le mot n'est dans la page que pendant
@@ -307,6 +308,13 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   - **Morpion & Puissance 4** : `duel()` = les deux joueurs face à face (personnage, signe, points, ce qui se passe), le plateau de `js/morpion-vue.js` entre eux, ceux qui attendent (`file`) ; écran
     couché et télé : un joueur de chaque côté. La télé monte le même écran (`mount(root, g, true)`). Le fond des trous du Puissance 4 est clair (un jeton jaune se perdait sur le jaune de la télé).
   - Test : `online/wordle-morpion.test.cjs`. **Piège** : dans `mp.cjs`, le clavier de l'ordinateur tape chez tous les joueurs à la fois : toucher les touches de l'écran.
+- **Yam's, Memory** (`js/plateau-vue.js` : morceaux partagés ; `js/online/plateau.js` ; un seul téléphone : `hotseat` de `js/games/plateau.js`, le même module, `g.ici` = corail) : `tablee()` =
+  têtes, noms, points, celui qui joue mis en avant ; `ecranPlateau()` ; `sansScore` (la tablée ou la feuille remplacent le classement de la télé).
+  - **Memory** : `memBoard` ; une paire trouvée reste visible puis **s'envole vers la pile de celui qui l'a gagnée** (`.mc-vol`, `ARRIVEE`), sa place reste vide (`.parti`) ; les points montent à l'arrivée ; podium après la
+    dernière paire. Le joueur qui part pendant son tour : `onLeave` passe au suivant (avant, la partie restait bloquée). Vue : `order`, `dernier`.
+  - **Yam's** : `pisteDes()` (dés gardés, un dé gardé descend ; posés avant le 1er lancer : les toucher lance ; belle combinaison tamponnée), `feuilleYams()` = **une seule feuille à la fois**, celle de celui qui joue, ou celle
+    qu'on choisit en touchant une tête (jusqu'au tour suivant) ; chaque case libre montre ce qu'elle rapporte. `tableYams()` = toutes les feuilles (télé, fin).
+  - Test : `online/yams-memory.test.cjs`. `online/plateau.test.cjs` a ses 3 écrans côte à côte dans une page large : y toucher par `dispatchEvent('click')`.
 - Tests : `online/partie.test.cjs` ; `tests/lib/lisible.cjs` (`defauts` : contraste et débordement, partagé avec `avant-partie`).
 
 ## Salon en ligne : le chef lance, les autres votent
@@ -1246,7 +1254,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   (requêtes `@container` sur `.tools`). `validLog` / `cleanLog` (journal reçu d'un joueur : vérifié, champs inconnus retirés),
   `replayInto(planche, journal)` (le dessin se retrace trait par trait, `{ done, finish, stop }`), `logToCanvas(journal)`.
 - **Cartes** : `flip3(face, dos)` / `revealCard(carte, classes)` (`js/games/paquet.js`) : la carte tirée arrive face cachée et se retourne en 3D.
-  Memory : `memBoard` (`js/online/plateau.js`), cartes 3D gardées d'une mise à jour à l'autre.
+  Memory : `memBoard` (`js/plateau-vue.js`), cartes 3D gardées d'une mise à jour à l'autre.
 - **Dés** : `tumble(dé)` (`js/common.js`, dé créé par `dieFace`) : il tourne, ses faces défilent, il retombe sur sa valeur.
 - **Roue, bouteille** : `spinTicks(élément, nbCases, { pointer, ms, onTick })` : un tic à chaque case qui passe vraiment (angle lu à chaque image).
 - **Bataille navale** : `bnGrid(..., { fx: { i, res } })` anime le dernier tir (gerbe d'eau, explosion, bateau coulé).
@@ -2142,7 +2150,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   `seul(true)` = une colonne (fin de partie, étape sans « à côté »). `patch` = `patchChildren` des deux colonnes : un
   champ de saisie doit **rester dans la même colonne** d'un `update` à l'autre (sinon il est déplacé : focus perdu).
   Fait : jeux de rapidité (`race.js` : question à gauche, révélation à droite, `revealSlot`), Bouteille, Roue,
-  Yam's, Bataille navale, Je dessine, Dans sa tête, Dans l'ordre, Loup-garou écrit (`loupmuet.js` : vote, visions,
+  Bataille navale, Je dessine, Dans sa tête, Dans l'ordre, Loup-garou écrit (`loupmuet.js` : vote, visions,
   joueurs à droite), Mots
   interdits écrit (le mot à gauche, indices et saisie à droite), Undercover (`imposteur.js`, `cut` selon l'étape), Deux
   vérités, Qui suis-je, Le Roi. Téléphone dessiné : `.tel-draw` en grille (planche à gauche). Petit bac : `.pb-cats` /
@@ -2151,7 +2159,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - **Plateaux limités en hauteur** : `--vh` (`style.css` : `100vh`, `100dvh` si possible) dans la largeur des plateaux
   (`.wheel-wrap`, `.bt-ring`, `.ttt`, `.c4`, `.bn-grid`, `.playing-card`, `.mm-row`, `.mem-grid`,
   `.seq-wrap`, planche de dessin) : `min(largeur d'avant, max(minimum, calc(var(--vh) - place des textes)))`. Écran bas
-  (`max-height: 760px`) : écarts, cartes, podium et tableau du Yam's plus serrés. Scores en grille (`.scoreboard` :
+  (`max-height: 760px`) : écarts, cartes et podium plus serrés. Scores en grille (`.scoreboard` :
   plusieurs par ligne). Téléphone (hors deux colonnes) : après la réponse, seules la bonne réponse et la sienne restent
   (`.quiz-opts.fini`).
 - **Réglages d'un jeu** : voir « Avant la partie et fenêtres ».
