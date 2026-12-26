@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '512cbacded';
+const VERSION = '78fde652ca';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-f2cc29c597';
@@ -9,7 +9,7 @@ const LIB_CACHE = 'ambiance-3d-6f15fc42f9';
 const GRAND_CACHE = 'ambiance-grand-87ecccb784';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
-  "./": "8963d45f314d0017",
+  "./": "218875c21b43864a",
   "./css/jeux.css": "3e8b6615ef5ef17c",
   "./css/radeau.css": "f2fc859821507783",
   "./css/style.css": "4c5896ff1c63b499",
@@ -22,7 +22,7 @@ const ASSETS = {
   "./icons/icon-512.png": "b13b40e086258d9f",
   "./icons/icon-maskable-512.png": "087a4a21649112ad",
   "./icons/icon.svg": "cc8e85ccc698f341",
-  "./index.html": "8963d45f314d0017",
+  "./index.html": "218875c21b43864a",
   "./js/accueil-scenes.js": "5781156f75cdecd9",
   "./js/accueil.js": "6222f2fbb95a2c5c",
   "./js/app.js": "d8487f0562e09d34",

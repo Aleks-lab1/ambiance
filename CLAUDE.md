@@ -22,6 +22,10 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   script en tête d'`index.html` retélécharge une fois les fichiers (page ou cache périmés), puis écrit en grand le navigateur, la date de la
   page et l'erreur. Demander une photo de cet écran avant de chercher. S'il n'apparaît pas au bout de 20 s, la télé montre une ancienne
   page gardée en mémoire : ouvrir `ambiance.cheff.ch/?2`. Ce script est écrit en vieux JavaScript (`var`, pas de `=>`) : le garder ainsi.
+- **`tele.html`** (`ambiance.cheff.ch/tele`, hors appli et hors service worker) : page de test des télés, fond vert. Elle compare chaque fichier reçu
+  à son empreinte de `sw.js` (copies périmées), les retélécharge, démarre l'appli dans un cadre et écrit les erreurs ; le compteur qui s'arrête =
+  page figée. Indice du 26 décembre : la photo de la télé montrait un **fond uni** (`body::before` sans `inset`, donc une version d'avant `cd1f858`)
+  alors que le site servait la bonne version (vérifié avec un navigateur extérieur). Pourquoi la télé garde l'ancienne : pas encore connu.
 
 ## Organisation
 | Dossier | Rôle |

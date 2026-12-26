@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Test télé — Ambiance</title>
+<style>
+body { margin: 0; padding: 30px 60px; background: #0b5d3b; color: #fff; font: 700 24px/1.4 Arial, sans-serif; }
+h1 { font-size: 44px; margin: 0 0 8px; }
+#suite { font-size: 28px; margin: 0 0 16px; }
+#lignes div { background: rgba(0, 0, 0, .3); padding: 6px 14px; margin-bottom: 6px; word-break: break-word; }
+#lignes .non { background: #a3161f; }
+a { display: inline-block; margin-top: 14px; padding: 14px 28px; border-radius: 12px; background: #ffc933; color: #26114f; text-decoration: none; }
+iframe { position: fixed; right: 20px; bottom: 20px; width: 480px; height: 270px; border: 3px solid #fff; background: #000; }
+</style>
+</head>
+<body>
+<!-- Page de test pour les télés (ambiance.cheff.ch/tele) : elle dit si l'appareil a les bons fichiers, puis démarre l'appli dans un
+     petit cadre et écrit ce qui bloque. Fond vert et texte sans script : on voit tout de suite que la page est neuve. Tout est écrit
+     en très vieux JavaScript, exprès. -->
+<h1>Test télé n° 1</h1>
+<p id="suite">Les scripts ne marchent pas ici : prends cet écran en photo.</p>
+<div id="lignes"></div>
+<script>
+(function () {
+  var suite = document.getElementById('suite'), lignes = document.getElementById('lignes'), t0 = new Date().getTime(), etape = 'départ', fini = false, cadre = null;
+  function dire(t, non) { var d = document.createElement('div'); if (non) d.className = 'non'; d.appendChild(document.createTextNode(t)); lignes.appendChild(d); return d; }
+  function ecrire(el, t) { el.innerHTML = ''; el.appendChild(document.createTextNode(t)); }
+  function secondes() { return Math.round((new Date().getTime() - t0) / 1000); }
+  // Le compteur s'arrête = la page est figée, et l'étape affichée dit pendant quoi.
+  setInterval(function () { if (!fini) ecrire(suite, 'Test en cours, attends… ' + secondes() + ' s · ' + etape); }, 500);
+  function terminer(ok) {
+    if (fini) return;
+    fini = true;
+    ecrire(suite, ok ? 'Tout marche. Ouverture d\'Ambiance dans 10 secondes…' : 'Test fini : prends cet écran en photo.');
+    var a = document.createElement('a');
+    a.href = './?t=' + new Date().getTime();
+    a.appendChild(document.createTextNode('Ouvrir Ambiance'));
+    document.body.appendChild(a);
+    if (ok) setTimeout(function () { location.href = a.href; }, 10000);
+  }
+  window.onerror = function (m, u, l) { dire('Erreur du test : ' + m + ' (ligne ' + l + ')', true); terminer(false); };
+
+  var d = new Date();
+  dire(navigator.userAgent);
+  dire('Écran ' + window.innerWidth + ' × ' + window.innerHeight + ' · heure de la télé : ' + d.toLocaleString());
+  dire('Modules : ' + ('noModule' in document.createElement('script') ? 'oui' : 'NON') + ' · fetch : ' + (window.fetch ? 'oui' : 'NON') + ' · service worker : ' + (navigator.serviceWorker ? (navigator.serviceWorker.controller ? 'actif' : 'oui') : 'non'));
+  if (!window.fetch || !window.Promise) { terminer(false); return; }
+
+  function hex(b) { var a = new Uint8Array(b), s = ''; for (var i = 0; i < a.length; i++) s += (a[i] + 256).toString(16).slice(1); return s.slice(0, 16); }
+  // Une demande qui ne répond pas en 20 s compte comme ratée (une télé peut laisser une demande en suspens pour toujours).
+  function prendre(u, mode) {
+    return new Promise(function (ok, non) {
+      setTimeout(function () { non(new Error('pas de réponse')); }, 20000);
+      fetch(u, { cache: mode }).then(function (r) { if (!r.ok) throw new Error('erreur ' + r.status); return r.arrayBuffer(); }).then(ok, non);
+    });
+  }
+  function empreinte(b) { return window.crypto && crypto.subtle ? crypto.subtle.digest('SHA-256', b).then(hex) : Promise.resolve(''); }
+
+  etape = 'nettoyage';
+  function essai(p) { return new Promise(function (ok) { setTimeout(ok, 5000); p.then(ok, ok); }); }
+  var menage = [];
+  try { if (navigator.serviceWorker) menage.push(essai(navigator.serviceWorker.getRegistrations().then(function (l) { if (l.length) dire('Ancienne version installée : retirée (' + l.length + ')'); return Promise.all(l.map(function (x) { return x.unregister(); })); }))); } catch (e) { /* */ }
+  try { if (window.caches) menage.push(essai(caches.keys().then(function (l) { return Promise.all(l.map(function (k) { return caches.delete(k); })); }))); } catch (e) { /* */ }
+
+  Promise.all(menage).then(function () {
+    etape = 'liste des fichiers';
+    return prendre('sw.js?t=' + t0, 'reload');
+  }).then(function (b) {
+    var t = decodeURIComponent(escape(String.fromCharCode.apply(null, new Uint8Array(b).subarray(0, 40000)))), v = /VERSION = '(\w+)'/.exec(t), liste = [], m, re = /"\.\/((?:js|css|vendor)\/[^"]+|index\.html)": "(\w+)"/g;
+    while ((m = re.exec(t))) if (!/radeau\/|bots\//.test(m[1])) liste.push([m[1], m[2]]);
+    var etat = dire(''), vieux = [], rates = [], i = 0, faits = 0;
+    function maj() { ecrire(etat, 'Version ' + (v ? v[1] : '?') + ' · fichiers vérifiés : ' + faits + ' / ' + liste.length + ' · copies périmées : ' + vieux.length + ' · ratés : ' + rates.length); etape = 'fichiers ' + faits + ' / ' + liste.length; }
+    function suivant() {
+      if (i >= liste.length) return Promise.resolve();
+      var f = liste[i++];
+      return prendre(f[0], 'default').then(empreinte).then(function (h) {
+        if (h === f[1]) return;
+        if (h) vieux.push(f[0]);
+        return prendre(f[0], 'reload').then(empreinte).then(function (h2) { if (h2 && h2 !== f[1]) rates.push(f[0] + ' (toujours ancien)'); });
+      }).then(null, function (e) { rates.push(f[0] + ' (' + e.message + ')'); }).then(function () { faits++; maj(); return suivant(); });
+    }
+    var files = [];
+    for (var k = 0; k < 5; k++) files.push(suivant());
+    return Promise.all(files).then(function () {
+      if (vieux.length) dire('Périmés, remplacés : ' + vieux.slice(0, 5).join(', ') + (vieux.length > 5 ? '…' : ''), true);
+      if (rates.length) dire('Ratés : ' + rates.slice(0, 5).join(', '), true);
+    });
+  }).then(demarrer, function (e) { dire('Fichiers : ' + (e && e.message || e), true); demarrer(); });
+
+  function demarrer() {
+    etape = 'démarrage de l\'appli';
+    var debut = new Date().getTime(), vues = [];
+    // La page garde ses propres messages d'erreur : on ne lui laisse pas se recharger dans le cadre.
+    try { sessionStorage.setItem('ambiance:repare', '1'); } catch (e) { /* */ }
+    cadre = document.createElement('iframe');
+    cadre.src = './?t=' + debut;
+    document.body.appendChild(cadre);
+    var guet = setInterval(function () {
+      var w = cadre.contentWindow, doc = null, s = Math.round((new Date().getTime() - debut) / 1000);
+      try { doc = w.document; } catch (e) { /* */ }
+      if (w && doc && w.location.href !== 'about:blank' && !w.__suivi) {
+        w.__suivi = true;
+        w.addEventListener('error', function (e) { var c = e.target, x = c && c.tagName ? 'pas chargé : ' + (c.src || c.href) : e.message + ' (' + String(e.filename).split('/').pop() + ':' + e.lineno + ':' + e.colno + ')'; if (vues.length < 6 && vues.indexOf(x) < 0) { vues.push(x); dire(x, true); } }, true);
+        w.addEventListener('unhandledrejection', function (e) { var x = 'promesse : ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason); if (vues.length < 6 && vues.indexOf(x) < 0) { vues.push(x); dire(x.slice(0, 300), true); } });
+      }
+      var prete = doc && doc.querySelector('.nv');
+      if (prete && s >= 4 || s >= 30) {
+        clearInterval(guet);
+        try { sessionStorage.removeItem('ambiance:repare'); } catch (e) { /* */ }
+        if (prete) dire('Appli démarrée en moins de ' + s + ' s · styles adaptés : ' + (w.__vieux ? 'oui' : 'non') + ' · cartes : ' + doc.querySelectorAll('.nv-feuille').length);
+        else dire('L\'appli ne démarre pas. Attente : ' + (doc && doc.querySelector('.splash') ? doc.querySelector('.splash').textContent.slice(0, 500) : 'page absente'), true);
+        terminer(!!prete);
+      }
+    }, 100);
+  }
+})();
+</script>
+</body>
+</html>

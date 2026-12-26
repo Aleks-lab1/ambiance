@@ -54,6 +54,7 @@
       function reparer() {
         if (repare) return;
         repare = true;
+        setTimeout(function () { repare = false; montrer(); }, 25000); // une télé peut laisser une demande en suspens
         try { sessionStorage.setItem('ambiance:repare', '1'); } catch (e) { /* */ }
         // Les fichiers gardés ne sont oubliés que si le site répond.
         fetch('sw.js?r=' + Date.now(), { cache: 'reload' }).then(function (r) { if (!r.ok) throw new Error('sw ' + r.status); return r.text(); }).then(function (t) {
@@ -107,7 +108,7 @@
 </head>
 <body>
   <div id="app">
-    <div class="splash"><div class="logo-big">Ambiance</div></div>
+    <div class="splash"><div><div class="logo-big">Ambiance</div><div style="margin-top:10px;text-align:center">Chargement…</div></div></div>
   </div>
   <noscript>Ambiance a besoin de JavaScript pour fonctionner.</noscript>
   <script>
