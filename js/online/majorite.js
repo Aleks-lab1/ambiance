@@ -129,7 +129,9 @@ export default {
   tv(room, s) { return this.view(room, s, TV_PID); },
 
   tvMount(root, g) {
-    const hud = h('div', { class: 'mj-hud tv-mj-hud' });
+    // Une seule ligne en haut : numéro, titre, mode. Les pourcentages ne sont écrits qu'une fois, dans la barre.
+    const num = h('span', { class: 'mj-pill' });
+    const quoi = h('span', { class: 'mj-pill' });
     const sub = h('p', { class: 'mj-sub' });
     const choices = h('div', { class: 'mj-choices grand' });
     const bar = barreMajorite({ grand: true });
@@ -137,8 +139,10 @@ export default {
     const who = tvWho();
     const status = h('p', { class: 'tv-status' });
     const wrap = h('div', { class: 'mj-tv' },
-      hud,
-      h('div', { class: 'mj-head' }, h('h2', { class: 'mj-title' }, 'Tu préfères'), sub),
+      h('div', { class: 'mj-tv-haut' },
+        h('div', { class: 'mj-tv-tete' }, num, h('h2', { class: 'mj-title' }, 'Tu préfères'), quoi),
+        sub,
+      ),
       choices,
       bar.el,
       bas,
@@ -163,31 +167,28 @@ export default {
           bar.reset();
           sfx.swoosh();
         }
+        // « Ton propre avis » ne compte pas de points : pas de classement, toute la télé pour la question.
+        const tele = root.closest('.tv');
+        if (tele) tele.classList.toggle('sans-score', !isGuess);
         if (change) {
-          hud.replaceChildren(
-            h('span', { class: 'mj-pill' }, v.total ? `${v.n} / ${v.total}` : `Question ${v.n}`),
-            h('span', { class: 'mj-pill' }, isGuess ? '🎯 Deviner la majorité' : '💭 Ton propre avis'),
-          );
+          setText(num, v.total ? `${v.n} / ${v.total}` : `Question ${v.n}`);
+          setText(quoi, isGuess ? '🎯 Deviner la majorité' : '💭 Ton propre avis');
           setText(sub, isGuess ? 'Lequel la majorité a-t-elle choisi ?' : 'Votez selon votre propre avis sur vos téléphones !');
 
           clearFigs();
           figs = figures({ tete: true });
-          const pctA = fini ? v.q.pctA : null;
-          const pctB = fini ? 100 - pctA : null;
-          const majIdx = fini ? (pctA >= pctB ? 0 : 1) : -1;
+          const majIdx = fini ? (v.q.pctA >= 50 ? 0 : 1) : -1;
+          // Beaucoup de monde : seulement les têtes, sans les prénoms.
+          wrap.dataset.n = room.players.length > 6 ? 'plein' : '';
 
           const opts = [v.q.a, v.q.b].map((txt, i) => {
             const gens = fini ? campPlayers(room, v.votes, i, g.nameOf) : [];
-            const pct = i === 0 ? pctA : pctB;
             return h('div', {
               class: 'mj-opt ' + (i === 0 ? 'a' : 'b') + (fini ? (i === majIdx ? ' winner' : ' loser') : ''),
               style: { '--l': txt.length },
             },
               h('span', { class: 'mj-opt-txt' }, txt),
-              fini ? h('span', { class: 'mj-opt-meta' },
-                h('span', { class: 'mj-opt-pct' }, `${pct} %`),
-                i === majIdx ? h('span', { class: 'mj-opt-tag' }, 'Majorité') : null,
-              ) : null,
+              i === majIdx ? h('span', { class: 'mj-opt-tag' }, 'Majorité') : null,
               gens.length ? h('div', { class: 'mj-voters' },
                 gens.map((p) => h('span', { class: 'mj-voter' }, figs.fig(p), h('span', null, g.nameOf(p.pid)))),
               ) : null,
@@ -208,8 +209,8 @@ export default {
           const majPct = majIdx === 0 ? v.q.pctA : 100 - v.q.pctA;
           const winners = campPlayers(room, v.votes, majIdx, g.nameOf).map((p) => g.nameOf(p.pid));
           const title = isGuess
-            ? (winners.length ? `✅ ${winners.join(', ')} (+1 pt)` : '😅 Personne n\'a trouvé la majorité !')
-            : (winners.length ? `🙌 Dans la majorité (${majPct} %) : ${winners.join(', ')}` : `✨ Tout le monde est dans la minorité !`);
+            ? (winners.length ? `✅ ${winners.length > 4 ? winners.length + ' joueurs' : winners.join(', ')} (+1 pt)` : '😅 Personne n\'a trouvé la majorité !')
+            : (winners.length ? `🙌 Dans la majorité (${majPct} %) : ${winners.length > 4 ? winners.length + ' joueurs' : winners.join(', ')}` : `✨ Tout le monde est dans la minorité !`);
           bas.replaceChildren(h('div', { class: 'mj-verdict ok' }, h('b', null, title)));
           if (!instant) sfx.end();
         }
