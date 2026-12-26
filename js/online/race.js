@@ -62,7 +62,7 @@ function makeRace(mode) {
     name: M.name,
     short: M.short,
     emoji: M.emoji,
-    minPlayers: 2,
+    minPlayers: 1, // seul aussi : on affiche le Quiz à la télé avec un seul joueur
     neuf: true, // style de l'accueil dans la partie, aussi à la télé (.tv.neuf)
     defaults: { count: 10, time: mode === 'quiz' ? 20 : mode === 'vf' ? 15 : mode === 'calc' ? 20 : mode === 'estim' ? 25 : 40, themes: mode === 'quiz' ? [] : undefined, level: mode === 'calc' ? 'moyen' : undefined },
 

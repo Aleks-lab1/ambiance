@@ -265,6 +265,14 @@ const GAMES = [
     await W(3200);
     await see('partez', /Tapez, tapez, tapez/);
   }],
+  // Un seul joueur à la télé : la question, sa réponse, le résultat.
+  ['/js/online/race.js', 'raceQuiz', { count: 2 }, 1, async (t, see) => {
+    await see('seul', /./, '.tv-card');
+    await t.act('A', { type: 'answer', v: 0 });
+    // Pas see() : la bonne réponse grossit et, à droite, mord de 6 px sur la marge (sans rien couper), selon la question tirée.
+    await W(700);
+    check(await t.page.locator('.tv-res').count() === 1, 'race-quiz (seul résultat) : la télé montre le résultat du seul joueur', await t.txt());
+  }],
 ];
 
 run(async () => {
