@@ -254,25 +254,7 @@ body.tv-mode #toasts { top: auto; bottom: 24px; font-size: clamp(15px, 1.2vw, 26
 .tv-sheet .ys th { font-size: .9em; }
 .tv-sheet .ys tr.tot.big td { font-size: 1.15em; }
 /* Morpion & 4 en ligne : l'écran du spectateur, plateau à gauche, textes à droite */
-.tv-morpion { flex: 1; min-height: 0; display: flex; }
-.tv-morpion > .col { flex: 1; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr; align-items: center; gap: 1em 2em; }
-.tv-morpion > .col > :nth-child(1) { grid-column: 2; grid-row: 2; font-size: 1.4em; }
-.tv-morpion > .col > :nth-child(2) { grid-column: 2; grid-row: 3; font-size: 2.3em; margin: 0; }
-.tv-morpion > .col > :nth-child(3) { grid-column: 1; grid-row: 1 / 5; min-width: 0; }
-.tv-morpion > .col > :nth-child(4) { grid-column: 2; grid-row: 4; align-self: start; font-size: 1.3em; }
-.tv-morpion .ttt { width: min(100%, 26em, 62vh); border-radius: 1.6em; }
-.tv-morpion .c4 { width: min(100%, 30em, 62vh); }
-.tv-morpion .small { font-size: .9em; }
 /* Lettres (mots.js) */
-.tv-mm { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(11em, 1fr)); gap: 1em; align-content: center; }
-.tv-mm-p { background: var(--card); border: 1px solid var(--line); border-radius: 1em; padding: .7em; display: flex; flex-direction: column; gap: .5em; align-items: center; font-size: 1.1em; transition: opacity .4s; }
-.tv-mm-p.won { box-shadow: 0 0 0 .2em var(--ok); }
-.tv-mm-p.lost { opacity: .55; }
-.tv-mm-g { display: grid; grid-template-columns: repeat(var(--n), 1.85em); gap: .25em; }
-.tv-mm-g i { aspect-ratio: 1; border-radius: .25em; border: .12em solid rgba(255, 255, 255, .25); }
-.tv-mm-g i.good { background: var(--ok); border-color: transparent; }
-.tv-mm-g i.near { background: #f0b429; border-color: transparent; }
-.tv-mm-g i.absent { background: rgba(0, 0, 0, .35); border-color: transparent; }
 /* Chacun son tour (tour.js) */
 .tv-debate { margin: 0; }
 .tv-debate .tv-side { text-align: center; min-height: 0; padding: .7em 1em; }
@@ -370,7 +352,7 @@ body.tv-mode #toasts { top: auto; bottom: 24px; font-size: clamp(15px, 1.2vw, 26
 .tv .vil .sus-j:last-child::after { height: 4.6em; }
 .tv .vil .sus { grid-template-columns: repeat(var(--col-tv), minmax(0, 1fr)); }
 /* Jeux de vote à la télé : la question en haut, les deux camps (ou la règle, ou la rangée) sur tout l'écran. */
-.vt-tv { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1em; }
+.vt-tv { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1em; } .tv .vt-tv.fini:is([data-mode=jamais], [data-mode=op]) .qcard .big { font-size: 2em; } /* une longue question laisse la place aux camps */
 .tv .vt-carte { flex: none; min-height: 0; margin-top: .8em; padding: 1.8em 2em 1em; border-radius: 1.8em; background: #fff; color: #26114f; box-shadow: 0 .4em 0 rgba(38, 17, 79, .18); gap: .5em; overflow: visible; }
 .tv .vt-carte .big { font-size: 2.7em; font-weight: 700; line-height: 1.12; } .tv .vt-carte .big small { display: block; font-size: .55em; font-weight: 600; margin-bottom: .2em; } .tv .vt-niv { font-size: 1.25em; }
 .tv .vt-carte .jn-theme { font-size: 1.5em; padding: .25em 1em; top: -.85em; } .tv .vt-carte.seule { margin-top: 0 !important; } .tv .vt-carte.seule .jn-theme { font-size: 2.5em; }
@@ -970,3 +952,20 @@ html.lite .qr-j.mort { animation: none; }
 .tv .tn .host-dock { display: none; } .tv .bt-name b { font-size: 1em; } .tv .bt-ring[data-n=plein] .bt-name b { font-size: .75em; }
 .tv .qcard.tn-carte { gap: 1em; margin: 1.2em 0 0; padding: 2.6em 2em 1.6em; border-radius: 2em; box-shadow: 0 .5em 0 rgba(38, 17, 79, .18); overflow: visible; }
 .tv .tn-carte .jn-theme { font-size: 1.7em; padding: .2em 1em; top: -.85em; } .tv .tn-carte .big { font-size: 2.6em; font-weight: 700; line-height: 1.18; margin: 0; } .tv .tn-carte.deux .big { font-size: 1.9em; } .tv .tn-carte.deux { padding: 2.2em 2em 1.3em; gap: .8em; } .tv .tn-refus { font-size: 1.4em; padding: .25em 1em; }
+/* Wordle à la télé (js/grille-vue.js) : la course en couleurs, puis qui a trouvé et le mot. */
+.mm-tv { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1.1em; } .mm-tv [hidden] { display: none; }
+.mm-haut { display: flex; align-items: center; gap: 2em; min-height: 3em; } .mm-haut h2 { margin: 0; font-size: 2.1em; font-weight: 700; } .mm-haut .jn-temps { flex: 1; margin: 0; } .tv .mm-haut .timer-num { font-size: 2.5em; } .tv .mm-haut .jn-jauge { height: 1.2em; }
+.tv .mm-course { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(var(--col), minmax(0, 1fr)); align-content: center; gap: 1em; margin: 0; padding: 0; overflow: visible; } .tv .mm-course::before, .tv .mm-course::after { content: none; }
+.tv .mm-adv { --t: 1.75em; display: flex; flex-direction: column; justify-content: flex-end; gap: .5em; min-width: 0; padding: .9em .6em 1em; border-radius: 1.6em; background: rgba(255, 255, 255, .55); } .tv .mm-adv[data-etat=ok] { background: #fff; }
+.tv .mm-adv b { max-width: 100%; font-size: 1.5em; line-height: 1.1; } .tv .mm-adv .jn-perso { height: 21vh; width: 7.2vh; } .tv .mm-adv .jn-perso .perso { overflow: visible; } .tv .mm-adv .jn-tete { width: 3em; height: 3em; }
+.tv .mm-mini { grid-template-columns: repeat(var(--n), var(--t)); gap: .22em; } .tv .mm-mini i { height: var(--t); border-radius: .4em; } .tv .mm-mini i.near { box-shadow: inset 0 0 0 .12em rgba(38, 17, 79, .45); }
+.tv .mm-adv .sus-tampon { top: 1.2em; right: .4em; font-size: 2em; border-width: .13em; padding: .1em .5em; }
+.mm-tv.fini .mm-haut { min-height: 0; } .mm-tv.fini .mm-adv { --t: 1.35em; padding: .6em .5em .7em; } .mm-tv.fini .mm-adv .jn-perso { height: 15vh; } .tv .mm-course[data-n=moyen] .mm-adv { --t: 1.15em; display: grid; justify-content: center; padding: .7em .4em; gap: .2em .7em; } .tv .mm-course[data-n=moyen] .mm-adv b { max-width: 5em; font-size: 1.25em; } .tv .mm-course[data-n=plein] { gap: .5em; } .tv .mm-course[data-n=plein] .mm-adv { --t: .72em; padding: .4em .2em .5em; gap: .25em; border-radius: 1em; } .tv .mm-course[data-n=plein] .mm-adv b { font-size: 1.1em; } .tv .mm-course[data-n=plein] .jn-tete { width: 2.2em; height: 2.2em; } .tv .mm-course:not([data-n=peu]) .sus-tampon { font-size: 1.3em; top: .8em; } .tv .mm-course[data-n=plein] .sus-tampon { top: 4.4em; right: .2em; } .tv .mm-course:not([data-n=peu]) .mm-mini { gap: .14em; }
+.mm-say { margin: 0; text-align: center; font-size: 1.9em; font-weight: 700; } .mm-say:empty { display: none; }
+.tv .mm-fin { grid-template-columns: auto auto auto; justify-content: center; gap: 1.6em; padding: .7em 1.6em; border-radius: 1.8em; box-shadow: 0 .4em 0 rgba(38, 17, 79, .18); } .tv .mm-fin .jn-perso { height: 15vh; width: 5.1vh; } .tv .mm-dit h2 { margin: 0; font-size: 2em; font-weight: 700; line-height: 1.1; } .tv .mm-dit p { margin: .15em 0 0; font-size: 1.4em; } .tv .mm-dit:first-child { grid-column: auto; } .tv .mm-mot { --t: 3.3em; grid-column: auto; gap: .3em; } .tv .mm-mot .mm-cell { width: 1.8em; height: 1.8em; font-size: 1.9em; border-radius: .35em; }
+/* Morpion & Puissance 4 à la télé : un joueur de chaque côté du plateau. */
+.tv .mo { flex: 1; min-height: 0; display: grid; grid-template: 'a pl b' minmax(0, 1fr) 'q q q' auto / minmax(0, 1fr) auto minmax(0, 1fr); gap: 1em 1.4em; }
+.tv .mo-j, .tv .mo-j[data-k="1"] { flex-direction: column; justify-content: center; align-self: center; justify-self: stretch; max-width: none; gap: .9em; padding: 1.5em .7em; border-radius: 2em; text-align: center; } .tv .mo-qui { flex: none; width: 100%; gap: .4em; } .tv .mo-j .mo-ligne { justify-content: center; gap: .9em; } .tv .mo-j.actif { box-shadow: 0 .5em 0 rgba(38, 17, 79, .2); }
+.tv .mo-place .jn-perso { height: 30vh; width: 10.2vh; } .tv .mo-signe { width: 2.6em; height: 2.6em; } .tv .mo-pts { font-size: 2.8em; } .tv .mo-nom { font-size: 2em; } .tv .mo-dit { margin: 0; font-size: 1.4em; min-height: 2.3em; }
+.tv .mo .ttt { width: 70vh; width: min(70vh, 40vw); border-radius: 2em; } .tv .mo .c4 { width: 62vh; width: min(62vh, 40vw); }
+.tv .mo-bas { flex-wrap: nowrap; border-radius: 99px; padding: .4em 1.2em; gap: .3em 1.2em; overflow: hidden; } .tv .mo-bas small { font-size: 1.3em; } .tv .mo-suiv { gap: .4em; } .tv .mo-suiv .jn-tete { width: 2.1em; height: 2.1em; } .tv .mo-suiv b { font-size: 1.3em; } .tv .mo > .host-dock { display: none; }

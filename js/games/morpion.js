@@ -1,12 +1,13 @@
 // Morpion et 4 en ligne : à deux sur le même téléphone, ou contre le téléphone.
 // Les plateaux animés (main qui lâche le jeton, traits au feutre) sont dans js/morpion-vue.js.
-import { h, topbar, seg, setText } from '../ui.js';
+import { h, topbar, seg } from '../ui.js';
 import { avantPartie, onlineBanner, rulesInfo } from '../common.js';
 import { get, set, getPlayers, sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
 import { c4View, tttView } from '../morpion-vue.js';
+import { monde, persoLocal } from '../partie.js';
+import { duel } from '../grille-vue.js';
 
-const SYM = ['❌', '⭕'];
 
 // ---------------- Morpion ----------------
 const LINES3 = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
@@ -102,12 +103,13 @@ export function start(ctx) {
   const opts = Object.assign({ game: 'morpion', vs: 'deux', level: 'normal' }, get('morpion', {}));
   const save = () => set('morpion', opts);
   let timers = [];
-  const clear = () => { timers.forEach(clearTimeout); timers = []; };
+  let fini = null;
+  const clear = () => { timers.forEach(clearTimeout); timers = []; if (fini) fini(); fini = null; };
   const scores = [0, 0];
   let first = 0;
 
   function names() {
-    if (opts.vs === 'ia') return ['Toi', '📱 Téléphone'];
+    if (opts.vs === 'ia') return ['Toi', 'Le téléphone'];
     const l = getPlayers();
     return [l[0] || 'Joueur 1', l[1] || 'Joueur 2'];
   }
@@ -134,17 +136,21 @@ export function start(ctx) {
     const N = names();
     const b = Array(quatre ? W * H : 9).fill(null);
     let turn = first, over = false, busy = false;
-    const status = h('h2', { class: 'center' });
-    const score = h('p', { class: 'center muted' });
     const view = quatre ? c4View({ onPick: human }) : tttView({ onPick: human });
-    const after = h('div', { class: 'col' });
-    root.replaceChildren(topbar(ctx, { onBack: setup }), status, score, view.el, h('div', { class: 'grow' }), after);
+    const D = duel();
+    fini = D.destroy;
+    D.plateau.append(view.el);
+    D.bas.hidden = D.dock.hidden = true;
+    root.replaceChildren(topbar(ctx, { onBack: setup }), monde('ici', D.el));
 
     const isAI = (p) => opts.vs === 'ia' && p === 1;
     const wait = (ms) => new Promise((ok) => timers.push(setTimeout(ok, ms)));
-    function info() {
-      score.textContent = `${N[0]} ${scores[0]} – ${scores[1]} ${N[1]}`;
-      if (!over) setText(status, `${quatre ? (turn ? '🟡' : '🔴') : SYM[turn]} ${isAI(turn) ? 'Le téléphone réfléchit…' : `À ${N[turn] === 'Toi' ? 'toi' : N[turn]} de jouer`}`);
+    function info(w = null) {
+      N.forEach((nom, k) => {
+        const toi = nom === 'Toi', nul = w && w.p < 0, gagne = w && w.p === k, actif = !w && k === turn;
+        D.maj(k, { p: { pid: 'j' + k, name: nom, perso: persoLocal(k ? 2 : 0) }, cle: 'j' + k, nom, points: scores[k], signe: (quatre ? 'rj' : 'xo')[k], actif: actif || gagne, etat: !w || nul ? '' : gagne ? 'ok' : 'non',
+          dit: nul ? 'Match nul !' : gagne ? 'Gagné !' : w ? (isAI(k) ? 'Perdu !' : `${toi ? 'Tu prends' : 'Prend'} ${sip(1)}`) : !actif ? '' : isAI(k) ? 'Réfléchit…' : toi ? 'À toi de jouer !' : 'À toi !' });
+      });
     }
     function nextTurn() {
       view.setTurn(turn, !isAI(turn));
@@ -184,25 +190,20 @@ export function start(ctx) {
       over = true;
       view.win(w.cells);
       if (quatre) view.rest(); else view.setTurn(turn, false);
-      if (w.p === -1) { setText(status, '🤝 Match nul !'); sfx.swoosh(); }
+      if (w.p === -1) sfx.swoosh();
       else {
         scores[w.p]++;
-        const loser = N[1 - w.p];
-        setText(status, `🏆 ${N[w.p] === 'Toi' ? 'Tu as gagné' : N[w.p] + ' gagne'} !`);
         if (isAI(w.p)) sfx.bad(); else sfx.fanfare();
         buzz([40, 30, 120]);
-        score.dataset.extra = `${loser === 'Toi' ? 'Tu prends' : loser + ' prend'} ${sip(1)}.`;
       }
-      info();
-      if (w.p !== -1) score.textContent += ` · ${score.dataset.extra}`;
+      info(w);
       first = 1 - first; // on alterne qui commence
-      after.replaceChildren(h('div', { class: 'row' },
-        h('button', { class: 'btn btn-soft grow', onclick: setup }, 'Réglages'),
-        h('button', { class: 'btn btn-primary grow', onclick: revanche }, '🔁 Revanche')));
+      D.dock.hidden = false;
+      D.dock.replaceChildren(h('button', { class: 'btn btn-ghost', onclick: setup }, 'Réglages'), h('button', { class: 'btn btn-primary btn-big', onclick: revanche }, 'Revanche'));
     }
     // Revanche sur le même plateau : les jetons tombent par le bas (ou les traits s'effacent), puis on rejoue.
     async function revanche() {
-      after.replaceChildren();
+      D.dock.hidden = true;
       await view.clear();
       if (!root.isConnected) return;
       b.fill(null); over = false; turn = first;

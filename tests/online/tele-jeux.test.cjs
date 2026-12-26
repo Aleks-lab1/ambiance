@@ -100,7 +100,7 @@ const GAMES = [
     const s = await t.get(() => ({ turn: window.__tv.s.turn, duo: window.__tv.s.duo }));
     await t.act(s.duo[s.turn], { type: 'play', i: 3 });
     await W(1200);
-    await see('4 en ligne', /contre/, '.tv-morpion .c4-disc');
+    await see('4 en ligne', /Alice/, '.mo .c4-disc');
   }],
   ['/js/online/mots.js', 'penduOnline', {}, 3, async (t, see) => {
     await W(2500);
@@ -110,7 +110,7 @@ const GAMES = [
   ['/js/online/mots.js', 'motmystereOnline', {}, 3, async (t, see) => {
     await W(2500);
     await t.act('B', { type: 'guess', w: 'pomme' });
-    await see('course', /Bob/, '.tv-mm-g i');
+    await see('course', /Bob/, '.mm-mini i.absent');
   }],
   ['/js/online/mots.js', 'petitbacOnline', {}, 3, async (t, see) => {
     await see('lettre', /Manche 1\/3/, '.tv-letter');
