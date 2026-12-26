@@ -1,13 +1,14 @@
 // Jeux en ligne de lettres et de plateau : Petit bac, Mot mystère (course), Le Pendu, Morpion & 4 en ligne.
-import { h, uid, shuffle, seg, pick, norm, toast, setText } from '../ui.js';
+import { h, uid, shuffle, seg, pick, norm } from '../ui.js';
 import { sfx, buzz } from '../sfx.js';
 import { sip } from '../store.js';
-import { activePids, addScore, oups, playerOf, nextOn, timerPill, endScreen, actBtn, TV_PID, tvSay, tvStage, tvTimer, cote } from './kit.js';
+import { activePids, addScore, oups, playerOf, nextOn, endScreen, TV_PID, tvStage, tvTimer } from './kit.js';
 import { softNorm } from '../race-core.js';
 import { loadDico, normWord } from '../bonmot-core.js';
 import { score as mmScore } from '../games/motmystere.js';
 import { win3, win4, drop, W } from '../games/morpion.js';
 import { c4View, tttView } from '../morpion-vue.js';
+import { TRIES, PAS, rang, grilleMots, clavierMots, courseMots, finMots, ecranMots, duel } from '../grille-vue.js';
 import { monde, modeDe, de, figures, rangTetes, suspects, barreTemps, remplir } from '../partie.js';
 import { scene } from '../defi-vue.js';
 import { KEYS as PENDU_KEYS, MAX as PENDU_MAX, casesDuMot, feuillePendu, clavier, clavierPhysique, choixMot, ecranPendu, scenePendu, tuileLettre, feuilleBac, listeBac, correctionBac, encoreCases, dire } from '../lettres-vue.js';
@@ -184,10 +185,9 @@ function pbReview(room, s) {
 // =====================================================================
 let dico = null;
 const ensureDico = () => loadDico().then((d) => { dico = d; }).catch(() => {});
-const TRIES = 6;
 
 export const motmystereOnline = {
-  id: 'motmystere', name: 'Wordle', short: 'Course : trouve le mot avant les autres', emoji: '🟩', minPlayers: 2,
+  id: 'motmystere', name: 'Wordle', short: 'Course : trouve le mot avant les autres', emoji: '🟩', minPlayers: 2, neuf: true,
   defaults: { len: 5, rounds: 3, time: 180 },
   settingsForm(st, set) {
     ensureDico();
@@ -228,7 +228,7 @@ export const motmystereOnline = {
   view(room, s, pid) {
     if (s.phase === 'loading' || s.phase === 'end') return { gid: s.gid, phase: s.phase };
     return {
-      gid: s.gid, round: s.round, rounds: s.st.rounds, phase: s.phase, len: s.target.length, deadline: s.deadline,
+      gid: s.gid, round: s.round, rounds: s.st.rounds, phase: s.phase, len: s.target.length, deadline: s.deadline, time: s.st.time * 1000,
       rows: s.rows[pid] || [], done: s.done[pid] || null, msg: s.msg[pid] || null, n: (s.sent && s.sent[pid]) || 0,
       others: room.players.filter((p) => p.pid !== pid).map((p) => ({ pid: p.pid, res: (s.rows[p.pid] || []).map((r) => r.res), done: s.done[p.pid] || null })),
       target: s.phase === 'result' ? s.targetShown : null, finish: s.finish,
@@ -237,166 +237,102 @@ export const motmystereOnline = {
   // Écran télé : la course de tous les joueurs, en couleurs seulement (aucune lettre), puis le mot.
   tv(room, s) { return this.view(room, s, TV_PID); },
   tvMount(root, g) {
-    const bar = h('div', { class: 'tv-bar' });
-    const boards = h('div', { class: 'tv-mm' });
-    const say = tvSay();
-    const tm = tvTimer(g);
-    const st = tvStage(root, bar, boards, say.el);
+    const titre = h('h2'), tm = barreTemps(g), course = courseMots({ debout: true }), fin = finMots(), say = h('p', { class: 'mm-say' });
+    const ecran = h('div', { class: 'mm-tv' }, h('div', { class: 'mm-haut' }, titre, tm.el), course.el, say, fin.el);
+    const st = tvStage(root, ecran);
     let lastKey = null;
     return {
       update(r, v) {
         if (st.end(r, v.phase === 'end')) { tm.set(0); lastKey = null; return; }
-        if (v.phase === 'loading') { say.set('⏳ Chargement du dictionnaire…'); return; }
-        bar.replaceChildren(h('span', { class: 'pill' }, `🟩 Mot ${v.round}/${v.rounds} · ${v.len} lettres`), h('div', { class: 'grow' }), tm.el);
-        tm.set(v.phase === 'play' ? v.deadline : 0);
-        boards.replaceChildren(...v.others.map((o) => h('div', { class: 'tv-mm-p' + (o.done ? (o.done.ok ? ' won' : ' lost') : '') },
-          h('b', null, `${g.nameOf(o.pid)}${o.done ? (o.done.ok ? ` ✅ ${o.done.rank === 1 ? '1er' : o.done.rank + 'e'}` : ' ❌') : ''}`),
-          h('div', { class: 'tv-mm-g', style: { '--n': v.len } }, Array.from({ length: TRIES }, (_, k) => {
-            const res = o.res[k];
-            return Array.from({ length: v.len }, (_, c) => h('i', { class: res ? res[c] : '' }));
-          }).flat()))));
+        const attend = v.phase === 'loading', fini = v.phase === 'result';
+        dire(titre, attend ? 'Wordle' : `Mot ${v.round} sur ${v.rounds}, ${v.len} lettres`);
+        dire(say, attend ? 'On cherche un mot dans le dictionnaire…' : fini ? '' : 'Trouvez le mot sur vos téléphones !');
+        tm.set(v.phase === 'play' ? v.deadline : 0, v.time);
+        ecran.classList.toggle('fini', fini);
+        fin.set(fini ? `${v.gid}:${v.round}` : '', () => mmFin(r, v, g.nameOf));
+        if (attend) return;
+        course.maj(r, v.others, v.len, g.nameOf);
         const key = `${v.gid}:${v.round}:${v.phase}`;
-        if (v.phase === 'result') {
-          const w = v.finish[0];
-          say.set(`Le mot était « ${v.target.toUpperCase()} » · ${w ? `🏆 ${g.nameOf(w)} a trouvé en premier !` : `Personne n'a trouvé : tout le monde prend ${sip(1)} !`}`);
-          if (key !== lastKey) sfx.end();
-        } else {
-          say.set('📱 Trouvez le mot sur vos téléphones !');
-          if (key !== lastKey) sfx.go();
-        }
+        if (key !== lastKey) { if (fini) sfx.end(); else sfx.go(); }
         lastKey = key;
       },
-      destroy() { tm.stop(); },
+      destroy() { tm.stop(); course.destroy(); fin.destroy(); },
     };
   },
   mount(root, g) {
-    // Grille gardée d'un coup à l'autre (comme sur un seul téléphone) : seule la ligne en cours change quand on tape,
-    // un essai validé se retourne lettre par lettre, puis le clavier prend ses couleurs. Le mot tapé est effacé dès
-    // que l'hôte a compté l'essai (compteur `n` de la vue : répondu = n a augmenté) ; pendant l'envoi, Entrée ne
-    // renvoie pas le même mot (sinon un essai perdu).
-    const main = h('div', { class: 'col' });
-    const tp = timerPill(g);
-    root.append(main);
-    let lastKey = null, cur = '', v = null, cells = [], rowEls = [], shown = 0, seenN = 0, pending = 0, timers = [];
-    let kb = null, keys = {}, others = null, msgEl = null, after = null;
-    const ROWS = ['AZERTYUIOP', 'QSDFGHJKLM', 'WXCVBN'];
-    const RANK = { absent: 0, near: 1, good: 2 };
-    const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+    // Grille gardée d'un coup à l'autre : seule la ligne en cours change quand on tape, un essai validé se retourne lettre par
+    // lettre, puis le clavier prend ses couleurs. Le mot tapé est effacé dès que l'hôte a compté l'essai (compteur `n` de la vue :
+    // répondu = n a augmenté) ; pendant l'envoi, Entrée ne renvoie pas le même mot (sinon un essai perdu).
+    const tp = barreTemps(g), course = courseMots(), fin = finMots(), info = h('p', { class: 'mm-info', 'aria-live': 'polite' }), dock = h('div', { class: 'host-dock' });
+    const attente = h('p', { class: 'status-line' }, 'On cherche un mot dans le dictionnaire…');
+    const jn = monde('online');
+    root.append(jn);
+    let lastKey = null, cur = '', v = null, grille = null, clav = null, shown = 0, seenN = 0, pending = 0, peinture = 0;
     const playing = () => v && v.phase === 'play' && !v.done;
-    function paintKeys(rows) {
-      const st = {};
-      rows.forEach((row) => [...row.w].forEach((ch, i) => { const K = ch.toUpperCase(); if (!st[K] || RANK[row.res[i]] > RANK[st[K]]) st[K] = row.res[i]; }));
-      Object.entries(keys).forEach(([K, el]) => { el.classList.remove('good', 'near', 'absent'); if (st[K]) el.classList.add(st[K]); });
-    }
-    function drawTyping() {
-      const line = cells[v.rows.length];
-      if (!line) return;
-      const typing = playing();
-      line.forEach((t, i) => {
-        const ch = typing ? (cur[i] || '').toUpperCase() : '';
-        if (t.textContent !== ch) t.textContent = ch;
-        t.classList.toggle('filled', !!ch);
-      });
-    }
-    // Essais pas encore affichés : retournés lettre par lettre (anim), ou posés tels quels (arrivée en cours de manche).
-    function reveal(anim) {
-      const rows = v.rows.slice(shown);
-      rows.forEach((row, k) => {
-        const line = cells[shown + k];
-        if (!line) return;
-        line.forEach((t, i) => {
-          t.textContent = row.w[i].toUpperCase();
-          t.classList.add('filled');
-          if (anim) later(() => t.classList.add('flip', row.res[i]), i * 160); else t.classList.add(row.res[i]);
-        });
-      });
-      shown = v.rows.length;
-      const all = v.rows.slice();
-      if (anim && rows.length) later(() => paintKeys(all), v.len * 160); else paintKeys(all);
-      return rows.length;
-    }
-    function shake() {
-      const row = rowEls[v.rows.length];
-      if (row) { row.classList.remove('shake'); void row.offsetWidth; row.classList.add('shake'); }
-      sfx.bad(); buzz([60, 40, 60]);
-    }
-    const type = (k) => { if (!playing() || pending || cur.length >= v.len) return; cur += k.toLowerCase(); sfx.tick(); drawTyping(); };
-    const back = () => { if (!playing() || pending || !cur) return; cur = cur.slice(0, -1); drawTyping(); };
-    const enter = () => {
+    const ecrire = () => { grille.ecrire(v.rows.length, playing() ? cur : ''); clav.pret(cur.length === v.len); };
+    const secoue = () => { grille.secouer(v.rows.length); sfx.bad(); buzz([60, 40, 60]); };
+    const raison = (t) => { dire(info, t || `Mot ${v.round} sur ${v.rounds}, essai ${Math.min(TRIES, v.rows.length + 1)} sur ${TRIES}`); info.classList.toggle('non', !!t); };
+    const lettre = (k) => { if (!playing() || pending || cur.length >= v.len) return; cur += k.toLowerCase(); sfx.tick(); ecrire(); };
+    const efface = () => { if (!playing() || pending || !cur) return; cur = cur.slice(0, -1); ecrire(); };
+    const ok = () => {
       if (!playing() || pending) return;
-      if (cur.length < v.len) { toast(`Il faut ${v.len} lettres`, 1200); shake(); return; }
+      if (cur.length < v.len) { raison(`Il faut ${v.len} lettres`); secoue(); return; }
       pending = setTimeout(() => { pending = 0; }, 5000); // filet : réponse perdue
-      msgEl.textContent = '';
+      raison('');
       g.send({ type: 'guess', w: cur });
     };
-    const onKey = (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === 'Enter') { e.preventDefault(); enter(); } else if (e.key === 'Backspace') back();
-      else { const k = normWord(e.key).toUpperCase(); if (k.length === 1 && keys[k]) type(k); }
-    };
-    document.addEventListener('keydown', onKey);
+    const ranger = () => { clearTimeout(pending); clearTimeout(peinture); pending = 0; if (grille) grille.destroy(); if (clav) clav.stop(); grille = clav = null; };
     function build() {
-      timers.forEach(clearTimeout); timers = [];
-      clearTimeout(pending); pending = 0;
-      cur = ''; keys = {}; cells = []; rowEls = []; shown = 0; seenN = v.n || 0;
-      const grid = h('div', { class: 'mm-grid', style: { '--n': v.len } });
-      for (let r = 0; r < TRIES; r++) {
-        const line = Array.from({ length: v.len }, () => h('div', { class: 'mm-cell' }));
-        const rowEl = h('div', { class: 'mm-row', style: { '--n': v.len } }, line);
-        cells.push(line); rowEls.push(rowEl); grid.append(rowEl);
-      }
-      msgEl = h('p', { class: 'center small', style: { minHeight: '20px', color: '#ffb3b6' } });
-      others = h('div', { class: 'mm-others' });
-      after = h('div', { class: 'mm-after col' });
-      kb = h('div', { class: 'kb mm-kb' }, ROWS.map((row, i) => h('div', { class: 'kb-row' },
-        i === 2 ? h('button', { class: 'kb-key wide', onclick: enter }, 'OK') : null,
-        [...row].map((k) => (keys[k] = h('button', { class: 'kb-key', onclick: () => type(k) }, k))),
-        i === 2 ? h('button', { class: 'kb-key wide', 'aria-label': 'Effacer', onclick: back }, '⌫') : null)));
-      main.replaceChildren(h('div', { class: 'row' }, h('span', { class: 'pill' }, `🟩 Mot ${v.round}/${v.rounds}`), h('div', { class: 'grow' }), tp.el),
-        cote([others, grid, msgEl], [kb, after], { centre: true }).el); // écran large : la grille à gauche, le clavier à droite
+      ranger();
+      cur = ''; shown = 0; seenN = v.n || 0;
+      grille = grilleMots(v.len);
+      clav = clavierMots({ lettre, ok, efface });
+      jn.replaceChildren(ecranMots({ haut: tp.el, course: course.el, grille: grille.el, info, clavier: clav.el, fin: fin.el, dock }));
       sfx.go();
     }
     return {
       update(r, view) {
         v = view;
-        if (v.phase === 'end') { tp.set(0); timers.forEach(clearTimeout); timers = []; main.replaceChildren(...endScreen(r, g)); lastKey = 'end'; return; }
-        if (v.phase === 'loading') { main.replaceChildren(h('div', { class: 'big-center' }, h('h2', null, '⏳ Chargement du dictionnaire chez l\'hôte…'))); lastKey = null; return; }
-        const key = `${v.gid}:${v.round}`;
-        const fresh = key !== lastKey && key + ':r' !== lastKey;
+        jn.dataset.m = modeDe(r);
+        if (v.phase === 'end') { tp.set(0); ranger(); lastKey = 'end'; jn.replaceChildren(...endScreen(r, g)); return; }
+        if (v.phase === 'loading') { ranger(); jn.replaceChildren(attente); lastKey = null; return; }
+        const key = `${v.gid}:${v.round}`, fresh = key !== lastKey, fini = v.phase === 'result';
+        lastKey = key;
         if (fresh) build();
         // Réponse de l'hôte à un essai : compté (une ligne de plus) ou refusé (message).
-        const answered = (v.n || 0) > seenN;
+        const answered = (v.n || 0) > seenN, nouveaux = v.rows.slice(shown), rows = v.rows.slice();
         seenN = v.n || 0;
-        const added = reveal(!fresh);
-        if (answered || added) { clearTimeout(pending); pending = 0; }
-        if (added) {
+        nouveaux.forEach((x, i) => grille.montrer(shown + i, x.w, x.res, !fresh)); // arrivée en cours de manche : posés tels quels
+        shown = rows.length;
+        if (fresh) clav.peindre(rows); else if (nouveaux.length) { const c = clav; peinture = setTimeout(() => c.peindre(rows), v.len * PAS); }
+        if (answered || nouveaux.length) { clearTimeout(pending); pending = 0; }
+        if (nouveaux.length) {
           cur = '';
-          if (!fresh) { const last = v.rows[v.rows.length - 1]; last.res.every((x) => x === 'good') ? (sfx.fanfare(), buzz([40, 30, 120])) : sfx.pop(); }
-        } else if (answered && v.msg) shake();
-        msgEl.textContent = v.msg || '';
-        tp.set(v.phase === 'play' ? v.deadline : 0);
-        drawTyping();
-        others.replaceChildren(...v.others.map((o) => h('div', { class: 'mm-other' + (o.done && o.done.ok ? ' won' : '') },
-          h('span', { class: 'nm' }, `${g.nameOf(o.pid)}${o.done ? (o.done.ok ? ' ✅' : ' ❌') : ''}`),
-          h('span', { class: 'dots' }, o.res.slice(-1).flatMap((res) => res.map((x) => h('i', { class: x })))))));
-        kb.classList.toggle('done', !playing());
-        if (v.phase === 'result') {
-          const winner = v.finish[0];
-          after.replaceChildren(h('div', { class: 'panel center col' },
-            h('h3', null, `Le mot était « ${v.target.toUpperCase()} »`),
-            h('p', null, winner ? (winner === g.me ? '🏆 Tu as trouvé en premier !' : `🏆 ${g.nameOf(winner)} a trouvé en premier !`) : `Personne n'a trouvé : tout le monde prend ${sip(1)} !`)),
-          g.isHost ? actBtn(g, v.round < v.rounds ? 'Mot suivant →' : '🏆 Classement final', 'next', 'btn-primary btn-big') : null);
-          if (lastKey !== key + ':r') sfx.end();
-          lastKey = key + ':r';
-          return;
-        }
-        after.replaceChildren(v.done ? h('p', { class: 'center' }, v.done.ok ? `🎉 Trouvé (${v.done.rank === 1 ? '1er' : v.done.rank + 'e'}) ! On attend les autres…` : '😵 Plus d\'essais… On attend les autres.') : null);
-        lastKey = key;
+          if (!fresh) { rows[rows.length - 1].res.every((x) => x === 'good') ? (sfx.fanfare(), buzz([40, 30, 120])) : sfx.pop(); }
+        } else if (answered && v.msg) secoue();
+        raison(v.msg);
+        tp.set(v.phase === 'play' ? v.deadline : 0, v.time);
+        ecrire();
+        course.maj(r, v.others, v.len, g.nameOf);
+        clav.el.hidden = info.hidden = !playing();
+        jn.firstChild.classList.toggle('fini', fini);
+        const chef = fini && g.isHost, moi = playerOf(r, g.me);
+        fin.set(fini ? key + ':r' : v.done ? key : '', () => (fini ? mmFin(r, v, (p) => name(g, p), g.me)
+          : v.done.ok ? { p: moi, titre: `Trouvé, ${v.done.rank === 1 ? 'en premier' : rang(v.done.rank)} !`, sous: 'On attend les autres…' }
+            : { p: moi, etat: 'non', titre: 'Plus d\'essais !', sous: 'On attend les autres. Tu verras le mot à la fin.' }));
+        remplir(dock, chef ? key : '', () => (chef ? h('button', { class: 'btn btn-primary btn-big', onclick: () => g.send({ type: 'next' }) }, v.round < v.rounds ? 'Mot suivant' : 'Classement final') : null));
+        dock.hidden = !chef;
       },
-      destroy() { tp.stop(); timers.forEach(clearTimeout); clearTimeout(pending); document.removeEventListener('keydown', onKey); },
+      destroy() { tp.stop(); ranger(); course.destroy(); fin.destroy(); },
     };
   },
 };
+/** La fin d'un mot, au téléphone (`me`) et à la télé. */
+function mmFin(r, v, nom, me = null) {
+  const w = v.finish[0], mot = v.target;
+  if (!w) return { p: me ? playerOf(r, me) : null, etat: 'non', titre: 'Personne n\'a trouvé', sous: `Tout le monde prend ${sip(1)}.`, mot };
+  return { p: playerOf(r, w), titre: w === me ? 'Tu as trouvé en premier !' : `${nom(w)} a trouvé en premier !`, sous: '+3 points', mot };
+}
 function mmRound(s) {
   s.round++;
   if (s.round > s.st.rounds) { s.phase = 'end'; return; }
@@ -414,7 +350,7 @@ function mmRound(s) {
 // MORPION & 4 EN LIGNE (le gagnant reste, le suivant prend la place du perdant)
 // =====================================================================
 export const morpionOnline = {
-  id: 'morpion', name: 'Morpion & Puissance 4', short: 'Le gagnant reste, au suivant !', emoji: '⭕', minPlayers: 2,
+  id: 'morpion', name: 'Morpion & Puissance 4', short: 'Le gagnant reste, au suivant !', emoji: '⭕', minPlayers: 2, neuf: true,
   defaults: { game: 'morpion' },
   settingsForm(st, set) { return h('label', { class: 'field' }, 'Jeu', seg([{ value: 'morpion', label: '❌⭕ Morpion' }, { value: 'quatre', label: '🔴🟡 Puissance 4' }], st.game, (v) => set({ game: v }))); },
   init(room, st) {
@@ -455,18 +391,14 @@ export const morpionOnline = {
     if (k >= 0 && s.queue.length) { s.duo[k] = s.queue.shift(); newBoard(s); }
   },
   view(room, s) { return { gid: s.gid, n: s.n, quatre: s.quatre, board: s.board, duo: s.duo, queue: s.queue, turn: s.turn, phase: s.phase, win: s.win, last: s.last }; },
-  // Écran télé : le même plateau animé que sur les téléphones (vu par un spectateur), en grand, les textes à côté.
+  // Écran télé : le même duel et le même plateau animé que sur les téléphones (vu par un spectateur), en grand.
   tv(room, s) { return this.view(room, s, TV_PID); },
-  tvMount(root, g) {
-    const wrap = h('div', { class: 'tv-morpion' });
-    root.append(wrap);
-    return this.mount(wrap, { ...g, me: TV_PID, isHost: false, send() {}, hostBar: () => null });
-  },
-  mount(root, g) {
+  tvMount(root, g) { return this.mount(root, { ...g, me: TV_PID, isHost: false, send() {}, hostBar: () => null }, true); },
+  mount(root, g, tele = false) {
     // Plateau animé gardé d'une mise à jour à l'autre (js/morpion-vue.js) : chaque nouveau coup est joué en
     // animation (jeton qui tombe, trait au feutre), dans l'ordre d'arrivée, puis les textes sont mis à jour.
-    const head = h('p', { class: 'center' }), status = h('h2', { class: 'center' }), slot = h('div'), foot = h('div', { class: 'col' });
-    root.append(h('div', { class: 'col jeu-morpion' }, head, status, slot, foot)); // grand écran : plateau à gauche, textes à droite (css/jeux.css)
+    const D = duel(), jn = tele ? D.el : monde('online', D.el);
+    root.append(jn);
     let view = null, kind = null, boardKey = null, shown = [], cur = null, chain = Promise.resolve(), dead = false, lastKey = null, wonKey = null;
     const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
     function choose(x) {
@@ -476,20 +408,21 @@ export const morpionOnline = {
       g.send({ type: 'play', i: x });
     }
     function texts(r, v) {
-      const meIdx = v.duo.indexOf(g.me);
-      const myTurn = v.phase === 'play' && meIdx === v.turn;
-      const sym = (p) => (v.quatre ? (p ? '🟡' : '🔴') : (p ? '⭕' : '❌'));
-      const pScore = (pid) => (playerOf(r, pid) || {}).score || 0;
-      head.replaceChildren(h('b', null, `${sym(0)} ${name(g, v.duo[0])} (${pScore(v.duo[0])})`), '  contre  ', h('b', null, `${sym(1)} ${name(g, v.duo[1])} (${pScore(v.duo[1])})`));
-      setText(status, v.phase === 'play' ? (myTurn ? `${sym(v.turn)} À toi de jouer !` : `${sym(v.turn)} À ${g.nameOf(v.duo[v.turn])} de jouer`)
-        : v.win.p < 0 ? '🤝 Match nul !' : v.duo[v.win.p] === g.me ? '🏆 Tu as gagné !' : `🏆 ${g.nameOf(v.duo[v.win.p])} gagne !`);
-      foot.replaceChildren(
-        v.queue.length ? h('p', { class: 'center muted small' }, `⏳ Prochains challengers : ${v.queue.map((p) => name(g, p)).join(', ')}`) : null,
-        v.phase === 'over' && v.win.p >= 0 ? h('p', { class: 'center' }, v.duo[1 - v.win.p] === g.me ? `Tu prends ${sip(1)}.` : `${g.nameOf(v.duo[1 - v.win.p])} prend ${sip(1)}.`) : null,
-        v.phase === 'over' && (g.isHost || meIdx >= 0) ? actBtn(g, v.queue.length && v.win.p >= 0 ? '🔁 Au suivant !' : '🔁 Revanche', 'again', 'btn-primary btn-big') : null);
+      const meIdx = v.duo.indexOf(g.me), over = v.phase === 'over', nul = over && v.win.p < 0, moi = (p) => p === g.me && !g.hotseat;
+      const myTurn = !over && meIdx === v.turn;
+      if (!tele) jn.dataset.m = modeDe(r);
+      v.duo.forEach((pid, k) => {
+        const p = playerOf(r, pid), actif = !over && k === v.turn, gagne = over && k === v.win.p;
+        D.maj(k, { p: p.pid ? p : { ...p, pid }, cle: pid, nom: name(g, pid), points: p.score || 0, signe: (v.quatre ? 'rj' : 'xo')[k], actif: actif || gagne, etat: !over || nul ? '' : gagne ? 'ok' : 'non',
+          dit: nul ? 'Match nul !' : gagne ? 'Gagné !' : over ? `${moi(pid) ? 'Tu prends' : 'Prend'} ${sip(1)}` : actif ? (moi(pid) ? 'À toi de jouer !' : 'Réfléchit…') : '' });
+      });
+      const suite = over && (g.isHost || meIdx >= 0);
+      D.file(suite ? [] : v.queue.map((p) => playerOf(r, p)).filter((p) => p.pid), (p) => name(g, p));
+      D.bas.hidden = suite || !v.queue.length; D.dock.hidden = !suite;
+      remplir(D.dock, suite ? `${v.gid}:${v.n}` : '', () => (suite ? h('button', { class: 'btn btn-primary btn-big', onclick: () => g.send({ type: 'again' }) }, v.queue.length && v.win.p >= 0 ? 'Au suivant !' : 'Revanche') : null));
       const key = `${v.gid}:${v.n}:${v.phase}:${v.turn}`;
       if (key !== lastKey) {
-        if (v.phase === 'over') { v.win.p >= 0 && v.duo[v.win.p] === g.me ? (sfx.fanfare(), buzz([40, 30, 120])) : sfx.end(); } else if (myTurn) buzz(15);
+        if (over) { v.win.p >= 0 && v.duo[v.win.p] === g.me ? (sfx.fanfare(), buzz([40, 30, 120])) : sfx.end(); } else if (myTurn) buzz(15);
       }
       lastKey = key;
       if (v.phase === 'over') {
@@ -502,7 +435,7 @@ export const morpionOnline = {
       if (!view || kind !== v.quatre) {
         view = v.quatre ? c4View({ onPick: choose }) : tttView({ onPick: choose });
         kind = v.quatre; boardKey = null; shown = Array(v.board.length).fill(null);
-        slot.replaceChildren(view.el);
+        D.plateau.replaceChildren(view.el);
       }
       if (boardKey !== bk) {
         // Nouvelle manche : les jetons tombent par le bas (ou les traits s'effacent).
@@ -529,7 +462,7 @@ export const morpionOnline = {
         cur = snap;
         chain = chain.then(() => (dead ? null : show(r, snap))).catch((e) => console.error(e));
       },
-      destroy() { dead = true; },
+      destroy() { dead = true; D.destroy(); },
     };
   },
 };

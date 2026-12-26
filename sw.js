@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '78fde652ca';
+const VERSION = '75647d5ab7';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-f2cc29c597';
@@ -10,10 +10,10 @@ const GRAND_CACHE = 'ambiance-grand-87ecccb784';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
   "./": "218875c21b43864a",
-  "./css/jeux.css": "3e8b6615ef5ef17c",
+  "./css/jeux.css": "6249805b517851d8",
   "./css/radeau.css": "f2fc859821507783",
   "./css/style.css": "4c5896ff1c63b499",
-  "./css/tele.css": "66c6a1c4d88bf84f",
+  "./css/tele.css": "b917e3ee0ae050d8",
   "./fonts/OFL.txt": "9bbd4f5f107895d5",
   "./fonts/fredoka-600.woff2": "b62f2898de150f01",
   "./fonts/fredoka-700.woff2": "ee61b48acab42fcf",
@@ -106,8 +106,8 @@ const ASSETS = {
   "./js/games/index.js": "8ce69abf8a69b101",
   "./js/games/loup.js": "1dafb392aef892c5",
   "./js/games/majorite.js": "725e4435a97aad27",
-  "./js/games/morpion.js": "5560ca3ec9898e03",
-  "./js/games/motmystere.js": "9bba987147916d66",
+  "./js/games/morpion.js": "b4ae6386f6e7cc69",
+  "./js/games/motmystere.js": "e8f5ddf1afea2acb",
   "./js/games/nioui.js": "c8784c9f8aaf93a0",
   "./js/games/outils.js": "d3a22381cbb911f3",
   "./js/games/paquet.js": "78867b3d06659172",
@@ -123,12 +123,13 @@ const ASSETS = {
   "./js/games/soiree.js": "28f2b156f4e2d184",
   "./js/games/teamwords.js": "65c17bcadabd9fc9",
   "./js/games/uno.js": "376fb89fc1598da1",
+  "./js/grille-vue.js": "db3a79669e354b48",
   "./js/icons-data.js": "e2e974dd654e4d8a",
   "./js/icons-emoji.js": "551433b5a48baf15",
   "./js/icons.js": "cd5ec31949496b9d",
   "./js/lettres-vue.js": "07aaccb12f3b09cd",
   "./js/majorite-vue.js": "59ba9a778a03ba5b",
-  "./js/morpion-vue.js": "bc21ed2b8438a52e",
+  "./js/morpion-vue.js": "5a6caca03aba253e",
   "./js/nappe.js": "d87397754d1c23c2",
   "./js/online/aide.js": "60640c9d67423973",
   "./js/online/alerte.js": "cac5db43e8b8099a",
@@ -155,7 +156,7 @@ const ASSETS = {
   "./js/online/manette.js": "34ec9b46ba88d406",
   "./js/online/menteur.js": "cf1284e47151cf07",
   "./js/online/mort.js": "83115950ba508f5e",
-  "./js/online/mots.js": "5bb22a26102e8942",
+  "./js/online/mots.js": "4cbf7decf60c818e",
   "./js/online/oral.js": "9179d05b24e812e7",
   "./js/online/paquet.js": "0387b27c50bf7cf6",
   "./js/online/ping.js": "91f64614419e2b0c",
@@ -179,7 +180,7 @@ const ASSETS = {
   "./js/online/tv.js": "198d31f28aece44e",
   "./js/online/unisson.js": "d052c95a0ae9d30e",
   "./js/online/uno.js": "f2e104439b05bcbe",
-  "./js/online/vote.js": "f0f11c6d470bfb06",
+  "./js/online/vote.js": "e7d1502ac327ae59",
   "./js/partie.js": "a5fa74f22a593e03",
   "./js/perso-choix.js": "b942176a544d741b",
   "./js/perso-data.js": "366c7e3b377aac23",

@@ -1,13 +1,13 @@
 // Le Mot mystère : trouve le mot en 6 essais. Vert = bien placée, jaune = mal placée, gris = absente.
-import { h, topbar, seg, pick, toast, setText } from '../ui.js';
+import { h, topbar, seg, pick, setText } from '../ui.js';
 import { avantPartie, onlineBanner, rulesInfo } from '../common.js';
 import { get, set, sip, getPlayers } from '../store.js';
 import { playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
-import { loadDico, normWord } from '../bonmot-core.js';
-
-const TRIES = 6;
-const ROWS = ['AZERTYUIOP', 'QSDFGHJKLM', 'WXCVBN'];
+import { loadDico } from '../bonmot-core.js';
+import { monde, figures, remplir } from '../partie.js';
+import { joueurLocal } from './paquet.js';
+import { TRIES, PAS, grilleMots, clavierMots, finMots, ecranMots } from '../grille-vue.js';
 
 /** Couleur de chaque lettre d'un essai (gère les lettres en double). */
 export function score(guess, target) {
@@ -28,9 +28,9 @@ export function start(ctx) {
   const { root, meta } = ctx;
   const opts = Object.assign({ len: 5 }, get('motmystere', {}));
   let dico = null;
-  let onKey = null;
+  let fermer = null;
   const recent = [];
-  const unbind = () => { if (onKey) document.removeEventListener('keydown', onKey); onKey = null; };
+  const unbind = () => { if (fermer) fermer(); fermer = null; };
 
   function setup() {
     unbind();
@@ -61,97 +61,58 @@ export function start(ctx) {
     const target = T.n;
     const n = target.length;
     const players = getPlayers();
-    let turn = 0;
-    let row = 0;
-    let cur = '';
-    let over = false;
-    const keyState = {};
-    const grid = h('div', { class: 'mm-grid', style: { '--n': n } });
-    const cells = [];
-    for (let r = 0; r < TRIES; r++) {
-      const line = [];
-      const rowEl = h('div', { class: 'mm-row' });
-      for (let c = 0; c < n; c++) { const t = h('div', { class: 'mm-cell' }); line.push(t); rowEl.append(t); }
-      cells.push({ el: rowEl, line });
-      grid.append(rowEl);
-    }
-    const status = h('p', { class: 'center' });
-    const keys = {};
-    const kb = h('div', { class: 'kb mm-kb' }, ROWS.map((r, i) => h('div', { class: 'kb-row' },
-      i === 2 ? h('button', { class: 'kb-key wide', onclick: enter }, 'OK') : null,
-      [...r].map((k) => (keys[k] = h('button', { class: 'kb-key', onclick: () => type(k) }, k))),
-      i === 2 ? h('button', { class: 'kb-key wide', 'aria-label': 'Effacer', onclick: back }, '⌫') : null)));
-    const after = h('div', { class: 'col' });
-    root.replaceChildren(topbar(ctx, { onBack: setup }), status, grid, kb, after);
+    let turn = 0, row = 0, cur = '', over = false, peinture = 0;
+    const essais = [];
+    const grille = grilleMots(n), clav = clavierMots({ lettre, ok, efface }), fin = finMots(), tetes = figures({ tete: true });
+    const info = h('p', { class: 'mm-info', 'aria-live': 'polite' }), dock = h('div', { class: 'host-dock', hidden: true });
+    const tour = h('div', { class: 'mm-tour' });
+    fin.set('');
+    fermer = () => { grille.destroy(); clav.stop(); fin.destroy(); tetes.destroy(); clearTimeout(peinture); };
+    root.replaceChildren(topbar(ctx, { onBack: setup }), monde('ici', ecranMots({ haut: null, course: tour, grille: grille.el, info, clavier: clav.el, fin: fin.el, dock })));
 
-    const who = () => (players.length ? players[turn % players.length] : null);
-    function info() {
+    const qui = () => joueurLocal(players, turn, 'Quel est ce mot ?');
+    function dire(t) { setText(info, t || `Essai ${row + 1} sur ${TRIES}`); info.classList.toggle('non', !!t); }
+    function appel() {
+      const j = qui();
+      remplir(tour, String(j.cle % (players.length || 1)), () => [tetes.fig(j.p), h('h2', null, j.appel), j.suiv ? h('small', null, `Ensuite ${j.suiv.nom}`) : null]);
+      dire('');
+    }
+    function draw() { grille.ecrire(row, cur); clav.pret(cur.length === n); }
+    function lettre(k) { if (over || cur.length >= n) return; cur += k.toLowerCase(); sfx.tick(); draw(); }
+    function efface() { if (over || !cur) return; cur = cur.slice(0, -1); draw(); }
+    function refus(msg) { dire(msg); grille.secouer(row); sfx.bad(); buzz([60, 40, 60]); }
+    function ok() {
       if (over) return;
-      const p = who();
-      status.textContent = `${p ? `À ${p} · ` : ''}Essai ${row + 1}/${TRIES}`;
-    }
-    function draw() {
-      cells[row].line.forEach((t, i) => { t.textContent = (cur[i] || '').toUpperCase(); t.classList.toggle('filled', !!cur[i]); });
-    }
-    function type(k) { if (over || cur.length >= n) return; cur += k.toLowerCase(); sfx.tick(); draw(); }
-    function back() { if (over || !cur) return; cur = cur.slice(0, -1); draw(); }
-    function shake(msg) {
-      toast(msg, 1500);
-      cells[row].el.classList.remove('shake'); void cells[row].el.offsetWidth; cells[row].el.classList.add('shake');
-      sfx.bad(); buzz([60, 40, 60]);
-    }
-    function enter() {
-      if (over) return;
-      if (cur.length < n) { shake(`Il faut ${n} lettres`); return; }
-      if (!dico.has(cur)) { shake('Mot inconnu du dictionnaire'); return; }
-      const res = score(cur, target);
-      const rank = { absent: 0, near: 1, good: 2 };
-      cells[row].line.forEach((t, i) => {
-        setTimeout(() => t.classList.add('flip', res[i]), i * 160);
-      });
-      [...cur].forEach((ch, i) => {
-        const K = ch.toUpperCase();
-        if (!keyState[K] || rank[res[i]] > rank[keyState[K]]) keyState[K] = res[i];
-      });
-      const guess = cur;
-      setTimeout(() => {
-        Object.entries(keyState).forEach(([K, st]) => { if (keys[K]) { keys[K].classList.remove('good', 'near', 'absent'); keys[K].classList.add(st); } });
-      }, n * 160);
-      if (guess === target) return end(true);
-      row++;
-      cur = '';
-      turn++;
+      if (cur.length < n) { refus(`Il faut ${n} lettres`); return; }
+      if (!dico.has(cur)) { refus(`« ${cur.toUpperCase()} » n'est pas dans le dictionnaire`); return; }
+      const res = score(cur, target), trouve = cur === target;
+      grille.montrer(row, cur, res, true);
+      essais.push({ w: cur, res });
+      peinture = setTimeout(() => clav.peindre(essais), n * PAS);
+      if (trouve) return end(true);
+      row++; cur = ''; clav.pret(false);
       sfx.pop();
       if (row >= TRIES) return end(false);
-      info();
+      turn++;
+      appel();
     }
     function end(won) {
       over = true;
-      unbind();
-      const p = who();
+      clav.stop();
       setTimeout(() => {
-        if (!root.isConnected) return;
-        if (won) {
-          sfx.fanfare(); buzz([40, 30, 40, 30, 120]);
-          set('mm-wins', get('mm-wins', 0) + 1); set('mm-streak', get('mm-streak', 0) + 1);
-          status.replaceChildren(h('b', null, `🎉 Trouvé en ${row + 1} essai${row ? 's' : ''} ! ${p ? `Bravo ${p}, distribue ${sip(row < 3 ? 3 : 2)}.` : ''}`));
-        } else {
-          sfx.bad(); buzz([300, 100, 300]);
-          set('mm-streak', 0);
-          status.replaceChildren(h('b', null, `💀 Le mot était « ${T.w.toUpperCase()} ». ${players.length ? `Tout le monde prend ${sip(1)} !` : ''}`));
-        }
-        after.replaceChildren(h('div', { class: 'row' },
-          h('button', { class: 'btn btn-soft grow', onclick: setup }, 'Réglages'),
-          h('button', { class: 'btn btn-primary grow', onclick: play }, '🔁 Nouveau mot')));
-      }, n * 160 + 200);
+        if (!grille.el.isConnected) return;
+        const j = qui();
+        set('mm-wins', get('mm-wins', 0) + (won ? 1 : 0)); set('mm-streak', won ? get('mm-streak', 0) + 1 : 0);
+        if (won) { sfx.fanfare(); buzz([40, 30, 40, 30, 120]); } else { sfx.bad(); buzz([300, 100, 300]); }
+        clav.el.hidden = info.hidden = tour.hidden = true;
+        fin.set('fin', () => (won ? { p: j.p, titre: j.nom ? `Bravo ${j.nom} !` : 'Trouvé !', sous: `En ${row + 1} essai${row ? 's' : ''}${j.nom ? `. Distribue ${sip(row < 3 ? 3 : 2)}.` : `. Série : ${get('mm-streak', 0)}.`}` }
+          : { p: j.p, etat: 'non', titre: 'Perdu !', sous: players.length ? `Tout le monde prend ${sip(1)}.` : 'Le mot était :', mot: T.w }));
+        grille.el.parentNode.parentNode.classList.add('fini');
+        dock.hidden = false;
+        dock.replaceChildren(h('button', { class: 'btn btn-ghost', onclick: setup }, 'Réglages'), h('button', { class: 'btn btn-primary btn-big', onclick: play }, 'Nouveau mot'));
+      }, n * PAS + 400);
     }
-    onKey = (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === 'Enter') { e.preventDefault(); enter(); } else if (e.key === 'Backspace') back();
-      else { const k = normWord(e.key).toUpperCase(); if (k.length === 1 && keys[k]) type(k); }
-    };
-    document.addEventListener('keydown', onKey);
-    info();
+    appel();
   }
 
   setup();
