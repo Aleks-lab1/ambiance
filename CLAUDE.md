@@ -18,6 +18,10 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   normalement, sauf **pas de `inset:`** (écrire `top` / `right` / `bottom` / `left`, aussi en JavaScript) et pas de `cq…`, `:has()`
   compliqué ni `color-mix` pour quelque chose d'indispensable à la télé.
 - Vérifié seulement sur une imitation (Chrome récent privé de ces fonctions), jamais sur un vrai Chrome 68 ni sur la télé.
+- **L'écran d'attente reste affiché** (26 décembre 2026 : toujours violet sur la LG après la correction, cause pas encore connue) : le petit
+  script en tête d'`index.html` retélécharge une fois les fichiers (page ou cache périmés), puis écrit en grand le navigateur, la date de la
+  page et l'erreur. Demander une photo de cet écran avant de chercher. S'il n'apparaît pas au bout de 20 s, la télé montre une ancienne
+  page gardée en mémoire : ouvrir `ambiance.cheff.ch/?2`. Ce script est écrit en vieux JavaScript (`var`, pas de `=>`) : le garder ainsi.
 
 ## Organisation
 | Dossier | Rôle |

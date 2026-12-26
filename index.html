@@ -41,6 +41,66 @@
         || (navigator.hardwareConcurrency || 8) <= 2 || (navigator.deviceMemory || 8) < 1))) document.documentElement.classList.add('lite');
     } catch (e) { /* */ }
   </script>
+  <script>
+    // L'appli ne démarre pas (l'écran d'attente reste là) : on retélécharge une fois ses fichiers, puis on affiche l'erreur en
+    // grand, à prendre en photo. Écrit sans rien de récent : ce script doit marcher sur la plus vieille des télés.
+    (function () {
+      var erreurs = [], t0 = Date.now(), repare = false;
+      function attend() { return document.querySelector('.splash'); }
+      function court(u) { return String(u || '').replace(location.origin + '/', '').split('?')[0]; }
+      function noter(t) { if (erreurs.length < 6 && erreurs.indexOf(t) < 0) erreurs.push(t); }
+      function dejaRepare() { try { return !!sessionStorage.getItem('ambiance:repare'); } catch (e) { return true; } }
+      function recharger() { location.replace(location.pathname + '?r=' + Date.now() + location.hash); }
+      function reparer() {
+        if (repare) return;
+        repare = true;
+        try { sessionStorage.setItem('ambiance:repare', '1'); } catch (e) { /* */ }
+        // Les fichiers gardés ne sont oubliés que si le site répond.
+        fetch('sw.js?r=' + Date.now(), { cache: 'reload' }).then(function (r) { if (!r.ok) throw new Error('sw ' + r.status); return r.text(); }).then(function (t) {
+          var liste = (t.match(/\.\/(?:js|css|vendor)\/[\w\/.-]+\.(?:js|css)/g) || []).filter(function (u) { return u.indexOf('/radeau/') < 0 && u.indexOf('/3d/') < 0; });
+          var sw = navigator.serviceWorker ? navigator.serviceWorker.getRegistrations().then(function (l) { return Promise.all(l.map(function (x) { return x.unregister(); })); }) : Promise.resolve();
+          var gardes = window.caches ? caches.keys().then(function (l) { return Promise.all(l.map(function (k) { return caches.delete(k); })); }) : Promise.resolve();
+          return Promise.all([sw, gardes]).then(function () { return Promise.all(liste.map(function (u) { return fetch(u, { cache: 'reload' }).catch(function () { /* */ }); })); });
+        }).then(recharger, function () { repare = false; montrer(); });
+      }
+      function montrer() {
+        var s = attend();
+        if (!s) return;
+        var v = /(?:Chrome|Firefox|Version)\/[\d.]+/.exec(navigator.userAgent), lignes = [
+          (v ? v[0] : navigator.userAgent) + ' · ' + innerWidth + ' × ' + innerHeight + (window.__vieux ? ' · adapté' : ''),
+          'Page du ' + document.lastModified + ' · ' + Math.round((Date.now() - t0) / 1000) + ' s'
+        ].concat(erreurs.length ? erreurs : ['Aucune erreur vue']);
+        s.textContent = '';
+        s.style.cssText = 'display:block;padding:6vh 6vw;color:#fff;font-size:22px;line-height:1.5;-webkit-user-select:text;user-select:text';
+        function ligne(t, css) { var d = document.createElement('div'); d.textContent = t; d.style.cssText = css; s.appendChild(d); }
+        ligne(erreurs.length ? 'Ambiance n\'arrive pas à démarrer ici' : 'Ambiance met du temps à démarrer', 'font-size:36px;font-weight:800;margin-bottom:12px');
+        ligne(erreurs.length ? 'Prends cet écran en photo : il dit ce qui bloque.' : 'Attends encore un peu, ou recharge la page.', 'margin-bottom:20px');
+        lignes.forEach(function (t) { ligne(t, 'font-family:monospace;background:rgba(20,8,50,.55);padding:6px 12px;margin-bottom:6px;word-break:break-word'); });
+        var b = document.createElement('button');
+        b.textContent = 'Recharger';
+        b.style.cssText = 'margin-top:18px;padding:14px 26px;font-size:22px;font-weight:800;border:0;border-radius:14px;background:#fff;color:#26114f';
+        b.onclick = function () { b.textContent = 'Un instant…'; reparer(); };
+        s.appendChild(b);
+      }
+      function souci(t) { noter(t); if (!document.body || !attend()) return; if (dejaRepare()) montrer(); else reparer(); }
+      window.addEventListener('error', function (e) {
+        if (window.__demarre) return;
+        var c = e.target;
+        if (c && c !== window && c.tagName) { if (c.tagName === 'SCRIPT' || c.tagName === 'LINK' && c.rel === 'stylesheet') souci('Pas chargé : ' + court(c.src || c.href)); return; }
+        souci((e.message || 'Erreur') + ' (' + court(e.filename) + ':' + e.lineno + ':' + e.colno + ')');
+      }, true);
+      window.addEventListener('unhandledrejection', function (e) {
+        if (window.__demarre) return;
+        noter('Promesse : ' + (e.reason && e.reason.message || e.reason));
+      });
+      // Démarrée : on n'écoute plus, et une prochaine panne aura droit à sa réparation.
+      var veille = setInterval(function () {
+        if (!document.body) return;
+        if (!attend()) { window.__demarre = true; clearInterval(veille); try { sessionStorage.removeItem('ambiance:repare'); } catch (e) { /* */ } }
+        else if (Date.now() - t0 > 15000 && !repare) { clearInterval(veille); montrer(); }
+      }, 500);
+    })();
+  </script>
   <link rel="stylesheet" href="css/style.css">
   <script src="js/vieux.js"></script>
   <script type="module" src="js/app.js"></script>
