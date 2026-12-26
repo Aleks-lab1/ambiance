@@ -2340,7 +2340,7 @@ export function start(ctx) {
   /** Nombre de joueurs du jeu en ligne : celui du catalogue, avec le minimum du module en ligne. */
   function joueursEnLigne(g, m) {
     const [a, b] = m.players ? playersRange(m.players) : [g.minPlayers, Infinity];
-    const min = Math.max(a, g.minPlayers || 1);
+    const min = g.minPlayers === 1 ? 1 : Math.max(a, g.minPlayers || 1); // jouable seul en ligne, même si la version à un téléphone ne l'est pas
     return joueursText({ players: b === Infinity ? `${min}+` : `${min}-${Math.max(min, b)}` });
   }
   /** Met la fiche ouverte à jour (votes, boutons) ; les boutons ne sont refaits que si leur contenu change. */
@@ -2407,7 +2407,7 @@ export function start(ctx) {
     const ok = await modal({
       title: `${mod.emoji} ${mod.name}`,
       content: h('div', { class: 'col' }, h('p', { class: 'muted small' }, mod.short || ''), mod.settingsForm(st, (ns) => { Object.assign(st, ns); }),
-        h('p', { class: 'muted small' }, `Minimum ${mod.minPlayers} joueurs connectés.`)),
+        h('p', { class: 'muted small' }, `Minimum ${mod.minPlayers} joueur${mod.minPlayers > 1 ? 's connectés' : ' connecté'}.`)),
       actions: [{ label: 'Fermer', value: false }, { label: `▶ Lancer`, value: true, primary: true }],
     });
     if (fiche && fiche.setMode && st.mode) fiche.setMode(st.mode);

@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '12f7315399';
+const VERSION = '8911199717';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-f2cc29c597';
@@ -164,10 +164,10 @@ const ASSETS = {
   "./js/online/plateau.js": "4011db4c2d3e87a6",
   "./js/online/profil.js": "73da650f53514d46",
   "./js/online/raccourcis.js": "e5419edfbee9c40e",
-  "./js/online/race.js": "3f2ec925d43eb43a",
+  "./js/online/race.js": "3c77d08d7d70a640",
   "./js/online/radeaux.js": "725ed51dfa40bd7e",
   "./js/online/relay.js": "97a3779972faf05e",
-  "./js/online/room.js": "019c53716707e268",
+  "./js/online/room.js": "9c499f6c6ee1a950",
   "./js/online/royal.js": "3d2af9aeb5376a94",
   "./js/online/save.js": "04417fc422af76ad",
   "./js/online/slither.js": "577e00e1f147f509",
