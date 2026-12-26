@@ -1,12 +1,12 @@
 // Versions « un seul téléphone » : Bataille navale (contre le téléphone), Memory et Yam's (chacun son tour).
 import { h, topbar, seg, copyView } from '../ui.js';
-import { get, set, getPlayers, sip } from '../store.js';
+import { get, set, getPlayers } from '../store.js';
 import { avantPartie, onlineBanner, rulesInfo } from '../common.js';
 import { playersPanel } from '../players.js';
-import { sfx, buzz } from '../sfx.js';
-import { randomFleet, fire, aiShot } from '../plateau-core.js';
+import { lirePerso } from '../perso.js';
+import { aiShot } from '../plateau-core.js';
 import { persoLocal } from '../partie.js';
-import { bnGrid, memoryOnline, yamsOnline } from '../online/plateau.js';
+import { batailleOnline, memoryOnline, yamsOnline } from '../online/plateau.js';
 
 /**
  * Fait tourner un jeu « en ligne » chacun son tour sur un seul téléphone :
@@ -61,52 +61,35 @@ export const yams = {
 export const bataille = {
   start(ctx) {
     const { root, meta } = ctx;
-    let timers = [];
-    const clear = () => { timers.forEach(clearTimeout); timers = []; };
-    const setup = () => { clear(); avantPartie(ctx,
+    let arret = () => {};
+    const setup = () => { arret(); avantPartie(ctx,
       onlineBanner(ctx, 'bataille', { text: 'Chacun sa flotte sur son téléphone. Le gagnant reste et affronte le suivant !' }),
       rulesInfo(meta, 'Ou contre le téléphone'),
       h('p', { class: 'center muted' }, `🏅 Victoires contre le téléphone : ${get('bn-wins', 0)}`),
-      h('div', { class: 'grow' }), h('button', { class: 'btn btn-primary btn-big btn-block', onclick: place }, '🚢 Jouer')); };
-    function place() {
-      let mine = randomFleet();
-      const top = topbar(ctx, { onBack: setup });
-      const draw = () => root.replaceChildren(top, h('h2', { class: 'center' }, 'Ta flotte'), bnGrid({}, { ships: mine }),
-        h('div', { class: 'row' }, h('button', { class: 'btn btn-soft grow', onclick: () => { mine = randomFleet(); draw(); } }, '🔀 Remélanger'), h('button', { class: 'btn btn-primary grow', onclick: () => battle(mine) }, '⚔️ À l\'attaque !')));
-      draw();
-    }
-    function battle(mine) {
-      clear();
-      const cpu = randomFleet();
-      const onCpu = {}, onMe = {};
-      let myTurn = true, over = false, msg = 'À toi de tirer !', fx = null; // fx : dernier tir à animer { on: 'cpu' | 'me', i, res }
-      const top = topbar(ctx, { onBack: setup });
-      const draw = () => {
-        const f = fx; fx = null;
-        root.replaceChildren(top, h('h2', { class: 'center' }, msg),
-          h('p', { class: 'center small' }, 'Chez le téléphone'), bnGrid(onCpu, { ships: over ? cpu : null, onFire: myTurn && !over ? shoot : null, fx: f && f.on === 'cpu' ? f : null }),
-          h('p', { class: 'center small' }, 'Ta flotte'), bnGrid(onMe, { ships: mine, small: true, fx: f && f.on === 'me' ? f : null }),
-          over ? h('button', { class: 'btn btn-primary btn-big btn-block', onclick: place }, '🔁 Rejouer') : null);
-      };
-      function shoot(i) {
-        const r = fire(cpu, onCpu, i);
-        fx = { on: 'cpu', i, res: r.res };
-        r.res === 'miss' ? sfx.splash() : (sfx.boom(), buzz(60));
-        if (r.all) { over = true; msg = '🏆 Tu as coulé toute la flotte !'; set('bn-wins', get('bn-wins', 0) + 1); sfx.fanfare(); draw(); return; }
-        if (r.res === 'miss') { myTurn = false; msg = '🌊 À l\'eau… le téléphone tire.'; draw(); timers.push(setTimeout(cpuShot, 800)); } else { msg = r.res === 'sunk' ? `💥 Coulé (bateau de ${r.sunk}) ! Rejoue.` : '🔥 Touché ! Rejoue.'; draw(); }
+      h('div', { class: 'grow' }), h('button', { class: 'btn btn-primary btn-big btn-block', onclick: jouer }, '🚢 Jouer')); };
+    /** Le module en ligne, avec un seul joueur : le téléphone est l'autre capitaine. */
+    function jouer() {
+      arret();
+      const mod = batailleOnline, moi = lirePerso();
+      const room = { host: 'p0', players: [{ pid: 'p0', name: 'Toi', score: 0, on: true, perso: moi }, { pid: 'p1', name: 'Le téléphone', score: 0, on: true, perso: { couleur: moi.couleur === 'violet' ? 'orange' : 'violet' } }] };
+      const s = mod.init(room), wrap = h('div', { class: 'col grow' });
+      root.replaceChildren(topbar(ctx, { onBack: setup }), wrap);
+      let tour = 0, fini = false;
+      const agir = (pid, a) => { if (mod.action(room, s, pid, a)) pousser(); };
+      const g = { me: 'p0', isHost: true, ici: true, hotseat: false, now: () => Date.now(), nameOf: (pid) => (pid === 'p0' ? 'Toi' : 'Le téléphone'), send: (a) => agir('p0', a) };
+      const vue = mod.mount(wrap, g);
+      function pousser() {
+        vue.update(room, copyView(mod.view(room, s, 'p0')));
+        if (s.phase === 'over' && !fini && s.winner === s.duo.indexOf('p0')) set('bn-wins', get('bn-wins', 0) + 1);
+        fini = s.phase === 'over';
+        clearTimeout(tour);
+        const k = s.duo.indexOf('p1');
+        if (s.phase === 'place' && !s.ready[k]) { s.ready[k] = true; pousser(); } else if (s.phase === 'play' && s.turn === k) tour = setTimeout(() => { if (wrap.isConnected) agir('p1', { type: 'fire', i: aiShot(s.shots[1 - k]) }); }, 1250);
       }
-      function cpuShot() {
-        if (!root.isConnected || over) return;
-        const i = aiShot(onMe);
-        const r = fire(mine, onMe, i);
-        fx = { on: 'me', i, res: r.res };
-        r.res === 'miss' ? sfx.splash() : (sfx.boom(), buzz([80, 40, 80]));
-        if (r.all) { over = true; msg = `📱 Le téléphone a gagné… ${sip(2)} !`; sfx.bad(); draw(); return; }
-        if (r.res === 'miss') { myTurn = true; msg = '🌊 Il a raté ! À toi.'; draw(); } else { msg = r.res === 'sunk' ? '💥 Il a coulé un de tes bateaux…' : '🔥 Il t\'a touché… il rejoue.'; draw(); timers.push(setTimeout(cpuShot, 900)); }
-      }
-      draw();
+      arret = () => { clearTimeout(tour); vue.destroy(); arret = () => {}; };
+      pousser();
     }
     setup();
-    return clear;
+    return () => arret();
   },
 };

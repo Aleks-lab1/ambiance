@@ -137,6 +137,10 @@ run(async () => {
             check('essai d\'un joueur');
             if (JSON.stringify(G.tv(room, s)).includes('pomme')) out.bad.push('motmystere : lettres d\'un essai envoyées à la télé');
           }
+          if (G.id === 'menteur') {
+            const t = G.tv(room, s); if (t.myDice.length || t.result || JSON.stringify(t).includes('rolls')) out.bad.push('menteur : dés envoyés à la télé');
+            out.steps++;
+          }
           if (G.id === 'bataille') {
             if (G.tv(room, s).myFleet || G.tv(room, s).fleets) out.bad.push('bataille : flotte envoyée à la télé');
             out.steps++;

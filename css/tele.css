@@ -233,12 +233,6 @@ body.tv-mode #toasts { top: auto; bottom: 24px; font-size: clamp(15px, 1.2vw, 26
 .tv-points { display: flex; flex-direction: column; gap: .5em; width: min(100%, 30em); }
 .tv-pt { display: flex; justify-content: space-between; align-items: center; font-size: 1.7em; font-weight: 900; background: var(--card); border-radius: .7em; padding: .35em .8em; }
 .tv-pt.lead { background: #ffd23f; color: #3a2a00; }
-/* Plateaux (plateau.js) */
-.tv-seas { display: grid; grid-template-columns: 1fr 1fr; gap: 2em; align-items: start; }
-.tv-sea { display: flex; flex-direction: column; align-items: center; gap: .5em; font-size: 1.2em; }
-.tv-sea .bn-grid { width: min(100%, 19em, 50vh); gap: .15em; padding: .3em; border-radius: .7em; transition: box-shadow .3s; }
-.tv-sea .bn-cell { font-size: 1em; border-radius: .2em; }
-.tv-sea.aimed .bn-grid { box-shadow: 0 0 0 .2em #ffd23f, 0 0 1.2em rgba(255, 210, 63, .5); }
 /* Morpion & 4 en ligne : l'écran du spectateur, plateau à gauche, textes à droite */
 /* Lettres (mots.js) */
 /* Chacun son tour (tour.js) */
@@ -966,3 +960,13 @@ html.lite .qr-j.mort { animation: none; }
 .tv .ys-piste { padding: 1.4em 1.4em 2em; border-radius: 2em; } .tv .ys-des { gap: 1em; } .tv .ys-die { flex: none; width: 4.2em; } .tv .ys-die .die { width: 100%; height: 4.2em; padding: .6em; gap: .25em; border-radius: 1em; } .tv .ys-die.held { transform: translateY(.8em); }
 .tv .ys-coups { bottom: -.7em; gap: .5em; padding: .4em .8em; } .tv .ys-coups i { width: .8em; height: .8em; } .tv .ys-piste .sus-tampon { right: .3em; bottom: -.75em; font-size: 2.2em; border-width: .13em; }
 .tv .yt-cadre { align-self: center; padding: .8em 1.3em; border-radius: 2em; overflow: hidden; } .tv .yt { font-size: 1.3em; table-layout: fixed; } .tv .yt th:first-child { width: 7em; } .tv .yt :is(th, td) { padding: 0 .1em; height: 3.95vh; line-height: 1; } .tv .yt thead th { font-size: .85em; padding-bottom: .3em; } .tv .yt thead .jn-tete { width: 2.6em; height: 2.6em; } .tv .yt thead span:last-child { max-width: 100%; line-height: 1.2; } .tv .yt[data-n=plein] thead .jn-tete { width: 1.9em; height: 1.9em; } .tv .yt[data-n=plein] thead span:last-child { font-size: .8em; }
+/* ---------- Bataille navale (js/bataille-vue.js) ---------- */
+.tv .bn .mo-plateau, .tv .mo.bn .mo-plateau { display: flex; flex-direction: row; gap: 1.6em; --s: 62vh; --s: min(64vh, 30vw); } .tv .bn-grid { box-shadow: 0 .45em 0 rgba(38, 17, 79, .18); } .tv .bn-mer.vise .bn-grid { box-shadow: 0 0 0 .14em #26114f; } .tv .bn-titre { display: none; }
+.tv .bn .mo-place .jn-perso { height: 27vh; width: 9.2vh; } .tv .bn-flotte { justify-content: center; gap: .35em; } .tv .bn-reste { height: .85em; width: calc(var(--l) * .62em); border-radius: .3em .5em .5em .3em; }
+.tv .mo.bn .mo-qui { display: flex; flex-direction: column; } .tv .mo.bn .mo-ligne { order: -1; } .tv .mo.bn .mo-j { padding: 1.2em .5em; } .tv .bn .mo-pts { font-size: 2.4em; }
+/* ---------- Perudo (js/perudo-vue.js) ---------- */
+.pt-tv[data-jeu=perudo] { grid-template-columns: 21em minmax(0, 1fr); } .tv .pt-tv[data-jeu=perudo] .df-lumiere { --p: 40vh; } .prd-tapis { min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 1.6em; }
+.tv .prd-annonce { width: 38em; max-width: 100%; box-sizing: border-box; margin: 1.4em auto 0; padding: 2.6em 1.4em 1.2em; border-radius: 2.4em; gap: .5em; } .tv .prd-annonce .jn-theme .jn-tete { width: 1.7em; height: 1.7em; margin: -.2em 0 -.2em -.5em; } .tv .prd-gros { min-height: 9.5vh; gap: 1em; } .tv .prd-gros p { margin: 0; font-size: 1.8em; } .tv .prd-n { font-size: 15vh; } .tv .prd-avant { font-size: 1.4em; gap: .2em 1.2em; } .tv .prd-avant .die.xs { width: 1.35em; height: 1.35em; }
+.tv .prd-compte .prd-gros > b { font-size: 16vh; } .tv .prd-sur { font-size: 1.8em; gap: .5em; } .tv .prd-sur .prd-n { font-size: 8vh; } .tv .prd-compte .sus-tampon { top: .5em; right: .6em; font-size: 2.6em; border-width: .13em; }
+.tv .prd-table { grid-template-columns: repeat(auto-fit, minmax(13em, 1fr)); gap: .8em; } .tv .prd-j { padding: .7em .9em .9em; border-radius: 1.5em; gap: .5em .7em; } .tv .prd-j.actif { background: #fff; } .tv .prd-j.perd { box-shadow: 0 0 0 .3em #c5281c; } .tv .prd-j.sorti { opacity: 1; background: rgba(255, 255, 255, .25); } .tv .prd-j.sorti .jn-tete { opacity: .45; } .tv .prd-j .jn-tete { width: 2.5em; height: 2.5em; } .tv .prd-j b { font-size: 1.4em; }
+.tv .prd-rang { gap: .4em; min-height: 2.1em; } .tv .prd-rang > * { flex: none; width: 2.1em; height: 2.1em; } .tv .prd-rang .prd-de { padding: .22em; gap: .08em; border-radius: .5em; } .tv .prd-table[data-n=plein] { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .5em; } .tv .prd-table[data-n=plein] .prd-j { padding: .45em .6em .6em; } .tv .prd-table[data-n=plein] .prd-rang { gap: .2em; min-height: 1.4em; } .tv .prd-table[data-n=plein] .prd-rang > * { width: 1.4em; height: 1.4em; } .tv .prd-table[data-n=plein] .prd-rang .prd-de { padding: .14em; border-radius: .35em; } .tv .prd-table[data-n=plein] .prd-j b { font-size: 1.15em; } .tv .prd-table[data-n=plein] .jn-tete { width: 2em; height: 2em; }

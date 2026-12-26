@@ -58,6 +58,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/tourne-vue.js` | La Bouteille et La roue des gages : tapis, bouteille, roue, carte du résultat : voir « Dans la partie » |
 | `js/grille-vue.js` | Wordle et Morpion & Puissance 4 : grille, touches, course des autres, duel : voir « Dans la partie » |
 | `js/plateau-vue.js` | Yam's et Memory : la tablée, le tapis de cartes, la piste de dés, la feuille : voir « Dans la partie » |
+| `js/bataille-vue.js`, `js/perudo-vue.js` | Bataille navale (mer, bateaux dessinés, tirs, épaves) et Perudo (annonce, gobelet, choix, dés comptés) : voir « Dans la partie » |
 | `js/lettres-vue.js` | Le Pendu et Petit bac : la feuille de cahier, les touches, la feuille à remplir, la correction : voir « Dans la partie » |
 | `js/equipes-vue.js`, `js/turn.js` | Jeux par équipes (Taboo, Mime express, Time's Up!) : morceaux partagés, et tours sur un seul téléphone : voir « Dans la partie » |
 | `js/podium.js` | **Podium de fin de partie** (spectacle, confettis, sons de fête) : voir « Podium et fête de fin de partie » |
@@ -250,7 +251,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   bouton en vue ; ordinateur).
 
 ## Dans la partie : les jeux refaits au style de l'accueil (23 décembre 2026)
-- Étape 2, **jeu par jeu** (l'utilisateur choisit lesquels). Faits : **Quiz et Undercover**, puis **Loup-garou et Bon Mot**, puis **Pictionary et Téléphone dessiné**, puis **Time's Up! et Taboo** (ses réponses ; Mime express a suivi, même code), puis **les 5 jeux de vote** (Tu préfères, Je n'ai jamais, C'est un 10 mais…, Qui de nous…, Opinions impopulaires), puis **Et si, Cap ou pas cap et Action ou vérité**, puis **Le Roi, Le Bus et Plus ou moins**, puis **Petit bac et Le Pendu**, puis **La Bouteille et La roue des gages**, puis **Wordle et Morpion & Puissance 4**, puis **Yam's et Memory** ; les 5 autres jeux de
+- Étape 2, **jeu par jeu** (l'utilisateur choisit lesquels). Faits : **Quiz et Undercover**, puis **Loup-garou et Bon Mot**, puis **Pictionary et Téléphone dessiné**, puis **Time's Up! et Taboo** (ses réponses ; Mime express a suivi, même code), puis **les 5 jeux de vote** (Tu préfères, Je n'ai jamais, C'est un 10 mais…, Qui de nous…, Opinions impopulaires), puis **Et si, Cap ou pas cap et Action ou vérité**, puis **Le Roi, Le Bus et Plus ou moins**, puis **Petit bac et Le Pendu**, puis **La Bouteille et La roue des gages**, puis **Wordle et Morpion & Puissance 4**, puis **Yam's et Memory**, puis **Bataille navale et Perudo** ; les 5 autres jeux de
   rapidité ont suivi le Quiz (même code), et **Quiz Royal**. Les autres sont encore sur le fond du thème.
 - **`js/partie.js`** : `monde(mode, ...enfants)` = `.jn[data-m]` (corail `ici`, menthe `online`, jaune `tv` ; `modeDe(room)`, à remettre dans `update`),
   `figures({ tete })` (un personnage gardé par joueur), `rangTetes()` (qui a répondu), `enveloppe()` (mot secret : **le mot n'est dans la page que pendant
@@ -326,6 +327,12 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   - **Yam's** : `pisteDes()` (dés gardés, un dé gardé descend ; posés avant le 1er lancer : les toucher lance ; belle combinaison tamponnée), `feuilleYams()` = **une seule feuille à la fois**, celle de celui qui joue, ou celle
     qu'on choisit en touchant une tête (jusqu'au tour suivant) ; chaque case libre montre ce qu'elle rapporte. `tableYams()` = toutes les feuilles (télé, fin).
   - Test : `online/yams-memory.test.cjs`. `online/plateau.test.cjs` a ses 3 écrans côte à côte dans une page large : y toucher par `dispatchEvent('click')`.
+- **Bataille navale** (`js/bataille-vue.js` ; `batailleOnline` de `js/online/plateau.js`, le même écran au téléphone, à la télé (`mount(root, g, true)`) et contre le téléphone : `js/games/plateau.js` fait tourner le module avec le téléphone
+  comme 2e capitaine) : le `duel()` de Morpion autour de deux `mer()` gardées. Bateaux en SVG, coque à la couleur du capitaine (`--coque`). Avant la bataille on **glisse ses bateaux, on les touche pour les tourner** (action `bouge`, vérifiée par
+  `deplacerBateau`). Un tir tombe (`CHUTE`), **puis** le texte, le son et les personnages suivent. Coulé = l'épave apparaît chez tous (`bateauxCoules` : d'après les tirs seulement, aucun secret) et le bateau est barré (`resteFlotte`). Taille d'une mer : `--s`.
+- **Perudo** (`js/perudo-vue.js` ; `js/online/menteur.js`) : `annonce()`, `gobelet()` (secoue, se lève, on le touche pour cacher ses dés), `choixAnnonce()` (jamais d'annonce trop basse : le nombre monte tout seul). « Menteur ! » : `derouler` (téléphone et télé)
+  retourne tous les dés (`tableDes`), les compte un par un (`compte`), puis le verdict ; à la dernière manche, le podium après. **Il a maintenant un écran télé** (dés face cachée ; `rolls` ne part qu'à la révélation). État : `sortis` (ordre des éliminés).
+  - Test des deux : `online/bataille-perudo.test.cjs`.
 - Tests : `online/partie.test.cjs` ; `tests/lib/lisible.cjs` (`defauts` : contraste et débordement, partagé avec `avant-partie`).
 
 ## La majorité (`js/online/majorite.js`, `js/majorite-vue.js`, `js/games/majorite.js`, `js/data/majorite.js`)
@@ -1274,7 +1281,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   Memory : `memBoard` (`js/plateau-vue.js`), cartes 3D gardées d'une mise à jour à l'autre.
 - **Dés** : `tumble(dé)` (`js/common.js`, dé créé par `dieFace`) : il tourne, ses faces défilent, il retombe sur sa valeur.
 - **Roue, bouteille** : `spinTicks(élément, nbCases, { pointer, ms, onTick })` : un tic à chaque case qui passe vraiment (angle lu à chaque image).
-- **Bataille navale** : `bnGrid(..., { fx: { i, res } })` anime le dernier tir (gerbe d'eau, explosion, bateau coulé).
+- **Bataille navale** : `mer()` (`js/bataille-vue.js`) : le tir tombe du ciel, gerbe d'eau, explosion, épave.
 - Divers : `.reveal-in` (carte secrète qu'on retourne : rôle, mot), `drawing(n, true)` du Pendu (trait qui se trace),
   sons `sfx.clack`, `card`, `rattle`, `splash`, `scribble`.
 - **Podium de fin** : `podium` / `celebrate` (`js/podium.js`, voir plus bas).
@@ -1878,16 +1885,16 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - Traits de dessin (`api.relay`) et `onSync` : envoyés à la télé **seulement si le module a `tvRelay: true`** (Je dessine,
   Téléphone dessiné). Le Téléphone dessiné ne relaie **que les réactions** de la révélation (`{ k: 'tel-r' }`) : ses phrases
   et dessins passent en messages privés (`api.sendTo`), jamais par `relay`.
-- **Écrans spéciaux : 57 jeux sur 61**, pensés pour un écran paysage (tout tient dans l'écran, rien ne défile) : jeux de rapidité
+- **Écrans spéciaux : 58 jeux sur 61**, pensés pour un écran paysage (tout tient dans l'écran, rien ne défile) : jeux de rapidité
   (`makeRace`), Je dessine, Loup-garou, les 5 votes (question, puis barres qui
   s'allongent), Et si / Cap / Action ou vérité (à qui le tour, la carte en grand), Bouteille et Roue (elles
   tournent en grand, `spinTicks`), Qui commence ?, Boîte à outils, Le Roi / Plus ou moins / Le Bus (cartes qui se retournent),
-  Memory, Yam's, Bataille navale (les tirs seulement, bateaux cachés), Morpion & 4 en ligne, Pendu, Mot mystère (couleurs
+  Memory, Yam's, Perudo (dés face cachée), Bataille navale (les tirs seulement, bateaux cachés), Morpion & 4 en ligne, Pendu, Mot mystère (couleurs
   seulement, aucune lettre), Petit bac, Pour ou contre, 3 en 5 s, Deux vérités, Curseur, Dans sa tête, Dans l'ordre,
   Chifoumi, les 3 jeux par équipes (scores des équipes, jamais le mot), Unisson, Bon Mot (la saisie en direct),
   Sur le front, Ni oui ni non, Patate chaude, La Séquence, Dans la foule (la place en temps réel, TV Mode seulement), La course des radeaux et La conquête (TV Mode, ou télé branchée sur un salon Online : flux de l'hôte), La Grande Course (TV Mode seulement), Téléphone dessiné (manche et défi,
   puis la révélation en grand). **Sans écran spécial** (écran commun) : Réflexes,
-  Couleurs pièges, Menteur, Qui suis-je (le jeu se passe sur les téléphones ou tout y est secret).
+  Couleurs pièges, Qui suis-je (le jeu se passe sur les téléphones ou tout y est secret).
 - Outils dans `kit.js` : `tvTimer(g)` (compte à rebours), `tvEnd(room)` (podium), `tvWho()` (pastilles « ✓ a répondu », gardées
   d'une mise à jour à l'autre), `tvTurn(emoji, prénom, phrase, joueur)` (« à qui le tour », avec le personnage du joueur : voir
   « Personnage des joueurs »), `tvSplit(gauche, droite)` (deux colonnes :
@@ -2167,14 +2174,14 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   `seul(true)` = une colonne (fin de partie, étape sans « à côté »). `patch` = `patchChildren` des deux colonnes : un
   champ de saisie doit **rester dans la même colonne** d'un `update` à l'autre (sinon il est déplacé : focus perdu).
   Fait : jeux de rapidité (`race.js` : question à gauche, révélation à droite, `revealSlot`), Bouteille, Roue,
-  Bataille navale, Je dessine, Dans sa tête, Dans l'ordre, Loup-garou écrit (`loupmuet.js` : vote, visions,
+  Je dessine, Dans sa tête, Dans l'ordre, Loup-garou écrit (`loupmuet.js` : vote, visions,
   joueurs à droite), Mots
   interdits écrit (le mot à gauche, indices et saisie à droite), Undercover (`imposteur.js`, `cut` selon l'étape), Deux
   vérités, Qui suis-je, Le Roi. Téléphone dessiné : `.tel-draw` en grille (planche à gauche). Petit bac : `.pb-cats` /
   `.pb-form` en grille de catégories côte à côte. Memory : `--mc`/`--mr` (téléphone) et `--mcl`/`--mrl` (couché :
   8 colonnes pour 8 paires).
 - **Plateaux limités en hauteur** : `--vh` (`style.css` : `100vh`, `100dvh` si possible) dans la largeur des plateaux
-  (`.wheel-wrap`, `.bt-ring`, `.ttt`, `.c4`, `.bn-grid`, `.playing-card`, `.mm-row`, `.mem-grid`,
+  (`.wheel-wrap`, `.bt-ring`, `.ttt`, `.c4`, `.playing-card`, `.mm-row`, `.mem-grid`,
   `.seq-wrap`, planche de dessin) : `min(largeur d'avant, max(minimum, calc(var(--vh) - place des textes)))`. Écran bas
   (`max-height: 760px`) : écarts, cartes et podium plus serrés. Scores en grille (`.scoreboard` :
   plusieurs par ligne). Téléphone (hors deux colonnes) : après la réponse, seules la bonne réponse et la sienne restent

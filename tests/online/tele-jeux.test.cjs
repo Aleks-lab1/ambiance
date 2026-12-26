@@ -88,13 +88,20 @@ const GAMES = [
     await t.act(await S(t, 'cur'), { type: 'roll' });
     await see('dés', /Lancer 1\/3/, '.ys-piste .die');
   }],
+  ['/js/online/menteur.js', 'default', {}, 3, async (t, see) => {
+    await see('dés cachés', /Aucune annonce/, '.tv .prd-dos');
+    await t.act(await S(t, 'turn'), { type: 'bid', q: 9, f: 6 });
+    await see('annonce', /annonce/, '.tv .prd-n .die');
+    await t.act(await S(t, 'turn'), { type: 'call' }); await W(5200);
+    await see('compte', /perd un dé/, '.tv .prd-j.perd');
+  }],
   ['/js/online/plateau.js', 'batailleOnline', {}, 3, async (t, see) => {
-    await see('placement', /placent leur flotte/);
+    await see('placement', /Place sa flotte/);
     await t.act('A', { type: 'ready' }); await t.act('B', { type: 'ready' });
     const s = await t.get(() => ({ turn: window.__tv.s.turn, duo: window.__tv.s.duo }));
     await t.act(s.duo[s.turn], { type: 'fire', i: 0 });
-    await see('tir', /tire/, '.tv-sea .bn-grid');
-    check(await t.page.locator('.tv-sea .bn-cell.ship').count() === 0, 'Bataille navale : les bateaux restent cachés à la télé');
+    await see('tir', /Vise|Rejoue/, '.tv .bn-cell:is(.miss, .hit)');
+    check(await t.page.locator('.tv .bn-bateau').count() === 0, 'Bataille navale : les bateaux restent cachés à la télé');
   }],
   ['/js/online/mots.js', 'morpionOnline', { game: 'quatre' }, 3, async (t, see) => {
     const s = await t.get(() => ({ turn: window.__tv.s.turn, duo: window.__tv.s.duo }));

@@ -201,7 +201,7 @@ export const GAMES = [
     desc: 'Coule la flotte adverse ! En ligne, le gagnant reste et affronte le suivant.',
     tags: [], players: '1-16',
     rules: [
-      'Chacun a 5 bateaux sur une grille de 8 × 8 (placés au hasard, tu peux les remélanger). À ton tour, tire sur une case de l\'adversaire : à l\'eau, touché ou coulé ! Touché = tu rejoues.',
+      'Chacun a 5 bateaux sur une grille de 8 × 8 (glisse-les pour les placer, touche-les pour les tourner, ou mélange tout). À ton tour, tire sur une case de l\'adversaire : à l\'eau, touché ou coulé ! Touché = tu rejoues.',
       'Le premier qui coule toute la flotte adverse gagne. En ligne, les autres attendent leur tour et regardent la bataille. Seul, affronte le téléphone.',
     ],
     load: () => import('./plateau.js').then((m) => m.bataille),

@@ -2,7 +2,7 @@
 // l'hôte, ou null. Pour les réponses (quiz, mot à trouver…), il regarde l'état de l'hôte (`x.etat`) et « sait »
 // une fois sur deux : sans ça, les parties n'avanceraient pas. Les actions refusées par le jeu sont sans effet.
 import { STEPS } from '../games/paquet.js';
-import { YAMS_CATS } from '../plateau-core.js';
+import { YAMS_CATS, aiShot } from '../plateau-core.js';
 import { loadDico } from '../bonmot-core.js';
 import { choisirCoupBot } from '../uno-core.js';
 
@@ -195,7 +195,7 @@ export const CERVEAUX = {
   bataille(x) {
     const v = x.v;
     if (v.phase === 'place') return v.me >= 0 && !v.ready[v.me] ? { type: 'ready' } : null;
-    if (v.phase === 'play') return v.me === v.turn ? { type: 'fire', i: hasard(x.etat.shots[1 - v.me].length || 100) } : null;
+    if (v.phase === 'play') return v.me === v.turn ? { type: 'fire', i: aiShot(v.shotsOn[1 - v.me]) } : null;
     return v.me >= 0 ? attendre(x, 5000, { type: 'again' }) : null;
   },
   memory(x) {
