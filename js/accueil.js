@@ -98,7 +98,8 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
       m === 'tv' ? null : (f.bGrille = rond('nv-grille', 'Chercher, voir tous les jeux', 'loupe', () => basculer(f), { 'aria-pressed': 'false' })));
     f.dedans = h('div', { class: 'nv-dedans' });
     f.ouvre = h('button', { class: `nv-ouvre mode-card mode-${m}` }, h('span', { class: 'sr-only' }, `${M.nom} : ${M.phrase.join(' ')}`));
-    f.el = h('section', { class: 'nv-feuille', 'data-m': m, 'aria-label': M.nom, style: { zIndex: i + 1 } }, sc.el, f.titre, f.phrase, f.barre, f.dedans, f.ouvre);
+    f.lu = h('i', { class: 'nv-lu', 'aria-hidden': 'true' }); // reflet du bord : un élément à lui, sans variable CSS (elle faisait recalculer toute la feuille à chaque image)
+    f.el = h('section', { class: 'nv-feuille', 'data-m': m, 'aria-label': M.nom, style: { zIndex: i + 1 } }, f.lu, sc.el, f.titre, f.phrase, f.barre, f.dedans, f.ouvre);
     F[m] = f;
     return f;
   });
@@ -136,6 +137,7 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
   }
   /** La carte du milieu passe en grande image quand les cartes se posent. */
   function affinerMilieu(f) {
+    if (lite) return; // télé : la grande image seulement dans la fiche (1620 × 1080 à décoder à chaque carte)
     clearTimeout(f.finition);
     f.finition = setTimeout(() => {
       if (fini.signal.aborted || mode !== f.m || f.vue !== 'cartes') return;
@@ -257,7 +259,7 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
     if (f.salon) f.vis.unshift(f.salon);
     if (f.pas > 1) for (const c of f.vis) tailler(f, c);
     f.rail.replaceChildren(...f.vis.map((c) => c.el));
-    for (const c of f.vis) { c.loin = false; c.pli.style.visibility = ''; }
+    for (const c of f.vis) { c.loin = false; c.pli.style.visibility = c.pli.style.willChange = ''; }
     const k = f.vis.findIndex((c) => c.id === garde);
     placer(f, k >= 0 ? k : f.salon && !garde ? 0 : borne(grand ? 2 : 1, 0, f.vis.length - 1));
     if (mos) { f.mos.scrollTop = 0; peindreMosaique(f); } else if (avant) flip(f.vis.map((c) => c.el), avant);
@@ -294,9 +296,10 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
   }
 
   // ---------- Tailles ----------
-  let W = 1, H = 1, large = false, hautH = 76, st = 0;
+  let W = 1, H = 1, large = false, hautH = 76, st = 0, dockL = 12;
   function mesurer() {
     W = el.clientWidth; H = el.clientHeight; if (!W || !H) return;
+    dockL = dock.clientWidth;
     large = W >= 600 && W > H * 1.15;
     el.classList.toggle('large', large);
     hautH = haut.offsetHeight + (zoneBande.firstChild ? zoneBande.offsetHeight : 0);
@@ -366,7 +369,7 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
     for (const f of feuilles) poser(f);
     const q = Math.max(...feuilles.map((f) => borne(f.s))), d = borne((q - 0.35) / 0.65);
     dock.style.transform = `translateY(${(1 - d) * 130}px)`; dock.inert = q < 0.5 || (!!fiche.jeu && fiche.but === 1);
-    const lw = (dock.clientWidth - 12) / 3;
+    const lw = (dockL - 12) / 3;
     let x = 0, tot = 0, c = '#fff', max = -1;
     for (const f of feuilles) { const s = Math.max(0.0001, borne(f.s)); x += s * f.i; tot += s; if (s > max) { max = s; c = MODES[f.m].c; } }
     pouce.style.width = lw + 'px'; pouce.style.transform = `translateX(${x / tot * lw}px)`; pouce.style.background = c;
@@ -377,7 +380,8 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
     const s = f.s, q = borne(s), k = Math.max(0, s); // k dépasse un peu 1 : petit rebond
     const x = s >= 0 ? lerp(f.home[0], 0, s) : lerp(f.home[0], f.out[0], -s), y = s >= 0 ? lerp(f.home[1], 0, s) : lerp(f.home[1], f.out[1], -s);
     f.el.style.transform = `translate3d(${x}px,${y}px,0)`;
-    const r = 34 * (1 - borne(q * 1.2 - 0.2)); f.el.style.setProperty('--lu', 1 - q); f.el.style.borderRadius = large ? `${r}px 0 0 0` : `${r}px ${r}px 0 0`;
+    const r = lite ? (q < 0.5 ? 34 : 0) : Math.round(34 * (1 - borne(q * 1.2 - 0.2))); f.lu.style.opacity = 1 - q; // télé : coins changés une seule fois (sinon toute la feuille est redessinée)
+    f.el.style.borderRadius = large ? `${r}px 0 0 0` : `${r}px ${r}px 0 0`;
     f.titre.style.transform = `translate3d(${lerp(f.tHome[0], f.tOpen[0], k)}px,${lerp(f.tHome[1], f.tOpen[1], k)}px,0) scale(${lerp(1, f.kt, q)})`;
     f.phrase.style.opacity = borne(1 - q * 2.6);
     const so = f.scOpen || f.scHome.concat(1);
@@ -393,8 +397,8 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
     const q = Math.max(0, f.s), c0 = f.sx / f.pas; f.qe = borne(q);
     f.vis.forEach((c, i) => {
       const d = i - c0, a = Math.abs(d);
-      if (a > 5) { if (!c.loin) { c.loin = true; c.pli.style.visibility = 'hidden'; } return; }
-      if (c.loin) { c.loin = false; c.pli.style.visibility = ''; }
+      if (a > 5) { if (!c.loin) { c.loin = true; c.pli.style.visibility = 'hidden'; c.pli.style.willChange = 'auto'; } return; } // loin : plus de mémoire graphique réservée
+      if (c.loin) { c.loin = false; c.pli.style.visibility = c.pli.style.willChange = ''; }
       const m = (1 - q) * (H * 0.55 + a * 130), rot = d * (large ? 4 : 5) + (1 - q) * d * 9;
       c.pli.style.transform = `translate3d(${-d * (large ? 12 : 4)}px,${(large ? 9 : 12) * a ** 1.7 + m}px,0) rotate(${rot}deg) scale(${1 - Math.min(a, 1) * 0.07})`;
     });
@@ -820,7 +824,7 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
     peupler(feuilles.map((f) => f.sc), !lite).then(() => { if (m === null && entree) logoSaute(); }).catch((e) => console.warn(e));
     // Les autres feuilles se remplissent au calme : elles sont prêtes quand on les touche.
     const calmement = window.requestIdleCallback || ((fn) => setTimeout(fn, 300));
-    setTimeout(() => feuilles.forEach((f) => calmement(() => { if (!f.garni && !fini.signal.aborted) { garnir(f); mesurer(); } })), 700);
+    feuilles.forEach((f, i) => setTimeout(() => calmement(() => { if (!f.garni && !fini.signal.aborted) { garnir(f); mesurer(); } }), lite ? 1200 + i * 900 : 700));
   }
   function detruire() {
     fini.abort(); cancelAnimationFrame(boucle); boucle = 0; minuteurs.forEach(clearInterval);

@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '78fde652ca';
+const VERSION = 'a051d8f567';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-f2cc29c597';
@@ -12,7 +12,7 @@ const ASSETS = {
   "./": "218875c21b43864a",
   "./css/jeux.css": "3e8b6615ef5ef17c",
   "./css/radeau.css": "f2fc859821507783",
-  "./css/style.css": "4c5896ff1c63b499",
+  "./css/style.css": "26d503035e0b4584",
   "./css/tele.css": "66c6a1c4d88bf84f",
   "./fonts/OFL.txt": "9bbd4f5f107895d5",
   "./fonts/fredoka-600.woff2": "b62f2898de150f01",
@@ -24,8 +24,8 @@ const ASSETS = {
   "./icons/icon.svg": "cc8e85ccc698f341",
   "./index.html": "218875c21b43864a",
   "./js/accueil-scenes.js": "5781156f75cdecd9",
-  "./js/accueil.js": "6222f2fbb95a2c5c",
-  "./js/app.js": "d8487f0562e09d34",
+  "./js/accueil.js": "21e1392d7416c8a2",
+  "./js/app.js": "82f98e612e96413d",
   "./js/balade.js": "73f3f89cc11bcf6b",
   "./js/bonmot-core.js": "2f26af3c2a1b3bcc",
   "./js/bots/bot.js": "e17ecd62b1aea813",
@@ -185,7 +185,7 @@ const ASSETS = {
   "./js/perso-data.js": "366c7e3b377aac23",
   "./js/perso-ecran.js": "272074919c147429",
   "./js/perso-pieces.js": "8a040e7b50be26d4",
-  "./js/perso-place.js": "5c0b6ee7d1ebf083",
+  "./js/perso-place.js": "2f928f5a3485dee0",
   "./js/perso.js": "8dd6ceb277e51d3d",
   "./js/plateau-core.js": "3d62acbc16cf9d18",
   "./js/players.js": "296022148221adf1",
@@ -238,7 +238,7 @@ const ASSETS = {
   "./js/ui.js": "2afcda93c0e03684",
   "./js/uno-art.js": "9d16bf77e4ed5e2b",
   "./js/uno-core.js": "9d50477cc1ec8a1a",
-  "./js/vieux.js": "4365a123f2508e8a",
+  "./js/vieux.js": "43a044afec5ac5fd",
   "./js/vote-vue.js": "4c5210b33a933c8f",
   "./manifest.webmanifest": "ef92cd5a6ab18e7e",
   "./vendor/peerjs.min.js": "9a5184f67e53e128",
@@ -317,6 +317,13 @@ const EMPREINTES = './__empreintes__.json';
 const fresh = (u) => new Request(u, { cache: 'reload' });
 const hex = (buf) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
 
+// Quelques fichiers à la fois : tout demander d'un coup (300 fichiers) faisait ramer les télés et les vieux téléphones.
+async function parPeu(liste, fn) {
+  let i = 0;
+  const suite = async () => { while (i < liste.length) await fn(liste[i++]); };
+  await Promise.all([suite(), suite(), suite(), suite()]);
+}
+
 // Fichiers de l'appli : ceux qui n'ont pas changé depuis la version installée sont recopiés de l'ancien cache,
 // les autres sont téléchargés. L'empreinte d'un fichier téléchargé est vérifiée : s'il ne correspond pas à
 // cette version (site en cours de publication), il est gardé quand même mais pas noté, donc retéléchargé
@@ -331,7 +338,7 @@ async function installApp() {
     if (liste) for (const [u, h] of Object.entries(liste)) if (h) anciens.set(u, { h, c });
   }
   const notes = {};
-  await Promise.all(Object.entries(ASSETS).map(async ([u, h]) => {
+  await parPeu(Object.entries(ASSETS), async ([u, h]) => {
     const ancien = anciens.get(u);
     if (ancien && ancien.h === h) {
       const res = await ancien.c.match(u);
@@ -343,7 +350,7 @@ async function installApp() {
     const vrai = hex(await crypto.subtle.digest('SHA-256', corps)).slice(0, 16);
     await cache.put(u, new Response(corps, { status: res.status, statusText: res.statusText, headers: res.headers }));
     notes[u] = vrai === h ? h : null;
-  }));
+  });
   await cache.put(EMPREINTES, new Response(JSON.stringify(notes), { headers: { 'Content-Type': 'application/json' } }));
 }
 
@@ -353,7 +360,7 @@ self.addEventListener('install', (event) => {
     installApp(),
     caches.open(IMG_CACHE).then(async (cache) => {
       const have = new Set((await cache.keys()).map((r) => r.url));
-      await cache.addAll(IMAGES.filter((u) => !have.has(new URL(u, self.location.href).href)).map(fresh));
+      await parPeu(IMAGES.filter((u) => !have.has(new URL(u, self.location.href).href)), (u) => cache.add(fresh(u)));
     }),
   ]).then(() => self.skipWaiting()));
 });

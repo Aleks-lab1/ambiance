@@ -227,11 +227,12 @@ export function creerPlace({ classe = '', classeCase = '', now = () => Date.now(
     if (!el.isConnected) { if (vu) return destroy(); raf = requestAnimationFrame(image); return; }
     vu = true;
     if (!visible) return;
+    const leger = lite();
+    if (leger && dernier && ms - dernier < 30) { raf = requestAnimationFrame(image); return; } // télé, vieux téléphone : 30 images/s suffisent pour se promener
     const dt = dernier ? Math.min(0.1, (ms - dernier) / 1000) : 1 / 60;
     dernier = ms;
     if (!dims.w) mesurer();
     const t = now() / 1000;
-    const leger = lite();
     const minute = Math.floor(Date.now() / 60000);
     if (minute !== heure) { heure = minute; regler(); }
     for (const c of cases.values()) {
@@ -270,9 +271,9 @@ export function creerPlace({ classe = '', classeCase = '', now = () => Date.now(
       const bond = leger && marche ? Math.abs(Math.sin(c.pas)) * dims.t * 0.04 : 0;
       const corps = `translate(-50%,${(-bond).toFixed(1)}px) rotate(${c.penche.toFixed(1)}deg)`;
       if (corps !== c.ecritCorps) { c.ecritCorps = corps; c.corps.style.transform = corps; }
-      const z = Math.round(c.pos.y * 1000) * 20 + (c.rang || 0);
-      if (z !== c.z) { c.z = z; c.el.style.zIndex = String(z + 10); }
     }
+    // Qui passe devant qui : écrit seulement quand deux personnages se croisent (pas à chaque pas).
+    [...cases.values()].sort((a, b) => (a.pos.y - b.pos.y) || ((a.rang || 0) - (b.rang || 0))).forEach((c, z) => { if (z !== c.z) { c.z = z; c.el.style.zIndex = String(z + 10); } });
     raf = requestAnimationFrame(image);
   }
 
