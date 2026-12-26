@@ -74,9 +74,9 @@ run(async () => {
   await page.evaluate(() => localStorage.setItem('ambiance:morpion', JSON.stringify({ game: 'morpion', vs: 'deux', level: 'normal' })));
   await go('morpion'); await big().click(); await W(500);
   for (const i of [0, 3, 1, 4, 2]) { await page.locator('.ttt-c').nth(i).click(); await W(450); }
-  check(/Alice gagne/.test(await scr()) && await page.locator('.ttt-line path').count() === 1, 'Morpion à deux : Alice gagne, ligne barrée', await scr());
+  check(/Alice \| Gagné/.test(await scr()) && await page.locator('.ttt-line path').count() === 1, 'Morpion à deux : Alice gagne, ligne barrée', await scr());
   await page.getByRole('button', { name: /Revanche/ }).click(); await W(600);
-  check(!(await page.locator('.ttt-c .mk').count()) && /Bob de jouer/.test(await scr()), 'Morpion : revanche sur une grille propre, Bob commence', await scr());
+  check(!(await page.locator('.ttt-c .mk').count()) && /Bob \| À toi/.test(await scr()), 'Morpion : revanche sur une grille propre, Bob commence', await scr());
 
   await go('chifoumi'); await big().click(); await W(200);
   check(await page.locator('.chi-btn').count() === 3, 'Chifoumi : 3 boutons');

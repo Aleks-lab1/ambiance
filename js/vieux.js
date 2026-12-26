@@ -57,7 +57,7 @@
     Object.defineProperty(HTMLElement.prototype, 'inert', {
       configurable: true,
       get: function () { return this.hasAttribute('inert'); },
-      set: function (v) { this.toggleAttribute('inert', !!v); this.style.pointerEvents = v ? 'none' : ''; }
+      set: function (v) { if (this.hasAttribute('inert') === !!v) return; this.toggleAttribute('inert', !!v); this.style.pointerEvents = v ? 'none' : ''; }
     });
   }
   // canvas roundRect (99)
@@ -233,6 +233,15 @@
     return val;
   }
   var ratios = [], aContient = [];
+  var portee = Object.create(null); // classe → 1 (la boîte elle-même) ou 2 (une boîte dedans) : voir porteeClasses
+  var MISE_EN_PAGE = /(^|;)\s*(display|gap|row-gap|column-gap|grid-gap|flex-direction|flex-flow|flex-wrap|margin[a-z-]*|position|aspect-ratio)\s*:/;
+  function noterPortee(corps, sels) {
+    if (!MISE_EN_PAGE.test(corps)) return;
+    sels.forEach(function (sel) {
+      var fin = /[^\s>+~]*$/.exec(sel)[0], debut = sel.length - fin.length, re = /\.(-?[_a-zA-Z][\w-]*)/g, m;
+      while ((m = re.exec(sel))) portee[m[1]] = Math.max(portee[m[1]] || 0, m.index >= debut ? 1 : 2);
+    });
+  }
   function declarations(corps, sels) {
     var out = [], transforme = [], aTransform = /(^|;)\s*transform\s*:/.test(corps);
     couper(corps, ';').forEach(function (decl) {
@@ -287,6 +296,7 @@
       if (/^@container/.test(r.tete)) return '';
       if (r.tete[0] === '@') return r.tete + '{' + r.corps + '}';
       var s = selecteurs(r.tete);
+      noterPortee(r.corps, s);
       return s.length ? s.join(',') + '{' + declarations(r.corps, s) + '}' : '';
     }).join('\n');
   }
@@ -295,6 +305,7 @@
   function appliquer(f) {
     // les adresses url(…) partent du dossier de la feuille
     var css = f.brut.replace(/url\(\s*(['"]?)(?!data:|#|https?:)([^'")]+)\1\s*\)/g, function (t, q, u) { return 'url("' + new URL(u, f.link.href).href + '")'; });
+    tousRatios = ''; enfantsChanges = true;
     f.style.textContent = convertir(css);
   }
   function reprendre(link) {
@@ -313,41 +324,56 @@
   }
 
   // ---------- Mise en page : espacements des boîtes flex et aspect-ratio ----------
-  var aFaire = [], prevu = false;
+  // Règle d'or (une télé calcule lentement) : ne regarder que ce qui a changé, et dans chaque passage tout LIRE d'un
+  // coup puis tout ÉCRIRE d'un coup. Lire après avoir écrit force le navigateur à recalculer toute la page.
+  var SVG = 'http://www.w3.org/2000/svg';
+  var aFaire = [], prevu = false, enfantsChanges = true;
+  // Ce navigateur sait-il déjà espacer une boîte flex ? (toujours non sur une vraie vieille télé ; oui dans l'imitation des tests)
+  var espaceDeja = null;
+  function saitEspacer() {
+    if (espaceDeja === null && document.body) {
+      var b = document.createElement('div');
+      b.style.cssText = 'display:flex;flex-direction:column;row-gap:1px;position:absolute;visibility:hidden';
+      b.appendChild(document.createElement('i')); b.appendChild(document.createElement('i'));
+      document.body.appendChild(b);
+      espaceDeja = b.scrollHeight === 1;
+      document.body.removeChild(b);
+    }
+    return espaceDeja;
+  }
   function plusTard(el, tout) {
     aFaire.push({ el: el, tout: tout });
     if (!prevu) { prevu = true; requestAnimationFrame(ajuster); }
   }
-  function espacer(el) {
-    if (el.__gap === undefined) el.__gap = el.style.gap || '';
-    el.style.gap = el.__gap;
-    var cs = getComputedStyle(el);
-    if (cs.display !== 'flex' && cs.display !== 'inline-flex') return;
-    var gl = parseFloat(cs.rowGap) || 0, gc = parseFloat(cs.columnGap) || 0;
+  function px(v) { return parseFloat(v) || 0; }
+  // Marges à donner aux enfants d'une boîte flex, ou null si rien ne change (lecture seule).
+  function lireEspaces(el, ecrire) {
+    var cs = getComputedStyle(el), flex = cs.display === 'flex' || cs.display === 'inline-flex';
+    if (!flex && !el.__espace) return;
+    var gl = flex ? px(cs.rowGap) : 0, gc = flex ? px(cs.columnGap) : 0;
+    if (!gl && !gc && !el.__espace) return;
     var colonne = cs.flexDirection.indexOf('column') === 0, envers = cs.flexDirection.indexOf('reverse') > 0, multi = cs.flexWrap !== 'nowrap';
     var premier = true;
-    for (var i = 0; i < el.children.length; i++) {
-      var c = el.children[i];
-      (c.__marges || []).forEach(function (p) { c.style.removeProperty(p); });
-      c.__marges = null;
-      if (!gl && !gc) continue;
-      var s = getComputedStyle(c);
-      if (s.display === 'none' || s.position === 'absolute' || s.position === 'fixed') continue;
-      var cotes = [];
-      if (multi) { if (gc) cotes.push(['margin-right', gc]); if (gl) cotes.push(['margin-bottom', gl]); }
-      else if (!premier) {
-        if (colonne && gl) cotes.push([envers ? 'margin-bottom' : 'margin-top', gl]);
-        if (!colonne && gc) cotes.push([envers ? 'margin-right' : 'margin-left', gc]);
+    for (var c = el.firstElementChild; c; c = c.nextElementSibling) {
+      var a = null, b = null, s = gl || gc ? getComputedStyle(c) : null;
+      if (s && s.display !== 'none' && s.position !== 'absolute' && s.position !== 'fixed') {
+        if (multi) { if (gc) a = ['margin-right', gc]; if (gl) b = ['margin-bottom', gl]; }
+        else if (!premier && (colonne ? gl : gc)) a = colonne ? [envers ? 'margin-bottom' : 'margin-top', gl] : [envers ? 'margin-right' : 'margin-left', gc];
+        premier = false;
+        // marge déjà voulue par la feuille de style : on la laisse
+        if (a && !(c.__marges && a[0] in c.__marges) && px(s.getPropertyValue(a[0]))) a = null;
+        if (b && !(c.__marges && b[0] in c.__marges) && px(s.getPropertyValue(b[0]))) b = null;
       }
-      premier = false;
-      c.__marges = [];
-      for (var j = 0; j < cotes.length; j++) {
-        if (parseFloat(s.getPropertyValue(cotes[j][0]))) continue; // marge déjà voulue (ou « auto ») : on la laisse
-        c.style.setProperty(cotes[j][0], cotes[j][1] + 'px');
-        c.__marges.push(cotes[j][0]);
-      }
+      var veut = {};
+      if (a) veut[a[0]] = a[1];
+      if (b) veut[b[0]] = b[1];
+      var avant = c.__marges || {}, k;
+      for (k in avant) if (!(k in veut)) ecrire.push([c, k, '']);
+      for (k in veut) if (avant[k] !== veut[k]) ecrire.push([c, k, veut[k] + 'px']);
+      c.__marges = a || b ? veut : null;
     }
-    if (gl || gc) el.style.setProperty('gap', '0px');
+    el.__espace = !!(gl || gc);
+    if (el.__espace && espaceDeja) ecrire.push([el, 'gap', '0px']);
   }
   function contenances() {
     aContient.forEach(function (x, k) {
@@ -359,48 +385,88 @@
       } catch (e) { /* sélecteur que ce navigateur ne connaît pas */ }
     });
   }
+  var tousRatios = '';
   function proportions() {
-    ratios.forEach(function (x) {
-      var liste;
-      try { liste = document.querySelectorAll(x.sel); } catch (e) { return; }
-      for (var i = 0; i < liste.length; i++) {
-        var el = liste[i];
-        if (el.__ratio) el.style.removeProperty(el.__ratio);
-        el.__ratio = null;
-        var w = el.offsetWidth, h = el.offsetHeight;
-        if (w && h < w / x.r - 1) { el.style.height = w / x.r + 'px'; el.__ratio = 'height'; }
-        else if (h && !w) { el.style.width = h * x.r + 'px'; el.__ratio = 'width'; }
-      }
+    if (!ratios.length) return;
+    if (!tousRatios) {
+      ratios = ratios.filter(function (x) { try { document.querySelector(x.sel); return true; } catch (e) { return false; } });
+      tousRatios = ratios.map(function (x) { return x.sel; }).join(',');
+    }
+    var liste = document.querySelectorAll(tousRatios), refaire = [], i, el, w, h;
+    for (i = 0; i < liste.length; i++) {
+      el = liste[i]; w = el.offsetWidth; h = el.offsetHeight;
+      if (el.__vu && el.__vu[0] === w && el.__vu[1] === h) continue; // même taille qu'au dernier passage
+      if (!w && !h) continue; // caché
+      refaire.push(el);
+    }
+    if (!refaire.length) return;
+    refaire.forEach(function (e) { if (e.__ratio) { e.style.removeProperty(e.__ratio); e.__ratio = null; } });
+    var mis = refaire.map(function (e) {
+      var r = 0, w = e.offsetWidth, h = e.offsetHeight;
+      for (var k = 0; k < ratios.length; k++) if (e.matches(ratios[k].sel)) r = ratios[k].r; // la dernière règle gagne
+      if (w && h < w / r - 1) return ['height', w / r];
+      if (h && !w) return ['width', h * r];
+      return null;
     });
+    refaire.forEach(function (e, n) { if (mis[n]) { e.style[mis[n][0]] = mis[n][1] + 'px'; e.__ratio = mis[n][0]; } });
+    refaire.forEach(function (e) { e.__vu = [e.offsetWidth, e.offsetHeight]; });
   }
   function ajuster() {
     prevu = false;
     var liste = aFaire; aFaire = [];
-    var vus = new Set();
+    var vus = new Set(), boites = [];
     function voir(el) {
-      if (vus.has(el) || !el.isConnected) return;
+      if (vus.has(el)) return;
       vus.add(el);
-      if (el.style && el.firstElementChild) espacer(el);
+      if (el.firstElementChild && el.style) boites.push(el);
     }
-    contenances();
-    liste.forEach(function (x) {
-      voir(x.el);
-      if (x.tout) Array.prototype.forEach.call(x.el.querySelectorAll('*'), voir);
-    });
+    // Les dessins (SVG : personnages, icônes) n'ont pas de boîtes flex : on n'y entre pas.
+    function descendre(el) {
+      if (el.namespaceURI === SVG) return;
+      voir(el);
+      for (var c = el.firstElementChild; c; c = c.nextElementSibling) descendre(c);
+    }
+    if (enfantsChanges) { enfantsChanges = false; contenances(); }
+    liste.forEach(function (x) { if (x.el.isConnected && x.el.namespaceURI !== SVG) { if (x.tout) descendre(x.el); else voir(x.el); } });
+    if (saitEspacer()) boites.forEach(function (el) { if (el.__espace) el.style.removeProperty('gap'); });
+    var ecrire = [];
+    boites.forEach(function (el) { lireEspaces(el, ecrire); });
+    ecrire.forEach(function (e) { if (e[2]) e[0].style.setProperty(e[1], e[2]); else e[0].style.removeProperty(e[1]); });
     proportions();
   }
+
+  // Un changement de classe ne compte que si une règle de mise en page parle de cette classe (la plupart ne changent
+  // qu'une couleur ou une animation) : 1 = elle-même et son parent, 2 = aussi ce qu'il y a dedans.
+  function porteeClasses(avant, apres) {
+    var a = (avant || '').split(/\s+/), b = (apres || '').split(/\s+/), n = 0;
+    function voir(c) { if (c && portee[c] > n) n = portee[c]; }
+    a.forEach(function (c) { if (b.indexOf(c) < 0) voir(c); });
+    b.forEach(function (c) { if (a.indexOf(c) < 0) voir(c); });
+    return n;
+  }
+  function unElement(liste) { for (var i = 0; i < liste.length; i++) if (liste[i].nodeType === 1) return true; return false; }
 
   Array.prototype.forEach.call(document.querySelectorAll('link[rel="stylesheet"]'), reprendre);
   new MutationObserver(function (liste) {
     liste.forEach(function (m) {
-      if (m.type === 'attributes') { plusTard(m.target, true); if (m.target.parentElement) plusTard(m.target.parentElement); return; }
-      Array.prototype.forEach.call(m.addedNodes, function (n) {
-        if (n.tagName === 'LINK' && n.rel === 'stylesheet') reprendre(n);
-        else if (n.nodeType === 1 && m.target !== document.head) plusTard(n, true);
-      });
-      if (m.target !== document.head) plusTard(m.target);
+      var el = m.target;
+      if (el === document.head || el.namespaceURI === SVG) {
+        Array.prototype.forEach.call(m.addedNodes, function (n) { if (n.tagName === 'LINK' && n.rel === 'stylesheet') reprendre(n); });
+        return;
+      }
+      if (m.type === 'attributes') {
+        var n = m.attributeName === 'hidden' ? 1 : porteeClasses(m.oldValue, el.getAttribute('class'));
+        if (!n) return;
+        plusTard(el, n === 2);
+        if (el.parentElement) plusTard(el.parentElement);
+        return;
+      }
+      if (!unElement(m.addedNodes) && !unElement(m.removedNodes)) return; // un texte qui change
+      enfantsChanges = true;
+      Array.prototype.forEach.call(m.addedNodes, function (n) { if (n.nodeType === 1) plusTard(n, true); });
+      plusTard(el);
     });
-  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['class', 'hidden'] });
   var attente = 0;
   window.addEventListener('resize', function () {
     clearTimeout(attente);

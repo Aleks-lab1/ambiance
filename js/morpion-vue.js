@@ -212,8 +212,8 @@ export function c4View({ onPick = null } = {}) {
 // =====================================================================
 // Morpion : grille et symboles dessinés au feutre.
 // =====================================================================
-const X_SVG = '<svg viewBox="0 0 100 100" class="mk x"><path pathLength="1" d="M19 18 Q50 52 81 83"/><path pathLength="1" d="M81 19 Q49 50 18 82"/></svg>';
-const O_SVG = '<svg viewBox="0 0 100 100" class="mk o"><path pathLength="1" d="M50 18 C69 17 82 32 81 51 C80 70 66 83 49 82 C31 81 18 67 19 49 C20 31 33 19 52 20"/></svg>';
+export const X_SVG = '<svg viewBox="0 0 100 100" class="mk x"><path pathLength="1" d="M19 18 Q50 52 81 83"/><path pathLength="1" d="M81 19 Q49 50 18 82"/></svg>';
+export const O_SVG = '<svg viewBox="0 0 100 100" class="mk o"><path pathLength="1" d="M50 18 C69 17 82 32 81 51 C80 70 66 83 49 82 C31 81 18 67 19 49 C20 31 33 19 52 20"/></svg>';
 const GRID_SVG = '<svg viewBox="0 0 300 300" class="ttt-grid" aria-hidden="true"><path pathLength="1" d="M101 16 Q98 150 102 284"/><path pathLength="1" d="M199 18 Q202 150 198 286"/><path pathLength="1" d="M16 100 Q150 103 284 99"/><path pathLength="1" d="M14 199 Q150 196 286 201"/></svg>';
 
 /** Grille de morpion. onPick(case). → { el, set(case, joueur, animer), win(cases), clear() (promesse), setTurn(joueur, peutJouer) } */

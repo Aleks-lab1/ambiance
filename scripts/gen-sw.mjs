@@ -69,6 +69,13 @@ const EMPREINTES = './__empreintes__.json';
 const fresh = (u) => new Request(u, { cache: 'reload' });
 const hex = (buf) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
 
+// Quelques fichiers à la fois : tout demander d'un coup (300 fichiers) faisait ramer les télés et les vieux téléphones.
+async function parPeu(liste, fn) {
+  let i = 0;
+  const suite = async () => { while (i < liste.length) await fn(liste[i++]); };
+  await Promise.all([suite(), suite(), suite(), suite()]);
+}
+
 // Fichiers de l'appli : ceux qui n'ont pas changé depuis la version installée sont recopiés de l'ancien cache,
 // les autres sont téléchargés. L'empreinte d'un fichier téléchargé est vérifiée : s'il ne correspond pas à
 // cette version (site en cours de publication), il est gardé quand même mais pas noté, donc retéléchargé
@@ -83,7 +90,7 @@ async function installApp() {
     if (liste) for (const [u, h] of Object.entries(liste)) if (h) anciens.set(u, { h, c });
   }
   const notes = {};
-  await Promise.all(Object.entries(ASSETS).map(async ([u, h]) => {
+  await parPeu(Object.entries(ASSETS), async ([u, h]) => {
     const ancien = anciens.get(u);
     if (ancien && ancien.h === h) {
       const res = await ancien.c.match(u);
@@ -95,7 +102,7 @@ async function installApp() {
     const vrai = hex(await crypto.subtle.digest('SHA-256', corps)).slice(0, 16);
     await cache.put(u, new Response(corps, { status: res.status, statusText: res.statusText, headers: res.headers }));
     notes[u] = vrai === h ? h : null;
-  }));
+  });
   await cache.put(EMPREINTES, new Response(JSON.stringify(notes), { headers: { 'Content-Type': 'application/json' } }));
 }
 
@@ -105,7 +112,7 @@ self.addEventListener('install', (event) => {
     installApp(),
     caches.open(IMG_CACHE).then(async (cache) => {
       const have = new Set((await cache.keys()).map((r) => r.url));
-      await cache.addAll(IMAGES.filter((u) => !have.has(new URL(u, self.location.href).href)).map(fresh));
+      await parPeu(IMAGES.filter((u) => !have.has(new URL(u, self.location.href).href)), (u) => cache.add(fresh(u)));
     }),
   ]).then(() => self.skipWaiting()));
 });

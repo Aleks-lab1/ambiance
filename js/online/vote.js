@@ -139,7 +139,8 @@ function makeVote(mode) {
     tvMount(root, g) {
       const tete = h('div'), scene = h('div', { class: 'vt-scene' }), bas = h('div', { class: 'vt-bas' });
       const who = tvWho(), status = h('p', { class: 'tv-status' });
-      root.append(h('div', { class: 'vt-tv', 'data-mode': mode }, tete, scene, bas));
+      const ecran = h('div', { class: 'vt-tv', 'data-mode': mode }, tete, scene, bas);
+      root.append(ecran);
       const cote = binary ? camps(mode, g.nameOf, { grand: true }) : null, rang = mode === 'qui' ? suspects() : null;
       let regl = null, lastN = -1, lastPhase = null;
       if (cote || rang) scene.append((cote || rang).el);
@@ -148,6 +149,7 @@ function makeVote(mode) {
         update(room, v) {
           const fresh = v.n !== lastN, fini = v.phase === 'results', change = fresh || v.phase !== lastPhase;
           if (fresh) { tete.replaceChildren(carte(v)); sfx.swoosh(); }
+          ecran.classList.toggle('fini', fini);
           const b = fini ? bilan(room, v, g.nameOf) : null;
           if (cote) cote.maj({ cle: v.n, textes: textes(v.q.it), fini, mien: null, gens: b ? b.gens : [[], []], gage: b ? b.gage : [], tampon: sip(1) });
           if (rang) rang.maj(rangee(room, v, b).map((x) => (b ? x : { ...x, dessous: v.voted.includes(x.p.pid) ? 'a voté ✓' : ' ' })));
