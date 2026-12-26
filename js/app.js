@@ -486,7 +486,7 @@ window.addEventListener('appinstalled', () => { deferredInstall = null; toast('A
 // Le service worker télécharge toute l'appli (≈ 5 Mo) pour le mode hors ligne : on attend que la page soit
 // affichée et que le téléphone (ou la télé) soit au calme, pour ne pas ralentir le premier chargement.
 const whenCalm = (fn) => {
-  const go = () => setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 4000 }) : fn()), navigator.serviceWorker && navigator.serviceWorker.controller ? 0 : 6000);
+  const go = () => setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 4000 }) : fn()), navigator.serviceWorker && navigator.serviceWorker.controller ? 0 : document.documentElement.classList.contains('lite') ? 25000 : 6000);
   if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true });
 };
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {

@@ -18,14 +18,17 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   normalement, sauf **pas de `inset:`** (écrire `top` / `right` / `bottom` / `left`, aussi en JavaScript) et pas de `cq…`, `:has()`
   compliqué ni `color-mix` pour quelque chose d'indispensable à la télé.
 - Vérifié seulement sur une imitation (Chrome récent privé de ces fonctions), jamais sur un vrai Chrome 68 ni sur la télé.
-- **L'écran d'attente reste affiché** (26 décembre 2026 : toujours violet sur la LG après la correction, cause pas encore connue) : le petit
-  script en tête d'`index.html` retélécharge une fois les fichiers (page ou cache périmés), puis écrit en grand le navigateur, la date de la
-  page et l'erreur. Demander une photo de cet écran avant de chercher. S'il n'apparaît pas au bout de 20 s, la télé montre une ancienne
-  page gardée en mémoire : ouvrir `ambiance.cheff.ch/?2`. Ce script est écrit en vieux JavaScript (`var`, pas de `=>`) : le garder ainsi.
-- **`tele.html`** (`ambiance.cheff.ch/tele`, hors appli et hors service worker) : page de test des télés, fond vert. Elle compare chaque fichier reçu
-  à son empreinte de `sw.js` (copies périmées), les retélécharge, démarre l'appli dans un cadre et écrit les erreurs ; le compteur qui s'arrête =
-  page figée. Indice du 26 décembre : la photo de la télé montrait un **fond uni** (`body::before` sans `inset`, donc une version d'avant `cd1f858`)
-  alors que le site servait la bonne version (vérifié avec un navigateur extérieur). Pourquoi la télé garde l'ancienne : pas encore connu.
+- **L'appli démarre sur la LG depuis le 26 décembre 2026** (confirmé par l'utilisateur, après l'ouverture de `/tele`). Si un écran d'attente reste affiché : le petit
+  script en tête d'`index.html` retélécharge une fois les fichiers, puis écrit en grand le navigateur, la date de la page et l'erreur (demander une
+  photo). Il est écrit en vieux JavaScript (`var`, pas de `=>`) : le garder ainsi.
+- **`tele.html`** (`ambiance.cheff.ch/tele`, hors appli et hors service worker) : page de test des télés, fond vert. Elle compare chaque fichier reçu à son
+  empreinte de `sw.js` (copies périmées), les retélécharge, démarre l'appli dans un cadre et écrit les erreurs ; compteur arrêté = page figée. La télé
+  gardait une ancienne copie (fond uni au lieu du dégradé sur la photo).
+- **Lenteur** (« tout lag énormément », 26 décembre 2026) : `vieux.js` relisait toute la page à chaque changement. Règles : ne regarder que ce qui a changé
+  (`porteeClasses` : une classe ne compte que si une règle de mise en page en parle), ne pas entrer dans les SVG, **tout lire puis tout écrire**. Dans l'appli :
+  pas de variable CSS changée à chaque image sur un grand élément (elle fait recalculer tout ce qu'il contient ; d'où `.nv-lu`), pas de lecture de taille dans
+  une boucle d'images, `will-change` seulement sur ce qui se voit. En `html.lite` : salon à 30 images/s, pas de grande image sur les cartes, service worker après
+  25 s ; il télécharge 4 fichiers à la fois (`parPeu`). Mesuré sur l'imitation, processeur ralenti 10 fois : pas sur la télé.
 
 ## Organisation
 | Dossier | Rôle |
