@@ -265,6 +265,23 @@ const GAMES = [
     await W(3200);
     await see('partez', /Tapez, tapez, tapez/);
   }],
+  // La majorité : question longue, et rien ne sort des cartes ni ne passe par-dessus autre chose (fits() ne le voit pas).
+  ['/js/online/majorite.js', 'default', {}, 4, async (t, see) => {
+    await t.get(() => { window.__tv.s.q = { a: 'Avoir ton vendredi de congé (semaine de 4 jours)', b: 'Un petit succès de ton vivant puis être oublié(e)', pctA: 63, src: 'Sondage' }; window.__tv.push(); });
+    const propre = () => t.get(() => {
+      const r = (e) => e.getBoundingClientRect();
+      const dedans = [...document.querySelectorAll('.mj-opt')].every((c) => [...c.querySelectorAll('.mj-opt-txt, .mj-voters')]
+        .every((k) => r(k).top >= r(c).top && r(k).bottom <= r(c).bottom));
+      const blocs = [...document.querySelectorAll('.mj-tv > *')].filter((e) => e.offsetHeight);
+      return dedans && blocs.every((e, i) => !i || r(e).top >= r(blocs[i - 1]).bottom - 2);
+    });
+    await see('vote', /Tu préfères/, '.mj-opt.a');
+    check(await propre(), 'majorite (vote) : rien ne se chevauche');
+    for (const [p, v] of [['A', 0], ['B', 1], ['C', 0], ['D', 0]]) await t.act(p, { type: 'vote', v });
+    await W(1200);
+    await see('résultats', /Majorité.*63 %.*37 %/, '.mj-opt.winner .mj-voter');
+    check(await propre(), 'majorite (résultats) : rien ne sort des cartes ni ne se chevauche');
+  }],
 ];
 
 run(async () => {

@@ -298,6 +298,12 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   `resultatRoue` = phrases et carte. Tout l'objet est en `em` (20em de large), sa taille `--d` : au téléphone debout, la place que laisse la carte. Test : `online/bouteille-roue.test.cjs`.
 - Tests : `online/partie.test.cjs` ; `tests/lib/lisible.cjs` (`defauts` : contraste et débordement, partagé avec `avant-partie`).
 
+## La majorité (`js/online/majorite.js`, `js/majorite-vue.js`, `js/games/majorite.js`, `js/data/majorite.js`)
+- Vrais sondages, 2 modes (`deviner` = points, `avis` = sans points : pas de classement à la télé).
+- **Télé** (26 décembre 2026, « l'affichage du mode télé est dégueulasse » : cartes écrasées, textes l'un sur l'autre) : la taille du texte suit aussi
+  la hauteur (`min(1em, 1.9vh)`), les cartes ne rétrécissent jamais sous leur texte, le pourcentage n'est écrit **que dans la barre**, « Majorité »
+  est posé sur le bord de la carte, plus de 6 joueurs = têtes sans prénoms. Espacer par `gap`, pas par des marges (vieux.js les confond). Test : `online/tele-jeux`.
+
 ## Salon en ligne : le chef lance, les autres votent
 - **Refait le 22 décembre 2026** (demande de l'utilisateur : « adapter au nouveau design », « mettre l'accent sur le salon avec les
   personnages ») : même monde que l'accueil (feuille menthe, ou **jaune** quand la télé a créé le salon : `.sal[data-m]` ; cartes blanches,
