@@ -105,7 +105,7 @@ run(async () => {
   check(!/\bToi\b/.test(await scr()), 'Memory : pas de « Toi » en mode téléphone partagé');
 
   await go('yams'); await big().click(); await W(300);
-  await page.getByRole('button', { name: /Lancer/ }).click(); await W(150); await page.locator('.ys-pick').nth(5).click(); await W(150);
+  await page.locator('.host-dock .btn').click(); await W(150); await page.locator('.ys-pick').nth(5).click(); await W(150);
   check(/Bob/.test(await scr()), 'Yam\'s : au tour de Bob');
 
   for (const id of ['danssatete', 'quisuisje', 'telephone']) { await go(id); check(/en ligne/i.test(await scr()), `${id} : propose le jeu en ligne`); }

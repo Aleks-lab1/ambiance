@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = 'a402b139fd';
+const VERSION = '0ae1ced62e';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-f2cc29c597';
@@ -10,10 +10,10 @@ const GRAND_CACHE = 'ambiance-grand-87ecccb784';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
   "./": "218875c21b43864a",
-  "./css/jeux.css": "6249805b517851d8",
+  "./css/jeux.css": "09ef7e1b303fd0b2",
   "./css/radeau.css": "f2fc859821507783",
   "./css/style.css": "dc34f8eda070774a",
-  "./css/tele.css": "b917e3ee0ae050d8",
+  "./css/tele.css": "15c2d2e7ace0109a",
   "./fonts/OFL.txt": "9bbd4f5f107895d5",
   "./fonts/fredoka-600.woff2": "b62f2898de150f01",
   "./fonts/fredoka-700.woff2": "ee61b48acab42fcf",
@@ -114,7 +114,7 @@ const ASSETS = {
   "./js/games/patate.js": "220526e8ff7441c2",
   "./js/games/pendu.js": "81fa128f1f055a4b",
   "./js/games/petitbac.js": "2deb2653b73ca404",
-  "./js/games/plateau.js": "9add1404f1d705c9",
+  "./js/games/plateau.js": "6cedcaa2759337a9",
   "./js/games/race.js": "4ac741fc01b44e53",
   "./js/games/roi.js": "8102d8c94f008bc2",
   "./js/games/roue.js": "6d194a5c7f808d2c",
@@ -160,7 +160,7 @@ const ASSETS = {
   "./js/online/oral.js": "9179d05b24e812e7",
   "./js/online/paquet.js": "0387b27c50bf7cf6",
   "./js/online/ping.js": "91f64614419e2b0c",
-  "./js/online/plateau.js": "76eb8d64cfee8721",
+  "./js/online/plateau.js": "2bac47b9925f0af1",
   "./js/online/profil.js": "73da650f53514d46",
   "./js/online/raccourcis.js": "e5419edfbee9c40e",
   "./js/online/race.js": "3c77d08d7d70a640",
@@ -189,6 +189,7 @@ const ASSETS = {
   "./js/perso-place.js": "2f928f5a3485dee0",
   "./js/perso.js": "8dd6ceb277e51d3d",
   "./js/plateau-core.js": "3d62acbc16cf9d18",
+  "./js/plateau-vue.js": "02ac72a78bd2b455",
   "./js/players.js": "296022148221adf1",
   "./js/podium.js": "ed84f276ca30e0b2",
   "./js/race-core.js": "06b47d8c6d866b99",

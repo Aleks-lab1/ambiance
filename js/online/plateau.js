@@ -2,13 +2,14 @@
 import { h, uid, seg, setText } from '../ui.js';
 import { sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
-import { dieFace, tumble } from '../common.js';
-import { activePids, addScore, playerOf, endScreen, actBtn, TV_PID, tvTurn, tvSplit, tvSay, tvStage, cote } from './kit.js';
+import { monde, modeDe, de } from '../partie.js';
+import { scene } from '../defi-vue.js';
+import { tablee, ecranPlateau, memBoard, ARRIVEE, pisteDes, feuilleYams, tableYams, inscrit, reagirYams } from '../plateau-vue.js';
+import { activePids, nextOn, addScore, playerOf, endScreen, actBtn, TV_PID, tvTurn, tvSplit, tvSay, tvStage, cote } from './kit.js';
 import { BN, randomFleet, fire, memDeck, YAMS_CATS, yamsScore, yamsTotals, rollDie } from '../plateau-core.js';
 
 // En mode « chacun son tour » sur un seul téléphone (g.hotseat), on affiche toujours les prénoms.
-const name = (g, pid) => (pid === g.me && !g.hotseat ? 'Toi' : g.nameOf(pid));
-const yourTurn = (g) => (g.hotseat ? `À ${g.nameOf(g.me)} !` : 'À toi !');
+const nom = (g, pid) => (pid === g.me && !g.hotseat ? 'Toi' : g.nameOf(pid));
 
 // ---------------- Rendus partagés (aussi utilisés par les versions locales) ----------------
 /**
@@ -40,62 +41,6 @@ export function bnGrid(shots, { ships = null, onFire = null, small = false, fx =
       'aria-label': `Case ${String.fromCharCode(65 + Math.floor(i / BN))}${(i % BN) + 1}`,
     }, h('span', null, st === 'miss' ? '•' : st === 'hit' ? '🔥' : st === 'sunk' ? '💥' : ''));
   }));
-}
-/** Plateau de Memory : les cartes se retournent en 3D et restent les mêmes d'une mise à jour à l'autre. */
-export function memBoard(n, onFlip) {
-  // Colonnes : téléphone debout (--mc, 4 ou 6) et écran couché (--mcl : 6 à 10, les cartes tiennent sur 2 ou 3 rangées).
-  const cols = n > 16 ? 6 : 4;
-  const colsL = n <= 12 ? 6 : n <= 16 ? 8 : n <= 20 ? 10 : n <= 24 ? 8 : 10;
-  const state = Array.from({ length: n }, () => ({ up: false, done: false }));
-  const fronts = [];
-  let can = false;
-  const cards = state.map((st, i) => {
-    const front = h('span', { class: 'mc-face mc-front' });
-    fronts.push(front);
-    return h('button', { class: 'mc', 'aria-label': `Carte ${i + 1}`, onclick: () => { if (can && !st.up && !st.done) onFlip(i); } },
-      h('span', { class: 'mc-in' }, h('span', { class: 'mc-face mc-back' }), front));
-  });
-  const el = h('div', { class: 'mem-grid', style: { '--mc': cols, '--mr': Math.ceil(n / cols), '--mcl': colsL, '--mrl': Math.ceil(n / colsL) } }, cards);
-  return {
-    el,
-    update(v, canFlip) {
-      can = !!canFlip;
-      el.classList.toggle('mine', can);
-      let flips = 0;
-      v.cards.forEach((face, i) => {
-        const st = state[i], c = cards[i];
-        const up = face !== null, done = !!(v.owners && v.owners[i]);
-        if (up && !st.up) { fronts[i].textContent = face; c.classList.add('up'); flips++; }
-        if (!up && st.up) {
-          c.classList.remove('up');
-          setTimeout(() => { if (!state[i].up) fronts[i].textContent = ''; }, 500); // on efface la face une fois retournée
-        }
-        if (done !== st.done) c.classList.toggle('done', done);
-        c.classList.toggle('miss', v.phase === 'show' && up && !done);
-        st.up = up; st.done = done;
-        c.disabled = !can || up;
-      });
-      if (flips) sfx.card();
-    },
-  };
-}
-export function yamsSheet(players, sheets, { cur = null, dice = null, canScore = false, onScore = null, meLabel = null } = {}) {
-  const head = h('tr', null, h('th', null, ''), players.map((p) => h('th', { class: p.pid === cur ? 'cur' : '' }, meLabel && p.pid === meLabel ? 'Toi' : p.name)));
-  const row = (c) => h('tr', null, h('td', { class: 'cat', title: c.hint || '' }, c.name), players.map((p) => {
-    const v = sheets[p.pid] ? sheets[p.pid][c.id] : undefined;
-    if (v != null) return h('td', { class: 'val' + (p.pid === cur ? ' cur' : '') }, String(v));
-    if (p.pid === cur && canScore && dice) {
-      const pts = yamsScore(c.id, dice);
-      return h('td', { class: 'cur' }, h('button', { class: 'ys-pick' + (pts ? '' : ' zero'), onclick: () => onScore(c.id) }, String(pts)));
-    }
-    return h('td', { class: p.pid === cur ? 'cur' : '' }, '');
-  }));
-  const tot = (label, f, cls = '') => h('tr', { class: 'tot ' + cls }, h('td', { class: 'cat' }, label), players.map((p) => h('td', { class: p.pid === cur ? 'cur' : '' }, String(f(yamsTotals(sheets[p.pid] || {}))))));
-  return h('div', { class: 'ys-wrap' }, h('table', { class: 'ys' }, h('thead', null, head), h('tbody', null,
-    YAMS_CATS.filter((c) => c.up).map(row), tot('Bonus (≥ 63)', (t) => t.bonus), YAMS_CATS.filter((c) => !c.up).map(row), tot('TOTAL', (t) => t.total, 'big'))));
-}
-export function diceRow(dice, held, onHold) {
-  return h('div', { class: 'dice-row ys-dice' }, dice.map((v, i) => h('button', { class: 'ys-die' + (held[i] ? ' held' : ''), disabled: !onHold, onclick: onHold ? () => onHold(i) : null }, dieFace(v, 'md' + (held[i] ? ' hl' : '')))));
 }
 
 // =====================================================================
@@ -187,7 +132,7 @@ export const batailleOnline = {
       update(r, v) {
         const k = v.me;
         const key = `${v.gid}:${v.n}:${v.phase}:${v.turn}:${JSON.stringify(v.last)}`;
-        const parts = [h('p', { class: 'center' }, h('b', null, `🚢 ${name(g, v.duo[0])} (${(playerOf(r, v.duo[0]) || {}).score || 0})`), '  contre  ', h('b', null, `${name(g, v.duo[1])} (${(playerOf(r, v.duo[1]) || {}).score || 0})`))];
+        const parts = [h('p', { class: 'center' }, h('b', null, `🚢 ${nom(g, v.duo[0])} (${(playerOf(r, v.duo[0]) || {}).score || 0})`), '  contre  ', h('b', null, `${nom(g, v.duo[1])} (${(playerOf(r, v.duo[1]) || {}).score || 0})`))];
         if (v.phase === 'place') {
           if (k >= 0) {
             parts.push(h('h2', { class: 'center' }, v.ready[k] ? '✅ Prêt ! On attend l\'autre…' : 'Ta flotte'), bnGrid({}, { ships: v.myFleet }),
@@ -198,8 +143,8 @@ export const batailleOnline = {
           const myTurn = v.phase === 'play' && k === v.turn;
           let status;
           if (v.phase === 'over') status = v.duo[v.winner] === g.me && !g.hotseat ? '🏆 Tu as coulé toute la flotte !' : `🏆 ${g.nameOf(v.duo[v.winner])} a coulé toute la flotte !`;
-          else status = myTurn ? '🎯 À toi de tirer !' : `⏳ ${name(g, v.duo[v.turn])} tire…`;
-          const lastTxt = v.last ? `${name(g, v.duo[v.last.by])} : ${v.last.res === 'miss' ? 'à l\'eau 🌊' : v.last.res === 'hit' ? 'touché 🔥 (rejoue)' : `coulé 💥 (bateau de ${v.last.len})`}` : '';
+          else status = myTurn ? '🎯 À toi de tirer !' : `⏳ ${nom(g, v.duo[v.turn])} tire…`;
+          const lastTxt = v.last ? `${nom(g, v.duo[v.last.by])} : ${v.last.res === 'miss' ? 'à l\'eau 🌊' : v.last.res === 'hit' ? 'touché 🔥 (rejoue)' : `coulé 💥 (bateau de ${v.last.len})`}` : '';
           // Le dernier tir est animé une seule fois (gerbe d'eau ou explosion) sur la grille qui l'a reçu.
           const fresh = key !== lastKey && v.last && lastKey ? { i: v.last.i, res: v.last.res } : null;
           const hitOn = v.last ? 1 - v.last.by : -1, mine = k >= 0 ? k : 0;
@@ -213,10 +158,10 @@ export const batailleOnline = {
             cotes.push(h('p', { class: 'center' }, v.duo[1 - v.winner] === g.me ? `Tu prends ${sip(2)} !` : `${g.nameOf(v.duo[1 - v.winner])} prend ${sip(2)} !`),
               (g.isHost || k >= 0) ? actBtn(g, v.queue.length ? '🔁 Au suivant !' : '🔁 Revanche', 'again', 'btn-primary btn-big') : null);
           }
-          if (v.queue.length) cotes.push(h('p', { class: 'center muted small' }, `⏳ Prochains capitaines : ${v.queue.map((p) => name(g, p)).join(', ')}`));
+          if (v.queue.length) cotes.push(h('p', { class: 'center muted small' }, `⏳ Prochains capitaines : ${v.queue.map((p) => nom(g, p)).join(', ')}`));
           parts.splice(0, parts.length, cote(parts.slice(), cotes.filter(Boolean), { centre: true }).el);
         }
-        if (v.queue.length && v.phase === 'place') parts.push(h('p', { class: 'center muted small' }, `⏳ Prochains capitaines : ${v.queue.map((p) => name(g, p)).join(', ')}`));
+        if (v.queue.length && v.phase === 'place') parts.push(h('p', { class: 'center muted small' }, `⏳ Prochains capitaines : ${v.queue.map((p) => nom(g, p)).join(', ')}`));
         if (key !== lastKey && v.last && lastKey) { v.last.res === 'miss' ? sfx.splash() : v.last.res === 'hit' ? (sfx.boom(), buzz(60)) : (sfx.boom(), buzz([100, 50, 200])); }
         if (key !== lastKey && v.phase === 'over') { v.duo[v.winner] === g.me ? sfx.fanfare() : sfx.end(); }
         lastKey = key;
@@ -233,6 +178,7 @@ function bnNew(s) { s.n++; s.fleets = [randomFleet(), randomFleet()]; s.shots = 
 // =====================================================================
 export const memoryOnline = {
   id: 'memory', name: 'Memory', short: 'Trouve les paires, chacun son tour', emoji: '🧩', minPlayers: 2,
+  neuf: true, sansScore: true, // style de l'accueil dans la partie, aussi à la télé (.tv.neuf) ; les paires gagnées remplacent le classement
   defaults: { pairs: 10 },
   settingsForm: (st, set) => h('label', { class: 'field' }, 'Nombre de paires', seg([8, 10, 12, 15].map((n) => ({ value: n, label: String(n) })), st.pairs, (v) => set({ pairs: v }))),
   init(room, st) {
@@ -245,7 +191,7 @@ export const memoryOnline = {
     if (s.flipped.length === 2) {
       const [x, y] = s.flipped;
       if (s.deck[x] === s.deck[y]) {
-        s.owner[x] = s.owner[y] = pid; s.flipped = []; addScore(room, pid, 1); s.lastPair = pid;
+        s.owner[x] = s.owner[y] = pid; s.flipped = []; addScore(room, pid, 1); s.lastPair = pid; s.dernier = s.deck[x];
         if (Object.keys(s.owner).length === s.deck.length) s.phase = 'end';
       } else { s.phase = 'show'; s.until = Date.now() + 1300; }
     }
@@ -254,95 +200,103 @@ export const memoryOnline = {
   tick(room, s) {
     if (s.phase === 'show' && Date.now() >= s.until) {
       s.flipped = []; s.phase = 'play'; s.lastPair = null;
-      const i = s.order.indexOf(s.cur);
-      for (let k = 1; k <= s.order.length; k++) { const p = s.order[(i + k) % s.order.length]; if (room.players.some((x) => x.pid === p && x.on)) { s.cur = p; break; } }
+      s.cur = nextOn(room, s.order, s.cur) || s.cur;
       return true;
     }
     return false;
   },
   onJoin(room, s, pid) { if (!s.order.includes(pid)) s.order.push(pid); },
+  // Celui qui devait jouer est parti : sa carte se recache, au suivant.
+  onLeave(room, s, pid) { if (pid === s.cur && s.phase === 'play') { s.flipped = []; s.lastPair = null; s.cur = nextOn(room, s.order.filter((q) => q !== pid || q === s.cur), pid) || s.cur; } },
   view(room, s) {
-    return { gid: s.gid, phase: s.phase, cur: s.cur, cards: s.deck.map((e, i) => (s.owner[i] || s.flipped.includes(i) ? e : null)), owners: s.owner, flipped: s.flipped.length, lastPair: s.lastPair, total: s.deck.length / 2 };
+    return { gid: s.gid, phase: s.phase, cur: s.cur, order: s.order, cards: s.deck.map((e, i) => (s.owner[i] || s.flipped.includes(i) ? e : null)), owners: s.owner, dernier: s.dernier || null, flipped: s.flipped.length, lastPair: s.lastPair, total: s.deck.length / 2 };
   },
-  // Écran télé : le plateau en grand, les cartes se retournent en même temps que sur les téléphones.
+  // Écran télé : le tapis en grand, celui qui joue debout à côté, les piles de paires de chacun.
   tv(room, s) { return this.view(room, s, TV_PID); },
   tvMount(root, g) {
-    const slot = h('div', { class: 'tv-mem' });
-    const turn = h('div');
-    const say = tvSay();
-    const pairs = h('div', { class: 'tv-pills' });
-    const st = tvStage(root, tvSplit(slot, h('div', { class: 'tv-col' }, turn, say.el, pairs), 'wide-l'));
-    let board = null, gid = null, lastKey = null, endT = null, ending = false;
+    const sc = scene(), T = tablee(), slot = h('div', { class: 'tv-mem' });
+    const st = tvStage(root, h('div', { class: 'pt-tv', 'data-jeu': 'memory' }, slot, h('div', { class: 'pt-cote' }, sc.el, T.el)));
+    const M = memoire(slot, T, g, () => {}, (r, v) => {
+      const N = g.nameOf(v.cur), p = playerOf(r, v.cur);
+      sc.maj({ p: p.pid ? p : { ...p, pid: v.cur }, cle: v.gid + v.cur, titre: v.phase === 'show' ? 'Raté !' : v.lastPair ? 'Paire trouvée !' : `À ${N} !`, sous: ditMemory(v, N), etat: v.phase === 'show' ? 'non' : '', joie: Object.keys(v.owners).length });
+    });
     return {
       update(r, v) {
-        if (v.phase === 'end') {
-          if (ending) return;
-          ending = true;
-          if (board && gid === v.gid) board.update(v, false);
-          endT = setTimeout(() => st.end(r, true), board ? 1300 : 0);
-          return;
-        }
-        clearTimeout(endT); ending = false;
+        if (v.phase === 'end') { M.fin(r, v, () => st.end(r, true)); return; }
         st.end(r, false);
-        if (!board || gid !== v.gid) {
-          board = memBoard(v.cards.length, () => {}); gid = v.gid;
-          const cols = v.cards.length > 16 ? 6 : 4;
-          board.el.style.setProperty('--cols', cols); board.el.style.setProperty('--rows', Math.ceil(v.cards.length / cols));
-          slot.replaceChildren(board.el);
-        }
-        board.update(v, false);
-        const key = `${v.gid}:${v.cur}:${v.phase}:${Object.keys(v.owners).length}:${v.flipped}`;
-        if (key === lastKey) return;
-        turn.replaceChildren(tvTurn('👆', `À ${g.nameOf(v.cur)}`, 'de retourner deux cartes', playerOf(r, v.cur)));
-        say.set(v.phase === 'show' ? '❌ Pas une paire…' : v.lastPair ? `✅ Paire pour ${g.nameOf(v.lastPair)} : rejoue !` : 'Une paire = un point');
-        const found = {};
-        for (const p of Object.values(v.owners)) found[p] = (found[p] || 0) + 0.5;
-        pairs.replaceChildren(h('span', { class: 'pill' }, `🧩 ${Object.keys(v.owners).length / 2}/${v.total} paires`),
-          ...r.players.filter((p) => found[p.pid]).map((p) => h('span', { class: 'pill' }, `${p.name} · ${found[p.pid]}`)));
-        if (v.phase === 'show') setTimeout(() => sfx.bad(), 300); else if (v.lastPair && lastKey) setTimeout(() => sfx.ok(), 250);
-        lastKey = key;
+        M.maj(r, v, false);
       },
-      destroy() { clearTimeout(endT); },
+      destroy() { M.destroy(); sc.destroy(); T.destroy(); },
     };
   },
   mount(root, g) {
-    const head = h('div', { class: 'row' }), slot = h('div'), chips = h('div', { class: 'chips', style: { justifyContent: 'center' } }), msg = h('p', { class: 'center muted small' });
-    const main = h('div', { class: 'col jeu-mem' }, head, slot, chips, msg);
-    root.append(main);
-    let lastKey = null, board = null, gid = null, endT = null;
+    const T = tablee(), slot = h('div', { class: 'jeu-mem' }), E = ecranPlateau('memory', { tablee: T, plateau: slot });
+    const jn = monde(g.ici ? 'ici' : 'online', E.el);
+    root.append(jn);
+    const M = memoire(slot, T, g, (i) => { buzz(8); g.send({ type: 'flip', i }); }, (r, v, neuf) => {
+      const moi = v.cur === g.me, N = g.nameOf(v.cur), dit = moi && !g.hotseat;
+      E.dire(v.phase === 'show' ? 'Raté !' : v.lastPair ? 'Paire trouvée !' : dit ? 'À toi !' : `À ${N} !`, ditMemory(v, dit ? null : N));
+      if (neuf && moi && v.phase === 'play' && !v.flipped) buzz(20);
+    });
     return {
       update(r, v) {
-        if (v.phase === 'end') {
-          if (lastKey === 'end') return;
-          lastKey = 'end';
-          // On laisse le temps de voir la dernière paire se retourner avant le classement.
-          if (board && gid === v.gid) board.update(v, false);
-          sfx.ok();
-          endT = setTimeout(() => { main.replaceChildren(...endScreen(r, g, 'Toutes les paires sont trouvées !')); board = null; gid = null; }, board ? 1100 : 0);
-          return;
-        }
-        clearTimeout(endT);
-        if (head.parentNode !== main) main.replaceChildren(head, slot, chips, msg);
-        if (!board || gid !== v.gid) { board = memBoard(v.cards.length, (i) => { buzz(8); g.send({ type: 'flip', i }); }); gid = v.gid; slot.replaceChildren(board.el); }
-        const myTurn = v.cur === g.me && v.phase === 'play';
-        const key = `${v.gid}:${v.cur}:${v.phase}:${Object.keys(v.owners).length}:${v.flipped}`;
-        board.update(v, myTurn);
-        head.replaceChildren(h('span', { class: 'pill' }, `🧩 ${Object.keys(v.owners).length / 2}/${v.total} paires`), h('div', { class: 'grow' }), h('span', { class: 'pill' }, myTurn ? '👆 ' + yourTurn(g) : `⏳ ${g.nameOf(v.cur)}`));
-        chips.replaceChildren(...r.players.map((p) => h('span', { class: 'chip' + (p.pid === v.cur ? ' on' : '') }, `${name(g, p.pid)} · ${p.score}`)));
-        setText(msg, v.phase === 'show' ? '❌ Pas une paire…' : v.lastPair ? (name(g, v.lastPair) === 'Toi' ? '✅ Paire trouvée : rejoue !' : `✅ Paire pour ${g.nameOf(v.lastPair)} : rejoue !`) : 'Une paire trouvée = un point, et on rejoue.');
-        if (key !== lastKey) { if (v.phase === 'show') setTimeout(() => sfx.bad(), 300); else if (v.lastPair && lastKey) setTimeout(() => sfx.ok(), 250); if (myTurn && v.flipped === 0) buzz(20); }
-        lastKey = key;
+        if (!g.ici) jn.dataset.m = modeDe(r);
+        if (v.phase === 'end') { M.fin(r, v, () => jn.replaceChildren(...endScreen(r, g, 'Toutes les paires sont trouvées !'))); return; }
+        if (E.el.parentNode !== jn) jn.replaceChildren(E.el);
+        M.maj(r, v, v.cur === g.me && v.phase === 'play');
       },
-      destroy() { clearTimeout(endT); },
+      destroy() { M.destroy(); T.destroy(); },
     };
   },
 };
+const ditMemory = (v, N) => (v.phase === 'show' ? 'Pas une paire : au suivant' : v.lastPair && !v.flipped ? (N ? `${N} rejoue` : 'Tu rejoues') : v.flipped ? 'Encore une carte…' : N ? 'Deux cartes à retourner' : 'Retourne deux cartes');
+/** Le déroulé de Memory, le même au téléphone et à la télé : le tapis, les piles, les sons, la fin (une fois la dernière paire rangée). */
+function memoire(slot, T, g, onFlip, textes) {
+  let board = null, gid = null, lastKey = null, endT = null, finie = false;
+  const tapis = (v) => { if (board && gid === v.gid) return; if (board) board.destroy(); board = memBoard(v.cards.length, onFlip, T.pile); gid = v.gid; lastKey = null; slot.replaceChildren(board.el); };
+  function piles(r, v) {
+    const n = {}, haut = {};
+    for (const i of Object.keys(v.owners)) { const q = v.owners[i]; n[q] = (n[q] || 0) + 0.5; haut[q] = v.cards[i]; }
+    if (v.lastPair && v.dernier) haut[v.lastPair] = v.dernier;
+    const la = v.order.map((q) => r.players.find((p) => p.pid === q)).filter(Boolean);
+    T.maj(la.map((p) => ({ p, nom: nom(g, p.pid), points: n[p.pid] || 0, pile: haut[p.pid] || '', actif: p.pid === v.cur && v.phase !== 'end' })));
+  }
+  let pilesT = 0;
+  function maj(r, v, monTour) {
+    clearTimeout(endT); finie = false;
+    tapis(v);
+    board.update(v, monTour);
+    const key = `${v.gid}:${v.cur}:${v.phase}:${Object.keys(v.owners).length}:${v.flipped}`, neuf = key !== lastKey;
+    textes(r, v, neuf);
+    // Une paire est encore en route vers sa pile et le même joueur continue : rien à refaire.
+    const enRoute = pilesT && !(neuf && v.lastPair && !v.flipped) && v.lastPair === v.cur && v.flipped;
+    if (!enRoute && (neuf || !pilesT)) {
+      clearTimeout(pilesT); pilesT = 0;
+      // La pile grandit quand la paire y arrive ; le tour, lui, change tout de suite.
+      if (neuf && lastKey && v.lastPair && !v.flipped) { const x = v.lastPair; pilesT = setTimeout(() => { pilesT = 0; piles(r, v); const p = T.perso(x); if (p) p.sauter(); }, ARRIVEE); setTimeout(() => sfx.ok(), 250); } else piles(r, v);
+      if (neuf && v.phase === 'show') setTimeout(() => { sfx.bad(); const p = T.perso(v.cur); if (p) p.triste(); }, 300);
+    }
+    lastKey = key;
+  }
+  return {
+    maj,
+    fin(r, v, montrer) {
+      if (finie) return;
+      const avait = board && gid === v.gid && lastKey;
+      if (avait) maj(r, v, false);
+      finie = true;
+      endT = setTimeout(montrer, avait ? ARRIVEE + 700 : 0);
+    },
+    destroy() { clearTimeout(endT); clearTimeout(pilesT); if (board) board.destroy(); },
+  };
+}
 
 // =====================================================================
 // YAM'S
 // =====================================================================
 export const yamsOnline = {
   id: 'yams', name: 'Yam\'s', short: '5 dés, 3 lancers, 13 combinaisons', emoji: '🎲', minPlayers: 2,
+  neuf: true, sansScore: true, // style de l'accueil dans la partie, aussi à la télé (.tv.neuf) ; les totaux sont sur la feuille
   defaults: {},
   settingsForm: () => h('p', { class: 'muted small' }, 'Chacun son tour : jusqu\'à 3 lancers, tu gardes les dés que tu veux, puis tu inscris ton score dans une case. Le plus gros total gagne.'),
   init(room) {
@@ -374,58 +328,72 @@ export const yamsOnline = {
   },
   onLeave(room, s, pid) { if (pid === s.cur) { const on = s.order.filter((q) => q !== pid && room.players.some((x) => x.pid === q && x.on)); if (on.length) { s.cur = on[0]; ysTurn(s); } } },
   view(room, s) { return { gid: s.gid, phase: s.phase, cur: s.cur, dice: s.dice, held: s.held, rolls: s.rolls, sheets: s.sheets, anim: s.anim, last: s.last, order: s.order }; },
-  // Écran télé : les 5 dés en grand (ils roulent), les dés gardés levés, et la feuille de marque de tous.
+  // Écran télé : celui qui joue debout au-dessus de la piste, et les feuilles de tout le monde.
   tv(room, s) { return this.view(room, s, TV_PID); },
   tvMount(root, g) {
-    const turn = h('div');
-    const dice = h('div', { class: 'tv-yams-dice' });
-    const say = tvSay();
-    const sheet = h('div', { class: 'tv-sheet' });
-    const st = tvStage(root, tvSplit(h('div', { class: 'tv-col' }, turn, dice, say.el), sheet));
-    let lastAnim = null, lastCur = null;
+    const sc = scene(), P = pisteDes(), T = tableYams();
+    const st = tvStage(root, h('div', { class: 'pt-tv', 'data-jeu': 'yams' }, h('div', { class: 'pt-cote' }, sc.el, P.el), T.el));
+    let vu = null;
     return {
       update(r, v) {
-        const players = v.order.map((p) => playerOf(r, p) || { pid: p, name: g.nameOf(p) });
-        if (st.end(r, v.phase === 'end')) { lastCur = 'end'; return; }
-        if (v.cur !== lastCur) turn.replaceChildren(tvTurn('🎲', `À ${g.nameOf(v.cur)}`, 'jusqu\'à 3 lancers', playerOf(r, v.cur)));
-        dice.replaceChildren(v.rolls ? diceRow(v.dice, v.held, null) : h('div', { class: 'tv-say' }, `${g.nameOf(v.cur)} va lancer les dés…`),
-          h('div', { class: 'tv-pills' }, h('span', { class: 'pill' }, `Lancer ${v.rolls}/3`)));
-        say.set(v.last ? `${g.nameOf(v.last.pid)} : ${YAMS_CATS.find((c) => c.id === v.last.c).name} → ${v.last.v}` : '');
-        sheet.replaceChildren(yamsSheet(players, v.sheets, { cur: v.cur }));
-        if (v.anim !== lastAnim && v.rolls) { dice.querySelectorAll('.ys-die:not(.held) .die').forEach((d) => tumble(d)); sfx.rattle(); }
-        lastAnim = v.anim; lastCur = v.cur;
+        if (st.end(r, v.phase === 'end')) { vu = null; return; }
+        const p = playerOf(r, v.cur);
+        sc.maj({ p: p.pid ? p : { ...p, pid: v.cur }, cle: `${v.gid}:${v.cur}`, titre: `À ${g.nameOf(v.cur)} !`, sous: v.rolls ? `Lancer ${v.rolls}/3` : v.last ? inscrit(v.last, g.nameOf(v.last.pid)) : 'Jusqu\'à 3 lancers' });
+        P.maj(v);
+        T.maj(joueursYams(r, v, g), v.sheets, { cur: v.cur, last: v.last });
+        vu = suivreYams(v, vu, (pid) => T.perso(pid));
       },
-      destroy() {},
+      destroy() { sc.destroy(); P.destroy(); T.destroy(); },
     };
   },
   mount(root, g) {
-    const main = h('div', { class: 'col' });
-    root.append(main);
-    let lastAnim = null, lastCur = null;
+    const T = tablee(), P = pisteDes(), F = feuilleYams(), dock = h('div', { class: 'host-dock' });
+    const lancer = () => g.send({ type: 'roll' });
+    const bouton = h('button', { class: 'btn btn-primary btn-big', onclick: lancer });
+    dock.append(bouton);
+    const E = ecranPlateau('yams', { tablee: T, plateau: [P.el, F.el], bouton: dock });
+    const jn = monde(g.ici ? 'ici' : 'online', E.el);
+    root.append(jn);
+    let vu = null, tour = null, regarde = null, der = null, fin = null;
+    const gestes = { lancer, garder: (i) => { g.send({ type: 'hold', i }); sfx.tick(); } };
+    const inscrire = (c) => { sfx.pop(); g.send({ type: 'score', c }); };
+    function peindre() {
+      const [r, v] = der, moi = v.cur === g.me, dit = moi && !g.hotseat, N = g.nameOf(v.cur);
+      const k = `${v.gid}:${v.cur}`;
+      if (k !== tour) { if (tour !== null || moi) { if (moi) { sfx.go(); buzz(30); } } tour = k; regarde = null; } // nouveau tour : la feuille de celui qui joue
+      const qui = regarde && v.sheets[regarde] ? regarde : v.cur, js = joueursYams(r, v, g);
+      T.maj(js.map((x) => ({ ...x, points: yamsTotals(v.sheets[x.p.pid] || {}).total, actif: x.p.pid === v.cur, vu: x.p.pid === qui })), js.length > 1 ? (pid) => { regarde = pid; peindre(); } : null);
+      E.dire(dit ? 'À toi !' : `À ${N} !`, !v.rolls ? (v.last ? inscrit(v.last, nom(g, v.last.pid)) : moi ? 'Lance les dés' : 'Les dés vont rouler…') : !moi ? `Lancer ${v.rolls} sur 3` : v.rolls < 3 ? 'Touche les dés à garder, ou une case' : 'Choisis une case');
+      if (P.maj(v, moi ? gestes : null) && vu !== null) buzz(20);
+      F.maj({ cle: v.gid + qui, titre: qui === g.me && !g.hotseat ? 'Ta feuille' : `Feuille ${de(g.nameOf(qui))}`, feuille: v.sheets[qui] || {}, des: v.dice }, moi && v.rolls && qui === v.cur ? inscrire : null);
+      dock.hidden = !moi;
+      bouton.disabled = v.rolls >= 3;
+      const t = !v.rolls ? 'Lancer les dés' : v.rolls < 3 ? `Relancer (encore ${3 - v.rolls})` : 'Plus de lancer';
+      if (bouton.textContent !== t) bouton.textContent = t;
+      vu = suivreYams(v, vu, (pid) => T.perso(pid));
+    }
     return {
       update(r, v) {
-        const players = v.order.map((p) => playerOf(r, p) || { pid: p, name: g.nameOf(p) });
+        if (!g.ici) jn.dataset.m = modeDe(r);
         if (v.phase === 'end') {
-          main.replaceChildren(cote(endScreen(r, g, 'Fin de la partie de Yam\'s !'), [yamsSheet(players, v.sheets, { meLabel: g.hotseat ? null : g.me })]).el);
-          lastCur = 'end'; return;
+          if (fin) fin.destroy();
+          fin = tableYams(); fin.maj(joueursYams(r, v, g), v.sheets);
+          jn.replaceChildren(cote(endScreen(r, g, 'Fin de la partie de Yam\'s !'), [fin.el]).el);
+          tour = 'fin'; vu = null; return;
         }
-        const myTurn = v.cur === g.me;
-        const parts = [
-          h('div', { class: 'row' }, h('span', { class: 'pill' }, myTurn ? '🎲 ' + yourTurn(g) : `⏳ ${g.nameOf(v.cur)}`), h('div', { class: 'grow' }), h('span', { class: 'pill' }, `Lancer ${v.rolls}/3`)),
-          v.rolls ? diceRow(v.dice, v.held, myTurn && v.rolls < 3 ? (i) => { g.send({ type: 'hold', i }); sfx.tick(); } : null) : h('p', { class: 'center muted' }, myTurn ? 'Lance les dés !' : `${g.nameOf(v.cur)} va lancer les dés…`),
-          myTurn ? h('div', { class: 'row' },
-            h('button', { class: 'btn btn-primary grow', disabled: v.rolls >= 3, onclick: () => { g.send({ type: 'roll' }); } }, v.rolls === 0 ? '🎲 Lancer' : `🎲 Relancer (${3 - v.rolls})`)) : null,
-          myTurn && v.rolls > 0 ? h('p', { class: 'center muted small' }, v.rolls < 3 ? 'Touche les dés à garder, relance, ou choisis une case.' : 'Choisis une case pour inscrire ton score.') : null,
-          v.last ? h('p', { class: 'center small' }, `${name(g, v.last.pid)} : ${YAMS_CATS.find((c) => c.id === v.last.c).name} → ${v.last.v}`) : null,
-        ];
-        const feuille = yamsSheet(players, v.sheets, { cur: v.cur, dice: v.dice, canScore: myTurn && v.rolls > 0, onScore: (c) => { g.send({ type: 'score', c }); sfx.pop(); }, meLabel: g.hotseat ? null : g.me });
-        main.replaceChildren(cote(parts.filter(Boolean), [feuille]).el); // écran large : les dés à gauche, la feuille à droite
-        if (v.anim !== lastAnim && v.rolls) { main.querySelectorAll('.ys-die:not(.held) .die').forEach((d) => tumble(d)); sfx.rattle(); buzz(20); }
-        if (v.cur !== lastCur && myTurn) { sfx.go(); buzz(30); }
-        lastAnim = v.anim; lastCur = v.cur;
+        if (E.el.parentNode !== jn) { jn.replaceChildren(E.el); if (fin) { fin.destroy(); fin = null; } }
+        der = [r, v];
+        peindre();
       },
-      destroy() {},
+      destroy() { T.destroy(); P.destroy(); if (fin) fin.destroy(); },
     };
   },
 };
+const joueursYams = (r, v, g) => v.order.map((q) => ({ p: r.players.find((p) => p.pid === q) || { pid: q, name: g.nameOf(q), on: false }, nom: nom(g, q) }));
+/** Une case vient d'être remplie : le joueur réagit. Renvoie ce qui est maintenant vu. */
+function suivreYams(v, vu, perso) {
+  const k = `${v.gid}:` + (v.last ? `${v.last.pid}:${v.last.c}` : '');
+  if (vu !== null && vu !== k) reagirYams(v.last && perso(v.last.pid), v.last);
+  return k;
+}
 function ysTurn(s) { s.dice = [1, 1, 1, 1, 1]; s.held = [false, false, false, false, false]; s.rolls = 0; s.anim = (s.anim || 0) + 1; }
