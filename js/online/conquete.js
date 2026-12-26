@@ -504,6 +504,31 @@ export const conqueteOnline = {
     };
   },
 
+  // ---------- Image de la télé, dessinée par le téléphone de l'hôte et envoyée en vidéo (diffusion.js) ----------
+  video(taille) {
+    const dessin = creerCarte(document.createElement('div'), { fixe: taille });
+    const info = { persos: [], suivre: -1, lite: false };
+    let lu = -1e9, gid = '';
+    return {
+      cv: dessin.cv,
+      image: (room, s, dt) => {
+        if (!s.world || s.phase === 'end') return false;
+        const t = performance.now();
+        if (t - lu > 500 || gid !== s.gid) {
+          lu = t; gid = s.gid;
+          const v = this.view(room, s, TV_PID);
+          const lead = leaderDe(v);
+          info.persos = [];
+          for (const p of v.persos) info.persos[p.k] = { nom: p.nom, perso: p.perso, couleur: p.couleur, bot: p.bot, chef: p.k === lead };
+        }
+        info.lite = document.documentElement.classList.contains('lite');
+        dessin.draw(s.world, info, dt);
+        return true;
+      },
+      destroy: () => dessin.destroy(),
+    };
+  },
+
   // ---------- Télé : toute la carte, le classement à droite ----------
   tvMount(root) {
     const carteBox = h('div', { class: 'cq-tv-carte' });
@@ -524,6 +549,7 @@ export const conqueteOnline = {
     let v = null, raf = 0, last = 0, lastSay = 0, sayT = null, fini = false, gidVu = null, evVu = 0, lastSec = null, deadline = 0, listeCle = '', chronoTxt = '', titresUi = null;
     const info = { persos: [], suivre: -1, lite: false };
     const lignes = new Map();
+    let enVideo = false; // le téléphone de l'hôte envoie l'image : la télé ne dessine plus
 
     const shout = (text, keep = false) => {
       clearTimeout(sayT);
@@ -573,7 +599,7 @@ export const conqueteOnline = {
       const w = v.world || distante.monde(performance.now() / 1000);
       if (!w || !w.own) return;
       info.lite = document.documentElement.classList.contains('lite');
-      if (carteBox.isConnected) carte.draw(w, info, dt);
+      if (!enVideo && carteBox.isConnected) carte.draw(w, info, dt);
       if (v.world && v.phase === 'jeu') {
         const t = Math.max(0, w.t - (w.goAt || 0));
         const txt = w.temps ? `⏱️ ${tempsTxt(Math.max(0, w.temps * 60 - t))}` : `⏱️ ${tempsTxt(t)}`;
@@ -584,6 +610,7 @@ export const conqueteOnline = {
     carteBox.__conquete = () => ({ distante: distante.etat(), carte: carte.etat() });
 
     return {
+      video: { boite: carteBox, apres: carteBox.lastElementChild, enJeu: () => !!v && v.phase !== 'end', montrer(oui) { enVideo = oui; carteBox.classList.toggle('en-video', oui); } },
       update(room, nv) {
         void room;
         if (nv.gid !== gidVu) { gidVu = nv.gid; distante.vider(); evVu = 0; lastSec = null; }

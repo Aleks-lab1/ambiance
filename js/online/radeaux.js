@@ -663,6 +663,25 @@ export const radeauxOnline = {
     };
   },
 
+  // ---------- Image de la télé, dessinée par le téléphone de l'hôte et envoyée en vidéo (diffusion.js) ----------
+  video(taille) {
+    const cv = document.createElement('canvas'), piste = createPiste(cv, { opaque: true, taille });
+    const info = { equipes: [], places: [], lite: false };
+    let lu = -1e9, gid = '';
+    return {
+      cv,
+      image: (room, s, dt) => {
+        if (!s.world || (s.phase !== 'ready' && s.phase !== 'course')) return false;
+        const t = performance.now();
+        if (t - lu > 500 || gid !== s.gid) { lu = t; gid = s.gid; info.equipes = this.view(room, s, TV_PID).equipes; }
+        info.places = s.places || [];
+        info.lite = document.documentElement.classList.contains('lite');
+        piste.draw(s.world, info, dt);
+        return true;
+      },
+    };
+  },
+
   // ---------- Télé : les lignes de course côte à côte ----------
   // TV Mode : la télé fait tourner la partie et dessine son monde (v.world, sans copie). Télé branchée sur un salon
   // Online : elle reçoit le flux de l'hôte (onMessage → lecteurMonde) et le dessine lissé.
@@ -687,6 +706,7 @@ export const radeauxOnline = {
     const lecteur = lecteurMonde();
     let eqCle = '';
     const info = { equipes: [], places: [], lite: false };
+    let enVideo = false; // le téléphone de l'hôte envoie l'image : la télé ne dessine plus (textes et sons : toujours ici)
 
     const shout = (text, keep = false) => {
       clearTimeout(sayT);
@@ -752,8 +772,8 @@ export const radeauxOnline = {
       const w = lecteur.actif(now) ? lecteur.monde(now) : v.world;
       if (!w) return;
       info.lite = document.documentElement.classList.contains('lite');
-      if (!calibre) { calibre = true; piste.calibrer(w, info); } // pendant le 3, 2, 1 : la façon de dessiner la plus rapide sur cette télé
-      piste.draw(w, info, dt);
+      if (!enVideo && !calibre) { calibre = true; piste.calibrer(w, info); } // pendant le 3, 2, 1 : la façon de dessiner la plus rapide sur cette télé
+      if (!enVideo) piste.draw(w, info, dt);
       hud(w);
       sonsImage(w);
     };
@@ -778,6 +798,7 @@ export const radeauxOnline = {
     }
 
     return {
+      video: { boite: course2, apres: cv, enJeu: () => !!v && (v.phase === 'ready' || v.phase === 'course'), montrer(oui) { enVideo = oui; cv.style.visibility = oui ? 'hidden' : ''; } },
       update(room, nv) {
         v = nv;
         const phase = v.phase;

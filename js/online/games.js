@@ -36,12 +36,6 @@ export const ONLINE_GAMES = [unoOnline, dessin, imposteur, raceQuiz, royalOnline
   chapeauOnline, frontOnline, niouiOnline, penduOnline, sequenceOnline, doigtOnline, outilsOnline, fouleOnline, courseOnline, radeauxOnline, conqueteOnline, slitherOnline, diepOnline];
 export const onlineGame = (id) => ONLINE_GAMES.find((g) => g.id === id);
 
-// Jeu du catalogue (js/games/index.js) qui correspond à chaque jeu en ligne : image de la case, couleurs,
-// catégories et nombre de joueurs, pour le choix illustré du salon. Même identifiant sauf ceux-ci :
-const LOCAL_OF = {
-  'race-quiz': 'quiz', 'race-emoji': 'emojis', 'race-anag': 'anagrammes', 'race-estim': 'estimations', 'race-vf': 'vraifaux', 'race-calc': 'calcul',
-  'vote-tp': 'tupreferes', 'vote-dix': 'dix', 'vote-qui': 'qui', 'vote-op': 'opinions', 'vote-jamais': 'jamais',
-  'eq-mi': 'motsinterdits', 'eq-mime': 'mime',
-  reflexes: 'duel',
-};
-export const localIdOf = (onlineId) => LOCAL_OF[onlineId] || onlineId;
+// Jeu du catalogue général de chaque jeu en ligne (image, couleurs, catégories) : table LOCAL_OF de catalogue.js, que la télé lit
+// avant d'avoir chargé les jeux.
+export { localIdOf } from './catalogue.js';

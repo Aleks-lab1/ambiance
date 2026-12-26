@@ -5,8 +5,9 @@
 import { h, toast, modal, confirmBox, uid, chip, setText, copyView, shuffle } from '../ui.js';
 import { getName, setName, get, set } from '../store.js';
 import { CONFIG } from '../config.js';
-import { cat, loadGames, onlineGame, localIdOf } from './catalogue.js';
+import { cat, loadGames, onlineGame, jeuLeger, localIdOf } from './catalogue.js';
 import { gameById } from '../games/index.js';
+import { TELE } from '../veille.js';
 import {
   RANGEES, NOMS_ENVIES, ENVIES, rangeeActive, jeuxRangee, rangeesDe, dureeText, joueursText, ligne, majFleches, calm, vt, occupe, ficheVue, rangeeMemes, montrerFiche, cacherFiche,
 } from '../rangees.js';
@@ -470,6 +471,7 @@ class Host {
       conn._cache = !!m.c;
       return;
     }
+    if (m.t === 'ecran') { if (conn._tv) this.versEcran(conn, m); return; }
     if (m.t === 'hello') {
       let pid = String(m.pid || '').slice(0, 40);
       if (!pid || pid === this.self) return;
@@ -537,6 +539,20 @@ class Host {
     if (m.t === 'leave') conn._left = true; // le joueur quitte exprès : compté comme parti tout de suite
   }
 
+  /** Une télé demande l'image du jeu en vidéo (dessinée par ce téléphone) : js/online/diffusion.js, chargé à la première demande. */
+  versEcran(conn, m) {
+    if (this.tvHost || typeof m.k !== 'string') return;
+    if (this.emetteur) { this.emetteur.message(conn, m); return; }
+    if (this.emetteurFile) { this.emetteurFile.push([conn, m]); return; }
+    this.emetteurFile = [[conn, m]];
+    import('./diffusion.js').then((D) => {
+      const file = this.emetteurFile; this.emetteurFile = null;
+      if (this.dead) return;
+      this.emetteur = D.creerEmetteur(this, (c, x) => this.safeSend(c, x));
+      for (const [c, x] of file) this.emetteur.message(c, x);
+    }).catch(() => { this.emetteurFile = null; });
+  }
+
   /** Un écran télé se branche : il reçoit la vue publique (jamais les secrets d'un joueur). */
   addTv(conn, pid) {
     const old = this.tvs.get(pid);
@@ -554,6 +570,7 @@ class Host {
     if (conn._replaced || conn._closed) return;
     conn._closed = true;
     if (conn._tv) {
+      if (this.emetteur) this.emetteur.partie(conn);
       if (this.tvs.get(conn._pid) === conn) { this.tvs.delete(conn._pid); this.broadcast(); }
       return;
     }
@@ -702,7 +719,7 @@ class Host {
       case 'lobby:vote': {
         // Chaque joueur vote pour le jeu qu'il veut (toucher encore = retirer son vote). Le chef décide.
         if (this.room.game || !this.room.players.some((x) => x.pid === pid)) return;
-        if (!a.game || !onlineGame(a.game) || this.room.votes[pid] === a.game || (this.room.silent && hiddenOnlineWhenSilent(a.game))) delete this.room.votes[pid];
+        if (!a.game || !jeuLeger(a.game) || this.room.votes[pid] === a.game || (this.room.silent && hiddenOnlineWhenSilent(a.game))) delete this.room.votes[pid];
         else this.room.votes[pid] = a.game;
         this.broadcast();
         return;
@@ -808,7 +825,7 @@ class Host {
 
   startGame(type, settings) {
     const mod = onlineGame(type);
-    if (!mod) return;
+    if (!mod) { if (!cat.ready) loadGames().then(() => { if (!this.dead) this.startGame(type, settings); }, () => {}); return; } // télé : jeux pas encore chargés
     // Jeux réservés au TV Mode (tvOnly) : c'est la télé qui doit faire tourner la partie.
     if (mod.tvOnly && !this.room.tvHost) {
       this.sendTo(this.room.host, { t: 'toast', msg: `📺 ${mod.name} se joue en TV Mode : c'est la télé qui crée le salon.` });
@@ -953,6 +970,7 @@ class Host {
   destroy(keep, cede = false) {
     if (keep) this.saveNow(); else if (!this.sansSauvegarde) clearHost();
     this.dead = true;
+    if (this.emetteur) this.emetteur.destroy();
     clearInterval(this.iv);
     clearInterval(this.hb);
     if (this.raf) cancelAnimationFrame(this.raf);
@@ -1314,6 +1332,9 @@ class Client {
     if (f) { try { f.close(); } catch { /* */ } }
   }
 
+  /** Message de cet écran à l'hôte (télé : vidéo du jeu, voir diffusion.js). */
+  envoyer(m) { if (this.conn && this.conn.open) { try { envoyerDirect(this.conn, m); return true; } catch (e) { /* */ } } return false; }
+
   /** Commande de jeu en temps réel : par le canal rapide s'il est ouvert, sinon comme d'habitude. */
   sendFast(a) {
     const f = this.fast;
@@ -1407,8 +1428,9 @@ class Client {
 // INTERFACE
 // =====================================================================
 /** Appelé par l'accueil quand on ouvre Online ou TV Mode : ce qui est long à charger l'est pendant qu'on choisit. */
-export function prechauffer() {
+export function prechauffer(tele = false) {
   turnWarm(); // identifiants TURN (rien sans CONFIG.turnUrl)
+  if (tele && TELE.test(navigator.userAgent)) return; // télé : le salon s'affiche d'abord, les jeux se chargent ensuite (start)
   loadGames().catch(() => { /* réessayé au moment de créer ou rejoindre */ });
 }
 
@@ -1478,7 +1500,7 @@ export function start(ctx) {
     if (tvHost) asTv();
     busy(tvHost ? 'Préparation de la télé…' : 'Création du salon…');
     try {
-      const games = loadGames(); // déjà en route depuis l'affichage de l'écran
+      const games = tvHost && !opts.game ? Promise.resolve() : loadGames(); // déjà en route depuis l'affichage de l'écran ; une télé montre le salon sans l'attendre
       games.catch(() => { /* attendu plus bas */ });
       const Peer = await getPeer();
       await games;
@@ -1592,7 +1614,7 @@ export function start(ctx) {
     if (seat) me.pid = seat.pid;
     let client = null;
     try {
-      const games = loadGames();
+      const games = tvMode ? Promise.resolve() : loadGames();
       games.catch(() => { /* attendu plus bas */ });
       // Messages arrivés avant la fin du chargement des jeux : gardés, puis livrés dans l'ordre.
       let ready = false;
@@ -1878,7 +1900,7 @@ export function start(ctx) {
       room = r;
       if (!tvUi || !root.querySelector('.tv')) {
         if (tvUi) tvUi.destroy();
-        tvUi = createTvUi(root, { now: () => Date.now() + offset, joinUrl: tvJoinUrl, qr: drawQr, host: tvHostMode, leave, liaisons });
+        tvUi = createTvUi(root, { now: () => Date.now() + offset, joinUrl: tvJoinUrl, qr: drawQr, host: tvHostMode, leave, liaisons, versHote: tvHostMode ? null : (m) => !!(net && net.envoyer && net.envoyer(m)), modeHote: () => (tvHostMode || !net ? '' : net.mode || '') });
       }
       tvUi.render(r);
       return;
@@ -2502,7 +2524,8 @@ export function start(ctx) {
 
   // ---------- Démarrage ----------
   // Le catalogue des jeux se charge en fond, une fois l'écran affiché.
-  setTimeout(() => loadGames().catch(() => { /* réessayé au moment de créer ou rejoindre */ }), 200);
+  // Sur une télé, il attend que le salon soit en place : 2 Mo de jeux à lire figeaient tout à ce moment-là.
+  setTimeout(() => loadGames().catch(() => { /* réessayé au moment de créer ou rejoindre */ }), TELE.test(navigator.userAgent) ? 7000 : 200);
   const toResume = (opts.resume && loadHost()) || (!opts.join && !opts.create && (opts.tv === true || !tvMode) && !opts.lancer && hebergeEncore(tvMode));
   if (tvMode && typeof opts.tv === 'string' && opts.tv.length === 4) joinRoom(opts.tv);
   else if (toResume) resumeRoom(toResume);

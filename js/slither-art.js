@@ -10,6 +10,7 @@ import { setText } from './ui.js';
 import { lireVariante } from './nappe.js';
 import { effetPorte } from './effets.js';
 import { ratioDessin } from './online/tele-qualite.js';
+import { aplatir, etiquette } from './aplat.js';
 
 const INK = '#1c1528';
 // Couleurs de la nappe : voir js/nappe.js (classique, nuit, Noël, Halloween ; relues une fois par seconde).
@@ -48,7 +49,8 @@ function isolerTete(svg) {
   }
 }
 
-export function creerArene(boite) {
+/** `fixe` : { w, h, dpr } = toile cachée filmée pour la télé (js/online/diffusion.js) : têtes et prénoms dessinés dans la toile. */
+export function creerArene(boite, { fixe = null } = {}) {
   chargerPieces();
   const cv = document.createElement('canvas');
   cv.className = 'sl-cv';
@@ -72,9 +74,10 @@ export function creerArene(boite) {
     if (n !== nappe) { nappe = n; pat = null; boite.style.background = n.fond; }
   }
 
+  const finesse = () => (fixe ? fixe.dpr : ratioDessin(lite));
   function taille() {
-    const r = cv.getBoundingClientRect();
-    dpr = ratioDessin(lite);   // mode allégé : pixels normaux (4 fois moins à peindre) ; télé : réglage automatique
+    const r = fixe ? { width: fixe.w, height: fixe.h } : cv.getBoundingClientRect();
+    dpr = finesse();   // mode allégé : pixels normaux (4 fois moins à peindre) ; télé : réglage automatique
     liteTaille = lite;
     largeur = Math.max(1, Math.round(r.width));
     hauteur = Math.max(1, Math.round(r.height));
@@ -91,7 +94,7 @@ export function creerArene(boite) {
       const box = document.createElement('div'); box.className = 'sl-h';
       const wrap = document.createElement('div'); wrap.className = 'sl-h-svg';
       const nom = document.createElement('div'); nom.className = 'sl-nom';
-      const fig = creerPerso({ perso, saut: false, toucher: false, vivant: !lite && !calme(), repos: true });
+      const fig = creerPerso({ perso, saut: false, toucher: false, vivant: !lite && !fixe && !calme(), repos: true });
       isolerTete(fig.el);
       wrap.append(fig.el);
       box.append(wrap, nom);
@@ -549,6 +552,7 @@ export function creerArene(boite) {
       vus.add(e.k);
       const o = teteDe(e.k, p);
       o.vivant = e.vivant;
+      o.px = null;
       if (!e.vivant || !e.pts || !e.pts.length) {
         if (o.vis) { o.vis = false; o.box.style.display = 'none'; }
         continue;
@@ -582,6 +586,11 @@ export function creerArene(boite) {
       o.box.style.transform = `translate3d(${px.toFixed(2)}px,${py.toFixed(2)}px,0)`;
       o.wrap.style.transform = `translate(-52.7%, -18.1%) rotate(${o.tilt.toFixed(1)}deg)`;
 
+      if (fixe) {
+        o.px = px; o.py = py; o.lw = wSvg; o.lh = hSvg; o.rt = rTete; o.t = e.taille; o.nomBrut = p.nom || '?';
+        o.pale = e.inv > 0 ? 0.55 + 0.35 * Math.sin((w.t || 0) * 18) : 1;
+        continue;
+      }
       const z = String(Math.round(e.taille));
       if (z !== o.z) { o.z = z; o.box.style.zIndex = z; }
       const op = e.inv > 0 ? (0.55 + 0.35 * Math.sin((w.t || 0) * 18)).toFixed(2) : '1';
@@ -605,6 +614,22 @@ export function creerArene(boite) {
       }
     }
     for (const [k, o] of tetes) if (!vus.has(k)) { o.perso.destroy(); o.box.remove(); tetes.delete(k); }
+    if (fixe) dessinerTetes();
+  }
+  /** Têtes et prénoms dans la toile (vidéo pour la télé), les grosses par-dessus les petites. */
+  function dessinerTetes() {
+    const liste = [...tetes.values()].filter((o) => o.px != null).sort((a, b) => a.t - b.t);
+    for (const o of liste) {
+      if (!o.aplat) o.aplat = aplatir(o.perso.el);
+      ctx.setTransform(dpr, 0, 0, dpr, o.px * dpr, o.py * dpr);
+      ctx.globalAlpha = o.pale;
+      ctx.save(); ctx.rotate((o.tilt * Math.PI) / 180);
+      o.aplat.poser(ctx, -0.527 * o.lw, -0.181 * o.lh, o.lw, o.lh);
+      ctx.restore();
+      etiquette(ctx, o.nomBrut, 0, Math.round(o.rt * 1.15 + 2), Math.round(Math.max(10, Math.min(16, o.rt * 0.72))), o.coul);
+      ctx.globalAlpha = 1;
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
 
   // ---------------- Particules d'explosion ----------------
@@ -642,7 +667,7 @@ export function creerArene(boite) {
     lite = !!info.lite;
     majNappe();
     effetsVus = [];
-    if (lite !== liteTaille || ratioDessin(lite) !== dpr) besoinTaille = true;
+    if (lite !== liteTaille || finesse() !== dpr || (fixe && (fixe.w !== largeur || fixe.h !== hauteur))) besoinTaille = true;
     if (besoinTaille || !largeur) taille();
 
     const cible = info.suivre != null && info.suivre >= 0 ? w.e.find((e) => e.k === info.suivre) : null;
@@ -741,6 +766,7 @@ export function creerArene(boite) {
   }
 
   return {
+    cv,
     draw,
     mini,
     exploser,

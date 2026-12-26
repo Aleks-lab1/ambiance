@@ -741,6 +741,13 @@ export function creerRenduDiep(box, opts = {}) {
   if (ro) ro.observe(box);
 
   function resize(leger) {
+    const fixe = opts.taille; // toile cachée filmée pour la télé (js/online/diffusion.js)
+    if (fixe) {
+      W = fixe.w; H = fixe.h; dpr = fixe.dpr;
+      const pw = Math.round(W * dpr), ph = Math.round(H * dpr);
+      if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+      return;
+    }
     const cible = ratioDessin(leger);
     if (ro && !aRelire && cible === dpr && W > 1 && H > 1) return;
     aRelire = false;

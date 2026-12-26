@@ -432,6 +432,7 @@ if (typeof document !== 'undefined' && document.fonts && document.fonts.addEvent
  * createPiste(canvas, { haut, opaque }) → { resize(), draw(monde, info, dt), etat(), calibrer(monde, info), methode(m) }.
  * Le paysage et tout ce qui ne change pas de forme sont des images gardées (radeaux-cache.js) : à chaque image, on les pose.
  * opaque : la toile n'a pas de transparence (télé : le navigateur n'a rien à mélanger dessous).
+ * taille : { w, h, dpr } au lieu de la taille à l'écran (toile cachée filmée pour la télé : js/online/diffusion.js).
  * haut : place laissée en haut de l'écran (px, boutons de la manette du téléphone) au-dessus des bandeaux.
  * info = { equipes: [{ titre, couleur (index d'EQUIPES), joueurs: [{ nom, hippo }] }], places: [rang par ligne],
  *          lite: mode allégé (moins de particules), voir: [lignes à montrer] (toutes sinon), compact: une seule
@@ -439,7 +440,8 @@ if (typeof document !== 'undefined' && document.fonts && document.fonts.addEvent
  *          cy: hauteur du radeau à l'écran (0 = en haut, 1 = en bas ; 0,64) }.
  * Une ligne reçue « en bref » (l.bref : un radeau qu'on ne regarde pas) n'est pas dessinée, seulement sur la barre.
  */
-export function createPiste(cv, { haut = 0, opaque = false } = {}) {
+export function createPiste(cv, { haut = 0, opaque = false, taille = null } = {}) {
+  const finesse = (lite) => (taille ? taille.dpr : ratioDessin(lite));
   const options = opaque ? { alpha: false } : undefined;
   let ctx = cv.getContext('2d', options);
   let c = course(), B = bords(c), C = c.couleurs; // le parcours dessiné (celui du monde : `suivreParcours`)
@@ -448,9 +450,9 @@ export function createPiste(cv, { haut = 0, opaque = false } = {}) {
   const P = {};
 
   function resize() {
-    const r = cv.getBoundingClientRect();
+    const r = taille ? { width: taille.w, height: taille.h } : cv.getBoundingClientRect();
     if (!r.width || !r.height) return;
-    dpr = ratioDessin(document.documentElement.classList.contains('lite'));
+    dpr = finesse(document.documentElement.classList.contains('lite'));
     W = r.width; H = r.height;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   }
@@ -569,7 +571,7 @@ export function createPiste(cv, { haut = 0, opaque = false } = {}) {
   /** Essaie les deux façons sur une toile cachée de la même taille, radeaux répartis sur le parcours, et garde la plus rapide (une fois par visite). */
   function calibrer(w, info) {
     if (METHODE.choix) { methode = METHODE.choix; return; }
-    if (!W || ratioDessin(info.lite) !== dpr) resize();
+    if (!W || finesse(info.lite) !== dpr || (taille && (taille.w !== W || taille.h !== H))) resize();
     if (!W) return;
     suivreParcours(w.parcours);
     const n = w.lanes.length, ms = {}, vrai = ctx, effetsVrais = lanes;
@@ -904,7 +906,7 @@ export function createPiste(cv, { haut = 0, opaque = false } = {}) {
     return v;
   }
   function draw(w, info, dt) {
-    if (!W || ratioDessin(info.lite) !== dpr) resize();
+    if (!W || finesse(info.lite) !== dpr || (taille && (taille.w !== W || taille.h !== H))) resize();
     if (!W || !w || !w.lanes) return;
     suivreParcours(w.parcours);
     // La course avance par pas de 1/60 s, l'écran rarement au même rythme (50 images/s, télé qui peine…) : on dessine à l'instant

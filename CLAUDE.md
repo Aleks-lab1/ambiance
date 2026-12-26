@@ -30,9 +30,30 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   une boucle d'images, `will-change` seulement sur ce qui se voit. En `html.lite` : salon à 30 images/s, pas de grande image sur les cartes, service worker après
   25 s ; il télécharge 4 fichiers à la fois (`parPeu`). Mesuré sur l'imitation, processeur ralenti 10 fois : pas sur la télé.
 
+## Le téléphone dessine le jeu, la télé montre la vidéo (`js/online/diffusion.js`, 26 décembre 2026)
+- Demande de l'utilisateur : salon créé sur son téléphone, télé branchée avec le code, « 12 images par seconde » sur la LG à La course des radeaux alors
+  que son téléphone ne saccade pas : « que ce soit l'hôte qui fasse tout tourner à la place de la télé ». Avant, la télé recevait les positions et dessinait
+  elle-même. Maintenant le téléphone de l'hôte dessine **aussi** l'écran de la télé sur une toile cachée (`.toile-video`, mise en page de la télé, au plus
+  1280 × 720, 30 images/s) et l'envoie en vidéo (WebRTC, VP8 d'abord) ; la télé pose la vidéo (`.tv-video`) sous ses textes et **ne dessine plus**.
+- Pour La course des radeaux, Slither.io, Paper.io et Diep.io. **Seulement une télé branchée sur le salon d'un téléphone** : quand la télé crée le salon
+  (TV Mode → « Lancer la télé »), c'est toujours elle qui fait tout. Télé reconnue (`TELE`) : demandée tout de suite ; autre écran : seulement sous
+  40 images/s pendant 4 s (un ordinateur dessine plus net lui-même). Une seule télé à la fois.
+- **Rien à perdre** : la télé dessine elle-même tant que la vidéo n'est pas là, et recommence si elle s'arrête (`creerRecepteur` : 3 essais, 15 s entre deux) ; vidéo lue
+  trop lentement = 960 × 540, puis abandon ; téléphone sous 26 images/s = pareil (`creerEmetteur`). Chiffres `VIDEO` PROVISOIRES.
+- Messages `{ t: 'ecran', k, id … }` par la connexion du salon (relais compris) ; la vidéo a sa propre liaison, **sans TURN** (trop de données) : même Wi-Fi en général.
+  `nettoyerSdp` : Chrome 68 refuse toute la description à cause de `a=extmap-allow-mixed`.
+- **Un jeu en temps réel l'a en donnant** `video(taille)` → `{ cv, image(room, s, dt), destroy? }` (dessine l'état de l'hôte) et, dans `tvMount`,
+  `video: { boite, apres, enJeu(), montrer(oui) }`. `taille` = `{ w, h, dpr }`, peut changer. Une vidéo ne contient que la toile : personnages et prénoms posés en SVG par-dessus
+  sont redessinés dedans par `js/aplat.js` (option `fixe` de `creerArene` et `creerCarte`).
+- Diagnostic 📊 : « Le téléphone dessine le jeu et l'envoie en vidéo », ou pourquoi pas (`RAISONS`), et la liaison de la télé.
+- **Vérifié entre deux onglets de Chrome récent, jamais sur la LG** : on ne sait pas si son navigateur accepte la vidéo WebRTC. Tests : `relay/video-tele`, `unit/diffusion`.
+- **Salon plus vite en place sur une télé** (« le salon lag pour se mettre en place ») : elle montre le salon sans attendre les jeux (`jeuLeger` de `catalogue.js` : nom et
+  image d'après `GAMES`) et les charge 7 s plus tard, ou quand une partie commence (messages gardés, `attente` dans `tv.js`). 64 fichiers au lieu de 175. Dans `tv.js`, un
+  jeu du salon se demande à `jeuLeger`, jamais à `onlineGame`. La vidéo anti-veille est passée de 25 à 5 images/s : chaque image faisait recomposer tout l'écran.
+
 ## La télé reste allumée (`js/veille.js`, 26 décembre 2026)
 - Demande de l'utilisateur : « la télé s'éteint en quelques minutes car elle ne capte aucune activité ». Avant, seulement `navigator.wakeLock` (Chrome 84+ :
-  rien sur la LG). Maintenant aussi une **vidéo muette grande comme l'écran, sous la page** (`.veille`, `z-index: -3`, 640 × 360, 2 min en boucle,
+  rien sur la LG). Maintenant aussi une **vidéo muette grande comme l'écran, sous la page** (`.veille`, `z-index: -3`, 640 × 360, 5 images/s, 2 min en boucle,
   `assets/veille/veille.mp4` + `.webm`, faites avec ffmpeg) : sur tout écran télé (`ecranTele`, `createTvUi`) et dans tout jeu ouvert sur une télé
   reconnue (`TELE`). LG : « pas de veille pendant une vidéo en plein écran ». **Ne pas la réduire, la rendre transparente ni la mettre au-dessus**
   (une télé montre la vidéo sur un plan à part ; Chrome ignore une petite vidéo).
@@ -65,6 +86,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/online/leger.js` | **Mode allégé automatique** des jeux .io (lot 3.3) : `surveillerImages()` passe le site en `html.lite` quand une partie tombe sous 30 images/s ; `creerMesure` (logique pure) : voir « Mode allégé des jeux .io » |
 | `js/online/tele-qualite.js` | **Netteté et fluidité de l'écran télé** des jeux en temps réel : réglage automatique, `ratioDessin(lite)` (résolution de tous leurs dessins), `rattraper` (vitesse du jeu), diagnostic : voir « Netteté et fluidité de la télé » |
 | `js/effets.js`, `js/effets-apercu.js`, `js/online/effets-annonce.js` | **Effets cosmétiques** de Slither.io et La conquête (lot 3.5) : `effets.js` (liste, seuils de déblocage, nettoyage, sans DOM), `effets-apercu.js` (petits dessins de l'onglet « Effets » de « Ton personnage »), `effets-annonce.js` (toast « Nouvel effet débloqué ») : voir « Effets cosmétiques » |
+| `js/online/diffusion.js`, `js/aplat.js` | **Image du jeu dessinée par le téléphone et envoyée en vidéo à la télé** : voir « Le téléphone dessine le jeu » |
 | `js/nappe.js` | **Nappe de nuit / de Noël / d'Halloween** de Slither.io et La conquête (lot 3.6) : `VARIANTES`, `choisirVariante`, `lireVariante` : voir « Nappe de saison et de nuit » |
 | `js/online/ping.js` | **Ping discret** (lot 3.6) : `creerMesurePing`, `niveauPing`, `texteMs`, `pingPlusLent` (logique pure) : voir « Ping discret » |
 | `js/stats-io.js`, `js/stats-ecran.js` | **Statistiques locales des jeux .io** (lot 2.6) : `stats-io.js` (totaux gardés dans le téléphone, sans DOM) et `stats-ecran.js` (fenêtre « Mes statistiques » des Réglages, chargée à la demande) : voir « Équilibrage par les chiffres » |

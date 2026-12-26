@@ -2421,6 +2421,8 @@ button.df-rep { min-height: 54px; cursor: pointer; } .df-rep:is(:active, .on):no
    Carte d'hexagones sur un canvas (.cq-cv), personnages des joueurs posés par-dessus (.cq-p : position donnée par le
    script, --cq-t = taille d'un personnage, --cq-f = taille des prénoms). Téléphone : la carte derrière la manette
    (.cq-fond), mini-carte et classement en haut à droite (.cq-coin). */
+/* Toile que le téléphone de l'hôte filme pour la télé (js/online/diffusion.js) : dans la page, mais invisible. */
+.toile-video { position: fixed; top: 0; left: 0; width: 2px; height: 2px; opacity: .01; pointer-events: none; z-index: -1; }
 .cq-carte { position: relative; overflow: hidden; background: #cdd7ef; }
 .cq-cv { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; display: block; }
 .cq-persos { --cq-t: 40px; --cq-f: 12px; position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; overflow: hidden; }

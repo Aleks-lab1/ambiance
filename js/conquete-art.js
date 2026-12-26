@@ -13,6 +13,7 @@ import { setText } from './ui.js';
 import { lireVariante } from './nappe.js';
 import { effetPorte } from './effets.js';
 import { ratioDessin } from './online/tele-qualite.js';
+import { aplatir, etiquette } from './aplat.js';
 import { creerTuiles } from './radeaux-cache.js';
 
 // Couleurs de la carte d'origine (claires). La variante dessinée (nuit, Noël, Halloween) vient de js/nappe.js.
@@ -35,7 +36,8 @@ const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const melange = (a, b, t) => { const A = rgb(a), B = rgb(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',')})`; };
 const calme = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function creerCarte(boite) {
+/** `fixe` : { w, h, dpr } = toile cachée filmée pour la télé (js/online/diffusion.js) : personnages et prénoms dessinés dans la toile. */
+export function creerCarte(boite, { fixe = null } = {}) {
   const cv = document.createElement('canvas');
   cv.className = 'cq-cv';
   const calque = document.createElement('div');
@@ -99,9 +101,10 @@ export function creerCarte(boite) {
     if (t) { g.strokeStyle = couleurDe(t - 1); g.lineWidth = Math.max(r / px, r * 0.1); g.beginPath(); hexa(g, x, y, r * 0.74); g.stroke(); }
   }
 
+  const finesse = () => (fixe ? fixe.dpr : ratioDessin(lite));
   function taille() {
-    const r = cv.getBoundingClientRect();
-    dpr = ratioDessin(lite);   // mode allégé : pixels normaux (4 fois moins à peindre) ; télé : réglage automatique
+    const r = fixe ? { width: fixe.w, height: fixe.h } : cv.getBoundingClientRect();
+    dpr = finesse();   // mode allégé : pixels normaux (4 fois moins à peindre) ; télé : réglage automatique
     liteTaille = lite;
     visible = r.width >= 1 && r.height >= 1;
     largeur = Math.max(1, Math.round(r.width)); hauteur = Math.max(1, Math.round(r.height));
@@ -161,7 +164,7 @@ export function creerCarte(boite) {
       const box = document.createElement('div'); box.className = 'cq-p';
       const corps = document.createElement('div'); corps.className = 'cq-corps';
       const nom = document.createElement('div'); nom.className = 'cq-nom';
-      const fig = creerPerso({ perso, vivant: !lite && !calme(), toucher: false, ombre: true, images: 30 });
+      const fig = creerPerso({ perso, vivant: !lite && !fixe && !calme(), toucher: false, ombre: true, images: 30 });
       corps.append(fig.el); box.append(corps, nom); calque.append(box);
       o = { box, corps, perso: fig, nom, cle, texte: '', vivant: null, x: 0, y: 0, mv: -1, sens: 0, coul: '' };
       persos.set(k, o);
@@ -206,10 +209,30 @@ export function creerCarte(boite) {
       }
       o.x = e.x; o.y = e.y;
       const px = (e.x - ox) * sc, py = (e.y + 0.45 - oy) * sc;
+      if (fixe) { o.px = px; o.py = py; o.infos = p; continue; }
       o.box.style.transform = `translate3d(${px.toFixed(1)}px,${py.toFixed(1)}px,0)`;
       o.box.style.zIndex = String(Math.round(e.y * 10));
     }
     for (const [k, o] of persos) if (!vus.has(k)) { o.perso.destroy(); o.box.remove(); persos.delete(k); }
+    if (fixe) dessinerPersos();
+  }
+  /** Personnages et prénoms dans la toile (vidéo pour la télé), ceux de devant par-dessus. */
+  function dessinerPersos() {
+    const liste = [...persos.values()].filter((o) => o.vivant && o.infos).sort((a, b) => a.y - b.y);
+    const h = (parseFloat(cqT) * 218) / 186, l = (h * 74) / 218;
+    for (const o of liste) {
+      if (!o.aplat) o.aplat = aplatir(o.perso.el);
+      ctx.setTransform(dpr, 0, 0, dpr, o.px * dpr, o.py * dpr);
+      const halo = o.infos.chef ? '255,201,40' : o.box.dataset.effet ? '255,255,255' : '';
+      if (halo) {
+        const r = l * 2.4, d = ctx.createRadialGradient(0, -h * 0.48, 0, 0, -h * 0.48, r);
+        d.addColorStop(0, `rgba(${halo},.9)`); d.addColorStop(0.75, `rgba(${halo},.5)`); d.addColorStop(1, `rgba(${halo},0)`);
+        ctx.fillStyle = d; ctx.beginPath(); ctx.arc(0, -h * 0.48, r, 0, Math.PI * 2); ctx.fill();
+      }
+      o.aplat.poser(ctx, -l / 2, -h, l, h);
+      etiquette(ctx, o.infos.nom || '?', 0, 2, parseFloat(cqF), o.coul, !!o.infos.chef);
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
 
   // ---------- Image ----------
@@ -220,7 +243,7 @@ export function creerCarte(boite) {
     if (carteC !== C) { C = carteC; cacheSc = 0; boite.style.background = C.dehors; }   // autre nappe (minuit passé, autre thème) : cache de la carte refait
     couleurs = info.persos.map((p) => (p ? couleurHex(p.couleur) : '#888888'));
     effets = info.persos.map((p) => (p && !p.bot ? effetPorte(p.perso, 'conquete') : ''));
-    if (lite !== liteTaille || ratioDessin(lite) !== dpr) besoinTaille = true;   // le mode allégé change la résolution : canvas et cache de la carte refaits
+    if (lite !== liteTaille || finesse() !== dpr || (fixe && (fixe.w !== largeur || fixe.h !== hauteur))) besoinTaille = true;   // le mode allégé change la résolution : canvas et cache de la carte refaits
     if (besoinTaille || !largeur || !visible) taille();   // la taille n'est lue qu'au premier dessin, quand elle change (ResizeObserver) ou tant que la boîte est cachée
     if (!visible) return;                     // boîte cachée ou sans taille : rien à dessiner (et aucune lecture à chaque image)
     const Wm = largeurMonde(w.W), Hm = hauteurMonde(w.H);

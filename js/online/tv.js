@@ -8,19 +8,21 @@ import { sfx } from '../sfx.js';
 import { gameColors } from '../themes.js';
 import { vitre, couleursCarte } from '../carte-jeu.js';
 import { gameById } from '../games/index.js';
-import { onlineGame, localIdOf } from './catalogue.js';
+import { onlineGame, jeuLeger, localIdOf, loadGames } from './catalogue.js';
 import { tvEnd, reactionTour } from './kit.js';
 import { loadCss } from '../css.js';
 import { creerPerso, clePerso, chargerPieces } from '../perso.js';
 import { creerPlace } from '../perso-place.js';
 import { reglerTele, verdict } from './tele-qualite.js';
 import { texteMs } from './ping.js';
+import { creerRecepteur } from './diffusion.js';
+import { TELE } from '../veille.js';
 import { ecranTele, etatVeille } from '../veille.js';
 
 let diagOuvert = false; // diagnostic affiché : gardé d'une partie à l'autre
 
 /**
- * g : { now(), joinUrl(code), qr(el, url) }.
+ * g : { now(), joinUrl(code), qr(el, url), versHote(m) (télé branchée sur le salon d'un téléphone : message à l'hôte) }.
  * Renvoie { render(room), onDraw(op), onMessage(m), destroy() }.
  */
 export function createTvUi(root, g) {
@@ -52,6 +54,7 @@ export function createTvUi(root, g) {
   let generic = null;
   const shownScore = {}; // dernier score affiché, pour animer les points gagnés
   const shownOups = {};  // dernier compteur d'erreurs vu (players[].oups) : le personnage fait la tête quand il monte
+  let attente = null, detruit = false; // jeux pas encore chargés : messages de la partie gardés
   const pending = [];    // traits de dessin reçus avant le montage de l'écran
   const tetes = new Map(); // pid → { couleur, el, perso } : petite tête du personnage dans le classement
 
@@ -60,6 +63,28 @@ export function createTvUi(root, g) {
 
   // ---------- Netteté et fluidité des jeux en temps réel (js/online/tele-qualite.js), et diagnostic ----------
   let reglage = null, diagT = 0;
+  // Télé branchée sur le salon d'un téléphone : c'est lui qui dessine le jeu et envoie l'image en vidéo (js/online/diffusion.js).
+  // Demandée tout de suite par une télé reconnue, sinon seulement si cet écran peine (un ordinateur dessine mieux lui-même).
+  let recepteur = null, videoT = 0, dernierFlux = 0;
+  function demarrerVideo() {
+    const z = gameView && gameView.video;
+    if (recepteur || !z || !g.versHote) return;
+    recepteur = creerRecepteur({
+      envoyer: g.versHote, boite: z.boite, apres: z.apres, surVideo: z.montrer,
+      enJeu: () => z.enJeu() && performance.now() - dernierFlux < 1500, // rien ne bouge chez l'hôte (appli quittée) : pas la faute de la vidéo
+    });
+    let lentes = 0;
+    const regarder = () => {
+      if (!recepteur || recepteur.voulu || !reglage) return;
+      const ips = reglage.etat().ips;
+      lentes = z.enJeu() && ips && ips < 40 && !navigator.webdriver ? lentes + 1 : 0;
+      if (TELE.test(navigator.userAgent) || window.__diffusionEssai || lentes >= 4) recepteur.vouloir();
+    };
+    regarder();
+    videoT = setInterval(regarder, 1000);
+    tv.__video = () => (recepteur ? recepteur.etat() : null); // tests
+  }
+  function arreterVideo() { clearInterval(videoT); if (recepteur) { recepteur.destroy(); recepteur = null; } }
   const diagLignes = {};
   const diag = h('div', { class: 'tv-diag', role: 'status' });
   const diagBtn = h('button', { class: 'icon-btn tv-fs', 'aria-label': 'Diagnostic de l\'image', title: 'Diagnostic de l\'image (D)', 'aria-pressed': 'false', onclick: () => montrerDiag(!diagOuvert) }, '📊');
@@ -74,13 +99,15 @@ export function createTvUi(root, g) {
   function peindreDiag() {
     if (!reglage) return;
     const e = reglage.etat(), eveil = etatVeille(), tel = g.liaisons ? g.liaisons() : null;
+    const vd = recepteur && recepteur.voulu ? recepteur.etat() : null, film = !!(vd && vd.video);
     const els = [
-      ligneDiag('mot', verdict(e.ips, tel || [])),
-      ligneDiag('ips', `${e.ips || '…'} images par seconde`),
-      ligneDiag('net', `Image ${e.largeur} × ${e.hauteur}, effets ${e.effets ? 'complets' : 'réduits'}`),
+      ligneDiag('mot', film ? (!vd.ips ? 'Mesure en cours…' : vd.ips >= 20 ? 'Tout va bien.' : 'La vidéo du téléphone arrive mal.') : verdict(e.ips, tel || [])),
+      ligneDiag('ips', `${(film ? vd.ips : e.ips) || '…'} images par seconde`),
+      ligneDiag('film', !vd ? '' : film ? 'Le téléphone dessine le jeu et l\'envoie en vidéo' : `Vidéo du téléphone : ${vd.raison || 'demandée…'}`),
+      ligneDiag('net', film ? `Image ${vd.largeur} × ${vd.hauteur}` : `Image ${e.largeur} × ${e.hauteur}, effets ${e.effets ? 'complets' : 'réduits'}`),
       ligneDiag('ecran', `Écran annoncé : ${e.ecran} (×${Math.round(e.dpr * 100) / 100})`),
       ligneDiag('veille', `Anti-veille : vidéo ${eveil.video ? 'en marche' : 'arrêtée'}, verrou ${eveil.verrou ? 'actif' : 'absent'}`),
-      ligneDiag('tel', tel ? tel.map((p) => `${p.nom} : ${p.mode}${p.ms ? ' · ' + texteMs(p.ms) : ''}`).join('\n') : 'Un téléphone fait tourner la partie'),
+      ligneDiag('tel', tel ? tel.map((p) => `${p.nom} : ${p.mode}${p.ms ? ' · ' + texteMs(p.ms) : ''}`).join('\n') : `Un téléphone fait tourner la partie${g.modeHote && g.modeHote() ? ` (liaison : ${g.modeHote()})` : ''}`),
     ];
     if (!diag.childElementCount) diag.append(...els);
   }
@@ -106,6 +133,7 @@ export function createTvUi(root, g) {
 
   function setMode(m, type = null) {
     if (mode === m && gameType === type) return false;
+    arreterVideo();
     if (gameView && gameView.destroy) { try { gameView.destroy(); } catch (e) { console.error(e); } }
     gameView = null; lobby = null; generic = null;
     arreterReglage();
@@ -144,7 +172,7 @@ export function createTvUi(root, g) {
     const votes = room.votes || {};
     lobby.bande.maj({ balade: room.balade, sauts: room.sauts, joueurs: pl.map((p) => {
       const chefLa = p.pid === room.host;
-      const demande = p.on && onlineGame(chefLa ? room.pick || votes[p.pid] : votes[p.pid]);
+      const demande = p.on && jeuLeger(chefLa ? room.pick || votes[p.pid] : votes[p.pid]);
       return {
         pid: p.pid, perso: p.perso, off: !p.on,
         cle: p.name + '|' + chefLa,
@@ -153,7 +181,7 @@ export function createTvUi(root, g) {
       };
     }) });
     stage.classList.toggle('peuple', pl.length > 0); // l'enseigne laisse de la place dès qu'il y a du monde
-    const next = room.pick && onlineGame(room.pick);
+    const next = room.pick && jeuLeger(room.pick);
     const chef = pl.find((p) => p.pid === room.host);
     const cle = next ? 'jeu:' + next.id : 'chef:' + (chef ? chef.name : '');
     if (cle !== lobby.nextCle) {
@@ -164,13 +192,13 @@ export function createTvUi(root, g) {
     }
     // Votes des joueurs, du jeu le plus demandé au moins demandé (les cartes gardent leur élément, le nombre saute).
     const counts = {};
-    for (const [pid, gid] of Object.entries(votes)) if (onlineGame(gid) && pl.some((p) => p.pid === pid && p.on)) counts[gid] = (counts[gid] || 0) + 1;
+    for (const [pid, gid] of Object.entries(votes)) if (jeuLeger(gid) && pl.some((p) => p.pid === pid && p.on)) counts[gid] = (counts[gid] || 0) + 1;
     const ranked = Object.entries(counts).sort((x, y) => y[1] - x[1]).slice(0, 4);
     for (const gid of lobby.lignes.keys()) if (!ranked.some(([id]) => id === gid)) lobby.lignes.delete(gid);
     const cartes = ranked.map(([gid, n]) => {
       let l = lobby.lignes.get(gid);
       if (!l) {
-        const gm = onlineGame(gid), nb = h('b', { class: 'nb' });
+        const gm = jeuLeger(gid), nb = h('b', { class: 'nb' });
         l = { n: 0, nb, el: h('div', { class: 'tv-vote' }, imageDe(gm), nb, h('span', { class: 'nm' }, gm.name)) };
         lobby.lignes.set(gid, l);
       }
@@ -261,6 +289,12 @@ export function createTvUi(root, g) {
         return;
       }
       const mod = r.game && onlineGame(r.game.type);
+      if (r.game && !mod && !attente) {
+        // Partie lancée avant que les jeux soient chargés : on garde l'écran en place, et ce qui arrive pour le jeu.
+        attente = [];
+        loadGames().then(() => { const file = attente || []; attente = null; if (detruit || !room || !room.game) return; this.render(room); for (const m of file) this.onMessage(m); }, () => { attente = null; });
+      }
+      if (attente && r.game && !mod && mode) return;
       title.replaceChildren(...(mod ? [h('span', null, mod.emoji), ' ', mod.name] : r.players.length ? [`👥 ${r.players.length} joueur${r.players.length > 1 ? 's' : ''}`] : []), !mod && r.silent ? h('span', { class: 'tv-muet' }, '🔕 Sans parler') : '');
       if (!r.game || !mod) renderLobby();
       else if (r.game.special && mod.tvMount) {
@@ -275,6 +309,7 @@ export function createTvUi(root, g) {
           pending.length = 0;
         }
         gameView.update(r, r.game.v);
+        demarrerVideo();
       } else renderGeneric(mod, r.game.v);
       renderBoard();
     },
@@ -284,9 +319,13 @@ export function createTvUi(root, g) {
     },
     /** Message propre au jeu (ex. le flux d'un jeu en temps réel quand la télé n'est pas l'hôte). */
     onMessage(m) {
+      if (m && m.t === 'ecran') { if (recepteur) recepteur.message(m); return; }
+      dernierFlux = performance.now();
+      if (attente) { if (attente.length < 400) attente.push(m); return; }
       if (gameView && gameView.onMessage) gameView.onMessage(m);
     },
     destroy() {
+      detruit = true;
       setMode(null);
       document.removeEventListener('keydown', surTouche);
       document.body.classList.remove('tv-mode');

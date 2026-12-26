@@ -703,7 +703,7 @@ export function creerAccueil({ logo, boutons, bandeau, mode = null, etat = {}, e
     if (mode === 'online' || mode === 'tv') {
       const m = mode;
       avecRelais((r) => { if (mode === m) r.relayWarm(); });
-      setTimeout(() => { if (mode === m && !fini.signal.aborted) import('./online/room.js').then((r) => (r.prechauffer == null ? void 0 : r.prechauffer())).catch(() => {}); }, 500);
+      setTimeout(() => { if (mode === m && !fini.signal.aborted) import('./online/room.js').then((r) => (r.prechauffer == null ? void 0 : r.prechauffer(m === 'tv'))).catch(() => {}); }, 500);
     } else if (relais) relais.relayCool();
   }
 

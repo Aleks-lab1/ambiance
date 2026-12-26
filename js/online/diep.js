@@ -772,6 +772,20 @@ export const diepOnline = {
     };
   },
 
+  // ---------- Image de la télé, dessinée par le téléphone de l'hôte et envoyée en vidéo (diffusion.js) ----------
+  video(taille) {
+    const dessin = creerRenduDiep(document.createElement('div'), { taille });
+    return {
+      cv: dessin.cv,
+      image(room, s) {
+        if (!s.world || s.phase === 'end') return false;
+        dessin.peindre(s.world, null, true);
+        return true;
+      },
+      destroy: () => dessin.destroy(),
+    };
+  },
+
   // ---------- Écran Télé (Split-screen 1-4 joueurs, vue entière 5+ joueurs) ----------
   tvMount(root) {
     const areneBox = h('div', { class: 'dp-tv-carte' });
@@ -788,6 +802,7 @@ export const diepOnline = {
 
     const rendu = creerRenduDiep(areneBox);
     let dist = null, v = null, raf = 0, fini = false, lastAnId = 0, sayT = null, titresUi = null;
+    let enVideo = false; // le téléphone de l'hôte envoie l'image : la télé ne dessine plus
 
     const shout = (txt) => {
       clearTimeout(sayT);
@@ -804,13 +819,14 @@ export const diepOnline = {
         for (const ev of w.sfxEv) diepSfx.play(ev);
         w.sfxEv.length = 0;
       }
-      rendu.peindre(w, null, true);
+      if (!enVideo) rendu.peindre(w, null, true);
     };
     raf = requestAnimationFrame(loop);
 
     areneBox.__diep = () => ({ tv: true, hasWorld: !!(v && (v.world || dist)) });
 
     return {
+      video: { boite: areneBox, apres: rendu.cv, enJeu: () => !!v && v.phase !== 'end', montrer(oui) { enVideo = oui; areneBox.classList.toggle('en-video', oui); } },
       update(room, nv) {
         void room;
         v = nv;
