@@ -140,7 +140,7 @@ const GAMES = [
   }],
   ['/js/online/soiree.js', 'curseurOnline', {}, 3, async (t, see) => {
     await t.act(await S(t, 'giver'), { type: 'clue', v: 'soupe' });
-    await see('indice', /« soupe »/, '.tv-scale .scale-bar');
+    await see('indice', /« soupe »/, '.wl .wl-boite');
   }],
   ['/js/online/soiree.js', 'danssateteOnline', {}, 3, async (t, see) => {
     await see('thème', /a-t-il classé/i, '.tv-items span');
@@ -148,12 +148,12 @@ const GAMES = [
   ['/js/online/soiree.js', 'ordreOnline', {}, 2, async (t, see) => {
     const sol = await S(t, 'sol');
     await t.act('A', { type: 'order', o: sol }); await t.act('B', { type: 'order', o: sol.slice().reverse() });
-    await see('frise', /La bonne réponse/, '.tv-sort .sort-item');
+    await see('frise', /La bonne réponse/, '.fr-tele.fini .fr-carte');
   }],
   ['/js/online/soiree.js', 'chifoumiOnline', {}, 3, async (t, see) => {
     for (const [p, c] of [['A', 'pierre'], ['B', 'feuille'], ['C', 'ciseaux']]) await t.act(p, { type: 'pick', c });
-    await W(1400);
-    await see('mains', /\+1/, '.tv-chi-p');
+    await W(1900);
+    await see('mains', /\+1/, '.ch-j.montre');
   }],
   ['/js/online/equipes.js', 'eqMI', {}, 4, async (t, see) => {
     const gv = await t.get(() => { const s = window.__tv.s; const tm = s.teams[s.team]; return tm[s.giverIdx[s.team] % tm.length]; });
@@ -199,7 +199,7 @@ const GAMES = [
   }],
   ['/js/online/live.js', 'sequenceOnline', {}, 2, async (t, see) => {
     await W(3600);
-    await see('suite', /Regardez bien/, '.tv-seq .seq-pad');
+    await see('suite', /Regardez bien/, '.sm-tv .seq-pad');
   }],
   // Téléphone dessiné : la manche en cours (défi en grand), puis la révélation étape par étape (dessin retracé),
   // les réactions qui s'envolent, la fin. Partie complète sur les téléphones dans online/telephone.test.cjs.

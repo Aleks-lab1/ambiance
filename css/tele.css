@@ -249,13 +249,6 @@ body.tv-mode #toasts { top: auto; bottom: 24px; font-size: clamp(15px, 1.2vw, 26
 .tv-anec.lie { background: var(--bad); border-color: #fff; transform: scale(1.03); }
 .tv-anec.truth { opacity: .65; }
 /* Soirée (soiree.js) : Curseur, Dans sa tête, Dans l'ordre, Chifoumi */
-.tv-scale .scale { margin-top: .8em; gap: .5em; }
-.tv-scale .scale-labels { font-size: 1.5em; }
-.tv-scale .scale-bar { height: 2.4em; }
-.tv-scale .scale-bar.with-marks { margin-bottom: 2.4em; }
-.tv-scale .scale-target { width: 2.6em; top: -.3em; bottom: -.3em; border-width: .2em; border-radius: .6em; }
-.tv-scale .scale-mark { width: 1.1em; height: 1.1em; }
-.tv-scale .scale-mark span { top: 1.3em; font-size: 1em; }
 .tv-sort { width: min(100%, 44em); margin: 0 auto; }
 .tv-sort .sort-wrap { gap: .4em; }
 .tv-sort .sort-edge { font-size: .95em; }
@@ -266,15 +259,6 @@ body.tv-mode #toasts { top: auto; bottom: 24px; font-size: clamp(15px, 1.2vw, 26
 .tv-items { display: flex; flex-wrap: wrap; justify-content: center; gap: .6em; }
 .tv-items span { background: #fff; color: #1d1440; border-radius: .8em; padding: .5em 1em; font-size: 1.35em; font-weight: 800; box-shadow: var(--shadow); animation: pop .45s ease both; }
 .tv-items span:nth-child(2) { animation-delay: .08s; } .tv-items span:nth-child(3) { animation-delay: .16s; } .tv-items span:nth-child(4) { animation-delay: .24s; } .tv-items span:nth-child(5) { animation-delay: .32s; }
-.tv-chi { flex: 1; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 1.2em 2em; }
-.tv-chi-p { display: flex; flex-direction: column; align-items: center; gap: .2em; min-width: 6em; transition: opacity .4s; }
-.tv-chi-p .chi-hand { font-size: 5em; }
-.tv-chi-p b { font-size: 1.3em; }
-.tv-chi-p .g { font-size: 1.4em; font-weight: 900; color: #ffd23f; min-height: 1.2em; }
-.tv-chi.pump .chi-hand { animation: chipump .32s ease-in-out; }
-.tv-chi.done .chi-hand { animation: pop .35s ease; }
-.tv-chi.done .tv-chi-p:not(.best) { opacity: .6; }
-.tv-chi-p.best .chi-hand { filter: drop-shadow(0 0 .3em #ffd23f); transform: scale(1.15); }
 /* Par équipes (equipes.js) */
 /* À l'unisson */
 .tv-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(14em, 1fr)); gap: .7em; }
@@ -290,10 +274,6 @@ body.tv-mode #toasts { top: auto; bottom: 24px; font-size: clamp(15px, 1.2vw, 26
 .tv-starter { font-size: 1.6em !important; }
 /* Patate chaude, La Séquence (live.js) */
 .tv-bomb { font-size: 11em; }
-.tv-seq { width: min(100%, 28em, 60vh); }
-.tv-seq .seq-grid { gap: .8em; }
-.tv-seq .seq-pad { border-radius: 1.4em; }
-.tv-seq .seq-count { font-size: 9em; }
 
 
 /* ---------- Partie au style de l'accueil (module.neuf : jeux de rapidité, Undercover). Ni :has() ni cq… : vieilles télés. ---------- */
@@ -978,3 +958,22 @@ html.lite .qr-j.mort { animation: none; }
 .tv .prd-compte .prd-gros > b { font-size: 16vh; } .tv .prd-sur { font-size: 1.8em; gap: .5em; } .tv .prd-sur .prd-n { font-size: 8vh; } .tv .prd-compte .sus-tampon { top: .5em; right: .6em; font-size: 2.6em; border-width: .13em; }
 .tv .prd-table { grid-template-columns: repeat(auto-fit, minmax(13em, 1fr)); gap: .8em; } .tv .prd-j { padding: .7em .9em .9em; border-radius: 1.5em; gap: .5em .7em; } .tv .prd-j.actif { background: #fff; } .tv .prd-j.perd { box-shadow: 0 0 0 .3em #c5281c; } .tv .prd-j.sorti { opacity: 1; background: rgba(255, 255, 255, .25); } .tv .prd-j.sorti .jn-tete { opacity: .45; } .tv .prd-j .jn-tete { width: 2.5em; height: 2.5em; } .tv .prd-j b { font-size: 1.4em; }
 .tv .prd-rang { gap: .4em; min-height: 2.1em; } .tv .prd-rang > * { flex: none; width: 2.1em; height: 2.1em; } .tv .prd-rang .prd-de { padding: .22em; gap: .08em; border-radius: .5em; } .tv .prd-table[data-n=plein] { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .5em; } .tv .prd-table[data-n=plein] .prd-j { padding: .45em .6em .6em; } .tv .prd-table[data-n=plein] .prd-rang { gap: .2em; min-height: 1.4em; } .tv .prd-table[data-n=plein] .prd-rang > * { width: 1.4em; height: 1.4em; } .tv .prd-table[data-n=plein] .prd-rang .prd-de { padding: .14em; border-radius: .35em; } .tv .prd-table[data-n=plein] .prd-j b { font-size: 1.15em; } .tv .prd-table[data-n=plein] .jn-tete { width: 2em; height: 2em; }
+
+/* Wavelength, Timeline, Chifoumi, Simon à la télé (js/cadran-vue.js, js/mains-vue.js). */
+.tv .pt-pile[hidden] { display: none; } .tv .pt-cote .pt-rail[data-n=plein] .pt-gain { display: none; } .tv .pt-gain { right: .4em; bottom: .35em; padding: .1em .5em; border-radius: .6em; font-size: 1.25em; } .tv .pt-j.fait::after { left: 2.5em; bottom: .2em; width: 1.1em; height: 1.1em; box-shadow: 0 0 0 .16em #fff; }
+.pt-tv[data-jeu=wavelength] { grid-template-columns: minmax(0, 1fr) 23em; } .wl-tapis { min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 1.4em; }
+.tv .wl { --d: 84vh; width: 84vh; width: min(84vh, 56vw); margin: 0; gap: .8em; } .tv .wl-mots { padding: 0; } .tv .wl-mots span { padding: .35em .9em; border-radius: .8em; font-size: 1.9em; box-shadow: 0 .18em 0 rgba(38, 17, 79, .18); }
+.tv .wl-j .jn-tete { left: -1.6em; top: -1.6em; width: 3.2em; height: 3.2em; box-shadow: 0 0 0 .22em #26114f; } .tv .wl-j em { left: .5em; top: .5em; padding: .05em .4em; border-radius: .5em; font-size: 1.35em; } .tv .wl[data-n=plein] .wl-j .jn-tete { left: -1.2em; top: -1.2em; width: 2.4em; height: 2.4em; } .tv .wl[data-n=plein] .wl-j em { font-size: 1.05em; }
+.wl-indice { flex: none; max-width: 100%; padding: .7em 2em .8em; border-radius: 1.6em; background: #fff; box-shadow: 0 .4em 0 rgba(38, 17, 79, .18); text-align: center; } .wl-indice b { display: block; font-size: 3em; line-height: 1.1; overflow-wrap: anywhere; } .wl-indice b.long { font-size: 2em; } .wl-indice p { margin: 0; font-size: 1.7em; }
+.fr-tv, .ch-tv { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1.4em; }
+.fr-haut { flex: none; display: flex; align-items: center; gap: 2em; min-height: 5em; } .fr-haut > div:first-child { flex: 1; min-width: 0; } .fr-haut h2 { margin: 0; font-size: 2.7em; font-weight: 700; line-height: 1.08; } .fr-haut p { margin: .2em 0 0; font-size: 1.6em; line-height: 1.2; min-height: 1.2em; } .tv .fr-haut .jn-temps { flex: 0 0 22em; margin: 0; } .tv .fr-haut .jn-temps[hidden] { display: none; } .tv .fr-haut .jn-jauge { height: 1.2em; } .tv .fr-haut .timer-num { font-size: 2.6em; }
+.fr-tele { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; } .fr-ligne { display: flex; align-items: center; } .fr-ligne span { padding: .3em 1em; border-radius: 99px; background: #26114f; color: #fff; font-size: 1.45em; font-weight: 700; } .fr-ligne i { flex: 1; height: .5em; background: #26114f; }
+.fr-cartes { position: relative; height: 19em; height: 45vh; margin: 0 1.5em; } .fr-carte { position: absolute; top: 0; width: 25%; padding: 0 .7em; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; transition: left .8s cubic-bezier(.3, 1.2, .5, 1); animation: pop .45s calc(var(--k) * 90ms) backwards; }
+.fr-carte::before { content: ''; width: .4em; height: 2em; background: #26114f; } .fr-date { z-index: 1; margin-bottom: -.5em; padding: .15em .7em; border-radius: .5em; background: #26114f; color: #fff; font-size: 2em; white-space: nowrap; transition: transform .4s cubic-bezier(.3, 1.5, .5, 1); } .fr-tele.fini .fr-date { background: #0b6b51; transform: rotate(-3deg) scale(1.12); }
+.fr-papier { width: 100%; box-sizing: border-box; min-height: 11em; display: grid; place-items: center; padding: 1.6em 1em 1.2em; border-radius: 1.5em; background: #fff; box-shadow: 0 .4em 0 rgba(38, 17, 79, .18); text-align: center; } .fr-papier p { margin: 0; font-size: 1.85em; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; } .fr-papier p.long { font-size: 1.5em; }
+.tv .fr-tv .pt-rail { flex: none; display: flex; flex-wrap: wrap; justify-content: center; } .tv .fr-tv .pt-rail .pt-j { flex: 0 1 11.5em; } .tv .fr-tv .pt-rail[data-n=plein] .pt-j { flex-basis: 9em; }
+.tv .ch-mains { flex: 1; grid-template-columns: repeat(var(--col-l), minmax(0, 1fr)); gap: 1.1em; align-content: stretch; } .tv .ch-j, .tv .ch-mains[data-n=duo] .ch-j { --m: 34vh; justify-content: center; gap: .5em; padding: .8em; border-radius: 1.8em; } .tv .ch-mains[data-n=peu] .ch-j { --m: 27vh; } .tv .ch-mains[data-n=moyen] .ch-j { --m: 15vh; gap: .2em; padding: .4em; } .tv .ch-mains[data-n=plein] .ch-j { --m: 9vh; gap: .1em; padding: .3em; border-radius: 1.2em; } .tv .ch-mains[data-n=plein] { gap: .6em; }
+.tv .ch-qui { gap: .5em; } .tv .ch-qui .jn-tete { width: 2.6em; height: 2.6em; } .tv .ch-qui b { font-size: 1.7em; } .tv .ch-pts { font-size: 1.5em; border-radius: .5em; } .tv .ch-j small { font-size: 1.9em; } .tv .ch-mains[data-n=plein] .ch-qui b { font-size: 1.25em; } .tv .ch-mains[data-n=plein] .ch-pts { font-size: 1.15em; } .tv .ch-mains[data-n=plein] small { font-size: 1.3em; } .tv .ch-j[data-etat=gagne] { background: #0b6b51; color: #fff; } .tv .ch-j[data-etat=gagne] .ch-pts { background: #fff; color: #26114f; }
+.sm-tv { flex: 1; min-height: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3em; align-items: center; } .tv .sm { --d: 74vh; --d: min(74vh, 46vw); } .sm-cote { align-self: stretch; min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 1.6em; } .sm-cote .fr-haut { flex-wrap: wrap; gap: 1em; min-height: 11em; align-content: center; } .sm-cote .fr-haut > div:first-child { flex: 1 1 100%; } .tv .sm-cote .fr-haut .jn-temps { flex: 1 1 100%; } .tv .sm-cote .fr-haut .jn-temps[hidden] { display: flex; visibility: hidden; }
+.tv .sm-cote .sus { grid-template-columns: repeat(var(--col), minmax(0, 1fr)); border-radius: 1.6em; } .tv .sm-cote .sus .sus-j { --p: 24vh; padding: 1em .3em .6em; } .tv .sm-cote .sus:is([data-n="5"], [data-n="6"], [data-n="7"], [data-n="8"]) .sus-j { --p: 17vh; } .tv .sm-cote .sus:is([data-n="9"], [data-n="10"], [data-n="11"], [data-n="12"]) .sus-j { --p: 9.5vh; padding: .5em .2em .4em; } .tv .sm-cote .sus:is([data-n="13"], [data-n="14"], [data-n="15"], [data-n="16"]) .sus-j { --p: 6vh; padding: .4em .2em .3em; } .tv .sm-cote .sus-nom { font-size: 1.15em; } .tv .sm-cote .sus-tampon { font-size: 1.4em; padding: .1em .4em; top: 34%; }
+.tv .sm-cote .sus:is([data-n="9"], [data-n="10"], [data-n="11"], [data-n="12"], [data-n="13"], [data-n="14"], [data-n="15"], [data-n="16"]) .sus-tampon { top: 4%; font-size: 1.05em; }

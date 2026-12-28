@@ -28,8 +28,8 @@ const RE = new RegExp('(?:' + Object.keys(EMOJI).sort((a, b) => b.length - a.len
 const norm = (e) => (EMOJI[e] ? e : e.replace(/️$/, ''));
 
 /** Conteneurs dont les emojis font partie du jeu (Émojis mystères, Memory, Chifoumi…) : jamais remplacés. */
-export const KEEP = '.keep-emo, .emoji-big, .mc-front, .chi-hand, .chi-btn, .chi-arena, select, option, textarea, input';
-export const KEEP_CLASS = /(^|\s)(keep-emo|emoji-big|mc-front|chi-hand|chi-btn|chi-arena)(\s|$)/;
+export const KEEP = '.keep-emo, .emoji-big, .mc-front, select, option, textarea, input';
+export const KEEP_CLASS = /(^|\s)(keep-emo|emoji-big|mc-front)(\s|$)/;
 
 const cache = new Map();
 /** Icône SVG (taille 1em, couleur du texte) : icon('trophy'), icon('circle', '#ff4d6d'), icon('heart|regular'). */

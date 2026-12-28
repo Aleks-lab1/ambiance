@@ -146,11 +146,11 @@ export const GAMES = [
   },
   {
     id: 'curseur', name: 'Wavelength', emoji: '🎚️', colors: ['#ff6a00', '#ee0979'],
-    desc: 'Froid ↔ Chaud : un indice, et tout le monde place le curseur au bon endroit.',
+    desc: 'Froid ↔ Chaud : un indice, et tout le monde tourne l\'aiguille au bon endroit.',
     tags: ['equipes'], players: '2-16',
     rules: [
-      'Une échelle entre deux opposés s\'affiche (Froid ↔ Chaud, Nul ↔ Génial…). Un joueur voit en secret une cible sur l\'échelle et donne un indice (« soupe », « Brad Pitt »…).',
-      'Les autres placent le curseur là où ils pensent que se trouve la cible. Plus on est proche, plus on marque (jusqu\'à 4 points). En ligne, chacun place son propre curseur.',
+      'Un cadran va d\'un mot à son contraire (Froid ↔ Chaud, Nul ↔ Génial…). Un joueur voit en secret où est la cible et donne un indice (« soupe », « Brad Pitt »…).',
+      'Les autres tournent l\'aiguille là où ils pensent que se trouve la cible, puis le volet s\'ouvre. Plus on est proche, plus on marque (jusqu\'à 4 points). En ligne, chacun a sa propre aiguille.',
     ],
     load: () => import('./soiree.js').then((m) => m.curseur),
   },

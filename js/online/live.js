@@ -3,10 +3,12 @@ import { h, uid, shuffle, seg, pick, rand, setText } from '../ui.js';
 import { gameColors } from '../themes.js';
 import { sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
-import { activePids, addScore, oups, nextOn, card, endScreen, actBtn, timerPill, drawNew, TV_PID, tvSay, tvStage, tvTimer, tvSplit } from './kit.js';
+import { activePids, addScore, oups, nextOn, card, endScreen, actBtn, drawNew, TV_PID, tvSay, tvStage, tvSplit } from './kit.js';
 import PATATE from '../data/patate.js';
 import { COLORS } from '../games/couleurs.js';
-import { PADS } from '../games/sequence.js';
+import { monde, modeDe, suspects, barreTemps } from '../partie.js';
+import { tablee, ecranPlateau } from '../plateau-vue.js';
+import { simon, seqStep } from '../mains-vue.js';
 
 const name = (g, pid) => (pid === g.me ? 'Toi' : g.nameOf(pid));
 const roundsSeg = (st, set, vals = [3, 5, 8]) => h('label', { class: 'field' }, 'Nombre de manches', seg(vals.map((n) => ({ value: n, label: String(n) })), st.rounds, (v) => set({ rounds: v })));
@@ -351,10 +353,9 @@ function colorRound(s) {
 // LA SÉQUENCE : tout le monde retient la même suite, en même temps.
 // Une erreur = éliminé. Le dernier en lice gagne.
 // =====================================================================
-const seqStep = (len) => Math.max(260, 620 - len * 22);
-
 export const sequenceOnline = {
   id: 'sequence', name: 'Simon', short: 'Retiens la suite de couleurs, le dernier en lice gagne', emoji: '🔴', minPlayers: 1,
+  neuf: true, sansScore: true, // style de l'accueil dans la partie, aussi à la télé (.tv.neuf) ; tout le monde y est montré
   defaults: {},
   settingsForm: () => h('p', { class: 'muted small' }, 'Tout le monde voit la même suite de couleurs et la reproduit sur son téléphone. Elle s\'allonge à chaque manche : une erreur et tu es éliminé. +1 point par manche réussie, +3 pour le dernier en lice.'),
   init(room, st) {
@@ -380,166 +381,113 @@ export const sequenceOnline = {
     if (s.phase === 'input' && s.alive.filter((p) => room.players.some((x) => x.pid === p && x.on)).every((p) => s.ans[p])) seqResult(room, s);
   },
   view(room, s, pid) {
-    return { gid: s.gid, round: s.round, phase: s.phase, seq: s.seq, startAt: s.startAt, showEnd: s.showEnd, deadline: s.deadline, alive: s.alive,
+    return { gid: s.gid, round: s.round, phase: s.phase, seq: s.seq, startAt: s.startAt, showEnd: s.showEnd, deadline: s.deadline, temps: 4000 + s.seq.length * 900, alive: s.alive,
       answered: Object.keys(s.ans), mine: s.ans[pid] || null, res: s.phase === 'result' ? s.res : null, over: s.over, solo: s.solo };
   },
-  // Écran télé : les 4 couleurs en grand, la suite s'allume pour tout le monde en même temps, puis qui a réussi.
+  // Écran télé : le disque en grand, la suite s'allume pour tout le monde en même temps ; à côté, tout le monde debout, puis qui a réussi.
   tv(room, s) { return this.view(room, s, TV_PID); },
   tvMount(root, g) {
-    const bar = h('div', { class: 'tv-bar' });
-    const count = h('div', { class: 'seq-count' });
-    const pads = PADS.map((p) => h('div', { class: 'seq-pad', style: { '--c': p.c } }));
-    const grid = h('div', { class: 'seq-grid' }, pads);
-    const say = tvSay();
-    const chips = h('div', { class: 'tv-results' });
-    const tm = tvTimer(g);
-    const st = tvStage(root, bar, tvSplit(h('div', { class: 'seq-wrap tv-seq' }, grid, count), h('div', { class: 'tv-col' }, say.el, chips)));
-    let timers = [], lastKey = null;
-    const later = (fn, ms) => timers.push(setTimeout(fn, Math.max(0, ms)));
-    const clear = () => { timers.forEach(clearTimeout); timers = []; };
-    const light = (i, ms) => { pads[i].classList.add('lit'); sfx.note(PADS[i].f, ms / 1000); later(() => pads[i].classList.remove('lit'), ms); };
+    const S = simon(), titre = h('h2'), sous = h('p'), qui = suspects(), tm = barreTemps(g);
+    const st = tvStage(root, h('div', { class: 'sm-tv' }, S.el, h('div', { class: 'sm-cote' }, h('div', { class: 'fr-haut' }, h('div', null, titre, sous), tm.el), qui.el)));
+    let lastKey = null;
     return {
       update(r, v) {
-        if (st.end(r, v.phase === 'end')) { clear(); tm.set(0); lastKey = null; return; }
-        const key = `${v.gid}:${v.round}:${v.phase}`;
-        tm.set(v.phase === 'input' ? v.deadline : 0);
-        const alive = v.alive.filter((p) => r.players.some((x) => x.pid === p && x.on));
-        bar.replaceChildren(h('span', { class: 'pill' }, `🔴 Manche ${v.round} · suite de ${v.seq.length}`), h('div', { class: 'grow' }), h('span', { class: 'pill' }, `${alive.length} en lice`), tm.el);
-        if (v.phase === 'input') chips.replaceChildren(...alive.map((p) => h('span', { class: 'tv-res' + (v.answered.includes(p) ? ' ok' : '') }, `${v.answered.includes(p) ? '✓ ' : ''}${g.nameOf(p)}`)));
+        if (st.end(r, v.phase === 'end')) { S.arret(); tm.set(0); lastKey = null; return; }
+        const key = `${v.gid}:${v.round}:${v.phase}`, res = v.res;
+        tm.set(v.phase === 'input' ? v.deadline : 0, v.temps);
+        qui.maj(r.players.filter((p) => p.on || v.alive.includes(p.pid)).map((p) => {
+          const vu = res && p.pid in res, la = v.alive.includes(p.pid);
+          return { p, cls: vu ? (res[p.pid] ? 'tour' : 'autre') : !la ? 'autre' : v.phase === 'input' && v.answered.includes(p.pid) ? 'tour' : '', tampon: vu ? (res[p.pid] ? 'Réussi' : 'Raté') : '', bon: vu && res[p.pid] };
+        }));
+        const ok = res ? Object.values(res).filter(Boolean).length : 0, l = v.alive.length;
+        setText(titre, v.phase === 'show' ? 'Regardez bien…' : v.phase === 'input' ? 'À vous de jouer !' : ok ? `${ok} ${ok > 1 ? 'suites réussies' : 'suite réussie'}` : 'Tout le monde a raté !');
+        setText(sous, v.phase === 'show' ? `Suite de ${v.seq.length}, ${l} encore en jeu` : v.phase === 'input' ? 'Refaites la suite sur vos téléphones' : v.over ? 'C\'est la fin…' : ok ? 'Une couleur de plus !' : 'Personne ne sort : on recommence');
         if (key === lastKey) return;
-        clear();
-        pads.forEach((b) => b.classList.remove('lit'));
-        if (v.phase === 'show') {
-          grid.classList.add('dim');
-          say.set('👀 Regardez bien…');
-          chips.replaceChildren();
-          for (let n = 3; n >= 1; n--) {
-            const at = v.startAt - n * 1000 - g.now();
-            if (at < -900) continue;
-            later(() => { count.textContent = String(n); count.classList.remove('pop'); void count.offsetWidth; count.classList.add('pop'); sfx.beep(); }, at);
-          }
-          later(() => { count.textContent = ''; grid.classList.remove('dim'); }, v.startAt - g.now());
-          const step = seqStep(v.seq.length);
-          v.seq.forEach((c, k) => later(() => light(c, step * 0.7), v.startAt + 450 + k * step - g.now()));
-        } else if (v.phase === 'input') {
-          count.textContent = ''; grid.classList.add('dim');
-          say.set('📱 À vous ! Reproduisez la suite sur vos téléphones');
-          sfx.go();
-        } else if (v.phase === 'result') {
-          grid.classList.remove('dim');
-          const ok = Object.values(v.res).filter(Boolean).length;
-          say.set(ok ? `✅ ${ok} joueur${ok > 1 ? 's' : ''} ${ok > 1 ? 'ont' : 'a'} réussi !` : '❌ Tout le monde a raté : on rejoue !');
-          chips.replaceChildren(...Object.entries(v.res).map(([p, x]) => h('span', { class: 'tv-res' + (x ? ' ok' : '') }, `${x ? '✅' : '❌'} ${g.nameOf(p)}`)));
-          v.seq.forEach((c, k) => later(() => light(c, 200), 400 + k * 260));
-        }
         lastKey = key;
+        S.arret();
+        if (v.phase === 'show') { montrer(S, v, g); return; }
+        S.dire(v.seq.length); S.etat('');
+        if (v.phase === 'input') sfx.go();
+        else { S.suite(v.seq, 400, Math.min(260, 1900 / v.seq.length), 180); for (const p of Object.keys(res)) { const x = qui.perso(p); if (x) { if (res[p]) x.sauter(); else x.triste(); } } }
       },
-      destroy() { clear(); tm.stop(); },
+      destroy() { S.destroy(); tm.stop(); qui.destroy(); },
     };
   },
   mount(root, g) {
-    const status = h('h2', { class: 'center' });
-    const sub = h('p', { class: 'center muted' });
-    const count = h('div', { class: 'seq-count', 'aria-live': 'assertive' });
-    const tp = timerPill(g);
-    const pill = h('span', { class: 'pill' });
-    let v = null, input = false, pos = 0, entered = [], timers = [], lastKey = null;
-    const later = (fn, ms) => timers.push(setTimeout(fn, Math.max(0, ms)));
-    const clear = () => { timers.forEach(clearTimeout); timers = []; };
-    const pads = PADS.map((p, i) => {
-      const b = h('button', { class: 'seq-pad', style: { '--c': p.c }, 'aria-label': p.n });
-      b.addEventListener('pointerdown', (e) => { e.preventDefault(); press(i); });
-      return b;
-    });
-    const grid = h('div', { class: 'seq-grid' }, pads);
-    const extra = h('div', { class: 'col' });
-    const play = h('div', { class: 'col' }, h('div', { class: 'row' }, pill, h('div', { class: 'grow' }), tp.el), status, sub, h('div', { class: 'seq-wrap' }, grid, count), extra);
-    const endWrap = h('div', { class: 'col' });
-    root.append(play, endWrap);
-    const light = (i, ms = 320) => { pads[i].classList.add('lit'); sfx.note(PADS[i].f, ms / 1000); later(() => pads[i].classList.remove('lit'), ms); };
+    const S = simon((i) => press(i)), T = tablee(), tm = barreTemps(g), E = ecranPlateau('simon', { tablee: T, plateau: [S.el, tm.el] });
+    const jn = monde(modeDe(null), E.el);
+    root.append(jn);
+    let v = null, input = false, pos = 0, entered = [], lastKey = null;
     const amAlive = () => v && v.alive.includes(g.me);
+    const couleurs = (n) => `${n} couleur${n > 1 ? 's' : ''}`;
 
     function press(i) {
       if (!input) return;
-      light(i, 220);
+      S.allume(i, 220);
       buzz(10);
       entered.push(i);
       // Le texte d'abord : chez l'hôte, l'envoi met l'écran à jour tout de suite (résultat de la manche).
       if (i !== v.seq[pos]) {
-        input = false;
-        setText(status, '❌ Raté !');
+        input = false; S.etat('');
+        E.dire('Raté !', 'On attend les autres');
         sfx.bad(); buzz([200, 80, 200]);
-        grid.classList.add('shake'); later(() => grid.classList.remove('shake'), 500);
+        S.secoue();
         g.send({ type: 'answer', seq: entered });
         return;
       }
       pos++;
-      if (pos === v.seq.length) { input = false; setText(status, '✅ Parfait !'); sub.textContent = 'On attend les autres…'; sfx.ok(); g.send({ type: 'answer', seq: entered }); }
-    }
-
-    function showRound() {
-      clear();
-      input = false; pos = 0; entered = [];
-      grid.classList.add('dim');
-      pads.forEach((b) => b.classList.remove('lit'));
-      setText(status, amAlive() ? 'Regarde bien…' : '👀 Tu regardes les autres');
-      sub.textContent = `Suite de ${v.seq.length} couleur${v.seq.length > 1 ? 's' : ''}`;
-      // Compte à rebours 3, 2, 1 puis la suite, calés sur l'horloge de l'hôte.
-      for (let n = 3; n >= 1; n--) {
-        const at = v.startAt - n * 1000 - g.now();
-        if (at < -900) continue;
-        later(() => { count.textContent = String(n); count.classList.remove('pop'); void count.offsetWidth; count.classList.add('pop'); sfx.beep(); buzz(15); }, at);
-      }
-      later(() => { count.textContent = ''; grid.classList.remove('dim'); }, v.startAt - g.now());
-      const step = seqStep(v.seq.length);
-      v.seq.forEach((c, k) => later(() => light(c, step * 0.7), v.startAt + 450 + k * step - g.now()));
+      S.dire(`${pos}/${v.seq.length}`);
+      if (pos === v.seq.length) { input = false; S.etat(''); E.dire('Parfait !', 'On attend les autres'); sfx.ok(); g.send({ type: 'answer', seq: entered }); }
     }
 
     return {
       update(r, view) {
         v = view;
+        jn.dataset.m = modeDe(r);
         if (v.phase === 'end') {
-          clear(); tp.set(0); play.classList.add('hidden');
-          endWrap.replaceChildren(...endScreen(r, g, v.alive.length === 1 && !v.solo ? `${v.alive[0] === g.me ? 'Tu gagnes' : g.nameOf(v.alive[0]) + ' gagne'} !` : 'Fin de la partie !',
-            h('p', { class: 'center muted' }, `Dernière suite : ${v.seq.length} couleurs. +1 point par manche réussie.`)));
+          S.arret(); tm.set(0);
+          jn.replaceChildren(...endScreen(r, g, v.alive.length === 1 && !v.solo ? `${v.alive[0] === g.me ? 'Tu gagnes' : g.nameOf(v.alive[0]) + ' gagne'} !` : 'Fin de la partie !',
+            h('p', { class: 'center' }, `Dernière suite : ${couleurs(v.seq.length)}`)));
           lastKey = 'end';
           return;
         }
-        play.classList.remove('hidden'); endWrap.replaceChildren();
-        const key = `${v.gid}:${v.round}:${v.phase}`;
-        setText(pill, `🔴 Manche ${v.round} · ${v.alive.length} en lice`);
-        tp.set(v.phase === 'input' ? v.deadline : 0);
-        if (key !== lastKey) {
-          if (v.phase === 'show') showRound();
-          if (v.phase === 'input') {
-            count.textContent = ''; grid.classList.remove('dim');
-            if (amAlive() && !v.mine) { input = true; pos = 0; entered = []; status.textContent = 'À toi !'; sub.textContent = `Reproduis la suite (${v.seq.length})`; sfx.go(); }
-            else if (!amAlive()) { setText(status, '👀 Les autres reproduisent la suite…'); sub.textContent = ''; }
+        if (E.el.parentNode !== jn) jn.replaceChildren(E.el);
+        const key = `${v.gid}:${v.round}:${v.phase}`, neuf = key !== lastKey, res = v.res, moi = res ? res[g.me] : null;
+        lastKey = key;
+        tm.set(v.phase === 'input' ? v.deadline : 0, v.temps);
+        T.maj(r.players.filter((p) => p.on || v.alive.includes(p.pid)).map((p) => ({ p, nom: name(g, p.pid), points: p.score, sorti: !v.alive.includes(p.pid), fait: v.phase === 'input' && v.answered.includes(p.pid),
+          gain: res && res[p.pid] ? '+1' : '', bon: true })));
+        if (v.phase === 'show') {
+          E.dire(amAlive() ? 'Regarde bien…' : 'Tu regardes la fin', `Suite de ${couleurs(v.seq.length)}`);
+          if (neuf) { S.arret(); input = false; pos = 0; entered = []; montrer(S, v, g); }
+        } else if (v.phase === 'input') {
+          if (neuf) {
+            S.arret(); pos = 0; entered = []; input = amAlive() && !v.mine;
+            S.dire(input ? `0/${v.seq.length}` : v.seq.length); S.etat(input ? 'pret' : '');
+            if (input) { E.dire('À toi !', 'Refais la suite'); sfx.go(); } else if (!amAlive()) E.dire('Les autres jouent', 'Ils refont la suite de mémoire');
           }
-          if (v.phase === 'result') {
-            clear(); input = false;
-            const mine = v.res[g.me];
-            setText(status, mine == null ? '👀 Résultats de la manche' : mine ? '✅ Manche réussie !' : amAlive() ? '❌ Tout le monde a raté : on rejoue !' : `❌ Éliminé ! ${sip(1)}`);
-            sub.textContent = '';
-            // Montre la bonne suite à ceux qui ont raté.
-            if (mine === false) v.seq.forEach((c, k) => later(() => light(c, 200), 500 + k * 260));
-            mine ? sfx.ok() : mine === false ? sfx.bad() : null;
+          if (v.mine && amAlive()) E.dire(v.mine.ok ? 'Parfait !' : 'Raté !', 'On attend les autres');
+        } else {
+          E.dire(moi == null ? 'Fin de la manche' : moi ? 'Bien joué !' : amAlive() ? 'Tout le monde a raté' : 'C\'est fini pour toi', v.over ? 'Fin de la partie…' : moi === false && !amAlive() ? `Ta pénalité : ${sip(1)}` : moi === false ? 'On recommence' : 'Une couleur de plus !');
+          if (neuf) {
+            S.arret(); input = false; S.etat(''); S.dire(v.seq.length);
+            // La bonne suite est remontrée à ceux qui ont raté.
+            if (moi === false) S.suite(v.seq, 500, Math.min(260, 1900 / v.seq.length), 180);
+            if (moi) sfx.ok(); else if (moi === false) sfx.bad();
           }
         }
-        const total = v.alive.filter((p) => r.players.some((x) => x.pid === p && x.on)).length;
-        if (v.phase === 'result') {
-          extra.replaceChildren(h('div', { class: 'chips', style: { justifyContent: 'center' } }, Object.entries(v.res).map(([p, ok]) => h('span', { class: 'chip' + (ok ? ' on' : '') }, `${ok ? '✅' : '❌'} ${p === g.me ? 'Toi' : g.nameOf(p)}`))),
-            h('p', { class: 'status-line' }, v.over ? 'Fin de la partie…' : 'Manche suivante, la suite s\'allonge…'));
-        } else if (v.phase === 'input') {
-          extra.replaceChildren(h('p', { class: 'status-line' }, `${v.answered.length}/${total} ont répondu`));
-          if (v.mine && amAlive()) { setText(status, v.mine.ok ? '✅ Parfait !' : '❌ Raté…'); sub.textContent = 'On attend les autres…'; }
-        } else extra.replaceChildren(amAlive() ? null : h('p', { class: 'status-line' }, '😵 Tu es éliminé : regarde les autres jouer.'));
-        lastKey = key;
       },
-      destroy() { clear(); tp.stop(); },
+      destroy() { S.destroy(); tm.stop(); T.destroy(); },
     };
   },
 };
+/** Compte à rebours 3, 2, 1 puis la suite, calés sur l'horloge de l'hôte. */
+function montrer(S, v, g) {
+  const dans = v.startAt - g.now(), pas = seqStep(v.seq.length);
+  S.etat('attend');
+  S.compte(dans, () => S.etat(''));
+  S.suite(v.seq, dans + 450, pas);
+}
 function seqRound(s) {
   s.round++;
   // Tout le monde a raté : nouvelle suite de la même longueur. Sinon, elle s'allonge d'une couleur.

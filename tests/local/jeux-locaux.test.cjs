@@ -51,7 +51,7 @@ run(async () => {
   check(!(await page.locator('.rules-info-panel').isVisible()), 'Bon Mot : « Info » replie les règles');
 
   await go('curseur'); await big().click(); await W(200); await page.getByRole('button', { name: /Voir la cible/ }).click(); await W(150);
-  await page.getByRole('button', { name: /cacher/ }).click(); await W(150); await page.locator('.scale-range').fill('40'); await page.getByRole('button', { name: /Révéler/ }).click(); await W(200);
+  await page.getByRole('button', { name: /cacher/ }).click(); await W(150); await page.locator('.wl-range').fill('40'); await page.getByRole('button', { name: /Ouvrir le volet/ }).click(); await W(1000);
   check(/Tour suivant|Fin/.test(await scr()), 'Curseur : révélation puis tour suivant', await scr()); await shot(page, 'local-curseur');
 
   await go('ordre'); await big().click(); await W(200);
@@ -79,11 +79,11 @@ run(async () => {
   check(!(await page.locator('.ttt-c .mk').count()) && /Bob \| À toi/.test(await scr()), 'Morpion : revanche sur une grille propre, Bob commence', await scr());
 
   await go('chifoumi'); await big().click(); await W(200);
-  check(await page.locator('.chi-btn').count() === 3, 'Chifoumi : 3 boutons');
-  await page.locator('.chi-btn').first().click(); await W(400);
-  check(/Chi|Fou|Mi/.test(await page.locator('.chi-word').innerText()) && !(await page.locator('.chi-arena.done').count()), 'Chifoumi : « Chi… Fou… Mi ! » avant le résultat');
+  check(await page.locator('.ch-choix').count() === 3, 'Chifoumi : 3 boutons');
+  await page.locator('.ch-choix').first().click(); await W(400);
+  check(/Chi|Fou|Mi/.test(await page.locator('.pt-dit h2').innerText()) && !(await page.locator('.ch-j.montre').count()), 'Chifoumi : « Chi… Fou… Mi ! » avant le résultat');
   await W(1000);
-  check(await page.locator('.chi-arena.done').count() === 1 && /Gagné|Perdu|Égalité/.test(await scr()), 'Chifoumi : les deux choix révélés, puis le résultat');
+  check(await page.locator('.ch-j.montre').count() === 2 && /Gagné|Perdu|Égalité/.test(await scr()), 'Chifoumi : les deux choix révélés, puis le résultat');
 
   await go('outils'); await page.getByRole('button', { name: /Lancer/ }).click(); await W(150);
   check(await page.locator('.dice-row .die.tumble').count() > 0, 'Outils : les dés roulent');

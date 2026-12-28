@@ -81,6 +81,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/grille-vue.js` | Wordle et Morpion & Puissance 4 : grille, touches, course des autres, duel : voir « Dans la partie » |
 | `js/plateau-vue.js` | Yam's et Memory : la tablée, le tapis de cartes, la piste de dés, la feuille : voir « Dans la partie » |
 | `js/bataille-vue.js`, `js/perudo-vue.js` | Bataille navale (mer, bateaux dessinés, tirs, épaves) et Perudo (annonce, gobelet, choix, dés comptés) : voir « Dans la partie » |
+| `js/cadran-vue.js`, `js/mains-vue.js` | Wavelength (cadran) et Timeline (frise de la télé) ; Chifoumi (mains) et Simon (disque) : voir « Dans la partie » |
 | `js/lettres-vue.js` | Le Pendu et Petit bac : la feuille de cahier, les touches, la feuille à remplir, la correction : voir « Dans la partie » |
 | `js/equipes-vue.js`, `js/turn.js` | Jeux par équipes (Taboo, Mime express, Time's Up!) : morceaux partagés, et tours sur un seul téléphone : voir « Dans la partie » |
 | `js/podium.js` | **Podium de fin de partie** (spectacle, confettis, sons de fête) : voir « Podium et fête de fin de partie » |
@@ -274,7 +275,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   bouton en vue ; ordinateur).
 
 ## Dans la partie : les jeux refaits au style de l'accueil (23 décembre 2026)
-- Étape 2, **jeu par jeu** (l'utilisateur choisit lesquels). Faits : **Quiz et Undercover**, puis **Loup-garou et Bon Mot**, puis **Pictionary et Téléphone dessiné**, puis **Time's Up! et Taboo** (ses réponses ; Mime express a suivi, même code), puis **les 5 jeux de vote** (Tu préfères, Je n'ai jamais, C'est un 10 mais…, Qui de nous…, Opinions impopulaires), puis **Et si, Cap ou pas cap et Action ou vérité**, puis **Le Roi, Le Bus et Plus ou moins**, puis **Petit bac et Le Pendu**, puis **La Bouteille et La roue des gages**, puis **Wordle et Morpion & Puissance 4**, puis **Yam's et Memory**, puis **Bataille navale et Perudo** ; les 5 autres jeux de
+- Étape 2, **jeu par jeu** (l'utilisateur choisit lesquels). Faits : **Quiz et Undercover**, puis **Loup-garou et Bon Mot**, puis **Pictionary et Téléphone dessiné**, puis **Time's Up! et Taboo** (ses réponses ; Mime express a suivi, même code), puis **les 5 jeux de vote** (Tu préfères, Je n'ai jamais, C'est un 10 mais…, Qui de nous…, Opinions impopulaires), puis **Et si, Cap ou pas cap et Action ou vérité**, puis **Le Roi, Le Bus et Plus ou moins**, puis **Petit bac et Le Pendu**, puis **La Bouteille et La roue des gages**, puis **Wordle et Morpion & Puissance 4**, puis **Yam's et Memory**, puis **Bataille navale et Perudo**, puis **Timeline, Wavelength, Chifoumi et Simon** ; les 5 autres jeux de
   rapidité ont suivi le Quiz (même code), et **Quiz Royal**. Les autres sont encore sur le fond du thème.
 - **`js/partie.js`** : `monde(mode, ...enfants)` = `.jn[data-m]` (corail `ici`, menthe `online`, jaune `tv` ; `modeDe(room)`, à remettre dans `update`),
   `figures({ tete })` (un personnage gardé par joueur), `rangTetes()` (qui a répondu), `enveloppe()` (mot secret : **le mot n'est dans la page que pendant
@@ -356,6 +357,11 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 - **Perudo** (`js/perudo-vue.js` ; `js/online/menteur.js`) : `annonce()`, `gobelet()` (secoue, se lève, on le touche pour cacher ses dés), `choixAnnonce()` (jamais d'annonce trop basse : le nombre monte tout seul). « Menteur ! » : `derouler` (téléphone et télé)
   retourne tous les dés (`tableDes`), les compte un par un (`compte`), puis le verdict ; à la dernière manche, le podium après. **Il a maintenant un écran télé** (dés face cachée ; `rolls` ne part qu'à la révélation). État : `sortis` (ordre des éliminés).
   - Test des deux : `online/bataille-perudo.test.cjs`.
+- **Wavelength, Timeline** (`js/cadran-vue.js` ; `js/online/soiree.js` ; un seul téléphone `js/games/soiree.js`) : `cadran()` = aiguille tournée au doigt (un `input range` invisible, `.wl-range`, garde le clavier et les tests),
+  volet qui s'ouvre (`VOLET`), **puis** têtes et points ; la cible ne part qu'à celui qui donne l'indice, et à tous à la révélation. Timeline : `sortList` dans `.fr`, frise de la télé `friseTele()`. **Les points ne sont ajoutés qu'à la
+  révélation** (`ordReveal`) : avant, le score disait déjà qui avait tout juste.
+- **Chifoumi, Simon** (`js/mains-vue.js` ; Simon : `js/online/live.js`, `js/games/sequence.js`) : `mains()` = la main de chacun à la couleur de son personnage, poings qui battent (`compter`) puis s'ouvrent ; avant, on voit qui a choisi (`prets`), jamais quoi.
+  `simon()` = le disque, gardé toute la partie. Test des quatre : `online/quatre.test.cjs`.
 - Tests : `online/partie.test.cjs` ; `tests/lib/lisible.cjs` (`defauts` : contraste et débordement, partagé avec `avant-partie`).
 
 ## La majorité (`js/online/majorite.js`, `js/majorite-vue.js`, `js/games/majorite.js`, `js/data/majorite.js`)
@@ -530,8 +536,6 @@ export const monJeuOnline = {
   `timerPill` (minuteur), `actBtn`, `waitHost`, **`drawNew(s, clé, éléments)`** : pioche une carte sans répétition d'une partie à l'autre
   (mémoire dans le téléphone de l'hôte). Toujours l'utiliser pour tirer du contenu en ligne, avec la même clé et la même forme d'éléments
   que la version locale (`makeDeck`) quand c'est possible : la mémoire est alors partagée (ex. `'jamais:soft'`, `'front:animaux'`, `'cinq'`).
-- `js/online/soiree.js` exporte aussi `ORDRE_EDGES` (étiquettes de Dans l'ordre !), `scaleEl` + `scaleRange` + `cursorPoints` (échelle du Curseur,
-  le curseur se glisse directement sur l'échelle), `CHI` / `beats` / `chiArena` (poings « Chi… Fou… Mi ! » puis les deux choix).
 - Fin de partie : `phase: 'end'` + `endScreen(room, g)` (le podium joue sa fête : pas de `sfx.fanfare()` en plus). Ajouter le jeu dans `tests/online/` (simulateur `mp.cjs`).
 
 ## Ajouter un jeu sur un seul téléphone
