@@ -65,7 +65,7 @@ run(async () => {
     return { autres, pire, ou, tuiles, pas: ecart(pas), brut: ecart(brut), moyen: pas.reduce((a, b) => a + b) / pas.length };
   });
   check(r.pire < 0.004, 'Traits ou images : la même course à l\'écran, du départ à l\'arrivée', r);
-  check(Object.keys(r.autres).length === 4 && Object.values(r.autres).every(([p, bon, n]) => p < 0.006 && bon && n <= 40), 'Les 4 autres parcours : leur tracé et leur décor, la même image des deux façons', r.autres);
+  check(Object.keys(r.autres).length === 15 && Object.values(r.autres).every(([p, bon, n]) => p < 0.006 && bon && n <= 40), 'Les 15 autres parcours : leur tracé et leur décor, la même image des deux façons', r.autres);
   check(r.tuiles > 4 && r.tuiles <= 40, 'Paysage gardé en mémoire : borné', r.tuiles);
   check(Math.abs(r.moyen - 0.1) < 1e-6 && r.pas < 1e-6 && r.brut > 0.05, 'À 50 images/s, le radeau avance d\'autant à chaque image (sans lissage : une image sur cinq double)', r);
 

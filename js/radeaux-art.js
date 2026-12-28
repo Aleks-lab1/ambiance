@@ -9,8 +9,10 @@
 // l'écran reçoit (−x, −z) × échelle, c'est une rotation (pas un miroir).
 import { CONFIG as C3D } from './radeau/config.js';
 import { couleurJauge } from './radeau/hippos.js';
-import { course, formes, etatObstacle, TAILLES, REGLAGES, avancee } from './radeaux-core.js';
+import { course, formes, etatObstacle, TAILLES, REGLAGES, avancee, vol } from './radeaux-core.js';
 import { ratioDessin } from './online/tele-qualite.js';
+import { rond, trait, piquesSegment, piquesRond, tinte, etoile } from './radeaux-traits.js';
+import { DESSINS, FOUS, dessinerFou } from './radeaux-art-fous.js';
 import { creerTuiles, creerLutins, poserLutin } from './radeaux-cache.js';
 
 const K = C3D.couleurs;
@@ -49,41 +51,6 @@ function bords(c) {
 // ---------------------------------------------------------------------------------------------------
 // Petits dessins (coordonnées en mètres dans le repère courant).
 
-function rond(ctx, x, y, r, fill, stroke, lw) {
-  ctx.beginPath(); ctx.arc(x, y, r, 0, TOUR);
-  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
-  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
-}
-function trait(ctx, ax, ay, bx, by, w, color, cap = 'round') {
-  ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by);
-  ctx.lineCap = cap; ctx.lineWidth = w; ctx.strokeStyle = color; ctx.stroke();
-}
-/** Piques blanches le long d'un segment (a → b), de part et d'autre (rayon r du rondin, longueur p des piques). */
-function piquesSegment(ctx, ax, ay, bx, by, r, p, pas = 0.32) {
-  const L = Math.hypot(bx - ax, by - ay) || 1e-6, ux = (bx - ax) / L, uy = (by - ay) / L, nx = -uy, ny = ux;
-  ctx.fillStyle = K.obstacles.pique;
-  ctx.beginPath();
-  for (let s = pas / 2; s < L; s += pas) {
-    for (const sg of [1, -1]) {
-      const cx = ax + ux * s + nx * r * sg, cy = ay + uy * s + ny * r * sg;
-      ctx.moveTo(cx - ux * 0.07, cy - uy * 0.07);
-      ctx.lineTo(cx + nx * p * sg, cy + ny * p * sg);
-      ctx.lineTo(cx + ux * 0.07, cy + uy * 0.07);
-    }
-  }
-  ctx.fill();
-}
-function piquesRond(ctx, x, y, r, p, n = 12) {
-  ctx.fillStyle = K.obstacles.pique;
-  ctx.beginPath();
-  for (let k = 0; k < n; k++) {
-    const a = (k / n) * TOUR, c = Math.cos(a), s = Math.sin(a), e = 0.09;
-    ctx.moveTo(x + c * r - s * e, y + s * r + c * e);
-    ctx.lineTo(x + c * (r + p), y + s * (r + p));
-    ctx.lineTo(x + c * r + s * e, y + s * r - c * e);
-  }
-  ctx.fill();
-}
 /** Rondin à piques (capsule) de a à b. */
 function rondinPiques(ctx, ax, ay, bx, by, r, p, couleur, bout) {
   piquesSegment(ctx, ax, ay, bx, by, r * 0.85, p);
@@ -147,18 +114,6 @@ function hippoCorps(ctx, hp, ferme) {
   }
 }
 
-/** Couleur éclaircie (k > 0) ou assombrie (k < 0). */
-const CACHE_TINTE = new Map();
-function tinte(hex, k) {
-  const cle = hex + k;
-  let r = CACHE_TINTE.get(cle);
-  if (r) return r;
-  const n = parseInt(hex.slice(1), 16), c = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-  r = '#' + c.map((x) => Math.round(k > 0 ? x + (255 - x) * k : x * (1 + k)).toString(16).padStart(2, '0')).join('');
-  CACHE_TINTE.set(cle, r);
-  return r;
-}
-
 /** Le radeau vu de dessus, dans son repère (lx à gauche, lz vers l'avant ; en mètres). */
 function radeauDessus(ctx, couleurEquipe) {
   const R = K.radeau;
@@ -214,6 +169,7 @@ function bras(ctx, o, t, dessiner) {
 }
 
 function dessinerObstacle(ctx, o, t) {
+  if (FOUS[o.type]) { dessinerFou(ctx, o, t, null); return; }
   const O = K.obstacles;
   switch (o.type) {
     case 'bouee': {
@@ -284,6 +240,7 @@ function cadreFixe(o) {
   return c;
 }
 function poserObstacle(ctx, L, o, t) {
+  if (FOUS[o.type]) { dessinerFou(ctx, o, t, L); return; }
   if (FIXES[o.type]) {
     if (!o.cadre) o.cadre = cadreFixe(o);
     poserLutin(ctx, L.lutin('o' + o.i, o.cadre[0], o.cadre[1], o.cadre[2], o.cadre[3], (g) => dessinerObstacle(g, o, 0)));
@@ -292,7 +249,7 @@ function poserObstacle(ctx, L, o, t) {
     ctx.save();
     ctx.transform(o.nx, o.nz, o.tx, o.tz, o.x, o.z);
     ctx.rotate(-etatObstacle(o, t).angle);
-    poserLutin(ctx, L.lutin(o.type, -r, -r, r, r, (g) => dessinerObstacle(g, { ...REPERE, type: o.type }, 0)));
+    poserLutin(ctx, L.lutin(o.type + (o.arc || ''), -r, -r, r, r, (g) => dessinerObstacle(g, { ...REPERE, type: o.type, arc: o.arc }, 0)));
     ctx.restore();
   } else if (BRAS[o.type]) {
     const r = 1.1;
@@ -303,14 +260,8 @@ function poserObstacle(ctx, L, o, t) {
 // ---------------------------------------------------------------------------------------------------
 // Décor au bord de l'eau, vu de dessus (dessin seulement) : (g, d = { x, z, a, taille }, t = taille, C = couleurs du parcours).
 // Tout tient dans un rond de 1,5 × taille (GRANDS : les autres).
-const GRANDS = { plateau: 2.6, cratere: 2, palmier: 1.7 };
+const GRANDS = { plateau: 2.6, cratere: 2, palmier: 1.7, fusee: 2, vache: 1.8, croco: 1.8 };
 const dansRepere = (g, d, f) => { g.save(); g.translate(d.x, d.z); g.rotate(d.a); f(); g.restore(); };
-/** Étoile à n branches (rayons r1 et r2). */
-function etoile(g, n, r1, r2) {
-  g.beginPath();
-  for (let k = 0; k < n * 2; k++) { const a = (k / n) * Math.PI, r = k % 2 ? r2 : r1; if (k) g.lineTo(Math.cos(a) * r, Math.sin(a) * r); else g.moveTo(r, 0); }
-  g.closePath();
-}
 const DECOR = {
   arbre(g, d, t, C) {
     rond(g, d.x + 0.25 * t, d.z - 0.25 * t, 1.1 * t, 'rgba(0,0,0,.14)');
@@ -644,13 +595,13 @@ export function createPiste(cv, { haut = 0, opaque = false, taille = null } = {}
     rond(ctx, bx - ex, bz - ez, 0.36, sorte === 'point' ? K.parcours.poteauPoint : K.parcours.bambou, K.parcours.cadre, 0.08);
   }
 
-  const decor = (g, d) => DECOR[d.type](g, d, d.taille, C);
+  const decor = (g, d) => (DECOR[d.type] ? DECOR[d.type](g, d, d.taille, C) : dansRepere(g, d, () => { g.scale(d.taille, d.taille); DESSINS[d.type](g, C); }));
 
   function majEffets(e, l, w, dt, lite) {
     // Sillage : une boucle d'écume tous les 0,9 m parcourus.
     if (!l.boom) {
       e.dist += Math.hypot(l.x - e.px, l.z - e.pz);
-      if (e.dist > 1.4 && Math.hypot(l.vx, l.vz) > 0.6) { e.dist = 0; e.sillage.push({ x: l.x, z: l.z, age: 0 }); if (e.sillage.length > 18) e.sillage.shift(); }
+      if (e.dist > 1.4 && Math.hypot(l.vx, l.vz) > 0.6 && vol(c, l.s) < 0) { e.dist = 0; e.sillage.push({ x: l.x, z: l.z, age: 0 }); if (e.sillage.length > 18) e.sillage.shift(); }
     }
     e.px = l.x; e.pz = l.z;
     for (const s of e.sillage) s.age += dt;
@@ -725,6 +676,10 @@ export function createPiste(cv, { haut = 0, opaque = false, taille = null } = {}
       const f = depuis / REGLAGES.retombe;
       echelle = 1 + 0.9 * (1 - f) * (1 - f);
     } else if (e.attendPlouf && depuis >= REGLAGES.retombe) { e.attendPlouf = false; eclabousser(e, l.x, l.z, 18, 1.3); }
+    // Tremplin : il grossit en montant, son ombre reste sur l'eau ; il éclabousse en retombant.
+    const f = vol(c, l.s), haut = f >= 0 ? 4 * f * (1 - f) : 0;
+    if (f >= 0) { e.vole = true; echelle *= 1 + haut * 0.75; ctx.globalAlpha = 0.22; rond(ctx, l.x - haut * 0.6, l.z - haut * 1.1, 1.6 * (1 - haut * 0.25), '#000000'); ctx.globalAlpha = 1; }
+    else if (e.vole) { e.vole = false; if (!l.boom) eclabousser(e, l.x, l.z, 22, 1.5); }
     ctx.save();
     ctx.translate(l.x, l.z);
     ctx.rotate(-l.a);
@@ -1003,7 +958,8 @@ export function planParcours(id) {
   const point = ([x, y], r, coul) => `<circle cx="${x}" cy="${y}" r="${r1(r)}" fill="${coul}"/>`;
   let o = '';
   for (const b of c.obstacles) {
-    if (b.type === 'ilot') o += point(ici(b.s, b.d), 1.5 * e, C.ilotSable);
+    if (FOUS[b.type]) { if (FOUS[b.type].plan) o += point(ici(b.s, b.type === 'file' ? 0 : b.d), (FOUS[b.type].gros || 1.5) * e, FOUS[b.type].plan(b)); }
+    else if (b.type === 'ilot') o += point(ici(b.s, b.d), 1.5 * e, C.ilotSable);
     else if (b.type === 'rouleaux') o += point(ici((b.s0 + b.s1) / 2, b.cote * 2), 1.3 * e, K.obstacles.rouleau);
     else o += point(ici(b.s, b.d || 0), (b.type === 'bouee' ? 1.1 : 1.9) * e, b.type === 'bouee' ? K.obstacles.bouee : K.obstacles.croixBras);
   }

@@ -73,10 +73,11 @@ export const GAMES = [
       '<b>En ligne :</b> chacun sur son téléphone, couché comme une manette : ton radeau est dessiné en grand au milieu, le joystick à gauche, « Péter » à droite. Le téléphone du chef fait tourner la course.',
       '<b>En TV Mode :</b> la télé montre la course vue de dessus, une colonne par radeau, et chaque téléphone devient une manette.',
       'Avant la course, <b>le chef forme les équipes</b> : combien de radeaux (1 à 4), qui va sur quel radeau (jusqu\'à 4 joueurs par radeau), ou « Mélanger au hasard ». Seul, on fait un radeau tout seul.',
-      'Le chef choisit aussi <b>le parcours</b> : La plage (facile, court), Le canyon et La jungle (moyens), La banquise (difficile), Le volcan (très difficile), ou « Au hasard ». Chacun a son tracé, ses obstacles et son décor.',
+      'Le chef choisit aussi <b>le parcours</b>, parmi 16 : de La plage (facile, 1 minute) au Grand n\'importe quoi (très difficile, le plus long), en passant par La baignoire, La ferme en folie, Le flipper géant, Le manoir hanté ou L\'espace. Ou « Au hasard ».',
       'Chaque joueur est un hippo sur le bord du radeau. Glisse à gauche ou à droite pour faire le tour du bord, et <b>maintiens « Péter »</b> : le pet pousse le radeau vers l\'autre côté. Pour avancer, mets-toi à l\'arrière !',
       'Tes fesses rougissent pendant que tu pètes : <b>toutes rouges, tu es bloqué</b> le temps qu\'elles reprennent leur couleur. À plusieurs, relayez-vous et poussez ensemble.',
       'Sur le parcours : bouées et rouleaux à piques, croix qui tourne, plaques à clous, rondin qui va et vient, demi-anneau, portes de barrières, toboggans au courant fort. <b>Une pique touchée, et le radeau éclate</b> : il revient au dernier point de passage.',
+      'Sans piques, rien ne fait éclater, mais tout te bouscule : rebondisseurs, vaches et canards qui traversent, tourniquets, tourbillons, geysers, ventilateurs. Le tapis jaune accélère, le tremplin fait voler, le portail bleu fait avancer, <b>le portail orange fait reculer</b>.',
       'Le premier radeau qui passe la ligne d\'arrivée gagne. Les autres ont encore 45 secondes pour finir, puis podium des équipes (3, 2 et 1 points à chaque joueur des 3 premières).',
     ],
     onlineOnly: true, // n'existe qu'en ligne : pas dans « Local » (en ligne sans télé, ou en TV Mode)

@@ -14,7 +14,7 @@
 //   derrière la manette (lecteurMonde : lissé entre deux paquets), puis toutes les colonnes une fois arrivé. L'hôte dessine
 //   son monde directement (g.partieLocale()). Une télé branchée sur le salon reçoit aussi le flux (toutes les lignes).
 // Sons : ceux du radeau 3D (js/radeau/audio.js : pets des fichiers de l'utilisateur, plouf, chocs ; musique sur la télé).
-import { h, setText, shuffle, seg } from '../ui.js';
+import { h, setText, shuffle, seg, modal } from '../ui.js';
 import { icon } from '../icons.js';
 import { sfx, buzz } from '../sfx.js';
 import { podium } from '../podium.js';
@@ -46,6 +46,8 @@ const isChef = (room, pid) => room.host === pid;
 const titreEquipe = (room, eq, k, n) => (eq.length === 1 && n > 1 ? nameOf(room, eq[0]) : `Équipe ${EQUIPES[k].nom}`);
 const equipeDe = (s, pid) => s.equipes.findIndex((e) => e.includes(pid));
 
+/** Sons des parcours fous : rebondisseur, tremplin, portail. */
+const sonFou = (k) => { if (k === 'boing') sfx.boing(); else if (k === 'saut') sfx.swoosh(); else if (k === 'portail') sfx.pop(); };
 /** Pastille du compte à rebours : le parcours qui commence (« Au hasard » : on le découvre là). */
 const pret = (v) => `Prépare-toi… · ${parcoursDe(v.parcours).nom}`;
 /** Le choix du chef en mots : { nom, detail }. */
@@ -245,7 +247,7 @@ export const radeauxOnline = {
         for (const p of eq) tell(s, p, `🏁 Arrivés ${ordinal(s.places[e.lane])} en ${temps2(l.fin)} !`, 'good');
         if (s.arrives === 1) {
           say(s, `🏁 ${titreEquipe(room, eq, e.lane, w.lanes.length)} arrive en premier !`);
-          s.limit = w.t + (w.lanes.length > 1 ? REGLAGES.apres : FIN);
+          s.limit = w.t + (w.lanes.length > 1 ? course(w.parcours).apres : FIN);
         }
         if (s.arrives === w.lanes.length) s.limit = Math.min(s.limit, w.t + FIN);
         change = true;
@@ -444,6 +446,7 @@ export const radeauxOnline = {
         if (e.k === 'plouf') sons.plouf(0.8);
         else if (e.k === 'choc') sons.choc(Math.min(1, e.f / 3));
         else if (e.k === 'boom') { sons.eclatement(); sons.plouf(1); }
+        else sonFou(e.k);
       }
     }
     function arreterSons() { if (sons) { sons.liberer(); sons = null; } }
@@ -516,27 +519,27 @@ export const radeauxOnline = {
     };
     raf = requestAnimationFrame(boucle);
 
-    // Le parcours : le chef touche une carte ; les autres voient la sienne. Les cartes sont gardées (seul le choix change).
-    let cartesP = null, choixVu = '';
+    // Le parcours : la carte de celui qui est choisi ; le chef la touche pour voir tous les autres (fenêtre, du plus facile au plus dur).
+    let choixVu = '', fermerListe = null;
+    const mots = (id) => { const m2 = motParcours(id); return h('span', { class: 'rdx-carte-t' }, h('b', null, m2.nom), h('small', null, m2.detail)); };
     function peindreParcours(v) {
       const cle = `${g.isHost}|${v.choix}`;
       if (cle === choixVu) return;
       choixVu = cle;
-      if (!g.isHost) {
-        cartesP = null;
-        const m2 = motParcours(v.choix);
-        parcoursBox.replaceChildren(h('div', { class: 'rdx-carte seule' }, plan(v.choix), h('span', { class: 'rdx-carte-t' }, h('b', null, m2.nom), h('small', null, m2.detail))));
-        return;
-      }
-      if (!cartesP) {
-        cartesP = new Map([...PARCOURS.map((p) => p.id), 'hasard'].map((id) => {
-          const m2 = motParcours(id), niveau = id === 'hasard' ? 'Surprise' : NIVEAUX[parcoursDe(id).niveau];
-          return [id, h('button', { class: 'rdx-carte', role: 'radio', 'data-id': id, onclick: () => g.send({ type: 'parcours', id }) }, plan(id), h('span', { class: 'rdx-carte-t' }, h('b', null, m2.nom), h('small', null, niveau)))];
-        }));
-        parcoursBox.replaceChildren(h('div', { class: 'rdx-thead' }, 'Quel parcours ?'), h('div', { class: 'rdx-cartes', role: 'radiogroup', 'aria-label': 'Quel parcours ?' }, [...cartesP.values()]), h('p', { class: 'rdx-mot' }));
-      }
-      for (const [id, el] of cartesP) { el.classList.toggle('on', id === v.choix); el.setAttribute('aria-checked', String(id === v.choix)); }
-      setText(parcoursBox.querySelector('.rdx-mot'), v.choix === 'hasard' ? 'Un parcours tiré au sort au départ, jamais deux fois le même de suite.' : parcoursDe(v.choix).mot);
+      if (!g.isHost) { parcoursBox.replaceChildren(h('div', { class: 'rdx-carte seule' }, plan(v.choix), mots(v.choix))); return; }
+      parcoursBox.replaceChildren(h('div', { class: 'rdx-thead' }, 'Quel parcours ?'),
+        h('button', { class: 'rdx-carte seule on', 'data-id': v.choix, onclick: () => choisirParcours(v.choix) }, plan(v.choix), mots(v.choix), h('span', { class: 'rdx-changer' }, 'Changer')));
+    }
+    function choisirParcours(choix) {
+      const carte = (id, petit) => h('button', { class: 'rdx-carte' + (id === choix ? ' on' : ''), role: 'radio', 'aria-checked': String(id === choix), 'data-id': id, onclick: () => { if (fermerListe) fermerListe(null); g.send({ type: 'parcours', id }); } },
+        plan(id), h('span', { class: 'rdx-carte-t' }, h('b', null, motParcours(id).nom), h('small', null, petit)));
+      const rangee = (titre, cartes) => [h('h3', { class: 'rdx-niveau' }, titre), h('div', { class: 'rdx-cartes' }, cartes)];
+      modal({
+        title: 'Quel parcours ?', actions: [{ label: 'Fermer', value: null }], onOpen: (f) => { fermerListe = f; },
+        content: h('div', { class: 'rdx-liste', role: 'radiogroup', 'aria-label': 'Quel parcours ?' },
+          h('div', { class: 'rdx-cartes' }, carte('hasard', 'Jamais deux fois le même de suite')),
+          NIVEAUX.map((n, k) => rangee(n, PARCOURS.filter((p) => p.niveau === k).map((p) => carte(p.id, p.mot))))),
+      }).then(() => { fermerListe = null; });
     }
 
     function peindreEquipes(v) {
@@ -654,6 +657,7 @@ export const radeauxOnline = {
       course: courseEtat,
       destroy() {
         detruit = true;
+        if (fermerListe) fermerListe(null);
         clearInterval(keep); clearTimeout(sendT); cancelAnimationFrame(raf);
         if (ro) ro.disconnect();
         arreterSons();
@@ -744,6 +748,7 @@ export const radeauxOnline = {
         else if (e.k === 'choc') sons.choc(Math.min(1, e.f / 3));
         else if (e.k === 'boom') { sons.eclatement(); sons.plouf(1); }
         else if (e.k === 'point') sfx.ok();
+        else sonFou(e.k);
       }
     }
 

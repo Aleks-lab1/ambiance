@@ -550,8 +550,13 @@ button.rdx-chip:active { transform: scale(.97); }
 .rdx-tete { width: 32px; height: 32px; flex: none; display: block; }
 .rdx-tete svg { width: 100%; height: 100%; display: block; }
 .rdx-parcours { display: flex; flex-direction: column; gap: 8px; }
-.rdx-cartes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-@media (min-width: 720px) { .rdx-cartes { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.rdx-cartes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.rdx-liste .rdx-cartes:first-child { grid-template-columns: minmax(0, 1fr); }
+.rdx-liste .rdx-carte { border-color: rgba(38, 17, 79, .12); box-shadow: none; }
+.rdx-liste .rdx-carte.on { border-color: #ff6f61; background: #fff3f0; }
+.rdx-liste .rdx-plan.hasard { aspect-ratio: 6; }
+.rdx-niveau { margin: 16px 0 8px; font-size: 16px; font-weight: 900; text-align: left; }
+.rdx-changer { flex: none; margin: 0 10px 0 auto; padding: 8px 12px; border-radius: 999px; background: #26114f; color: #fff; font-weight: 800; font-size: 13px; }
 .rdx-carte { display: flex; flex-direction: column; padding: 0; overflow: hidden; border-radius: 16px; border: 3px solid transparent; background: var(--card); color: var(--text); font: inherit; text-align: left; box-shadow: var(--shadow); }
 button.rdx-carte { cursor: pointer; transition: transform .15s; }
 button.rdx-carte:active { transform: scale(.96); }
@@ -559,6 +564,7 @@ button.rdx-carte:active { transform: scale(.96); }
 .rdx-carte.on .rdx-carte-t small { color: #5d4a86; }
 .rdx-carte.seule { flex-direction: row; align-items: center; }
 .rdx-carte.seule .rdx-plan { width: 42%; max-width: 190px; flex: none; }
+button.rdx-carte.seule .rdx-plan { width: 34%; }
 .rdx-carte-t { display: flex; flex-direction: column; padding: 5px 9px 7px; min-width: 0; line-height: 1.2; }
 .rdx-carte-t b { font-weight: 900; font-size: 14px; }
 .rdx-carte-t small { font-weight: 700; font-size: 12px; color: var(--muted); }
@@ -566,7 +572,6 @@ button.rdx-carte:active { transform: scale(.96); }
 .rdx-plan > svg { width: 100%; height: 100%; display: block; }
 .rdx-plan.hasard { display: grid; place-items: center; }
 .rdx-plan.hasard > .ic { width: 2.2em; height: 2.2em; }
-.rdx-mot { margin: 0; font-weight: 700; font-size: 13px; text-align: center; min-height: 1.3em; }
 .rdx-go { position: sticky; bottom: max(10px, env(safe-area-inset-bottom)); z-index: 2; }
 .rdx-go:empty { display: none; }
 .rdx-ttools { display: flex; flex-direction: column; gap: 10px; }

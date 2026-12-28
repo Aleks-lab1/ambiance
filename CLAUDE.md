@@ -69,7 +69,8 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/*-core.js` | Logique sans interface, partagée entre jeu local et en ligne : `bonmot-core.js`, `plateau-core.js`, `race-core.js`, `foule-core.js` (Dans la foule : place, passants, poussées, fontaines), `radeaux-core.js` (La course des radeaux : parcours, obstacles, physique du radeau 2D, monde envoyé aux téléphones `paquetMonde` / `lecteurMonde`, **prédiction du joueur `predicteurRadeau`**), `conquete-core.js` (La conquête : carte en hexagones, traînées, boucles, robots, copie de la carte chez les téléphones `carteDistante`, règle de déplacement `deplacer`, **prédiction du joueur `predicteur`**) |
 | `js/foule-art.js` | Dans la foule : dessin animé des bonshommes (formes `SHAPE_D` / `EYE_D`), de la place et des fontaines (`createScene`, `drawGuy`, `drawAvatar`) ; aussi utilisé par La Grande Course (`tint`, `palette` d'une couleur) |
 | `js/conquete-art.js` | La conquête : dessin de la carte en hexagones sur un canvas et des personnages par-dessus (`creerCarte` : toute la carte à la télé, la carte autour de son personnage sur le téléphone, mini-carte) |
-| `js/radeaux-parcours.js` | La course des radeaux : **les 5 parcours** (tracé, obstacles, points de passage, couleurs, décor) : voir « La course des radeaux », bullet « Parcours » |
+| `js/radeaux-parcours.js` | La course des radeaux : **les 16 parcours** (tracé, obstacles, points de passage, couleurs, décor), triés du plus facile au plus dur : voir « La course des radeaux », bullets « Parcours » |
+| `js/radeaux-fous.js`, `js/radeaux-art-fous.js`, `js/radeaux-traits.js` | Les 11 **parcours fous** (suites de « bouts »), le dessin de leurs éléments (canards, vaches, tremplins, portails…), les petits outils de dessin partagés avec `radeaux-art.js` |
 | `js/radeaux-art.js`, `js/radeaux-cache.js` | La course des radeaux : dessin vu de dessus sur un canvas (`createPiste` : toutes les colonnes à la télé, son radeau seul en grand sur le téléphone ; couleurs des équipes `EQUIPES`, `dessinerHippo`, `temps2`) ; `radeaux-cache.js` : images gardées (carreaux du paysage, petits dessins) |
 | `js/icons.js`, `js/icons-emoji.js`, `js/icons-data.js` | **Icônes de l'interface à la place des emojis** (voir « Icônes, pas d'emojis ») ; `icons-emoji.js` et `icons-data.js` sont **générés** par `scripts/gen-icons.mjs` |
 | `js/partie.js`, `js/race-vue.js` | **Intérieur des parties au style de l'accueil** : voir « Dans la partie » |
@@ -598,6 +599,16 @@ export const monJeuOnline = {
     durée de l'éclatement) ; rotation par le poids décalé des joueurs, comme en 3D. Chiffres propres à la 2D : rebond des berges,
     `stale` (manette sans nouvelles 2,6 s = relâchée), `apres`, `max` (10 min). Événements de la course dans `w.ev` (`boom`,
     `plouf`, `point`, `arrivee`, `choc`), lus par le module (`s.evLu`, messages aux téléphones) et par la télé (sons).
+  - **Parcours fous** (28 décembre 2026, demande de l'utilisateur : « bien plus de parcours, plus longs, plus drôles, plus fous ») : 11 de plus (La baignoire, Le pays des
+    bonbons, La ferme en folie, La fête foraine, Le flipper géant, Les égouts, La cuisine en folie, Dans les nuages, Le manoir hanté, L'espace, Le grand n'importe quoi ; 420 à 1 100 m).
+    `js/radeaux-fous.js` : un parcours = `suite(largeur, [bouts])` (`slalom`, `flipper`, `animaux`, `saut`, `tourbillon`, `portails`, `croix`…) : **en ajouter un = une nouvelle liste**.
+    Nouveaux éléments (`REGLAGES.fous`, `pasRadeau`, `pousserChamps`, PROVISOIRES) : `champi` (rebondisseur), `tournis` (tourniquet mou), `file` (animaux qui traversent ; `tue` = hérissons),
+    `turbo`, `saut` (le radeau vole, personne ne le dirige), `tourbillon` (`coeur` = trou noir), `vent`, `geyser`, `colle`, `portail` (bleu avance, orange recule). **Rien d'eux dans l'état** : tout
+    vient de l'heure du monde et de la place du radeau (prédiction, flux et reprise marchent sans rien ajouter) : garder cette règle. **Piques blanches = ça éclate, rien d'autre.** Dessin :
+    `DESSINS` (aussi utilisables comme décor) et `dessinerFou` (traits ET images). Choix du chef : une carte « Changer » ouvre une fenêtre, par niveau. Course au plus 15 min (`max`),
+    `course(id).apres` = 45 à 90 s après le premier. Pilotes, seul : habile 1 min 50 à 5 min 40 ; maladroit 0 à 8 éclatements. **Pas essayés par de vrais joueurs.**
+  - **Le volcan** : l'utilisateur, le 28 décembre 2026 : « la partie avec l'obstacle qui tourne est impossible » (grande croix au milieu d'un chenal de 11,5 m : aucun passage à côté, alors que le
+    pilote passait). **Un pilote qui passe ne prouve pas qu'un humain passe** : une croix laisse toujours un passage libre (testé). Aussi : quart d'anneau lent (`arc`), barrières plus lentes (`periode`).
   - **Parcours au choix** (25 décembre 2026, demande de l'utilisateur : « ajouter différents parcours ») : `PARCOURS` de `js/radeaux-parcours.js` : La plage
     (facile, ≈ 1 min), Le canyon (moyen, celui d'origine, **chiffres inchangés**, par défaut), La jungle (moyen, courant partout), La banquise (difficile),
     Le volcan (très difficile), et « Au hasard » (tiré au départ, `auHasard` : jamais celui de la course d'avant). Écran des équipes : le chef touche une carte
@@ -606,8 +617,8 @@ export const monJeuOnline = {
     `course(id)` le construit une fois, `avancee(l, course)` le demande : **ne jamais appeler `course()` sans id** dans le jeu. Dessin : `createPiste` suit
     `w.parcours` (`suivreParcours` : couleurs `c.couleurs`, décor `DECOR` de `radeaux-art.js`, images gardées oubliées) ; les obstacles qui tuent gardent
     leurs couleurs partout. **En ajouter ou en régler un** : le fichier des parcours, puis `node tests/outils/parcours-radeaux.mjs [id] --ou` (pilotes « habile »
-    et « maladroit » avec le vrai moteur : temps, éclatements, où) ; `unit/radeaux-parcours.test.mjs` refuse un chenal qui se touche, un obstacle sur un point
-    de passage ou un parcours infaisable. Mesuré, seul (5 courses au plus) : habile ≈ 56 / 161 / 95 / 125 / 119 s ; éclatements du maladroit ≈ 1 / 9 / 1,5 / 16 / 14
+    et « maladroit » avec le vrai moteur : temps, éclatements, où) ; `unit/radeaux-parcours.test.mjs` et `unit/radeaux-pilote.test.mjs` refusent un chenal qui se touche, un obstacle sur un point
+    de passage ou un parcours infaisable. Mesuré, seul (5 courses au plus) : habile ≈ 56 / 161 / 95 / 125 / 139 s ; éclatements du maladroit ≈ 1 / 9 / 1,5 / 16 / 8
     (plage, canyon, jungle, banquise, volcan). Niveaux affichés et chiffres PROVISOIRES : **pas essayés par de vrais joueurs**, ni à plusieurs sur un radeau.
   - **Le canyon** (chemin de `js/radeau/chemin.js`) : slalom de bouées, couloir de
     rouleaux, toboggan au courant (point 1), bassin à la croix, lagune aux îlots et plaques à clous, rondin qui va et vient (le
@@ -2568,7 +2579,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   carte derrière (l'hôte la lit, les autres la reçoivent), copie exacte, carte redemandée après un trou, traînée coupée,
   retour, debout, clavier, lueur du leader, fin). `unit/conquete.test.mjs` : la logique (traînée, boucle, coupe, retour, robots, reprise, niveaux des robots :
   duels normal / difficile / expert dans la même carte, `chef`).
-- `tests/unit/radeaux-parcours.test.mjs` + `tests/outils/parcours-radeaux.mjs` (l'outil, hors `run-all`, ≈ 1 min 40 pour tout avec `--graines 5`) : les parcours de La course des
+- `tests/unit/radeaux-parcours.test.mjs` (à sa place, piloté n'importe comment, éléments fous un par un), `tests/unit/radeaux-pilote.test.mjs` (≈ 1 min 30) + `tests/outils/parcours-radeaux.mjs` (l'outil, hors `run-all`, ≈ 3 min pour tout avec `--graines 4`) : les parcours de La course des
   radeaux ; le choix du chef, le plan à la télé et « Au hasard » sont dans `online/radeaux.test.cjs`, le dessin de chaque parcours dans `online/radeaux-tele.test.cjs`.
 - `tests/online/course.test.cjs` : La Grande Course (télé : faux départ, rythmes de tapes → classement, points, manche suivante,
   podium ; téléphones : bouton, faux départ, compteur, arrivée).

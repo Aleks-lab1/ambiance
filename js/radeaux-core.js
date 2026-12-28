@@ -36,7 +36,19 @@ export const REGLAGES = {
   retombe: 0.7,                // PROVISOIRE : le radeau retombe dans l'eau au dernier point (s)
   stale: 2.6,                  // manette sans nouvelles depuis 2,6 s : tout relâché
   apres: 45,                   // PROVISOIRE : après le premier arrivé, les autres ont encore 45 s
-  max: 600,                    // une course dure au plus 10 min
+  max: 900,                    // une course dure au plus 15 min
+  // Les éléments des parcours « fous » (PROVISOIRE, à nous). Rien d'eux n'est gardé dans l'état : tout se calcule à partir de l'heure du
+  // monde et de la place du radeau (même résultat chez l'hôte, dans la prédiction des téléphones et après une reprise).
+  fous: {
+    rebond: 6.5,               // vitesse (m/s) à laquelle un rebondisseur renvoie le radeau, au moins
+    mou: 0.5,                  // part de la vitesse rendue par un tourniquet ou un animal
+    turbo: { vitesse: 8.5, force: 5 }, // tapis turbo : vitesse visée (m/s) et à quel point il tire (par seconde)
+    saut: { vitesse: 8, vrille: 2.4 }, // tremplin : vitesse en l'air (m/s), rotation (rad/s)
+    tourbillon: { vers: 1.1, autour: 1.9, vrille: 2.6 }, // attirance et entraînement (m/s²), rotation (rad/s) ; un pet seul donne 3,1 m/s²
+    vent: 2.1,                 // poussée d'un ventilateur (m/s²)
+    geyser: { rayon: 3.4, force: 17, duree: 0.2 }, // rayon (m), poussée (m/s²), part de la période où il jaillit
+    colle: 1.5,                // freinage en plus dans le caramel, la boue… (par seconde)
+  },
 };
 const R = REGLAGES;
 const RAD = Math.PI / 180;
@@ -59,7 +71,12 @@ export const TAILLES = {
   barriere: { recul: O3.barriere.recul, ouvert: O3.barriere.ouvert, periode: O3.barriere.periode, rayon: O3.croix.rayon, piques: O3.croix.piques },
   plaque: { longueur: O3.plaque.longueur, epaisseur: O3.plaque.epaisseur, clou: O3.plaque.clou, poteau: O3.plaque.poteau, ferme: O3.plaque.ferme, ouvert: O3.plaque.ouvert, periode: O3.plaque.periode },
   rondin: { rayon: O3.pendule.rayon, piques: O3.pendule.piques },
+  tournis: { rayon: 0.36, moyeu: 0.6 }, // tourniquet mou : épaisseur d'un bras, moyeu
+  herisson: { piques: 0.3 },
 };
+/** Éléments à plat sur l'eau (dessinés sous les autres) et ceux qui poussent sans qu'on les touche. */
+const PLATS = { turbo: 1, colle: 1, saut: 1, tourbillon: 1 };
+const CHAMPS = { turbo: 1, colle: 1, tourbillon: 1, vent: 1, geyser: 1 };
 
 const COURSES = new Map();
 /** Le parcours `id` (celui d'origine sinon), construit une fois : { id, nom, chemin, longueur, depart, points, arrivee, obstacles (avec leur place), decor, couleurs }. */
@@ -69,7 +86,11 @@ export function course(id) {
   const chemin = creerChemin(P.morceaux, { largeur: P.largeur });
   const S = [];
   { let s = 0; for (const m of P.morceaux) { S.push(s); s += m.droit != null ? m.droit : Math.abs(m.virage) * RAD * m.rayon; } S.push(s); }
-  const obstacles = P.obstacles(S).map((o, i) => {
+  const liste = P.obstacles(S);
+  // Un portail a sa sortie (dessin seulement), là où il mène.
+  for (const o of liste.slice()) if (o.type === 'portail') liste.push({ type: 'sortie', s: o.vers, d: o.dv || 0, arriere: o.vers < o.s });
+  liste.sort((a, b) => (PLATS[b.type] || 0) - (PLATS[a.type] || 0));
+  const obstacles = liste.map((o, i) => {
     const base = { ...o, i };
     if (o.type === 'rouleaux') {
       // Une rangée de rouleaux le long d'une berge : un rouleau tous les `long` m (sauf aux pivots des barrières).
@@ -86,7 +107,9 @@ export function course(id) {
     if (o.type === 'plaque') d = p.dc + o.cote * (p.largeur / 2 + 0.15);
     if (o.type === 'barriere') d = p.dc;
     const x = p.x + p.nx * d, z = p.z + p.nz * d;
-    const portee = { bouee: 1.5, croix: 4.2, anneau: 7.5, ilot: 4, plaque: 4.5, barriere: p.largeur + 1.5, rondin: p.largeur }[o.type] || 6;
+    const portee = { bouee: 1.5, croix: 4.2, anneau: 7.5, ilot: 4, plaque: 4.5, barriere: p.largeur + 1.5, rondin: p.largeur,
+      champi: (o.r || 1) + 0.6, tournis: (o.long || 3) + 1, file: (o.r || 1) + 0.8, tourbillon: o.r || 4, turbo: (o.long || 6) / 2, colle: (o.long || 8) / 2,
+      vent: (o.long || 10) / 2, geyser: R.fous.geyser.rayon, portail: 2, sortie: 2, saut: (o.long || 12) / 2 }[o.type] || 6;
     const extra = {};
     if (o.type === 'ilot') {
       // Îlot : forme ronde un peu irrégulière (tirée de s, toujours la même), faite de cercles pour pousser le radeau.
@@ -101,6 +124,9 @@ export function course(id) {
       extra.forme = Array.from({ length: 14 }, (_, k) => 1 + Math.sin(o.s * 3.1 + k * 2.3) * 0.08);
     }
     if (o.type === 'rondin') extra.amplitude = Math.max(0, p.largeur / 2 - o.longueur / 2);
+    // Une file d'animaux (ou de n'importe quoi) qui traversent sans fin d'une berge à l'autre.
+    if (o.type === 'file') { extra.d0 = p.dc; extra.n = Math.max(1, Math.ceil((p.largeur + 2 * o.r + 2.4) / o.ecart)); extra.bord = p.largeur / 2 + o.r + 1.2; }
+    if (o.type === 'vent') extra.d0 = p.dc;
     // Porte de barrières : un rondin de chaque côté, qui s'ouvrent comme deux battants (vers l'aval).
     if (o.type === 'barriere') extra.longueur = p.largeur / 2 + TAILLES.barriere.recul + 0.05;
     return { ...base, ...extra, x, z, tx: p.tx, tz: p.tz, nx: p.nx, nz: p.nz, largeur: p.largeur, smin: o.s - portee, smax: o.s + portee };
@@ -121,7 +147,9 @@ export function course(id) {
       decor.push({ x, z, type: sorte[0], taille: 0.7 + hasard() * 0.9, a: hasard() * TOUR });
     }
   }
-  const c = { id: P.id, nom: P.nom, chemin, longueur: chemin.longueur, depart: DEPART, points: P.points(S), arrivee: P.arrivee(S), obstacles, decor, couleurs: P.couleurs, S };
+  const c = { id: P.id, nom: P.nom, chemin, longueur: chemin.longueur, depart: DEPART, points: P.points(S), arrivee: P.arrivee(S), obstacles, decor, couleurs: P.couleurs, S,
+    champs: obstacles.filter((o) => CHAMPS[o.type]), sauts: obstacles.filter((o) => o.type === 'saut'),
+    apres: Math.max(R.apres, Math.min(90, Math.round(chemin.longueur / 8))) }; // après le premier arrivé, plus de temps sur un long parcours
   COURSES.set(P.id, c);
   return c;
 }
@@ -139,12 +167,27 @@ const vaEtVient = (t, periode, phase = 0) => (1 - Math.cos((TOUR * t) / periode 
 export function etatObstacle(o, t) {
   switch (o.type) {
     case 'croix': return { angle: (o.phase || 0) * RAD + o.sens * o.vitesse * RAD * t };
+    case 'tournis': return { angle: (o.phase || 0) * RAD + o.sens * o.vitesse * RAD * t };
+    // jet : 0 = au repos, sinon ce qui reste du jet (1 → 0) ; avant : 0…1 dans la dernière seconde et demie (il bouillonne).
+    case 'geyser': { const q = ((t / o.periode + (o.phase || 0) / 360) % 1 + 1) % 1, D = R.fous.geyser.duree, a = 1.5 / o.periode; return { jet: q < D ? 1 - q / D : 0, avant: q > 1 - a ? (q - 1 + a) / a : 0 }; }
+    case 'vent': return { force: o.periode ? Math.max(0, Math.sin((TOUR * t) / o.periode + (o.phase || 0) * RAD)) : 1 };
     case 'anneau': return { angle: (o.phase || 0) * RAD + o.sens * o.vitesse * RAD * t };
-    case 'plaque': { const T = TAILLES.plaque; return { angle: (T.ferme + (T.ouvert - T.ferme) * vaEtVient(t, T.periode, o.phase)) * RAD }; }
-    case 'barriere': { const T = TAILLES.barriere; return { angle: T.ouvert * vaEtVient(t, T.periode, o.phase) * RAD }; }
+    case 'plaque': { const T = TAILLES.plaque; return { angle: (T.ferme + (T.ouvert - T.ferme) * vaEtVient(t, o.periode || T.periode, o.phase)) * RAD }; }
+    case 'barriere': { const T = TAILLES.barriere; return { angle: T.ouvert * vaEtVient(t, o.periode || T.periode, o.phase) * RAD }; }
     case 'rondin': return { d: o.amplitude * Math.sin((TOUR * t) / o.periode + (o.phase || 0) * RAD) };
     default: return {};
   }
+}
+
+/** Le k-ième d'une file : son décalage depuis le milieu de l'eau (m, + = à gauche), à l'instant t. */
+export function placeFile(o, t, k) {
+  const L = o.n * o.ecart;
+  return o.sens * ((((k * o.ecart + (o.phase || 0) + o.vitesse * t) % L) + L) % L - L / 2);
+}
+/** Le tremplin en cours à la distance s : 0 → 1 pendant le saut, -1 si le radeau est sur l'eau. */
+export function vol(c, s) {
+  for (const o of c.sauts) if (s >= o.smin && s < o.smax) return (s - o.smin) / (o.smax - o.smin);
+  return -1;
 }
 
 /** Point (u le long du chenal vers l'avant, v en travers vers la gauche) autour du centre de l'obstacle → monde. */
@@ -170,10 +213,10 @@ export function formes(o, t, f) {
       break;
     }
     case 'anneau': {
-      // Demi-anneau : l'arc va de angle - 90° à angle + 90° (angle = son milieu ; 0 = vers l'avant du chenal).
-      const T = TAILLES.anneau, a = etatObstacle(o, t).angle, n = T.segments;
+      // Demi-anneau (ou un bout plus court : `arc`, en degrés) : angle = son milieu ; 0 = vers l'avant du chenal.
+      const T = TAILLES.anneau, a = etatObstacle(o, t).angle, n = T.segments, W = (o.arc || 180) * RAD;
       for (let k = 0; k < n; k++) {
-        const a0 = a - Math.PI / 2 + (k / n) * Math.PI, a1 = a - Math.PI / 2 + ((k + 1) / n) * Math.PI;
+        const a0 = a - W / 2 + (k / n) * W, a1 = a - W / 2 + ((k + 1) / n) * W;
         versMondeO(o, Math.cos(a0) * T.rayon, Math.sin(a0) * T.rayon, A); versMondeO(o, Math.cos(a1) * T.rayon, Math.sin(a1) * T.rayon, B);
         f('s', A.x, A.z, B.x, B.z, T.epaisseur + T.piques * 0.8, true);
       }
@@ -203,6 +246,23 @@ export function formes(o, t, f) {
       f('s', A.x, A.z, B.x, B.z, T.rayon + T.piques * 0.8, true);
       break;
     }
+    case 'champi': f('c', o.x, o.z, 0, 0, o.r, false); break;
+    case 'tournis': {
+      const T = TAILLES.tournis, a = etatObstacle(o, t).angle, n = o.bras || 2;
+      f('c', o.x, o.z, 0, 0, T.moyeu, false);
+      for (let k = 0; k < n; k++) { const b = a + (k * TOUR) / n; versMondeO(o, Math.cos(b) * o.long, Math.sin(b) * o.long, B); f('s', o.x, o.z, B.x, B.z, T.rayon, false); }
+      break;
+    }
+    case 'file': {
+      for (let k = 0; k < o.n; k++) {
+        const v = placeFile(o, t, k);
+        if (Math.abs(v) > o.bord) continue;
+        versMondeO(o, 0, o.d0 - (o.d || 0) + v, A);
+        f('c', A.x, A.z, 0, 0, o.r + (o.tue ? TAILLES.herisson.piques : 0), !!o.tue);
+      }
+      break;
+    }
+    case 'tourbillon': if (o.coeur) f('c', o.x, o.z, 0, 0, 0.35, true); break; // trou noir : on n'en revient pas
     case 'ilot': for (const r of o.ronds) f('c', r.x, r.z, 0, 0, r.r, false); break;
     default: break;
   }
@@ -264,7 +324,48 @@ function distForme(type, ax, az, bx, bz, px, pz) {
   return Math.hypot(px - (ax + ex * f), pz - (az + ez * f));
 }
 
-const LOC = {}, PT = { x: 0, z: 0 }, H = { x: 0, z: 0 };
+const LOC = {}, PT = { x: 0, z: 0 }, H = { x: 0, z: 0 }, F = { ax: 0, az: 0, frein: 0, w: 0, wk: 0 }, VS = { x: 0, z: 0 };
+
+/** Ce qui pousse le radeau sans le toucher (turbo, tourbillon, vent, geyser, caramel) → F : accélération, freinage et rotation en plus. */
+function pousserChamps(c, l, t, ici) {
+  F.ax = F.az = F.frein = F.w = F.wk = 0;
+  const X = R.fous;
+  for (const o of c.champs) {
+    if (l.s < o.smin - 1 || l.s > o.smax + 1) continue;
+    const dx = l.x - o.x, dz = l.z - o.z, u = dx * o.tx + dz * o.tz, v = dx * o.nx + dz * o.nz, D = Math.hypot(dx, dz);
+    if (o.type === 'turbo') {
+      if (Math.abs(u) > o.long / 2 || Math.abs(v) > o.large / 2 + 0.6) continue;
+      const m = X.turbo.vitesse - (l.vx * ici.tx + l.vz * ici.tz);
+      if (m > 0) { const a = Math.min(m, 4) * X.turbo.force; F.ax += ici.tx * a; F.az += ici.tz * a; }
+    } else if (o.type === 'colle') { if (l.s > o.smin && l.s < o.smax) F.frein += X.colle; }
+    else if (o.type === 'tourbillon') {
+      if (D > o.r || D < 1e-6) continue;
+      const f = Math.min(1, D) * Math.min(1, (o.r - D) * 0.8), rx = dx / D, rz = dz / D;
+      F.ax += (-rx * X.tourbillon.vers + rz * o.sens * X.tourbillon.autour) * f;
+      F.az += (-rz * X.tourbillon.vers - rx * o.sens * X.tourbillon.autour) * f;
+      F.w += o.sens * X.tourbillon.vrille * 1.5 * f; F.wk += 1.5 * f;
+    } else if (o.type === 'vent') {
+      if (Math.abs(u) > o.long / 2) continue;
+      const f = X.vent * etatObstacle(o, t).force * Math.min(1, (o.long / 2 - Math.abs(u)) * 0.7) * -o.cote;
+      F.ax += o.nx * f; F.az += o.nz * f;
+    } else if (o.type === 'geyser') {
+      const j = etatObstacle(o, t).jet, G = X.geyser;
+      if (!j || D > G.rayon) continue;
+      const f = G.force * Math.min(1, j * 3) * (1 - (D / G.rayon) * 0.7), rx = D < 0.05 ? o.tx : dx / D, rz = D < 0.05 ? o.tz : dz / D;
+      F.ax += rx * f; F.az += rz * f;
+    }
+  }
+}
+
+/** Vitesse de la surface d'un obstacle qui bouge et qui pousse (tourniquet, animal), au point (x, z) → VS. */
+function vitesseSurface(o, x, z) {
+  VS.x = VS.z = 0;
+  if (o.type === 'tournis') {
+    // Angle qui augmente : de l'avant (t) vers la gauche (n).
+    const w = o.sens * o.vitesse * RAD, u = (x - o.x) * o.tx + (z - o.z) * o.tz, v = (x - o.x) * o.nx + (z - o.z) * o.nz;
+    VS.x = (o.nx * u - o.tx * v) * w; VS.z = (o.nz * u - o.tz * v) * w;
+  } else if (o.type === 'file') { VS.x = o.nx * o.sens * o.vitesse; VS.z = o.nz * o.sens * o.vitesse; }
+}
 
 /** Remet le radeau au dernier point de passage (ou au départ), immobile, tourné dans le sens du chenal. */
 function replacer(w, l) {
@@ -333,9 +434,18 @@ export function pasRadeau(w, l, dt, cmd, go) {
   const k = ici.courant, E = R.eau;
   const wx = ici.tx * E.courant * k, wz = ici.tz * E.courant * k, fr = E.trainee + E.entrainement * k;
   // Centre de gravité dans le monde (la vitesse suivie est celle du centre du radeau, assez proche).
-  l.vx += (fx / M - fr * (l.vx - wx)) * dt;
-  l.vz += (fz / M - fr * (l.vz - wz)) * dt;
-  l.w += (tau / I - E.traineeRotation * l.w) * dt;
+  const sAvant = l.s, enVol = vol(c, l.s) >= 0;
+  if (enVol) {
+    // Tremplin : le radeau vole au-dessus du trou, tout droit, en tournant sur lui-même ; personne ne le dirige.
+    const V = R.fous.saut, q = -(LOC.d - LOC.dc) * 0.9, g = 1 - Math.exp(-dt * 9);
+    l.vx += (ici.tx * V.vitesse + ici.nx * q - l.vx) * g; l.vz += (ici.tz * V.vitesse + ici.nz * q - l.vz) * g;
+    l.w += (V.vrille - l.w) * g;
+  } else {
+    if (c.champs.length) pousserChamps(c, l, w.t, ici); else F.ax = F.az = F.frein = F.w = F.wk = 0;
+    l.vx += (fx / M + F.ax - fr * (l.vx - wx) - F.frein * l.vx) * dt;
+    l.vz += (fz / M + F.az - fr * (l.vz - wz) - F.frein * l.vz) * dt;
+    l.w += (tau / I + F.w - (E.traineeRotation + F.wk) * l.w) * dt;
+  }
   l.x += l.vx * dt; l.z += l.vz * dt; l.a += l.w * dt;
 
   // Berges : le tube touche le bord de l'eau ; la vitesse vers la berge s'annule (petit rebond).
@@ -360,6 +470,11 @@ export function pasRadeau(w, l, dt, cmd, go) {
     touche = true;
   }
   l.contre = touche;
+  if (c.sauts.length) {
+    if (!enVol && vol(c, l.s) >= 0) evenement(w, 'saut', l.k, 1);
+    else if (enVol && l.s > sAvant && vol(c, l.s) < 0) evenement(w, 'plouf', l.k, 0.6);
+  }
+  if (vol(c, l.s) >= 0) return; // en l'air : rien ne le touche
 
   // Obstacles proches : ceux qui poussent écartent le radeau, les piques le font éclater (radeau ou hippo).
   let tue = null;
@@ -384,8 +499,13 @@ export function pasRadeau(w, l, dt, cmd, go) {
         const m = Math.hypot(nx, nz) || 1; nx /= m; nz /= m;
         const pen = r + rr - d;
         l.x += nx * pen; l.z += nz * pen;
-        const vn = l.vx * nx + l.vz * nz;
-        if (vn < 0) { l.vx -= (1 + R.murs.rebond) * vn * nx; l.vz -= (1 + R.murs.rebond) * vn * nz; if (-vn > R.choc.vitesseMin && w.t - l.chocT > R.choc.pause) { l.chocT = w.t; evenement(w, 'choc', l.k, -vn); } }
+        vitesseSurface(o, l.x - nx * rr, l.z - nz * rr);
+        const vn = (l.vx - VS.x) * nx + (l.vz - VS.z) * nz;
+        if (o.type === 'champi') {
+          // Boing : il repart toujours vite, quelle que soit la vitesse du choc.
+          const v = Math.max(R.fous.rebond, -vn * 0.9) - vn;
+          l.vx += v * nx; l.vz += v * nz; l.chocT = w.t; evenement(w, 'boing', l.k, 1);
+        } else if (vn < 0) { const e = o.type === 'tournis' || o.type === 'file' ? R.fous.mou : R.murs.rebond; l.vx -= (1 + e) * vn * nx; l.vz -= (1 + e) * vn * nz; if (-vn > R.choc.vitesseMin && w.t - l.chocT > R.choc.pause) { l.chocT = w.t; evenement(w, 'choc', l.k, -vn); } }
       }
     });
     if (tue) break;
@@ -396,6 +516,14 @@ export function pasRadeau(w, l, dt, cmd, go) {
     for (const j of l.joueurs) j.pete = false;
     evenement(w, 'boom', l.k, 1);
     return;
+  }
+  // Portails : le radeau ressort plus loin (ou plus tôt : portail farceur), dans le sens du chenal.
+  if (!tue) for (const o of c.obstacles) {
+    if (o.type !== 'portail' || Math.hypot(l.x - o.x, l.z - o.z) > o.r) continue;
+    const p = c.chemin.a(o.vers, o.dv || 0), v = Math.max(3, Math.hypot(l.vx, l.vz));
+    l.a += p.cap - ici.cap; l.x = p.x; l.z = p.z; l.vx = p.tx * v; l.vz = p.tz * v; l.idx = p.i; l.s = p.s;
+    evenement(w, 'portail', l.k, 1);
+    break;
   }
   // Points de passage et arrivée.
   if (l.cp < c.points.length && l.s >= c.points[l.cp]) { l.cp++; evenement(w, 'point', l.k, l.cp); }

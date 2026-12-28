@@ -37,6 +37,9 @@ function trajectoire(id) {
       else for (const f of [0, 0.5, 1]) ronds.push([ax + (bx - ax) * f, az + (bz - az) * f, r + m]);
     });
     else if (o.type === 'croix') ronds.push([o.x, o.z, 5.6]);
+    else if (o.type === 'champi') ronds.push([o.x, o.z, o.r + 1.6]);
+    else if (o.type === 'tourbillon') ronds.push([o.x, o.z, o.coeur ? 3.2 : 1.5]);
+    else if (o.type === 'portail' && o.vers < o.s) ronds.push([o.x, o.z, o.r + 0.4]);
   }
   const INF = 1e9, cout = [], de = [];
   for (let s = 0; s <= n; s++) {
@@ -95,7 +98,7 @@ function chercher(w, l, c, horizon, vite) {
 }
 
 /** Une course d'un pilote seul → { temps (s, null = pas arrivé), morts, ou: [s des éclatements], types } */
-export function piloter(id, { graine = 1, habile = true, max = 300, essais = 25 } = {}) {
+export function piloter(id, { graine = 1, habile = true, max = 600, essais = 40 } = {}) {
   let rs = graine * 7919 + 13;
   const rnd = () => { rs = (rs * 16807) % 2147483647; return rs / 2147483647; };
   const c = course(id), w = creerMonde([['A']], id), l = w.lanes[0], P = {}, O = { x: 0, pete: false, appuis: 0 };

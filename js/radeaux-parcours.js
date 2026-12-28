@@ -8,6 +8,7 @@
 //   une croix balaie 5,6 m (compté pareil) ; un demi-anneau, on l'attend au milieu. Tout est PROVISOIRE, réglé au pilote automatique :
 //   `node tests/outils/parcours-radeaux.mjs` après chaque changement (temps, éclatements, chenal qui se croise).
 import { CONFIG as C3D } from './radeau/config.js';
+import { PARCOURS_FOUS } from './radeaux-fous.js';
 
 const K = C3D.couleurs;
 
@@ -229,15 +230,15 @@ export const PARCOURS = [
     decor: [['sapin', 0.4], ['glace', 0.24], ['congere', 0.2], ['igloo', 0.06], ['rocher', 0.1]],
   },
   {
-    id: 'volcan', nom: 'Le volcan', niveau: 3, mot: 'Étroit et plein de piques, pour les experts',
+    id: 'volcan', nom: 'Le volcan', niveau: 3, mot: 'Des piques et de la lave, pour les experts',
     largeur: 9,
     morceaux: [
       { droit: 14 },                                 // 0 : bassin de départ
-      { droit: 4, largeur: 7.5 },                    // 1
-      { droit: 16 },                                 // 2 : porte de barrières
+      { droit: 4, largeur: 9 },                      // 1
+      { droit: 16 },                                 // 2 : porte de barrières (lente)
       { virage: 45, rayon: 15 },                     // 3
-      { droit: 6, largeur: 11.5 },                   // 4
-      { droit: 18 },                                 // 5 : grande croix au milieu
+      { droit: 6, largeur: 14.5 },                   // 4
+      { droit: 18 },                                 // 5 : grande croix à droite, large passage libre à gauche (28 décembre 2026 : au milieu d'un chenal de 11,5 m, elle n'en laissait aucun)
       { virage: -90, rayon: 14, largeur: 8 },        // 6
       { droit: 8 },                                  // 7 : point 1
       { droit: 4, largeur: 8.6, toboggan: 0.5 },     // 8
@@ -247,12 +248,12 @@ export const PARCOURS = [
       { droit: 24, largeur: 12 },                    // 12 : rochers et plaques à clous
       { droit: 8, largeur: 8 },                      // 13 : point 2
       { virage: 45, rayon: 15 },                     // 14
-      { droit: 18 },                                 // 15 : demi-anneau
-      { droit: 6, largeur: 7.5 },                    // 16
+      { droit: 18, largeur: 9 },                     // 15 : quart d'anneau, lent (28 décembre 2026 : un demi-anneau rapide auparavant)
+      { droit: 6, largeur: 9 },                      // 16
       { droit: 24 },                                 // 17 : deux portes de barrières
       { droit: 8 },                                  // 18 : point 3
-      { virage: -90, rayon: 15, largeur: 11.5 },     // 19
-      { droit: 34 },                                 // 20 : rondin, puis croix
+      { virage: -90, rayon: 15, largeur: 12 },       // 19
+      { droit: 34, largeur: 14.5 },                  // 20 : rondin, puis croix à gauche (large passage à droite)
       { droit: 8, largeur: 8.6 },                    // 21 : point 4
       { droit: 4, toboggan: 0.6 },                   // 22
       { virage: 30, rayon: 18, toboggan: 0.7 },      // 23 : la coulée finale
@@ -262,8 +263,8 @@ export const PARCOURS = [
     points: (S) => [S[7] + 4, S[13] + 4, S[18] + 4, S[21] + 4],
     arrivee: (S) => S[25] + 5,
     obstacles: (S) => [
-      { type: 'barriere', s: S[2] + 8 },
-      { type: 'croix', s: S[5] + 9, d: -0.8, vitesse: 24, sens: 1 },
+      { type: 'barriere', s: S[2] + 8, periode: 13 },
+      { type: 'croix', s: S[5] + 9, d: -3.4, vitesse: 16, sens: 1 },
       { type: 'bouee', s: S[9] + 5, d: 2.1 },
       { type: 'bouee', s: S[9] + 15, d: -2.1 },
       { type: 'bouee', s: S[9] + 25, d: 2.1 },
@@ -272,11 +273,11 @@ export const PARCOURS = [
       { type: 'bouee', s: S[12] + 10, d: 0 },
       { type: 'ilot', s: S[12] + 17, d: 3.6, long: 4.2, large: 3.6 },
       { type: 'plaque', s: S[12] + 17, cote: -1, phase: -200 },
-      { type: 'anneau', s: S[15] + 9, d: 0, vitesse: 34, sens: -1 },
-      { type: 'barriere', s: S[17] + 4 },
-      { type: 'barriere', s: S[17] + 17, phase: -150 },
-      { type: 'rondin', s: S[20] + 7, longueur: 5, periode: 8 },
-      { type: 'croix', s: S[20] + 23, d: 1.6, vitesse: 22, sens: -1 },
+      { type: 'anneau', s: S[15] + 9, d: 0, vitesse: 20, sens: -1, arc: 90 },
+      { type: 'barriere', s: S[17] + 4, periode: 12 },
+      { type: 'barriere', s: S[17] + 17, phase: -150, periode: 12 },
+      { type: 'rondin', s: S[20] + 7, longueur: 3.6, periode: 10 },
+      { type: 'croix', s: S[20] + 24, d: 3, vitesse: 16, sens: -1 },
       { type: 'bouee', s: S[24] + 4, d: -2.2 },
       { type: 'bouee', s: S[24] + 16, d: 2.2 },
       { type: 'bouee', s: S[24] + 28, d: -2.2 },
@@ -287,7 +288,8 @@ export const PARCOURS = [
     },
     decor: [['rocher', 0.42], ['lave', 0.24], ['souche', 0.18], ['cratere', 0.16]],
   },
-];
+  ...PARCOURS_FOUS,
+].sort((a, b) => a.niveau - b.niveau); // du plus facile au plus dur (l'ordre des cartes)
 
 const PAR_ID = new Map(PARCOURS.map((p) => [p.id, p]));
 /** Le parcours `id`, ou celui d'origine si l'id est inconnu (ancienne sauvegarde, ancienne version). */

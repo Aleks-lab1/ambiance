@@ -374,8 +374,12 @@ run(async () => {
   // ---------- 3 bis. Un autre parcours, choisi sur le téléphone du chef, puis « Au hasard » ----------
   const p = await mp('/js/online/radeaux.js', 'radeauxOnline', {}, 2, { isMobile: true, hasTouch: true });
   await W(400);
-  check(await p.at('A').locator('.rdx-carte[role=radio]').count() === 6 && await p.at('B').locator('button.rdx-carte').count() === 0 && /Le canyon/.test(await p.txt('B')), 'parcours : 6 cartes chez le chef (5 parcours et « Au hasard »), les autres voient le sien', await p.txt('B'));
-  await p.at('A').getByRole('radio', { name: /La banquise/ }).click(); await W(200);
+  check(await p.at('A').locator('button.rdx-carte').count() === 1 && await p.at('B').locator('button.rdx-carte').count() === 0 && /Le canyon/.test(await p.txt('B')), 'parcours : le chef a la carte du parcours choisi (« Changer »), les autres la voient sans pouvoir la toucher', await p.txt('B'));
+  await p.at('A').locator('button.rdx-carte').click(); await W(300);
+  const liste = await p.get(() => { const m = document.querySelector('.modal'), c = [...m.querySelectorAll('.rdx-carte')]; return { n: c.length, plans: m.querySelectorAll('.rdx-plan svg').length, on: c.filter((x) => x.classList.contains('on')).map((x) => x.dataset.id), large: m.scrollWidth <= m.clientWidth, coupe: c.filter((x) => [...x.querySelectorAll('b, small')].some((y) => y.scrollWidth > y.clientWidth + 1)).map((x) => x.dataset.id) }; });
+  check(liste.n === 17 && liste.plans === 17 && liste.on.join() === 'canyon' && liste.large && !liste.coupe.length, 'parcours : la fenêtre montre les 16 parcours et « Au hasard », avec leur plan, rien de coupé', liste);
+  await p.page.locator('.modal').getByRole('radio', { name: /La banquise/ }).click(); await W(200);
+  check(await p.page.locator('.modal').count() === 0, 'parcours : la fenêtre se ferme quand on choisit');
   check(/La banquise/.test(await p.txt('B')) && await p.at('A').locator('.rdx-carte.on').getAttribute('data-id') === 'banquise', 'parcours : le chef touche La banquise, Bob la voit', await p.txt('B'));
   await p.at('A').getByRole('button', { name: "C'est parti !" }).click(); await W(400);
   check(/Prépare-toi.*La banquise/.test(await p.txt('B')), 'départ : le nom du parcours sur la manette', await p.txt('B'));
