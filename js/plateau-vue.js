@@ -13,7 +13,8 @@ const relancer = (e, cls) => { e.classList.remove(cls); void e.offsetWidth; e.cl
 /**
  * Autour de la table : la tête de chaque joueur, son nom, son score ; celui dont c'est le tour est mis en avant.
  * maj([{ p, nom, points, actif, vu, pile }], surTouche | null) : `pile` = les paires gagnées (Memory), `vu` = sa feuille est montrée (Yam's),
- * `des` = le nombre de dés qui lui restent, à la place du score (Perudo).
+ * `des` = le nombre de dés qui lui restent, à la place du score (Perudo), `fait` = il a répondu, `gain` = ce qu'il vient de gagner (étiquette,
+ * verte si `bon`), `sorti` = éliminé.
  */
 export function tablee() {
   const figs = figures({ tete: true }), vus = new Map();
@@ -33,14 +34,16 @@ export function tablee() {
         const pid = x.p.pid;
         let c = vus.get(pid);
         if (!c) {
-          c = { nom: h('b'), pts: h('span', { class: 'pt-pts' }), pile: h('span', { class: 'pt-pile keep-emo', 'aria-hidden': 'true' }), n: null, haut: null };
-          c.el = h(surTouche ? 'button' : 'div', { class: 'pt-j', 'data-pid': pid, onclick: surTouche ? () => touche && touche(pid) : null }, figs.fig(x.p), c.nom, c.pile, c.pts);
+          c = { nom: h('b'), pts: h('span', { class: 'pt-pts' }), pile: h('span', { class: 'pt-pile keep-emo', 'aria-hidden': 'true' }), gain: h('em', { class: 'pt-gain' }), n: null, haut: null };
+          c.el = h(surTouche ? 'button' : 'div', { class: 'pt-j', 'data-pid': pid, onclick: surTouche ? () => touche && touche(pid) : null }, figs.fig(x.p), c.nom, c.pile, c.pts, c.gain);
           vus.set(pid, c); el.append(c.el);
         } else figs.fig(x.p);
         dire(c.nom, x.nom);
         if (x.points !== undefined && c.n !== x.points) { c.pts.textContent = String(x.points); if (c.n !== null && x.points > c.n) relancer(c.pts, 'monte'); c.n = x.points; }
         if (x.des !== undefined && c.des !== x.des) { c.des = x.des; c.pts.className = 'pt-pts pt-des'; c.pts.setAttribute('aria-label', `${x.des} dés`); c.pts.replaceChildren(...(x.des ? Array.from({ length: x.des }, () => h('i')) : ['0 dé'])); }
-        c.el.classList.toggle('sorti', x.des === 0);
+        c.el.classList.toggle('sorti', x.des === 0 || !!x.sorti);
+        c.el.classList.toggle('fait', !!x.fait);
+        dire(c.gain, x.gain || ''); c.gain.classList.toggle('bon', !!x.bon);
         c.pile.hidden = x.pile === undefined;
         if (x.pile !== undefined && c.haut !== x.points + x.pile) { c.haut = x.points + x.pile; c.pile.dataset.n = Math.min(3, x.points); c.pile.textContent = x.pile; }
         c.el.classList.toggle('actif', !!x.actif);
@@ -63,7 +66,7 @@ export function tablee() {
 export function ecranPlateau(jeu, { tablee: t, plateau, bouton = null }) {
   const titre = h('h2'), sous = h('p');
   return {
-    el: h('div', { class: 'pt', 'data-jeu': jeu }, t.el, h('div', { class: 'pt-dit', 'aria-live': 'polite' }, titre, sous), h('div', { class: 'pt-plateau' }, plateau), bouton),
+    el: h('div', { class: 'pt', 'data-jeu': jeu }, t ? t.el : null, h('div', { class: 'pt-dit', 'aria-live': 'polite' }, titre, sous), h('div', { class: 'pt-plateau' }, plateau), bouton),
     dire(a, b) { dire(titre, a); dire(sous, b || ''); },
   };
 }

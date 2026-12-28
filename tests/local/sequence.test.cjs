@@ -14,13 +14,13 @@ run(async () => {
   });
   await page.getByRole('button', { name: /Je suis prêt/ }).click();
   for (let round = 1; round <= 2; round++) {
-    await page.waitForFunction(() => document.querySelector('h2.center').textContent === 'À toi !', null, { timeout: 15000 });
+    await page.waitForFunction(() => document.querySelector('.pt-dit h2').textContent === 'À toi !', null, { timeout: 15000 });
     const seq = seqLog.splice(0);
     check(seq.length === round, `manche ${round} : séquence de ${round}`, seq);
     for (const i of seq) { await page.locator('.seq-pad').nth(i).dispatchEvent('pointerdown'); await page.waitForTimeout(250); }
     seqLog.length = 0;
     await page.waitForFunction(() => document.querySelector('.seq-count').textContent === '3', null, { timeout: 5000 });
-    check(await page.locator('.btn-big').evaluate((b) => b.classList.contains('hidden')), `manche ${round} : pas de bouton, compte à rebours 3`);
+    check(!(await page.locator('.host-dock .btn').isVisible()), `manche ${round} : pas de bouton, compte à rebours 3`);
     await page.waitForFunction(() => document.querySelector('.seq-count').textContent === '1', null, { timeout: 5000 });
     seqLog.length = 0;
   }

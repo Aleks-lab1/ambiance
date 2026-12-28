@@ -35,6 +35,7 @@ export function sortList(items, { order = null, top = null, bottom = null, label
     els.forEach((x, i) => {
       const y = x.querySelector('.yr');
       y.textContent = lb[i] == null ? '' : String(lb[i]);
+      x.style.setProperty('--yr', y.textContent.length); // place laissée à la date au bout du texte (Timeline)
       if (anim) { y.classList.remove('show'); void y.offsetWidth; }
       y.classList.add('show');
     });

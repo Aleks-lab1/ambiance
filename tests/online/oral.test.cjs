@@ -80,7 +80,7 @@ run(async () => {
   await W(300);
   s = await S(t);
   check(s.phase === 'result' && s.alive.join() === 'A,B', 'C se trompe : éliminé', s.alive);
-  check(/Éliminé/.test(await t.txt('C')), 'C le voit sur son téléphone');
+  check(/C'est fini pour toi/.test(await t.txt('C')), 'C le voit sur son téléphone');
   await W(2800);
   s = await S(t);
   check(s.round === 2 && s.seq.length === 2, 'manche suivante : la suite s\'allonge');

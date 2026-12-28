@@ -1,25 +1,19 @@
-// La Séquence : retenir une suite de couleurs qui s'allonge à chaque tour.
+// Simon sur un seul téléphone : retenir une suite de couleurs qui s'allonge à chaque tour (le disque : js/mains-vue.js).
 import { h, topbar, randInt, setText } from '../ui.js';
 import { avantPartie, onlineBanner, rulesInfo } from '../common.js';
 import { get, set, getPlayers, sip } from '../store.js';
 import { playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
-
-export const PADS = [
-  { c: '#ff4d6d', f: 329.63, n: 'rouge' },
-  { c: '#22d39a', f: 261.63, n: 'vert' },
-  { c: '#2ec5ff', f: 392.0, n: 'bleu' },
-  { c: '#ffd23f', f: 523.25, n: 'jaune' },
-];
+import { monde, persoLocal, de } from '../partie.js';
+import { tablee, ecranPlateau } from '../plateau-vue.js';
+import { simon, seqStep } from '../mains-vue.js';
 
 export function start(ctx) {
   const { root, meta } = ctx;
-  let timers = [];
-  const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.push(t); return t; };
-  const clear = () => { timers.forEach(clearTimeout); timers = []; };
+  let arret = () => {};
 
   function setup() {
-    clear();
+    arret();
     avantPartie(ctx,
       onlineBanner(ctx, 'sequence', { text: 'Tout le monde reproduit la même suite en même temps, chacun sur son téléphone. Le dernier en lice gagne !' }),
       rulesInfo(meta, 'Ou sur un seul téléphone'),
@@ -30,114 +24,69 @@ export function start(ctx) {
   }
 
   function play() {
-    clear();
+    arret();
     const players = getPlayers();
-    let turn = 0;
-    let seq = [randInt(0, 3)];
-    let pos = 0;
-    let input = false;
-    const top = topbar(ctx, { onBack: setup });
-    const status = h('h2', { class: 'center' });
-    const sub = h('p', { class: 'center muted' });
-    const pads = PADS.map((p, i) => {
-      const b = h('button', { class: 'seq-pad', style: { '--c': p.c }, 'aria-label': p.n });
-      b.addEventListener('pointerdown', (e) => { e.preventDefault(); press(i); });
-      return b;
-    });
-    const grid = h('div', { class: 'seq-grid' }, pads);
-    const startBtn = h('button', { class: 'btn btn-primary btn-big btn-block' });
-    const count = h('div', { class: 'seq-count', 'aria-live': 'assertive' });
-    root.replaceChildren(top, status, sub, h('div', { class: 'seq-wrap' }, grid, count), h('div', { class: 'grow' }), startBtn);
+    let turn = 0, seq = [randInt(0, 3)], pos = 0, input = false;
+    const S = simon((i) => press(i)), T = players.length ? tablee() : null;
+    const bouton = h('button', { class: 'btn btn-primary btn-big' }), dock = h('div', { class: 'host-dock' }, bouton);
+    const E = ecranPlateau('simon', { tablee: T, plateau: [S.el], bouton: dock });
+    arret = () => { S.destroy(); if (T) T.destroy(); arret = () => {}; };
+    root.replaceChildren(topbar(ctx, { onBack: setup }), monde('ici', E.el));
 
-    const who = () => (players.length ? players[turn % players.length] : 'Toi');
+    const cur = () => turn % Math.max(1, players.length);
+    const who = () => players[cur()];
     const len = () => `${seq.length} couleur${seq.length > 1 ? 's' : ''}`;
-    const light = (i, ms = 320) => {
-      pads[i].classList.add('lit');
-      sfx.note(PADS[i].f, ms / 1000);
-      later(() => pads[i].classList.remove('lit'), ms);
-    };
+    const gens = () => { if (T) T.maj(players.map((n, i) => ({ p: { pid: 'p' + i, name: n, on: true, perso: persoLocal(i) }, nom: n, actif: i === cur() }))); };
+    /** Le bouton du bas, seulement quand il sert. */
+    const demander = (t, fn) => { dock.hidden = !t; if (t) { setText(bouton, t); bouton.onclick = fn; } };
 
-    // Un seul « Je suis prêt » au tout début de la partie…
-    function intro() {
-      input = false;
-      status.textContent = players.length ? `Au tour de ${who()}` : 'Prêt(e) ?';
-      sub.textContent = `Suite de ${len()}. Regarde bien…`;
-      setText(startBtn, '👀 Je suis prêt(e)');
-      startBtn.classList.remove('hidden');
-      startBtn.onclick = showSeq;
-    }
-
-    // … puis un compte à rebours de 3 secondes avant chaque nouvelle suite.
-    function countdownThen(fn) {
-      input = false;
-      startBtn.classList.add('hidden');
-      status.textContent = players.length ? `Au tour de ${who()} !` : 'Prépare-toi…';
-      sub.textContent = `Suite de ${len()}`;
-      pads.forEach((b) => b.classList.remove('lit'));
-      grid.classList.add('dim');
-      let n = 3;
-      const step = () => {
-        if (n === 0) {
-          count.textContent = '';
-          grid.classList.remove('dim');
-          fn();
-          return;
-        }
-        count.textContent = String(n);
-        count.classList.remove('pop'); void count.offsetWidth; count.classList.add('pop');
-        sfx.beep(); buzz(15);
-        n--;
-        later(step, 1000);
-      };
-      step();
-    }
-
-    function showSeq() {
-      startBtn.classList.add('hidden');
-      input = false;
-      status.textContent = 'Regarde bien…';
-      sub.textContent = '';
-      const step = Math.max(260, 620 - seq.length * 22);
-      seq.forEach((c, k) => later(() => light(c, step * 0.7), 450 + k * step));
-      later(() => { input = true; pos = 0; status.textContent = 'À toi !'; sub.textContent = `Reproduis la suite (${seq.length})`; sfx.go(); }, 450 + seq.length * step + 150);
+    // Un compte à rebours de 3 secondes avant chaque suite, puis on la montre.
+    function manche() {
+      input = false; pos = 0;
+      demander('');
+      gens(); S.arret(); S.etat('attend');
+      E.dire(players.length ? `Au tour ${de(who())}` : 'Prépare-toi…', `Suite de ${len()}`);
+      const pas = seqStep(seq.length);
+      S.compte(3000, () => { S.etat(''); E.dire('Regarde bien…', `Suite de ${len()}`); });
+      S.suite(seq, 3450, pas);
+      S.plusTard(() => { input = true; S.etat('pret'); S.dire(`0/${seq.length}`); E.dire('À toi !', 'Refais la suite'); sfx.go(); }, 3600 + seq.length * pas);
     }
 
     function press(i) {
       if (!input) return;
-      light(i, 220);
+      S.allume(i, 220);
       buzz(10);
       if (i !== seq[pos]) { fail(); return; }
       pos++;
-      if (pos === seq.length) {
-        input = false;
-        const rec = get('seq-record', 0);
-        if (seq.length > rec) set('seq-record', seq.length);
-        sfx.ok();
-        setText(status, '✅ Parfait !');
-        setText(sub, `Suite de ${seq.length} réussie${seq.length > rec ? ' — nouveau record ! 🏅' : ''}`);
-        seq.push(randInt(0, 3));
-        turn++;
-        later(() => countdownThen(showSeq), 1100);
-      }
+      S.dire(`${pos}/${seq.length}`);
+      if (pos < seq.length) return;
+      input = false; S.etat('');
+      const rec = get('seq-record', 0), mieux = seq.length > rec;
+      if (mieux) set('seq-record', seq.length);
+      sfx.ok();
+      E.dire('Parfait !', mieux ? `Nouveau record : ${len()}` : 'Une couleur de plus');
+      if (T) T.perso('p' + cur()).sauter();
+      seq.push(randInt(0, 3));
+      turn++;
+      S.plusTard(manche, 1100);
     }
 
     function fail() {
-      input = false;
+      input = false; S.etat('');
       sfx.bad(); buzz([200, 80, 200]);
-      grid.classList.add('shake');
-      later(() => grid.classList.remove('shake'), 500);
-      setText(status, '❌ Raté !');
-      sub.textContent = `La suite faisait ${len()}. ${players.length ? who() + ' prend ' + sip(1) + '.' : ''}`;
-      // Montre la bonne réponse
-      seq.forEach((c, k) => later(() => light(c, 200), 700 + k * 260));
-      setText(startBtn, '🔁 On repart de zéro');
-      startBtn.classList.remove('hidden');
-      startBtn.onclick = () => { clear(); seq = [randInt(0, 3)]; turn++; countdownThen(showSeq); };
+      S.secoue(); S.dire(seq.length);
+      E.dire('Raté !', `La suite faisait ${len()}` + (players.length ? `. ${who()} prend ${sip(1)}` : ''));
+      if (T) T.perso('p' + cur()).triste();
+      S.suite(seq, 700, 260, 200); // la bonne suite
+      demander('On repart de zéro', () => { seq = [randInt(0, 3)]; turn++; manche(); });
     }
 
-    intro();
+    // Un seul « Je suis prêt » au tout début de la partie.
+    gens(); S.etat('attend'); S.dire('');
+    E.dire(players.length ? `${who()} commence` : 'Simon', 'Retiens la suite de couleurs, puis refais-la');
+    demander('Je suis prêt', manche);
   }
 
   setup();
-  return clear;
+  return () => arret();
 }

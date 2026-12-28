@@ -1,11 +1,14 @@
 // Jeux d'ambiance en ligne : Wavelength, Dans sa tête, Timeline, Qui suis-je ?, Chifoumi.
 import { h, uid, shuffle, seg, pick, rand, toast, setText } from '../ui.js';
 import { gameColors } from '../themes.js';
-import { levelPicker } from '../common.js';
-import { sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
-import { activePids, addScore, nextOn, card, endScreen, timerPill, actBtn, patchChildren, textForm, drawNew, TV_PID, tvTimer, tvEnd, tvSay, tvStage, tvWho, cote } from './kit.js';
+import { activePids, addScore, nextOn, card, endScreen, actBtn, patchChildren, textForm, drawNew, TV_PID, tvStage, tvWho, cote } from './kit.js';
 import { sortList } from '../sortable.js';
+import { monde, modeDe, remplir, pluriel, de, liste, barreTemps } from '../partie.js';
+import { scene } from '../defi-vue.js';
+import { tablee, ecranPlateau } from '../plateau-vue.js';
+import { cadran, cursorPoints, friseTele, ORDRE_EDGES, VOLET } from '../cadran-vue.js';
+import { mains, choixMains, CHI, beats } from '../mains-vue.js';
 import { matches } from '../race-core.js';
 import CURSEUR from '../data/curseur.js';
 import CLASSEMENT from '../data/classement.js';
@@ -17,31 +20,14 @@ const roundsSeg = (st, set, vals, label = 'Nombre de manches') => h('label', { c
 const top = (pills) => h('div', { class: 'row' }, ...pills.flatMap((p, i) => (i === 1 ? [h('div', { class: 'grow' }), p] : [p])));
 const pill = (t) => h('span', { class: 'pill' }, t);
 
-/** Étiquettes en haut et en bas de la liste de Dans l'ordre ! (aussi utilisées par la version locale). */
-export const ORDRE_EDGES = { top: '⬆️ Plus ancien', bottom: '⬇️ Plus récent' };
+const rail = (room, fn) => room.players.filter((p) => p.on).map((p) => ({ p, ...fn(p) }));
+const present = (room, pid, g) => room.players.find((p) => p.pid === pid) || { pid, name: g.nameOf(pid), on: false };
 
 // =====================================================================
-// LE CURSEUR
+// WAVELENGTH
 // =====================================================================
-export const cursorPoints = (d) => (d <= 4 ? 4 : d <= 10 ? 3 : d <= 18 ? 2 : d <= 28 ? 1 : 0);
-/** Échelle du Curseur. input : curseur (input range) posé directement sur l'échelle, qu'on fait glisser. */
-export function scaleEl(pair, { target = null, marks = [], value = null, input = null } = {}) {
-  return h('div', { class: 'scale' },
-    h('div', { class: 'scale-labels' }, h('span', null, `⬅️ ${pair[0]}`), h('span', null, `${pair[1]} ➡️`)),
-    h('div', { class: 'scale-bar' + (marks.length ? ' with-marks' : '') + (input ? ' with-input' : '') },
-      target != null ? h('div', { class: 'scale-target', style: { left: `clamp(18px, ${target}%, calc(100% - 18px))` } }) : null,
-      ...marks.map((m, i) => h('div', { class: 'scale-mark' + (m.me ? ' me' : ''), style: { left: `${m.v}%`, animationDelay: `${0.25 + i * 0.08}s` }, title: m.label }, h('span', null, m.label))),
-      value != null ? h('div', { class: 'scale-mark me', style: { left: `${value}%` } }) : null,
-      input));
-}
-/** Curseur à faire glisser sur l'échelle (petit tic tous les 10 %). */
-export function scaleRange(value = 50) {
-  let last = Math.round(value / 10);
-  return h('input', { type: 'range', min: '0', max: '100', value: String(value), class: 'scale-range', 'aria-label': 'Position du curseur',
-    oninput: (e) => { const k = Math.round(Number(e.target.value) / 10); if (k !== last) { last = k; sfx.tick(); } } });
-}
 export const curseurOnline = {
-  id: 'curseur', name: 'Le Curseur', short: 'Un indice, placez le curseur', emoji: '🎚️', minPlayers: 2,
+  id: 'curseur', name: 'Wavelength', short: 'Un indice, tournez l\'aiguille', emoji: '🎚️', minPlayers: 2, neuf: true, sansScore: true,
   defaults: { rounds: 6 },
   settingsForm: (st, set) => roundsSeg(st, set, [4, 6, 10], 'Nombre de tours'),
   init(room, st) {
@@ -65,94 +51,103 @@ export const curseurOnline = {
   view(room, s, pid) {
     const giver = pid === s.giver;
     return { gid: s.gid, round: s.round, rounds: s.st.rounds, phase: s.phase, giver: s.giver, pair: s.pair, clue: s.clue,
-      target: giver || s.phase === 'reveal' ? s.target : null, mine: (s.guesses[pid] != null ? s.guesses[pid] : null), nG: Object.keys(s.guesses).length, guesses: s.phase === 'reveal' ? s.guesses : null, pts: s.pts };
+      target: giver || s.phase === 'reveal' ? s.target : null, mine: (s.guesses[pid] != null ? s.guesses[pid] : null), nG: Object.keys(s.guesses).length, poses: Object.keys(s.guesses), guesses: s.phase === 'reveal' ? s.guesses : null, pts: s.pts };
   },
-  // Écran télé : l'échelle en grand et l'indice ; à la fin, la cible et tous les curseurs qui tombent dessus.
+  // Écran télé : l'indice et le cadran en grand ; à la fin, le volet s'ouvre et les têtes de tous tombent sur leur réponse.
   tv(room, s) { return this.view(room, s, TV_PID); },
   tvMount(root, g) {
-    const colors = gameColors('curseur', ['#ff6a00', '#ee0979']);
-    const bar = h('div', { class: 'tv-bar' });
-    const cardSlot = h('div');
-    const say = tvSay();
-    const res = h('div', { class: 'tv-results' });
-    const st = tvStage(root, bar, cardSlot, say.el, res);
-    let lastKey = null;
-    return {
-      update(r, v) {
-        if (st.end(r, v.phase === 'end')) { lastKey = null; return; }
-        const key = `${v.gid}:${v.round}:${v.phase}`;
-        const G = g.nameOf(v.giver);
-        bar.replaceChildren(h('span', { class: 'pill' }, `🎚️ Tour ${v.round}/${v.rounds}`), h('div', { class: 'grow' }), h('span', { class: 'pill' }, `💡 ${G}`));
-        if (v.phase === 'guess') say.set(`📱 Placez votre curseur sur vos téléphones · ${v.nG} curseur${v.nG > 1 ? 's' : ''} posé${v.nG > 1 ? 's' : ''}`);
-        if (key === lastKey) return;
-        const style = { '--g1': colors[0], '--g2': colors[1] };
-        if (v.phase === 'clue') {
-          cardSlot.replaceChildren(h('div', { class: 'tv-card tv-scale', style }, h('div', { class: 'kicker' }, 'L\'échelle'), scaleEl(v.pair)));
-          say.set(`💡 ${G} cherche un indice…`); res.replaceChildren();
-        } else if (v.phase === 'guess') {
-          cardSlot.replaceChildren(h('div', { class: 'tv-card tv-scale', style }, h('div', { class: 'kicker' }, `L'indice de ${G}`), h('div', { class: 'q' }, `« ${v.clue} »`), scaleEl(v.pair)));
-          sfx.go();
-        } else {
-          const marks = Object.entries(v.guesses).map(([p, x]) => ({ v: x, label: g.nameOf(p) }));
-          cardSlot.replaceChildren(h('div', { class: 'tv-card tv-scale', style }, h('div', { class: 'kicker' }, `L'indice de ${G}`), h('div', { class: 'q' }, `« ${v.clue} »`), scaleEl(v.pair, { target: v.target, marks })));
-          say.set('🎯 Voici la cible !');
-          res.replaceChildren(...Object.entries(v.pts).sort((a, b) => b[1] - a[1]).map(([p, n]) => h('span', { class: 'tv-res' + (n >= 3 ? ' ok' : '') }, `${g.nameOf(p)}${p === v.giver ? ' 💡' : ''} +${n}`)));
-          sfx.end();
-        }
-        lastKey = key;
-      },
-      destroy() {},
-    };
+    const sc = scene(), T = tablee(), C = cadran(), bulle = h('div', { class: 'wl-indice' });
+    const st = tvStage(root, h('div', { class: 'pt-tv', 'data-jeu': 'wavelength' }, h('div', { class: 'wl-tapis' }, bulle, C.el), h('div', { class: 'pt-cote' }, sc.el, T.el)));
+    const D = volet(C, T, g, (r, v, ouvert) => {
+      const G = g.nameOf(v.giver), fini = v.phase === 'reveal', n = fini ? v.pts[v.giver] : 0;
+      remplir(bulle, v.phase === 'clue' ? '' : v.clue, () => (v.phase === 'clue' ? h('p', null, 'Quel indice va tomber sur la cible ?') : h('b', { class: v.clue.length > 26 ? 'long' : '' }, `«\u00a0${v.clue}\u00a0»`)));
+      sc.maj({ p: present(r, v.giver, g), cle: `${v.gid}:${v.round}`, titre: v.phase === 'clue' ? `${G} cherche un indice` : ouvert ? `${G} : +${n}` : `L'indice ${de(G)}`,
+        sous: v.phase === 'clue' ? `Tour ${v.round} sur ${v.rounds}` : ouvert ? 'La moyenne des autres' : fini ? 'Le volet s\'ouvre…' : `Tournez l'aiguille sur vos téléphones : ${v.nG} sur ${Math.max(v.nG, r.players.filter((p) => p.on).length - 1)}`, etat: ouvert ? (n >= 2 ? 'ok' : n ? '' : 'non') : '' });
+    });
+    return { update(r, v) { if (st.end(r, v.phase === 'end')) { D.arret(); return; } D.maj(r, v, {}); }, destroy() { D.arret(); sc.destroy(); T.destroy(); C.destroy(); } };
   },
   mount(root, g) {
-    const colors = gameColors('curseur', ['#ff6a00', '#ee0979']);
-    const main = h('div', { class: 'col' });
-    root.append(main);
-    let lastKey = null;
+    const T = tablee(), C = cadran(() => bouton()), dock = h('div', { class: 'host-dock' });
+    const champ = h('input', { class: 'input', maxlength: '60', placeholder: 'Un mot, un nom, un truc…', autocomplete: 'off', 'aria-label': 'Ton indice' });
+    const forme = h('form', { class: 'chat-form wl-forme', onsubmit: (e) => { e.preventDefault(); const t = champ.value.trim(); if (t) { g.send({ type: 'clue', v: t }); sfx.pop(); } } }, champ, h('button', { class: 'btn btn-primary', type: 'submit' }, 'Envoyer'));
+    const pose = h('button', { class: 'btn btn-primary btn-big cur-pose', onclick: () => { g.send({ type: 'guess', v: C.valeur() }); sfx.pop(); buzz(15); } });
+    const E = ecranPlateau('wavelength', { tablee: T, plateau: C.el, bouton: dock });
+    const jn = monde(modeDe(null), E.el);
+    root.append(jn);
+    let der = null;
+    function bouton() {
+      if (!der || der.phase !== 'guess') return;
+      const ici = der.mine === C.valeur();
+      setText(pose, der.mine == null ? 'Poser mon aiguille' : ici ? 'Aiguille posée' : 'Déplacer mon aiguille');
+      pose.disabled = ici;
+    }
+    const D = volet(C, T, g, (r, v, ouvert) => {
+      const me = v.giver === g.me, G = g.nameOf(v.giver), chef = g.isHost, indice = `«\u00a0${v.clue}\u00a0»`;
+      if (v.phase === 'clue') E.dire(me ? 'À toi !' : `${G} cherche un indice`, me ? 'Trouve un indice qui tombe sur la cible' : 'Ensuite, tu tourneras l\'aiguille');
+      else if (v.phase === 'guess') E.dire(indice, me ? 'Pas un mot ! Les autres tournent leur aiguille' : v.mine != null ? `Tu peux encore la bouger (${v.nG} posée${v.nG > 1 ? 's' : ''})` : `L'indice ${de(G)} : tourne l'aiguille`);
+      else if (!ouvert) E.dire(indice, 'Le volet s\'ouvre…');
+      else {
+        const n = v.pts[g.me];
+        if (me) E.dire(n ? `Bon indice : +${n}` : 'Aïe, personne n\'a trouvé', 'Tu gagnes la moyenne des autres');
+        else if (n == null) E.dire(indice, 'Voici la cible');
+        else E.dire(['Raté !', 'Un peu loin', 'Pas mal !', 'Tout près !', 'En plein dedans !'][n], `${indice}, ${n ? '+' + n : 'pas de point'}`);
+      }
+      const quoi = v.phase === 'clue' ? (me ? 'clue' : '') : v.phase === 'guess' ? (me ? 'revele' : chef && v.mine != null ? 'pose-chef' : 'pose') : ouvert && (me || chef) ? 'suite' + (v.round < v.rounds) : '';
+      remplir(dock, quoi, () => (quoi === 'clue' ? forme : /^pose/.test(quoi) ? [pose, quoi === 'pose-chef' ? h('button', { class: 'btn btn-ghost', onclick: () => g.send({ type: 'reveal' }) }, 'Révéler') : null]
+        : quoi === 'revele' ? h('button', { class: 'btn btn-ghost', onclick: () => g.send({ type: 'reveal' }) }, 'Révéler maintenant')
+          : quoi ? h('button', { class: 'btn btn-primary btn-big', onclick: () => g.send({ type: 'next' }) }, v.round < v.rounds ? 'Tour suivant' : 'Classement final') : []));
+      dock.hidden = !quoi;
+      bouton();
+    });
+    let tour = null;
     return {
       update(r, v) {
-        if (v.phase === 'end') { main.replaceChildren(...endScreen(r, g)); lastKey = 'end'; return; }
-        const key = `${v.gid}:${v.round}:${v.phase}`;
-        const me = v.giver === g.me;
-        // Pendant qu'on place son curseur, l'écran n'est pas refait (un autre joueur qui pose le sien coupait le
-        // glissement en cours) : seuls le bouton et le compteur changent.
-        if (key === lastKey && v.phase === 'guess') {
-          const st = main.querySelector('.status-line');
-          if (st) setText(st, `🎚️ ${v.nG} curseur${v.nG > 1 ? 's' : ''} posé${v.nG > 1 ? 's' : ''}`);
-          const pose = main.querySelector('.cur-pose');
-          if (pose) setText(pose, v.mine != null ? '✅ Curseur posé (tu peux le changer)' : '📍 Poser mon curseur');
-          return;
-        }
-        if (key === lastKey && v.phase === 'clue' && me) return;
-        const parts = [top([pill(`🎚️ ${v.round}/${v.rounds}`), pill(`💡 ${name(g, v.giver)}`)])];
-        if (v.phase === 'clue') {
-          if (me) {
-            const input = h('input', { class: 'input', maxlength: '60', placeholder: 'Ton indice (un mot, un nom, un truc…)', autocomplete: 'off' });
-            parts.push(card(colors, 'Ta cible secrète', null, scaleEl(v.pair, { target: v.target })),
-              h('p', { class: 'muted small center' }, 'Donne un indice qui se place à peu près là sur l\'échelle. Exemple : « soupe » pour Froid ↔ Chaud vers la droite.'),
-              h('form', { class: 'chat-form', onsubmit: (e) => { e.preventDefault(); const t = input.value.trim(); if (t) { g.send({ type: 'clue', v: t }); sfx.pop(); } } }, input, h('button', { class: 'btn btn-primary', type: 'submit' }, 'Envoyer')));
-          } else parts.push(card(colors, 'L\'échelle', null, scaleEl(v.pair)), h('p', { class: 'center muted' }, `💡 ${g.nameOf(v.giver)} cherche un indice…`));
-        } else if (v.phase === 'guess') {
-          const range = me ? null : scaleRange((v.mine != null ? v.mine : 50));
-          parts.push(card(colors, `L'indice de ${name(g, v.giver)}`, `« ${v.clue} »`, scaleEl(v.pair, me ? { target: v.target } : { input: range })));
-          if (!me) {
-            parts.push(h('p', { class: 'muted small center' }, 'Fais glisser le curseur sur l\'échelle.'), h('button', { class: 'btn btn-primary btn-big btn-block cur-pose', onclick: () => { g.send({ type: 'guess', v: Number(range.value) }); sfx.pop(); buzz(15); } }, v.mine != null ? '✅ Curseur posé (tu peux le changer)' : '📍 Poser mon curseur'));
-          } else parts.push(h('p', { class: 'center' }, '🤐 Pas un mot ! Les autres placent leur curseur…'), actBtn(g, '👀 Révéler', 'reveal'));
-          parts.push(h('p', { class: 'status-line' }, `🎚️ ${v.nG} curseur${v.nG > 1 ? 's' : ''} posé${v.nG > 1 ? 's' : ''}`));
-        } else {
-          const marks = Object.entries(v.guesses).map(([p, x]) => ({ v: x, label: name(g, p), me: p === g.me }));
-          parts.push(card(colors, `L'indice : « ${v.clue} »`, null, scaleEl(v.pair, { target: v.target, marks })),
-            h('div', { class: 'scoreboard' }, Object.entries(v.pts).sort((a, b) => b[1] - a[1]).map(([p, n]) => h('div', { class: 'score-row' }, h('span', { class: 'n' }, name(g, p) + (p === v.giver ? ' 💡' : '')), h('span', { class: 's' }, `+${n}`)))));
-          if (me || g.isHost) parts.push(actBtn(g, 'Tour suivant →', 'next', 'btn-primary btn-big'));
-          if (key !== lastKey) sfx.end();
-        }
-        lastKey = key;
-        main.replaceChildren(...parts);
+        jn.dataset.m = modeDe(r);
+        if (v.phase === 'end') { D.arret(); jn.replaceChildren(...endScreen(r, g)); tour = null; return; }
+        if (E.el.parentNode !== jn) jn.replaceChildren(E.el);
+        der = v;
+        const k = `${v.gid}:${v.round}`;
+        if (k !== tour) { tour = k; champ.value = ''; if (v.giver === g.me && v.phase === 'clue') buzz([50, 30, 50]); }
+        D.maj(r, v, { reglable: v.phase === 'guess' && v.giver !== g.me, aiguille: v.mine });
       },
-      destroy() {},
+      destroy() { D.arret(); T.destroy(); C.destroy(); },
     };
   },
 };
+/** Un tour de cadran, le même au téléphone et à la télé : la tablée, le volet qui s'ouvre, puis (VOLET ms après) les têtes et les points. */
+function volet(C, T, g, dire) {
+  let ouvert = null, cle = null, tard = 0, der = null;
+  const arret = () => { clearTimeout(tard); tard = 0; ouvert = null; cle = null; };
+  function peindre() {
+    const [r, v, o] = der, fini = v.phase === 'reveal', la = fini && ouvert === `${v.gid}:${v.round}`;
+    T.maj(rail(r, (p) => ({ nom: name(g, p.pid), actif: p.pid === v.giver, fait: v.phase === 'guess' && v.poses.includes(p.pid), points: p.score - (fini && !la ? v.pts[p.pid] || 0 : 0), gain: la && v.pts[p.pid] ? '+' + v.pts[p.pid] : '', bon: true })));
+    C.maj({ cle: `${v.gid}:${v.round}`, pair: v.pair, cible: v.target, reglable: !!o.reglable, aiguille: o.aiguille,
+      gens: la ? Object.keys(v.guesses).map((pid) => ({ p: present(r, pid, g), nom: name(g, pid), v: v.guesses[pid], pts: v.pts[pid], moi: pid === g.me })) : null });
+    dire(r, v, la);
+  }
+  return {
+    arret,
+    maj(r, v, o) {
+      der = [r, v, o];
+      const k = `${v.gid}:${v.round}:${v.phase}`;
+      if (k !== cle) {
+        cle = k;
+        clearTimeout(tard);
+        if (v.phase === 'guess') sfx.go();
+        if (v.phase === 'reveal') {
+          sfx.swoosh();
+          tard = setTimeout(() => {
+            ouvert = `${v.gid}:${v.round}`; peindre();
+            const n = v.pts[g.me];
+            if (n === 0) sfx.bad(); else sfx.end();
+            for (const [pid, x] of Object.entries(v.guesses)) if (v.pts[pid] === 4 || (x === v.target)) setTimeout(() => C.saute(pid), 500);
+          }, VOLET);
+        }
+      }
+      peindre();
+    },
+  };
+}
 function curRound(room, s, first = false) {
   s.round++;
   if (s.round > s.st.rounds) { s.phase = 'end'; return; }
@@ -329,7 +324,7 @@ export function ordreQuestion() {
   return shuffle(ORDRE.slice()).slice(0, 4);
 }
 export const ordreOnline = {
-  id: 'ordre', name: 'Timeline', short: 'Remets les événements dans l\'ordre', emoji: '📅', minPlayers: 2,
+  id: 'ordre', name: 'Timeline', short: 'Remets les événements dans l\'ordre', emoji: '📅', minPlayers: 2, neuf: true, sansScore: true,
   defaults: { rounds: 8, time: 30 },
   settingsForm(st, set) {
     return h('div', { class: 'col' }, roundsSeg(st, set, [5, 8, 12], 'Nombre de questions'),
@@ -342,108 +337,97 @@ export const ordreOnline = {
       const perfect = ok === 4;
       const first = perfect && !Object.values(s.answers).some((x) => x.ok === 4);
       s.answers[pid] = { o: a.o, ok, pts: ok + (perfect ? 2 : 0) + (first ? 1 : 0), first };
-      addScore(room, pid, s.answers[pid].pts);
-      if (activePids(room).every((p) => s.answers[p])) s.phase = 'reveal';
+      if (activePids(room).every((p) => s.answers[p])) ordReveal(room, s);
       return true;
     }
-    if (a.type === 'next' && pid === room.host) { if (s.phase === 'q') s.phase = 'reveal'; else ordRound(s); return true; }
+    if (a.type === 'next' && pid === room.host) { if (s.phase === 'q') ordReveal(room, s); else ordRound(s); return true; }
     return false;
   },
-  tick(room, s) { if (s.phase === 'q' && Date.now() >= s.deadline) { s.phase = 'reveal'; return true; } return false; },
+  tick(room, s) { if (s.phase === 'q' && Date.now() >= s.deadline) { ordReveal(room, s); return true; } return false; },
   view(room, s, pid) {
-    return { gid: s.gid, round: s.round, rounds: s.st.rounds, phase: s.phase, items: s.items.map((e) => e[0]), deadline: s.deadline, mine: s.answers[pid] || null, n: Object.keys(s.answers).length,
+    return { gid: s.gid, round: s.round, rounds: s.st.rounds, phase: s.phase, items: s.items.map((e) => e[0]), deadline: s.deadline, time: s.st.time, mine: s.answers[pid] || null, faits: Object.keys(s.answers),
       sol: s.phase === 'reveal' ? s.sol : null, years: s.phase === 'reveal' ? s.items.map((e) => fmtYear(e[1])) : null, answers: s.phase === 'reveal' ? s.answers : null };
   },
-  // Écran télé : les 4 événements à classer, puis la bonne frise avec les années, et qui a tout bon.
+  // Écran télé : les 4 événements suspendus à la frise ; ils glissent à leur place, les dates tombent.
   tv(room, s) { return this.view(room, s, TV_PID); },
   tvMount(root, g) {
-    const bar = h('div', { class: 'tv-bar' });
-    const say = tvSay();
-    const slot = h('div', { class: 'tv-sort' });
-    const res = h('div', { class: 'tv-results' });
-    const tm = tvTimer(g);
-    const st = tvStage(root, bar, say.el, slot, res);
-    let lastKey = null, list = null;
+    const titre = h('h2'), sous = h('p'), F = friseTele(), T = tablee(), tm = barreTemps(g);
+    const st = tvStage(root, h('div', { class: 'fr-tv' }, h('div', { class: 'fr-haut' }, h('div', null, titre, sous), tm.el), F.el, T.el));
+    let lastKey = null;
     return {
       update(r, v) {
         if (st.end(r, v.phase === 'end')) { tm.set(0); lastKey = null; return; }
-        const key = `${v.gid}:${v.round}:${v.phase}`;
-        tm.set(v.phase === 'q' ? v.deadline : 0);
-        bar.replaceChildren(h('span', { class: 'pill' }, `📅 Question ${v.round}/${v.rounds}`), h('div', { class: 'grow' }), v.phase === 'q' ? h('span', { class: 'pill' }, `✅ ${v.n} réponse${v.n > 1 ? 's' : ''}`) : null, tm.el);
-        if (key === lastKey) return;
-        if (list) list.destroy();
-        if (v.phase === 'q') {
-          list = null;
-          say.set('📅 Remettez-les dans l\'ordre, du plus ancien au plus récent !');
-          slot.replaceChildren(h('div', { class: 'tv-items' }, v.items.map((t) => h('span', null, t))));
-          res.replaceChildren();
-          sfx.go();
-        } else {
-          say.set('La bonne réponse :');
-          list = sortList(v.items, { order: v.sol, locked: true, labels: v.years, ...ORDRE_EDGES });
-          slot.replaceChildren(list.el);
-          res.replaceChildren(...r.players.map((p) => ({ p, a: v.answers[p.pid] })).filter((x) => x.a).sort((a, b) => b.a.pts - a.a.pts)
-            .map((x) => h('span', { class: 'tv-res' + (x.a.ok === 4 ? ' ok' : '') }, `${x.p.name}${x.a.first ? ' ⚡' : ''} · ${x.a.ok}/4 · +${x.a.pts}`)));
-          sfx.end();
-        }
+        const key = `${v.gid}:${v.round}:${v.phase}`, q = v.phase === 'q';
+        tm.set(q ? v.deadline : 0, v.time * 1000);
+        setText(titre, q ? 'Du plus ancien au plus récent !' : 'La bonne réponse');
+        setText(sous, q ? `Question ${v.round} sur ${v.rounds} : classez-les sur vos téléphones` : sansFaute(v, g));
+        F.maj({ cle: `${v.gid}:${v.round}`, items: v.items, ordre: q ? v.items.map((_, i) => i) : v.sol, dates: v.years });
+        T.maj(rail(r, (p) => ordRang(v, p, g)));
+        if (key !== lastKey) { if (q) sfx.go(); else { sfx.swoosh(); sfx.end(); } }
         lastKey = key;
       },
-      destroy() { tm.stop(); if (list) list.destroy(); },
+      destroy() { tm.stop(); T.destroy(); },
     };
   },
   mount(root, g) {
-    const tp = timerPill(g);
-    // Même principe que Dans sa tête : la liste n'est jamais recréée pendant une question.
-    const head = h('div', { class: 'col' }), slot = h('div', { class: 'col' }), foot = h('div', { class: 'col' });
-    const deux = cote([head, slot], [foot]); // écran large : la liste à gauche, résultats et boutons à droite
-    const main = h('div', { class: 'col' }, deux.el);
-    root.append(main);
-    let lastKey = null, list = null, listKey = null, shownKey = null, auto = null, sent = null;
-    const send = () => { if (!list || sent === listKey) return; sent = listKey; list.lock(); g.send({ type: 'order', o: list.order() }); sfx.pop(); };
+    const tm = barreTemps(g), T = tablee(), slot = h('div', { class: 'fr' });
+    const valider = h('button', { class: 'btn btn-primary btn-big', onclick: () => send() }, 'Valider');
+    const suite = h('button', { class: 'btn', onclick: () => g.send({ type: 'next' }) });
+    const dock = h('div', { class: 'host-dock' }, valider, suite);
+    const E = ecranPlateau('timeline', { tablee: T, plateau: [tm.el, slot], bouton: dock });
+    const jn = monde(modeDe(null), E.el);
+    root.append(jn);
+    // La liste n'est jamais recréée pendant une question (le doigt « tenu » serait perdu).
+    let lastKey = null, list = null, listKey = null, shownKey = null, auto = null, range = 0, sent = null;
+    const send = () => { if (!list || sent === listKey) return; sent = listKey; valider.disabled = true; list.lock(); g.send({ type: 'order', o: list.order() }); sfx.pop(); };
+    const neuve = (l, k) => { if (list) list.destroy(); list = l; listKey = k; slot.replaceChildren(l.el); };
     return {
       update(r, v) {
-        if (v.phase === 'end') { tp.set(0); main.replaceChildren(...endScreen(r, g)); lastKey = 'end'; list = null; listKey = null; return; }
-        if (deux.el.parentNode !== main) main.replaceChildren(deux.el);
-        const key = `${v.gid}:${v.round}:${v.phase}`, qk = `${v.gid}:${v.round}`;
-        if (key !== lastKey) { v.phase === 'q' ? sfx.go() : (v.mine && v.mine.ok === 4 ? sfx.ok() : sfx.end()); }
-        lastKey = key;
-        tp.set(v.phase === 'q' ? v.deadline : 0);
+        jn.dataset.m = modeDe(r);
         clearTimeout(auto);
-        head.replaceChildren(top([pill(`📅 ${v.round}/${v.rounds}`), tp.el]),
-          h('p', { class: 'center' }, h('b', null, v.phase === 'q' ? 'Remets-les dans l\'ordre !' : 'La bonne réponse :')));
-        if (v.phase === 'q') {
-          if (listKey !== qk) { list = sortList(v.items, { ...ORDRE_EDGES, order: v.mine ? v.mine.o : null }); listKey = qk; slot.replaceChildren(list.el); }
+        if (v.phase === 'end') { tm.set(0); jn.replaceChildren(...endScreen(r, g)); lastKey = 'end'; listKey = null; return; }
+        if (E.el.parentNode !== jn) jn.replaceChildren(E.el);
+        const key = `${v.gid}:${v.round}:${v.phase}`, qk = `${v.gid}:${v.round}`, q = v.phase === 'q', ok = v.mine ? v.mine.ok : 0;
+        if (key !== lastKey) { if (q) sfx.go(); else if (ok === 4) sfx.ok(); else sfx.end(); }
+        lastKey = key;
+        tm.set(q ? v.deadline : 0, v.time * 1000);
+        T.maj(rail(r, (p) => ordRang(v, p, g)));
+        valider.hidden = !q || !!v.mine;
+        suite.hidden = !g.isHost || (q && !v.mine);
+        suite.className = q ? 'btn btn-ghost' : 'btn btn-primary btn-big';
+        setText(suite, q ? 'Révéler maintenant' : v.round < v.rounds ? 'Question suivante' : 'Classement final');
+        dock.hidden = valider.hidden && suite.hidden;
+        if (q) {
+          E.dire(v.mine ? 'C\'est envoyé !' : 'Remets-les dans l\'ordre', v.mine ? 'On attend les autres' : `Question ${v.round} sur ${v.rounds} : glisse les cartes`);
+          if (listKey !== qk) { neuve(sortList(v.items, { ...ORDRE_EDGES, order: v.mine ? v.mine.o : null }), qk); valider.disabled = false; }
           if (v.mine) list.lock();
           // Temps presque écoulé : on envoie l'ordre actuel plutôt que de tout perdre.
           else auto = setTimeout(send, Math.max(0, v.deadline - g.now() - 700));
-          foot.replaceChildren(
-            v.mine ? h('p', { class: 'status-line' }, `✅ Envoyé · ${v.n} réponse${v.n > 1 ? 's' : ''}`)
-              : h('p', { class: 'muted small center' }, 'Fais glisser les cartes, du plus ancien (en haut) au plus récent.'),
-            v.mine ? null : h('button', { class: 'btn btn-primary btn-big btn-block', onclick: (e) => { e.currentTarget.disabled = true; send(); } }, 'Valider'),
-            g.isHost ? actBtn(g, '⏭ Révéler', 'next') : null);
           return;
         }
-        if (shownKey !== qk) {
-          shownKey = qk;
-          if (list && listKey === qk && v.mine) {
-            list.check(v.sol);
-            const l = list;
-            setTimeout(() => { if (l === list) { l.settle(v.sol, v.years); if (v.mine.ok < 4) sfx.swoosh(); } }, v.mine.ok === 4 ? 250 : 750);
-          } else {
-            list = sortList(v.items, { order: v.sol, locked: true, labels: v.years });
-            listKey = qk;
-            slot.replaceChildren(list.el);
-          }
-        }
-        foot.replaceChildren(
-          h('div', { class: 'scoreboard' }, r.players.map((p) => ({ p, a: v.answers[p.pid] })).sort((a, b) => ((b.a && b.a.pts) || 0) - ((a.a && a.a.pts) || 0)).map((x) => h('div', { class: 'score-row' },
-            h('span', { class: 'n' }, (x.p.pid === g.me ? 'Toi' : x.p.name) + (x.a && x.a.first ? ' ⚡' : '')), h('span', { class: 'muted small' }, x.a ? `${x.a.ok}/4 bien placé${x.a.ok > 1 ? 's' : ''}` : '💤'), h('span', { class: 's' }, `+${x.a ? x.a.pts : 0}`)))),
-          g.isHost ? actBtn(g, v.round < v.rounds ? 'Question suivante →' : '🏆 Classement final', 'next', 'btn-primary btn-big') : null);
+        E.dire(!v.mine ? 'Voici la réponse' : ok === 4 ? 'Sans faute !' : ok ? `${ok} sur 4 à leur place` : 'Tout est mélangé !', sansFaute(v, g));
+        if (shownKey === qk) return;
+        shownKey = qk;
+        if (list && listKey === qk && v.mine) {
+          list.check(v.sol);
+          const l = list;
+          range = setTimeout(() => { if (l === list) { l.settle(v.sol, v.years); if (ok < 4) sfx.swoosh(); } }, ok === 4 ? 250 : 750);
+        } else neuve(sortList(v.items, { ...ORDRE_EDGES, order: v.sol, locked: true, labels: v.years }), qk);
       },
-      destroy() { tp.stop(); clearTimeout(auto); if (list) list.destroy(); },
+      destroy() { tm.stop(); clearTimeout(auto); clearTimeout(range); T.destroy(); if (list) list.destroy(); },
     };
   },
 };
+/** Les points ne montent qu'à la révélation : avant, ils diraient déjà qui a tout juste. */
+function ordReveal(room, s) { s.phase = 'reveal'; for (const p of Object.keys(s.answers)) addScore(room, p, s.answers[p].pts); }
+const ordRang = (v, p, g) => { const a = v.answers && v.answers[p.pid]; return { nom: name(g, p.pid), points: p.score, fait: v.phase === 'q' && v.faits.includes(p.pid), gain: a && a.pts ? '+' + a.pts : '', bon: !!a && a.ok === 4 }; };
+/** Qui a tout trouvé, et le plus rapide d'entre eux. */
+function sansFaute(v, g) {
+  const bons = Object.keys(v.answers).filter((p) => v.answers[p].ok === 4), vite = bons.find((p) => v.answers[p].first);
+  if (!bons.length) return 'Personne n\'a fait un sans-faute';
+  if (bons.length === 1) return bons[0] === g.me ? 'Un seul sans-faute : le tien' : `Un seul sans-faute : ${g.nameOf(bons[0])}`;
+  return `${bons.length} sans-faute, le plus rapide : ${vite === g.me ? 'toi' : g.nameOf(vite || bons[0])}`;
+}
 function ordRound(s) {
   s.round++;
   if (s.round > s.st.rounds) { s.phase = 'end'; return; }
@@ -617,42 +601,8 @@ function qsjEnd(room, s) { if (s.order.filter((p) => room.players.some((x) => x.
 // =====================================================================
 // CHIFOUMI (pierre, feuille, ciseaux) : chacun contre tous
 // =====================================================================
-export const CHI = [{ id: 'pierre', e: '🪨', n: 'Pierre' }, { id: 'feuille', e: '📄', n: 'Feuille' }, { id: 'ciseaux', e: '✂️', n: 'Ciseaux' }];
-export const beats = (a, b) => (a === 'pierre' && b === 'ciseaux') || (a === 'feuille' && b === 'pierre') || (a === 'ciseaux' && b === 'feuille');
-/**
- * Deux poings face à face : count() les fait battre « Chi… Fou… Mi ! » (promesse, ~1 s), puis show() révèle
- * les deux choix (w > 0 : la gauche gagne, w < 0 : la droite gagne). Aussi utilisé par la version locale.
- */
-export function chiArena(leftName, rightName) {
-  const L = h('span', { class: 'chi-hand' }, '✊'), R = h('span', { class: 'chi-hand bot' }, '✊');
-  const word = h('span', { class: 'chi-word' });
-  const ln = h('small', null, leftName), rn = h('small', null, rightName);
-  const el = h('div', { class: 'chi-arena' }, h('div', { class: 'chi-side' }, L, ln), word, h('div', { class: 'chi-side' }, R, rn));
-  const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
-  return {
-    el,
-    names(a, b) { ln.textContent = a; rn.textContent = b; },
-    async count() {
-      L.textContent = R.textContent = '✊';
-      el.classList.remove('done', 'lw', 'rw', 'tie');
-      for (const w of ['Chi…', 'Fou…', 'Mi !']) {
-        word.textContent = w;
-        el.classList.remove('pump'); void el.offsetWidth; el.classList.add('pump');
-        sfx.tick(); buzz(8);
-        await pause(330);
-      }
-      el.classList.remove('pump');
-    },
-    show(a, b, w) {
-      const e = (id) => (CHI.find((x) => x.id === id) || {}).e || '❔';
-      L.textContent = e(a); R.textContent = b ? e(b) : '❔';
-      word.textContent = w > 0 ? '>' : w < 0 ? '<' : '=';
-      el.classList.add('done', w > 0 ? 'lw' : w < 0 ? 'rw' : 'tie');
-    },
-  };
-}
 export const chifoumiOnline = {
-  id: 'chifoumi', name: 'Chifoumi', short: 'Pierre, feuille, ciseaux : chacun contre tous', emoji: '✂️', minPlayers: 2,
+  id: 'chifoumi', name: 'Chifoumi', short: 'Pierre, feuille, ciseaux : chacun contre tous', emoji: '✂️', minPlayers: 2, neuf: true, sansScore: true,
   defaults: { rounds: 7 },
   settingsForm: (st, set) => roundsSeg(st, set, [5, 7, 10]),
   init(room, st) { const s = { gid: uid(), st, round: 0 }; chiRound(s); return s; },
@@ -670,116 +620,90 @@ export const chifoumiOnline = {
     if (s.phase === 'reveal' && now >= s.until) { chiRound(s); return true; }
     return false;
   },
-  view(room, s, pid) { return { gid: s.gid, round: s.round, rounds: s.st.rounds, phase: s.phase, deadline: s.deadline, mine: s.picks[pid] || null, n: Object.keys(s.picks).length, picks: s.phase === 'reveal' ? s.picks : null, gains: s.gains }; },
-  // Écran télé : tous les poings battent ensemble « Chi… Fou… Mi ! », puis chacun montre son choix et ses points.
+  view(room, s, pid) { return { gid: s.gid, round: s.round, rounds: s.st.rounds, phase: s.phase, deadline: s.deadline, mine: s.picks[pid] || null, prets: Object.keys(s.picks), picks: s.phase === 'reveal' ? s.picks : null, gains: s.gains }; },
+  // Écran télé : tous les poings battent ensemble « Chi… Fou… Mi ! », puis chacun montre sa main et ses points.
   tv(room, s) { return this.view(room, s, TV_PID); },
   tvMount(root, g) {
-    const bar = h('div', { class: 'tv-bar' });
-    const say = tvSay();
-    const hands = h('div', { class: 'tv-chi' });
-    const tm = tvTimer(g);
-    const st = tvStage(root, bar, say.el, hands);
-    let lastKey = null, timers = [];
-    const clear = () => { timers.forEach(clearTimeout); timers = []; };
-    return {
-      update(r, v) {
-        if (st.end(r, v.phase === 'end')) { tm.set(0); clear(); lastKey = null; return; }
-        const key = `${v.gid}:${v.round}:${v.phase}`;
-        tm.set(v.phase === 'pick' ? v.deadline : 0);
-        const on = r.players.filter((p) => p.on);
-        bar.replaceChildren(h('span', { class: 'pill' }, `✂️ Manche ${v.round}/${v.rounds}`), h('div', { class: 'grow' }), v.phase === 'pick' ? h('span', { class: 'pill' }, `🔒 ${v.n}/${on.length} ont choisi`) : null, tm.el);
-        if (key === lastKey) return;
-        lastKey = key;
-        clear();
-        if (v.phase === 'pick') {
-          say.set('📱 Choisissez en secret : pierre, feuille ou ciseaux !');
-          hands.classList.remove('done');
-          hands.replaceChildren(...on.map((p) => h('div', { class: 'tv-chi-p' }, h('span', { class: 'chi-hand' }, '✊'), h('b', null, p.name), h('span', { class: 'g' }))));
-          sfx.go();
-          return;
-        }
-        const list = r.players.filter((p) => v.picks[p.pid]).sort((a, b) => (v.gains[b.pid] || 0) - (v.gains[a.pid] || 0));
-        const els = list.map((p) => {
-          const hand = h('span', { class: 'chi-hand' }, '✊');
-          return { p, hand, el: h('div', { class: 'tv-chi-p' }, hand, h('b', null, p.name), h('span', { class: 'g' })) };
-        });
-        hands.classList.remove('done');
-        hands.replaceChildren(...els.map((x) => x.el));
-        ['Chi…', 'Fou…', 'Mi !'].forEach((w, i) => timers.push(setTimeout(() => {
-          say.set(w); sfx.tick();
-          hands.classList.remove('pump'); void hands.offsetWidth; hands.classList.add('pump');
-        }, i * 330)));
-        timers.push(setTimeout(() => {
-          hands.classList.remove('pump'); hands.classList.add('done');
-          const best = Math.max(0, ...list.map((p) => v.gains[p.pid] || 0));
-          for (const x of els) {
-            const c = CHI.find((y) => y.id === v.picks[x.p.pid]);
-            const gn = v.gains[x.p.pid] || 0;
-            x.hand.textContent = c ? c.e : '❔';
-            x.el.classList.toggle('best', gn === best && best > 0);
-            x.el.querySelector('.g').textContent = `+${gn}`;
-          }
-          say.set(best > 0 ? `🏆 ${list.filter((p) => (v.gains[p.pid] || 0) === best).map((p) => p.name).join(', ')} +${best}` : '🤝 Personne ne gagne cette manche');
-          sfx.ok();
-        }, 1050));
-      },
-      destroy() { tm.stop(); clear(); },
-    };
+    const titre = h('h2'), sous = h('p'), M = mains(), tm = barreTemps(g);
+    const st = tvStage(root, h('div', { class: 'ch-tv' }, h('div', { class: 'fr-haut' }, h('div', null, titre, sous), tm.el), M.el));
+    const D = manche(M, g, (r, v, fini, mot) => {
+      if (mot) { setText(titre, mot); setText(sous, ''); return; }
+      const best = fini ? Math.max(0, ...Object.values(v.gains)) : 0, qui = fini && best ? r.players.filter((p) => v.gains[p.pid] === best).map((p) => p.name) : [];
+      setText(titre, !fini ? 'Pierre, feuille ou ciseaux ?' : !best ? 'Égalité partout !' : qui.length > 4 ? `+${best} pour ${qui.length} joueurs` : `+${best} pour ${liste(qui)}`);
+      setText(sous, fini ? 'Un point par joueur battu' : `Manche ${v.round} sur ${v.rounds} : choisissez en secret sur vos téléphones`);
+    });
+    return { update(r, v) { if (st.end(r, v.phase === 'end')) { tm.set(0); D.arret(); return; } tm.set(v.phase === 'pick' ? v.deadline : 0, CHI_MS); D.maj(r, v); }, destroy() { D.arret(); tm.stop(); M.destroy(); } };
   },
   mount(root, g) {
-    const main = h('div', { class: 'col' });
-    const tp = timerPill(g);
-    root.append(main);
-    let lastKey = null, shown = null, arena = null;
-    const render = (r, v) => {
-      const parts = [top([pill(`✂️ Manche ${v.round}/${v.rounds}`), tp.el])];
-      if (v.phase === 'pick') {
-        parts.push(h('h2', { class: 'center' }, v.mine ? 'Choix verrouillé 🔒' : 'Choisis en secret !'),
-          h('div', { class: 'chi-btns' }, CHI.map((c) => h('button', { class: 'chi-btn' + (v.mine === c.id ? ' on' : ''), onclick: () => { g.send({ type: 'pick', c: c.id }); sfx.pop(); buzz(15); } }, h('span', { class: 'e' }, c.e), h('span', null, c.n)))),
-          h('p', { class: 'status-line' }, `${v.n}/${r.players.filter((p) => p.on).length} ont choisi · tu marques 1 point par joueur battu`));
-      } else {
-        parts.push(arena.el, h('div', { class: 'scoreboard chi-scores' }, r.players.filter((p) => v.picks[p.pid]).sort((a, b) => (v.gains[b.pid] || 0) - (v.gains[a.pid] || 0)).map((p) => {
-          const c = CHI.find((x) => x.id === v.picks[p.pid]);
-          return h('div', { class: 'score-row' }, h('span', { style: { fontSize: '28px' } }, c.e), h('span', { class: 'n' }, p.pid === g.me ? 'Toi' : p.name), h('span', { class: 'muted small' }, `total ${p.score}`), h('span', { class: 's' }, `+${v.gains[p.pid] || 0}`));
-        })), h('p', { class: 'status-line' }, 'Manche suivante dans un instant…'));
-      }
-      main.replaceChildren(...parts);
-    };
+    const M = mains(), tm = barreTemps(g), slot = h('div', { class: 'ch-bas' });
+    let choix = null;
+    const E = ecranPlateau('chifoumi', { tablee: { el: tm.el }, plateau: [M.el, slot] }), jn = monde(modeDe(null), E.el);
+    root.append(jn);
+    const D = manche(M, g, (r, v, fini, mot) => {
+      if (mot) { E.dire(mot, ''); return; }
+      if (!fini) { E.dire(v.mine ? 'C\'est choisi !' : 'Choisis en secret', v.mine ? 'Tu peux encore changer' : `Manche ${v.round} sur ${v.rounds} : 1 point par joueur battu`); return; }
+      const moi = v.picks[g.me], autres = r.players.filter((p) => p.pid !== g.me && v.picks[p.pid]);
+      const bat = autres.filter((p) => beats(moi, v.picks[p.pid])).map((p) => p.name), mal = autres.filter((p) => beats(v.picks[p.pid], moi)).map((p) => p.name);
+      const noms = (l) => (l.length > 3 ? `${l.length} joueurs` : liste(l));
+      E.dire(bat.length ? `Tu bats ${noms(bat)} !` : mal.length ? 'Perdu !' : 'Égalité !', !moi ? 'Tu joues à la prochaine manche' : bat.length ? `+${pluriel(bat.length, 'point')}` + (mal.length ? `, mais ${noms(mal)} te ${mal.length > 1 ? 'battent' : 'bat'}` : '') : mal.length ? `${noms(mal)} te ${mal.length > 1 ? 'battent' : 'bat'}` : 'Personne ne marque contre toi');
+    });
     return {
       update(r, v) {
-        if (v.phase === 'end') { tp.set(0); main.replaceChildren(...endScreen(r, g)); lastKey = 'end'; return; }
-        const key = `${v.gid}:${v.round}:${v.phase}`;
-        tp.set(v.phase === 'pick' ? v.deadline : 0);
-        if (key !== lastKey && v.phase === 'pick') sfx.go();
-        if (key !== lastKey && v.phase === 'reveal') {
-          // « Chi… Fou… Mi ! » puis on montre son choix face à celui d'un adversaire (le meilleur de la manche).
-          lastKey = key;
-          const others = r.players.filter((p) => p.pid !== g.me && v.picks[p.pid]);
-          const best = others.sort((a, b) => (v.gains[b.pid] || 0) - (v.gains[a.pid] || 0))[0];
-          arena = chiArena('Toi', best ? (others.length > 1 ? `${best.name} (et les autres)` : best.name) : '…');
-          main.replaceChildren(top([pill(`✂️ Manche ${v.round}/${v.rounds}`), tp.el]), arena.el);
-          arena.count().then(() => {
-            if (lastKey !== key) return;
-            const mine = v.picks[g.me], his = best ? v.picks[best.pid] : null;
-            arena.show(mine, his, mine && his ? (beats(mine, his) ? 1 : beats(his, mine) ? -1 : 0) : 0);
-            shown = key;
-            render(r, v);
-            (v.gains[g.me] || 0) > 0 ? sfx.ok() : sfx.bad();
-          });
-          return;
-        }
-        lastKey = key;
-        if (v.phase === 'reveal' && shown !== key) return; // compte à rebours en cours
-        render(r, v);
+        jn.dataset.m = modeDe(r);
+        if (v.phase === 'end') { tm.set(0); D.arret(); jn.replaceChildren(...endScreen(r, g)); return; }
+        if (E.el.parentNode !== jn) jn.replaceChildren(E.el);
+        E.el.dataset.phase = v.phase;
+        tm.set(v.phase === 'pick' ? v.deadline : 0, CHI_MS);
+        if (!choix) { choix = choixMains(present(r, g.me, g).perso, (c) => { g.send({ type: 'pick', c }); sfx.pop(); buzz(15); }); slot.append(choix.el); }
+        choix.choisi(v.mine); slot.hidden = v.phase !== 'pick';
+        D.maj(r, v);
       },
-      destroy() { tp.stop(); },
+      destroy() { D.arret(); tm.stop(); M.destroy(); },
     };
   },
 };
+const CHI_MS = 12000; // le temps de choisir
+/** Une manche, la même au téléphone et à la télé : les poings, « Chi… Fou… Mi ! », puis les mains et les points. */
+function manche(M, g, dire) {
+  let cle = null, vue = null, der = null, mot = '';
+  function peindre() {
+    const [r, v] = der, fini = vue === `${v.gid}:${v.round}`, moi = v.picks && v.picks[g.me];
+    const l = r.players.filter((p) => (v.phase === 'reveal' ? v.picks[p.pid] : p.on)).sort((a, b) => (b.pid === g.me) - (a.pid === g.me));
+    const best = fini ? Math.max(0, ...Object.values(v.gains)) : 0;
+    M.maj(l.map((p) => {
+      const c = fini ? v.picks[p.pid] : null, n = v.gains[p.pid] || 0, lui = p.pid === g.me;
+      const etat = !fini ? '' : lui || !moi ? (n && (lui || n === best) ? 'gagne' : '') : beats(moi, c) ? 'gagne' : beats(c, moi) ? 'perd' : 'nul';
+      return { p, nom: name(g, p.pid), moi: lui, pret: v.phase === 'reveal' || v.prets.includes(p.pid), c, etat, points: p.score - (v.phase === 'reveal' && !fini ? n : 0),
+        dit: !fini ? '' : lui || !moi ? `+${n}` : etat === 'gagne' ? 'tu gagnes' : etat === 'perd' ? 'tu perds' : 'égalité' };
+    }));
+    dire(r, v, fini, mot);
+  }
+  return {
+    arret() { M.arret(); cle = null; vue = null; mot = ''; },
+    maj(r, v) {
+      der = [r, v];
+      const k = `${v.gid}:${v.round}:${v.phase}`;
+      if (k !== cle) {
+        cle = k; M.arret(); mot = '';
+        if (v.phase === 'pick') sfx.go();
+        else {
+          M.compter((m) => { mot = m; peindre(); }).then(() => {
+            if (cle !== k) return;
+            mot = ''; vue = `${v.gid}:${v.round}`; peindre();
+            const n = v.gains[g.me];
+            if (n === 0) { sfx.bad(); M.triste(g.me); } else sfx.ok();
+            for (const pid of Object.keys(v.gains)) if (v.gains[pid] && (n === undefined || pid === g.me)) M.saute(pid);
+          });
+        }
+      }
+      peindre();
+    },
+  };
+}
 function chiRound(s) {
   s.round++;
   if (s.round > s.st.rounds) { s.phase = 'end'; return; }
-  s.picks = {}; s.gains = {}; s.phase = 'pick'; s.deadline = Date.now() + 12000;
+  s.picks = {}; s.gains = {}; s.phase = 'pick'; s.deadline = Date.now() + CHI_MS;
 }
 function chiReveal(room, s) {
   for (const p of activePids(room)) if (!s.picks[p]) s.picks[p] = pick(CHI).id; // pas de choix : au hasard
