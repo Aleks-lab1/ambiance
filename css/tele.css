@@ -241,13 +241,6 @@ body.tv-mode #toasts { top: auto; bottom: 24px; font-size: clamp(15px, 1.2vw, 26
 .tv-debate .tv-side .k { font-weight: 900; font-size: 1.05em; opacity: .9; }
 .tv-debate .tv-side .t { font-size: 2.2em; }
 .tv-debate .tv-side.on { background: rgba(255, 255, 255, .95); color: #251a4f; transform: scale(1.05); box-shadow: 0 0 2em rgba(255, 255, 255, .45); }
-.tv-anec { display: flex; align-items: center; gap: .8em; background: var(--card); border: .12em solid var(--line); border-radius: 1em; padding: .6em 1em; font-size: 1.35em; font-weight: 800; animation: cardin .4s ease both; transition: background .5s, opacity .5s, transform .5s; }
-.tv-anec:nth-child(2) { animation-delay: .1s; } .tv-anec:nth-child(3) { animation-delay: .2s; }
-.tv-anec > b { width: 1.8em; height: 1.8em; flex: none; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .25); }
-.tv-anec .t { flex: 1; }
-.tv-anec .m { font-size: .8em; font-weight: 900; white-space: nowrap; }
-.tv-anec.lie { background: var(--bad); border-color: #fff; transform: scale(1.03); }
-.tv-anec.truth { opacity: .65; }
 /* Soirée (soiree.js) : Curseur, Dans sa tête, Dans l'ordre, Chifoumi */
 .tv-sort { width: min(100%, 44em); margin: 0 auto; }
 .tv-sort .sort-wrap { gap: .4em; }
@@ -261,15 +254,6 @@ body.tv-mode #toasts { top: auto; bottom: 24px; font-size: clamp(15px, 1.2vw, 26
 .tv-items span:nth-child(2) { animation-delay: .08s; } .tv-items span:nth-child(3) { animation-delay: .16s; } .tv-items span:nth-child(4) { animation-delay: .24s; } .tv-items span:nth-child(5) { animation-delay: .32s; }
 /* Par équipes (equipes.js) */
 /* À l'unisson */
-.tv-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(14em, 1fr)); gap: .7em; }
-.tv-group { display: flex; flex-direction: column; gap: .15em; background: var(--card); border: .12em solid var(--line); border-radius: 1em; padding: .6em .9em; animation: pop .45s ease both; }
-.tv-group:nth-child(2) { animation-delay: .1s; } .tv-group:nth-child(3) { animation-delay: .2s; } .tv-group:nth-child(n + 4) { animation-delay: .3s; }
-.tv-group b { font-size: 1.6em; line-height: 1.1; }
-.tv-group .n { font-weight: 900; color: #ffd23f; }
-.tv-group .who { font-weight: 700; color: var(--muted); }
-.tv-group.many { background: #fff; color: #1d1440; border-color: transparent; }
-.tv-group.many .n { color: #0a8a5c; }
-.tv-group.many .who { color: #6b5d99; }
 /* Le Bon Mot */
 .tv-starter { font-size: 1.6em !important; }
 /* Patate chaude, La Séquence (live.js) */
@@ -977,3 +961,18 @@ html.lite .qr-j.mort { animation: none; }
 .sm-tv { flex: 1; min-height: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3em; align-items: center; } .tv .sm { --d: 74vh; --d: min(74vh, 46vw); } .sm-cote { align-self: stretch; min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 1.6em; } .sm-cote .fr-haut { flex-wrap: wrap; gap: 1em; min-height: 11em; align-content: center; } .sm-cote .fr-haut > div:first-child { flex: 1 1 100%; } .tv .sm-cote .fr-haut .jn-temps { flex: 1 1 100%; } .tv .sm-cote .fr-haut .jn-temps[hidden] { display: flex; visibility: hidden; }
 .tv .sm-cote .sus { grid-template-columns: repeat(var(--col), minmax(0, 1fr)); border-radius: 1.6em; } .tv .sm-cote .sus .sus-j { --p: 24vh; padding: 1em .3em .6em; } .tv .sm-cote .sus:is([data-n="5"], [data-n="6"], [data-n="7"], [data-n="8"]) .sus-j { --p: 17vh; } .tv .sm-cote .sus:is([data-n="9"], [data-n="10"], [data-n="11"], [data-n="12"]) .sus-j { --p: 9.5vh; padding: .5em .2em .4em; } .tv .sm-cote .sus:is([data-n="13"], [data-n="14"], [data-n="15"], [data-n="16"]) .sus-j { --p: 6vh; padding: .4em .2em .3em; } .tv .sm-cote .sus-nom { font-size: 1.15em; } .tv .sm-cote .sus-tampon { font-size: 1.4em; padding: .1em .4em; top: 34%; }
 .tv .sm-cote .sus:is([data-n="9"], [data-n="10"], [data-n="11"], [data-n="12"], [data-n="13"], [data-n="14"], [data-n="15"], [data-n="16"]) .sus-tampon { top: 4%; font-size: 1.05em; }
+/* Heads Up!, Ni oui ni non (js/oral-vue.js), Herd Mentality et Deux vérités (js/troupeau-vue.js) à la télé */
+.tv .orl { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1em; } .tv .orl .df-tv > * { min-height: 0; } .tv .orl .jn-temps, .tv-fill > .jn-temps { flex: none; margin: 0; } .tv .orl .timer-num, .tv-fill > .jn-temps .timer-num { font-size: 2.5em; } .tv .orl .jn-jauge, .tv-fill > .jn-temps .jn-jauge { height: 1.2em; }
+.tv .or-front { bottom: calc(4vh + var(--p) * .8); border-radius: .4em; } .tv .or-pile .pioche-lieu { width: min(100%, 34em); } .tv .orl .carte-mot { min-height: 36vh; border-radius: 2em; } .tv .orl .mot-w { font-size: 9em; } .tv .orl .mot-tag { font-size: 1.6em; top: -.9em; }
+.tv .or-slot { justify-content: center; } .tv .orl .eq-liste { flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); } .tv .or-slot[data-n=plein] .eq-liste { font-size: .8em; gap: .35em .5em; } .tv .orl .eq-mot small { display: none; }
+.tv .nn-mots { gap: 1.4em; padding: 2em 1.6em; border-radius: 2em; } .tv .nn-mots > b { font-size: 1.9em; } .tv .nn-mots > div { gap: 1em; } .tv .nn-mots span { font-size: 2.8em; padding: .15em .6em .25em; border-radius: .5em; }
+.tv .nn-bulle { flex: none; width: auto; min-height: 46vh; gap: 1.2em; margin-bottom: 2em; padding: 1.8em 2.2em 2.2em; border-radius: 2.4em; } .tv .nn-bulle::after { left: 3em; bottom: -1.9em; width: 3em; height: 2em; } .tv .nn-qui { font-size: 1.7em; gap: .6em; } .tv .nn-qui .jn-tete { width: 2.2em; height: 2.2em; } .tv .nn-q { font-size: 3.4em; }
+.tr-carte { flex: none; } .tv.neuf .tr-carte .qcard { margin: 1em 0 0; min-height: 0; padding: 1.8em 1.6em 1.1em; border-radius: 1.8em; background: #fff; color: #26114f; box-shadow: 0 .5em 0 rgba(38, 17, 79, .18); overflow: visible; } .tr-carte .qcard::before, .tr-carte .qcard::after { content: none; } .tv .tr-carte .big { font-size: 2.9em; font-weight: 700; line-height: 1.1; } .tv .tr-carte .jn-theme { font-size: 1.4em; padding: .2em 1em; top: -.8em; }
+.tv .tr { flex: 1 1 0; min-height: 0; flex-wrap: wrap; gap: 1em; align-content: stretch; } .tv .dv-a[data-v=vrai] { padding-top: .95em; } .tv .dv-a[data-v=faux] { padding-top: 1.2em; } .tv .tr-enclos { justify-content: center; flex: 1 1 11em; gap: .3em; padding: .8em .6em; border-radius: 1.8em; box-shadow: inset 0 -2.4em 0 #7fcf63; } .tv .tr-enclos.seul { box-shadow: inset 0 -2.4em 0 #bcaedd; } .tv .tr-enclos.muet { box-shadow: none; } .tv .tr-enclos.devant { flex: 2.2 1 16em; } .tv .tr-enclos.tous { flex: 1 1 100%; }
+.tv .tr-mot { font-size: 1.6em; padding: .15em .7em .2em; border-radius: .6em; } .tv .devant .tr-mot { font-size: 2.1em; } .tv .muet .tr-mot { font-size: 1.4em; } .tv .tr-gens { gap: .4em 1em; } .tv .tr-j { min-width: 5em; max-width: 9em; } .tv .tr-j .jn-perso { height: 19vh; } .tv .tr-j .jn-tete { width: 4em; height: 4em; } .tv .tr-j b { font-size: 1.15em; padding: .05em .6em .1em; } .tv .tr em { font-size: 1.3em; padding: .05em .7em .1em; }
+.tv .tr-j.fait { transform: translateY(-.8em); } .tv .tr-j.fait::after { width: 1.6em; height: 1.6em; font-size: 1.2em; } .tv .tr:not([data-g="0"]):not([data-g="1"]):not([data-g="2"]):not([data-g="3"]) .jn-perso { height: 12vh; } .tv .tr:not([data-g="0"]):not([data-g="1"]):not([data-g="2"]):not([data-g="3"]) .jn-tete { width: 3em; height: 3em; }
+.dv-tv { grid-template-columns: minmax(0, 18em) minmax(0, 1fr); } .tv .dv-tv .df-lumiere { --p: 38vh; width: 14em; } .tv .dv-tv .df-dit h2 { font-size: 2.5em; }
+.tv .dv-tv .df-slot { gap: 1.1em; } .tv .dv-theme { margin: 0; padding: .45em 1em .5em; border-radius: 1em; background: #26114f; color: #fff; font-size: 1.6em; line-height: 1.15; text-align: center; } .tv .dv { gap: 1.1em; } .tv .dv-a { min-height: 5em; gap: .4em 1.2em; padding: .7em 1.2em .8em .8em; border-radius: 1.6em; box-shadow: 0 .4em 0 rgba(38, 17, 79, .18); } .tv .dv-a > b { width: 1.9em; height: 1.9em; border-radius: .6em; font-size: 1.9em; } .tv .dv-t { font-size: calc(1.65em - var(--l, 0) * .0035em); }
+.tv .dv-gens { gap: .3em; padding-left: 4.8em; } .tv .dv-gens .jn-tete { width: 2.5em; height: 2.5em; } .tv .dv-a .sus-tampon { top: -.95em; right: 1em; font-size: 1.5em; } .tv .dv-a[data-v=faux] .sus-tampon { font-size: 2em; }
+.tv .dv-tv .jn-rang { gap: .2em; } .tv .dv-tv .jn-rang .jn-tete { width: 2.6em; height: 2.6em; } .tv .dv-tv .jn-rang[hidden] { display: none; }
+.tv .vides i { height: .7em; }

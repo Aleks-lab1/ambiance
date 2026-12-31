@@ -16,8 +16,8 @@ run(async () => {
   await t.at(gs).getByRole('button', { name: /C'est parti/ }).click(); await W(150);
   s = await S(t);
   const helper = P.find((x) => x !== gs);
-  check(s.phase === 'play' && (await t.at(helper).locator('.word-card').innerText()).includes(s.word), 'les autres voient le mot');
-  check(!(await t.at(gs).locator('.word-card').count()) && !(await t.txt(gs)).includes(s.word), 'celui qui devine ne le voit pas');
+  check(s.phase === 'play' && (await t.at(helper).locator('.carte-mot').innerText()).includes(s.word), 'les autres voient le mot');
+  check(!(await t.txt(gs)).includes(s.word), 'celui qui devine ne le voit pas');
   await t.at(helper).getByRole('button', { name: /Trouvé/ }).click(); await W(150);
   check(await score(t, gs) === 1, 'mot trouvé : +1 pour celui qui devine');
   await t.get(() => { window.__h.s.deadline = Date.now(); });
@@ -34,11 +34,12 @@ run(async () => {
   const third = P.find((x) => x !== s.victim && x !== s.asker);
   await t.at(s.asker).getByRole('button', { name: /C'est parti/ }).click(); await W(150);
   const q1 = (await S(t)).q;
-  check((await t.txt(s.victim)).includes(q1) && (await t.txt(third)).includes(q1), 'la question s\'affiche chez tout le monde');
-  await t.at(s.asker).locator('.qcard').click(); await W(150);
+  const vus = [await t.txt(s.victim), await t.txt(third)].map((x) => x.replace(/\u00a0/g, ' ')); // espaces insécables devant « ? »
+  check(vus.every((x) => x.includes(q1)), 'la question s\'affiche chez tout le monde');
+  await t.at(s.asker).locator('.nn-bulle').click(); await W(150);
   check((await S(t)).qn === 2, 'celui qui interroge passe à la question suivante');
-  check(!(await t.at(s.victim).getByRole('button', { name: /a dit oui ou non/ }).count()), 'pas de buzzer pour celui qui répond');
-  await t.at(third).getByRole('button', { name: /a dit oui ou non/ }).click(); await W(150);
+  check(!(await t.at(s.victim).getByRole('button', { name: /Buzzer|Oui ou non entendu/ }).count()), 'pas de buzzer pour celui qui répond');
+  await t.at(third).getByRole('button', { name: /Buzzer|Oui ou non entendu/ }).click(); await W(150);
   s = await S(t);
   check(s.phase === 'result' && s.won === false && /craqué/.test(await t.txt('A')), 'buzzer : perdu, affiché chez tout le monde');
   await clean(t, 'Ni oui ni non'); await t.browser.close();

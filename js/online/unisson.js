@@ -1,9 +1,10 @@
 // À l'unisson (en ligne) : un thème s'affiche, chacun écrit UNE réponse en secret.
 // On marque autant de points que de joueurs qui ont écrit la même chose. Les « moutons noirs » sont seuls.
 import { h, uid, seg, levenshtein, setText } from '../ui.js';
-import { drawNew, TV_PID, tvWho, tvTimer, tvStage, tvSay, ranking } from './kit.js';
-import { gameColors } from '../themes.js';
-import { podium, levelPicker } from '../common.js';
+import { drawNew, TV_PID, tvStage, tvSay, textForm, endScreen } from './kit.js';
+import { levelPicker } from '../common.js';
+import { monde, modeDe, barreTemps, remplir, pluriel } from '../partie.js';
+import { pre } from '../troupeau-vue.js';
 import { sfx, buzz } from '../sfx.js';
 import { softNorm } from '../race-core.js';
 import DATA from '../data/unisson.js';
@@ -35,6 +36,7 @@ const unisson = {
   short: 'Répondez tous pareil',
   emoji: '🤝',
   minPlayers: 3,
+  neuf: true, // style de l'accueil dans la partie, aussi à la télé (.tv.neuf)
   defaults: { rounds: 8, time: 25, levels: ['fun'] },
 
   settingsForm(st, set) {
@@ -86,129 +88,100 @@ const unisson = {
 
   view(room, s, pid) {
     return {
-      gid: s.gid, phase: s.phase, round: s.round, rounds: s.st.rounds, prompt: s.prompt, deadline: s.deadline,
+      gid: s.gid, phase: s.phase, round: s.round, rounds: s.st.rounds, prompt: s.prompt, deadline: s.deadline, time: s.st.time,
       answered: Object.keys(s.answers), mine: s.answers[pid] || null,
       groups: s.phase === 'reveal' ? s.groups : null, gains: s.phase === 'reveal' ? s.gains : null,
     };
   },
 
-  // Écran télé : le thème en grand, qui a déjà répondu, puis les réponses regroupées (les plus nombreuses en haut).
+  // Écran télé : le thème en grand, le troupeau dans le pré ; à la révélation, chacun rejoint ceux qui ont répondu comme lui.
   tv(room, s) { return this.view(room, s, TV_PID); },
   tvMount(root, g) {
-    const colors = gameColors('unisson', ['#00b09b', '#96c93d']);
-    const bar = h('div', { class: 'tv-bar' });
-    const cardSlot = h('div');
-    const who = tvWho();
-    const say = tvSay();
-    const groups = h('div', { class: 'tv-groups' });
-    const tm = tvTimer(g);
-    const st = tvStage(root, bar, cardSlot, who.el, say.el, groups);
+    const temps = barreTemps(g), slot = h('div', { class: 'tr-carte' }), le = pre({ grand: true }), say = tvSay();
+    const st = tvStage(root, temps.el, slot, say.el, le.el);
     let lastKey = null;
     return {
       update(r, v) {
-        if (st.end(r, v.phase === 'end')) { tm.set(0); lastKey = null; return; }
+        if (st.end(r, v.phase === 'end')) { temps.set(0); lastKey = null; return; }
         const k = `${v.gid}:${v.round}:${v.phase}`;
-        tm.set(v.phase === 'write' ? v.deadline : 0);
-        bar.replaceChildren(h('span', { class: 'pill' }, `🤝 Manche ${v.round}/${v.rounds}`), h('div', { class: 'grow' }), tm.el);
-        if (cardSlot.dataset.k !== `${v.gid}:${v.round}`) {
-          cardSlot.dataset.k = `${v.gid}:${v.round}`;
-          cardSlot.replaceChildren(h('div', { class: 'tv-card tv-bigcard', style: { '--g1': colors[0], '--g2': colors[1] } }, h('div', { class: 'kicker' }, 'Pensez tous pareil…'), h('div', { class: 'q' }, v.prompt)));
-        }
-        who.el.classList.toggle('hidden', v.phase !== 'write');
-        if (v.phase === 'write') who.set(r, v.answered);
-        if (k === lastKey) return;
-        if (v.phase === 'write') {
-          say.set('📱 Écrivez UNE réponse en secret : comme la majorité !');
-          groups.replaceChildren();
-          sfx.go();
-        } else {
-          const lone = v.groups.length > 1 && v.groups[0].pids.length > 1;
-          say.set(v.groups.length && v.groups[0].pids.length > 1 ? `🤝 ${v.groups[0].pids.length} esprits à l'unisson !` : '🐑 Que des moutons noirs !');
-          groups.replaceChildren(...v.groups.map((gr) => h('div', { class: 'tv-group' + (gr.pids.length > 1 ? ' many' : '') },
-            h('b', null, gr.text), h('span', { class: 'n' }, gr.pids.length > 1 ? `× ${gr.pids.length} · +${gr.pids.length - 1} chacun` : (lone ? '🐑 Mouton noir' : '0')),
-            h('span', { class: 'who' }, gr.pids.map((p) => g.nameOf(p)).join(', ')))));
-          sfx.end();
-        }
+        temps.set(v.phase === 'write' ? v.deadline : 0, v.time * 1000);
+        remplir(slot, `${v.gid}:${v.round}`, () => carte(v));
+        le.maj(r.players.filter((p) => p.on), troupeaux(r, v), { faits: v.answered, nom: g.nameOf });
+        say.set(v.phase === 'write' ? 'Écrivez la même chose que les autres !' : bilan(v)[0]);
+        if (k !== lastKey) { if (v.phase === 'write') sfx.go(); else { sfx.end(); reagir(le, v); } }
         lastKey = k;
       },
-      destroy() { tm.stop(); },
+      destroy() { temps.stop(); le.destroy(); },
     };
   },
   mount(root, g) {
-    const head = h('div', { class: 'row' });
-    const cardSlot = h('div');
-    const body = h('div', { class: 'col' });
-    const status = h('p', { class: 'status-line' });
-    const hostSlot = h('div', { class: 'col' });
-    root.append(head, cardSlot, body, status, hostSlot);
-    const timer = h('span', { class: 'pill timer-num', style: { fontSize: '15px' } });
-    let v = null, lastKey = null, input = null, lastTick = null;
-    const colors = gameColors('unisson', ['#00b09b', '#96c93d']);
-
+    const temps = barreTemps(g), slot = h('div', { class: 'tr-carte' }), le = pre(), dock = h('div', { class: 'host-dock' });
+    const titre = h('h2'), sous = h('p'), dit = h('div', { class: 'pt-dit', 'aria-live': 'polite' }, titre, sous), mienne = h('p', { class: 'df-mienne' });
+    const tf = textForm({ placeholder: 'Un mot ou deux…', max: 40, button: 'Valider', onSubmit: (t) => { g.send({ type: 'answer', v: t }); sfx.pop(); buzz(15); } });
+    const bouton = h('button', { class: 'btn', onclick: () => g.send({ type: 'next' }) });
+    const ecran = h('div', { class: 'hm' }, h('div', { class: 'hm-g' }, slot, dit, tf.form, mienne), h('div', { class: 'hm-d' }, le.el, dock));
+    const jn = monde('online', temps.el, ecran);
+    root.append(jn);
+    let v = null, lastKey = null, lastTick = null, fini = false;
     const iv = setInterval(() => {
-      if (!v || v.phase === 'end') { timer.textContent = ''; return; }
-      const sec = Math.ceil(Math.max(0, v.deadline - g.now()) / 1000);
-      setText(timer, (v.phase === 'write' ? '⏱ ' : '⏭ ') + sec);
-      timer.classList.toggle('low', v.phase === 'write' && sec <= 5);
-      if (v.phase === 'write' && sec <= 3 && sec > 0 && sec !== lastTick) { lastTick = sec; sfx.tick(); }
+      if (!v || v.phase !== 'write') return;
+      const sec = Math.ceil((v.deadline - g.now()) / 1000);
+      if (sec <= 3 && sec > 0 && sec !== lastTick) { lastTick = sec; sfx.tick(); }
     }, 200);
-
     return {
       update(r, view) {
         v = view;
-        const k = `${v.gid}:${v.round}:${v.phase}`;
-        const me = r.players.find((p) => p.pid === g.me);
-        if (v.phase === 'end') {
-          head.replaceChildren(); cardSlot.replaceChildren(); status.textContent = ''; hostSlot.replaceChildren();
-          body.replaceChildren(h('div', { class: 'center' }, h('div', { class: 'hero-emo' }, '🏆'), h('h2', null, 'Fin de la partie !')),
-            podium(ranking(r, g)), g.hostBar());
-          lastKey = k;
-          return;
-        }
-        head.replaceChildren(h('span', { class: 'pill' }, `🤝 ${v.round}/${v.rounds}`), h('div', { class: 'grow' }), h('span', { class: 'pill' }, '🏆 ' + (me ? me.score : 0)), timer);
-        if (cardSlot.dataset.k !== `${v.gid}:${v.round}`) {
-          cardSlot.dataset.k = `${v.gid}:${v.round}`;
-          cardSlot.replaceChildren(h('div', { class: 'qcard anim', style: { '--g1': colors[0], '--g2': colors[1], minHeight: '0', padding: '22px 18px' } },
-            h('div', { class: 'kicker' }, 'Pensez tous pareil…'), h('div', { class: 'big' }, v.prompt)));
-        }
-        if (v.phase === 'write') {
-          if (v.mine) {
-            body.replaceChildren(h('div', { class: 'panel center' }, h('p', { class: 'muted small' }, 'Ta réponse'), h('h3', null, v.mine), h('p', { class: 'muted small' }, 'Attends les autres… 🤞')));
-            body.dataset.k = k + ':done';
-          } else if (body.dataset.k !== k + ':form') {
-            const typed = input ? input.value : '';
-            input = h('input', { class: 'input', placeholder: 'Ta réponse (un mot ou deux)…', maxlength: '40', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'send' });
-            input.value = lastKey === k ? typed : '';
-            body.replaceChildren(h('form', { class: 'chat-form', onsubmit: (e) => { e.preventDefault(); const t = input.value.trim(); if (t) { g.send({ type: 'answer', v: t }); sfx.pop(); buzz(15); } } },
-              input, h('button', { class: 'btn btn-primary', type: 'submit' }, 'Valider')),
-            h('p', { class: 'muted small center' }, 'Essaie de répondre comme la majorité !'));
-            body.dataset.k = k + ':form';
-          }
-          const total = r.players.filter((p) => p.on).length;
-          setText(status, `✍️ ${v.answered.length}/${total} ont répondu`);
-        } else {
-          body.dataset.k = k;
-          const lone = v.groups.length > 1 && v.groups[0].pids.length > 1;
-          body.replaceChildren(h('div', { class: 'col' }, v.groups.map((gr) => h('div', { class: 'reveal-opt' + (gr.pids.length > 1 ? ' real' : '') },
-            h('div', { class: 'txt' }, `${gr.text}${gr.pids.length > 1 ? ' × ' + gr.pids.length : ''}`),
-            h('div', { class: 'meta' }, h('span', null, gr.pids.map((p) => (p === g.me ? 'Toi' : g.nameOf(p))).join(', ')),
-              h('b', null, gr.pids.length > 1 ? `+${gr.pids.length - 1} chacun` : (lone ? '🐑 Mouton noir' : '0')))))));
-          status.textContent = '';
-          if (lastKey !== k) {
-            const mine = v.gains[g.me] || 0;
-            if (mine) { sfx.ok(); buzz(40); } else sfx.bad();
-          }
-        }
-        if (lastKey !== k && v.phase === 'write') { lastTick = null; sfx.go(); }
+        jn.dataset.m = modeDe(r);
+        const k = `${v.gid}:${v.round}:${v.phase}`, frais = k !== lastKey, ecrire = v.phase === 'write';
         lastKey = k;
-        hostSlot.replaceChildren(g.isHost
-          ? h('button', { class: 'btn ' + (v.phase === 'reveal' ? 'btn-primary btn-big' : 'btn-soft') + ' btn-block', onclick: () => g.send({ type: 'next' }) }, v.phase === 'reveal' ? 'Manche suivante →' : '⏭ Révéler maintenant')
-          : null);
+        if (v.phase === 'end') { temps.set(0); fini = true; jn.replaceChildren(...endScreen(r, g)); return; }
+        if (fini) { fini = false; jn.replaceChildren(temps.el, ecran); }
+        const me = r.players.find((p) => p.pid === g.me);
+        ecran.dataset.phase = v.phase;
+        temps.set(ecrire ? v.deadline : 0, v.time * 1000);
+        remplir(slot, `${v.gid}:${v.round}`, () => carte(v));
+        if (frais && ecrire) tf.clear();
+        tf.form.hidden = !ecrire || !!v.mine;
+        mienne.textContent = ecrire && v.mine ? `Ta réponse : ${v.mine}` : '';
+        const [t, s] = ecrire ? ['', v.mine ? 'On attend les autres…' : 'Réponds comme la majorité !'] : bilan(v, g.me);
+        titre.hidden = !t;
+        if (titre.textContent !== t) titre.textContent = t;
+        const ss = s + (!ecrire && me ? ` Tu as ${pluriel(me.score, 'point')}.` : '');
+        if (sous.textContent !== ss) sous.textContent = ss;
+        le.maj(r.players.filter((p) => p.on), troupeaux(r, v), { faits: v.answered, nom: (pid) => (pid === g.me ? 'Toi' : g.nameOf(pid)), moi: g.me });
+        dock.hidden = !g.isHost;
+        bouton.className = 'btn ' + (ecrire ? '' : 'btn-primary btn-big');
+        setText(bouton, ecrire ? 'Révéler maintenant' : 'Manche suivante');
+        if (!bouton.parentNode) dock.append(bouton);
+        if (!frais) return;
+        if (ecrire) { lastTick = null; sfx.go(); return; }
+        reagir(le, v);
+        if (v.gains[g.me]) { sfx.ok(); buzz(40); } else sfx.bad();
       },
-      destroy() { clearInterval(iv); },
+      destroy() { clearInterval(iv); temps.stop(); le.destroy(); },
     };
   },
 };
+
+const carte = (v) => h('div', { class: 'qcard anim' }, h('span', { class: 'jn-theme' }, `Manche ${v.round} sur ${v.rounds}`), h('div', { class: 'big' }, v.prompt));
+
+/** Les enclos de la révélation : du plus grand groupe aux moutons noirs, puis ceux qui n'ont rien écrit. */
+function troupeaux(r, v) {
+  if (v.phase !== 'reveal') return null;
+  const lone = v.groups.length > 1 && v.groups[0].pids.length > 1; // un vrai troupeau : les autres sont des moutons noirs
+  const muets = r.players.filter((p) => p.on && !v.groups.some((x) => x.pids.includes(p.pid))).map((p) => p.pid);
+  return [...v.groups.map((x) => ({ text: x.text, pids: x.pids, seul: x.pids.length < 2, note: x.pids.length > 1 ? `+${x.pids.length - 1} chacun` : lone ? 'Mouton noir' : '' })),
+    ...(muets.length ? [{ text: 'Sans réponse', pids: muets, muet: true }] : [])];
+}
+/** [ce qui s'est passé, ce que j'y gagne] */
+function bilan(v, moi = null) {
+  const n = v.groups.length ? v.groups[0].pids.length : 0;
+  const g = v.gains[moi];
+  return [n > 1 ? `${n} dans le même troupeau !` : v.groups.length ? 'Que des moutons noirs !' : 'Personne n\'a répondu !', g ? `+${pluriel(g, 'point')} pour toi.` : g === 0 ? 'Rien pour toi.' : 'Tu n\'as pas répondu.'];
+}
+function reagir(le, v) {
+  setTimeout(() => { le.saute(Object.keys(v.gains).filter((p) => v.gains[p])); if (v.groups.length > 1 && v.groups[0].pids.length > 1) le.triste(Object.keys(v.gains).filter((p) => !v.gains[p])); }, 800);
+}
 
 function next(room, s) {
   s.round++;

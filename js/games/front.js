@@ -3,16 +3,20 @@ import { h, topbar, seg, shuffle, countdown, setText } from '../ui.js';
 import { avantPartie, onlineBanner, rulesInfo } from '../common.js';
 import { get, set, makeDeck } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
+import { monde, persoLocal, pluriel } from '../partie.js';
+import { scene } from '../defi-vue.js';
+import { listeMots } from '../equipes-vue.js';
 
 export function start(ctx) {
   const { root, meta } = ctx;
   let alive = true;
-  let cleanupPlay = null;
+  let cleanupPlay = null, fin = null, tours = 0;
   const opts = Object.assign({ time: 60 }, get('front', {}));
   const dataP = import('../data/front.js').then((m) => m.default);
 
   async function setup() {
     cleanupPlay && cleanupPlay();
+    oublier();
     const cats = await dataP;
     if (!alive) return;
     avantPartie(ctx,
@@ -25,7 +29,10 @@ export function start(ctx) {
       h('button', { class: 'btn btn-soft btn-block', onclick: () => play({ id: 'mix', name: 'Grand mélange', emoji: '🎲', words: cats.flatMap((c) => c.words) }) }, '🎲 Grand mélange'));
   }
 
+  const oublier = () => { if (fin) { fin.destroy(); fin = null; } };
+
   async function play(cat) {
+    oublier();
     // Autorisation des capteurs (iOS) — doit être demandée sur un geste.
     let sensors = 'DeviceOrientationEvent' in window;
     try {
@@ -44,10 +51,10 @@ export function start(ctx) {
     let t = null;
     const wordEl = h('div', { class: 'word' });
     const timeEl = h('div', { class: 't' });
-    const sub = h('div', { style: { fontWeight: '800', opacity: '.85' } });
+    const sub = h('div', { class: 'sub' });
     const flip = h('button', { class: 'icon-btn exit', 'aria-label': 'Quitter', onclick: () => finish() }, '✕');
     const center = h('div', { class: 'center' }, wordEl, sub);
-    const help = h('div', { class: 'help' }, h('span', null, '⬅ Passer'), h('span', null, 'Trouvé ➡'));
+    const help = h('div', { class: 'help' }, h('span', null, 'Passer'), h('span', { class: 'oui' }, 'Trouvé'));
     const el = h('div', { class: 'front-play' },
       h('button', { class: 'zone', 'aria-label': 'Passer', onclick: () => answer('pass') }),
       h('button', { class: 'zone', 'aria-label': 'Trouvé', onclick: () => answer('ok') }),
@@ -130,16 +137,16 @@ export function start(ctx) {
       if (!alive) return;
       const score = results.filter((x) => x.r === 'ok').length;
       sfx.end();
-      root.replaceChildren(
-        topbar(ctx, { onBack: setup }),
-        h('div', { class: 'center col' }, h('div', { class: 'hero-emo' }, score >= 10 ? '🏆' : score >= 5 ? '🎉' : '😅'), h('h2', null, `${score} mot${score > 1 ? 's' : ''} trouvé${score > 1 ? 's' : ''} !`), h('p', { class: 'muted' }, `${cat.emoji} ${cat.name}`)),
-        h('div', { class: 'result-list' }, results.map((x) => h('div', { class: 'result-item' + (x.r === 'ok' ? '' : ' pass') }, h('span', { class: 't' }, x.w), h('span', { class: 'r' }, x.r === 'ok' ? '✅' : '⏭️')))),
-        h('div', { class: 'grow' }),
-        h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => play(cat) }, '🔁 Rejouer (joueur suivant)'),
-        h('button', { class: 'btn btn-soft btn-block', onclick: setup }, 'Changer de catégorie'));
+      const sc = fin = scene();
+      root.replaceChildren(topbar(ctx, { onBack: setup }), monde('ici',
+        h('div', { class: 'orl', 'data-jeu': 'front', 'data-phase': 'recap' }, h('div', { class: 'df' }, h('div', { class: 'df-g' }, sc.el),
+          h('div', { class: 'df-d' }, h('div', { class: 'df-slot or-slot' }, results.length ? listeMots(results.map((x) => ({ label: x.w, r: x.r }))) : h('p', { class: 'df-invite' }, 'Aucune carte cette fois.')),
+            h('div', { class: 'host-dock' }, h('button', { class: 'btn', onclick: setup }, 'Catégories'), h('button', { class: 'btn btn-primary btn-big', onclick: () => play(cat) }, 'Joueur suivant')))))));
+      tours++;
+      sc.maj({ p: { pid: 'j', perso: persoLocal(tours) }, cle: 'fin', titre: `${pluriel(score, 'mot')} trouvé${score > 1 ? 's' : ''} !`, sous: `${cat.emoji} ${cat.name}`, etat: score ? 'ok' : 'non', tampon: score >= 5 ? 'Bravo !' : score ? 'Pas mal !' : 'Aïe !' });
     }
   }
 
   setup();
-  return () => { alive = false; cleanupPlay && cleanupPlay(); };
+  return () => { alive = false; cleanupPlay && cleanupPlay(); oublier(); };
 }

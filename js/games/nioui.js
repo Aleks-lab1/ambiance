@@ -1,18 +1,21 @@
 // Ni oui ni non : tenir sans dire « oui » ni « non ».
-import { h, topbar, seg, countdown, timerView } from '../ui.js';
+import { h, topbar, seg, countdown } from '../ui.js';
 import { avantPartie, onlineBanner, rulesInfo } from '../common.js';
-import { get, set, makeDeck, getPlayers, sip } from '../store.js';
+import { get, set, makeDeck, getPlayers } from '../store.js';
 import { playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
+import { monde, persoLocal } from '../partie.js';
+import { tablee } from '../plateau-vue.js';
+import { ecranNioui } from '../oral-vue.js';
 
 export function start(ctx) {
   const { root, meta } = ctx;
-  let timer = null;
+  let timer = null, ecran = null, table = null;
   const opts = Object.assign({ time: 60 }, get('nioui', {}));
   const dataP = import('../data/nioui.js').then((m) => m.default);
 
   function setup() {
-    timer && timer.stop();
+    fermer();
     avantPartie(ctx,
       onlineBanner(ctx, 'nioui', { text: 'Les questions arrivent sur le téléphone de celui qui interroge, et tous les autres ont un buzzer.' }),
       rulesInfo(meta, 'Ou sur un seul téléphone', h('p', null, 'Mots interdits : oui, non, ouais, nan, si, ok… et les hochements de tête !')),
@@ -25,62 +28,48 @@ export function start(ctx) {
   function play(questions) {
     const deck = makeDeck('nioui', questions);
     const players = getPlayers();
-    const scores = Object.fromEntries(players.map((p) => [p, 0]));
-    let turn = 0;
-    const top = topbar(ctx, { onBack: setup });
+    const pts = players.map(() => 0);
+    const gens = players.map((name, i) => ({ pid: 'p' + i, name, perso: persoLocal(i) }));
+    const autre = { pid: 'j', name: 'Joueur suivant', perso: persoLocal(0) };
+    let turn = 0, phase = 'ready', q = '', n = 0, won = false, fin = 0;
+    fermer();
+    table = tablee();
+    const vue = ecran = ecranNioui({ now: () => Date.now() }, { agir });
+    root.replaceChildren(topbar(ctx, { onBack: setup }), monde('ici', gens.length > 1 ? table.el : null, vue.el));
 
-    function intro() {
-      const victim = players.length ? players[turn % players.length] : null;
-      const asker = players.length > 1 ? players[(turn + 1) % players.length] : null;
-      root.replaceChildren(top, h('div', { class: 'big-center' },
-        h('div', { class: 'hero-emo' }, '🙅'),
-        h('p', { class: 'muted' }, 'Au tour de'),
-        h('h2', { style: { fontSize: '40px' } }, victim || 'Joueur suivant'),
-        h('p', { class: 'muted', style: { maxWidth: '32ch' } }, `${asker || 'Un autre joueur'} prend le téléphone et pose les questions, très vite ! Tiens ${opts.time} secondes sans dire oui ni non.`),
-        h('button', { class: 'btn btn-primary btn-big', onclick: () => round(victim) }, 'C\'est parti !')));
+    const a = (i) => (gens.length ? gens[i % gens.length] : autre);
+    function peindre() {
+      const p = a(turn), inter = gens.length > 1 ? a(turn + 1) : null;
+      if (gens.length > 1) table.maj(gens.map((x, i) => ({ p: x, nom: x.name, points: pts[i], actif: x === p })));
+      vue.maj({ cle: String(turn), p, V: gens.length ? p.name : phase === 'ready' ? 'Le joueur suivant' : 'Le joueur', moi: false, a: phase === 'play' ? inter : null, A: inter ? inter.name : 'Quelqu\'un', inter: phase !== 'ready', chef: true, phase, q, qn: n, won,
+        time: opts.time, fin, suiv: inter && phase !== 'ready' ? { p: inter, nom: inter.name } : null, tour: phase === 'ready' && inter ? `${inter.name} prend le téléphone` : '' });
     }
-
-    function round(victim) {
-      const tv = timerView(opts.time);
-      const qEl = h('div', { class: 'big' }, deck.next());
-      let n = 1;
-      const countEl = h('span', { class: 'pill' }, '1 question');
-      const card = h('div', { class: 'qcard anim', style: { minHeight: '0', cursor: 'pointer' } },
-        h('div', { class: 'kicker' }, 'Pose cette question'), qEl, h('div', { class: 'foot' }, '👆 Touche la carte pour la question suivante'));
-      card.onclick = () => {
-        qEl.textContent = deck.next();
-        n++;
-        countEl.textContent = `${n} questions`;
-        sfx.pop();
-        card.classList.remove('anim'); void card.offsetWidth; card.classList.add('anim');
-      };
-      root.replaceChildren(
-        h('div', { class: 'row' }, h('span', { class: 'pill' }, '🙅 ' + (victim || 'Joueur')), h('div', { class: 'grow' }), countEl),
-        tv.el, card, h('div', { class: 'grow' }),
-        h('button', { class: 'btn btn-bad btn-big btn-block', onclick: () => end(false) }, '😱 Oui ou non entendu !'));
-      sfx.go();
-      timer = countdown({
-        seconds: opts.time,
-        onTick: (l, s, ch) => { if (!root.isConnected) { timer.stop(); return; } tv.set(l, opts.time * 1000); if (ch && s <= 5 && s > 0) sfx.tick(); },
-        onEnd: () => end(true),
-      });
-      let done = false;
-      function end(won) {
-        if (done) return;
-        done = true;
-        timer.stop();
-        if (won) { sfx.fanfare(); buzz([60, 40, 100]); if (victim) scores[victim]++; } else { sfx.bad(); buzz([150, 80, 150]); }
-        root.replaceChildren(top, h('div', { class: 'big-center' },
-          h('div', { class: 'hero-emo' }, won ? '🏆' : '😱'),
-          h('h2', null, won ? `${victim || 'Bravo'} a tenu ${opts.time} secondes !` : 'Perdu !'),
-          h('p', null, won ? 'Imbattable ! +1 point.' : `${victim || 'Le joueur'} prend ${sip(2)}. Il a craqué après ${n} question${n > 1 ? 's' : ''}.`),
-          players.length ? h('div', { class: 'scoreboard', style: { width: '100%' } }, Object.entries(scores).sort((a, b) => b[1] - a[1]).map(([p, sc]) => h('div', { class: 'score-row' }, h('span', { class: 'n' }, p), h('span', { class: 's' }, String(sc))))) : null,
-          h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => { turn++; intro(); } }, 'Joueur suivant →')));
+    function agir(type) {
+      if (type === 'start') {
+        phase = 'play'; q = deck.next(); n = 1; fin = Date.now() + opts.time * 1000; sfx.go();
+        timer = countdown({ seconds: opts.time, onTick: (l, s, ch) => { if (!root.isConnected) { timer.stop(); return; } if (ch && s <= 5 && s > 0) sfx.tick(); }, onEnd: () => finir(true) });
       }
+      if (type === 'q') { q = deck.next(); n++; sfx.pop(); }
+      if (type === 'fail') { finir(false); return; }
+      if (type === 'next') { turn++; phase = 'ready'; }
+      peindre();
     }
-    intro();
+    function finir(oui) {
+      if (phase !== 'play') return;
+      timer.stop();
+      phase = 'result'; won = oui;
+      if (won) { sfx.fanfare(); buzz([60, 40, 100]); if (gens.length) pts[turn % gens.length]++; } else { sfx.bad(); buzz([150, 80, 150]); }
+      peindre();
+    }
+    peindre();
+  }
+
+  function fermer() {
+    if (timer) timer.stop();
+    if (ecran) { ecran.destroy(); ecran = null; }
+    if (table) { table.destroy(); table = null; }
   }
 
   setup();
-  return () => timer && timer.stop();
+  return fermer;
 }

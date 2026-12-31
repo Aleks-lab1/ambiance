@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = 'fe3d13fc70';
+const VERSION = '8fc748c8a6';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-f2cc29c597';
@@ -10,10 +10,10 @@ const GRAND_CACHE = 'ambiance-grand-87ecccb784';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
   "./": "218875c21b43864a",
-  "./css/jeux.css": "9c036fc18f8aa9dc",
+  "./css/jeux.css": "99dfe566dbe72cf8",
   "./css/radeau.css": "f2fc859821507783",
   "./css/style.css": "dc34f8eda070774a",
-  "./css/tele.css": "8830403f8ea579ad",
+  "./css/tele.css": "f59e5cb8604725f2",
   "./fonts/OFL.txt": "9bbd4f5f107895d5",
   "./fonts/fredoka-600.woff2": "b62f2898de150f01",
   "./fonts/fredoka-700.woff2": "ee61b48acab42fcf",
@@ -104,14 +104,14 @@ const ASSETS = {
   "./js/games/doigt.js": "53aa20717d2a5b71",
   "./js/games/duel.js": "02a31ed7a56613ad",
   "./js/games/enligne.js": "1fa065abf1b80e42",
-  "./js/games/front.js": "9becabcd9a61bde7",
+  "./js/games/front.js": "f428a6ba53eb1e86",
   "./js/games/imposteur.js": "b2a8a02d1e3470d3",
   "./js/games/index.js": "d50ae0d451750fb1",
   "./js/games/loup.js": "1dafb392aef892c5",
   "./js/games/majorite.js": "725e4435a97aad27",
   "./js/games/morpion.js": "b4ae6386f6e7cc69",
   "./js/games/motmystere.js": "e8f5ddf1afea2acb",
-  "./js/games/nioui.js": "c8784c9f8aaf93a0",
+  "./js/games/nioui.js": "736deaf38f75f780",
   "./js/games/outils.js": "d3a22381cbb911f3",
   "./js/games/paquet.js": "78867b3d06659172",
   "./js/games/patate.js": "220526e8ff7441c2",
@@ -162,7 +162,7 @@ const ASSETS = {
   "./js/online/menteur.js": "4ac650531ff72ed4",
   "./js/online/mort.js": "83115950ba508f5e",
   "./js/online/mots.js": "4cbf7decf60c818e",
-  "./js/online/oral.js": "9179d05b24e812e7",
+  "./js/online/oral.js": "1aaeee3e87544851",
   "./js/online/paquet.js": "0387b27c50bf7cf6",
   "./js/online/ping.js": "91f64614419e2b0c",
   "./js/online/plateau.js": "4011db4c2d3e87a6",
@@ -180,12 +180,13 @@ const ASSETS = {
   "./js/online/tele-qualite.js": "5f66d650f813856c",
   "./js/online/telephone.js": "85d4fe5143ec9980",
   "./js/online/titres.js": "2087975fe8894d33",
-  "./js/online/tour.js": "57714a3a207dd03e",
+  "./js/online/tour.js": "d2a095763220ad77",
   "./js/online/turn.js": "494050c75afdd455",
   "./js/online/tv.js": "f680bdf16528ba93",
-  "./js/online/unisson.js": "d052c95a0ae9d30e",
+  "./js/online/unisson.js": "e5e54611534287a1",
   "./js/online/uno.js": "f2e104439b05bcbe",
   "./js/online/vote.js": "e7d1502ac327ae59",
+  "./js/oral-vue.js": "65dba810808bda0a",
   "./js/partie.js": "a5fa74f22a593e03",
   "./js/perso-choix.js": "b942176a544d741b",
   "./js/perso-data.js": "366c7e3b377aac23",
@@ -245,6 +246,7 @@ const ASSETS = {
   "./js/themes.js": "5e84c8eb8c07f2c5",
   "./js/titres-core.js": "d938308201c1151a",
   "./js/tourne-vue.js": "ba6731145b6c8e07",
+  "./js/troupeau-vue.js": "5affb3c6bfab7ceb",
   "./js/turn.js": "52abc678ea57a0fc",
   "./js/ui.js": "cffce73f850fefa0",
   "./js/uno-art.js": "9d16bf77e4ed5e2b",

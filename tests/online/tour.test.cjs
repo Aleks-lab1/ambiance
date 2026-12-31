@@ -21,9 +21,9 @@ run(async () => {
   const tel = await t.get(() => window.__h.s.teller);
   const tas = t.at(tel).locator('textarea');
   await tas.nth(0).fill('J\'ai vu un ours'); await tas.nth(1).fill('Je parle japonais'); await tas.nth(2).fill('J\'ai sauté en parachute');
-  await t.at(tel).locator('.seg button').nth(1).click();
+  await t.at(tel).locator('.dv-vf').nth(1).click();
   await t.at(tel).getByRole('button', { name: 'Envoyer' }).click(); await W(300);
-  for (const x of P.filter((x) => x !== tel)) await t.at(x).locator('.reveal-opt').first().click();
+  for (const x of P.filter((x) => x !== tel)) await t.at(x).locator('.dv-a').first().click();
   await W(300);
   check((await t.state()).phase === 'result', 'résultat après les votes', (await t.state()).phase);
   await clean(t, 'Deux vérités'); await t.browser.close();

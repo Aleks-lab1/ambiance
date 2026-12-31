@@ -1,10 +1,13 @@
 // Jeux en ligne « chacun son tour » : Pour ou contre, 3 en 5 secondes, Deux vérités un mensonge.
-import { h, uid, shuffle, seg } from '../ui.js';
+import { h, uid, shuffle, seg, setText } from '../ui.js';
 import { gameColors } from '../themes.js';
 import { levelPicker } from '../common.js';
 import { sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
 import { activePids, addScore, oups, nextOn, playerOf, card, endScreen, timerPill, actBtn, drawNew, TV_PID, tvTurn, tvSay, tvStage, tvTimer, tvWho, cote } from './kit.js';
+import { monde, modeDe, rangTetes, remplir, liste } from '../partie.js';
+import { scene } from '../defi-vue.js';
+import { anecdotes, vides } from '../troupeau-vue.js';
 import DEBATS from '../data/debats.js';
 import CINQ from '../data/cinq.js';
 import DEUX from '../data/deuxverites.js';
@@ -290,7 +293,7 @@ function judgeEnd(room, s) {
 // DEUX VÉRITÉS, UN MENSONGE
 // =====================================================================
 export const deuxOnline = {
-  id: 'deuxverites', name: 'Deux vérités, un mensonge', short: 'Démasque le mensonge', emoji: '🤥', minPlayers: 3,
+  id: 'deuxverites', name: 'Deux vérités, un mensonge', short: 'Démasque le mensonge', emoji: '🤥', minPlayers: 3, neuf: true,
   defaults: { levels: ['soft'] },
   settingsForm: (st, set) => levelsForm(DEUX_LEVELS, st, set),
   init(room, st) {
@@ -321,103 +324,93 @@ export const deuxOnline = {
   onLeave(room, s, pid) { if (pid === s.teller && s.phase !== 'result') { s.teller = nextOn(room, s.order, s.teller); startDeux(s); } },
   onJoin(room, s, pid) { if (!s.order.includes(pid)) s.order.push(pid); },
   view(room, s, pid) {
-    return { gid: s.gid, n: s.n, phase: s.phase, teller: s.teller, theme: s.theme, items: s.items, mine: (s.votes[pid] != null ? s.votes[pid] : null), nv: Object.keys(s.votes).length,
+    return { gid: s.gid, n: s.n, phase: s.phase, teller: s.teller, suiv: nextOn(room, s.order, s.teller), theme: s.theme, items: s.items, pres: Object.keys(s.votes), mine: (s.votes[pid] != null ? s.votes[pid] : null), nv: Object.keys(s.votes).length,
       lie: s.phase === 'result' || pid === s.teller ? s.lie : null, votes: s.phase === 'result' ? s.votes : null };
   },
-  // Écran télé : les trois anecdotes en grand, puis le mensonge démasqué et qui s'est fait piéger.
+  // Écran télé : celui qui raconte sur la scène, ses trois anecdotes en grand, puis les têtes de ceux qui ont voté et les tampons.
   tv(room, s) { return this.view(room, s, TV_PID); },
   tvMount(root, g) {
-    const colors = gameColors('deuxverites', ['#283c86', '#45a247']);
-    const bar = h('div', { class: 'tv-bar' });
-    const cardSlot = h('div');
-    const items = h('div', { class: 'tv-col' });
-    const say = tvSay();
-    const main = h('div', { class: 'tv-fill' }, bar, cardSlot, items, say.el);
-    root.append(main);
-    let lastKey = null;
+    const sc = scene(), theme = h('div', { class: 'dv-haut' }), slot = h('div'), rangs = rangTetes();
+    root.append(h('div', { class: 'df-tv dv-tv' }, sc.el, h('div', { class: 'df-slot' }, theme, slot, rangs.el)));
+    const D = devoiler(g, sc, slot);
     return {
       update(r, v) {
-        const key = `${v.gid}:${v.n}:${v.phase}`;
-        const T = g.nameOf(v.teller);
-        bar.replaceChildren(h('span', { class: 'pill' }, `🤥 ${T}`), h('div', { class: 'grow' }), v.phase === 'vote' ? h('span', { class: 'pill' }, `🗳️ ${v.nv} vote${v.nv > 1 ? 's' : ''}`) : null);
-        if (key === lastKey) return;
-        cardSlot.replaceChildren(h('div', { class: 'tv-card', style: { '--g1': colors[0], '--g2': colors[1] } }, h('div', { class: 'kicker' }, `Trois anecdotes de ${T}…`), h('div', { class: 'q' }, v.theme)));
-        if (v.phase === 'write') { items.replaceChildren(); say.set(`✍️ ${T} écrit 2 vérités et 1 mensonge… Préparez vos questions !`); }
-        else {
-          const counts = [0, 1, 2].map((i) => (v.votes ? Object.values(v.votes).filter((x) => x === i).length : 0));
-          items.replaceChildren(...v.items.map((t, i) => {
-            const res = v.phase === 'result';
-            return h('div', { class: 'tv-anec' + (res ? (v.lie === i ? ' lie' : ' truth') : '') },
-              h('b', null, String(i + 1)), h('span', { class: 't' }, t),
-              res ? h('span', { class: 'm' }, `${v.lie === i ? '🤥 MENSONGE' : '✅ Vrai'} · ${counts[i]} vote${counts[i] > 1 ? 's' : ''}`) : null);
-          }));
-          if (v.phase === 'vote') say.set(`📱 Votez pour l'anecdote que vous croyez fausse. ${T}, défends tes histoires !`);
-          else {
-            const fooled = Object.entries(v.votes).filter(([, x]) => x !== v.lie).map(([p]) => g.nameOf(p));
-            say.set(fooled.length ? `Piégés : ${fooled.join(', ')} → ${sip(1)} chacun !` : 'Personne n\'a été piégé !');
-            sfx.end();
-          }
-        }
-        lastKey = key;
+        remplir(theme, `${v.gid}:${v.n}`, () => themeDeux(v));
+        rangs.el.hidden = v.phase !== 'vote';
+        rangs.set({ players: r.players.filter((p) => p.pid !== v.teller) }, v.pres);
+        D.maj(r, v);
       },
-      destroy() {},
+      destroy() { sc.destroy(); rangs.destroy(); D.destroy(); },
     };
   },
   mount(root, g) {
-    const colors = gameColors('deuxverites', ['#283c86', '#45a247']);
-    const main = h('div', { class: 'col' });
-    root.append(main);
-    let lastKey = null, form = null;
+    const sc = scene(), theme = h('div', { class: 'dv-haut' }), slot = h('div'), suite = h('div', { class: 'df-suite' }), dock = h('div', { class: 'host-dock' });
+    const df = h('div', { class: 'df', 'data-mode': 'deux' }, h('div', { class: 'df-g' }, sc.el), h('div', { class: 'df-d' }, theme, slot, suite, dock));
+    const jn = monde('online', df), rangs = rangTetes(), status = h('p', { class: 'status-line' });
+    rangs.el.append(status);
+    root.append(jn);
+    const D = devoiler(g, sc, slot, (i) => { g.send({ type: 'vote', v: i }); sfx.pop(); buzz(15); });
+    // Ce qu'on écrit est gardé quand les autres bougent ; toucher « Vrai » à côté d'une anecdote en fait le mensonge.
+    let lie = 2;
+    const envoyer = h('button', { class: 'btn btn-primary btn-big', onclick: () => { const items = champs.map((x) => x.value.trim()); if (items.every(Boolean)) { g.send({ type: 'submit', items, lie }); sfx.pop(); } } });
+    const pret = () => { const n = champs.filter((x) => !x.value.trim()).length; envoyer.disabled = !!n; envoyer.textContent = n ? `Encore ${n} anecdote${n > 1 ? 's' : ''}` : 'Envoyer'; };
+    const champs = [0, 1, 2].map((i) => h('textarea', { class: 'input', rows: 2, maxlength: '140', placeholder: `Anecdote n° ${i + 1}`, oninput: pret }));
+    const vf = [0, 1, 2].map((i) => h('button', { class: 'dv-vf', type: 'button', onclick: () => { lie = i; marquer(); sfx.pop(); } }));
+    const marquer = () => vf.forEach((b, i) => { b.textContent = i === lie ? 'Inventée' : 'Vraie'; b.setAttribute('aria-pressed', String(i === lie)); b.setAttribute('aria-label', `Anecdote ${i + 1} : ${i === lie ? 'inventée' : 'vraie, toucher si c\'est celle que tu inventes'}`); });
+    const form = h('div', { class: 'dv-ecrire' }, h('p', { class: 'df-invite' }, 'Touche l\'étiquette de celle que tu inventes.'), ...champs.map((c, i) => h('div', { class: 'dv-ligne' }, c, vf[i])));
+    let tour = null;
     return {
       update(r, v) {
-        const key = `${v.gid}:${v.n}:${v.phase}`;
-        const me = v.teller === g.me;
-        if (v.phase === 'write' && me && form && lastKey === key) return; // ne pas effacer la saisie
-        const parts = [h('div', { class: 'row' }, h('span', { class: 'pill' }, `🤥 ${me ? 'À toi' : g.nameOf(v.teller)}`), h('div', { class: 'grow' }), h('span', { class: 'pill' }, `#${v.n}`)),
-          card(colors, `Trois anecdotes ${me ? '' : 'de ' + g.nameOf(v.teller) + ' '}…`, v.theme)];
-        form = null;
-        if (v.phase === 'write') {
-          if (me) {
-            let lie = 2;
-            const ins = [0, 1, 2].map((i) => h('textarea', { class: 'input', rows: 2, maxlength: '140', placeholder: i === 2 ? 'Anecdote n°3' : `Anecdote n°${i + 1}`, style: { minHeight: '64px' } }));
-            const pick = h('div', { class: 'seg' });
-            const renderPick = () => pick.replaceChildren(...[0, 1, 2].map((i) => h('button', { class: i === lie ? 'on' : '', type: 'button', onclick: () => { lie = i; renderPick(); } }, `n°${i + 1}`)));
-            renderPick();
-            form = h('div', { class: 'col' }, h('p', { class: 'muted small' }, 'Écris 2 vérités et 1 mensonge (dans l\'ordre que tu veux) :'), ...ins,
-              h('label', { class: 'field' }, 'Laquelle est le mensonge ?', pick),
-              h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => { const items = ins.map((x) => x.value.trim()); if (items.some((t) => !t)) return; g.send({ type: 'submit', items, lie }); sfx.pop(); } }, 'Envoyer'));
-            parts.push(form);
-          } else parts.push(h('p', { class: 'center muted' }, `✍️ ${g.nameOf(v.teller)} écrit ses anecdotes… Préparez vos questions !`));
-        } else {
-          const counts = [0, 1, 2].map((i) => (v.votes ? Object.values(v.votes).filter((x) => x === i).length : 0));
-          parts.push(h('div', { class: 'col' }, v.items.map((t, i) => {
-            const isLie = v.lie === i && v.phase === 'result';
-            const b = h('button', {
-              class: 'reveal-opt' + (isLie ? ' lie' : '') + (v.mine === i ? ' mine' : '') + (v.phase === 'result' && !isLie ? ' truth' : ''),
-              style: { textAlign: 'left', color: 'inherit' },
-              onclick: v.phase === 'vote' && !me ? () => { g.send({ type: 'vote', v: i }); sfx.pop(); } : null,
-            }, h('div', { class: 'txt' }, `${i + 1}. ${t}`),
-            v.phase === 'result' ? h('div', { class: 'meta' }, h('span', null, isLie ? '🤥 MENSONGE' : '✅ Vrai'), h('b', null, `${counts[i]} vote${counts[i] > 1 ? 's' : ''}`)) : (me && v.lie === i ? h('div', { class: 'meta' }, h('span', null, '🤫 (ton mensonge)')) : null));
-            return b;
-          })));
-          if (v.phase === 'vote') {
-            parts.push(h('p', { class: 'status-line' }, me ? `🗳️ ${v.nv} vote${v.nv > 1 ? 's' : ''}… raconte et défends tes histoires !` : (v.mine != null ? 'Vote enregistré, tu peux encore changer.' : 'Touche l\'anecdote que tu crois fausse.')));
-            if (me || g.isHost) parts.push(actBtn(g, '👀 Révéler', 'reveal'));
-          } else {
-            const fooled = Object.entries(v.votes).filter(([, x]) => x !== v.lie).map(([p]) => name(g, p));
-            parts.push(h('p', { class: 'center' }, fooled.length ? `Piégés : ${fooled.join(', ')} → ${sip(1)} chacun !` : 'Personne n\'a été piégé !'));
-            if (me || g.isHost) parts.push(actBtn(g, 'Joueur suivant →', 'next', 'btn-primary btn-big'));
-          }
-        }
-        if (key !== lastKey && v.phase === 'result') sfx.end();
-        lastKey = key;
-        // Grand écran couché : le thème à gauche, les anecdotes à droite (téléphone : l'un sous l'autre).
-        main.replaceChildren(cote(parts.slice(0, 2), parts.slice(2), { centre: true }).el);
+        jn.dataset.m = modeDe(r);
+        const me = v.teller === g.me, can = me || g.isHost, ecrit = v.phase === 'write' && me;
+        df.dataset.phase = v.phase; df.classList.toggle('dv-moi', ecrit);
+        remplir(theme, `${v.gid}:${v.n}`, () => themeDeux(v));
+        if (tour !== `${v.gid}:${v.n}`) { tour = `${v.gid}:${v.n}`; lie = 2; champs.forEach((c) => { c.value = ''; }); marquer(); pret(); }
+        D.maj(r, v);
+        remplir(suite, ecrit ? 'form' : v.phase === 'vote' ? 'vote' : '', () => (ecrit ? [form] : v.phase === 'vote' ? [rangs.el] : []));
+        rangs.set({ players: r.players.filter((p) => p.pid !== v.teller) }, v.pres);
+        setText(status, me ? `${v.nv} vote${v.nv > 1 ? 's' : ''}` : v.mine != null ? 'Tu peux encore changer' : 'À toi de voter');
+        remplir(dock, `${v.phase}:${me}:${can}`, () => (ecrit ? [envoyer]
+          : !can || v.phase === 'write' ? [] : [h('button', { class: 'btn ' + (v.phase === 'vote' ? '' : 'btn-primary btn-big'), onclick: () => g.send({ type: v.phase === 'vote' ? 'reveal' : 'next' }) }, v.phase === 'vote' ? 'Révéler maintenant' : 'Joueur suivant')]));
+        dock.hidden = !dock.childElementCount;
       },
-      destroy() {},
+      destroy() { sc.destroy(); rangs.destroy(); D.destroy(); },
     };
   },
 };
+const themeDeux = (v) => h('p', { class: 'dv-theme' }, 'Trois anecdotes ', h('b', null, v.theme));
+
+/** La scène et les anecdotes, au téléphone et à la télé : à la révélation, d'abord les têtes de ceux qui ont voté, puis la vérité. */
+function devoiler(g, sc, slot, surVote = null) {
+  let A = null, cle = null, etape = null, devoile = false, minuteur = 0, derniere = null;
+  function peindre(r, v) {
+    const me = v.teller === g.me, T = g.nameOf(v.teller), p = playerOf(r, v.teller) || { pid: v.teller, name: T, on: false };
+    const res = v.phase === 'result', pieges = res ? Object.keys(v.votes).filter((x) => v.votes[x] !== v.lie) : [], nom = (pid) => name(g, pid);
+    const sp = v.suiv !== v.teller && playerOf(r, v.suiv);
+    sc.maj({ p, cle: `${v.gid}:${v.n}`, suiv: v.phase !== 'vote' && sp ? { p: sp, nom: nom(v.suiv) } : null,
+      titre: res ? (devoile ? `C\'était la\u00a0n°\u00a0${v.lie + 1}\u00a0!` : 'Et le mensonge était…') : v.phase === 'vote' ? (me ? 'Défends-toi !' : `${T} ment !`) : me ? 'À toi !' : `${T} écrit…`,
+      sous: res ? (!devoile ? '' : pieges.length ? `${pieges.includes(g.me) && pieges.length === 1 ? 'Tu t\'es fait avoir' : `Dans le panneau : ${liste(pieges.map(nom))}`} (${sip(1).replace(' ', '\u00a0')})` : 'Personne n\'est tombé dans le panneau.')
+        : v.phase === 'vote' ? (me ? 'Raconte tes histoires, sans te trahir.' : 'Pose tes questions, trouve l\'histoire inventée.') : me ? '' : 'Deux vérités et un mensonge. Prépare tes questions !',
+      etat: !devoile ? '' : pieges.length ? 'ok' : 'non', tampon: !devoile ? '' : pieges.length ? `+${pieges.length}` : 'Démasqué !' });
+    if (!v.items) return;
+    A.maj({ mien: v.mine, mensonge: v.lie, devoile, nom, votes: res ? [0, 1, 2].map((i) => Object.keys(v.votes).filter((x) => v.votes[x] === i).map((x) => playerOf(r, x)).filter(Boolean)) : null }, v.phase === 'vote' && !me ? surVote : null);
+  }
+  return {
+    maj(r, v) {
+      const k = v.items ? `${v.gid}:${v.n}` : v.teller === g.me ? 'moi' : 'vide', e = `${v.gid}:${v.n}:${v.phase}`;
+      if (k !== cle) { cle = k; if (A) A.destroy(); A = v.items ? anecdotes(v.items) : null; slot.replaceChildren(...(A ? [A.el] : k === 'vide' ? [vides()] : [])); }
+      if (e !== etape) {
+        const direct = etape === null; // écran ouvert en plein résultat : tout de suite
+        etape = e; clearTimeout(minuteur); devoile = v.phase === 'result' && direct;
+        if (v.phase === 'result' && !direct) { sfx.pop(); minuteur = setTimeout(() => { devoile = true; peindre(...derniere); sfx.end(); }, 1500); }
+        if (v.phase === 'vote') sfx.go();
+      }
+      derniere = [r, v];
+      peindre(r, v);
+    },
+    destroy() { clearTimeout(minuteur); if (A) A.destroy(); },
+  };
+}
 function startDeux(s) { s.n++; s.phase = 'write'; s.items = null; s.lie = null; s.votes = {}; s.theme = drawNew(s, 'on:deuxverites:' + lvOf(DEUX, s.st.levels), () => flat(DEUX, s.st.levels)); }
 function deuxResult(room, s) {
   for (const [p, x] of Object.entries(s.votes)) { if (x === s.lie) addScore(room, p, 1); else { addScore(room, s.teller, 1); oups(room, p); } }

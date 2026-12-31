@@ -82,6 +82,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/plateau-vue.js` | Yam's et Memory : la tablée, le tapis de cartes, la piste de dés, la feuille : voir « Dans la partie » |
 | `js/bataille-vue.js`, `js/perudo-vue.js` | Bataille navale (mer, bateaux dessinés, tirs, épaves) et Perudo (annonce, gobelet, choix, dés comptés) : voir « Dans la partie » |
 | `js/cadran-vue.js`, `js/mains-vue.js` | Wavelength (cadran) et Timeline (frise de la télé) ; Chifoumi (mains) et Simon (disque) : voir « Dans la partie » |
+| `js/oral-vue.js`, `js/troupeau-vue.js` | Heads Up! et Ni oui ni non (pile de cartes, bulle, buzzer) ; Herd Mentality (le pré) et Deux vérités (les trois papiers) : voir « Dans la partie » |
 | `js/lettres-vue.js` | Le Pendu et Petit bac : la feuille de cahier, les touches, la feuille à remplir, la correction : voir « Dans la partie » |
 | `js/equipes-vue.js`, `js/turn.js` | Jeux par équipes (Taboo, Mime express, Time's Up!) : morceaux partagés, et tours sur un seul téléphone : voir « Dans la partie » |
 | `js/podium.js` | **Podium de fin de partie** (spectacle, confettis, sons de fête) : voir « Podium et fête de fin de partie » |
@@ -275,7 +276,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   bouton en vue ; ordinateur).
 
 ## Dans la partie : les jeux refaits au style de l'accueil (23 décembre 2026)
-- Étape 2, **jeu par jeu** (l'utilisateur choisit lesquels). Faits : **Quiz et Undercover**, puis **Loup-garou et Bon Mot**, puis **Pictionary et Téléphone dessiné**, puis **Time's Up! et Taboo** (ses réponses ; Mime express a suivi, même code), puis **les 5 jeux de vote** (Tu préfères, Je n'ai jamais, C'est un 10 mais…, Qui de nous…, Opinions impopulaires), puis **Et si, Cap ou pas cap et Action ou vérité**, puis **Le Roi, Le Bus et Plus ou moins**, puis **Petit bac et Le Pendu**, puis **La Bouteille et La roue des gages**, puis **Wordle et Morpion & Puissance 4**, puis **Yam's et Memory**, puis **Bataille navale et Perudo**, puis **Timeline, Wavelength, Chifoumi et Simon** ; les 5 autres jeux de
+- Étape 2, **jeu par jeu** (l'utilisateur choisit lesquels). Faits : **Quiz et Undercover**, puis **Loup-garou et Bon Mot**, puis **Pictionary et Téléphone dessiné**, puis **Time's Up! et Taboo** (ses réponses ; Mime express a suivi, même code), puis **les 5 jeux de vote** (Tu préfères, Je n'ai jamais, C'est un 10 mais…, Qui de nous…, Opinions impopulaires), puis **Et si, Cap ou pas cap et Action ou vérité**, puis **Le Roi, Le Bus et Plus ou moins**, puis **Petit bac et Le Pendu**, puis **La Bouteille et La roue des gages**, puis **Wordle et Morpion & Puissance 4**, puis **Yam's et Memory**, puis **Bataille navale et Perudo**, puis **Timeline, Wavelength, Chifoumi et Simon**, puis **Herd Mentality, Deux vérités, Heads Up! et Ni oui ni non** ; les 5 autres jeux de
   rapidité ont suivi le Quiz (même code), et **Quiz Royal**. Les autres sont encore sur le fond du thème.
 - **`js/partie.js`** : `monde(mode, ...enfants)` = `.jn[data-m]` (corail `ici`, menthe `online`, jaune `tv` ; `modeDe(room)`, à remettre dans `update`),
   `figures({ tete })` (un personnage gardé par joueur), `rangTetes()` (qui a répondu), `enveloppe()` (mot secret : **le mot n'est dans la page que pendant
@@ -311,7 +312,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   on touche le sien, son personnage y va ; au résultat tout le monde tombe dans son camp, tampon « 1 gorgée » sur celui qui boit), `regle()` (C'est un 10 mais : les
   têtes posées sur leur note de 0 à 10, flèche = moyenne), `suspects()` (Qui de nous), `bilan` (résultat calculé une fois pour le téléphone et la télé). Télé : jamais qui
   vote quoi avant le résultat ; `sansScore`. Les camps sont refaits à chaque question (`cle`), jamais entre deux. **`cardGame` sert aussi à Et si, Cap, Unisson et
-  Deux vérités sur un seul téléphone** (Unisson et Deux vérités : pas encore refaits en ligne). Phrases sans accord au masculin / féminin sur un prénom.
+  Deux vérités sur un seul téléphone**. Phrases sans accord au masculin / féminin sur un prénom.
 - `barreTemps(g)` : la barre du temps, `set(fin, durée)`.
 - **Piège** : avant de créer une classe CSS au nom courant (`.pile`, `.mot`…), vérifier qu'elle n'existe pas déjà ailleurs (`git grep`) : elles servaient aux fenêtres et à l'enveloppe.
 - **Et si, Cap, Action ou vérité** (`js/defi-vue.js` : morceaux partagés ; `js/online/cartes.js` ; Action ou vérité sur un seul téléphone `js/games/action.js`) :
@@ -362,6 +363,13 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   révélation** (`ordReveal`) : avant, le score disait déjà qui avait tout juste.
 - **Chifoumi, Simon** (`js/mains-vue.js` ; Simon : `js/online/live.js`, `js/games/sequence.js`) : `mains()` = la main de chacun à la couleur de son personnage, poings qui battent (`compter`) puis s'ouvrent ; avant, on voit qui a choisi (`prets`), jamais quoi.
   `simon()` = le disque, gardé toute la partie. Test des quatre : `online/quatre.test.cjs`.
+- **Heads Up!, Ni oui ni non** (`js/oral-vue.js` : `ecranFront`, `ecranNioui`, le même écran au téléphone, à la télé (`tele: true`) et, pour Ni oui ni non, sur un seul téléphone ; `js/online/oral.js` : `monter` / `monterTele`) :
+  la `scene()` de `defi-vue.js`. Heads Up! : la carte « ? » est posée sur le front du personnage (`.or-front`) ; `pioche` d'`equipes-vue.js` : ceux qui font deviner lisent le mot, celui qui devine et la télé voient
+  passer les mêmes cartes face cachée (vue : `last` = sort de la dernière carte, jamais son mot). Ni oui ni non : question dans la bulle de celui qui interroge (il la touche = la suivante), gros buzzer rouge.
+- **Herd Mentality** (`pre()` de `js/troupeau-vue.js`) : tout le monde dans le pré, coché quand il a répondu (jamais quoi) ; à la révélation **chacun court rejoindre ceux qui ont écrit pareil** (mêmes éléments déplacés, Web
+  Animations), moutons noirs à part. Plus de 6 joueurs (10 à la télé) = têtes seulement.
+- **Deux vérités** (`anecdotes()`, `vides()`, `devoiler` de `js/online/tour.js`) : celui qui raconte écrit sur trois papiers et touche l'étiquette « Vraie » de celle qu'il invente ; à la révélation, d'abord les têtes de ceux qui
+  ont voté, puis (1,5 s) les tampons. Vue : `pres` (qui a voté). Test des quatre : `online/paroles.test.cjs`.
 - Tests : `online/partie.test.cjs` ; `tests/lib/lisible.cjs` (`defauts` : contraste et débordement, partagé avec `avant-partie`).
 
 ## La majorité (`js/online/majorite.js`, `js/majorite-vue.js`, `js/games/majorite.js`, `js/data/majorite.js`)

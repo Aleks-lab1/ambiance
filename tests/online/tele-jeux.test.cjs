@@ -136,7 +136,7 @@ const GAMES = [
   ['/js/online/tour.js', 'deuxOnline', {}, 3, async (t, see) => {
     const p = await S(t, 'teller');
     await t.act(p, { type: 'submit', items: ['Une vérité', 'Un mensonge', 'Une autre vérité'], lie: 1 });
-    await see('anecdotes', /Un mensonge/, '.tv-anec');
+    await see('anecdotes', /Un mensonge/, '.dv-a');
   }],
   ['/js/online/soiree.js', 'curseurOnline', {}, 3, async (t, see) => {
     await t.act(await S(t, 'giver'), { type: 'clue', v: 'soupe' });
@@ -165,7 +165,7 @@ const GAMES = [
   ['/js/online/equipes.js', 'chapeauOnline', {}, 4, async (t, see) => { await see('chapeau', /Manche 1\/3/, '.tv-eqt'); }],
   ['/js/online/unisson.js', 'default', {}, 3, async (t, see) => {
     for (const [p, x] of [['A', 'Chat'], ['B', 'chats'], ['C', 'Chien']]) await t.act(p, { type: 'answer', v: x });
-    await see('groupes', /Chat/, '.tv-group.many');
+    await see('groupes', /Chat/, '.tr-enclos.devant');
   }],
   ['/js/online/bonmot.js', 'default', { pos: 'start' }, 3, async (t, see) => { // lettres au début (par défaut « Mélangé » : place tirée au hasard)
     await W(7000);
@@ -192,7 +192,7 @@ const GAMES = [
   }],
   ['/js/online/oral.js', 'niouiOnline', {}, 3, async (t, see) => {
     await t.act(await S(t, 'victim'), { type: 'start' });
-    await see('question', /demande à/i, '.tv-bigcard');
+    await see('question', /demande à/i, '.nn-bulle');
   }],
   ['/js/online/live.js', 'patateOnline', {}, 3, async (t, see) => {
     await see('bombe', /a la bombe/, '.tv-bomb.shake');
