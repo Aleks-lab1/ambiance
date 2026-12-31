@@ -56,6 +56,7 @@ et sort avec le code 1 en cas d'échec.
 | `online/quatre.test.cjs` | Wavelength (cadran, aiguille au doigt, volet), Timeline (frise, points gardés jusqu'à la révélation), Chifoumi (choix cachés, mains) et Simon (disque) : à 320 × 568, télé, un seul téléphone |
 | `online/bataille-perudo.test.cjs` | Bataille navale et Perudo : bateaux placés au doigt, tirs, épaves, annonces, gobelet, dés comptés, télé, contre le téléphone |
 | `online/paroles.test.cjs` | Heads Up!, Ni oui ni non, Herd Mentality et Deux vérités : secrets, éléments gardés, 320 × 568, télé, un seul téléphone |
+| `online/tete-bombe.test.cjs` | Patate chaude, 3 en 5 secondes, Dans sa tête et Qui suis-je (aussi sans parler) : secrets, éléments gardés, 320 × 568, télé, un seul téléphone |
 | `online/yams-memory.test.cjs` | Yam's et Memory : tablée, paires qui s'envolent, dés, feuille, télé, un seul téléphone |
 | `online/hasard.test.cjs` | La Bouteille, La roue des gages, Qui commence ?, Boîte à outils. |
 | `online/oral.test.cjs` | Sur le front, Ni oui ni non, Histoire folle, Le Pendu, La Séquence, Le Chapeau (4 joueurs). |

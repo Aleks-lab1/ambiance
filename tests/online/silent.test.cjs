@@ -46,11 +46,12 @@ run(async () => {
 
   console.log('Qui suis-je ?, sans parler');
   t = await mp('/js/online/soiree.js', 'quisuisjeOnline', { silent: true }, 3);
+  await t.page.setViewportSize({ width: 1200, height: 1300 }); await W(200); // debout : trois téléphones côte à côte
   s = await S(t);
   const asker = s.asker, rest = s.order.filter((p) => p !== asker);
   check((await t.at(asker).locator('form.qsj-ask').count()) === 1 && !(await t.at(rest[0]).locator('form.qsj-ask').count()), 'seul celui qui interroge peut poser une question');
   await t.at(asker).locator('form.qsj-ask .input').fill('Suis-je une femme ?'); await t.at(asker).locator('form.qsj-ask button').click(); await W(150);
-  check((await t.txt(rest[0])).includes('Suis-je une femme ?') && (await t.at(rest[0]).getByRole('button', { name: /Oui/ }).count()) === 1, 'les autres voient la question et les boutons Oui / Non');
+  check((await t.txt(rest[0])).includes('Suis-je une femme\u00a0?') && (await t.at(rest[0]).getByRole('button', { name: /Oui/ }).count()) === 1, 'les autres voient la question et les boutons Oui / Non');
   check(!(await t.at(asker).getByRole('button', { name: /^Oui$/ }).count()), 'pas de bouton de réponse pour celui qui demande');
   await shot(t.page, 'silent-qsj');
   await t.at(rest[0]).getByRole('button', { name: /^Oui$/ }).click(); await t.at(rest[1]).getByRole('button', { name: /^Oui$/ }).click(); await W(150);

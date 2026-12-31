@@ -131,7 +131,7 @@ const GAMES = [
   }],
   ['/js/online/tour.js', 'cinqOnline', {}, 3, async (t, see) => {
     await t.act(await S(t, 'player'), { type: 'go' });
-    await see('chrono', /Cite 3/i, '.tv-count');
+    await see('chrono', /Cite 3/i, '.c5s.court');
   }],
   ['/js/online/tour.js', 'deuxOnline', {}, 3, async (t, see) => {
     const p = await S(t, 'teller');
@@ -143,8 +143,9 @@ const GAMES = [
     await see('indice', /« soupe »/, '.wl .wl-boite');
   }],
   ['/js/online/soiree.js', 'danssateteOnline', {}, 3, async (t, see) => {
-    await see('thème', /a-t-il classé/i, '.tv-items span');
+    await see('thème', /Dans la tête d/i, '.tet-vrac span');
   }],
+  ['/js/online/soiree.js', 'quisuisjeOnline', {}, 3, async (t, see) => { await see('papiers', /pose une question/, '.qsj.grand .qsj-mot.secret'); }],
   ['/js/online/soiree.js', 'ordreOnline', {}, 2, async (t, see) => {
     const sol = await S(t, 'sol');
     await t.act('A', { type: 'order', o: sol }); await t.act('B', { type: 'order', o: sol.slice().reverse() });
@@ -195,7 +196,7 @@ const GAMES = [
     await see('question', /demande à/i, '.nn-bulle');
   }],
   ['/js/online/live.js', 'patateOnline', {}, 3, async (t, see) => {
-    await see('bombe', /a la bombe/, '.tv-bomb.shake');
+    await see('bombe', /a la bombe/, '.ptt.grand .bm-bomb[data-state=live]');
   }],
   ['/js/online/live.js', 'sequenceOnline', {}, 2, async (t, see) => {
     await W(3600);

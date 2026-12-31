@@ -3,13 +3,15 @@ import { h, topbar, seg, rand } from '../ui.js';
 import { avantPartie, onlineBanner, rulesInfo } from '../common.js';
 import { get, set, makeDeck, sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
+import { monde } from '../partie.js';
+import { grosseBombe, meche } from '../patate-vue.js';
 
 const DURATIONS = { court: [10, 25], normal: [20, 45], long: [35, 70] };
 
 export function start(ctx) {
   const { root, meta } = ctx;
-  let timers = [];
-  const clear = () => { timers.forEach(clearTimeout); timers = []; };
+  let timer = null, M = null;
+  const clear = () => { clearTimeout(timer); if (M) M.stop(); M = null; };
   const opts = Object.assign({ mode: 'categories', dur: 'normal' }, get('patate', {}));
   const dataP = import('../data/patate.js').then((m) => m.default);
 
@@ -28,7 +30,7 @@ export function start(ctx) {
       h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => dataP.then(play) }, '💣 Allumer la mèche'));
   }
 
-  function themeOf(data) {
+  function themeOf() {
     const mode = opts.mode === 'mix' ? ['categories', 'syllabes', 'lettres'][Math.floor(Math.random() * 3)] : opts.mode;
     if (mode === 'categories') return { kicker: 'Cite…', text: decks.categories.next() };
     if (mode === 'syllabes') return { kicker: 'Un mot qui contient', text: `« ${decks.syllabes.next()} »` };
@@ -43,38 +45,21 @@ export function start(ctx) {
       lettres: makeDeck('patate:l', data.lettres),
     };
     clear();
-    const theme = themeOf(data);
-    const bomb = h('div', { class: 'bomb' }, '💣');
-    root.replaceChildren(topbar(ctx, { onBack: setup }),
-      h('div', { class: 'qcard anim', style: { minHeight: '200px', flex: 'none' } }, h('div', { class: 'kicker' }, theme.kicker), h('div', { class: 'big' }, theme.text)),
-      h('div', { class: 'big-center' }, bomb, h('p', { class: 'muted' }, 'Réponds puis passe le téléphone à ton voisin !')));
+    const G = grosseBombe(themeOf()), dock = h('div', { class: 'host-dock' });
+    root.replaceChildren(topbar(ctx, { onBack: setup }), monde('ici', G.el, dock));
+    G.dire('Réponds, puis passe le téléphone !', 'Vite, avant que ça explose');
     sfx.go();
-    const [a, b] = DURATIONS[opts.dur];
-    const total = rand(a, b) * 1000;
-    const t0 = Date.now();
-    bomb.classList.add('shake');
-    const loop = () => {
+    const [a, b] = DURATIONS[opts.dur], debut = Date.now(), duree = rand(a, b) * 1000;
+    M = meche({ now: () => Date.now() }, G.bombe);
+    M.lancer(debut, debut + duree);
+    timer = setTimeout(() => {
+      clear();
       if (!root.isConnected) return;
-      const f = (Date.now() - t0) / total;
-      if (f >= 1) return explode(theme);
-      if (f > 0.65) bomb.classList.add('fast');
-      Math.floor((Date.now() - t0) / 100) % 2 ? sfx.tick() : sfx.tock();
-      timers.push(setTimeout(loop, Math.max(110, 620 - 520 * f)));
-    };
-    loop();
-  }
-
-  function explode() {
-    clear();
-    sfx.boom();
-    buzz([400, 100, 400, 100, 600]);
-    root.classList.add('flash-bg');
-    timers.push(setTimeout(() => root.classList.remove('flash-bg'), 1900));
-    root.replaceChildren(topbar(ctx, { onBack: setup }), h('div', { class: 'big-center' },
-      h('div', { class: 'bomb', style: { animation: 'pop .5s ease' } }, '💥'),
-      h('h2', { style: { fontSize: '44px' } }, 'BOUM !'),
-      h('p', null, `Celui qui tient le téléphone a perdu et prend ${sip(2)} !`),
-      h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => dataP.then(play) }, '💣 Nouvelle manche')));
+      G.exploser();
+      G.dire(`Perdu : ${sip(2)} !`, 'Pour celui qui tient le téléphone');
+      sfx.boom(); buzz([400, 100, 400, 100, 600]);
+      dock.replaceChildren(h('button', { class: 'btn btn-primary btn-big', onclick: () => play(data) }, 'Nouvelle manche'));
+    }, duree);
   }
 
   setup();

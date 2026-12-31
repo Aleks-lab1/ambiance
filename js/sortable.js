@@ -10,7 +10,7 @@ const EASE = 'cubic-bezier(.2, .8, .3, 1)';
  * sortList(items, options) → { el, order(), locked, lock(), check(sol), settle(sol, labels), destroy() }
  *   items : textes à classer ; order : ordre affiché au départ (indices dans items, par défaut 0..n-1).
  *   top / bottom : petites étiquettes au-dessus et en dessous (« ⬆ Plus ancien »…).
- *   labels : texte affiché à droite de chaque élément (indices dans items), par ex. les années.
+ *   labels : texte affiché à droite de chaque élément (indices dans items), par ex. les années ; ou un élément (têtes de Dans sa tête).
  *   onChange(order) : appelé après chaque déplacement.
  */
 export function sortList(items, { order = null, top = null, bottom = null, labels = null, locked = false, onChange = null } = {}) {
@@ -34,7 +34,7 @@ export function sortList(items, { order = null, top = null, bottom = null, label
   function setLabels(lb, anim = false) {
     els.forEach((x, i) => {
       const y = x.querySelector('.yr');
-      y.textContent = lb[i] == null ? '' : String(lb[i]);
+      if (lb[i] instanceof Node) y.replaceChildren(lb[i]); else y.textContent = lb[i] == null ? '' : String(lb[i]);
       x.style.setProperty('--yr', y.textContent.length); // place laissée à la date au bout du texte (Timeline)
       if (anim) { y.classList.remove('show'); void y.offsetWidth; }
       y.classList.add('show');

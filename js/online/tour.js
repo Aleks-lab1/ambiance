@@ -4,10 +4,11 @@ import { gameColors } from '../themes.js';
 import { levelPicker } from '../common.js';
 import { sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
-import { activePids, addScore, oups, nextOn, playerOf, card, endScreen, timerPill, actBtn, drawNew, TV_PID, tvTurn, tvSay, tvStage, tvTimer, tvWho, cote } from './kit.js';
+import { activePids, addScore, oups, nextOn, playerOf, card, timerPill, actBtn, drawNew, TV_PID, tvSay, tvStage, tvTimer, tvWho, endScreen } from './kit.js';
 import { monde, modeDe, rangTetes, remplir, liste } from '../partie.js';
 import { scene } from '../defi-vue.js';
 import { anecdotes, vides } from '../troupeau-vue.js';
+import { ecranCinq } from '../oral-vue.js';
 import DEBATS from '../data/debats.js';
 import CINQ from '../data/cinq.js';
 import DEUX from '../data/deuxverites.js';
@@ -178,7 +179,7 @@ function result(room, s) {
 // 3 EN 5 SECONDES
 // =====================================================================
 export const cinqOnline = {
-  id: 'cinq', name: '3 en 5 secondes', short: 'Cite 3 choses en 5 secondes', emoji: '⏱️', minPlayers: 2,
+  id: 'cinq', name: '3 en 5 secondes', short: 'Cite 3 choses en 5 secondes', emoji: '⏱️', minPlayers: 2, neuf: true,
   defaults: { rounds: 10 },
   settingsForm: (st, set) => roundsForm(st, set),
   init(room, st) {
@@ -198,82 +199,50 @@ export const cinqOnline = {
     return false;
   },
   tick(room, s) { if (s.phase === 'run' && Date.now() >= s.until) { s.phase = 'judge'; return true; } return false; },
-  onLeave(room, s, pid) { if (pid === s.player && s.phase !== 'result') nextCinq(room, s); },
-  view(room, s, pid) { return { gid: s.gid, round: s.round, rounds: s.st.rounds, phase: s.phase, player: s.player, prompt: s.prompt, until: s.until, mine: (s.votes[pid] != null ? s.votes[pid] : null), nv: Object.keys(s.votes).length, ok: s.ok }; },
-  // Écran télé : le thème en grand et un compte à rebours géant de 5 secondes.
+  onLeave(room, s, pid) {
+    if (pid === s.player && s.phase !== 'result') nextCinq(room, s);
+    else if (s.phase === 'judge' && Object.keys(s.votes).length && activePids(room).filter((p) => p !== s.player && p !== pid).every((p) => s.votes[p] != null)) judgeEnd(room, s); // le dernier avis attendu était le sien
+  },
+  onJoin(room, s, pid) { if (!s.order.includes(pid)) s.order.push(pid); },
+  view(room, s, pid) {
+    return { gid: s.gid, round: s.round, rounds: s.st.rounds, phase: s.phase, player: s.player, suiv: nextOn(room, s.order, s.player), prompt: s.prompt, until: s.until, mine: (s.votes[pid] != null ? s.votes[pid] : null), faits: Object.keys(s.votes), ok: s.ok,
+      votes: s.phase === 'result' ? s.votes : null };
+  },
+  // Écran télé : le joueur sur la scène, ce qu'il doit citer, le gros chrono rond.
   tv(room, s) { return this.view(room, s, TV_PID); },
   tvMount(root, g) {
-    const colors = gameColors('cinq', ['#00c6ff', '#0072ff']);
-    const bar = h('div', { class: 'tv-bar' });
-    const turn = h('div');
-    const cardSlot = h('div');
-    const big = h('div', { class: 'tv-count' });
-    const say = tvSay();
-    const st = tvStage(root, bar, turn, cardSlot, big, say.el);
-    let lastKey = null, iv = null;
-    return {
-      update(r, v) {
-        clearInterval(iv);
-        if (st.end(r, v.phase === 'end')) { lastKey = null; return; }
-        const key = `${v.gid}:${v.round}:${v.phase}`;
-        const N = g.nameOf(v.player);
-        bar.replaceChildren(h('span', { class: 'pill' }, `⏱️ Tour ${v.round}/${v.rounds}`), h('div', { class: 'grow' }), v.phase === 'judge' ? h('span', { class: 'pill' }, `🗳️ ${v.nv} avis`) : null);
-        if (key !== lastKey) {
-          turn.replaceChildren(tvTurn('🎯', N, 'doit citer 3…', playerOf(r, v.player)));
-          cardSlot.replaceChildren(h('div', { class: 'tv-card tv-bigcard', style: { '--g1': colors[0], '--g2': colors[1] } }, h('div', { class: 'kicker' }, 'Cite 3…'), h('div', { class: 'q' }, v.prompt)));
-          if (v.phase === 'run') sfx.go(); if (v.phase === 'judge') sfx.end(); if (v.phase === 'result') v.ok ? sfx.ok() : sfx.bad();
-        }
-        big.textContent = '';
-        if (v.phase === 'run') {
-          const upd = () => { const n = Math.ceil(Math.max(0, v.until - 300 - g.now()) / 1000); if (big.textContent !== String(n)) { big.textContent = String(n); big.classList.remove('pop-in'); void big.offsetWidth; big.classList.add('pop-in'); if (n > 0) sfx.tick(); } };
-          upd(); iv = setInterval(upd, 100);
-          say.set('');
-        } else if (v.phase === 'ready') say.set(`📱 ${N} lance le chrono sur son téléphone…`);
-        else if (v.phase === 'judge') say.set('Alors, réussi ? Jugez sur vos téléphones !');
-        else say.set(v.ok ? `✅ Réussi ! ${N} +1` : `❌ Raté ! ${N} prend ${sip(1)}.`);
-        lastKey = key;
-      },
-      destroy() { clearInterval(iv); },
-    };
+    const E = ecranCinq(g, { tele: true }), st = tvStage(root, E.el), sons = cinqSons();
+    return { update(r, v) { if (st.end(r, v.phase === 'end')) { E.arret(); return; } sons(v); E.maj(cinqInfos(r, v, g)); }, destroy: E.destroy };
   },
   mount(root, g) {
-    const colors = gameColors('cinq', ['#00c6ff', '#0072ff']);
-    const main = h('div', { class: 'col' });
-    root.append(main);
-    let lastKey = null, iv = null;
+    const E = ecranCinq(g, { agir: (type, ok) => { g.send({ type, ok }); if (type === 'judge') { sfx.pop(); buzz(15); } } }), jn = monde(modeDe(null), E.el), sons = cinqSons();
+    root.append(jn);
     return {
       update(r, v) {
-        clearInterval(iv);
-        if (v.phase === 'end') { main.replaceChildren(...endScreen(r, g)); lastKey = 'end'; return; }
-        const key = `${v.gid}:${v.round}:${v.phase}`;
-        const me = v.player === g.me;
-        const parts = [h('div', { class: 'row' }, h('span', { class: 'pill' }, `⏱️ ${v.round}/${v.rounds}`), h('div', { class: 'grow' }), h('span', { class: 'pill' }, `🎯 ${name(g, v.player)}`)),
-          card(colors, `${me ? 'Cite' : g.nameOf(v.player) + ' doit citer'} 3…`, v.prompt)];
-        if (v.phase === 'ready') parts.push(me ? actBtn(g, '▶ Go ! (5 secondes)', 'go', 'btn-primary btn-big') : h('p', { class: 'center muted' }, `${g.nameOf(v.player)} va lancer le chrono…`));
-        if (v.phase === 'run') {
-          const num = h('div', { class: 'countdown-num' });
-          parts.push(num);
-          const upd = () => { const n = Math.ceil(Math.max(0, v.until - 300 - g.now()) / 1000); if (num.textContent !== String(n)) { num.textContent = String(n); if (n > 0) sfx.tick(); } };
-          upd(); iv = setInterval(upd, 100);
-        }
-        if (v.phase === 'judge') {
-          if (me) parts.push(h('p', { class: 'center' }, '🤞 Les autres jugent…'));
-          else parts.push(h('p', { class: 'center muted' }, 'Alors, réussi ?'), h('div', { class: 'answer-btns' },
-            h('button', { class: 'btn btn-big ' + (v.mine === false ? 'btn-bad' : 'btn-soft'), onclick: () => g.send({ type: 'judge', ok: false }) }, '❌ Raté'),
-            h('button', { class: 'btn btn-big ' + (v.mine === true ? 'btn-ok' : 'btn-soft'), onclick: () => g.send({ type: 'judge', ok: true }) }, '✅ Réussi')));
-        }
-        if (v.phase === 'result') {
-          parts.push(h('div', { class: 'panel center' }, h('h3', null, v.ok ? `✅ Réussi ! ${name(g, v.player)} +1` : `❌ Raté ! ${name(g, v.player)} ${v.player === g.me ? 'prends' : 'prend'} ${sip(1)}.`)));
-          if (me || g.isHost) parts.push(actBtn(g, 'Joueur suivant →', 'next', 'btn-primary btn-big'));
-        }
-        if (key !== lastKey) { if (v.phase === 'run') sfx.go(); if (v.phase === 'judge') sfx.end(); if (v.phase === 'result') v.ok ? sfx.ok() : sfx.bad(); }
-        lastKey = key;
-        main.replaceChildren(...parts);
+        jn.dataset.m = modeDe(r);
+        if (v.phase === 'end') { E.arret(); jn.replaceChildren(...endScreen(r, g)); return; }
+        if (E.el.parentNode !== jn) jn.replaceChildren(E.el);
+        sons(v);
+        E.maj(cinqInfos(r, v, g));
       },
-      destroy() { clearInterval(iv); },
+      destroy: E.destroy,
     };
   },
 };
+function cinqInfos(r, v, g) {
+  const sp = v.suiv !== v.player && v.round < v.rounds && playerOf(r, v.suiv);
+  return { cle: `${v.gid}:${v.round}`, p: playerOf(r, v.player) || { pid: v.player, name: g.nameOf(v.player), on: false }, N: g.nameOf(v.player), moi: v.player === g.me, chef: g.isHost, phase: v.phase, q: v.prompt, fin: v.until - 300, ok: v.ok,
+    jures: r.players.filter((p) => p.pid !== v.player && (p.on || v.faits.includes(p.pid))), faits: v.faits, votes: v.votes, mien: v.mine, suiv: sp ? { p: sp, nom: name(g, v.suiv) } : null, tour: `Tour ${v.round} sur ${v.rounds}` };
+}
+function cinqSons() {
+  let cle = null;
+  return (v) => {
+    const k = `${v.gid}:${v.round}:${v.phase}`;
+    if (k === cle) return;
+    cle = k;
+    if (v.phase === 'run') sfx.go(); if (v.phase === 'judge') { sfx.end(); buzz([60, 40, 60]); } if (v.phase === 'result') { if (v.ok) sfx.ok(); else sfx.bad(); }
+  };
+}
 function nextCinq(room, s, first = false) {
   s.round++;
   if (s.round > s.st.rounds) { s.phase = 'end'; return; }

@@ -83,6 +83,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/bataille-vue.js`, `js/perudo-vue.js` | Bataille navale (mer, bateaux dessinés, tirs, épaves) et Perudo (annonce, gobelet, choix, dés comptés) : voir « Dans la partie » |
 | `js/cadran-vue.js`, `js/mains-vue.js` | Wavelength (cadran) et Timeline (frise de la télé) ; Chifoumi (mains) et Simon (disque) : voir « Dans la partie » |
 | `js/oral-vue.js`, `js/troupeau-vue.js` | Heads Up! et Ni oui ni non (pile de cartes, bulle, buzzer) ; Herd Mentality (le pré) et Deux vérités (les trois papiers) : voir « Dans la partie » |
+| `js/patate-vue.js`, `js/bombe.js`, `js/tete-vue.js` | Patate chaude (la table, la bombe partagée avec Le Bon Mot) ; Dans sa tête (bulle de pensée) et Qui suis-je (papiers sur le front) : voir « Dans la partie » |
 | `js/lettres-vue.js` | Le Pendu et Petit bac : la feuille de cahier, les touches, la feuille à remplir, la correction : voir « Dans la partie » |
 | `js/equipes-vue.js`, `js/turn.js` | Jeux par équipes (Taboo, Mime express, Time's Up!) : morceaux partagés, et tours sur un seul téléphone : voir « Dans la partie » |
 | `js/podium.js` | **Podium de fin de partie** (spectacle, confettis, sons de fête) : voir « Podium et fête de fin de partie » |
@@ -276,7 +277,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   bouton en vue ; ordinateur).
 
 ## Dans la partie : les jeux refaits au style de l'accueil (23 décembre 2026)
-- Étape 2, **jeu par jeu** (l'utilisateur choisit lesquels). Faits : **Quiz et Undercover**, puis **Loup-garou et Bon Mot**, puis **Pictionary et Téléphone dessiné**, puis **Time's Up! et Taboo** (ses réponses ; Mime express a suivi, même code), puis **les 5 jeux de vote** (Tu préfères, Je n'ai jamais, C'est un 10 mais…, Qui de nous…, Opinions impopulaires), puis **Et si, Cap ou pas cap et Action ou vérité**, puis **Le Roi, Le Bus et Plus ou moins**, puis **Petit bac et Le Pendu**, puis **La Bouteille et La roue des gages**, puis **Wordle et Morpion & Puissance 4**, puis **Yam's et Memory**, puis **Bataille navale et Perudo**, puis **Timeline, Wavelength, Chifoumi et Simon**, puis **Herd Mentality, Deux vérités, Heads Up! et Ni oui ni non** ; les 5 autres jeux de
+- Étape 2, **jeu par jeu** (l'utilisateur choisit lesquels). Faits : **Quiz et Undercover**, puis **Loup-garou et Bon Mot**, puis **Pictionary et Téléphone dessiné**, puis **Time's Up! et Taboo** (ses réponses ; Mime express a suivi, même code), puis **les 5 jeux de vote** (Tu préfères, Je n'ai jamais, C'est un 10 mais…, Qui de nous…, Opinions impopulaires), puis **Et si, Cap ou pas cap et Action ou vérité**, puis **Le Roi, Le Bus et Plus ou moins**, puis **Petit bac et Le Pendu**, puis **La Bouteille et La roue des gages**, puis **Wordle et Morpion & Puissance 4**, puis **Yam's et Memory**, puis **Bataille navale et Perudo**, puis **Timeline, Wavelength, Chifoumi et Simon**, puis **Herd Mentality, Deux vérités, Heads Up! et Ni oui ni non**, puis **Patate chaude, 3 en 5 secondes, Dans sa tête et Qui suis-je** ; les 5 autres jeux de
   rapidité ont suivi le Quiz (même code), et **Quiz Royal**. Les autres sont encore sur le fond du thème.
 - **`js/partie.js`** : `monde(mode, ...enfants)` = `.jn[data-m]` (corail `ici`, menthe `online`, jaune `tv` ; `modeDe(room)`, à remettre dans `update`),
   `figures({ tete })` (un personnage gardé par joueur), `rangTetes()` (qui a répondu), `enveloppe()` (mot secret : **le mot n'est dans la page que pendant
@@ -370,6 +371,13 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   Animations), moutons noirs à part. Plus de 6 joueurs (10 à la télé) = têtes seulement.
 - **Deux vérités** (`anecdotes()`, `vides()`, `devoiler` de `js/online/tour.js`) : celui qui raconte écrit sur trois papiers et touche l'étiquette « Vraie » de celle qu'il invente ; à la révélation, d'abord les têtes de ceux qui
   ont voté, puis (1,5 s) les tampons. Vue : `pres` (qui a voté). Test des quatre : `online/paroles.test.cjs`.
+- **Patate chaude** (`table()`, `meche()`, `grosseBombe()` de `js/patate-vue.js`) : les joueurs derrière et devant la carte du thème (moi devant), la bombe (`js/bombe.js`) saute de l'un à l'autre ; quand je l'ai, **je touche quelqu'un
+  pour la lui lancer** (ou le gros bouton = le suivant). Le temps qui reste n'est jamais montré : elle rougit et le tic-tac accélère. Plus de 8 joueurs = têtes plus petites (`data-n`).
+- **3 en 5 secondes** (`ecranCinq` de `js/oral-vue.js`, aussi sur un seul téléphone : `ici`) : on touche le gros chrono rond pour partir ; puis les autres jugent (vue : `faits` = qui a jugé ; `votes` seulement au résultat).
+- **Dans sa tête** (`pensee()`, `trouveurs()` de `js/tete-vue.js`) : la liste est dans la bulle de pensée du joueur désigné ; à la révélation les cartes glissent et les têtes de ceux qui avaient juste s'y posent (`sortList` accepte un
+  élément comme étiquette).
+- **Qui suis-je** (`papiers()` de `js/tete-vue.js`) : un papier sur le front de chacun, le mien dit « ? ». **Il a maintenant un écran télé** : `view(…, TV_PID)` ne donne que les identités de ceux qui ont fini. Un nouveau venu reçoit une identité
+  (`qsjEntre`). Sans parler : tant qu'on n'a pas répondu, seule la question est montrée. Test des quatre : `online/tete-bombe.test.cjs`.
 - Tests : `online/partie.test.cjs` ; `tests/lib/lisible.cjs` (`defauts` : contraste et débordement, partagé avec `avant-partie`).
 
 ## La majorité (`js/online/majorite.js`, `js/majorite-vue.js`, `js/games/majorite.js`, `js/data/majorite.js`)
@@ -1930,7 +1938,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
 - Traits de dessin (`api.relay`) et `onSync` : envoyés à la télé **seulement si le module a `tvRelay: true`** (Je dessine,
   Téléphone dessiné). Le Téléphone dessiné ne relaie **que les réactions** de la révélation (`{ k: 'tel-r' }`) : ses phrases
   et dessins passent en messages privés (`api.sendTo`), jamais par `relay`.
-- **Écrans spéciaux : 58 jeux sur 61**, pensés pour un écran paysage (tout tient dans l'écran, rien ne défile) : jeux de rapidité
+- **Écrans spéciaux : 59 jeux sur 62**, pensés pour un écran paysage (tout tient dans l'écran, rien ne défile) : jeux de rapidité
   (`makeRace`), Je dessine, Loup-garou, les 5 votes (question, puis barres qui
   s'allongent), Et si / Cap / Action ou vérité (à qui le tour, la carte en grand), Bouteille et Roue (elles
   tournent en grand, `spinTicks`), Qui commence ?, Boîte à outils, Le Roi / Plus ou moins / Le Bus (cartes qui se retournent),
@@ -1939,7 +1947,7 @@ et ce qui bouge en vrai bouge à l'écran (jeton qui tombe, carte qui se retourn
   Chifoumi, les 3 jeux par équipes (scores des équipes, jamais le mot), Unisson, Bon Mot (la saisie en direct),
   Sur le front, Ni oui ni non, Patate chaude, La Séquence, Dans la foule (la place en temps réel, TV Mode seulement), La course des radeaux et La conquête (TV Mode, ou télé branchée sur un salon Online : flux de l'hôte), La Grande Course (TV Mode seulement), Téléphone dessiné (manche et défi,
   puis la révélation en grand). **Sans écran spécial** (écran commun) : Réflexes,
-  Couleurs pièges, Qui suis-je (le jeu se passe sur les téléphones ou tout y est secret).
+  Couleurs pièges (le jeu se passe sur les téléphones).
 - Outils dans `kit.js` : `tvTimer(g)` (compte à rebours), `tvEnd(room)` (podium), `tvWho()` (pastilles « ✓ a répondu », gardées
   d'une mise à jour à l'autre), `tvTurn(emoji, prénom, phrase, joueur)` (« à qui le tour », avec le personnage du joueur : voir
   « Personnage des joueurs »), `tvSplit(gauche, droite)` (deux colonnes :

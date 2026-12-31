@@ -25,6 +25,7 @@ run(async () => {
 
   console.log('Dans sa tête');
   t = await mp('/js/online/soiree.js', 'danssateteOnline', { rounds: 2 });
+  await t.page.setViewportSize({ width: 1200, height: 1300 }); await W(200); // debout : trois téléphones côte à côte
   check(await t.at('A').locator('.sort-item').count() === 5 && !(await t.at('A').locator('.rank-item').count()), 'Dans sa tête : 5 cartes à glisser (plus de numéros à toucher)');
   const wantA = [4, 3, 2, 1, 0];
   check(JSON.stringify(await sortByDrag(t.page, t.at('A'), wantA)) === JSON.stringify(wantA), 'Dans sa tête : classement remis dans l\'ordre voulu en glissant');
@@ -60,6 +61,7 @@ run(async () => {
 
   console.log('Qui suis-je ?');
   t = await mp('/js/online/soiree.js', 'quisuisjeOnline', {});
+  await t.page.setViewportSize({ width: 1200, height: 1300 }); await W(200); // debout : trois téléphones côte à côte
   const who = await t.get(() => window.__h.s.who);
   check(!(await t.txt('A')).includes(who.A) && (await t.txt('B')).includes(who.A), 'A ne voit pas son personnage, B le voit');
   await t.at('A').locator('.chat-form input').fill(who.A.toLowerCase()); await t.at('A').locator('.chat-form button').click(); await W(150);

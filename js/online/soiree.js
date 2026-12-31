@@ -1,10 +1,10 @@
 // Jeux d'ambiance en ligne : Wavelength, Dans sa tête, Timeline, Qui suis-je ?, Chifoumi.
 import { h, uid, shuffle, seg, pick, rand, toast, setText } from '../ui.js';
-import { gameColors } from '../themes.js';
 import { sfx, buzz } from '../sfx.js';
-import { activePids, addScore, nextOn, card, endScreen, actBtn, patchChildren, textForm, drawNew, TV_PID, tvStage, tvWho, cote } from './kit.js';
+import { activePids, addScore, nextOn, textForm, drawNew, TV_PID, tvStage, cote, endScreen } from './kit.js';
 import { sortList } from '../sortable.js';
-import { monde, modeDe, remplir, pluriel, de, liste, barreTemps } from '../partie.js';
+import { monde, modeDe, remplir, pluriel, de, liste, barreTemps, rangTetes } from '../partie.js';
+import { pensee, trouveurs, papiers } from '../tete-vue.js';
 import { scene } from '../defi-vue.js';
 import { tablee, ecranPlateau } from '../plateau-vue.js';
 import { cadran, cursorPoints, friseTele, ORDRE_EDGES, VOLET } from '../cadran-vue.js';
@@ -17,9 +17,9 @@ import FRONT from '../data/front.js';
 
 const name = (g, pid) => (pid === g.me ? 'Toi' : g.nameOf(pid));
 const roundsSeg = (st, set, vals, label = 'Nombre de manches') => h('label', { class: 'field' }, label, seg(vals.map((n) => ({ value: n, label: String(n) })), st.rounds, (v) => set({ rounds: v })));
-const top = (pills) => h('div', { class: 'row' }, ...pills.flatMap((p, i) => (i === 1 ? [h('div', { class: 'grow' }), p] : [p])));
-const pill = (t) => h('span', { class: 'pill' }, t);
 
+/** Espaces insécables : « » ? ! ne passent jamais seuls à la ligne. */
+const colle = (t) => t.replace(/« /g, '«\u00a0').replace(/ ([»?!:])/g, '\u00a0$1');
 const rail = (room, fn) => room.players.filter((p) => p.on).map((p) => ({ p, ...fn(p) }));
 const present = (room, pid, g) => room.players.find((p) => p.pid === pid) || { pid, name: g.nameOf(pid), on: false };
 
@@ -169,7 +169,7 @@ function curReveal(room, s) {
 // DANS SA TÊTE
 // =====================================================================
 export const danssateteOnline = {
-  id: 'danssatete', name: 'Dans sa tête', short: 'Devine le classement d\'un joueur', emoji: '🧠', minPlayers: 3,
+  id: 'danssatete', name: 'Dans sa tête', short: 'Devine le classement d\'un joueur', emoji: '🧠', minPlayers: 3, neuf: true,
   defaults: { rounds: 6 },
   settingsForm: (st, set) => roundsSeg(st, set, [4, 6, 10], 'Nombre de tours'),
   init(room, st) {
@@ -193,102 +193,85 @@ export const danssateteOnline = {
     return { gid: s.gid, round: s.round, rounds: s.st.rounds, phase: s.phase, judge: s.judge, theme: s.theme, items: s.items, mine: s.ranks[pid] || null,
       done: Object.keys(s.ranks), judgeRank: s.phase === 'reveal' ? s.ranks[s.judge] : null, ranks: s.phase === 'reveal' ? s.ranks : null, pts: s.pts };
   },
-  // Écran télé : le thème et les 5 cartes, qui a déjà classé, puis le classement du joueur et qui l'a deviné.
+  // Écran télé : le joueur désigné et sa bulle de pensée ; à la révélation, son classement et les têtes de ceux qui l'ont deviné.
   tv(room, s) { return this.view(room, s, TV_PID); },
   tvMount(root, g) {
-    const colors = gameColors('danssatete', ['#c94b4b', '#4b134f']);
-    const bar = h('div', { class: 'tv-bar' });
-    const cardSlot = h('div');
-    const slot = h('div', { class: 'tv-sort' });
-    const who = tvWho();
-    const res = h('div', { class: 'tv-results' });
-    const st = tvStage(root, bar, cardSlot, slot, who.el, res);
+    const P = pensee(), rangs = rangTetes();
+    const st = tvStage(root, h('div', { class: 'tet tet-tv' }, P.qui, h('div', { class: 'tet-cote' }, P.bulle, rangs.el)));
     let lastKey = null, list = null;
     return {
       update(r, v) {
         if (st.end(r, v.phase === 'end')) { lastKey = null; return; }
-        const key = `${v.gid}:${v.round}:${v.phase}`;
-        const J = g.nameOf(v.judge);
-        bar.replaceChildren(h('span', { class: 'pill' }, `🧠 Tour ${v.round}/${v.rounds}`), h('div', { class: 'grow' }), h('span', { class: 'pill' }, v.phase === 'rank' ? `✅ ${v.done.length}/${r.players.filter((p) => p.on).length} ont classé` : '📊 Révélation'));
-        who.el.classList.toggle('hidden', v.phase !== 'rank');
-        if (v.phase === 'rank') who.set(r, v.done);
+        const key = `${v.gid}:${v.round}:${v.phase}`, J = g.nameOf(v.judge), classe = v.phase === 'rank';
+        P.maj({ cle: `${v.gid}:${v.round}`, p: present(r, v.judge, g), theme: v.theme, titre: `Dans la tête ${de(J)}`, sous: classe ? `${J} classe selon ses goûts, les autres devinent son classement` : dstBilan(v, g), etat: classe ? '' : v.pts[v.judge] ? 'ok' : 'non', tampon: classe ? '' : v.pts[v.judge] ? `+${v.pts[v.judge]}` : 'Mystère !' });
+        rangs.el.classList.toggle('fini', !classe);
+        rangs.set(r, classe ? v.done : Object.keys(v.pts).filter((p) => v.pts[p] >= 3));
         if (key === lastKey) return;
-        cardSlot.replaceChildren(h('div', { class: 'tv-card', style: { '--g1': colors[0], '--g2': colors[1] } }, h('div', { class: 'kicker' }, `Comment ${J} a-t-il classé…`), h('div', { class: 'q' }, v.theme)));
-        if (list) list.destroy();
-        if (v.phase === 'rank') {
-          list = null;
-          slot.replaceChildren(h('div', { class: 'tv-items' }, v.items.map((t) => h('span', null, t))));
-          res.replaceChildren(h('p', { class: 'tv-status' }, `📱 ${J} classe selon ses goûts, les autres devinent son classement`));
-          sfx.go();
-        } else {
-          const ref = v.judgeRank;
-          const finders = v.items.map((_, i) => Object.entries(v.ranks).filter(([p, o]) => p !== v.judge && o[ref.indexOf(i)] === i).map(([p]) => '✅ ' + g.nameOf(p)).join(', '));
-          list = sortList(v.items, { order: ref, locked: true, labels: finders, top: '⬆️ N°1', bottom: '⬇️ N°5' });
-          slot.replaceChildren(list.el);
-          res.replaceChildren(...Object.entries(v.pts).sort((a, b) => b[1] - a[1]).map(([p, n]) => h('span', { class: 'tv-res' + (n >= 3 ? ' ok' : '') }, `${g.nameOf(p)}${p === v.judge ? ' 🎯' : ''} +${n}`)));
-          sfx.end();
-        }
         lastKey = key;
+        if (list) { list.destroy(); list = null; }
+        if (classe) { P.lieu.replaceChildren(h('div', { class: 'tet-vrac' }, v.items.map((t, i) => h('span', { style: { '--k': i } }, colle(t))))); sfx.go(); }
+        else { list = sortList(v.items.map(colle), { order: v.judgeRank, locked: true, labels: dstTetes(r, v, g) }); P.lieu.replaceChildren(list.el); sfx.end(); }
       },
-      destroy() { if (list) list.destroy(); },
+      destroy() { if (list) list.destroy(); P.destroy(); rangs.destroy(); },
     };
   },
   mount(root, g) {
-    const colors = gameColors('danssatete', ['#c94b4b', '#4b134f']);
-    // La liste reste la même d'une mise à jour à l'autre (sinon un glissement en cours serait interrompu
-    // dès qu'un autre joueur valide) : on ne remplace que l'en-tête et le bas de l'écran.
-    const head = h('div', { class: 'col' }), slot = h('div', { class: 'col' }), foot = h('div', { class: 'col' });
-    const deux = cote([head, slot], [foot]); // écran large : la liste à gauche, résultats et boutons à droite
-    const main = h('div', { class: 'col' }, deux.el);
-    root.append(main);
-    let lastKey = null, list = null, listKey = null, shownKey = null;
+    const P = pensee(), T = tablee(), dock = h('div', { class: 'host-dock' });
+    const ecran = h('div', { class: 'tet' }, T.el, P.bulle, P.qui, dock), jn = monde(modeDe(null), ecran);
+    root.append(jn);
+    const valider = h('button', { class: 'btn btn-primary btn-big', onclick: () => { valider.disabled = true; list.lock(); g.send({ type: 'rank', o: list.order() }); sfx.pop(); } }, 'Valider');
+    // La liste reste la même d'une mise à jour à l'autre (sinon un glissement en cours serait interrompu dès qu'un autre joueur valide).
+    let lastKey = null, list = null, listKey = null, shownKey = null, range = 0;
+    const neuve = (l, k) => { if (list) list.destroy(); list = l; listKey = k; P.lieu.replaceChildren(l.el); };
     return {
       update(r, v) {
-        if (v.phase === 'end') { main.replaceChildren(...endScreen(r, g)); lastKey = 'end'; list = null; listKey = null; return; }
-        if (deux.el.parentNode !== main) main.replaceChildren(deux.el);
-        const key = `${v.gid}:${v.round}:${v.phase}`, qk = `${v.gid}:${v.round}`;
-        if (key !== lastKey) { if (v.phase === 'reveal') sfx.end(); else sfx.go(); }
+        jn.dataset.m = modeDe(r);
+        if (v.phase === 'end') { jn.replaceChildren(...endScreen(r, g)); lastKey = 'end'; listKey = null; return; }
+        if (ecran.parentNode !== jn) jn.replaceChildren(ecran);
+        const key = `${v.gid}:${v.round}:${v.phase}`, qk = `${v.gid}:${v.round}`, me = v.judge === g.me, J = g.nameOf(v.judge), classe = v.phase === 'rank';
+        if (key !== lastKey) { if (classe) sfx.go(); else sfx.end(); }
         lastKey = key;
-        const me = v.judge === g.me;
-        head.replaceChildren(top([pill(`🧠 ${v.round}/${v.rounds}`), pill(`🎯 ${name(g, v.judge)}`)]),
-          card(colors, me ? 'Classe selon TES goûts' : `Comment ${g.nameOf(v.judge)} a-t-il classé…`, v.theme));
-        if (v.phase === 'rank') {
-          if (listKey !== qk) {
-            list = sortList(v.items, { top: '⬆️ N°1', bottom: '⬇️ N°5', order: v.mine || null });
-            listKey = qk;
-            slot.replaceChildren(list.el);
-          }
+        ecran.dataset.phase = v.phase;
+        T.maj(rail(r, (p) => ({ nom: name(g, p.pid), points: p.score, actif: p.pid === v.judge, fait: classe && v.done.includes(p.pid), gain: v.pts && v.pts[p.pid] ? '+' + v.pts[p.pid] : '', bon: !!v.pts && v.pts[p.pid] >= 3 })));
+        const mien = v.pts && !me && v.pts[g.me];
+        P.maj({ cle: qk, p: present(r, v.judge, g), theme: v.theme,
+          titre: classe ? (me ? 'C\'est ta tête !' : `Dans la tête ${de(J)}`) : me ? (v.pts[g.me] ? 'On lit en toi !' : 'Quel mystère !') : v.mine ? `${mien || 0} sur 5` : `La tête ${de(J)}`,
+          sous: classe ? (v.mine ? 'C\'est envoyé, on attend les autres' : me ? 'Classe selon tes goûts à toi' : `Classe comme ${J} le ferait`) : dstBilan(v, g),
+          etat: classe ? '' : v.pts[v.judge] ? 'ok' : 'non', tampon: '' });
+        const force = classe && g.isHost && v.done.includes(v.judge) && !!v.mine;
+        remplir(dock, classe ? `${qk}:${!!v.mine}:${force}` : `${qk}:fin:${me || g.isHost}`, () => {
+          if (classe && !v.mine) { valider.disabled = false; return valider; }
+          return force ? h('button', { class: 'btn btn-ghost', onclick: () => g.send({ type: 'reveal' }) }, 'Révéler maintenant') : !classe && (me || g.isHost) ? h('button', { class: 'btn btn-primary btn-big', onclick: () => g.send({ type: 'next' }) }, v.round < v.rounds ? 'Tour suivant' : 'Classement final') : [];
+        });
+        dock.hidden = !dock.childElementCount;
+        if (classe) {
+          if (listKey !== qk) neuve(sortList(v.items.map(colle), { order: v.mine || null }), qk);
           if (v.mine) list.lock();
-          foot.replaceChildren(
-            v.mine ? h('p', { class: 'status-line' }, `✅ Envoyé · ${v.done.length}/${r.players.filter((p) => p.on).length} ont classé`)
-              : h('p', { class: 'muted small center' }, 'Fais glisser les cartes pour les classer, du n°1 (en haut) au n°5.'),
-            v.mine ? null : h('button', { class: 'btn btn-primary btn-big btn-block', onclick: (e) => { e.currentTarget.disabled = true; list.lock(); g.send({ type: 'rank', o: list.order() }); sfx.pop(); } }, 'Valider mon classement'),
-            g.isHost && v.done.includes(v.judge) ? actBtn(g, '👀 Révéler sans attendre', 'reveal') : null);
           return;
         }
-        // Révélation : chaque carte glisse à la place choisie par le joueur désigné.
-        const ref = v.judgeRank;
-        const finders = v.items.map((_, i) => Object.entries(v.ranks).filter(([p, o]) => p !== v.judge && o[ref.indexOf(i)] === i).map(([p]) => name(g, p)).join(', '));
-        if (shownKey !== qk) {
-          shownKey = qk;
-          if (list && listKey === qk && v.mine && !me) {
-            list.check(ref);
-            const l = list;
-            setTimeout(() => { if (l === list) { l.settle(ref, finders); sfx.swoosh(); } }, 750);
-          } else {
-            list = sortList(v.items, { order: ref, locked: true, labels: finders });
-            listKey = qk;
-            slot.replaceChildren(list.el);
-          }
-        }
-        foot.replaceChildren(h('p', { class: 'center' }, h('b', null, me ? 'Ton classement est révélé !' : `Le classement de ${g.nameOf(v.judge)} :`)),
-          h('div', { class: 'scoreboard' }, Object.entries(v.pts).sort((a, b) => b[1] - a[1]).map(([p, n]) => h('div', { class: 'score-row' }, h('span', { class: 'n' }, name(g, p)), h('span', { class: 's' }, `+${n}`)))),
-          me || g.isHost ? actBtn(g, 'Tour suivant →', 'next', 'btn-primary btn-big') : null);
+        // Révélation : chaque carte glisse à la place choisie par le joueur désigné, puis les têtes de ceux qui l'avaient bien placée.
+        if (shownKey === qk) return;
+        shownKey = qk;
+        const ref = v.judgeRank, tetes = dstTetes(r, v, g);
+        if (list && listKey === qk && v.mine && !me) {
+          list.check(ref);
+          const l = list;
+          range = setTimeout(() => { if (l === list) { l.settle(ref, tetes); if (mien < 5) sfx.swoosh(); } }, 750);
+        } else neuve(sortList(v.items.map(colle), { order: ref, locked: true, labels: tetes }), qk);
       },
-      destroy() { if (list) list.destroy(); },
+      destroy() { clearTimeout(range); if (list) list.destroy(); P.destroy(); T.destroy(); },
     };
   },
 };
+/** Pour chaque carte : les têtes de ceux qui l'avaient mise à la même place que lui. */
+const dstTetes = (r, v, g) => v.items.map((_, i) => { const la = r.players.filter((p) => p.pid !== v.judge && v.ranks[p.pid] && v.ranks[p.pid][v.judgeRank.indexOf(i)] === i); return la.length ? trouveurs(la, (pid) => name(g, pid)) : ''; });
+/** Qui le connaît bien (3 cartes sur 5 ou plus). */
+function dstBilan(v, g) {
+  const bons = Object.keys(v.pts).filter((p) => p !== v.judge && v.pts[p] >= 3);
+  if (!bons.length) return 'Personne n\'a trouvé 3 bonnes places';
+  if (bons.length > 3) return `${bons.length} joueurs ont trouvé 3 places ou plus`;
+  return `3 places ou plus : ${liste(bons.map((p) => (p === g.me ? 'toi' : g.nameOf(p))))}`;
+}
 function dstRound(room, s, first = false) {
   s.round++;
   if (s.round > s.st.rounds) { s.phase = 'end'; return; }
@@ -441,7 +424,7 @@ function ordRound(s) {
 // =====================================================================
 const QSJ_CATS = ['celebrites', 'personnages', 'animaux', 'metiers', 'objets', 'films'];
 export const quisuisjeOnline = {
-  id: 'quisuisje', name: 'Qui suis-je ?', short: 'Tout le monde voit ton identité… sauf toi', emoji: '🎭', minPlayers: 3,
+  id: 'quisuisje', name: 'Qui suis-je ?', short: 'Tout le monde voit ton identité… sauf toi', emoji: '🎭', minPlayers: 3, neuf: true,
   defaults: { cat: 'celebrites' },
   settingsForm(st, set) {
     return h('label', { class: 'field' }, 'Thème', seg(FRONT.filter((c) => QSJ_CATS.includes(c.id)).map((c) => ({ value: c.id, label: c.emoji })), st.cat, (v) => set({ cat: v })));
@@ -496,84 +479,104 @@ export const quisuisjeOnline = {
     if (pid === s.asker) s.asker = nextAsker(room, s);
     if (s.q) qsjCloseQ(room, s);
   },
+  onJoin(room, s, pid) { if (s.phase === 'play' && !s.order.includes(pid)) qsjEntre(s, pid); },
   view(room, s, pid) {
-    const mineKnown = s.found[pid] || s.phase === 'end';
+    const tele = pid === TV_PID, connu = (p) => s.phase === 'end' || !!s.found[p]; // la télé est vue de tous : seulement ceux qui ont fini
     return { gid: s.gid, phase: s.phase, cat: s.cat, asker: s.asker, found: s.found, wrong: s.wrong[pid] || null,
-      ids: Object.fromEntries(s.order.map((p) => [p, p === pid && !mineKnown ? null : s.who[p]])),
+      ids: Object.fromEntries(s.order.map((p) => [p, (tele || p === pid) && !connu(p) ? null : s.who[p]])),
       silent: !!s.st.silent, q: s.q ? { n: s.q.n, pid: s.q.pid, t: s.q.t, mine: s.q.ans[pid] || null, nAns: Object.keys(s.q.ans).length, nNeed: qsjVoters(room, s).length, ans: s.q.ans } : null,
       hist: (s.hist[pid] || []).slice(-8), last: s.last || null };
   },
+  // Écran télé : tout le monde debout, un papier « ? » sur le front ; le nom apparaît quand on s'est trouvé.
+  tv(room, s) { return this.view(room, s, TV_PID); },
+  tvMount(root, g) {
+    const titre = h('h2'), sous = h('p'), G = papiers({ grand: true }), bas = h('div', { class: 'qsj-dit' });
+    const ecran = h('div', { class: 'qsj-tv' }, h('div', { class: 'fr-haut' }, h('div', null, titre, sous)), bas, G.el), st = tvStage(root, ecran);
+    let trouves = null;
+    return {
+      update(r, v) {
+        if (st.end(r, v.phase === 'end')) return;
+        const A = g.nameOf(v.asker), n = Object.keys(v.found).length;
+        setText(titre, v.q ? `${g.nameOf(v.q.pid)} demande` : `${A} pose une question`);
+        setText(sous, v.silent ? 'Répondez sur vos téléphones' : `${v.cat} : répondez par oui ou par non`);
+        remplir(bas, v.q ? `${v.q.n}:${v.q.nAns}` : '', () => (v.q ? [h('p', { class: 'qsj-q' }, colle(`« ${v.q.t} »`)), qsjCompte(v.q)] : []));
+        bas.hidden = !v.q; ecran.classList.toggle('ecrit', !!v.q);
+        G.maj(qsjGens(r, v, g));
+        if (trouves !== null && n > trouves) sfx.ok();
+        trouves = n;
+      },
+      destroy: G.destroy,
+    };
+  },
   mount(root, g) {
-    const main = h('div', { class: 'col' });
-    root.append(main);
-    let lastKey = null, lastQ = null; // lastQ : dernière question close déjà vue
+    const G = papiers(), bulle = h('div', { class: 'qsj-bulle' }), sais = h('div', { class: 'qsj-sais' }), rate = h('p', { class: 'qsj-rate', 'aria-live': 'polite' }), dock = h('div', { class: 'host-dock' });
     // Champs gardés d'un affichage à l'autre (le texte tapé et le clavier restent).
     const guessTf = textForm({ placeholder: 'Je pense être…', max: 60, button: 'Deviner', onSubmit: (t) => { g.send({ type: 'guess', v: t }); } });
     guessTf.form.classList.add('qsj-guess');
-    const askTf = textForm({ placeholder: 'Ta question (oui ou non) : « Suis-je une femme ? »', max: 100, button: 'Poser', onSubmit: (t) => { g.send({ type: 'ask', v: t }); sfx.pop(); } });
+    const askTf = textForm({ placeholder: 'Suis-je une femme ?', max: 100, button: 'Poser', onSubmit: (t) => { g.send({ type: 'ask', v: t }); sfx.pop(); } });
     askTf.form.classList.add('qsj-ask');
-    const deux = cote();
+    const demande = h('div', { class: 'qsj-demande' });
+    const suivant = h('button', { class: 'btn btn-primary', onclick: () => g.send({ type: 'next' }) }, 'Au suivant'), lache = h('button', { class: 'btn btn-ghost', onclick: () => g.send({ type: 'giveup' }) }, 'J\'abandonne');
+    dock.append(suivant, lache);
+    const E = ecranPlateau('quisuisje', { plateau: [G.el, bulle, demande, sais, guessTf.form, rate], bouton: dock }), jn = monde(modeDe(null), E.el);
+    root.append(jn);
+    let lastKey = null, lastQ = null, trouve = null; // lastQ : dernière question close déjà vue
     return {
       update(r, v) {
-        const me = v.asker === g.me;
-        const myFound = v.found[g.me];
-        const base = `${v.gid}:${v.phase}:${Object.keys(v.found).length}:${v.asker}`;
-        const parts = [];
-        if (v.phase === 'end') parts.push(...endScreen(r, g, 'Tout le monde s\'est trouvé !'));
-        else if (v.silent) {
-          parts.push(top([pill(`🎭 ${v.cat}`), pill(me ? '✍️ À toi de poser une question !' : `✍️ ${g.nameOf(v.asker)} pose une question`)]));
-          // Ma question vient d'être close : on dit si je continue.
-          if (v.last && lastQ !== null && v.last.n !== lastQ && v.last.pid === g.me) toast(v.last.verdict === 'oui' ? '✅ Plutôt oui : tu continues !' : v.last.verdict === 'non' ? '❌ Plutôt non : au suivant !' : '🤷 Personne ne sait : au suivant !');
-          lastQ = v.last ? v.last.n : 0;
-          if (v.q) {
-            const mineQ = v.q.pid === g.me;
-            const c = { oui: 0, non: 0, nsp: 0 };
-            Object.values(v.q.ans).forEach((x) => { c[x]++; });
-            parts.push(h('div', { class: 'panel col center' },
-              h('p', { class: 'muted small' }, mineQ ? 'Ta question' : `${g.nameOf(v.q.pid)} demande :`),
-              h('h3', null, `« ${v.q.t} »`),
-              mineQ
-                ? h('p', { class: 'small' }, `✅ ${c.oui} oui · ❌ ${c.non} non · 🤷 ${c.nsp} · ${v.q.nAns}/${v.q.nNeed} réponses`)
-                : h('div', { class: 'answer-btns qsj-yn', style: { width: '100%' } },
-                  [['oui', '✅ Oui', 'btn-ok'], ['non', '❌ Non', 'btn-bad'], ['nsp', '🤷 Je ne sais pas', 'btn-soft']].map(([val, label, cls]) => h('button', {
-                    class: 'btn ' + (v.q.mine === val ? cls : 'btn-soft'), onclick: () => { g.send({ type: 'answer', v: val }); sfx.pop(); buzz(15); },
-                  }, label))),
-              !mineQ ? h('p', { class: 'muted tiny' }, `${v.q.nAns}/${v.q.nNeed} réponses`) : null,
-              (mineQ || g.isHost) && v.q.nAns ? h('button', { class: 'btn btn-ghost btn-sm', onclick: () => g.send({ type: 'closeq' }) }, 'Clore la question') : null));
-          } else if (me && !myFound) {
-            parts.push(h('p', { class: 'muted small center' }, 'Tant qu\'on te répond surtout « oui », tu continues. Sinon, c\'est au suivant.'), askTf.form);
-          }
-        } else {
-          parts.push(top([pill(`🎭 ${v.cat}`), pill(me ? '🗣️ À toi de poser une question !' : `🗣️ ${g.nameOf(v.asker)} pose une question`)]),
-            h('p', { class: 'muted small center' }, 'Pose des questions fermées à voix haute (« Suis-je une femme ? »), les autres répondent oui ou non. Puis passe au suivant.'));
-        }
-        const cut = parts.length; // grand écran couché : la question à gauche, les cartes des joueurs et la saisie à droite
-        parts.push(h('div', { class: 'qsj-grid' }, Object.entries(v.ids).map(([p, w]) => h('div', { class: 'qsj-card' + (p === g.me ? ' me' : '') + (v.found[p] ? ' found' : '') },
-          h('div', { class: 'nm' }, (p === g.me ? 'Toi' : g.nameOf(p)) + (v.found[p] ? (v.found[p].gaveUp ? ' 🏳️' : ` ✅ ${v.found[p].rank === 1 ? '1er' : v.found[p].rank + 'e'}`) : '')),
-          h('div', { class: 'w' }, w || '❓❓❓')))));
-        if (v.phase === 'play') {
-          if (v.silent && v.hist.length) {
-            parts.push(h('div', { class: 'panel col' }, h('h3', null, '📝 Ce que tu sais'),
-              h('div', { class: 'col', style: { gap: '4px' } }, v.hist.map((x) => h('div', { class: 'small' }, `${x.verdict === 'oui' ? '✅' : x.verdict === 'non' ? '❌' : '🤷'} ${x.t} `, h('span', { class: 'muted tiny' }, `(${x.oui} oui, ${x.non} non)`))))));
-          }
-          if (!myFound) {
-            parts.push(guessTf.form,
-              v.wrong ? h('p', { class: 'small center', style: { color: 'var(--warn)' } }, `❌ « ${v.wrong} » : non !`) : null);
-          }
-          parts.push(h('div', { class: 'row' },
-            me || g.isHost ? h('button', { class: 'btn btn-soft grow', onclick: () => g.send({ type: 'next' }) }, 'Au suivant →') : null,
-            !myFound ? h('button', { class: 'btn btn-ghost grow', onclick: () => g.send({ type: 'giveup' }) }, '🏳️ J\'abandonne') : null));
-        }
-        const key = base;
-        if (key !== lastKey) { if (myFound && !(lastKey || '').includes(`found-${g.me}`)) { if (!myFound.gaveUp) { sfx.fanfare(); buzz([40, 30, 120]); } } else if (me) { sfx.go(); buzz(30); } }
-        lastKey = key + (myFound ? `found-${g.me}` : '');
-        patchChildren(main, [deux.el]);
-        deux.patch(parts.slice(0, cut), parts.slice(cut));
+        jn.dataset.m = modeDe(r);
+        const me = v.asker === g.me, dedans = g.me in v.ids, mien = v.found[g.me], A = g.nameOf(v.asker);
+        if (trouve === false && mien && !mien.gaveUp) { sfx.fanfare(); buzz([40, 30, 120]); }
+        trouve = !!mien;
+        if (v.phase === 'end') { jn.replaceChildren(...endScreen(r, g, 'Tout le monde s\'est trouvé !'), G.el); G.maj(qsjGens(r, v, g)); lastKey = 'end'; return; }
+        if (E.el.parentNode !== jn) { E.el.querySelector('.pt-plateau').prepend(G.el); jn.replaceChildren(E.el); }
+        // Ma question vient d'être close : on dit si je continue.
+        if (v.last && lastQ !== null && v.last.n !== lastQ && v.last.pid === g.me) toast(v.last.verdict === 'oui' ? '✅ Plutôt oui : tu continues !' : v.last.verdict === 'non' ? '❌ Plutôt non : au suivant !' : '🤷 Personne ne sait : au suivant !');
+        lastQ = v.last ? v.last.n : 0;
+        E.el.classList.toggle('ecrit', v.silent);
+        if (mien && !me) E.dire(mien.gaveUp ? 'Tu as abandonné' : 'Bien trouvé !', v.q ? `${g.nameOf(v.q.pid)} pose une question` : `${A} pose une question`);
+        else E.dire(me ? 'À toi de demander !' : `${A} pose une question`, me ? (v.silent ? 'Tant qu\'on te dit oui, tu continues' : 'À voix haute : « Suis-je une femme ? »') : v.silent ? 'Réponds avec les boutons' : 'Réponds par oui ou par non');
+        G.maj(qsjGens(r, v, g));
+        const maQ = v.q && v.q.pid === g.me;
+        remplir(bulle, !v.q ? '' : `${v.q.n}:${v.q.nAns}:${v.q.nNeed}:${v.q.mine}:${g.isHost}`, () => (!v.q ? [] : [
+          h('p', { class: 'qsj-q' }, colle(`« ${v.q.t} »`)),
+          maQ ? qsjCompte(v.q) : h('div', { class: 'qsj-yn' }, [['oui', 'Oui', 'eq-oui'], ['non', 'Non', 'eq-non'], ['nsp', 'Je ne sais pas', '']].map(([val, label, cls]) => h('button', {
+            class: `btn ${cls}${v.q.mine && v.q.mine !== val ? ' autre' : ''}`, 'aria-pressed': String(v.q.mine === val), onclick: () => { g.send({ type: 'answer', v: val }); sfx.pop(); buzz(15); } }, label))),
+          h('div', { class: 'qsj-pied' }, h('span', null, `${v.q.nAns} sur ${pluriel(v.q.nNeed, 'réponse')}`), (maQ || g.isHost) && v.q.nAns ? h('button', { class: 'btn btn-sm', onclick: () => g.send({ type: 'closeq' }) }, 'Clore la question') : null)]));
+        bulle.hidden = !v.q;
+        demande.hidden = !(v.silent && me && !v.q && !mien && dedans);
+        remplir(demande, String(demande.hidden), () => (demande.hidden ? [] : [askTf.form]));
+        const notes = v.silent && !mien && !v.q ? v.hist : [];
+        remplir(sais, notes.map((x) => x.n).join(), () => (notes.length ? [h('b', null, 'Ce que tu sais'), h('div', null, notes.map((x) => h('span', { 'data-v': x.verdict }, h('em', null, x.verdict === 'nsp' ? '?' : x.verdict === 'oui' ? 'Oui' : 'Non'), x.t)))] : []));
+        sais.hidden = !notes.length;
+        guessTf.form.hidden = !!mien || !dedans || (!!v.q && !maQ && !v.q.mine); // d'abord répondre
+        const non = v.wrong && !mien ? `« ${v.wrong} » : non !` : '';
+        if (rate.textContent !== non) { rate.textContent = non; if (non) { sfx.bad(); const p = G.perso(g.me); if (p) p.triste(); } }
+        rate.hidden = !non;
+        suivant.hidden = !(me || g.isHost); lache.hidden = !!mien || !dedans; dock.hidden = !!v.q || (suivant.hidden && lache.hidden);
+        suivant.className = 'btn ' + (me ? 'btn-primary' : '');
+        const key = `${v.gid}:${v.asker}`;
+        if (key !== lastKey && me && !mien) { sfx.go(); buzz(30); }
+        lastKey = key;
       },
-      destroy() {},
+      destroy: G.destroy,
     };
   },
 };
+/** Un nouveau venu reçoit aussi une identité (personne d'autre ne l'a). */
+function qsjEntre(s, pid) {
+  const cat = FRONT.find((c) => c.name === s.cat), pris = new Set(Object.values(s.who));
+  let mot = null;
+  for (let k = 0; k < 50 && (!mot || pris.has(mot)); k++) mot = drawNew(s, 'on:quisuisje:' + cat.id, cat.words);
+  s.order.push(pid); s.who[pid] = mot;
+}
+/** Les joueurs avec leur papier ; celui dont c'est le tour est mis en avant. */
+function qsjGens(r, v, g) {
+  return Object.keys(v.ids).map((pid) => ({ pid, p: r.players.find((x) => x.pid === pid) })).filter((x) => x.p).map(({ pid, p }) => {
+    const f = v.found[pid];
+    return { p, nom: name(g, pid), mot: v.ids[pid], moi: pid === g.me, actif: v.phase === 'play' && pid === v.asker, etat: !f ? '' : f.gaveUp ? 'abandon' : 'trouve', dit: !f ? '' : f.gaveUp ? '🏳️' : f.rank === 1 ? '1er' : `${f.rank}e` };
+  });
+}
+const qsjCompte = (q) => { const n = (x) => Object.values(q.ans).filter((y) => y === x).length; return h('div', { class: 'qsj-compte' }, h('span', { 'data-v': 'oui' }, `${n('oui')} oui`), h('span', { 'data-v': 'non' }, `${n('non')} non`), h('span', null, `${n('nsp')} sans avis`)); };
 /** Mode sans parler : ceux qui doivent répondre à la question en cours (tous les autres joueurs connectés). */
 function qsjVoters(room, s) { return s.q ? s.order.filter((p) => p !== s.q.pid && room.players.some((x) => x.pid === p && x.on)) : []; }
 /** Toutes les réponses sont là (ou on force) : la question est rangée dans l'historique ; « non » majoritaire = au suivant. */

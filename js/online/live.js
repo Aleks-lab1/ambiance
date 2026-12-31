@@ -1,12 +1,12 @@
 // Jeux en ligne en temps réel : Patate chaude, Réflexes, Couleurs pièges, La Séquence.
 import { h, uid, shuffle, seg, pick, rand, setText } from '../ui.js';
-import { gameColors } from '../themes.js';
 import { sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
-import { activePids, addScore, oups, nextOn, card, endScreen, actBtn, drawNew, TV_PID, tvSay, tvStage, tvSplit } from './kit.js';
+import { activePids, addScore, oups, nextOn, actBtn, drawNew, TV_PID, tvStage, endScreen } from './kit.js';
 import PATATE from '../data/patate.js';
 import { COLORS } from '../games/couleurs.js';
-import { monde, modeDe, suspects, barreTemps } from '../partie.js';
+import { monde, modeDe, suspects, barreTemps, remplir } from '../partie.js';
+import { table, meche } from '../patate-vue.js';
 import { tablee, ecranPlateau } from '../plateau-vue.js';
 import { simon, seqStep } from '../mains-vue.js';
 
@@ -26,7 +26,7 @@ function patateTheme(s, mode) {
 }
 
 export const patateOnline = {
-  id: 'patate', name: 'Patate chaude', short: 'La bombe passe de téléphone en téléphone', emoji: '💣', minPlayers: 2,
+  id: 'patate', name: 'Patate chaude', short: 'La bombe passe de téléphone en téléphone', emoji: '💣', minPlayers: 2, neuf: true, sansScore: true,
   defaults: { mode: 'categories', dur: 'normal', rounds: 5 },
   settingsForm(st, set) {
     return h('div', { class: 'col' },
@@ -59,92 +59,72 @@ export const patateOnline = {
   },
   onLeave(room, s, pid) { if (pid === s.holder && s.phase === 'play') s.holder = nextOn(room, s.order, pid); },
   onJoin(room, s, pid) { if (!s.order.includes(pid)) s.order.push(pid); },
-  view(room, s) { return { gid: s.gid, round: s.round, rounds: s.st.rounds, phase: s.phase, theme: s.theme, holder: s.holder, start: s.start, end: s.end, loser: s.loser, passes: s.passes, next: s.phase === 'play' ? nextOn(room, s.order, s.holder) : null }; },
-  // Écran télé : la bombe en grand qui tremble de plus en plus vite, qui l'a, et le thème.
+  view(room, s) { return { gid: s.gid, round: s.round, rounds: s.st.rounds, phase: s.phase, theme: s.theme, holder: s.holder, order: s.order, start: s.start, end: s.end, loser: s.loser, passes: s.passes, next: s.phase === 'play' ? nextOn(room, s.order, s.holder) : null }; },
+  // Écran télé : tout le monde autour de la table, le thème au milieu, la bombe qui saute de l'un à l'autre.
   tv(room, s) { return this.view(room, s, TV_PID); },
   tvMount(root, g) {
-    const colors = gameColors('patate', ['#ee0979', '#ff6a00']);
-    const bar = h('div', { class: 'tv-bar' });
-    const cardSlot = h('div', { class: 'tv-col' });
-    const bomb = h('div', { class: 'bomb tv-bomb' });
-    const say = tvSay();
-    const chips = h('div', { class: 'tv-who' });
-    const st = tvStage(root, bar, tvSplit(cardSlot, h('div', { class: 'tv-col' }, bomb, say.el)), chips);
-    let v = null, lastKey = null, timer = null;
-    const loop = () => {
-      if (!v || v.phase !== 'play') return;
-      const f = Math.min(1, Math.max(0, (g.now() - v.start) / (v.end - v.start)));
-      if (f > 0.4) sfx.tick();
-      bomb.classList.toggle('fast', f > 0.65);
-      timer = setTimeout(loop, Math.max(110, 620 - 520 * f));
-    };
+    const titre = h('h2'), sous = h('p'), T = table({ grand: true });
+    const st = tvStage(root, h('div', { class: 'ptt-tv' }, h('div', { class: 'fr-haut' }, h('div', null, titre, sous)), T.el));
+    const D = patateDeroule(g, T);
     return {
-      update(r, view) {
-        v = view;
-        if (st.end(r, v.phase === 'end')) { clearTimeout(timer); lastKey = null; return; }
-        const who = v.phase === 'play' ? v.holder : v.loser;
-        bar.replaceChildren(h('span', { class: 'pill' }, `💣 Manche ${v.round}/${v.rounds}`), h('div', { class: 'grow' }), h('span', { class: 'pill' }, `🔁 ${v.passes} passe${v.passes > 1 ? 's' : ''}`));
-        chips.replaceChildren(...r.players.filter((p) => p.on).map((p) => h('span', { class: 'tv-chip' + (p.pid === who ? ' done' : '') }, (p.pid === who ? '💣 ' : '') + p.name)));
-        if (v.phase === 'play') say.set(`${g.nameOf(v.holder)} a la bombe ! Réponds et passe-la…`);
-        const key = `${v.gid}:${v.round}:${v.phase}`;
-        if (key === lastKey) return;
-        clearTimeout(timer);
-        cardSlot.replaceChildren(h('div', { class: 'tv-card tv-bigcard', style: { '--g1': colors[0], '--g2': colors[1] } }, h('div', { class: 'kicker' }, v.theme.kicker), h('div', { class: 'q' }, v.theme.text)));
-        if (v.phase === 'play') { setText(bomb, '💣'); bomb.classList.add('shake'); bomb.classList.remove('fast'); sfx.go(); loop(); }
-        else { setText(bomb, '💥'); bomb.classList.remove('shake', 'fast'); say.set(`BOUM ! ${g.nameOf(v.loser)} avait la bombe et prend ${sip(2)} !`); sfx.boom(); }
-        lastKey = key;
+      update(r, v) {
+        if (st.end(r, v.phase === 'end')) { D.stop(); return; }
+        const N = g.nameOf(v.phase === 'play' ? v.holder : v.loser);
+        setText(titre, v.phase === 'play' ? `${N} a la bombe !` : `BOUM ! ${N} prend ${sip(2)}`);
+        setText(sous, v.phase === 'play' ? `Manche ${v.round} sur ${v.rounds} : réponds à voix haute et passe-la` : 'Un point pour tous les autres');
+        D.maj(r, v);
       },
-      destroy() { clearTimeout(timer); },
+      destroy() { D.stop(); T.destroy(); },
     };
   },
   mount(root, g) {
-    const colors = gameColors('patate', ['#ee0979', '#ff6a00']);
-    const main = h('div', { class: 'col' });
-    root.append(main);
-    let v = null, lastKey = null, timer = null, r = null;
-    const loop = () => {
-      if (!v || v.phase !== 'play') return;
-      const f = Math.min(1, Math.max(0, (g.now() - v.start) / (v.end - v.start)));
-      if (v.holder === g.me) { Math.floor(g.now() / 100) % 2 ? sfx.tick() : sfx.tock(); } else if (f > 0.5) sfx.tick();
-      const bomb = main.querySelector('.bomb');
-      if (bomb) bomb.classList.toggle('fast', f > 0.65);
-      timer = setTimeout(loop, Math.max(110, 620 - 520 * f));
-    };
+    const T = table(), dock = h('div', { class: 'host-dock' });
+    const E = ecranPlateau('patate', { plateau: T.el, bouton: dock }), jn = monde(modeDe(null), E.el);
+    root.append(jn);
+    const D = patateDeroule(g, T);
+    const passer = (to) => { g.send(to ? { type: 'pass', to } : { type: 'pass' }); sfx.swoosh(); buzz(20); };
     return {
-      update(room, view) {
-        v = view; r = room;
-        if (v.phase === 'end') { clearTimeout(timer); main.replaceChildren(...endScreen(r, g, 'Fin de la partie !', h('p', { class: 'center muted' }, 'Un point par bombe évitée.'))); lastKey = 'end'; return; }
-        const key = `${v.gid}:${v.round}:${v.phase}`;
-        const me = v.holder === g.me;
-        const parts = [h('div', { class: 'row' }, h('span', { class: 'pill' }, `💣 ${v.round}/${v.rounds}`), h('div', { class: 'grow' }), h('span', { class: 'pill' }, `🔁 ${v.passes} passe${v.passes > 1 ? 's' : ''}`)),
-          card(colors, v.theme.kicker, v.theme.text)];
-        if (v.phase === 'play') {
-          if (me) {
-            parts.push(h('div', { class: 'big-center', style: { padding: '0' } }, h('div', { class: 'bomb shake' }, '💣'), h('h2', null, 'Tu as la bombe ! Réponds à voix haute…')),
-              h('button', { class: 'btn btn-bad btn-big btn-block', onclick: () => { g.send({ type: 'pass' }); sfx.swoosh(); buzz(20); } }, `… et passe-la à ${g.nameOf(v.next)} ➡️`),
-              h('div', { class: 'chips', style: { justifyContent: 'center' } }, r.players.filter((p) => p.on && p.pid !== g.me).map((p) => h('button', { class: 'chip', onclick: () => { g.send({ type: 'pass', to: p.pid }); sfx.swoosh(); } }, `➡️ ${p.name}`))));
-          } else {
-            parts.push(h('div', { class: 'big-center', style: { padding: '0' } }, h('div', { class: 'bomb shake', style: { fontSize: '80px' } }, '💣'), h('h2', null, `${g.nameOf(v.holder)} a la bombe !`), h('p', { class: 'muted' }, v.next === g.me ? '😰 Tu es le prochain… prépare ta réponse !' : 'Prépare ta réponse, ça peut tomber sur toi !')));
-          }
-        } else {
-          parts.push(h('div', { class: 'big-center', style: { padding: '0' } }, h('div', { class: 'bomb' }, '💥'), h('h2', { style: { fontSize: '40px' } }, 'BOUM !'),
-            h('p', null, v.loser === g.me ? `C'est toi qui avais la bombe ! Tu prends ${sip(2)}.` : `${g.nameOf(v.loser)} avait la bombe et prend ${sip(2)} !`)));
-          if (g.isHost) parts.push(actBtn(g, '💣 Manche suivante', 'next', 'btn-primary btn-big'));
-        }
-        if (key !== lastKey) {
-          clearTimeout(timer);
-          if (v.phase === 'play') { sfx.go(); loop(); }
-          if (v.phase === 'boom') { sfx.boom(); buzz(v.loser === g.me ? [400, 100, 400, 100, 600] : [200, 100, 200]); }
-        }
-        if (v.phase === 'play' && me && main.dataset.h !== g.me) buzz([60, 40, 60]);
-        main.dataset.h = v.holder;
-        lastKey = key;
-        main.replaceChildren(...parts);
+      update(r, v) {
+        jn.dataset.m = modeDe(r);
+        if (v.phase === 'end') { D.stop(); jn.replaceChildren(...endScreen(r, g, 'Fin de la partie !', h('p', { class: 'center' }, 'Un point par bombe évitée.'))); return; }
+        if (E.el.parentNode !== jn) jn.replaceChildren(E.el);
+        const joue = v.phase === 'play', moi = joue && v.holder === g.me, N = g.nameOf(joue ? v.holder : v.loser);
+        E.el.classList.toggle('brule', moi);
+        if (joue) E.dire(moi ? 'Tu as la bombe !' : `${N} a la bombe !`, moi ? 'Réponds à voix haute, puis lance-la' : v.next === g.me ? 'Tu es le prochain sur la liste…' : 'Ça peut tomber sur toi !');
+        else E.dire(v.loser === g.me ? `Tu prends ${sip(2)} !` : `${N} prend ${sip(2)} !`, v.loser === g.me ? 'La bombe était chez toi' : '+1 point pour tous les autres');
+        D.maj(r, v, moi ? passer : null);
+        remplir(dock, joue ? `${moi}:${v.next}` : `boum:${g.isHost}`, () => (moi ? h('button', { class: 'btn btn-primary btn-big', onclick: () => passer() }, `Passer à ${g.nameOf(v.next)}`)
+          : joue ? h('p', { class: 'status-line' }, `Manche ${v.round} sur ${v.rounds}`)
+            : g.isHost ? h('button', { class: 'btn btn-primary btn-big', onclick: () => g.send({ type: 'next' }) }, v.round < v.rounds ? 'Manche suivante' : 'Classement final') : h('p', { class: 'status-line' }, 'La suite arrive…')));
       },
-      destroy() { clearTimeout(timer); },
+      destroy() { D.stop(); T.destroy(); },
     };
   },
 };
+/** La table, la mèche et les sons, au téléphone et à la télé. */
+function patateDeroule(g, T) {
+  let v = null, etape = null, chez = null;
+  const M = meche(g, T.bombe, () => v.holder === g.me);
+  return {
+    maj(r, view, surTouche = null) {
+      v = view;
+      const la = v.order.map((pid) => r.players.find((p) => p.pid === pid)).filter((p) => p && (p.on || p.pid === v.loser)), i = la.findIndex((p) => p.pid === g.me);
+      const boum = v.phase === 'boom', key = `${v.gid}:${v.round}:${v.phase}`;
+      T.maj({ cle: `${v.gid}:${v.round}`, theme: v.theme, porteur: boum ? v.loser : v.holder, boum,
+        gens: (i > 0 ? la.slice(i).concat(la.slice(0, i)) : la).map((p) => ({ p, nom: name(g, p.pid), points: p.score })) }, surTouche);
+      if (key !== etape) {
+        etape = key; chez = null;
+        if (boum) {
+          M.stop(); sfx.boom(); buzz(v.loser === g.me ? [400, 100, 400, 100, 600] : [200, 100, 200]);
+          for (const p of la) { const x = T.perso(p.pid); if (x) { if (p.pid === v.loser) x.triste(); else x.sauter(); } }
+        } else { sfx.go(); M.lancer(v.start, v.end); }
+      }
+      if (!boum && chez !== v.holder && v.holder === g.me) buzz([60, 40, 60]);
+      chez = v.holder;
+    },
+    stop() { M.stop(); etape = null; },
+  };
+}
 function patateRound(room, s) {
   s.round++;
   if (s.round > s.st.rounds) { s.phase = 'end'; return; }
