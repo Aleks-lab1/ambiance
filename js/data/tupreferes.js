@@ -444,10 +444,10 @@ export default {
     ['Recevoir un mot coquin dans ta poche', 'Un murmure coquin à l\'oreille en public'],
     ['Danser collé-serré', 'Partager un bain moussant'],
     ['Que ton partenaire prenne toujours l\'initiative', 'Toujours devoir la prendre'],
-    ['Te faire déshabiller lentement', 'Déshabiller l\'autre lentement'],
+    ['Un massage des pieds', 'Un massage du dos'],
     ['Un week-end sans quitter le lit', 'Un week-end romantique à l\'aventure'],
     ['Embrasser les yeux fermés', 'Embrasser en te regardant dans les yeux'],
-    ['Un rendez-vous où tout est improvisé', 'Une soirée préparée dans les moindres détails'],
+    ['Un partenaire qui sent divinement bon', 'Un partenaire à la voix irrésistible'],
     ['Une nuit à la belle étoile à deux', 'Une nuit devant la cheminée'],
     ['Flirter toute la soirée sans te toucher', 'Te toucher sans dire un mot'],
     ['Mordiller une lèvre', 'Embrasser dans le cou'],
@@ -461,7 +461,6 @@ export default {
     ['Un partenaire qui murmure à ton oreille', 'Un partenaire qui te dévore du regard'],
     ['Une soirée sans téléphone qui finit au lit', 'Une grasse matinée coquine jusqu\'à midi'],
     ['Recevoir un mot doux osé dans ta poche', 'Recevoir un vocal suggestif au réveil'],
-    ['Te faire déshabiller lentement', 'Déshabiller l\'autre lentement'],
     ['Choisir sa tenue pour la soirée', 'Qu\'il/elle choisisse la tienne'],
     ['Un premier baiser très lent', 'Un premier baiser fougueux'],
     ['Une danse collée dans le salon', 'Un bain moussant à la bougie'],
@@ -470,7 +469,6 @@ export default {
     ['Un week-end au spa à deux', 'Une nuit sous la tente à deux'],
     ['Des préliminaires qui commencent le matin par messages', 'Une surprise totale le soir'],
     ['Embrasser dans le noir complet', 'Embrasser au milieu de la foule'],
-    ['Un rendez-vous où tout est improvisé', 'Une soirée préparée dans les moindres détails'],
   ],
   hotpp: [
     [
