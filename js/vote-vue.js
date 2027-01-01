@@ -66,7 +66,7 @@ export function regle(liste, moyenne, nom, { grand = false } = {}) {
   for (const x of liste) pile[x.x].push(x.p);
   const haut = Math.max(1, ...pile.map((l) => l.length));
   const foule = haut > 4; // beaucoup de monde sur la même note : plus serrés, sans les prénoms
-  const el = h('div', { class: 'regle' + (foule ? ' foule' : ''), style: { '--haut': foule ? Math.ceil(haut / 3) : haut } },
+  const el = h('div', { class: 'regle' + (foule ? ' foule' : haut > 2 ? ' haute' : ''), style: { '--haut': foule ? Math.ceil(haut / 3) : haut } },
     h('div', { class: 'regle-gens' }, pile.map((l) => h('span', null, l.map((p, k) => h('span', { class: 'regle-j', style: { '--k': k }, title: nom(p.pid) }, figs.fig(p), grand && !foule ? h('b', null, nom(p.pid)) : null))))),
     h('div', { class: 'regle-nums' }, pile.map((l, i) => h('b', { class: l.length ? 'pris' : '' }, String(i)))),
     moyenne < 0 ? null : h('div', { class: 'regle-moy' }, h('i', { style: { left: `${((moyenne + 0.5) / 11) * 100}%` } })));

@@ -19,6 +19,7 @@ import { icon } from '../icons.js';
 import { sfx, buzz } from '../sfx.js';
 import { podium } from '../podium.js';
 import { activePids, addScore, predictionActive, TV_PID, tvSay } from './kit.js';
+import { modeDe, monde as papier } from '../partie.js';
 import { REGLAGES, course, creerMonde, pasRadeau, avancee, equipesPossibles, equipesParDefaut, repartir, hippoDe,
   paquetMonde, paquetLigne, brefLigne, lecteurMonde, predicteurRadeau } from '../radeaux-core.js';
 import { PARCOURS, PARCOURS_DEFAUT, NIVEAUX, parcoursDe, choixValide, auHasard } from '../radeaux-parcours.js';
@@ -146,7 +147,7 @@ function envoyerFlux(room, s, api) {
 export const radeauxOnline = {
   id: 'radeaux', name: 'La course des radeaux', short: 'En équipe sur un radeau : pétez pour avancer, évitez les piques, arrivez les premiers !', emoji: '🛶',
   // tele : pensé pour la télé (groupe « Spécial télé » dans le salon du TV Mode), mais jouable aussi en ligne sans télé.
-  minPlayers: 1, tele: true,
+  minPlayers: 1, tele: true, neuf: true,
   defaults: {},
 
   init(room, st) {
@@ -346,7 +347,8 @@ export const radeauxOnline = {
     const spectVue = h('div', { class: 'rdx-spect hidden' }, spectCv);
     const spect = h('div', { class: 'col hidden' }, spectTxt, spectVue);
     const endBox = h('div', { class: 'col hidden' });
-    root.append(teamsView, m.el, spect, endBox);
+    const jn = papier('online', teamsView, spect, endBox);
+    root.append(m.el, jn);
 
     let view = null, lastMsg = 0, ended = '', hippo = -1, jauge = 0, bloque = false, faceK = -1, phaseVue = '';
     let x = 0, p = false, n = 0, sentAt = 0, sendT = null, lastSent = '';
@@ -546,15 +548,15 @@ export const radeauxOnline = {
       const chef = g.isHost;
       peindreParcours(v);
       const mine = v.me ? v.me.k : -1;
-      setText(teamsHead, chef ? '👥 Forme les équipes : touche un joueur pour le changer d\'équipe.' : (mine >= 0 ? `🛶 Tu es dans l'équipe ${EQUIPES[mine].nom}. Le chef forme les équipes…` : '🛶 Le chef forme les équipes…'));
+      setText(teamsHead, chef ? 'Touche un joueur pour le déplacer' : (mine >= 0 ? `Tu es dans l'équipe ${EQUIPES[mine].nom}` : 'Les équipes'));
       const cartes = v.equipes.map((e) => h('div', { class: 'rdx-team' + (e.k === mine ? ' mine' : ''), style: { '--eq': EQUIPES[e.k].fond, '--eq-d': EQUIPES[e.k].fonce } },
-        h('div', { class: 'rdx-team-h' }, `Équipe ${EQUIPES[e.k].nom}`, h('small', null, `${e.joueurs.length} / ${MAXJ}`)),
+        h('div', { class: 'rdx-team-h' }, EQUIPES[e.k].nom[0].toUpperCase() + EQUIPES[e.k].nom.slice(1), h('small', null, `${e.joueurs.length}/${MAXJ}`)),
         h('div', { class: 'rdx-team-p' }, e.joueurs.length ? e.joueurs.map((j) => {
           const tete = h('span', { class: 'rdx-tete', 'aria-hidden': 'true' });
           tete.innerHTML = teteHippo(HIPPOS[j.hippo], 'eq' + e.k + j.hippo); // dessin fait ici, à partir de config.js (aucun texte du réseau)
           const nom = j.pid === g.me ? `${j.nom} (toi)` : j.nom;
           return chef && v.equipes.length > 1
-            ? h('button', { class: 'rdx-chip', onclick: () => g.send({ type: 'move', pid: j.pid }), 'aria-label': `Changer ${j.nom} d'équipe` }, tete, h('span', null, nom), h('span', { class: 'rdx-move' }, '⇄'))
+            ? h('button', { class: 'rdx-chip', onclick: () => g.send({ type: 'move', pid: j.pid }), 'aria-label': `Changer ${j.nom} d'équipe` }, tete, h('span', null, nom), v.equipes.length > 2 ? null : h('span', { class: 'rdx-move' }, '⇄'))
             : h('span', { class: 'rdx-chip' + (j.pid === g.me ? ' me' : '') }, tete, h('span', null, nom));
         }) : h('span', { class: 'muted small' }, 'Personne pour l\'instant'))));
       teamsBox.replaceChildren(...cartes);
@@ -562,7 +564,7 @@ export const radeauxOnline = {
       if (chef) {
         teamsTools.replaceChildren(
           h('label', { class: 'field' }, 'Combien de radeaux ?', seg(v.nb.map((k) => ({ value: k, label: String(k) })), v.equipes.length, (k) => g.send({ type: 'nb', n: k }))),
-          v.equipes.length > 1 ? h('button', { class: 'btn btn-soft btn-block', onclick: () => g.send({ type: 'mix' }) }, '🔀 Mélanger au hasard') : null,
+          v.equipes.length > 1 ? h('button', { class: 'btn btn-block', onclick: () => g.send({ type: 'mix' }) }, '🔀 Mélanger') : null,
           vide ? h('p', { class: 'muted small center' }, 'Chaque radeau doit avoir au moins un joueur.') : null);
         teamsGo.replaceChildren(h('button', { class: 'btn btn-primary btn-block', disabled: vide, onclick: () => g.send({ type: 'go' }) }, '▶ C\'est parti !'));
       } else {
@@ -587,7 +589,7 @@ export const radeauxOnline = {
 
     return {
       update(r, v) {
-        void r;
+        jn.dataset.m = modeDe(r);
         // Nouvelle partie (« Rejouer ») : le flux de la précédente est oublié.
         if (v.gid !== fluxGid) { fluxGid = v.gid; lecteur.vider(); predire.vider(); lastSec = null; parti = false; }
         view = v;

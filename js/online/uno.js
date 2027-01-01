@@ -695,8 +695,9 @@ export const unoOnline = {
         isSel ? h('span', { class: 'uno-sel-badge', 'aria-hidden': 'true' }, String(selIdx + 1)) : null);
       });
 
-      const chev = hand.length > 7 ? Math.min(28, (hand.length - 6) * 4) : 0;
-      const rail = h('div', { class: 'uno-main', style: { '--chev': chev + 'px' } }, ...cards);
+      // Téléphone : plus il y a de cartes, plus il y en a par rangée (toute la main reste en vue sans défiler).
+      const col = hand.length <= 4 ? 4 : hand.length <= 6 ? 5 : hand.length <= 12 ? 6 : hand.length <= 21 ? 7 : 9;
+      const rail = h('div', { class: 'uno-main', style: { '--col': col } }, ...cards);
       mainZone.replaceChildren(
         h('div', { class: 'uno-main-tete' },
           h('span', { class: 'uno-main-qui' }, g.hotseat ? `Main de ${g.nameOf(moi)} (${hand.length})` : `Tes cartes (${hand.length})`),

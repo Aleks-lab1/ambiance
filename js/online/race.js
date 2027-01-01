@@ -176,7 +176,7 @@ function makeRace(mode) {
       const whoSlot = h('div', null, who.el);
       const after = h('div', { class: 'col', style: { gap: '.8em', alignItems: 'center' } });
       const tm = tvTimer(g);
-      root.append(bar, cardSlot, optSlot, whoSlot, after);
+      root.append(h('div', { class: 'tv-rapide', 'data-qcm': qcm ? '1' : undefined }, bar, cardSlot, optSlot, whoSlot, after));
       let lastKey = null;
       const style = { '--g1': c1, '--g2': c2 };
       function tvCard(q) {
@@ -193,7 +193,7 @@ function makeRace(mode) {
         return [
           qcm && !r.ans.note ? null : h('div', { class: 'tv-answer' }, h('span', null, 'La réponse'), h('b', null, r.ans.text), r.ans.note ? h('span', null, r.ans.note) : null),
           h('div', { class: 'tv-results' }, res.length
-            ? res.map((x) => h('span', { class: 'tv-res' + (x.pts ? ' ok' : '') }, `${x.pts ? '✅' : '❌'} ${g.nameOf(x.pid)}${qcm ? '' : ' · ' + label(x)}${x.pts ? ' +' + x.pts : ''}`))
+            ? res.map((x) => h('span', { class: 'tv-res' + (x.pts ? ' ok' : '') }, `${x.pts ? '✅' : '❌'} ${g.nameOf(x.pid)}${qcm || (x.pts && mode !== 'estim') ? '' : ' · ' + label(x)}${x.pts ? ' +' + x.pts : ''}`))
             : h('span', { class: 'tv-res' }, 'Personne n\'a répondu 😅')),
         ];
       }
@@ -280,7 +280,7 @@ function makeRace(mode) {
         if (text) {
           if (v.mine && v.mine.ok) return [h('div', { class: 'answer-reveal ok' }, h('span', null, 'Trouvé !'), h('b', null, v.mine.v))];
           input = h('input', { class: 'input', placeholder: mode === 'calc' ? 'Le résultat…' : 'Ta réponse…', inputmode: mode === 'calc' ? 'decimal' : null, maxlength: '80', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'send' });
-          wrongEl = h('p', { class: 'small center hidden', style: { color: 'var(--warn)' } });
+          wrongEl = h('p', { class: 'jn-rate center hidden' });
           return [h('form', { class: 'chat-form', onsubmit: (e) => { e.preventDefault(); const t = input.value.trim(); if (t) { send(t); input.value = ''; } } },
             input, h('button', { class: 'btn btn-primary', type: 'submit', 'aria-label': 'Envoyer' }, '➤')), wrongEl];
         }
@@ -304,10 +304,10 @@ function makeRace(mode) {
         const mine = res.find((x) => x.pid === g.me);
         const verdict = mine && mine.pts ? `Bien joué ! +${mine.pts}` : mine && mode !== 'estim' ? 'Raté…' : mine ? null : 'Pas de réponse';
         const ligne = (p, x) => h('div', { class: 'score-row' + (x && x.pts ? ' lead' : '') + (p.pid === g.me ? ' me' : '') }, figs.fig(p),
-          h('span', { class: 'n' }, p.name, h('small', null, x ? label(x) : 'Pas de réponse')), h('span', { class: 's' }, x && x.pts ? '+' + x.pts : '0'));
+          h('span', { class: 'n' }, h('b', null, p.name), x && x.pts && mode !== 'estim' ? null : h('small', null, x ? label(x) : 'Sans réponse')), h('span', { class: 's' }, x && x.pts ? '+' + x.pts : '0'));
         return [
           h('div', { class: 'answer-reveal' + (mine && mine.pts ? ' ok' : '') }, verdict ? h('strong', null, verdict) : null, ...(qcm ? [h('span', { class: 'rep' }, 'La réponse : ', h('b', null, r.ans.text))] : [h('span', null, 'La réponse'), h('b', null, r.ans.text)]), r.ans.note ? h('span', null, r.ans.note) : null),
-          h('div', { class: 'scoreboard' },
+          h('div', { class: 'scoreboard jn-res', 'data-n': res.length + missing.length > 6 ? 'plein' : '' },
             res.map((x) => ligne(player(room, x.pid) || { pid: x.pid, name: g.nameOf(x.pid) }, x)), missing.map((p) => ligne(p, null))),
         ];
       }

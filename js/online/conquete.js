@@ -21,6 +21,7 @@ import { cartesTitres } from './titres.js';
 import { noterMort, noterPartie } from '../stats-io.js';
 import { annoncerEffets } from './effets-annonce.js';
 import { activePids, addScore, oups, playerOf, predictionActive, TV_PID, tvSay } from './kit.js';
+import { modeDe, monde } from '../partie.js';
 import { REGLAGES, BUTS, TEMPS, BOTS_MAX, creerMonde, champVue, casesDe, VUE, ajouterPerso, pas, part, classement, changements, carteEntiere,
   positions, carteDistante, predicteur, couleurHex, rejouerMaintenant, menace, NIVEAUX, NIVEAU_DEFAUT, chef, titresFin } from '../conquete-core.js';
 import { creerCarte } from '../conquete-art.js';
@@ -111,7 +112,7 @@ const NIVEAU_LIB = { normal: 'Normal', difficile: 'Difficile', expert: 'Expert' 
 export const conqueteOnline = {
   id: 'conquete', name: 'Paper.io', short: 'Prends le plus de terrain : ferme des boucles, coupe la traînée des autres !', emoji: '🗺️',
   // tele : pensé pour la télé (groupe « Spécial télé » dans le salon du TV Mode), mais jouable aussi en ligne sans télé.
-  minPlayers: 1, tele: true,
+  minPlayers: 1, tele: true, neuf: true,
   defaults: { but: 40, temps: 0, bots: 0, niveau: NIVEAU_DEFAUT },
   settingsForm: (st, set) => h('div', { class: 'col' },
     h('label', { class: 'field' }, 'Pour gagner : la part de la carte', seg(BUTS.map((n) => ({ value: n, label: `${n} %` })), st.but, (v) => set({ but: v }))),
@@ -288,7 +289,8 @@ export const conqueteOnline = {
     m.infos.append(chip);
     const endBox = h('div', { class: 'col hidden' });
     const spect = h('p', { class: 'status-line hidden' }, '👀 La partie est pleine : tu joueras à la prochaine.');
-    root.append(m.el, spect, endBox);
+    const jn = monde('online', spect, endBox);
+    root.append(m.el, jn);
 
     let view = null, lastMsg = 0, ended = false, teteCle = '', figTete = null, lastSay = 0, evVu = 0, titresUi = null;
     let x = 0, y = 0, sentAt = 0, sendT = null, lastSent = '', q = Date.now();
@@ -414,6 +416,7 @@ export const conqueteOnline = {
 
     return {
       update(r, v) {
+        jn.dataset.m = modeDe(r);
         void r;
         if (v.gid !== gidVu) { gidVu = v.gid; distante.vider(); predire.vider(); lastSec = null; parti = false; evVu = 0; lastSay = 0; }
         const avant = view;

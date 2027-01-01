@@ -5,7 +5,7 @@ import { creerPerso, clePerso } from './perso.js';
 
 /** Le monde d'une partie : couleur du mode ('ici' corail, 'online' menthe, 'tv' jaune), encre et cartes blanches. */
 export const monde = (mode, ...enfants) => h('div', { class: 'jn', 'data-m': mode }, ...enfants);
-export const modeDe = (room) => (room && room.tvHost ? 'tv' : 'online');
+export const modeDe = (room) => (room && room.tvHost ? 'tv' : room && room.local ? 'ici' : 'online');
 
 /** Remplit une zone seulement quand son contenu change (`cle`) : rien n'est recréé quand un autre joueur répond. */
 export function remplir(zone, cle, faire) {

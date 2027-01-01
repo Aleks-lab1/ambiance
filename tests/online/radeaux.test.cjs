@@ -206,7 +206,7 @@ run(async () => {
   const m = await mp('/js/online/radeaux.js', 'radeauxOnline', {}, 4, { isMobile: true, hasTouch: true });
   const M = (fn, arg) => m.get(fn, arg);
   await W(500);
-  check(/Forme les équipes/.test(await m.txt('A')) && await m.at('A').getByRole('button', { name: "C'est parti !" }).count() === 1, 'chef : il forme les équipes');
+  check(/Touche un joueur pour le déplacer/.test(await m.txt('A')) && await m.at('A').getByRole('button', { name: "C'est parti !" }).count() === 1, 'chef : il forme les équipes');
   check(/Tu es dans l'équipe violette/.test(await m.txt('B')) && !(await m.at('B').getByRole('button').count()), 'les autres : leur équipe, aucun bouton', await m.txt('B'));
   check(!/\p{Extended_Pictographic}/u.test(await m.txt('A') + await m.txt('B')), 'aucun emoji affiché (icônes)', await m.txt('B'));
   await m.at('A').getByRole('radio', { name: '2', exact: true }).click(); await W(200);

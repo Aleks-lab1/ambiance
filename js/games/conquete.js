@@ -55,7 +55,7 @@ export function start(ctx) {
     await loadCss('tele');
     const names = getPlayers();
     const monNom = nomJoueur || (names && names[0]) || 'Toi';
-    const room = {
+    const room = { local: true,
       host: 'p0',
       players: [{ pid: 'p0', name: monNom, score: 0, on: true, perso: lirePerso() }],
     };

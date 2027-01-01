@@ -6,6 +6,7 @@
 import { h, setText, seg } from '../ui.js';
 import { sfx, buzz } from '../sfx.js';
 import { addScore, activePids, endScreen, TV_PID, tvSay, tvStage } from './kit.js';
+import { modeDe, monde } from '../partie.js';
 import { drawGuy, drawAvatar, palette, tint, INK } from '../foule-art.js';
 import { ratioDessin } from './tele-qualite.js';
 
@@ -67,7 +68,7 @@ function endRace(room, s) {
 
 export const courseOnline = {
   id: 'course', name: 'La Grande Course', short: 'Tape le plus vite possible sur ton téléphone pour faire courir ton bonhomme !', emoji: '🏃',
-  minPlayers: 2, tvOnly: true,
+  minPlayers: 2, tvOnly: true, neuf: true,
   defaults: { rounds: 3 },
   settingsForm: (st, set) => h('div', { class: 'col' },
     h('label', { class: 'field' }, 'Nombre de manches', seg([1, 3, 5].map((n) => ({ value: n, label: String(n) })), st.rounds, (v) => set({ rounds: v })))),
@@ -168,7 +169,8 @@ export const courseOnline = {
     const btn = h('button', { class: 'gc-tap', 'aria-label': 'Taper pour courir' }, label, count);
     const pad = h('div', { class: 'gc-pad' }, h('div', { class: 'fp-top' }, avatar, h('div', { class: 'col', style: { gap: '4px' } }, roundEl, who)), msg, btn);
     const endBox = h('div', { class: 'col hidden' });
-    root.append(pad, endBox);
+    const jn = monde('tv', pad, endBox);
+    root.append(jn);
 
     let view = null, round = 0, n = 0, sent = 0, sendT = null, lastMsg = 0, msgT = null, ended = false, col = -1;
     const flush = () => { sendT = null; if (n > sent && view) { sent = n; g.send({ type: 'tap', r: round, n }); } };

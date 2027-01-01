@@ -17,6 +17,7 @@ import { cartesTitres } from './titres.js';
 import { noterMort, noterPartie } from '../stats-io.js';
 import { annoncerEffets } from './effets-annonce.js';
 import { activePids, addScore, oups, playerOf, TV_PID, tvSay } from './kit.js';
+import { modeDe, monde } from '../partie.js';
 import {
   REGLAGES, BUTS, TEMPS, BOTS_CHOIX, BOTS_DEFAUT, BOTS_MAX, VUE, champVue, tailleTxt, couleurHex,
   creerMonde, ajouterPerso, pas, classement, classementFinal, rejouerMaintenant, menace, diffX, diffY,
@@ -105,7 +106,7 @@ const NIVEAU_LIB = { normal: 'Normal', difficile: 'Difficile', expert: 'Expert' 
 
 export const slitherOnline = {
   id: 'slither', name: 'Slither.io', short: 'Mange tout sur la nappe pour devenir la plus longue saucisse !', emoji: '🍟',
-  minPlayers: 1, tele: true,
+  minPlayers: 1, tele: true, neuf: true,
   defaults: { but: 0, temps: 0, bots: BOTS_DEFAUT, niveau: NIVEAU_DEFAUT },
   settingsForm: (st, set) => h('div', { class: 'col' },
     h('label', { class: 'field' }, 'Objectif de taille', seg(BUTS.map((n) => ({ value: n, label: n ? tailleTxt(n) : 'Sans limite' })), st.but, (v) => set({ but: v }))),
@@ -311,7 +312,8 @@ export const slitherOnline = {
     m.infos.append(chip, finBtn);
     const endBox = h('div', { class: 'col hidden' });
     const spect = h('p', { class: 'status-line hidden' }, '👀 La partie est pleine : tu joueras à la prochaine.');
-    root.append(m.el, spect, endBox);
+    const jn = monde('online', spect, endBox);
+    root.append(m.el, jn);
 
     const mort = ecranMort(m.el, { onRejouer: () => g.send({ type: 'respawn' }) });
     const alerte = alerteDanger(m.el);
@@ -528,6 +530,7 @@ export const slitherOnline = {
 
     return {
       update(r, v) {
+        jn.dataset.m = modeDe(r);
         void r;
         if (v.gid !== gidVu) { gidVu = v.gid; distante.vider(); lastSec = null; parti = false; evVu = 0; lastSay = 0; }
         const avant = view;

@@ -87,7 +87,7 @@ export function start(ctx) {
   async function play(monNom = 'Toi') {
     clear();
     await loadCss('tele');
-    const room = {
+    const room = { local: true,
       host: 'p0',
       players: [{ pid: 'p0', name: monNom, score: 0, on: true }],
     };

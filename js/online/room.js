@@ -1481,7 +1481,7 @@ export function start(ctx) {
     return h('div', { class: 'topbar' },
       h('button', { class: 'icon-btn', 'aria-label': 'Retour', onclick: leave }, '←'),
       h('span', { class: 'emo' }, tvMode ? '📺' : '🌐'),
-      h('h1', null, room ? 'Salon ' : tvMode ? 'TV Mode' : 'Online', room ? h('span', { class: 'code' }, room.code) : null),
+      h('h1', null, room ? h('span', { class: 'mot-salon' }, 'Salon ') : tvMode ? 'TV Mode' : 'Online', room ? h('span', { class: 'code' }, room.code) : null),
       extra || null);
   }
 

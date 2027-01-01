@@ -89,7 +89,7 @@ async function verites() {
 async function tele() {
   const t = await tvSim(); const tout = async (nom, sel) => { const f = await t.fits(); check(f === true && await t.page.locator(sel).count() > 0, `Télé, ${nom} : tout tient`, f); };
   const S = (k) => t.get((x) => window.__tv.s[x], k);
-  await t.load(OR, 'frontOnline', {}, 6); await W(500); await tout('Heads Up! avant', '.or-front'); await t.act(await S('guesser'), { type: 'start' }); const w = await S('word'), autre = (await S('order'))[1];
+  await t.load(OR, 'frontOnline', {}, 6); await W(1100); await tout('Heads Up! avant', '.or-front'); await t.act(await S('guesser'), { type: 'start' }); const w = await S('word'), autre = (await S('order'))[1];
   check(!(await t.txt()).includes(w), 'Télé, Heads Up! : jamais le mot'); for (let i = 0; i < 18; i++) await t.act(autre, { type: i % 4 ? 'ok' : 'pass', k: await S('wk') });
   await etat(t, 'H.s.deadline=0', '__tv'); await W(700); await tout('Heads Up! bilan (19 cartes)', '.eq-mot');
   await t.load(OR, 'niouiOnline', {}, 6); await t.act(await S('victim'), { type: 'start' }); await etat(t, 'H.s.q="Tu préfères la mer ou la montagne ? Tu es sûr de toi, vraiment ?"', '__tv'); await W(600); await tout('Ni oui ni non', '.nn-bulle'); await t.act(await S('asker'), { type: 'fail' }); await W(600); await tout('Ni oui ni non craqué', '.sus-tampon');

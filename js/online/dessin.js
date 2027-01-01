@@ -476,7 +476,7 @@ export default {
         temps.set(v.phase === 'reveal' ? 0 : v.deadline, drawing ? v.time * 1000 : CHOOSE_MS);
         board.setEditable(isDrawer && drawing);
         toolsWrap.classList.toggle('hidden', !(isDrawer && drawing));
-        form.classList.toggle('hidden', isDrawer && drawing);
+        form.classList.toggle('hidden', isDrawer);
         hostSkip.classList.toggle('hidden', !(g.isHost && (drawing || v.phase === 'choose')));
         ligneMot(isDrawer);
 

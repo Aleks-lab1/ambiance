@@ -7,6 +7,7 @@
 import { h, setText, shuffle, seg } from '../ui.js';
 import { sfx, buzz } from '../sfx.js';
 import { activePids, addScore, endScreen, TV_PID, tvSay, tvStage } from './kit.js';
+import { modeDe, monde } from '../partie.js';
 import { makeWorld, step, tryPush, touching, crowdSize, FOUNTAINS } from '../foule-core.js';
 import { createScene, drawAvatar, PALETTES } from '../foule-art.js';
 
@@ -79,7 +80,7 @@ function onHit(room, s, e) {
 
 export const fouleOnline = {
   id: 'foule', name: 'Dans la foule', short: 'Cache-toi dans la foule, touche tes fontaines… et pousse les autres !', emoji: '👥',
-  minPlayers: 2, tvOnly: true,
+  minPlayers: 2, tvOnly: true, neuf: true,
   defaults: { rounds: 5, time: 120 },
   settingsForm: (st, set) => h('div', { class: 'col' },
     h('label', { class: 'field' }, 'Nombre de manches', seg([3, 5, 7].map((n) => ({ value: n, label: String(n) })), st.rounds, (v) => set({ rounds: v }))),
@@ -204,7 +205,8 @@ export const fouleOnline = {
       h('div', { class: 'fp-top' }, avatar, h('div', { class: 'col', style: { gap: '4px' } }, roundEl, status)),
       goals, next, msg, over, ctrl);
     const endBox = h('div', { class: 'col hidden' });
-    root.append(pad, endBox);
+    const jn = monde('tv', pad, endBox);
+    root.append(jn);
 
     let view = null, color = -1, lastMsg = 0, lastCd = '', msgT = null, coolT = null, ended = false;
     let dir = -1, active = null, center = null, keys = new Set();

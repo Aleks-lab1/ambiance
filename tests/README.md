@@ -98,6 +98,9 @@ et sort avec le code 1 en cas d'échec.
 | `relay/relay-real.manual.cjs` | **Manuel**, avec Internet : les vrais serveurs relais publics. Pas lancé par `run-all`. |
 | `local/radeau3d`, `local/radeau-tv`, `local/radeau-manettes`, `relay/manettes-relais` | Radeau 3D (en construction) : **pas lancés par `run-all`** (`HORS_SUITE`), à lancer seuls si on travaille dessus. |
 
+## Relire tous les jeux à l'œil (`outils/relire.cjs`, pas lancé par `run-all`)
+`node tests/outils/relire.cjs joueur|tele uno,pendu [bots]` : joue chaque jeu avec des bots et garde une capture par étape dans `tests/out/relire/` (≈ 40 s par jeu).
+
 ## Outil de mesure de l'équilibre (`outils/`, pas lancé par `run-all`)
 `node tests/outils/equilibrage.mjs [slither|conquete|diep|tout] [--duree 420] [--graines 3] [--bots N] [--niveaux] [--mode ffa] [--json]` :
 fait jouer le moteur de **robots seuls**, sans navigateur, et écrit un rapport (morts par robot et par minute, vie médiane,

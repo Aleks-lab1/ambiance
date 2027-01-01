@@ -117,6 +117,8 @@ run(async () => {
   // Tous les jeux se jouent en ligne : chaque écran de réglages propose de créer une partie.
   const ids = await page.evaluate(async () => (await import('/js/games/index.js')).GAMES.map((g) => g.id));
   const games = await page.evaluate(async () => (await import('/js/online/games.js')).ONLINE_GAMES.length);
+  const vieux = await page.evaluate(async () => (await import('/js/online/games.js')).ONLINE_GAMES.filter((g) => !g.neuf).map((g) => g.id));
+  check(!vieux.length, 'tous les écrans télé sont au style de l\'accueil (module.neuf)', vieux);
   check(games === ids.length, `autant de jeux en ligne que de jeux (${games}/${ids.length})`);
   const missing = [], noInfo = [];
   for (const id of ids) {

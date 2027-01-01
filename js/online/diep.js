@@ -9,6 +9,7 @@ import { cartesTitres } from './titres.js';
 import { noterMort, noterPartie } from '../stats-io.js';
 import { rulesInfo } from '../common.js';
 import { activePids, addScore, playerOf, TV_PID, tvSay } from './kit.js';
+import { modeDe, monde } from '../partie.js';
 import {
   TANKS, STATS_INFO, nomsStats, MODES, MODE_IDS, modeInfo,
   XP_CHOIX, BOTS_CHOIX, BOTS_DEFAUT, BOTS_MAX, TEMPS_CHOIX, SCORE_CHOIX, EQUIPES_CHOIX,
@@ -100,7 +101,7 @@ export const diepOnline = {
   short: 'Fais évoluer ton char parmi 49 classes et domine les 10 modes de Diep.io !',
   emoji: '🎯',
   minPlayers: 1,
-  tele: true,
+  tele: true, neuf: true,
   defaults: { mode: 'ffa', xp: 1, bots: BOTS_DEFAUT, equipes: 'equilibre', temps: 0, scoreBut: 0 },
 
   settingsForm(st, set) {
@@ -370,7 +371,8 @@ export const diepOnline = {
       tourne,
     );
     const finEl = h('div', { class: 'col hidden' });
-    root.replaceChildren(jeuWrap, finEl);
+    const jn = monde('online', finEl);
+    root.replaceChildren(jeuWrap, jn);
     const aide = aideDebut(jeuWrap, 'diep', {
       tactile: [['🕹️', 'Pouce gauche : te déplacer'], ['🎯', 'Pouce droit : viser et tirer'], ['📈', 'En bas à gauche : « Visée » et « Stats auto »']],
       clavier: [['💻', 'ZQSD ou flèches pour bouger, souris pour viser, clic pour tirer'], ['🔢', 'Touches 1 à 8 : améliorer tes stats'],
@@ -634,6 +636,7 @@ export const diepOnline = {
 
     return {
       update(room, nv) {
+        jn.dataset.m = modeDe(room);
         void room;
         view = nv;
         if (nv.phase === 'end') { peindreFin(nv); return; }
