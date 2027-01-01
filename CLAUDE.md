@@ -8,7 +8,7 @@ DNS chez Infomaniak : enregistrement CNAME `ambiance` → `aleks-lab1.github.io`
 Le nom reste « Ambiance » : ne pas renommer l'appli.
 
 ## Vieux navigateurs (télés)
-- La télé de l'utilisateur est une **LG OLED55BX6LB (2020, webOS 5 = Chrome 68)**. Jusqu'au 25 décembre 2026 l'appli n'y démarrait pas
+- L'utilisateur a **deux télés** : une **TCL 55T69C** (Google TV, navigateur récent mais lente à dessiner) et une **LG OLED55BX6LB (2020, webOS 5 = Chrome 68)**, celle dont parle cette section. Jusqu'au 25 décembre 2026 l'appli n'y démarrait pas
   (écran violet « Ambiance ») : `?.`, `??` et `||=` sont des erreurs de syntaxe pour elle.
 - **Dans `js/`, ne jamais écrire `?.`, `??`, `||=`, `&&=`, `??=` ni champ de classe** (`unit/vieux-navigateur.test.mjs` le vérifie). Une
   bibliothèque ajoutée dans `vendor/` doit être convertie pour Chrome 68 (`peerjs.min.js` : `esbuild --target=chrome68 --minify`).
@@ -48,7 +48,8 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 - Diagnostic 📊 : « Le téléphone dessine le jeu et l'envoie en vidéo », ou pourquoi pas (`RAISONS`), et la liaison de la télé.
 - **Vérifié entre deux onglets de Chrome récent, jamais sur la LG** : on ne sait pas si son navigateur accepte la vidéo WebRTC. Tests : `relay/video-tele`, `unit/diffusion`.
 - **Photo du 1er janvier 2027** (11 images/s, « Vidéo du téléphone : demandée… », liaison directe) : la vidéo n'arrive pas sur sa télé, cause pas encore prouvée. Cette photo
-  disait aussi « verrou actif » (Chrome 84 au moins) et 960 × 540 (×2) : **peut-être pas la LG** mais une télé Android (il a aussi une TCL). Ce qui a été fait :
+  disait aussi « verrou actif » (Chrome 84 au moins) et 960 × 540 (×2) : **c'était sa TCL 55T69C** (Google TV), il l'a confirmé. Ne pas
+  raisonner « Chrome 68 » pour elle ; il joue sur les deux télés : lui demander laquelle, ou lire la ligne « Télé : … » du diagnostic. Ce qui a été fait :
   - **2e façon d'envoyer : `images`** (JPEG un par un, `encodeur.js` = Worker du téléphone, `couper` / `recoller`) sur un canal **ajouté à la liaison PeerJS du salon**
     (`createDataChannel` négocié, non ordonné) : rien de nouveau à ouvrir. Vidéo d'abord, images dès qu'elle échoue, la télé retient ce qui a marché 7 jours
     (`ambiance:image-tele`). 540 lignes, 720 si tout va bien, 432 si elle peine ; images sautées si la télé ne suit pas (`pret`). Refusé par le relais et par TURN (payant).
