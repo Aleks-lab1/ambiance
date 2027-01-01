@@ -15,10 +15,11 @@ let voulu = false;   // un écran de jeu est ouvert (keepAwake)
 let tele = false;    // l'écran télé d'une partie est affiché (ecranTele)
 let verrou = null, demande = false;
 let video = null, vu = -1;
+let cedee = false;   // la télé lit une autre vidéo (image du jeu envoyée par le téléphone) : beaucoup de télés n'en lisent qu'une à la fois
 let ronde = 0;
 
 const visible = () => document.visibilityState === 'visible';
-const besoinVideo = () => tele || (voulu && TELE.test(navigator.userAgent));
+const besoinVideo = () => !cedee && (tele || (voulu && TELE.test(navigator.userAgent)));
 
 async function majVerrou() {
   if (!('wakeLock' in navigator) || demande) return;
@@ -51,7 +52,10 @@ function lancer() { const p = video.play(); if (p && p.catch) p.catch(() => {});
 
 function majVideo() {
   if (!besoinVideo()) {
-    if (video) { video.pause(); video.remove(); video = null; }
+    if (video) { // rendre vraiment le lecteur de la télé : sans source, pas seulement en pause
+      const v = video; video = null;
+      v.pause(); v.replaceChildren(); v.removeAttribute('src'); v.load(); v.remove();
+    }
     return;
   }
   if (!visible()) return;
@@ -90,6 +94,8 @@ function maj() {
 export function keepAwake(oui = true) { voulu = oui; maj(); }
 /** L'écran télé d'une partie est affiché, sur une télé ou un ordinateur. */
 export function ecranTele(oui) { tele = oui; maj(); }
+/** Laisser le lecteur vidéo de la télé à quelqu'un d'autre (oui), ou le reprendre (non). */
+export function cederLecteur(oui) { if (cedee === oui) return; cedee = oui; maj(); }
 /** Pour le diagnostic de la télé et les tests. */
 export function etatVeille() {
   return { verrou: !!verrou, video: !!video && !video.paused && video.readyState > 2, temps: video ? video.currentTime : 0 };

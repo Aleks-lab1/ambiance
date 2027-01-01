@@ -13,11 +13,12 @@ import { tvEnd, reactionTour } from './kit.js';
 import { loadCss } from '../css.js';
 import { creerPerso, clePerso, chargerPieces } from '../perso.js';
 import { creerPlace } from '../perso-place.js';
-import { reglerTele, verdict } from './tele-qualite.js';
+import { reglerTele, verdict, essaisTele, texteEssais, veilleInutile } from './tele-qualite.js';
 import { texteMs } from './ping.js';
 import { creerRecepteur } from './diffusion.js';
 import { TELE } from '../veille.js';
-import { ecranTele, etatVeille } from '../veille.js';
+import { cheminEnClair } from './turn.js';
+import { ecranTele, etatVeille, cederLecteur } from '../veille.js';
 
 let diagOuvert = false; // diagnostic affiché : gardé d'une partie à l'autre
 
@@ -70,7 +71,8 @@ export function createTvUi(root, g) {
     const z = gameView && gameView.video;
     if (recepteur || !z || !g.versHote) return;
     recepteur = creerRecepteur({
-      envoyer: g.versHote, boite: z.boite, apres: z.apres, surVideo: z.montrer,
+      envoyer: g.versHote, boite: z.boite, apres: z.apres, surVideo: z.montrer, surLecteur: (oui) => cederLecteur(oui || veilleInutile()),
+      lien: () => { const c = g.connHote ? g.connHote() : null; return c && !c.relay ? c.peerConnection || null : null; },
       enJeu: () => z.enJeu() && performance.now() - dernierFlux < 1500, // rien ne bouge chez l'hôte (appli quittée) : pas la faute de la vidéo
     });
     let lentes = 0;
@@ -80,11 +82,25 @@ export function createTvUi(root, g) {
       lentes = z.enJeu() && ips && ips < 40 && !navigator.webdriver ? lentes + 1 : 0;
       if (TELE.test(navigator.userAgent) || window.__diffusionEssai || lentes >= 4) recepteur.vouloir();
     };
+    let rame = 0;
+    const essayer = () => { // le téléphone n'envoie rien et ça rame : la télé cherche ce qui la ralentit (une fois)
+      const e = recepteur && recepteur.etat(), zone = z, r = recepteur;
+      rame = e && z.enJeu() && reglage && reglage.etat().ips < 32 && e.etape === 'repos' && e.essais >= 2 ? rame + 1 : 0;
+      if (rame < 2) return;
+      rame = -1e9;
+      essaisTele({
+        continuer: () => recepteur === r && z.enJeu() && r.etat().etape === 'repos',
+        figer: (oui) => { if (recepteur !== r || r.etat().video) return; z.montrer(oui); if (oui) { z.boite.classList.remove('en-video'); z.apres.style.visibility = ''; } },
+        ceder: cederLecteur, verrou: () => etatVeille().verrou, basculer: zone.basculer,
+      }).catch((err) => console.error(err));
+    };
     regarder();
-    videoT = setInterval(regarder, 1000);
+    videoT = setInterval(() => { regarder(); essayer(); }, 1000);
     tv.__video = () => (recepteur ? recepteur.etat() : null); // tests
   }
   function arreterVideo() { clearInterval(videoT); if (recepteur) { recepteur.destroy(); recepteur = null; } }
+  let chemin = '', cheminT = 0;
+  const machine = ((ua) => { const c = /Chrome\/(\d+)/.exec(ua), f = /Firefox\/(\d+)/.exec(ua); return `${c ? 'Chrome ' + c[1] : f ? 'Firefox ' + f[1] : 'navigateur inconnu'}${/Web0S|webOS/i.test(ua) ? ', LG' : /Tizen/i.test(ua) ? ', Samsung' : /Android/i.test(ua) ? ', Android' : ''}, ${navigator.hardwareConcurrency || '?'} cœurs`; })(navigator.userAgent);
   const diagLignes = {};
   const diag = h('div', { class: 'tv-diag', role: 'status' });
   const diagBtn = h('button', { class: 'icon-btn tv-fs', 'aria-label': 'Diagnostic de l\'image', title: 'Diagnostic de l\'image (D)', 'aria-pressed': 'false', onclick: () => montrerDiag(!diagOuvert) }, '📊');
@@ -100,14 +116,17 @@ export function createTvUi(root, g) {
     if (!reglage) return;
     const e = reglage.etat(), eveil = etatVeille(), tel = g.liaisons ? g.liaisons() : null;
     const vd = recepteur && recepteur.voulu ? recepteur.etat() : null, film = !!(vd && vd.video);
+    if (g.connHote && performance.now() - cheminT > 3000) { cheminT = performance.now(); cheminEnClair(g.connHote()).then((c) => { chemin = c; }).catch(() => {}); }
     const els = [
-      ligneDiag('mot', film ? (!vd.ips ? 'Mesure en cours…' : vd.ips >= 20 ? 'Tout va bien.' : 'La vidéo du téléphone arrive mal.') : verdict(e.ips, tel || [])),
+      ligneDiag('mot', film ? (!vd.ips ? 'Mesure en cours…' : vd.ips >= 20 ? 'Tout va bien.' : 'L\'image du téléphone arrive mal.') : verdict(e.ips, tel || [])),
       ligneDiag('ips', `${(film ? vd.ips : e.ips) || '…'} images par seconde`),
-      ligneDiag('film', !vd ? '' : film ? 'Le téléphone dessine le jeu et l\'envoie en vidéo' : `Vidéo du téléphone : ${vd.raison || 'demandée…'}`),
+      ligneDiag('film', !vd ? '' : film ? `Le téléphone dessine le jeu et l'envoie ${vd.mode === 'images' ? 'image par image' : 'en vidéo'}` : `Image du téléphone : ${vd.suivi}`),
       ligneDiag('net', film ? `Image ${vd.largeur} × ${vd.hauteur}` : `Image ${e.largeur} × ${e.hauteur}, effets ${e.effets ? 'complets' : 'réduits'}`),
       ligneDiag('ecran', `Écran annoncé : ${e.ecran} (×${Math.round(e.dpr * 100) / 100})`),
+      ligneDiag('essais', film ? '' : texteEssais()),
+      ligneDiag('machine', `Télé : ${machine}`),
       ligneDiag('veille', `Anti-veille : vidéo ${eveil.video ? 'en marche' : 'arrêtée'}, verrou ${eveil.verrou ? 'actif' : 'absent'}`),
-      ligneDiag('tel', tel ? tel.map((p) => `${p.nom} : ${p.mode}${p.ms ? ' · ' + texteMs(p.ms) : ''}`).join('\n') : `Un téléphone fait tourner la partie${g.modeHote && g.modeHote() ? ` (liaison : ${g.modeHote()})` : ''}`),
+      ligneDiag('tel', tel ? tel.map((p) => `${p.nom} : ${p.mode}${p.ms ? ' · ' + texteMs(p.ms) : ''}`).join('\n') : `Un téléphone fait tourner la partie${g.modeHote && g.modeHote() ? ` (liaison : ${chemin || g.modeHote()})` : ''}`),
     ];
     if (!diag.childElementCount) diag.append(...els);
   }

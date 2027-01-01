@@ -120,6 +120,49 @@ export function reglerTele() {
   };
 }
 
+/** Images affichées par seconde pendant `ms`. */
+function compterImages(ms) {
+  return new Promise((ok) => {
+    let n = 0, t0 = 0;
+    const pas = (t) => { if (!t0) t0 = t; else n++; if (t - t0 < ms) requestAnimationFrame(pas); else ok(Math.round((n * 1000) / (t - t0))); };
+    requestAnimationFrame(pas);
+  });
+}
+let faits = null; // résultats des essais : une fois par visite
+/**
+ * La télé rame et aucune image n'arrive du téléphone : chercher pourquoi, en vrai, pendant la partie (6 s). On coupe une chose à la fois
+ * et on regarde si c'est plus fluide. Ce qui aide nettement est gardé : l'autre façon de dessiner (`basculer`), et l'anti-veille en vidéo
+ * coupée si le verrou d'écran suffit (`verrou()`). `figer(oui)` : le jeu cesse son dessin, l'image reste ; `continuer()` : encore d'actualité ?
+ */
+export async function essaisTele({ continuer, figer, ceder, verrou, basculer = null }, ms = 1200) {
+  if (faits || (navigator.webdriver && !window.__teleEssai)) return;
+  const r = faits = {}, pause = () => new Promise((ok) => setTimeout(ok, 400));
+  const essai = async (cle, mettre, oter) => {
+    if (!continuer()) return;
+    await mettre(); await pause();
+    const n = await compterImages(ms);
+    if (!continuer()) { await oter(); return; }
+    r[cle] = n;
+    if (await oter(n) !== 'garde') await pause();
+  };
+  r.base = await compterImages(ms);
+  await essai('fige', () => figer(true), () => figer(false));
+  const mieux = (n) => n > r.base * 1.25 && n > r.base + 3;
+  await essai('veille', () => ceder(true), (n) => { if (n && mieux(n) && verrou()) { r.sansVeille = true; return 'garde'; } ceder(false); return ''; });
+  if (basculer) await essai('autre', basculer, (n) => { if (n && mieux(n)) { r.change = true; return 'garde'; } basculer(); return ''; });
+}
+/** L'anti-veille en vidéo ralentit cette télé, et le verrou d'écran suffit. */
+export const veilleInutile = () => !!(faits && faits.sansVeille);
+/** Les essais en une ligne, pour le diagnostic. */
+export function texteEssais() {
+  if (!faits || !faits.base) return '';
+  const f = faits, out = [`${f.base} images/s`];
+  if (f.fige) out.push(`${f.fige} sans dessiner le jeu`);
+  if (f.veille) out.push(`${f.veille} sans anti-veille${f.sansVeille ? ' (gardé)' : ''}`);
+  if (f.autre) out.push(`${f.autre} avec l'autre dessin${f.change ? ' (gardé)' : ''}`);
+  return `Essais : ${out.join(', ')}`;
+}
+
 /** Ce que dit le diagnostic, en une phrase. `tel` : [{ nom, mode: 'direct' | 'relais', ms }]. */
 export function verdict(ips, tel = []) {
   if (ips && ips < 40) return 'La télé peine à dessiner le jeu.';

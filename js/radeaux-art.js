@@ -919,7 +919,10 @@ export function createPiste(cv, { haut = 0, opaque = false, taille = null } = {}
     for (let i = 1; i < n; i++) ctx.fillRect(Math.round(i * colW) - 2, 0, 4, H);
   }
 
-  return { resize, draw, calibrer, methode: (m) => { methode = m; }, etat: () => ({ parcours: c.id, W, H, temps, cols: COLS.slice(), methode, essai: METHODE.ms, cache: { ...tuiles.etat(), images: images.nombre() }, lanes: lanes.map((e) => ({ vu: e.vu && { x: e.vu.x, z: e.vu.z, a: e.vu.a }, nuages: e.nuages.length, cam: e.cam && { x: e.cam.x, z: e.cam.z, a: e.cam.a, k: e.cam.k } })) }), choc: (i, x, z) => eclabousser(effets(i), x, z, 6, 0.6) };
+  return { resize, draw, calibrer, methode: (m) => { methode = m; },
+    /** L'autre façon de dessiner, gardée pour la visite (essai en vraie grandeur de la télé : tele-qualite.js). */
+    basculer() { methode = METHODE.choix = methode === 'images' ? 'traits' : 'images'; if (methode === 'traits') tuiles.vider(); return methode; },
+    etat: () => ({ parcours: c.id, W, H, temps, cols: COLS.slice(), methode, essai: METHODE.ms, cache: { ...tuiles.etat(), images: images.nombre() }, lanes: lanes.map((e) => ({ vu: e.vu && { x: e.vu.x, z: e.vu.z, a: e.vu.a }, nuages: e.nuages.length, cam: e.cam && { x: e.cam.x, z: e.cam.z, a: e.cam.a, k: e.cam.k } })) }), choc: (i, x, z) => eclabousser(effets(i), x, z, 6, 0.6) };
 }
 
 /** Temps lisible : 1:42 (ou 42,3 s sous une minute). */
