@@ -30,6 +30,19 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   une boucle d'images, `will-change` seulement sur ce qui se voit. En `html.lite` : salon à 30 images/s, pas de grande image sur les cartes, service worker après
   25 s ; il télécharge 4 fichiers à la fois (`parPeu`). Mesuré sur l'imitation, processeur ralenti 10 fois : pas sur la télé.
 
+## Même version sur tous les téléphones (`js/maj.js`, `js/version.js`, 1er janvier 2027)
+- L'utilisateur : « pour l'hôte ça marche bien mais les autres ont une autre map, ou carrément ils crashent, écran bloqué ». Cause (reproduite avec la vraie ancienne
+  version) : un téléphone arrivé par le QR code démarrait avec **l'ancienne appli gardée par son service worker** et y restait toute la soirée ; un parcours
+  inconnu devenait « Le canyon » et la prédiction plantait à chaque image. Les téléphones à jour n'avaient rien.
+- **Au démarrage** (`index.html`, vieux JavaScript) : la page vient du réseau et porte sa version (`<meta name="ambiance-version">`) ; si la copie gardée est d'une autre
+  version, elle est mise à jour AVANT de lancer `js/app.js` (≈ 1,5 s ici ; 20 s au plus, puis on démarre quand même ; un seul rechargement par version).
+- **Dans un salon** : version dans `hello` et `welcome` (`v`). Différente = l'invité cherche la mise à jour et se recharge tout seul (au salon ; pendant une partie, au retour au
+  salon, sauf `g.majAppli()`), et revient à sa place ; l'hôte, lui, reçoit seulement le bouton « Recharger » (`proposerMaj`).
+- **Un jeu ne remplace jamais en silence ce qu'il ne connaît pas** : La course des radeaux compare l'empreinte du parcours (`sig`, `memeParcours`) ; différente = ni dessin ni
+  prédiction, message et `g.majAppli()`. Faire pareil pour tout contenu que l'hôte désigne par un nom et que l'invité dessine lui-même.
+- `gen-sw.mjs` écrit aussi la version dans `index.html` et `js/version.js` : **les enregistrer avec `sw.js`** (en cas de conflit de fusion : relancer le script).
+- Test : `local/version.test.cjs` (`AVANT=<dossier d'une ancienne version>`). Pas vérifié sur de vrais téléphones.
+
 ## Le téléphone dessine le jeu, la télé montre la vidéo (`js/online/diffusion.js`, 26 décembre 2026)
 - Demande de l'utilisateur : salon créé sur son téléphone, télé branchée avec le code, « 12 images par seconde » sur la LG à La course des radeaux alors
   que son téléphone ne saccade pas : « que ce soit l'hôte qui fasse tout tourner à la place de la télé ». Avant, la télé recevait les positions et dessinait

@@ -9,6 +9,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Ambiance">
+  <meta name="ambiance-version" content="b0430b6437">
   <title>Ambiance — jeux de soirée</title>
   <link rel="canonical" href="https://ambiance.cheff.ch/">
   <!-- Aperçu des liens partagés (WhatsApp, Messenger, Discord, X…). Image : partage/apercu.jpg (scripts/gen-partage.mjs). -->
@@ -45,7 +46,7 @@
     // L'appli ne démarre pas (l'écran d'attente reste là) : on retélécharge une fois ses fichiers, puis on affiche l'erreur en
     // grand, à prendre en photo. Écrit sans rien de récent : ce script doit marcher sur la plus vieille des télés.
     (function () {
-      var erreurs = [], t0 = Date.now(), repare = false;
+      var erreurs = [], t0 = Date.now(), repare = false, maj = false;
       function attend() { return document.querySelector('.splash'); }
       function court(u) { return String(u || '').replace(location.origin + '/', '').split('?')[0]; }
       function noter(t) { if (erreurs.length < 6 && erreurs.indexOf(t) < 0) erreurs.push(t); }
@@ -98,18 +99,65 @@
       var veille = setInterval(function () {
         if (!document.body) return;
         if (!attend()) { window.__demarre = true; clearInterval(veille); try { sessionStorage.removeItem('ambiance:repare'); } catch (e) { /* */ } }
-        else if (Date.now() - t0 > 15000 && !repare) { clearInterval(veille); montrer(); }
+        else if (Date.now() - t0 > 15000 && !repare && !maj) { clearInterval(veille); montrer(); }
       }, 500);
+
+      // Démarrage de l'appli. Cette page vient du réseau, mais ses fichiers viennent de la copie gardée par l'appareil : si cette
+      // copie est d'une autre version, on la met à jour AVANT de démarrer. Sinon un téléphone arrivé par le QR code joue toute la
+      // soirée avec l'ancienne appli, à côté d'un hôte à jour (il ne connaît pas ses nouveaux parcours, et il plante).
+      // Jamais bloquant : sans réponse en 20 s, ou rien de nouveau à prendre, on démarre avec ce qu'on a.
+      var version = document.querySelector('meta[name="ambiance-version"]').content, lance = false;
+      function demarrer() {
+        if (lance) return;
+        lance = true;
+        if (maj) { maj = false; t0 = Date.now(); dire('Chargement…'); }
+        var s = document.createElement('script');
+        s.type = 'module'; s.src = 'js/app.js';
+        document.head.appendChild(s);
+      }
+      function dire(t) { var s = attend(), d = s && s.querySelectorAll('div div')[1]; if (d) d.textContent = t; }
+      // À jour = la copie de cette version est là, et l'ancienne n'y est plus (les deux : la mise à jour est en train de se faire).
+      function aJour() {
+        return caches.keys().then(function (l) {
+          l = l.filter(function (k) { return /^ambiance-[0-9a-z]+$/.test(k); });
+          return !l.length || l.length === 1 && l[0] === 'ambiance-' + version;
+        });
+      }
+      function mettreAJour() {
+        var sw = navigator.serviceWorker, deja = false;
+        try { deja = sessionStorage.getItem('ambiance:maj') === version; } catch (e) { deja = true; }
+        if (deja) { demarrer(); return; } // déjà rechargée pour cette version : on ne tourne pas en rond
+        maj = true;
+        setTimeout(function () { dire('Mise à jour…'); }, 300);
+        setTimeout(demarrer, 20000);
+        sw.addEventListener('controllerchange', function () {
+          if (lance) return;
+          lance = true;
+          try { sessionStorage.setItem('ambiance:maj', version); } catch (e) { /* */ }
+          location.reload();
+        });
+        sw.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+          return reg.update().then(function () {
+            if (reg.waiting) reg.waiting.postMessage('skipWaiting');
+            if (!reg.installing && !reg.waiting) setTimeout(demarrer, 300); // rien de nouveau (site en cours de publication)
+            else if (reg.installing) { var w = reg.installing; w.addEventListener('statechange', function () { if (w.state === 'redundant') demarrer(); }); }
+          });
+        }).catch(demarrer);
+      }
+      if (version.length > 1 && navigator.serviceWorker && navigator.serviceWorker.controller && window.caches) {
+        aJour().then(function (oui) { if (oui) demarrer(); else mettreAJour(); }, demarrer);
+      } else window.__lancer = demarrer; // tout de suite, à la place habituelle (ci-dessous)
     })();
   </script>
   <link rel="stylesheet" href="css/style.css">
   <script src="js/vieux.js"></script>
-  <script type="module" src="js/app.js"></script>
+  <link rel="modulepreload" href="js/app.js">
 </head>
 <body>
   <div id="app">
     <div class="splash"><div><div class="logo-big">Ambiance</div><div style="margin-top:10px;text-align:center">Chargement…</div></div></div>
   </div>
+  <script>if (window.__lancer) window.__lancer();</script>
   <noscript>Ambiance a besoin de JavaScript pour fonctionner.</noscript>
   <script>
     // Compteur de visiteurs anonyme (tableau de bord cheff.ch/dashboard/). Aucune donnée personnelle :
