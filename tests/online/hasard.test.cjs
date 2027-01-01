@@ -40,8 +40,8 @@ run(async () => {
   check((await S(t)).hold.B === undefined, 'doigt levé : plus compté');
   for (const x of P) await t.at(x).locator('.hold-pad').dispatchEvent('pointerdown', { pointerId: 1 });
   await W(200);
-  check((await t.state()).phase === 'count', 'tout le monde a posé son doigt : compte à rebours');
-  await W(2600);
+  check(await t.at('A').locator('.hold-pad.compte').count() === 1 && (await t.state()).phase === 'count', 'tout le monde a posé son doigt : compte à rebours');
+  await W(6500);
   s = await S(t);
   check(s.phase === 'done' && P.includes(s.res.winner), 'un gagnant est tiré au sort', s.res);
   check(/C'est toi qui commences/.test(await t.txt(s.res.winner)), 'le gagnant le voit sur son téléphone');
@@ -53,11 +53,11 @@ run(async () => {
   console.log('Boîte à outils');
   t = await mp('/js/online/hasard.js', 'outilsOnline');
   await t.at('B').getByRole('button', { name: /Lancer/ }).click(); await W(150);
-  check((await S(t)).dice.by === 'B' && /Lancé par Bob/.test(await t.txt('C')), 'B lance les dés, C voit le résultat');
+  check((await S(t)).dice.by === 'B' && /Lancés par Bob/.test(await t.txt('C')), 'B lance les dés, C voit le résultat');
   await t.at('A').getByRole('radio', { name: /Pièce/ }).click(); await W(150);
   check((await S(t)).tab === 'piece' && /Pièce/.test(await t.txt('B')), 'l\'hôte change d\'outil pour tout le monde');
-  await t.at('C').getByRole('button', { name: /Lancer la pièce/ }).click(); await W(1300);
-  check(/PILE|FACE/.test(await t.txt('B')), 'la pièce retombe chez tout le monde', await t.txt('B'));
+  await t.at('C').getByRole('button', { name: /Lancer la pièce/ }).last().click(); await W(1300);
+  check(/(Pile|Face) ! Lancée par Chloé/.test(await t.txt('B')), 'la pièce retombe chez tout le monde', await t.txt('B'));
   await t.at('A').getByRole('radio', { name: /Équipes/ }).click(); await W(100);
   await t.at('A').getByRole('button', { name: /Former les équipes/ }).click(); await W(150);
   check((await S(t)).teams.list.flat().length === 3 && /Équipe 1/.test(await t.txt('B')), 'équipes formées');
