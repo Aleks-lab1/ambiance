@@ -12,7 +12,7 @@ run(async () => {
   const contre = await t.get(() => window.__h.s.contre);
   await t.at(contre).getByRole('button', { name: /J'ai fini/ }).click(); await W(200);
   const judge = P.find((x) => x !== pour && x !== contre);
-  await t.at(judge).locator('.answer-btns .btn').first().click(); await W(300);
+  await t.at(judge).locator('.dbt-c').first().click(); await W(300);
   check((await t.state()).phase === 'result', 'le juge désigne le gagnant', (await t.state()).phase);
   await clean(t, 'Pour ou contre'); await t.browser.close();
 

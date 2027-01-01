@@ -1,18 +1,21 @@
 // Pour ou contre : débats absurdes chronométrés.
-import { h, topbar, shuffle, countdown, timerView, seg } from '../ui.js';
+import { h, topbar, shuffle, countdown, seg } from '../ui.js';
 import { avantPartie, onlineBanner, rulesInfo } from '../common.js';
 import { get, set, makeDeck, drinks } from '../store.js';
 import { requirePlayers, playersPanel } from '../players.js';
 import { sfx, buzz } from '../sfx.js';
+import { monde, barreTemps, persoLocal, de } from '../partie.js';
+import { ecranPlateau } from '../plateau-vue.js';
+import { debat, CAMPS } from '../debat-vue.js';
 
 export function start(ctx) {
   const { root, meta } = ctx;
-  let timer = null;
+  let timer = null, menage = null;
   const opts = Object.assign({ time: 45 }, get('debats', {}));
   const dataP = import('../data/debats.js').then((m) => m.default);
 
   function setup() {
-    timer && timer.stop();
+    fermer();
     avantPartie(ctx,
       onlineBanner(ctx, 'debats', { text: 'Les deux orateurs sont tirés au sort, le chrono et le vote s\'affichent sur tous les téléphones.' }),
       rulesInfo(meta),
@@ -23,59 +26,48 @@ export function start(ctx) {
   }
 
   function play(players, topics) {
-    const deck = makeDeck('debats', topics);
-    const top = topbar(ctx, { onBack: setup });
+    fermer();
+    const deck = makeDeck('debats', topics), gens = players.map((name, i) => ({ pid: 'j' + i, name, perso: persoLocal(i) }));
+    const temps = barreTemps({ now: () => Date.now() }), D = debat(), dock = h('div', { class: 'host-dock' }), E = ecranPlateau('debats', { plateau: D.el, bouton: dock });
+    menage = () => { temps.stop(); D.destroy(); };
+    root.replaceChildren(topbar(ctx, { onBack: setup }), monde('ici', temps.el, E.el));
+    let n = 0, sujet = '', duo = [];
+    const b = (texte, faire, cls = 'btn-primary btn-big') => h('button', { class: 'btn ' + cls, onclick: faire }, texte);
+    const peindre = (x, surTouche) => D.maj({ cle: 'd' + n, sujet, gens: duo.map((p) => ({ p, nom: p.name })), parle: -1, mien: null, votes: null, gagne: null, ...x }, surTouche);
+    const stop = () => { if (timer) timer.stop(); timer = null; temps.set(0); };
 
-    function newDebate() {
-      timer && timer.stop();
-      const topic = deck.next();
-      const [pour, contre] = shuffle(players.slice());
-      root.replaceChildren(top,
-        h('div', { class: 'qcard anim', style: { minHeight: '220px' } }, h('div', { class: 'kicker' }, 'Le sujet'), h('div', { class: 'big' }, topic)),
-        h('div', { class: 'answer-btns' },
-          h('div', { class: 'panel center' }, h('div', { class: 'muted small' }, '👍 POUR'), h('h3', null, pour)),
-          h('div', { class: 'panel center' }, h('div', { class: 'muted small' }, '👎 CONTRE'), h('h3', null, contre))),
-        h('div', { class: 'grow' }),
-        h('button', { class: 'btn btn-soft btn-block', onclick: newDebate }, '🔄 Autre sujet'),
-        h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => speak(topic, pour, contre, 0) }, `🎤 ${pour} commence (POUR)`));
+    function nouveau() {
+      stop();
+      n++; sujet = deck.next(); duo = shuffle(gens.slice()).slice(0, 2);
+      E.dire(`${duo[0].name} contre ${duo[1].name}`, 'Chacun défend son camp, même sans y croire');
+      peindre({});
+      dock.replaceChildren(b('Autre sujet', nouveau, 'btn-ghost'), b(`${duo[0].name} commence`, () => parler(0)));
       sfx.swoosh();
     }
-
-    function speak(topic, pour, contre, step) {
-      const who = step === 0 ? pour : contre;
-      const tv = timerView(opts.time);
-      const nextBtn = h('button', { class: 'btn btn-primary btn-big btn-block' }, step === 0 ? `Au tour de ${contre} (CONTRE) →` : 'Passer au vote →');
-      nextBtn.onclick = () => { timer.stop(); step === 0 ? speak(topic, pour, contre, 1) : vote(topic, pour, contre); };
-      root.replaceChildren(top,
-        h('div', { class: 'panel small' }, topic),
-        h('div', { class: 'big-center' }, h('p', { class: 'muted' }, step === 0 ? '👍 POUR' : '👎 CONTRE'), h('h2', { style: { fontSize: '40px' } }, who), tv.el),
-        nextBtn);
+    function parler(i) {
+      stop();
+      E.dire(`${duo[i].name} défend le ${CAMPS[i]}`, 'À voix haute');
+      peindre({ parle: i });
+      dock.replaceChildren(b(i ? 'Passer au vote' : `Au tour ${de(duo[1].name)}`, () => (i ? voter() : parler(1))));
       sfx.go();
-      timer = countdown({ seconds: opts.time, onTick: (l, s, ch) => { if (!root.isConnected) { timer.stop(); return; } tv.set(l, opts.time * 1000); if (ch && s <= 5 && s > 0) sfx.tick(); }, onEnd: () => { sfx.bad(); buzz([150, 80, 150]); } });
+      temps.set(Date.now() + opts.time * 1000, opts.time * 1000);
+      timer = countdown({ seconds: opts.time, onTick: (l, s, ch) => { if (!root.isConnected) { stop(); return; } if (ch && s <= 5 && s > 0) sfx.tick(); }, onEnd: () => { E.dire('Temps écoulé !', i ? 'Place au vote' : `À ${duo[1].name} de répondre`); sfx.bad(); buzz([150, 80, 150]); } });
     }
-
-    function vote(topic, pour, contre) {
-      root.replaceChildren(top,
-        h('div', { class: 'big-center' },
-          h('div', { class: 'hero-emo' }, '🗳️'),
-          h('h2', null, 'Qui a été le plus convaincant ?'),
-          h('p', { class: 'muted' }, 'Votez à main levée !'),
-          h('div', { class: 'col', style: { width: '100%' } },
-            [pour, contre].map((w) => h('button', {
-              class: 'btn btn-primary btn-big',
-              onclick: () => {
-                const loser = w === pour ? contre : pour;
-                sfx.fanfare();
-                root.replaceChildren(top, h('div', { class: 'big-center' },
-                  h('div', { class: 'hero-emo' }, '🏆'), h('h2', null, `${w} remporte le débat !`),
-                  h('p', null, `${loser} ${drinks(2)}.`),
-                  h('button', { class: 'btn btn-primary btn-big btn-block', onclick: newDebate }, 'Débat suivant →')));
-              },
-            }, w)))));
+    function voter() {
+      stop();
+      E.dire('Votez à main levée !', 'Touche celui qui a le plus convaincu');
+      dock.replaceChildren();
+      peindre({}, (i) => {
+        E.dire(`${duo[i].name} gagne le débat !`, `${duo[1 - i].name} ${drinks(2)}`);
+        peindre({ gagne: i });
+        sfx.fanfare();
+        dock.replaceChildren(b('Débat suivant', nouveau));
+      });
     }
-    newDebate();
+    nouveau();
   }
+  function fermer() { if (timer) timer.stop(); timer = null; if (menage) { menage(); menage = null; } }
 
   setup();
-  return () => timer && timer.stop();
+  return fermer;
 }

@@ -1,13 +1,16 @@
 // Jeux de hasard en ligne : La Bouteille, La roue des gages, Qui commence ?, Boîte à outils.
 // Le joueur dont c'est le tour (ou l'hôte) lance, tout le monde voit l'animation sur son téléphone.
-import { h, uid, shuffle, pick, randInt, seg, stepper, setText } from '../ui.js';
-import { levelPicker, dieFace, tumble, TEAM_COLORS, podium } from '../common.js';
+import { h, uid, shuffle, pick, randInt, seg, setText } from '../ui.js';
+import { levelPicker } from '../common.js';
 import { sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
-import { activePids, addScore, nextOn, isOn, playerOf, drawNew, TV_PID, tvSay } from './kit.js';
+import { activePids, addScore, nextOn, isOn, playerOf, drawNew, TV_PID } from './kit.js';
 import { DEFIS } from '../games/bouteille.js';
 import { LEVELS as ROUE_LEVELS } from '../games/roue.js';
-import { monde, modeDe, de } from '../partie.js';
+import { monde, modeDe, de, suspects, rangTetes, remplir } from '../partie.js';
+import { ecranPlateau } from '../plateau-vue.js';
+import { debout } from '../equipes-vue.js';
+import { tirage, outils, TOOLS, CHRONO } from '../hasard-vue.js';
 import { cadreTourne, rondeBouteille, carteBouteille, roueGages, resultatRoue, reagir, SEGMENTS } from '../tourne-vue.js';
 import GAGES from '../data/gages.js';
 
@@ -188,7 +191,7 @@ const DOIGT_MODES = [{ value: 'one', label: '1 gagnant' }, { value: 'teams', lab
 const COUNT_MS = 2200;
 
 export const doigtOnline = {
-  id: 'doigt', name: 'Chwazi', short: 'Chacun pose son doigt, le hasard choisit', emoji: '☝️', minPlayers: 2,
+  id: 'doigt', name: 'Chwazi', short: 'Chacun pose son doigt, le hasard choisit', emoji: '☝️', minPlayers: 2, neuf: true, sansScore: true,
   defaults: { mode: 'one' },
   settingsForm(st, set) {
     return h('div', { class: 'col' },
@@ -213,130 +216,85 @@ export const doigtOnline = {
   onLeave(room, s, pid) { delete s.hold[pid]; doigtCheck(room, s); },
   onJoin(room, s) { doigtCheck(room, s); },
   view(room, s) { return { gid: s.gid, n: s.n, phase: s.phase, mode: s.st.mode, hold: Object.keys(s.hold), until: s.until, res: s.res }; },
-  // Écran télé : les doigts posés s'allument, le compte à rebours en grand, puis le résultat.
+  // Écran télé : tout le monde debout, ceux qui ont posé leur doigt sont prêts, puis le tirage au sort.
   tv(room, s) { return this.view(room, s, TV_PID); },
   tvMount(root, g) {
-    const say = tvSay();
-    const sub = h('p', { class: 'tv-status' });
-    const big = h('div', { class: 'tv-count' });
-    const chips = h('div', { class: 'tv-who tv-fingers' });
-    const out = h('div', { class: 'tv-col' });
-    root.append(h('div', { class: 'tv-fill' }, say.el, sub, big, chips, out));
-    let v = null, lastKey = null, iv = null;
-    const count = () => {
-      if (!v || v.phase !== 'count') return;
-      const n = Math.max(1, Math.ceil(Math.max(0, v.until - g.now()) / (COUNT_MS / 3)));
-      if (big.textContent !== String(n)) { big.textContent = String(n); big.classList.remove('pop-in'); void big.offsetWidth; big.classList.add('pop-in'); sfx.beep(); }
-    };
+    const titre = h('h2'), sous = h('p'), gens = suspects(), T = tirage(), compte = h('b', { class: 'chz-n' }), corps = h('div', { class: 'vv-corps' });
+    root.append(h('div', { class: 'tv-fill' }, h('div', { class: 'ptt-tv vv-tv' }, h('div', { class: 'fr-haut' }, h('div', null, titre, sous), compte), corps)));
+    const C = compteur(g, (n) => { compte.textContent = n; compte.classList.remove('bat'); void compte.offsetWidth; compte.classList.add('bat'); });
     return {
-      update(r, view) {
-        v = view;
-        const key = `${v.n}:${v.phase}`;
-        clearInterval(iv);
-        if (v.phase === 'done') {
-          big.textContent = ''; chips.replaceChildren(); sub.textContent = '';
-          if (key === lastKey) return;
-          const res = v.res;
-          if (res.winner) { say.set(`👑 ${g.nameOf(res.winner)} commence !`); out.replaceChildren(h('div', { class: 'tv-big-emo' }, '👑')); }
-          else if (res.teams) {
-            say.set('👥 Les équipes sont faites !');
-            out.replaceChildren(h('div', { class: 'tv-teams' }, res.teams.map((t, i) => h('div', { class: 'tv-team', style: { '--c': TEAM_COLORS[i] } }, h('b', null, `Équipe ${i + 1}`), h('span', null, t.map((p) => g.nameOf(p)).join(', '))))));
-          } else {
-            say.set('🔢 L\'ordre de jeu');
-            out.replaceChildren(h('ol', { class: 'tv-order' }, res.order.map((p) => h('li', null, g.nameOf(p)))));
-          }
-          sfx.fanfare();
-        } else {
-          out.replaceChildren();
-          const on = r.players.filter((p) => p.on);
-          const held = new Set(v.hold);
-          say.set(v.phase === 'count' ? '✋ Ne lâchez plus !' : '☝️ Tout le monde pose son doigt sur son téléphone');
-          setText(sub, `${v.mode === 'teams' ? '👥 2 équipes' : v.mode === 'order' ? '🔢 Ordre de jeu' : '👑 1 gagnant'} · ${held.size}/${on.length} doigt${held.size > 1 ? 's' : ''} posé${held.size > 1 ? 's' : ''}`);
-          chips.replaceChildren(...on.map((p) => h('span', { class: 'tv-chip' + (held.has(p.pid) ? ' done' : '') }, `${held.has(p.pid) ? '☝️' : '⏳'} ${p.name}`)));
-          if (v.phase === 'count') { count(); iv = setInterval(count, 100); } else big.textContent = '';
+      update(r, v) {
+        const la = r.players.filter((p) => p.on), fini = v.phase === 'done';
+        remplir(corps, fini ? 'fin' : 'attente', () => (fini ? T.el : gens.el));
+        C.set(v.phase === 'count' ? v.until : 0);
+        if (fini) doigtFin(r, g, v, T, (a, b) => { setText(titre, a); setText(sous, b); });
+        else {
+          T.stop();
+          setText(titre, v.phase === 'count' ? 'Ne lâchez plus !' : 'Pose ton doigt sur ton téléphone');
+          setText(sous, `${DOIGT_MODES.find((m) => m.value === v.mode).label} : ${v.hold.length} doigt${v.hold.length > 1 ? 's' : ''} sur ${la.length}`);
+          gens.maj(la.map((p) => ({ p, cls: v.hold.includes(p.pid) ? 'sorti' : '', dessous: v.hold.includes(p.pid) ? 'Prêt' : '…' })));
         }
-        lastKey = key;
       },
-      destroy() { clearInterval(iv); },
+      destroy() { C.set(0); gens.destroy(); T.destroy(); },
     };
   },
   mount(root, g) {
-    const status = h('h2', { class: 'center' });
-    const sub = h('p', { class: 'center muted' });
-    const pad = h('div', { class: 'hold-pad', role: 'button', 'aria-label': 'Garde ton doigt ici' });
-    const list = h('div', { class: 'chips', style: { justifyContent: 'center' } });
-    const out = h('div', { class: 'col' });
-    const hostSlot = h('div', { class: 'col' });
-    root.append(h('div', { class: 'col' }, status, sub, pad, list, out, hostSlot));
-    let v = null, pressing = false, lastKey = null, iv = null;
-    const press = (on) => {
-      if (!v || v.phase === 'done' || pressing === on) return;
-      pressing = on;
-      pad.classList.toggle('on', on);
-      g.send({ type: 'hold', on });
-      if (on) { sfx.pop(); buzz(15); }
+    const pad = h('button', { class: 'hold-pad', 'aria-label': 'Garde ton doigt ici' }), perso = debout(), mot = h('b'), T = tirage(), rangs = rangTetes(), corps = h('div', { class: 'vv-corps' }), dock = h('div', { class: 'host-dock' });
+    pad.append(h('span', { class: 'chz-onde', 'aria-hidden': 'true' }), perso.el, mot);
+    const E = ecranPlateau('doigt', { plateau: corps, bouton: dock }), jn = monde(modeDe(null), E.el);
+    root.append(jn);
+    let v = null, appuie = false;
+    const C = compteur(g, (n) => { mot.textContent = n; mot.classList.remove('bat'); void mot.offsetWidth; mot.classList.add('bat'); });
+    const dire = () => { if (v && v.phase !== 'count') setText(mot, appuie ? 'Ne lâche pas' : 'Pose ton doigt'); pad.classList.toggle('on', appuie); pad.classList.toggle('compte', !!v && v.phase === 'count'); };
+    const poser = (oui) => {
+      if (!v || v.phase === 'done' || appuie === oui) return;
+      appuie = oui; dire();
+      if (oui) { sfx.pop(); buzz(15); }
+      g.send({ type: 'hold', on: oui });
     };
-    pad.addEventListener('pointerdown', (e) => { e.preventDefault(); try { pad.setPointerCapture(e.pointerId); } catch { /* */ } press(true); });
-    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(ev, () => press(false));
+    pad.addEventListener('pointerdown', (e) => { e.preventDefault(); try { pad.setPointerCapture(e.pointerId); } catch (err) { /* */ } poser(true); });
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(ev, () => poser(false));
     pad.addEventListener('contextmenu', (e) => e.preventDefault());
-    const padText = () => {
-      if (!v) return;
-      if (v.phase === 'count') {
-        const n = Math.ceil(Math.max(0, v.until - g.now()) / (COUNT_MS / 3));
-        if (pad.dataset.n !== String(n)) { pad.dataset.n = String(n); pad.replaceChildren(h('span', { class: 'n' }, String(Math.max(1, n)))); sfx.beep(); }
-      }
-    };
     return {
       update(r, view) {
         v = view;
-        const on = r.players.filter((p) => p.on);
-        const held = new Set(v.hold);
-        const key = `${v.n}:${v.phase}`;
-        clearInterval(iv);
-        pad.classList.remove('win', 'lose');
-        if (v.phase !== 'count') delete pad.dataset.n;
-        if (v.phase === 'done') {
-          pressing = false;
-          pad.classList.remove('on');
-          const res = v.res;
-          if (res.winner) {
-            const me = res.winner === g.me;
-            setText(status, me ? '👑 C\'est toi qui commences !' : `👑 ${g.nameOf(res.winner)} commence !`);
-            pad.classList.add(me ? 'win' : 'lose');
-            pad.replaceChildren(me ? '👑' : '😌');
-            out.replaceChildren();
-          } else if (res.teams) {
-            const mine = res.teams.findIndex((t) => t.includes(g.me));
-            status.textContent = mine >= 0 ? `Tu es dans l'équipe ${mine + 1} !` : 'Les équipes sont faites !';
-            pad.replaceChildren(mine >= 0 ? `Équipe ${mine + 1}` : '👥');
-            pad.style.background = mine >= 0 ? TEAM_COLORS[mine] : '';
-            out.replaceChildren(...res.teams.map((t, i) => h('div', { class: 'panel' }, h('h3', { style: { color: TEAM_COLORS[i] } }, `Équipe ${i + 1}`), h('p', null, t.map((p) => name(g, p)).join(', ')))));
-          } else {
-            const k = res.order.indexOf(g.me);
-            status.textContent = k >= 0 ? `Tu joues en n°${k + 1} !` : 'L\'ordre de jeu est fait !';
-            pad.replaceChildren(h('span', { class: 'n' }, k >= 0 ? String(k + 1) : '🔢'));
-            out.replaceChildren(h('div', { class: 'scoreboard' }, res.order.map((p, i) => h('div', { class: 'score-row' + (p === g.me ? ' lead' : '') }, h('span', null, `${i + 1}.`), h('span', { class: 'n' }, g.nameOf(p))))));
-          }
-          sub.textContent = '';
-          list.replaceChildren();
-          hostSlot.replaceChildren(g.isHost ? h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => g.send({ type: 'again' }) }, '🔁 Recommencer') : h('p', { class: 'status-line' }, '⏳ L\'hôte peut relancer un tirage'));
-          if (key !== lastKey) { sfx.fanfare(); buzz(res.winner === g.me ? [80, 40, 120, 40, 200] : [60, 40, 60]); }
-        } else {
-          pad.style.background = '';
-          pad.classList.toggle('on', pressing);
-          if (v.phase === 'count') { if (key !== lastKey) delete pad.dataset.n; padText(); iv = setInterval(padText, 100); } else pad.replaceChildren(pressing ? '☝️ Garde ton doigt…' : '☝️ Pose ton doigt ici');
-          status.textContent = v.phase === 'count' ? 'Ne lâchez plus !' : 'Tout le monde pose son doigt';
-          setText(sub, `${v.mode === 'teams' ? '👥 2 équipes' : v.mode === 'order' ? '🔢 Ordre de jeu' : '👑 1 gagnant'} · ${held.size}/${on.length} doigt${held.size > 1 ? 's' : ''} posé${held.size > 1 ? 's' : ''}`);
-          list.replaceChildren(...on.map((p) => h('span', { class: 'chip' + (held.has(p.pid) ? ' on' : '') }, `${held.has(p.pid) ? '☝️' : '⏳'} ${p.pid === g.me ? 'Toi' : p.name}`)));
-          out.replaceChildren();
-          hostSlot.replaceChildren(g.isHost ? h('button', { class: 'btn btn-soft btn-block', onclick: () => g.send({ type: 'draw' }) }, '🎲 Tirer au sort sans attendre') : null);
+        jn.dataset.m = modeDe(r);
+        const la = r.players.filter((p) => p.on), fini = v.phase === 'done';
+        if (fini) appuie = false; else T.stop();
+        remplir(corps, fini ? 'fin' : 'pad' + v.n, () => { if (fini) return T.el; perso.set([playerOf(r, g.me) || { pid: g.me }], 'pad' + v.n); return [pad, rangs.el]; });
+        C.set(v.phase === 'count' ? v.until : 0);
+        dire();
+        if (fini) doigtFin(r, g, v, T, E.dire);
+        else {
+          E.dire(v.phase === 'count' ? 'Ne lâchez plus !' : 'Posez tous un doigt', `${DOIGT_MODES.find((m) => m.value === v.mode).label} : ${v.hold.length} doigt${v.hold.length > 1 ? 's' : ''} sur ${la.length}`);
+          rangs.set(r, v.hold);
         }
-        lastKey = key;
+        remplir(dock, `${fini}:${g.isHost}`, () => (!g.isHost ? (fini ? h('p', { class: 'status-line' }, 'Le chef peut relancer') : []) : fini ? h('button', { class: 'btn btn-primary btn-big', onclick: () => g.send({ type: 'again' }) }, 'Recommencer')
+          : h('button', { class: 'btn btn-ghost', onclick: () => g.send({ type: 'draw' }) }, 'Tirer au sort sans attendre')));
       },
-      destroy() { clearInterval(iv); },
+      destroy() { C.set(0); perso.destroy(); rangs.destroy(); T.destroy(); },
     };
   },
 };
+/** 3, 2, 1 pendant que tout le monde tient son doigt. */
+function compteur(g, montrer) {
+  let iv = null, fin = 0, dit = '';
+  const pas = () => { const t = String(Math.max(1, Math.ceil(Math.max(0, fin - g.now()) / (COUNT_MS / 3)))); if (t !== dit) { dit = t; montrer(t); sfx.beep(); } };
+  return { set(f) { if (f === fin) return; clearInterval(iv); fin = f; if (!f) { dit = ''; montrer(''); return; } pas(); iv = setInterval(pas, 80); } };
+}
+/** Le résultat, au téléphone et à la télé : le suspense, puis ce qui est sorti. */
+function doigtFin(r, g, v, T, dire) {
+  const res = v.res, pids = res.winner ? r.players.filter((p) => p.on || p.pid === res.winner).map((p) => p.pid) : res.order || [].concat(...res.teams);
+  const gens = pids.map((pid) => ({ p: playerOf(r, pid) || { pid, on: false }, nom: name(g, pid), moi: pid === g.me }));
+  T.maj(`${v.gid}:${v.n}`, res, gens, { surFin() {
+    const k = res.order ? res.order.indexOf(g.me) : res.teams ? res.teams.findIndex((t) => t.includes(g.me)) : -1;
+    if (res.winner) dire(res.winner === g.me ? 'C\'est toi qui commences !' : `${g.nameOf(res.winner)} commence !`, 'Le hasard a choisi');
+    else if (res.order) dire(k >= 0 ? `Tu joues en n° ${k + 1}` : 'L\'ordre de jeu', k >= 0 ? 'L\'ordre de jeu est fait' : 'Le hasard a choisi');
+    else dire(k >= 0 ? `Tu es dans l'équipe ${k + 1}` : 'Les équipes sont faites !', 'Le hasard a choisi');
+    sfx.fanfare(); buzz(res.winner === g.me ? [80, 40, 120, 40, 200] : [60, 40, 60]);
+  } });
+  if (res.winner && !T.el.querySelector('.sorti')) dire('Qui commence ?', 'Le hasard choisit…');
+}
 function doigtCheck(room, s) {
   if (s.phase === 'done') return;
   const on = activePids(room);
@@ -358,16 +316,10 @@ function doigtChoose(room, s, pids) {
 // =====================================================================
 // BOÎTE À OUTILS
 // =====================================================================
-const TOOLS = [
-  { value: 'des', label: '🎲 Dés' }, { value: 'piece', label: '🪙 Pièce' }, { value: 'equipes', label: '👥 Équipes' }, { value: 'chrono', label: '⏱ Chrono' }, { value: 'scores', label: '🔢 Points' },
-];
-const CHRONO = [30, 60, 120, 180, 300, 600];
-const fmt = (ms) => { const s = Math.ceil(Math.max(0, ms) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-
 export const outilsOnline = {
-  id: 'outils', name: 'Boîte à outils', short: 'Dés, pièce, équipes, chrono, points partagés', emoji: '🧰', minPlayers: 1,
+  id: 'outils', name: 'Boîte à outils', short: 'Dés, pièce, équipes, chrono, points partagés', emoji: '🧰', minPlayers: 1, neuf: true, sansScore: true,
   defaults: {},
-  settingsForm: () => h('p', { class: 'muted small' }, 'L\'hôte choisit l\'outil, tout le monde voit le résultat. Chacun peut lancer les dés et la pièce.'),
+  settingsForm: () => h('p', { class: 'muted small' }, 'Le chef choisit l\'outil, tout le monde voit le résultat. Chacun peut lancer les dés et la pièce.'),
   init(room, st) {
     return {
       gid: uid(), st, tab: 'des', n: 0,
@@ -412,144 +364,17 @@ export const outilsOnline = {
     return false;
   },
   view(room, s) { return { gid: s.gid, tab: s.tab, dice: s.dice, coin: s.coin, teams: s.teams, chrono: s.chrono }; },
-  // Écran télé : l'outil choisi par l'hôte en très grand (dés qui roulent, pièce, équipes, chrono géant, points).
+  // Écran télé : l'outil choisi par le chef en très grand.
   tv(room, s) { return this.view(room, s, TV_PID); },
   tvMount(root, g) {
-    const title = h('div', { class: 'tv-bar' });
-    const body = h('div', { class: 'tv-fill tv-tool' });
-    root.append(title, body);
-    let v = null, last = {}, tab = null, bigEl = null, coinT = null;
-    const iv = setInterval(() => { if (v && bigEl && bigEl.isConnected) { const c = v.chrono; bigEl.textContent = fmt(c.run ? c.end - g.now() : c.left); bigEl.classList.toggle('low', c.run && c.end - g.now() < 10000); } }, 200);
-    const by = (pid) => (pid ? `par ${g.nameOf(pid)}` : '');
-    function render(r) {
-      const t = v.tab;
-      bigEl = null;
-      if (t === 'des') {
-        const fresh = last.dice !== undefined && last.dice !== v.dice.k;
-        const dice = v.dice.vals.map((x) => { const d = dieFace(x); if (fresh) tumble(d); return d; });
-        body.replaceChildren(h('div', { class: 'dice-row tv-dice' }, dice),
-          v.dice.vals.length > 1 ? h('div', { class: 'tv-say' }, `Total : ${v.dice.vals.reduce((a, b) => a + b, 0)}`) : null,
-          h('p', { class: 'tv-status' }, v.dice.by ? `Lancés ${by(v.dice.by)}` : '📱 Chacun peut lancer les dés depuis son téléphone'));
-        if (fresh) sfx.rattle();
-      } else if (t === 'piece') {
-        const c = v.coin;
-        const flipping = !!c.res && g.now() < c.until;
-        const coin = h('div', { class: 'coin tv-coin' + (flipping && last.coin !== c.k ? ' spin' : '') }, flipping ? '' : c.res || '?');
-        clearTimeout(coinT);
-        if (flipping) coinT = setTimeout(() => { coin.textContent = c.res; sfx.ok(); }, c.until - g.now());
-        body.replaceChildren(coin, h('p', { class: 'tv-status' }, c.by ? `Lancée ${by(c.by)}` : '📱 Chacun peut lancer la pièce depuis son téléphone'));
-        if (last.coin !== undefined && last.coin !== c.k) sfx.swoosh();
-      } else if (t === 'equipes') {
-        const tm = v.teams;
-        body.replaceChildren(tm.list ? h('div', { class: 'tv-teams' }, tm.list.map((x, i) => h('div', { class: 'tv-team', style: { '--c': TEAM_COLORS[i] } }, h('b', null, `Équipe ${i + 1}`), h('span', null, x.map((p) => g.nameOf(p)).join(', ')))))
-          : h('div', { class: 'tv-say' }, `👥 ${tm.n} équipes seront tirées au sort`));
-        if (last.teams !== undefined && last.teams !== tm.k) sfx.pop();
-      } else if (t === 'chrono') {
-        const c = v.chrono;
-        bigEl = h('div', { class: 'tv-chrono' }, fmt(c.run ? c.end - g.now() : c.left));
-        body.replaceChildren(bigEl, h('p', { class: 'tv-status' }, c.run ? '⏱ C\'est parti !' : c.left <= 0 ? '⏰ Temps écoulé !' : 'L\'hôte lance le chrono'));
-        if (last.chrono !== undefined && last.chrono !== c.k) sfx.fanfare();
-      } else {
-        const list = r.players.slice().sort((a, b) => b.score - a.score);
-        const max = list.length ? list[0].score : 0;
-        body.replaceChildren(h('div', { class: 'tv-points' }, list.map((p) => h('div', { class: 'tv-pt' + (p.score === max && max > 0 ? ' lead' : '') }, h('span', null, p.name), h('b', null, String(p.score))))));
-      }
-      last = { dice: v.dice.k, coin: v.coin.k, teams: v.teams.k, chrono: v.chrono.k };
-    }
-    return {
-      update(r, view) {
-        const prev = v;
-        v = view;
-        title.replaceChildren(h('span', { class: 'pill' }, (TOOLS.find((x) => x.value === v.tab) || TOOLS[0]).label), h('div', { class: 'grow' }), h('span', { class: 'muted' }, 'L\'hôte choisit l\'outil'));
-        // On ne redessine que si quelque chose a changé (sinon la pièce ou les dés rejoueraient leur animation).
-        const k = JSON.stringify([v.tab, v.dice, v.coin, v.teams, v.chrono.k, v.chrono.run, v.chrono.left, v.chrono.secs, v.tab === 'scores' ? r.players.map((p) => p.score) : 0]);
-        if (prev && k === tab) return;
-        tab = k;
-        render(r);
-      },
-      destroy() { clearInterval(iv); clearTimeout(coinT); },
-    };
+    const O = outils(g, { tele: true });
+    root.append(h('div', { class: 'tv-fill' }, O.el));
+    return { update(r, v) { O.maj(v, outilsGens(r, g)); }, destroy: O.destroy };
   },
   mount(root, g) {
-    const tabs = h('div');
-    const body = h('div', { class: 'col' });
-    root.append(h('div', { class: 'col' }, tabs, body));
-    let v = null, r = null, last = {}, iv = null, coinT = null, bigEl = null;
-    const by = (pid) => (pid === g.me ? 'par toi' : `par ${g.nameOf(pid)}`);
-    const tickChrono = () => {
-      if (!v || !bigEl || !bigEl.isConnected) return;
-      const c = v.chrono;
-      bigEl.textContent = fmt(c.run ? c.end - g.now() : c.left);
-    };
-    iv = setInterval(tickChrono, 200);
-
-    function des() {
-      const fresh = last.dice !== v.dice.k;
-      return [
-        g.isHost ? h('div', { class: 'spread' }, h('b', null, 'Nombre de dés'), stepper(v.dice.n, 1, 6, (n) => g.send({ type: 'diceN', n }))) : null,
-        h('div', { class: 'big-center' }, h('div', { class: 'dice-row' }, v.dice.vals.map((x) => { const d = dieFace(x); if (fresh && v.dice.by) { tumble(d); } return d; })),
-          v.dice.vals.length > 1 ? h('h2', null, `Total : ${v.dice.vals.reduce((a, b) => a + b, 0)}`) : null,
-          v.dice.by ? h('p', { class: 'muted small' }, `Lancé ${by(v.dice.by)}`) : null),
-        h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => g.send({ type: 'roll' }) }, '🎲 Lancer'),
-      ];
-    }
-    function piece() {
-      const c = v.coin;
-      const flipping = !!c.res && g.now() < c.until;
-      const coin = h('div', { class: 'coin' + (flipping && last.coin !== c.k ? ' spin' : '') }, flipping ? '' : c.res || '?');
-      clearTimeout(coinT);
-      if (flipping) coinT = setTimeout(() => { coin.textContent = c.res; sfx.ok(); buzz(40); }, c.until - g.now());
-      return [h('div', { class: 'big-center' }, coin, c.by ? h('p', { class: 'muted small' }, `Lancée ${by(c.by)}`) : null),
-        h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => g.send({ type: 'flip' }) }, '🪙 Lancer la pièce')];
-    }
-    function equipes() {
-      const t = v.teams;
-      return [
-        g.isHost ? h('div', { class: 'spread' }, h('b', null, 'Nombre d\'équipes'), stepper(t.n, 2, 6, (n) => g.send({ type: 'teamsN', n }))) : null,
-        t.list ? h('div', { class: 'col' }, t.list.map((tm, i) => h('div', { class: 'panel' + (tm.includes(g.me) ? ' lead' : '') },
-          h('h3', { style: { color: TEAM_COLORS[i] } }, `Équipe ${i + 1}${tm.includes(g.me) ? ' (la tienne)' : ''}`), h('p', null, tm.map((p) => g.nameOf(p)).join(', '))))) : h('p', { class: 'center muted' }, 'Les équipes seront tirées au sort parmi les joueurs connectés.'),
-        g.isHost ? h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => g.send({ type: 'teams' }) }, '🎲 Former les équipes') : null,
-      ];
-    }
-    function chrono() {
-      const c = v.chrono;
-      bigEl = h('div', { class: 'letter-big', style: { fontSize: '96px', fontVariantNumeric: 'tabular-nums' } }, fmt(c.run ? c.end - g.now() : c.left));
-      return [
-        g.isHost ? seg(CHRONO.map((x) => ({ value: x, label: x < 60 ? x + 's' : x / 60 + 'min' })), c.secs, (secs) => g.send({ type: 'chrono', op: 'set', secs })) : null,
-        h('div', { class: 'big-center' }, bigEl, !g.isHost ? h('p', { class: 'muted small' }, c.run ? '⏱ C\'est parti !' : 'L\'hôte lance le chrono') : null),
-        g.isHost ? h('div', { class: 'row' },
-          h('button', { class: 'btn btn-soft', onclick: () => g.send({ type: 'chrono', op: 'reset' }) }, '↺'),
-          h('button', { class: 'btn btn-primary btn-big grow', onclick: () => g.send({ type: 'chrono', op: c.run ? 'pause' : 'start' }) }, c.run ? '⏸ Pause' : c.left < c.secs * 1000 && c.left > 0 ? '▶ Reprendre' : '▶ Démarrer')) : null,
-      ];
-    }
-    function scores() {
-      const max = Math.max(...r.players.map((p) => p.score));
-      return [
-        h('div', { class: 'scoreboard' }, r.players.map((p) => h('div', { class: 'score-row' + (p.score === max && max > 0 ? ' lead' : '') },
-          h('span', { class: 'n' }, p.pid === g.me ? `${p.name} (toi)` : p.name),
-          g.isHost ? h('button', { class: 'icon-btn', 'aria-label': 'Moins', onclick: () => { g.send({ type: 'score', pid: p.pid, d: -1 }); sfx.tock(); } }, '−') : null,
-          h('span', { class: 's', style: { minWidth: '2.5ch', textAlign: 'center' } }, String(p.score)),
-          g.isHost ? h('button', { class: 'icon-btn', 'aria-label': 'Plus', onclick: () => { g.send({ type: 'score', pid: p.pid, d: 1 }); sfx.tick(); } }, '+') : null))),
-        g.isHost ? h('button', { class: 'btn btn-soft btn-block', onclick: () => g.send({ type: 'zero' }) }, '↺ Remettre à zéro') : h('p', { class: 'status-line' }, 'L\'hôte compte les points'),
-        r.players.some((p) => p.score) ? podium(r.players.map((p) => ({ name: p.name, score: p.score })), { live: true }) : null,
-      ];
-    }
-
-    return {
-      update(room, view) {
-        v = view; r = room;
-        tabs.replaceChildren(g.isHost
-          ? seg(TOOLS, v.tab, (tab) => g.send({ type: 'tab', tab }))
-          : h('div', { class: 'row' }, h('span', { class: 'pill' }, (TOOLS.find((t) => t.value === v.tab) || TOOLS[0]).label), h('div', { class: 'grow' }), h('span', { class: 'muted small' }, 'L\'hôte choisit l\'outil')));
-        bigEl = null;
-        body.replaceChildren(...({ des, piece, equipes, chrono, scores })[v.tab]().filter(Boolean));
-        if (last.dice !== undefined && last.dice !== v.dice.k && v.tab === 'des') { sfx.rattle(); buzz(30); }
-        if (last.coin !== undefined && last.coin !== v.coin.k && v.tab === 'piece') sfx.swoosh();
-        if (last.teams !== undefined && last.teams !== v.teams.k) sfx.pop();
-        if (last.chrono !== undefined && last.chrono !== v.chrono.k) { sfx.fanfare(); buzz([300, 100, 300, 100, 300]); }
-        last = { dice: v.dice.k, coin: v.coin.k, teams: v.teams.k, chrono: v.chrono.k };
-      },
-      destroy() { clearInterval(iv); clearTimeout(coinT); },
-    };
+    const O = outils(g, { agir: (a) => g.send(a) }), jn = monde(modeDe(null), O.el);
+    root.append(jn);
+    return { update(r, v) { jn.dataset.m = modeDe(r); O.maj(v, outilsGens(r, g)); }, destroy: O.destroy };
   },
 };
+const outilsGens = (r, g) => ({ chef: !!g.isHost, nom: g.nameOf, gens: r.players.filter((p) => p.on || p.score).map((p) => ({ p, nom: name(g, p.pid), moi: p.pid === g.me })) });
