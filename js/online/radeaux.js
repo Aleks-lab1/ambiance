@@ -21,8 +21,8 @@ import { podium } from '../podium.js';
 import { activePids, addScore, predictionActive, TV_PID, tvSay } from './kit.js';
 import { modeDe, monde as papier } from '../partie.js';
 import { REGLAGES, course, creerMonde, pasRadeau, avancee, equipesPossibles, equipesParDefaut, repartir, hippoDe,
-  paquetMonde, paquetLigne, brefLigne, lecteurMonde, predicteurRadeau } from '../radeaux-core.js';
-import { PARCOURS, PARCOURS_DEFAUT, NIVEAUX, parcoursDe, choixValide, auHasard } from '../radeaux-parcours.js';
+  paquetMonde, paquetLigne, brefLigne, lecteurMonde, predicteurRadeau, memeParcours } from '../radeaux-core.js';
+import { PARCOURS, PARCOURS_DEFAUT, NIVEAUX, parcoursDe, parcoursConnu, choixValide, auHasard } from '../radeaux-parcours.js';
 import { createPiste, EQUIPES, temps2, dessinerHippo, planParcours } from '../radeaux-art.js';
 import { CONFIG as C3D } from '../radeau/config.js';
 import { couleurJauge, teteHippo } from '../radeau/hippos.js';
@@ -49,14 +49,15 @@ const equipeDe = (s, pid) => s.equipes.findIndex((e) => e.includes(pid));
 
 /** Sons des parcours fous : rebondisseur, tremplin, portail. */
 const sonFou = (k) => { if (k === 'boing') sfx.boing(); else if (k === 'saut') sfx.swoosh(); else if (k === 'portail') sfx.pop(); };
+const PAS_A_JOUR = '✨ Ton appli n\'est pas à jour : elle va se recharger. Sinon, ferme-la et rouvre-la.';
 /** Pastille du compte à rebours : le parcours qui commence (« Au hasard » : on le découvre là). */
-const pret = (v) => `Prépare-toi… · ${parcoursDe(v.parcours).nom}`;
+const pret = (v) => `Prépare-toi… · ${motParcours(v.parcours).nom}`;
 /** Le choix du chef en mots : { nom, detail }. */
-const motParcours = (id) => { if (id === 'hasard') return { nom: 'Au hasard', detail: 'Surprise au départ' }; const p = parcoursDe(id); return { nom: p.nom, detail: `${NIVEAUX[p.niveau]} · ${p.mot}` }; };
+const motParcours = (id) => { if (id === 'hasard') return { nom: 'Au hasard', detail: 'Surprise au départ' }; if (!parcoursConnu(id)) return { nom: 'Nouveau parcours', detail: 'Ton appli n\'est pas à jour' }; const p = parcoursDe(id); return { nom: p.nom, detail: `${NIVEAUX[p.niveau]} · ${p.mot}` }; };
 /** Le plan du parcours (ou un dé pour « Au hasard »). */
 function plan(id) {
   const el = h('span', { class: 'rdx-plan' + (id === 'hasard' ? ' hasard' : ''), 'aria-hidden': 'true' });
-  if (id === 'hasard') el.append(icon('dice-five')); else el.innerHTML = planParcours(id); // dessin fait ici, à partir de nos nombres (aucun texte du réseau)
+  if (id === 'hasard' || !parcoursConnu(id)) el.append(icon('dice-five')); else el.innerHTML = planParcours(id); // dessin fait ici, à partir de nos nombres (aucun texte du réseau)
   return el;
 }
 
@@ -296,7 +297,7 @@ export const radeauxOnline = {
     const equipes = s.equipes.map((e, k) => ({ k, titre: titreEquipe(room, e, k, n), couleur: k, joueurs: e.map((p, i) => ({ pid: p, nom: nameOf(room, p), hippo: hippoDe(k, i) })) }));
     // tele : on joue avec une télé (TV Mode) ; sinon chaque téléphone dessine la course (temps until et limit : ceux du monde).
     const v = { gid: s.gid, tele: !!room.tvHost, phase: s.phase, equipes, nb: equipesPossibles(Math.max(1, activePids(room).length)), say: s.say || null,
-      choix: s.choix || PARCOURS_DEFAUT, parcours: s.world ? parcoursDe(s.world.parcours).id : null,
+      choix: s.choix || PARCOURS_DEFAUT, parcours: s.world ? parcoursDe(s.world.parcours).id : null, sig: s.world || s.choix !== 'hasard' ? course(s.world ? s.world.parcours : s.choix).sig : null,
       until: s.until != null ? s.until : null, limit: s.limit != null ? s.limit : null, places: s.places || [] };
     if (s.results) v.results = s.results.map((r) => ({ k: r.k, place: r.place, fin: r.fin, pct: r.pct, cp: r.cp, morts: r.morts }));
     if (pid === TV_PID) {
@@ -398,7 +399,8 @@ export const radeauxOnline = {
     const VOIR = [0];
     // Son radeau en grand : environ 17 m de chenal en hauteur, le radeau un peu sous le milieu (on voit venir les obstacles).
     const info = { equipes: [], places: [], lite: false, voir: null, compact: false, vue: 17, cy: 0.6 };
-    const enLigne = () => !!view && !view.tele && (view.phase === 'ready' || view.phase === 'course');
+    let autre = false; // l'hôte court sur un parcours que ce téléphone n'a pas (appli pas à jour) : ni dessin, ni prédiction, mise à jour
+    const enLigne = () => !!view && !view.tele && !autre && (view.phase === 'ready' || view.phase === 'course');
     /** Le monde à dessiner : celui de la partie si ce téléphone la fait tourner (l'hôte), sinon celui du flux. */
     function mondeIci() {
       const loc = g.partieLocale ? g.partieLocale() : null;
@@ -596,7 +598,12 @@ export const radeauxOnline = {
         const phase = v.phase, me = v.me;
         const course2 = (phase === 'ready' || phase === 'course') && !!me;
         const ligne = !v.tele && (phase === 'ready' || phase === 'course');
-        predire.actif(ligne && !!me && !(v.lane && v.lane.fin != null) && predictionActive(), performance.now() / 1000);
+        // Course affichée ici : le même parcours que chez l'hôte, sinon mise à jour de l'appli (jamais un autre parcours à la place).
+        const ici = v.parcours != null ? v.parcours : v.choix === 'hasard' ? null : v.choix;
+        const pasPareil = !v.tele && phase !== 'end' && ici != null && !memeParcours(ici, v.sig);
+        if (pasPareil !== autre) { autre = pasPareil; centreTxt = null; m.centre(autre ? PAS_A_JOUR : null); if (autre) lecteur.vider(); if (autre && g.majAppli) g.majAppli(); }
+        if (autre && !me) setText(spectTxt, PAS_A_JOUR);
+        predire.actif(ligne && !autre && !!me && !(v.lane && v.lane.fin != null) && predictionActive(), performance.now() / 1000);
         teamsView.classList.toggle('hidden', phase !== 'equipes');
         spect.classList.toggle('hidden', phase === 'equipes' || phase === 'end' || !!me);
         spectVue.classList.toggle('hidden', !ligne || !!me);
@@ -641,7 +648,7 @@ export const radeauxOnline = {
         if (!msg) return;
         if (msg.t === 'rdx-w') {
           // Le monde envoyé par l'hôte (en ligne) : seulement celui de la partie affichée.
-          if (view && msg.gid === view.gid) {
+          if (view && msg.gid === view.gid && !autre) {
             const now = performance.now() / 1000;
             lecteur.recevoir(msg.m, now);
             if (view.me && !view.tele) predire.recevoir({ m: msg.m, k: view.me.k, i: rangMoi(), a: msg.a, until: view.until }, now);
@@ -712,6 +719,7 @@ export const radeauxOnline = {
     const lecteur = lecteurMonde();
     let eqCle = '';
     const info = { equipes: [], places: [], lite: false };
+    let autre = false; // parcours que cette télé n'a pas (appli pas à jour)
     let enVideo = false; // le téléphone de l'hôte envoie l'image : la télé ne dessine plus (textes et sons : toujours ici)
 
     const shout = (text, keep = false) => {
@@ -776,6 +784,7 @@ export const radeauxOnline = {
       last = ts;
       if (!v || !cv.isConnected || v.phase === 'equipes' || v.phase === 'end') return;
       const now = performance.now() / 1000;
+      if (autre) return;
       const w = lecteur.actif(now) ? lecteur.monde(now) : v.world;
       if (!w) return;
       info.lite = document.documentElement.classList.contains('lite');
@@ -825,6 +834,8 @@ export const radeauxOnline = {
           return;
         }
         fini = false;
+        const pasPareil = v.parcours != null && !memeParcours(v.parcours, v.sig);
+        if (pasPareil !== autre) { autre = pasPareil; shout(autre ? 'Recharge cette page : elle n\'est pas à jour' : '', true); }
         // Nouvelle course : sons repris de zéro (et flux de la course d'avant oublié).
         if (v.gid !== monde) { monde = v.gid; lecteur.vider(); evVu = v.world ? v.world.evn : 0; lastSec = null; arreterSons(); demarrerSons(monde); }
         if (v.say && v.say.n !== lastSay) {

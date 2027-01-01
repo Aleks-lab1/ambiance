@@ -26,6 +26,7 @@ import { creerPerso, clePerso, chargerPieces, lirePerso, nettoyerPerso } from '.
 import { creerPlace } from '../perso-place.js';
 import { nouvelOrdre } from '../balade.js';
 import { rattraper } from './tele-qualite.js';
+import { VERSION, chercherMaj, rechargerMaj, proposerMaj } from '../maj.js';
 import { creerMenuDiep } from './diep.js';
 import { BOTS_DEFAUT } from '../diep-core.js';
 
@@ -489,7 +490,7 @@ class Host {
         if (!exclus[pid] || Date.now() - exclus[pid] < 5000) {
           exclus[pid] = exclus[pid] || Date.now();
           conn._replaced = true;
-          this.safeSend(conn, { t: 'welcome', pid, name: cleanName(m.name), mandat: this.room.mandat }); // il n'écoute qu'après l'accueil
+          this.safeSend(conn, { t: 'welcome', pid, name: cleanName(m.name), mandat: this.room.mandat, v: VERSION }); // il n'écoute qu'après l'accueil
           this.exclure(conn);
           return;
         }
@@ -530,13 +531,24 @@ class Host {
       conn._pid = pid;
       this.conns.set(pid, conn);
       this.ensureLeader();
-      this.safeSend(conn, { t: 'welcome', pid, name: p.name, mandat: this.room.mandat });
+      this.safeSend(conn, { t: 'welcome', pid, name: p.name, mandat: this.room.mandat, v: VERSION });
+      this.noterVersion(conn, m.v);
       this.broadcast();
       if (this.room.game && this.mod.onSync) this.mod.onSync(this.room, this.gs, pid, this.api);
       return;
     }
     if (m.t === 'act' && conn._pid && this.conns.get(conn._pid) === conn) this.handle(conn._pid, m.a);
     if (m.t === 'leave') conn._left = true; // le joueur quitte exprès : compté comme parti tout de suite
+  }
+
+  /** Un joueur n'a pas la même version de l'appli que moi : si c'est la mienne qui est en retard, on me propose de recharger (le salon reprend). */
+  noterVersion(conn, v) {
+    if (v === VERSION) return;
+    // Version d'avant le 1er janvier 2027 : son téléphone ne sait pas se mettre à jour tout seul.
+    if (typeof v !== 'string') { this.safeSend(conn, { t: 'toast', msg: '✨ Ton appli n\'est pas à jour : ferme-la, puis rouvre-la.' }); return; }
+    if (this.majVue) return;
+    this.majVue = true;
+    chercherMaj().then((r) => { if (r === 'prete' && !this.dead) proposerMaj(); }); // « enroute » : app.js le propose à la fin du téléchargement
   }
 
   /** Une télé demande l'image du jeu en vidéo (dessinée par ce téléphone) : js/online/diffusion.js, chargé à la première demande. */
@@ -560,7 +572,7 @@ class Host {
     conn._pid = pid;
     conn._tv = true;
     this.tvs.set(pid, conn);
-    this.safeSend(conn, { t: 'welcome', pid, tv: true, mandat: this.room.mandat });
+    this.safeSend(conn, { t: 'welcome', pid, tv: true, mandat: this.room.mandat, v: VERSION });
     // Le dessin en cours (seulement pour les jeux qui le montrent à la télé).
     if (this.room.game && this.mod && this.mod.tvRelay && this.mod.onSync) { try { this.mod.onSync(this.room, this.gs, pid, this.api); } catch (e) { console.error(e); } }
     this.broadcast();
@@ -1230,7 +1242,7 @@ class Client {
       // n : l'hôte garde toujours la connexion du « hello » le plus récent (le relais est plus lent que le direct).
       this.helloN = Math.max(this.helloN + 1, Date.now());
       conn._hn = this.helloN;
-      conn.send({ t: 'hello', pid: this.me.pid, name: this.me.name, n: this.helloN, ...(this.me.tv ? { tv: true } : { perso: this.me.perso, suc: 1 }) });
+      conn.send({ t: 'hello', pid: this.me.pid, name: this.me.name, n: this.helloN, v: VERSION, ...(this.me.tv ? { tv: true } : { perso: this.me.perso, suc: 1 }) });
       // L'hôte répond tout de suite au « hello ». Sans réponse (hôte parti entre-temps, demande faite d'avance devenue
       // vieille), on n'attend pas indéfiniment sur « Connexion à la partie… ».
       clearTimeout(conn._t);
@@ -1699,6 +1711,7 @@ export function start(ctx) {
         break;
       case 'welcome':
         if (m.name && m.name !== me.name) me.name = m.name;
+        if (m.v && m.v !== VERSION && !autreVersion) { autreVersion = true; majAppli(); }
         // L'hôte peut nous rendre l'identifiant d'un joueur parti du même prénom (= nous, depuis un autre onglet).
         if (tvMode) break;
         if (m.pid && m.pid !== me.pid) { me.pid = m.pid; try { sessionStorage.setItem('ambiance:pid', m.pid); } catch { /* */ } }
@@ -1713,6 +1726,22 @@ export function start(ctx) {
         else if (pendingMsgs.length < 50) pendingMsgs.push(m);
     }
   }
+
+  // ---------- Même version de l'appli que l'hôte ----------
+  // Pas la même : on cherche la mise à jour, puis la page se recharge toute seule et retrouve sa place (lien #/join/CODE, même pid).
+  // Jamais pendant une partie qui marche : on attend le retour au salon, sauf si le jeu ne peut pas s'afficher ici (`force`).
+  let autreVersion = false, majForce = false, majPrete = false;
+  function majAppli(force = false) {
+    if (isHost || closed) return;
+    if (force) { majForce = true; if (majPrete) { rechargerMaj(); return; } }
+    chercherMaj().then((r) => { if (r === 'prete' && !closed) { majPrete = true; rechargerMaj(); } });
+  }
+  const surMaj = (e) => {
+    if (isHost || closed || !autreVersion && !majForce) return;
+    majPrete = true;
+    if (majForce || !room || !room.game) { if (rechargerMaj()) e.preventDefault(); }
+  };
+  document.addEventListener('maj-prete', surMaj);
 
   // Doigt posé sur l'écran : la mise à jour venue d'un autre joueur attend qu'il se lève (au plus HOLD ms après
   // l'appui). Sinon le bouton touché pouvait être recréé entre l'appui et le relâcher, et l'appui était perdu
@@ -1782,6 +1811,7 @@ export function start(ctx) {
     hostBar: () => hostBar(),
     menu: () => roomMenu(),     // manette plein écran (barre du salon cachée) : menu de la partie (retour au salon, quitter)
     liaison: () => { const c = modesCo(); return c ? { mode: c.global, n: c.n, ms: c.ms || 0, lent: c.lent || '' } : null; }, // manette : point « direct / relais » sur le ⋯ (la barre du salon est cachée)
+    majAppli: () => majAppli(true), // ce jeu ne peut pas s'afficher ici (version différente de celle de l'hôte)
     pleinEcran: () => goFull(true), // manette : plein écran au toucher (promesse : accordé ?)
     // Jeux en temps réel : sur l'appareil qui fait tourner la partie (l'hôte), son état, lu directement à chaque image
     // (les autres reçoivent le flux de l'hôte) ; null ailleurs.
@@ -1916,6 +1946,7 @@ export function start(ctx) {
     clearInterval(modeTimer); modeTimer = setInterval(majConnexion, 1500); // la liaison peut changer sans nouvelle vue (passage en direct)
     maTete(r);
     if (!r.game) {
+      if (majPrete && !isHost && rechargerMaj()) return; // la partie est finie : la mise à jour qui attendait
       destroyView();
       renderLobby(prevPlayers);
     } else {
@@ -2544,6 +2575,7 @@ export function start(ctx) {
     document.removeEventListener('click', onTapFull, true);
     if (canFull && document.fullscreenElement) document.exitFullscreen().catch(() => {});
     document.removeEventListener('pointerdown', onDown, true);
+    document.removeEventListener('maj-prete', surMaj);
     document.removeEventListener('pointerup', onUp, true);
     document.removeEventListener('pointercancel', onUp, true);
     clearTimeout(heldT); held = null;

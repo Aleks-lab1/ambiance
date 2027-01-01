@@ -13,6 +13,7 @@ import { creerAccueil, demanderPrenom, MODES } from './accueil.js';
 import { calm } from './rangees.js';
 import { loadCss } from './css.js';
 import { rangeeSouris } from './online/souris.js';
+import { proposerMaj } from './maj.js';
 
 // Jeu du radeau en 3D (en construction) : page #/radeau, moteur 3D chargé seulement à l'ouverture.
 const RADEAU_META = { id: 'radeau', name: 'Radeau 3D', emoji: '🚢', colors: ['#36a6e5', '#97ce2d'], load: () => import('./radeau/page.js') };
@@ -502,8 +503,8 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!hadController || reloaded) return;
         if (!current) { reloaded = true; location.reload(); return; }
-        const t = toast(h('span', null, '✨ Nouvelle version prête ', h('button', { class: 'btn btn-sm btn-primary', onclick: () => { reloaded = true; location.reload(); } }, 'Recharger')), 60000);
-        t.style.pointerEvents = 'auto';
+        // Dans un salon, un téléphone qui n'a pas la version de l'hôte se recharge tout seul (online/room.js).
+        if (document.dispatchEvent(new CustomEvent('maj-prete', { cancelable: true }))) proposerMaj();
       });
     } catch (e) { console.warn('SW', e); }
   });

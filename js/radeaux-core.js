@@ -13,7 +13,7 @@
 // d = décalage (+ = à gauche). Vu de dessus, +z est en haut de l'écran et +x à GAUCHE.
 import { creerChemin } from './radeau/chemin.js';
 import { CONFIG as C3D } from './radeau/config.js';
-import { parcoursDe, PARCOURS_DEFAUT } from './radeaux-parcours.js';
+import { parcoursDe, parcoursConnu, PARCOURS_DEFAUT } from './radeaux-parcours.js';
 
 export const REGLAGES = {
   pas: 1 / 60,                 // pas de la physique (s)
@@ -79,6 +79,12 @@ const PLATS = { turbo: 1, colle: 1, saut: 1, tourbillon: 1 };
 const CHAMPS = { turbo: 1, colle: 1, tourbillon: 1, vent: 1, geyser: 1 };
 
 const COURSES = new Map();
+const signature = (t) => { let n = 5381; for (let i = 0; i < t.length; i++) n = (Math.imul(n, 33) ^ t.charCodeAt(i)) >>> 0; return n.toString(36); };
+/**
+ * Ce téléphone a-t-il exactement le même parcours que l'hôte (`sig` : celle de course(id) chez lui, absente d'un ancien hôte) ? Sinon, ne rien
+ * dessiner ni prédire : « Le canyon » s'affichait à la place d'un parcours inconnu, et la prédiction plantait à chaque image.
+ */
+export const memeParcours = (id, sig) => parcoursConnu(id) && (sig == null || course(id).sig === sig);
 /** Le parcours `id` (celui d'origine sinon), construit une fois : { id, nom, chemin, longueur, depart, points, arrivee, obstacles (avec leur place), decor, couleurs }. */
 export function course(id) {
   const P = parcoursDe(id);
@@ -87,6 +93,7 @@ export function course(id) {
   const S = [];
   { let s = 0; for (const m of P.morceaux) { S.push(s); s += m.droit != null ? m.droit : Math.abs(m.virage) * RAD * m.rayon; } S.push(s); }
   const liste = P.obstacles(S);
+  const sig = signature(JSON.stringify([P.largeur, P.morceaux, liste]));
   // Un portail a sa sortie (dessin seulement), là où il mène.
   for (const o of liste.slice()) if (o.type === 'portail') liste.push({ type: 'sortie', s: o.vers, d: o.dv || 0, arriere: o.vers < o.s });
   liste.sort((a, b) => (PLATS[b.type] || 0) - (PLATS[a.type] || 0));
@@ -147,7 +154,7 @@ export function course(id) {
       decor.push({ x, z, type: sorte[0], taille: 0.7 + hasard() * 0.9, a: hasard() * TOUR });
     }
   }
-  const c = { id: P.id, nom: P.nom, chemin, longueur: chemin.longueur, depart: DEPART, points: P.points(S), arrivee: P.arrivee(S), obstacles, decor, couleurs: P.couleurs, S,
+  const c = { id: P.id, sig, nom: P.nom, chemin, longueur: chemin.longueur, depart: DEPART, points: P.points(S), arrivee: P.arrivee(S), obstacles, decor, couleurs: P.couleurs, S,
     champs: obstacles.filter((o) => CHAMPS[o.type]), sauts: obstacles.filter((o) => o.type === 'saut'),
     apres: Math.max(R.apres, Math.min(90, Math.round(chemin.longueur / 8))) }; // après le premier arrivé, plus de temps sur un long parcours
   COURSES.set(P.id, c);

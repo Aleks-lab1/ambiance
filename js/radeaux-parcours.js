@@ -292,7 +292,9 @@ export const PARCOURS = [
 ].sort((a, b) => a.niveau - b.niveau); // du plus facile au plus dur (l'ordre des cartes)
 
 const PAR_ID = new Map(PARCOURS.map((p) => [p.id, p]));
-/** Le parcours `id`, ou celui d'origine si l'id est inconnu (ancienne sauvegarde, ancienne version). */
+/** Ce téléphone connaît-il ce parcours ? (Non : son appli est plus ancienne que celle de l'hôte.) */
+export const parcoursConnu = (id) => PAR_ID.has(id);
+/** Le parcours `id`, ou celui d'origine si l'id est inconnu (ancienne sauvegarde). */
 export const parcoursDe = (id) => PAR_ID.get(id) || PAR_ID.get(PARCOURS_DEFAUT);
 /** Choix du chef : un parcours, ou « hasard ». */
 export const choixValide = (id) => id === 'hasard' || PAR_ID.has(id);

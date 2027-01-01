@@ -1,7 +1,7 @@
 // Génère sw.js avec la liste de tous les fichiers de l'appli et un numéro de version
 // calculé à partir de leur contenu. À relancer après chaque modification :
 //   node scripts/gen-sw.mjs
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, dirname } from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -23,11 +23,24 @@ function walk(dir, out = []) {
   return out;
 }
 
+// La version est aussi écrite dans index.html (balise « ambiance-version ») et dans js/version.js : la page sait ainsi si les fichiers
+// gardés par l'appareil sont les siens, et deux téléphones d'un salon s'ils ont la même appli. Elle ne compte pas dans son propre calcul.
+const BALISE = /(<meta name="ambiance-version" content=")[^"]*(">)/;
+const page = join(root, 'index.html'), fichierVersion = join(root, 'js', 'version.js');
+const contenu = (f) => (f === page ? readFileSync(f, 'utf8').replace(BALISE, '$1$2') : readFileSync(f));
+if (!BALISE.test(readFileSync(page, 'utf8'))) throw new Error('index.html : balise « ambiance-version » absente');
+
+const ecrireVersion = (v) => {
+  writeFileSync(fichierVersion, `// Version de l'appli : fichier généré par scripts/gen-sw.mjs (la même que dans sw.js), ne pas modifier à la main.\nexport const VERSION = '${v}';\n`);
+  writeFileSync(page, readFileSync(page, 'utf8').replace(BALISE, `$1${v}$2`));
+};
+if (!existsSync(fichierVersion)) ecrireVersion('0');
+
 const files = walk(root);
 const rel = (f) => './' + relative(root, f).split('\\').join('/');
 const digest = (list) => {
   const hash = createHash('sha256');
-  for (const f of list) { hash.update(relative(root, f)); hash.update(readFileSync(f)); }
+  for (const f of list) { if (f === fichierVersion) continue; hash.update(relative(root, f)); hash.update(contenu(f)); }
   return hash.digest('hex').slice(0, 10);
 };
 // Les images (img/) ont leur propre cache, gardé d'une version à l'autre tant qu'elles ne changent pas.
@@ -40,6 +53,7 @@ const isImage = (f) => rel(f).startsWith('./img/') && !isGrand(f);
 const is3d = (f) => rel(f).startsWith('./vendor/3d/') || rel(f).startsWith('./assets/sons/');
 const grandVersion = digest(files.filter(isGrand));
 const version = digest(files);
+ecrireVersion(version); // avant les empreintes
 const imgVersion = digest(files.filter(isImage));
 const libVersion = digest(files.filter(is3d));
 // Empreinte de chaque fichier (16 premiers caractères du SHA-256 de son contenu, comme le calcule le service worker) :

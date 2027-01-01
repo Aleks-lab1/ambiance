@@ -1,5 +1,5 @@
 // Service worker d'Ambiance — fichier généré par scripts/gen-sw.mjs, ne pas modifier à la main.
-const VERSION = '11612761f9';
+const VERSION = '2a46cc562b';
 const CACHE = 'ambiance-' + VERSION;
 // Images des jeux : cache à part, qui ne change que si une image change (pas retéléchargées à chaque mise à jour).
 const IMG_CACHE = 'ambiance-img-f2cc29c597';
@@ -9,7 +9,7 @@ const LIB_CACHE = 'ambiance-3d-6f15fc42f9';
 const GRAND_CACHE = 'ambiance-grand-87ecccb784';
 // Fichiers de l'appli et empreinte de leur contenu (SHA-256, 16 caractères).
 const ASSETS = {
-  "./": "218875c21b43864a",
+  "./": "0c55a94ed072f400",
   "./css/jeux.css": "03e66405258b5cb7",
   "./css/radeau.css": "f2fc859821507783",
   "./css/style.css": "dc34f8eda070774a",
@@ -22,11 +22,11 @@ const ASSETS = {
   "./icons/icon-512.png": "b13b40e086258d9f",
   "./icons/icon-maskable-512.png": "087a4a21649112ad",
   "./icons/icon.svg": "cc8e85ccc698f341",
-  "./index.html": "218875c21b43864a",
+  "./index.html": "0c55a94ed072f400",
   "./js/accueil-scenes.js": "5781156f75cdecd9",
   "./js/accueil.js": "76367a5b5c858209",
   "./js/aplat.js": "f462c5710f387691",
-  "./js/app.js": "82f98e612e96413d",
+  "./js/app.js": "6ffbea89ca30cdf9",
   "./js/balade.js": "73f3f89cc11bcf6b",
   "./js/bataille-vue.js": "8b21a0ea7aa50a5a",
   "./js/bombe.js": "3d693d1c4b6d785d",
@@ -135,6 +135,7 @@ const ASSETS = {
   "./js/icons.js": "f24305909c280e65",
   "./js/lettres-vue.js": "07aaccb12f3b09cd",
   "./js/mains-vue.js": "4ad87a52a01ee882",
+  "./js/maj.js": "26e40e20281af156",
   "./js/majorite-vue.js": "59ba9a778a03ba5b",
   "./js/morpion-vue.js": "5a6caca03aba253e",
   "./js/nappe.js": "d87397754d1c23c2",
@@ -173,9 +174,9 @@ const ASSETS = {
   "./js/online/profil.js": "73da650f53514d46",
   "./js/online/raccourcis.js": "e5419edfbee9c40e",
   "./js/online/race.js": "f55c1d0d941fd7d4",
-  "./js/online/radeaux.js": "5f41b95cf5c705cd",
+  "./js/online/radeaux.js": "3017523668763ae1",
   "./js/online/relay.js": "97a3779972faf05e",
-  "./js/online/room.js": "a2fc240e275c517b",
+  "./js/online/room.js": "4bea13a78cc3c011",
   "./js/online/royal.js": "3d2af9aeb5376a94",
   "./js/online/save.js": "04417fc422af76ad",
   "./js/online/slither.js": "146e9ce3e239154d",
@@ -233,9 +234,9 @@ const ASSETS = {
   "./js/radeaux-art-fous.js": "e70e91453f80f3a9",
   "./js/radeaux-art.js": "cef47722da580e87",
   "./js/radeaux-cache.js": "b37ed66f763a474f",
-  "./js/radeaux-core.js": "42ce12fc70124dcf",
+  "./js/radeaux-core.js": "d73c42bcdd6e9f63",
   "./js/radeaux-fous.js": "4d737fd6cc2285a8",
-  "./js/radeaux-parcours.js": "f96b9fb195036cab",
+  "./js/radeaux-parcours.js": "ca26982bfd068f92",
   "./js/radeaux-traits.js": "921ee3ccaba3df80",
   "./js/rangees.js": "5ac6a2402c052819",
   "./js/secousse.js": "47fb8bf7a214b127",
@@ -258,6 +259,7 @@ const ASSETS = {
   "./js/uno-art.js": "9d16bf77e4ed5e2b",
   "./js/uno-core.js": "9d50477cc1ec8a1a",
   "./js/veille.js": "18221c0165d50dc5",
+  "./js/version.js": "65c05309e88d27bf",
   "./js/vieux.js": "43a044afec5ac5fd",
   "./js/vite-vue.js": "2be173c278249b2c",
   "./js/vote-vue.js": "c6dad99ff6ecf28c",
