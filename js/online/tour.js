@@ -1,11 +1,12 @@
 // Jeux en ligne « chacun son tour » : Pour ou contre, 3 en 5 secondes, Deux vérités un mensonge.
 import { h, uid, shuffle, seg, setText } from '../ui.js';
-import { gameColors } from '../themes.js';
 import { levelPicker } from '../common.js';
 import { sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
-import { activePids, addScore, oups, nextOn, playerOf, card, timerPill, actBtn, drawNew, TV_PID, tvSay, tvStage, tvTimer, tvWho, endScreen } from './kit.js';
-import { monde, modeDe, rangTetes, remplir, liste } from '../partie.js';
+import { activePids, addScore, oups, nextOn, playerOf, drawNew, TV_PID, tvStage, endScreen } from './kit.js';
+import { monde, modeDe, rangTetes, remplir, liste, barreTemps } from '../partie.js';
+import { ecranPlateau } from '../plateau-vue.js';
+import { debat } from '../debat-vue.js';
 import { scene } from '../defi-vue.js';
 import { anecdotes, vides } from '../troupeau-vue.js';
 import { ecranCinq } from '../oral-vue.js';
@@ -33,7 +34,7 @@ const roundsForm = (st, set, label = 'Nombre de tours') => h('label', { class: '
 // POUR OU CONTRE
 // =====================================================================
 export const debatsOnline = {
-  id: 'debats', name: 'Pour ou contre', short: 'Deux joueurs débattent, les autres votent', emoji: '🎤', minPlayers: 3,
+  id: 'debats', name: 'Pour ou contre', short: 'Deux joueurs débattent, les autres votent', emoji: '🎤', minPlayers: 3, neuf: true,
   defaults: { time: 45, rounds: 5 },
   settingsForm(st, set) {
     return h('div', { class: 'col' },
@@ -59,97 +60,73 @@ export const debatsOnline = {
   tick(room, s) { if ((s.phase === 'pour' || s.phase === 'contre') && Date.now() >= s.deadline) { advance(room, s); return true; } return false; },
   onLeave(room, s) { if (s.phase === 'vote' && judges(room, s).every((p) => s.votes[p] != null)) result(room, s); },
   view(room, s, pid) {
-    return { gid: s.gid, round: s.round, rounds: s.st.rounds, phase: s.phase, topic: s.topic, pour: s.pour, contre: s.contre, deadline: s.deadline, mine: (s.votes[pid] != null ? s.votes[pid] : null), voted: Object.keys(s.votes), votes: s.phase === 'result' ? s.votes : null, winner: s.winner };
+    return { gid: s.gid, round: s.round, rounds: s.st.rounds, phase: s.phase, topic: s.topic, pour: s.pour, contre: s.contre, deadline: s.phase === 'pour' || s.phase === 'contre' ? s.deadline : 0, time: s.st.time, mine: (s.votes[pid] != null ? s.votes[pid] : null), voted: Object.keys(s.votes), votes: s.phase === 'result' ? s.votes : null, winner: s.winner };
   },
-  // Écran télé : le sujet en grand, le POUR et le CONTRE face à face, l'orateur qui a la parole et son chrono.
+  // Écran télé : le sujet, les deux orateurs face à face, celui qui a la parole ; les votes seulement à la fin.
   tv(room, s) { return this.view(room, s, TV_PID); },
   tvMount(root, g) {
-    const colors = gameColors('debats', ['#f857a6', '#ff5858']);
-    const bar = h('div', { class: 'tv-bar' });
-    const cardSlot = h('div');
-    const sides = [h('div', { class: 'tv-side tv-pour' }), h('div', { class: 'tv-side tv-contre' })];
-    const say = tvSay();
-    const who = tvWho();
-    const res = h('div');
-    const tm = tvTimer(g);
-    const st = tvStage(root, bar, cardSlot, h('div', { class: 'tv-vs tv-debate' }, sides[0], h('div', { class: 'or' }, 'VS'), sides[1]), say.el, who.el, res);
-    let lastKey = null;
+    const titre = h('h2'), sous = h('p'), temps = barreTemps(g), D = debat(), rangs = rangTetes();
+    const st = tvStage(root, h('div', { class: 'ptt-tv vv-tv' }, h('div', { class: 'fr-haut' }, h('div', null, titre, sous), temps.el), D.el, rangs.el));
+    let etape = null;
     return {
       update(r, v) {
-        if (st.end(r, v.phase === 'end')) { tm.set(0); lastKey = null; return; }
-        const key = `${v.gid}:${v.round}:${v.phase}`;
-        tm.set(v.phase === 'pour' || v.phase === 'contre' ? v.deadline : 0);
-        bar.replaceChildren(h('span', { class: 'pill' }, `🎤 Débat ${v.round}/${v.rounds}`), h('div', { class: 'grow' }), tm.el);
-        if (cardSlot.dataset.k !== v.gid + ':' + v.round) {
-          cardSlot.dataset.k = v.gid + ':' + v.round;
-          cardSlot.replaceChildren(h('div', { class: 'tv-card', style: { '--g1': colors[0], '--g2': colors[1] } }, h('div', { class: 'kicker' }, 'Le sujet'), h('div', { class: 'q' }, v.topic)));
-        }
-        const n = v.votes ? [0, 1].map((i) => Object.values(v.votes).filter((x) => x === i).length) : null;
-        [v.pour, v.contre].forEach((p, i) => {
-          sides[i].classList.toggle('on', v.phase === (i ? 'contre' : 'pour'));
-          sides[i].classList.toggle('win', v.phase === 'result' && v.winner === p);
-          sides[i].classList.toggle('lose', v.phase === 'result' && v.winner != null && v.winner !== p);
-          sides[i].replaceChildren(h('div', { class: 'k' }, i ? '🔴 CONTRE' : '🟢 POUR'), h('div', { class: 't' }, g.nameOf(p)),
-            n ? h('div', { class: 'k' }, `${n[i]} vote${n[i] > 1 ? 's' : ''}`) : null);
-        });
-        if (v.phase === 'pour' || v.phase === 'contre') say.set(`🎙️ ${g.nameOf(v.phase === 'pour' ? v.pour : v.contre)} défend le ${v.phase.toUpperCase()} !`);
-        else if (v.phase === 'vote') say.set('🗳️ Votez sur vos téléphones : qui a été le plus convaincant ?');
-        else {
-          const loser = v.winner == null ? null : (v.winner === v.pour ? v.contre : v.pour);
-          say.set(v.winner == null ? '🤝 Égalité !' : `🏆 ${g.nameOf(v.winner)} remporte le débat ! ${g.nameOf(loser)} prend ${sip(1)}.`);
-        }
-        who.el.classList.toggle('hidden', v.phase !== 'vote');
-        if (v.phase === 'vote') who.set(r, v.voted, [v.pour, v.contre]);
-        if (key !== lastKey) { if (v.phase === 'result') sfx.end(); else sfx.go(); }
-        lastKey = key;
+        if (st.end(r, v.phase === 'end')) { temps.set(0); etape = null; return; }
+        const key = `${v.gid}:${v.round}:${v.phase}`, [a, b] = debDit(r, g, v);
+        temps.set(v.deadline, v.time * 1000);
+        setText(titre, a); setText(sous, v.phase === 'vote' ? 'Votez sur vos téléphones' : b);
+        D.maj(debVue(r, g, v));
+        rangs.el.hidden = v.phase !== 'vote'; rangs.set({ players: debJures(r, v) }, v.voted);
+        if (key !== etape) { if (v.phase === 'result') sfx.end(); else sfx.go(); }
+        etape = key;
       },
-      destroy() { tm.stop(); },
+      destroy() { temps.stop(); D.destroy(); rangs.destroy(); },
     };
   },
   mount(root, g) {
-    const colors = gameColors('debats', ['#f857a6', '#ff5858']);
-    const main = h('div', { class: 'col' });
-    const tp = timerPill(g);
-    root.append(main);
-    let lastKey = null;
+    const temps = barreTemps(g), D = debat(), rangs = rangTetes(), dock = h('div', { class: 'host-dock' });
+    const E = ecranPlateau('debats', { plateau: [D.el, rangs.el], bouton: dock }), jn = monde(modeDe(null), temps.el, E.el);
+    root.append(jn);
+    let etape = null;
+    const voter = (i) => { g.send({ type: 'vote', v: i }); sfx.pop(); };
     return {
       update(r, v) {
-        if (v.phase === 'end') { tp.set(0); main.replaceChildren(...endScreen(r, g)); lastKey = 'end'; return; }
-        const key = `${v.gid}:${v.round}:${v.phase}`;
-        tp.set(v.phase === 'pour' || v.phase === 'contre' ? v.deadline : 0);
-        const speaker = v.phase === 'pour' ? v.pour : v.phase === 'contre' ? v.contre : null;
-        const parts = [
-          h('div', { class: 'row' }, h('span', { class: 'pill' }, `🎤 ${v.round}/${v.rounds}`), h('div', { class: 'grow' }), tp.el),
-          card(colors, 'Le sujet', v.topic,
-            h('div', { class: 'debate-sides' }, h('span', { class: 'side pour' + (v.phase === 'pour' ? ' on' : '') }, `🟢 POUR : ${name(g, v.pour)}`), h('span', { class: 'side contre' + (v.phase === 'contre' ? ' on' : '') }, `🔴 CONTRE : ${name(g, v.contre)}`))),
-        ];
-        if (speaker) {
-          parts.push(h('h2', { class: 'center' }, speaker === g.me ? `🎙️ À toi : défends le ${v.phase.toUpperCase()} !` : `🎙️ ${g.nameOf(speaker)} défend le ${v.phase.toUpperCase()}`));
-          if (speaker === g.me) parts.push(actBtn(g, '✋ J\'ai fini', 'done', 'btn-primary'));
-        } else if (v.phase === 'vote') {
-          if (g.me === v.pour || g.me === v.contre) parts.push(h('p', { class: 'center' }, '🤞 Les autres votent pour le plus convaincant…'));
-          else parts.push(h('p', { class: 'center muted' }, 'Qui a été le plus convaincant ?'), h('div', { class: 'answer-btns' },
-            h('button', { class: 'btn btn-big ' + (v.mine === 0 ? 'btn-ok' : 'btn-soft'), onclick: () => { g.send({ type: 'vote', v: 0 }); sfx.pop(); } }, `🟢 ${name(g, v.pour)}`),
-            h('button', { class: 'btn btn-big ' + (v.mine === 1 ? 'btn-bad' : 'btn-soft'), onclick: () => { g.send({ type: 'vote', v: 1 }); sfx.pop(); } }, `🔴 ${name(g, v.contre)}`)));
-          parts.push(h('p', { class: 'status-line' }, `🗳️ ${v.voted.length} vote${v.voted.length > 1 ? 's' : ''}`));
-        } else if (v.phase === 'result') {
-          const n0 = Object.values(v.votes).filter((x) => x === 0).length, n1 = Object.values(v.votes).filter((x) => x === 1).length;
-          const loser = v.winner == null ? null : (v.winner === v.pour ? v.contre : v.pour);
-          parts.push(h('div', { class: 'panel center col' },
-            h('h3', null, v.winner == null ? '🤝 Égalité !' : `🏆 ${name(g, v.winner)} remporte le débat !`),
-            h('p', null, `🟢 ${n0} vote${n0 > 1 ? 's' : ''} · 🔴 ${n1} vote${n1 > 1 ? 's' : ''}`),
-            loser ? h('p', { class: 'small' }, `Perdant : ${name(g, loser)} → ${sip(1)} !`) : null));
-          parts.push(g.isHost ? actBtn(g, 'Débat suivant →', 'next', 'btn-primary btn-big') : null);
-        }
-        if (g.isHost && v.phase !== 'result') parts.push(h('button', { class: 'btn btn-ghost btn-sm', onclick: () => g.send({ type: 'skip' }) }, '⏭ Passer cette étape'));
-        if (key !== lastKey) { if (speaker === g.me) { sfx.go(); buzz([40, 30, 80]); } else if (v.phase === 'result') sfx.end(); }
-        lastKey = key;
-        main.replaceChildren(...parts);
+        jn.dataset.m = modeDe(r);
+        if (v.phase === 'end') { temps.set(0); jn.replaceChildren(...endScreen(r, g)); etape = null; return; }
+        if (E.el.parentNode !== jn) jn.replaceChildren(temps.el, E.el);
+        const key = `${v.gid}:${v.round}:${v.phase}`, moi = (v.phase === 'pour' && v.pour === g.me) || (v.phase === 'contre' && v.contre === g.me);
+        const orateur = g.me === v.pour || g.me === v.contre, vote = v.phase === 'vote' && !orateur;
+        temps.set(v.deadline, v.time * 1000);
+        E.dire(...debDit(r, g, v));
+        D.maj(debVue(r, g, v), vote ? voter : null);
+        rangs.el.hidden = v.phase !== 'vote'; rangs.set({ players: debJures(r, v) }, v.voted);
+        remplir(dock, `${key}:${moi}:${g.isHost}`, () => {
+          if (v.phase === 'result') return g.isHost ? h('button', { class: 'btn btn-primary btn-big', onclick: () => g.send({ type: 'next' }) }, v.round < v.rounds ? 'Débat suivant' : 'Classement final') : h('p', { class: 'status-line' }, 'La suite arrive…');
+          return [g.isHost && !moi ? h('button', { class: 'btn btn-ghost', onclick: () => g.send({ type: 'skip' }) }, v.phase === 'vote' ? 'Clore le vote' : 'Passer') : null,
+            moi ? h('button', { class: 'btn btn-primary btn-big', onclick: () => g.send({ type: 'done' }) }, 'J\'ai fini') : null];
+        });
+        if (key !== etape) { if (moi) { sfx.go(); buzz([40, 30, 80]); } else if (v.phase === 'result') sfx.end(); }
+        etape = key;
       },
-      destroy() { tp.stop(); },
+      destroy() { temps.stop(); D.destroy(); rangs.destroy(); },
     };
   },
 };
+const debGens = (r, v) => [v.pour, v.contre].map((pid) => playerOf(r, pid) || { pid, name: '?', on: false });
+const debJures = (r, v) => r.players.filter((p) => p.on && p.pid !== v.pour && p.pid !== v.contre);
+const debVue = (r, g, v) => ({ cle: `${v.gid}:${v.round}`, sujet: v.topic, gens: debGens(r, v).map((p) => ({ p, nom: name(g, p.pid) })), parle: v.phase === 'pour' ? 0 : v.phase === 'contre' ? 1 : -1, mien: v.mine,
+  votes: v.votes ? [0, 1].map((i) => r.players.filter((p) => v.votes[p.pid] === i)) : null, gagne: v.phase !== 'result' ? null : v.winner == null ? -1 : v.winner === v.pour ? 0 : 1 });
+/** Ce qui se passe : [titre, sous-titre]. */
+function debDit(r, g, v) {
+  const N = (pid) => g.nameOf(pid), moi = (pid) => pid === g.me;
+  if (v.phase === 'pour' || v.phase === 'contre') {
+    const qui = v[v.phase], autre = v.phase === 'pour' ? v.contre : v.pour, camp = v.phase === 'pour' ? 'le Pour' : 'le Contre';
+    return [moi(qui) ? `Défends ${camp} !` : `${N(qui)} défend ${camp}`, moi(qui) ? 'À toi, à voix haute' : moi(autre) ? (v.phase === 'pour' ? 'Prépare ta réponse, c\'est bientôt toi' : 'Tu as déjà parlé') : `Débat ${v.round} sur ${v.rounds}`];
+  }
+  if (v.phase === 'vote') return ['Qui t\'a le plus convaincu ?', moi(v.pour) || moi(v.contre) ? 'Les autres votent…' : v.mine == null ? 'Touche son camp' : 'Tu peux encore changer d\'avis'];
+  if (v.winner == null) return ['Égalité !', 'Personne ne gagne ce débat'];
+  const perd = v.winner === v.pour ? v.contre : v.pour;
+  return [moi(v.winner) ? 'Tu gagnes le débat !' : `${N(v.winner)} gagne le débat !`, moi(perd) ? `Tu prends ${sip(1)}` : `${N(perd)} prend ${sip(1)}`];
+}
 const judges = (room, s) => activePids(room).filter((p) => p !== s.pour && p !== s.contre);
 function nextDebate(room, s) {
   s.round++;

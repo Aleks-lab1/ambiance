@@ -3,8 +3,11 @@ import { h, seg, shuffle } from '../ui.js';
 import { avantPartie, onlineBanner, rulesInfo } from '../common.js';
 import { get, set } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
+import { figures } from '../partie.js';
+import { couleurPerso } from '../perso.js';
 
-const COLORS = ['#ff4d8d', '#2ec5ff', '#ffc93c', '#22d39a', '#b07cff', '#ff7a45', '#00e5ff', '#ff5a5f', '#a8e063', '#f857a6'];
+const COULEURS = ['rose', 'ciel', 'jaune', 'vert', 'violet', 'orange', 'turquoise', 'rouge', 'blanc', 'fuchsia'];
+const EQUIPES = ['#ffe07a', '#a3d8ff'];
 
 export function start(ctx) {
   const { root, meta } = ctx;
@@ -22,15 +25,14 @@ export function start(ctx) {
   }
 
   function zone() {
-    const touches = new Map(); // id -> {x,y,el,color}
-    let phase = 'wait';
-    let timer = null;
-    const hint = h('div', { class: 'hint' }, h('div', { style: { fontSize: '64px' } }, '☝️'), 'Posez tous un doigt sur l\'écran', h('span', { class: 'small' }, '2 doigts minimum'));
+    const touches = new Map(), figs = figures({ tete: true }); // id -> { x, y, el }
+    let phase = 'wait', timer = null, k = 0;
+    const hint = h('div', { class: 'hint' }, h('b', null, 'Posez tous un doigt'), h('span', null, 'et ne bougez plus : 2 doigts au moins'));
     const close = h('button', { class: 'icon-btn', 'aria-label': 'Fermer', onclick: () => { teardown(); setup(); } }, '✕');
-    const again = h('button', { class: 'btn btn-primary btn-sm hidden', onclick: reset }, '🔁 Recommencer');
-    const el = h('div', { class: 'touch-zone' }, hint, h('div', { class: 'top-ui' }, close, again));
+    const again = h('button', { class: 'btn btn-primary hidden', onclick: reset }, 'Recommencer');
+    const dit = h('div', { class: 'chz-dit', 'aria-live': 'polite' });
+    const el = h('div', { class: 'touch-zone' }, hint, h('div', { class: 'top-ui' }, close, dit), h('div', { class: 'bas-ui' }, again));
     document.body.append(el);
-    let colorIdx = 0;
 
     function reset() {
       phase = 'wait';
@@ -38,31 +40,40 @@ export function start(ctx) {
       for (const t of touches.values()) t.el.remove();
       touches.clear();
       again.classList.add('hidden');
-      hint.style.display = '';
-      colorIdx = 0;
+      hint.hidden = false; dit.textContent = ''; el.classList.remove('compte');
     }
 
     function schedule() {
       clearTimeout(timer);
       if (phase !== 'wait') return;
-      hint.style.display = touches.size ? 'none' : '';
-      if (touches.size >= 2) timer = setTimeout(choose, 2200);
+      hint.hidden = touches.size > 0;
+      el.classList.remove('compte');
+      dit.textContent = touches.size === 1 ? 'Encore un doigt…' : touches.size ? 'Ne bougez plus…' : '';
+      if (touches.size >= 2) { void el.offsetWidth; el.classList.add('compte'); timer = setTimeout(choose, 2200); }
     }
 
+    // Un gagnant : une lumière court d'un doigt à l'autre, ralentit et s'arrête.
     function choose() {
       if (touches.size < 2) return;
-      phase = 'done';
+      phase = 'done'; el.classList.remove('compte');
       const list = shuffle([...touches.values()]);
-      if (opts.mode === 'one') {
-        list.forEach((t, i) => t.el.classList.add(i === 0 ? 'winner' : 'loser'));
-      } else if (opts.mode === 'teams') {
-        list.forEach((t, i) => { const c = i % 2 ? '#2ec5ff' : '#ff4d8d'; t.el.style.background = c; t.el.style.color = c; t.el.textContent = ''; });
-      } else {
-        list.forEach((t, i) => { t.el.textContent = String(i + 1); });
+      if (opts.mode !== 'one') {
+        list.forEach((t, i) => { if (opts.mode === 'teams') { t.el.style.setProperty('--f', EQUIPES[i % 2]); t.el.classList.add('equipe'); } t.num.textContent = String(opts.mode === 'teams' ? (i % 2) + 1 : i + 1); });
+        fini(opts.mode === 'teams' ? 'Équipe 1 ou équipe 2 ?' : 'Votre ordre de jeu');
+        return;
       }
-      sfx.fanfare(); buzz([80, 40, 120]);
-      again.classList.remove('hidden');
+      dit.textContent = 'Qui commence ?';
+      const ronde = [...touches.values()], but = ronde.indexOf(list[0]), pas = Math.max(9, ronde.length * 2), calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let i = calme ? pas : 0;
+      const suite = () => {
+        ronde.forEach((t, n) => t.el.classList.toggle('lum', n === ((but - pas + i) % ronde.length + ronde.length) % ronde.length));
+        sfx.tick();
+        if (i++ < pas) timer = setTimeout(suite, 55 + Math.pow(i / pas, 3) * 260);
+        else timer = setTimeout(() => { ronde.forEach((t) => { t.el.classList.remove('lum'); t.el.classList.add(t === list[0] ? 'winner' : 'loser'); }); const p = figs.perso(list[0].pid); if (p) p.sauter(); fini('À toi de commencer !'); }, calme ? 0 : 340);
+      };
+      suite();
     }
+    function fini(texte) { dit.textContent = texte; sfx.fanfare(); buzz([80, 40, 120]); again.classList.remove('hidden'); }
 
     // Pointer Events : multi-touch sur mobile, et chaque clic = un « doigt » à la souris.
     let mouseId = 100000;
@@ -70,10 +81,10 @@ export function start(ctx) {
       if (phase !== 'wait' || e.target.closest('button')) return;
       e.preventDefault();
       const id = e.pointerType === 'mouse' ? mouseId++ : e.pointerId;
-      const color = COLORS[colorIdx++ % COLORS.length];
-      const d = h('div', { class: 'finger', style: { left: e.clientX + 'px', top: e.clientY + 'px', background: color, color, display: 'grid', placeItems: 'center', fontSize: '44px', fontWeight: '900' } });
+      const perso = { couleur: COULEURS[k % COULEURS.length] }, pid = 'd' + k++, num = h('b');
+      const d = h('div', { class: 'finger', style: { left: e.clientX + 'px', top: e.clientY + 'px', '--f': couleurPerso(perso.couleur) } }, h('i'), figs.fig({ pid, perso }), num);
       el.append(d);
-      touches.set(id, { el: d, color });
+      touches.set(id, { el: d, pid, num });
       sfx.pop();
       schedule();
     };
@@ -93,7 +104,7 @@ export function start(ctx) {
     el.addEventListener('pointercancel', onUp);
     el.addEventListener('contextmenu', (e) => e.preventDefault());
 
-    function teardown() { clearTimeout(timer); el.remove(); cleanupZone = null; }
+    function teardown() { clearTimeout(timer); figs.destroy(); el.remove(); cleanupZone = null; }
     cleanupZone = teardown;
   }
 

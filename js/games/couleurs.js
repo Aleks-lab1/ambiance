@@ -1,19 +1,13 @@
 // Couleurs pièges : touche la couleur de l'ENCRE, pas celle du mot écrit.
-import { h, topbar, seg, countdown, timerView, setText } from '../ui.js';
+import { h, topbar, seg, countdown } from '../ui.js';
 import { get, set, getPlayers, sip } from '../store.js';
 import { playersPanel } from '../players.js';
 import { avantPartie, podium, onlineBanner, rulesInfo } from '../common.js';
 import { sfx, buzz } from '../sfx.js';
-
-export const COLORS = [
-  { id: 'rouge', name: 'ROUGE', c: '#ff3b4f' },
-  { id: 'bleu', name: 'BLEU', c: '#2f7bff' },
-  { id: 'vert', name: 'VERT', c: '#1fd17a' },
-  { id: 'jaune', name: 'JAUNE', c: '#ffd21f' },
-  { id: 'violet', name: 'VIOLET', c: '#a855f7' },
-  { id: 'orange', name: 'ORANGE', c: '#ff8a1f' },
-];
-const rnd = (n) => Math.floor(Math.random() * n);
+import { monde, barreTemps, persoLocal, de } from '../partie.js';
+import { ecranPlateau } from '../plateau-vue.js';
+import { scene } from '../defi-vue.js';
+import { encre, exemple, points } from '../vite-vue.js';
 
 export function start(ctx) {
   const { root, meta } = ctx;
@@ -21,7 +15,8 @@ export function start(ctx) {
   const save = () => set('couleurs', opts);
   let timer = null;
   let timers = [];
-  const clear = () => { timer && timer.stop(); timers.forEach(clearTimeout); timers = []; };
+  let M = null, menage = null;
+  const clear = () => { timer && timer.stop(); timers.forEach(clearTimeout); timers = []; if (M) { M.fige(); M = null; } if (menage) { menage(); menage = null; } };
 
   function setup() {
     clear();
@@ -41,115 +36,58 @@ export function start(ctx) {
 
   // Chaque joueur fait une manche à tour de rôle, puis classement.
   function series(players) {
-    const list = players.length ? players : ['Toi'];
-    const scores = {};
-    let i = 0;
-    const nextPlayer = () => {
-      if (i >= list.length) { results(list, scores); return; }
-      const p = list[i];
-      ready(p, () => round(p, (sc) => { scores[p] = sc; i++; nextPlayer(); }));
-    };
-    nextPlayer();
-  }
-
-  function ready(p, go) {
+    const gens = (players.length ? players : ['Toi']).map((name, i) => ({ pid: 'p' + i, name, perso: persoLocal(i) })), scores = [];
     clear();
-    const num = h('div', { class: 'countdown-num' }, '');
-    root.replaceChildren(topbar(ctx, { onBack: setup }), h('div', { class: 'big-center' },
-      h('h2', null, p === 'Toi' ? 'Prêt(e) ?' : `Au tour de ${p} !`),
-      h('p', { class: 'muted' }, 'Touche la couleur de l\'ENCRE, pas le mot écrit.'), num,
-      h('button', {
-        class: 'btn btn-primary btn-big', onclick: (e) => {
-          e.target.remove();
-          let n = 3;
-          const step = () => { if (n === 0) { go(); return; } num.textContent = String(n); num.style.animation = 'none'; void num.offsetWidth; num.style.animation = ''; sfx.beep(); n--; timers.push(setTimeout(step, 800)); };
-          step();
+    const S = scene(), temps = barreTemps({ now: () => Date.now() }), corps = h('div', { class: 'vv-corps' }), dock = h('div', { class: 'host-dock' }), E = ecranPlateau('couleurs', { plateau: corps, bouton: dock });
+    const jn = monde('ici', temps.el, E.el);
+    menage = () => { temps.stop(); S.destroy(); };
+    root.replaceChildren(topbar(ctx, { onBack: setup }), jn);
+    const bouton = (texte, faire) => dock.replaceChildren(...(texte ? [h('button', { class: 'btn btn-primary btn-big', onclick: faire }, texte)] : []));
+    const gros = h('b', { class: 'cpg-trois' });
+
+    function pret(i) {
+      if (i >= gens.length) { fin(); return; }
+      const p = gens[i];
+      temps.set(0);
+      E.dire('L\'encre, pas le mot !', '');
+      gros.textContent = '';
+      S.maj({ p, cle: 'j' + i, titre: gens.length > 1 ? `Au tour ${de(p.name)}` : 'Tout le monde en place ?', sous: `${opts.time} secondes, le plus de points possible`, suiv: gens[i + 1] ? { p: gens[i + 1], nom: gens[i + 1].name } : null });
+      corps.replaceChildren(S.el, h('div', { class: 'cpg-depart' }, exemple(), gros));
+      bouton('C\'est parti !', () => {
+        bouton('');
+        let n = 3;
+        const pas = () => { if (n === 0) { manche(i); return; } gros.textContent = String(n); gros.classList.remove('bat'); void gros.offsetWidth; gros.classList.add('bat'); sfx.beep(); n--; timers.push(setTimeout(pas, 800)); };
+        pas();
+      });
+    }
+    function manche(i) {
+      const dire = (n, serie) => E.dire(points(n), serie >= 5 ? '🔥 Points doublés !' : serie ? `${serie} de suite` : 'La couleur de l\'encre, pas le mot');
+      M = encre({ piege: opts.level === 'piege', surPoint: dire });
+      dire(0, 0); corps.replaceChildren(M.el); bouton('');
+      temps.set(Date.now() + opts.time * 1000, opts.time * 1000);
+      sfx.go();
+      timer = countdown({
+        seconds: opts.time,
+        onTick: (l, s, ch) => { if (!root.isConnected) { clear(); return; } if (ch && s <= 3 && s > 0) sfx.tick(); },
+        onEnd: () => {
+          const n = M.score, rec = get('couleurs-record', 0);
+          M.fige(); temps.set(0);
+          sfx.end(); buzz(200);
+          if (n > rec) set('couleurs-record', n);
+          scores[i] = n;
+          E.dire(gens.length > 1 ? `${gens[i].name} : ${points(n)}` : points(n), n > rec ? 'Nouveau record !' : `Record : ${points(rec)}`);
+          corps.replaceChildren(h('div', { class: 'cpg-fin' }, h('b', null, String(n)), h('span', null, n > 1 ? 'points' : 'point')));
+          bouton(i + 1 < gens.length ? `Au tour ${de(gens[i + 1].name)}` : gens.length > 1 ? 'Résultats' : 'Rejouer', () => (gens.length > 1 ? pret(i + 1) : series(players)));
         },
-      }, '👀 Je suis prêt(e)')));
-  }
-
-  function round(p, done) {
-    clear();
-    const pal = opts.level === 'piege' ? COLORS : COLORS.slice(0, 4);
-    let score = 0, streak = 0, frozen = false, target = null;
-    const tv = timerView(opts.time);
-    const scoreEl = h('span', { class: 'pill' }, '⭐ 0');
-    const word = h('div', { class: 'stroop-word' });
-    const btns = h('div', { class: 'stroop-btns' + (pal.length > 4 ? ' six' : '') });
-    root.replaceChildren(topbar(ctx, { onBack: setup }),
-      h('div', { class: 'row' }, h('span', { class: 'pill' }, p === 'Toi' ? '🎨' : '🎨 ' + p), h('div', { class: 'grow' }), scoreEl),
-      tv.el, word, btns);
-
-    function next() {
-      // Le mot et l'encre sont (presque toujours) différents.
-      const w = pal[rnd(pal.length)];
-      let ink = pal[rnd(pal.length)];
-      if (Math.random() < 0.85) while (ink.id === w.id) ink = pal[rnd(pal.length)];
-      target = ink.id;
-      word.textContent = w.name;
-      word.style.color = ink.c;
-      word.classList.remove('pop'); void word.offsetWidth; word.classList.add('pop');
-      const order = pal.slice().sort(() => Math.random() - 0.5);
-      btns.replaceChildren(...order.map((c) => {
-        const label = opts.level === 'piege' ? pal[rnd(pal.length)] : null;
-        const b = h('button', {
-          class: 'stroop-btn' + (label ? ' piege' : ''),
-          style: { '--c': c.c, color: label ? label.c : null },
-          'aria-label': c.name.toLowerCase(),
-        }, label ? h('span', null, label.name) : null);
-        b.addEventListener('pointerdown', (e) => { e.preventDefault(); tap(c.id, b); });
-        return b;
-      }));
+      });
     }
-
-    function tap(id, b) {
-      if (frozen) return;
-      if (id === target) {
-        streak++;
-        score += streak >= 5 ? 2 : 1;
-        sfx.pop(); buzz(8);
-        next();
-      } else {
-        streak = 0;
-        score = Math.max(0, score - 1);
-        sfx.bad(); buzz([80, 40, 80]);
-        b.classList.add('wrong');
-        frozen = true; // petite pénalité de temps
-        timers.push(setTimeout(() => { frozen = false; next(); }, 600));
-      }
-      setText(scoreEl, `⭐ ${score}${streak >= 5 ? ' 🔥' : ''}`);
+    function fin() {
+      const rows = gens.map((p, i) => ({ name: p.name, score: scores[i], perso: p.perso })), dernier = rows.slice().sort((a, b) => a.score - b.score)[0];
+      clear();
+      jn.replaceChildren(h('div', { class: 'center' }, h('h2', null, 'Résultats')), podium(rows), h('p', { class: 'center' }, `${dernier.name} a le plus petit score : ${sip(2)} !`),
+        h('div', { class: 'host-dock' }, h('button', { class: 'btn btn-ghost', onclick: setup }, 'Réglages'), h('button', { class: 'btn btn-primary btn-big', onclick: () => series(getPlayers()) }, 'Rejouer')));
     }
-
-    next();
-    sfx.go();
-    timer = countdown({
-      seconds: opts.time,
-      onTick: (l, s, ch) => { if (!root.isConnected) { clear(); return; } tv.set(l, opts.time * 1000); if (ch && s <= 3 && s > 0) sfx.tick(); },
-      onEnd: () => {
-        frozen = true;
-        sfx.end(); buzz(200);
-        const rec = get('couleurs-record', 0);
-        if (score > rec) set('couleurs-record', score);
-        root.replaceChildren(topbar(ctx, { onBack: setup }), h('div', { class: 'big-center' },
-          h('div', { class: 'hero-emo' }, '⏰'), h('h2', null, `${score} point${score > 1 ? 's' : ''}`),
-          score > rec ? h('p', null, '🏅 Nouveau record !') : null,
-          h('button', { class: 'btn btn-primary btn-big', onclick: () => done(score) }, 'Continuer →')));
-      },
-    });
-  }
-
-  function results(list, scores) {
-    clear();
-    if (list.length < 2) sfx.fanfare(); // sinon : la fête du podium
-    const rows = list.map((p) => ({ name: p, score: scores[p] || 0 }));
-    const last = rows.slice().sort((a, b) => a.score - b.score)[0];
-    root.replaceChildren(topbar(ctx, { onBack: setup }),
-      h('div', { class: 'center' }, h('div', { class: 'hero-emo' }, '🏆'), h('h2', null, 'Résultats')),
-      list.length > 1 ? podium(rows) : h('p', { class: 'center' }, `Score : ${rows[0].score}`),
-      list.length > 1 ? h('p', { class: 'center muted' }, `${last.name} a le plus petit score et prend ${sip(2)} !`) : null,
-      h('div', { class: 'grow' }),
-      h('button', { class: 'btn btn-primary btn-big btn-block', onclick: () => series(getPlayers()) }, '🔁 Rejouer'),
-      h('button', { class: 'btn btn-soft btn-block', onclick: setup }, 'Réglages'));
+    pret(0);
   }
 
   setup();

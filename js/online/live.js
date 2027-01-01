@@ -2,11 +2,11 @@
 import { h, uid, shuffle, seg, pick, rand, setText } from '../ui.js';
 import { sip } from '../store.js';
 import { sfx, buzz } from '../sfx.js';
-import { activePids, addScore, oups, nextOn, actBtn, drawNew, TV_PID, tvStage, endScreen } from './kit.js';
+import { activePids, addScore, oups, nextOn, playerOf, drawNew, TV_PID, tvStage, endScreen } from './kit.js';
 import PATATE from '../data/patate.js';
-import { COLORS } from '../games/couleurs.js';
-import { monde, modeDe, suspects, barreTemps, remplir } from '../partie.js';
+import { monde, modeDe, suspects, barreTemps, rangTetes, remplir } from '../partie.js';
 import { table, meche } from '../patate-vue.js';
+import { arrivee, feu, encre, exemple, points } from '../vite-vue.js';
 import { tablee, ecranPlateau } from '../plateau-vue.js';
 import { simon, seqStep } from '../mains-vue.js';
 
@@ -140,8 +140,16 @@ function patateRound(room, s) {
 // =====================================================================
 // RÉFLEXES
 // =====================================================================
+/** Les résultats d'une manche, du plus rapide au plus lent. */
+const rfxLignes = (r, g, v) => {
+  const lent = Math.max(1, ...v.ranking.map((x) => x.rt || 0));
+  return v.ranking.map((x, i) => ({ p: playerOf(r, x.pid) || { pid: x.pid, on: false }, nom: name(g, x.pid), moi: x.pid === g.me, etat: x.fs ? 'non' : i === 0 && x.rt != null ? 'tete' : '',
+    part: x.rt == null ? 0 : 0.12 + 0.88 * (x.rt / lent), val: x.fs ? 'trop tôt' : x.rt == null ? 'pas touché' : `${x.rt} ms`, pts: x.pts > 0 ? `+${x.pts}` : x.pts < 0 ? '−1' : '0' }));
+};
+const rfxDit = (g, v) => { const a = v.ranking[0]; return !a || a.rt == null ? 'Personne n\'a réussi !' : a.pid === g.me ? 'Tu es le plus rapide !' : `${g.nameOf(a.pid)} dégaine en premier !`; };
+
 export const reflexesOnline = {
-  id: 'reflexes', name: 'Réflexes', short: 'Touche dès que ça passe au vert', emoji: '⚡', minPlayers: 2,
+  id: 'reflexes', name: 'Réflexes', short: 'Touche dès que ça passe au vert', emoji: '⚡', minPlayers: 2, neuf: true,
   defaults: { rounds: 5 },
   settingsForm: (st, set) => roundsSeg(st, set, [3, 5, 10]),
   init(room, st) { const s = { gid: uid(), st, round: 0 }; reflexRound(s); return s; },
@@ -158,43 +166,53 @@ export const reflexesOnline = {
     if (s.phase === 'result' && now > s.until) { reflexRound(s); return true; }
     return false;
   },
-  view(room, s, pid) { return { gid: s.gid, round: s.round, rounds: s.st.rounds, phase: s.phase, goAt: s.goAt, mine: s.taps[pid] || null, ranking: s.ranking }; },
-  mount(root, g) {
-    const main = h('div', { class: 'col' });
-    root.append(main);
-    let lastKey = null, t = null;
+  view(room, s, pid) { return { gid: s.gid, round: s.round, rounds: s.st.rounds, phase: s.phase, goAt: pid === TV_PID ? 0 : s.goAt, mine: s.taps[pid] || null, faits: Object.keys(s.taps), ranking: s.ranking }; },
+  // Écran télé : qui a touché (jamais le feu : il serait en retard sur les téléphones), puis les temps de chacun.
+  tv(room, s) { return this.view(room, s, TV_PID); },
+  tvMount(root, g) {
+    const titre = h('h2'), sous = h('p'), gens = suspects(), A = arrivee(), corps = h('div', { class: 'vv-corps' });
+    const st = tvStage(root, h('div', { class: 'ptt-tv vv-tv' }, h('div', { class: 'fr-haut' }, h('div', null, titre, sous)), corps));
+    let etape = null;
     return {
       update(r, v) {
-        if (v.phase === 'end') { clearTimeout(t); main.replaceChildren(...endScreen(r, g)); lastKey = 'end'; return; }
-        const key = `${v.gid}:${v.round}:${v.phase}`;
-        const head = h('div', { class: 'row' }, h('span', { class: 'pill' }, `⚡ Manche ${v.round}/${v.rounds}`), h('div', { class: 'grow' }), h('span', { class: 'pill' }, '🏆 ' + ((r.players.find((p) => p.pid === g.me) || {}).score || 0)));
-        if (v.phase === 'wait') {
-          if (key === lastKey && !v.mine) return; // ne pas recréer la zone pendant l'attente
-          const zone = h('button', { class: 'reflex-zone' + (v.mine ? (v.mine.fs ? ' early' : ' done') : ' wait') });
-          const label = h('div', { class: 'reflex-txt' });
-          zone.append(label);
-          const setGreen = () => { if (!zone.classList.contains('wait')) return; zone.classList.replace('wait', 'go'); label.textContent = 'TOUCHE !'; sfx.go(); buzz(30); };
-          if (v.mine) setText(label, v.mine.fs ? '😬 Trop tôt ! (−1)' : `⚡ ${v.mine.rt} ms`);
-          else {
-            label.textContent = 'Attends le vert…';
-            clearTimeout(t);
-            const wait = v.goAt - g.now();
-            if (wait <= 0) setGreen(); else t = setTimeout(setGreen, wait);
-            zone.addEventListener('pointerdown', (e) => { e.preventDefault(); g.send({ type: 'tap', at: g.now() }); }, { once: true });
-          }
-          main.replaceChildren(head, zone, h('p', { class: 'center muted small' }, 'Touche la zone dès qu\'elle devient verte. Trop tôt = −1 point.'));
-        } else {
-          clearTimeout(t);
-          main.replaceChildren(head, h('h2', { class: 'center' }, 'Résultats'),
-            h('div', { class: 'scoreboard' }, v.ranking.map((x, i) => h('div', { class: 'score-row' + (i === 0 && !x.fs ? ' lead' : '') },
-              h('span', null, x.fs ? '😬' : x.rt == null ? '💤' : ['🥇', '🥈', '🥉'][i] || `${i + 1}.`), h('span', { class: 'n' }, name(g, x.pid)),
-              h('span', { class: 'muted small' }, x.fs ? 'trop tôt' : x.rt == null ? 'trop lent' : `${x.rt} ms`), h('span', { class: 's' }, x.pts > 0 ? `+${x.pts}` : String(x.pts))))),
-            h('p', { class: 'status-line' }, v.round < v.rounds ? 'Manche suivante dans un instant…' : 'Dernière manche !'));
-          if (key !== lastKey) { const mine = v.ranking.find((x) => x.pid === g.me); mine && mine.pts > 0 ? sfx.ok() : sfx.bad(); }
-        }
-        lastKey = key;
+        if (st.end(r, v.phase === 'end')) { etape = null; return; }
+        const fini = v.phase === 'result', key = `${v.gid}:${v.round}:${v.phase}`;
+        setText(titre, fini ? rfxDit(g, v) : 'Les yeux sur ton téléphone !');
+        setText(sous, fini ? (v.round < v.rounds ? 'La suite arrive…' : 'C\'était la dernière manche') : `Manche ${v.round} sur ${v.rounds} : touche dès que ça passe au vert`);
+        remplir(corps, fini ? 'fin' : 'attente', () => (fini ? A.el : gens.el));
+        if (fini) A.maj(key, rfxLignes(r, g, v));
+        else gens.maj(r.players.filter((p) => p.on).map((p) => ({ p, tampon: v.faits.includes(p.pid) ? 'Touché !' : '', bon: true })));
+        if (key !== etape && fini) sfx.end();
+        etape = key;
       },
-      destroy() { clearTimeout(t); },
+      destroy() { gens.destroy(); A.destroy(); },
+    };
+  },
+  mount(root, g) {
+    const F = feu(g, (at) => g.send({ type: 'tap', at })), rangs = rangTetes(), A = arrivee(), corps = h('div', { class: 'vv-corps' });
+    const E = ecranPlateau('reflexes', { plateau: corps }), jn = monde(modeDe(null), E.el);
+    root.append(jn);
+    let etape = null;
+    return {
+      update(r, v) {
+        jn.dataset.m = modeDe(r);
+        if (v.phase === 'end') { F.stop(); jn.replaceChildren(...endScreen(r, g)); etape = null; return; }
+        if (E.el.parentNode !== jn) jn.replaceChildren(E.el);
+        const fini = v.phase === 'result', cle = `${v.gid}:${v.round}`, key = `${cle}:${v.phase}`;
+        remplir(corps, fini ? 'fin' : 'feu', () => (fini ? A.el : [F.el, rangs.el]));
+        if (fini) {
+          F.stop();
+          E.dire(rfxDit(g, v), v.round < v.rounds ? 'Manche suivante dans un instant…' : 'C\'était la dernière manche');
+          A.maj(key, rfxLignes(r, g, v));
+          if (key !== etape) { const moi = v.ranking.find((x) => x.pid === g.me); if (moi && moi.pts > 0) sfx.ok(); else sfx.bad(); }
+        } else {
+          E.dire(`Manche ${v.round} sur ${v.rounds}`, 'Touche dès que ça passe au vert');
+          F.maj({ cle, moi: playerOf(r, g.me) || { pid: g.me }, goAt: v.goAt, mine: v.mine });
+          rangs.set(r, v.faits);
+        }
+        etape = key;
+      },
+      destroy() { F.destroy(); rangs.destroy(); A.destroy(); },
     };
   },
 };
@@ -206,7 +224,7 @@ function reflexRound(s) {
 }
 function reflexResult(room, s) {
   const list = activePids(room).map((pid) => ({ pid, ...(s.taps[pid] || { rt: null }) }));
-  list.sort((a, b) => (a.fs - b.fs) || (((a.rt != null ? a.rt : 1e9)) - ((b.rt != null ? b.rt : 1e9))));
+  list.sort((a, b) => (!!a.fs - !!b.fs) || (((a.rt != null ? a.rt : 1e9)) - ((b.rt != null ? b.rt : 1e9))));
   const pts = [3, 2, 1];
   let k = 0;
   for (const x of list) {
@@ -223,7 +241,7 @@ function reflexResult(room, s) {
 // COULEURS PIÈGES
 // =====================================================================
 export const couleursOnline = {
-  id: 'couleurs', name: 'Couleurs pièges', short: 'Touche la couleur de l\'encre', emoji: '🌈', minPlayers: 2,
+  id: 'couleurs', name: 'Couleurs pièges', short: 'Touche la couleur de l\'encre', emoji: '🌈', minPlayers: 2, neuf: true,
   defaults: { time: 30, level: 'normal', rounds: 3 },
   settingsForm(st, set) {
     return h('div', { class: 'col' },
@@ -247,80 +265,104 @@ export const couleursOnline = {
     }
     return false;
   },
-  view(room, s) { return { gid: s.gid, round: s.round, rounds: s.st.rounds, phase: s.phase, startAt: s.startAt, endAt: s.endAt, time: s.st.time, level: s.st.level, scores: s.phase === 'result' ? s.scores : null }; },
+  view(room, s) { return { gid: s.gid, round: s.round, rounds: s.st.rounds, phase: s.phase, startAt: s.startAt, endAt: s.endAt, time: s.st.time, level: s.st.level, faits: Object.keys(s.scores), scores: s.phase === 'result' ? s.scores : null }; },
+  // Écran télé : l'exemple et le compte à rebours, le temps qui file, puis les points de la manche.
+  tv(room, s) { return this.view(room, s, TV_PID); },
+  tvMount(root, g) {
+    const titre = h('h2'), sous = h('p'), temps = barreTemps(g), gens = suspects(), A = arrivee(), corps = h('div', { class: 'vv-corps' }), D = depart(g);
+    const st = tvStage(root, h('div', { class: 'ptt-tv vv-tv' }, h('div', { class: 'fr-haut' }, h('div', null, titre, sous), temps.el), corps));
+    let etape = null;
+    return {
+      update(r, v) {
+        if (st.end(r, v.phase === 'end')) { temps.set(0); D.stop(); etape = null; return; }
+        const key = `${v.gid}:${v.round}:${v.phase}`, fini = v.phase === 'result';
+        temps.set(v.phase === 'play' ? v.endAt : 0, v.time * 1000);
+        setText(titre, fini ? cpgDit(g, cpgRang(r, v)) : v.phase === 'play' ? 'L\'encre, pas le mot !' : 'Touche la couleur de l\'encre');
+        setText(sous, fini ? cpgGage(g, cpgRang(r, v)) : `Manche ${v.round} sur ${v.rounds}, sur vos téléphones`);
+        remplir(corps, v.phase, () => (fini ? A.el : v.phase === 'play' ? gens.el : D.el));
+        if (v.phase === 'ready') D.lancer(v.startAt); else D.stop();
+        if (v.phase === 'play') gens.maj(r.players.filter((p) => p.on).map((p) => ({ p, tampon: g.now() >= v.endAt && v.faits.includes(p.pid) ? 'Fini !' : '', bon: true })));
+        if (fini) A.maj(key, cpgLignes(r, g, v));
+        if (key !== etape) { if (fini) sfx.end(); else if (v.phase === 'play') sfx.go(); }
+        etape = key;
+      },
+      destroy() { temps.stop(); D.stop(); gens.destroy(); A.destroy(); },
+    };
+  },
   mount(root, g) {
-    const main = h('div', { class: 'col' });
-    root.append(main);
-    let lastKey = null, timers = [], iv = null;
-    const clear = () => { timers.forEach(clearTimeout); timers = []; clearInterval(iv); };
-    function play(v) {
-      const pal = v.level === 'piege' ? COLORS : COLORS.slice(0, 4);
-      let score = 0, streak = 0, frozen = false, target = null, sent = false;
-      const scoreEl = h('span', { class: 'pill' }, '⭐ 0');
-      const timeEl = h('span', { class: 'pill timer-num', style: { fontSize: '15px' } });
-      const word = h('div', { class: 'stroop-word' });
-      const btns = h('div', { class: 'stroop-btns' + (pal.length > 4 ? ' six' : '') });
-      main.replaceChildren(h('div', { class: 'row' }, h('span', { class: 'pill' }, `🌈 ${v.round}/${v.rounds}`), h('div', { class: 'grow' }), scoreEl, timeEl), word, btns);
-      const rnd = (n) => Math.floor(Math.random() * n);
-      const next = () => {
-        const w = pal[rnd(pal.length)];
-        let ink = pal[rnd(pal.length)];
-        if (Math.random() < 0.85) while (ink.id === w.id) ink = pal[rnd(pal.length)];
-        target = ink.id;
-        word.textContent = w.name; word.style.color = ink.c;
-        word.classList.remove('pop'); void word.offsetWidth; word.classList.add('pop');
-        btns.replaceChildren(...pal.slice().sort(() => Math.random() - 0.5).map((c) => {
-          const label = v.level === 'piege' ? pal[rnd(pal.length)] : null;
-          const b = h('button', { class: 'stroop-btn' + (label ? ' piege' : ''), style: { '--c': c.c, color: label ? label.c : null }, 'aria-label': c.name.toLowerCase() }, label ? h('span', null, label.name) : null);
-          b.addEventListener('pointerdown', (e) => {
-            e.preventDefault();
-            if (frozen) return;
-            if (c.id === target) { streak++; score += streak >= 5 ? 2 : 1; sfx.pop(); next(); } else { streak = 0; score = Math.max(0, score - 1); sfx.bad(); buzz([80, 40, 80]); b.classList.add('wrong'); frozen = true; timers.push(setTimeout(() => { frozen = false; next(); }, 600)); }
-            setText(scoreEl, `⭐ ${score}${streak >= 5 ? ' 🔥' : ''}`);
-          });
-          return b;
-        }));
-      };
-      next();
+    const temps = barreTemps(g), corps = h('div', { class: 'vv-corps' }), dock = h('div', { class: 'host-dock' }), rangs = rangTetes(), A = arrivee(), D = depart(g);
+    const E = ecranPlateau('couleurs', { plateau: corps, bouton: dock }), jn = monde(modeDe(null), temps.el, E.el);
+    root.append(jn);
+    let etape = null, M = null, iv = null, fait = null; // M : la manche en cours ; fait : ma manche est envoyée
+    const clear = () => { clearInterval(iv); D.stop(); if (M) { M.fige(); M = null; } };
+    function jouer(v) {
+      clear(); fait = null;
+      const dire = (n, serie) => E.dire(points(n), serie >= 5 ? '🔥 Points doublés !' : serie ? `${serie} de suite` : 'La couleur de l\'encre, pas le mot');
+      M = encre({ piege: v.level === 'piege', surPoint: dire });
+      dire(0, 0);
+      corps.dataset.k = 'play'; corps.replaceChildren(M.el);
       sfx.go();
       iv = setInterval(() => {
-        const left = v.endAt - g.now();
-        setText(timeEl, '⏱ ' + Math.max(0, Math.ceil(left / 1000)));
-        if (left <= 0 && !sent) {
-          sent = true; frozen = true; clearInterval(iv);
-          g.send({ type: 'score', n: score });
-          sfx.end();
-          main.replaceChildren(h('div', { class: 'big-center' }, h('div', { class: 'hero-emo' }, '⏰'), h('h2', null, `${score} point${score > 1 ? 's' : ''}`), h('p', { class: 'muted' }, 'On attend les autres…')));
-        }
+        if (v.endAt > g.now()) return;
+        const n = M.score;
+        clear(); fait = n;
+        sfx.end(); buzz(200);
+        attendre();
+        g.send({ type: 'score', n });
       }, 100);
+    }
+    function attendre() {
+      E.dire(`${points(fait)} !`, 'On attend les autres…');
+      remplir(corps, 'attente', () => [h('div', { class: 'cpg-fin' }, h('b', null, String(fait)), h('span', null, fait > 1 ? 'points' : 'point')), rangs.el]);
     }
     return {
       update(r, v) {
-        if (v.phase === 'end') { clear(); main.replaceChildren(...endScreen(r, g)); lastKey = 'end'; return; }
-        const key = `${v.gid}:${v.round}:${v.phase}`;
-        if (key === lastKey) return;
-        lastKey = key;
+        jn.dataset.m = modeDe(r);
+        if (v.phase === 'end') { clear(); temps.set(0); jn.replaceChildren(...endScreen(r, g)); etape = null; return; }
+        if (E.el.parentNode !== jn) jn.replaceChildren(temps.el, E.el);
+        const key = `${v.gid}:${v.round}:${v.phase}`, neuf = key !== etape, fini = v.phase === 'result';
+        etape = key;
+        rangs.set(r, v.faits);
+        if (!neuf) return;
+        temps.set(v.phase === 'play' ? v.endAt : 0, v.time * 1000);
         if (v.phase === 'ready') {
+          clear(); fait = null;
+          E.dire(`Manche ${v.round} sur ${v.rounds}`, 'Touche la couleur de l\'encre, pas le mot écrit');
+          remplir(corps, 'ready', () => D.el);
+          D.lancer(v.startAt);
+        } else if (v.phase === 'play') jouer(v);
+        else {
           clear();
-          const num = h('div', { class: 'countdown-num' });
-          main.replaceChildren(h('div', { class: 'big-center' }, h('h2', null, `Manche ${v.round}/${v.rounds}`), h('p', { class: 'muted' }, 'Touche la couleur de l\'ENCRE, pas le mot écrit !'), num));
-          iv = setInterval(() => { const n = Math.ceil((v.startAt - g.now()) / 1000); if (n > 0 && num.textContent !== String(n)) { num.textContent = String(n); sfx.beep(); } if (n <= 0) { clearInterval(iv); play(v); } }, 100);
-        } else if (v.phase === 'play') {
-          if (!main.querySelector('.stroop-word') && !main.querySelector('.hero-emo')) { clear(); play(v); }
-        } else if (v.phase === 'result') {
-          clear();
-          const rows = r.players.map((p) => ({ p, n: (v.scores[p.pid] != null ? v.scores[p.pid] : 0) })).sort((a, b) => b.n - a.n);
-          main.replaceChildren(h('h2', { class: 'center' }, `Manche ${v.round} : résultats`),
-            h('div', { class: 'scoreboard' }, rows.map((x, i) => h('div', { class: 'score-row' + (i === 0 ? ' lead' : '') }, h('span', null, ['🥇', '🥈', '🥉'][i] || `${i + 1}.`), h('span', { class: 'n' }, x.p.pid === g.me ? 'Toi' : x.p.name), h('span', { class: 'muted small' }, `total ${x.p.score}`), h('span', { class: 's' }, `+${x.n}`)))),
-            h('p', { class: 'center muted' }, `${rows[rows.length - 1].p.name} a le plus petit score : ${sip(1)} !`),
-            g.isHost ? actBtn(g, v.round < v.rounds ? 'Manche suivante →' : '🏆 Classement final', 'next', 'btn-primary btn-big') : null);
+          const rang = cpgRang(r, v);
+          E.dire(cpgDit(g, rang), cpgGage(g, rang));
+          remplir(corps, 'fin', () => A.el);
+          A.maj(key, cpgLignes(r, g, v));
           sfx.end();
         }
+        remplir(dock, `${fini}:${g.isHost}:${v.round}`, () => (!fini ? [] : g.isHost ? h('button', { class: 'btn btn-primary btn-big', onclick: () => g.send({ type: 'next' }) }, v.round < v.rounds ? 'Manche suivante' : 'Classement final') : h('p', { class: 'status-line' }, 'La suite arrive…')));
       },
-      destroy() { clear(); },
+      destroy() { clear(); temps.stop(); rangs.destroy(); A.destroy(); },
     };
   },
 };
+const cpgRang = (r, v) => r.players.filter((p) => p.on || v.scores[p.pid] != null).map((p) => ({ p, n: v.scores[p.pid] || 0 })).sort((a, b) => b.n - a.n);
+const cpgDit = (g, l) => (!l.length || !l[0].n ? 'Personne n\'a marqué !' : l[1] && l[1].n === l[0].n ? 'Égalité en tête !' : l[0].p.pid === g.me ? 'Tu gagnes la manche !' : `${l[0].p.name} gagne la manche !`);
+const cpgGage = (g, l) => { const d = l[l.length - 1]; return !d || l.length < 2 || !l[0].n ? '' : d.p.pid === g.me ? `Tu as le plus petit score : ${sip(1)}` : `${d.p.name} a le plus petit score : ${sip(1)}`; };
+const cpgLignes = (r, g, v) => cpgRang(r, v).map((x, i, l) => ({ p: x.p, nom: name(g, x.p.pid), moi: x.p.pid === g.me, etat: i === 0 && x.n ? 'tete' : '', part: x.n / Math.max(1, l[0].n), val: `total ${x.p.score}`, pts: `+${x.n}` }));
+/** L'exemple et 3, 2, 1 avant une manche. */
+function depart(g) {
+  const n = h('b', { class: 'cpg-trois' });
+  let iv = null;
+  return {
+    el: h('div', { class: 'cpg-depart' }, exemple(), n),
+    lancer(quand) {
+      clearInterval(iv);
+      const pas = () => { const k = Math.ceil((quand - g.now()) / 1000), t = k > 0 ? String(Math.min(3, k)) : ''; if (n.textContent !== t) { n.textContent = t; n.classList.remove('bat'); void n.offsetWidth; n.classList.add('bat'); if (t) sfx.beep(); } };
+      n.textContent = ''; pas(); iv = setInterval(pas, 100);
+    },
+    stop() { clearInterval(iv); },
+  };
+}
 function colorRound(s) {
   s.round++;
   if (s.round > s.st.rounds) { s.phase = 'end'; return; }

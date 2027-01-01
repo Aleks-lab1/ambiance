@@ -54,16 +54,16 @@ const GAMES = [
   }],
   ['/js/online/hasard.js', 'doigtOnline', { mode: 'order' }, 3, async (t, see) => {
     await t.act('A', { type: 'hold', on: true });
-    await see('doigts', /1\/3 doigt posé/);
+    await see('doigts', /1 doigt sur 3/);
     await t.act('B', { type: 'hold', on: true }); await t.act('C', { type: 'hold', on: true });
     await W(2600);
-    await see('ordre', /L'ordre de jeu/, '.tv-order li');
+    await see('ordre', /L'ordre de jeu/, '.tirage .sus-num:not(:empty)');
   }],
   ['/js/online/hasard.js', 'outilsOnline', {}, 3, async (t, see) => {
     await t.act('B', { type: 'roll' });
-    await see('dés', /Lancés par Bob/, '.tv-dice .die');
+    await see('dés', /Lancés par Bob/, '.otl-des .die');
     await t.act('A', { type: 'tab', tab: 'chrono' });
-    await see('chrono', /1:00/, '.tv-chrono');
+    await see('chrono', /1:00/, '.otl-heure');
   }],
   ['/js/online/paquet.js', 'roiOnline', {}, 3, async (t, see) => {
     await t.act(await S(t, 'who'), { type: 'draw' });
@@ -127,7 +127,7 @@ const GAMES = [
     await see('tableau', /STOP d'Alice/, '.tv-pb .ans');
   }],
   ['/js/online/tour.js', 'debatsOnline', {}, 4, async (t, see) => {
-    await see('pour', /défend le POUR/, '.tv-debate .tv-side.on');
+    await see('pour', /défend le Pour/, '.dbt-c.parle');
   }],
   ['/js/online/tour.js', 'cinqOnline', {}, 3, async (t, see) => {
     await t.act(await S(t, 'player'), { type: 'go' });
@@ -198,6 +198,12 @@ const GAMES = [
   ['/js/online/live.js', 'patateOnline', {}, 3, async (t, see) => {
     await see('bombe', /a la bombe/, '.ptt.grand .bm-bomb[data-state=live]');
   }],
+  ['/js/online/live.js', 'reflexesOnline', {}, 3, async (t, see) => {
+    await see('attente', /Les yeux sur ton téléphone/, '.vv-tv .sus-j');
+    for (const p of ['A', 'B', 'C']) await t.act(p, { type: 'tap', at: 1 });
+    await see('temps', /trop tôt/, '.arr-l');
+  }],
+  ['/js/online/live.js', 'couleursOnline', {}, 3, async (t, see) => { await see('exemple', /Touche la couleur de l'encre/, '.cpg-ex .cpg-touche'); }],
   ['/js/online/live.js', 'sequenceOnline', {}, 2, async (t, see) => {
     await W(3600);
     await see('suite', /Regardez bien/, '.sm-tv .seq-pad');
