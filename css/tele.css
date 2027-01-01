@@ -634,8 +634,9 @@ html.manette-on, html.manette-on body { overflow: hidden; overscroll-behavior: n
 html.lite .rdx-tv { border-radius: 0; } /* vieille télé : couper des coins ronds à chaque image coûte un écran entier de plus */
 .rdx-cv { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; display: block; }
 /* Image du jeu envoyée en vidéo par le téléphone de l'hôte (js/online/diffusion.js), sous les textes. */
+.tv-diag-film, .tv-diag-essais { max-width: 34em; white-space: normal; }
 .tv-video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; object-fit: fill; background: transparent; }
-.en-video > canvas, .en-video > .cq-persos, .en-video > .sl-tetes { visibility: hidden; }
+.en-video > canvas:not(.tv-video), .en-video > .cq-persos, .en-video > .sl-tetes { visibility: hidden; }
 .rdx-tv .foule-hud { top: auto; bottom: 1.6em; justify-content: center; }
 .rdx-tv .fh-time { margin-left: 0; }
 .rdx-tv-eq { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6em; text-align: center; }

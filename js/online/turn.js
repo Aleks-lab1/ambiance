@@ -175,6 +175,13 @@ export function cheminDeStats(stats) {
   const l = cand.get(p.localCandidateId), d = cand.get(p.remoteCandidateId);
   return (l && l.candidateType === 'relay') || (d && d.candidateType === 'relay') ? 'turn' : 'direct';
 }
+/** Par où passe une liaison, en clair, pour le diagnostic de la télé. */
+export async function cheminEnClair(conn) {
+  if (!conn) return '';
+  if (conn.relay) return 'par un serveur relais';
+  const c = await cheminReel(conn);
+  return c === 'turn' ? 'par Internet' : c ? 'directe' : '';
+}
 export async function cheminReel(conn) {
   try {
     const pc = conn && conn.peerConnection;

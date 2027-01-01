@@ -560,7 +560,7 @@ class Host {
     import('./diffusion.js').then((D) => {
       const file = this.emetteurFile; this.emetteurFile = null;
       if (this.dead) return;
-      this.emetteur = D.creerEmetteur(this, (c, x) => this.safeSend(c, x));
+      this.emetteur = D.creerEmetteur(this, (c, x) => this.safeSend(this.tvs.get(c._pid) || c, x)); // sa liaison du moment (relais, puis directe)
       for (const [c, x] of file) this.emetteur.message(c, x);
     }).catch(() => { this.emetteurFile = null; });
   }
@@ -1930,7 +1930,7 @@ export function start(ctx) {
       room = r;
       if (!tvUi || !root.querySelector('.tv')) {
         if (tvUi) tvUi.destroy();
-        tvUi = createTvUi(root, { now: () => Date.now() + offset, joinUrl: tvJoinUrl, qr: drawQr, host: tvHostMode, leave, liaisons, versHote: tvHostMode ? null : (m) => !!(net && net.envoyer && net.envoyer(m)), modeHote: () => (tvHostMode || !net ? '' : net.mode || '') });
+        tvUi = createTvUi(root, { now: () => Date.now() + offset, joinUrl: tvJoinUrl, qr: drawQr, host: tvHostMode, leave, liaisons, versHote: tvHostMode ? null : (m) => !!(net && net.envoyer && net.envoyer(m)), connHote: () => (!tvHostMode && net && net.conn && net.conn.open ? net.conn : null), modeHote: () => (tvHostMode || !net ? '' : net.mode || '') });
       }
       tvUi.render(r);
       return;

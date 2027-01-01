@@ -8,7 +8,7 @@ DNS chez Infomaniak : enregistrement CNAME `ambiance` → `aleks-lab1.github.io`
 Le nom reste « Ambiance » : ne pas renommer l'appli.
 
 ## Vieux navigateurs (télés)
-- La télé de l'utilisateur est une **LG OLED55BX6LB (2020, webOS 5 = Chrome 68)**. Jusqu'au 25 décembre 2026 l'appli n'y démarrait pas
+- L'utilisateur a **deux télés** : une **TCL 55T69C** (Google TV, navigateur récent mais lente à dessiner) et une **LG OLED55BX6LB (2020, webOS 5 = Chrome 68)**, celle dont parle cette section. Jusqu'au 25 décembre 2026 l'appli n'y démarrait pas
   (écran violet « Ambiance ») : `?.`, `??` et `||=` sont des erreurs de syntaxe pour elle.
 - **Dans `js/`, ne jamais écrire `?.`, `??`, `||=`, `&&=`, `??=` ni champ de classe** (`unit/vieux-navigateur.test.mjs` le vérifie). Une
   bibliothèque ajoutée dans `vendor/` doit être convertie pour Chrome 68 (`peerjs.min.js` : `esbuild --target=chrome68 --minify`).
@@ -60,6 +60,16 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
   sont redessinés dedans par `js/aplat.js` (option `fixe` de `creerArene` et `creerCarte`).
 - Diagnostic 📊 : « Le téléphone dessine le jeu et l'envoie en vidéo », ou pourquoi pas (`RAISONS`), et la liaison de la télé.
 - **Vérifié entre deux onglets de Chrome récent, jamais sur la LG** : on ne sait pas si son navigateur accepte la vidéo WebRTC. Tests : `relay/video-tele`, `unit/diffusion`.
+- **Photo du 1er janvier 2027** (11 images/s, « Vidéo du téléphone : demandée… », liaison directe) : la vidéo n'arrive pas sur sa télé, cause pas encore prouvée. Cette photo
+  disait aussi « verrou actif » (Chrome 84 au moins) et 960 × 540 (×2) : **c'était sa TCL 55T69C** (Google TV), il l'a confirmé. Ne pas
+  raisonner « Chrome 68 » pour elle ; il joue sur les deux télés : lui demander laquelle, ou lire la ligne « Télé : … » du diagnostic. Ce qui a été fait :
+  - **2e façon d'envoyer : `images`** (JPEG un par un, `encodeur.js` = Worker du téléphone, `couper` / `recoller`) sur un canal **ajouté à la liaison PeerJS du salon**
+    (`createDataChannel` négocié, non ordonné) : rien de nouveau à ouvrir. Vidéo d'abord, images dès qu'elle échoue, la télé retient ce qui a marché 7 jours
+    (`ambiance:image-tele`). 540 lignes, 720 si tout va bien, 432 si elle peine ; images sautées si la télé ne suit pas (`pret`). Refusé par le relais et par TURN (payant).
+  - **Une seule vidéo à la fois** sur les télés LG (leur documentation) : l'anti-veille cède le lecteur pendant la vidéo WebRTC (`cederLecteur`). Vidéo en attente : 2 px, pas cachée.
+  - Les réponses du téléphone partent sur la liaison **du moment** de la télé (elles se perdaient si elle passait du relais au direct entre-temps).
+  - **Essais** (`essaisTele`, une fois par visite, si rien n'arrive et que ça rame) : sans le dessin, sans l'anti-veille, avec l'autre dessin ; ce qui aide est gardé. Le diagnostic
+    écrit les résultats, pourquoi chaque façon a échoué, le navigateur et le chemin : **demander une photo**. Tests : `relay/images-tele`, `relay/video-tele`, `unit/diffusion`.
 - **Salon plus vite en place sur une télé** (« le salon lag pour se mettre en place ») : elle montre le salon sans attendre les jeux (`jeuLeger` de `catalogue.js` : nom et
   image d'après `GAMES`) et les charge 7 s plus tard, ou quand une partie commence (messages gardés, `attente` dans `tv.js`). 64 fichiers au lieu de 175. Dans `tv.js`, un
   jeu du salon se demande à `jeuLeger`, jamais à `onlineGame`. La vidéo anti-veille est passée de 25 à 5 images/s : chaque image faisait recomposer tout l'écran.
@@ -105,7 +115,7 @@ Le nom reste « Ambiance » : ne pas renommer l'appli.
 | `js/online/leger.js` | **Mode allégé automatique** des jeux .io (lot 3.3) : `surveillerImages()` passe le site en `html.lite` quand une partie tombe sous 30 images/s ; `creerMesure` (logique pure) : voir « Mode allégé des jeux .io » |
 | `js/online/tele-qualite.js` | **Netteté et fluidité de l'écran télé** des jeux en temps réel : réglage automatique, `ratioDessin(lite)` (résolution de tous leurs dessins), `rattraper` (vitesse du jeu), diagnostic : voir « Netteté et fluidité de la télé » |
 | `js/effets.js`, `js/effets-apercu.js`, `js/online/effets-annonce.js` | **Effets cosmétiques** de Slither.io et La conquête (lot 3.5) : `effets.js` (liste, seuils de déblocage, nettoyage, sans DOM), `effets-apercu.js` (petits dessins de l'onglet « Effets » de « Ton personnage »), `effets-annonce.js` (toast « Nouvel effet débloqué ») : voir « Effets cosmétiques » |
-| `js/online/diffusion.js`, `js/aplat.js` | **Image du jeu dessinée par le téléphone et envoyée en vidéo à la télé** : voir « Le téléphone dessine le jeu » |
+| `js/online/diffusion.js`, `js/online/encodeur.js`, `js/aplat.js` | **Image du jeu dessinée par le téléphone et envoyée à la télé (vidéo, ou images une par une)** : voir « Le téléphone dessine le jeu » |
 | `js/nappe.js` | **Nappe de nuit / de Noël / d'Halloween** de Slither.io et La conquête (lot 3.6) : `VARIANTES`, `choisirVariante`, `lireVariante` : voir « Nappe de saison et de nuit » |
 | `js/online/ping.js` | **Ping discret** (lot 3.6) : `creerMesurePing`, `niveauPing`, `texteMs`, `pingPlusLent` (logique pure) : voir « Ping discret » |
 | `js/stats-io.js`, `js/stats-ecran.js` | **Statistiques locales des jeux .io** (lot 2.6) : `stats-io.js` (totaux gardés dans le téléphone, sans DOM) et `stats-ecran.js` (fenêtre « Mes statistiques » des Réglages, chargée à la demande) : voir « Équilibrage par les chiffres » |

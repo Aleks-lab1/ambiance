@@ -1,7 +1,7 @@
 // Image du jeu envoyée en vidéo à la télé (js/online/diffusion.js), sans navigateur : taille de l'image et descriptions WebRTC lisibles
 // par un vieux navigateur. Et noms des jeux montrés par une télé qui n'a pas encore chargé les jeux (js/online/catalogue.js).
 import { createRequire } from 'node:module';
-import { tailleVideo, nettoyerSdp, debitDepart, VIDEO } from '../../js/online/diffusion.js';
+import { tailleVideo, nettoyerSdp, debitDepart, couper, recoller, VIDEO } from '../../js/online/diffusion.js';
 import { jeuLeger, localIdOf } from '../../js/online/catalogue.js';
 import { GAMES } from '../../js/games/index.js';
 const { check, done } = createRequire(import.meta.url)('../lib/check.cjs');
@@ -23,4 +23,17 @@ check(d.includes('a=fmtp:96 x-google-start-bitrate=' + VIDEO.depart) && /a=fmtp:
 const alias = ['race-quiz', 'vote-tp', 'eq-mi', 'reflexes', 'race-estim'];
 check(alias.every((id) => jeuLeger(id) && jeuLeger(id).name && jeuLeger(id).id === id), 'télé sans les jeux chargés : elle connaît quand même leur nom');
 check(GAMES.filter((g) => g.onlineOnly || g.tags).every((g) => jeuLeger(g.id)) && jeuLeger('inconnu') === undefined && jeuLeger(null) === undefined && localIdOf('uno') === 'uno', 'jeu inconnu : rien');
+// Images coupées en morceaux : remises ensemble même dans le désordre, perdues ou en double.
+const img = (n, c) => Uint8Array.from({ length: n }, (_, i) => (i * 7 + c) & 255), colle = (e) => Buffer.concat(e.parts.map((x) => Buffer.from(x)));
+{
+  const a = img(52000, 1), m = couper(1, a.buffer), R = recoller();
+  check(m.length === 4 && m.every((x) => x.byteLength <= VIDEO.morceau + 8), 'image : morceaux assez petits', m.length);
+  const r = [m[2], m[0], m[0], m[3], m[1]].map(R);
+  check(r.slice(0, 4).every((x) => x === null) && r[4].n === 1 && Buffer.compare(colle(r[4]), Buffer.from(a)) === 0, 'désordre et doublon : la même image');
+  const b = couper(2, img(20000, 2).buffer), c = couper(3, img(20000, 3).buffer);
+  check(R(b[0]) === null && R(c[0]) === null && R(c[1]).n === 3 && R(b[1]) === null, 'morceau perdu : on passe à la suivante, jamais en arrière');
+  check([null, 'x', new ArrayBuffer(3), new ArrayBuffer(8), new ArrayBuffer(40)].every((x) => R(x) === null), 'morceaux abîmés : rien');
+  for (let n = 4; n < 40; n++) R(couper(n, img(20000, n).buffer)[0]);
+  check(R(couper(41, img(10, 1).buffer)[0]).n === 41, 'beaucoup d\'images incomplètes : ça repart');
+}
 done();

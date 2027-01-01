@@ -812,7 +812,7 @@ export const radeauxOnline = {
     }
 
     return {
-      video: { boite: course2, apres: cv, enJeu: () => !!v && (v.phase === 'ready' || v.phase === 'course'), montrer(oui) { enVideo = oui; cv.style.visibility = oui ? 'hidden' : ''; } },
+      video: { boite: course2, apres: cv, basculer: () => piste.basculer(), enJeu: () => !!v && (v.phase === 'ready' || v.phase === 'course'), montrer(oui) { enVideo = oui; cv.style.visibility = oui ? 'hidden' : ''; } },
       update(room, nv) {
         v = nv;
         const phase = v.phase;
